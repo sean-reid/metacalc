@@ -20,8 +20,9 @@ const EMPTY_SCANS: usize = 5;
 /// Writes to port 1 in a scan that finds no key down: 00h and FFh.
 const EMPTY_WRITES: usize = 2;
 /// The gaps, in ms after the first CLEAR's release, at which the second CLEAR is pressed. On the stub
-/// the theorem's enter and draw run with interrupts off for the first 190 ms, so 200 and 210 are the
-/// gaps that put four and five scans before the press.
+/// the scans come at 1.2 and 31.9 ms, then the theorem's enter and draw hold interrupts off until
+/// 193 ms, and the next come at 193.2, 196.0 and 206.6 ms, so 200 and 210 are the gaps that put four
+/// and five scans before the press.
 const GAPS: [u32; 8] = [15, 30, 40, 46, 60, 200, 210, 300];
 
 struct Irq {
