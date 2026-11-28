@@ -148,10 +148,10 @@ fn on_the_reference_os_clearing_and_shifting_rows_cost_what_they_are_pinned_at()
     }
 }
 
-const FULL: u32 = 74481;
-const ONE: u32 = 13265;
-const TWO: u32 = 22032;
-const NONE: u32 = 646;
+const FULL: u32 = 73714;
+const ONE: u32 = 13872;
+const TWO: u32 = 22603;
+const NONE: u32 = 676;
 const TEXT: u32 = 6331;
 const CLEAR_ONE: u32 = 1629;
 const CLEAR_SIX: u32 = 5319;

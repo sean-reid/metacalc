@@ -21,6 +21,15 @@ pub const REAL: Image = Image {
     vars: 0x86EC,
 };
 
+/// The canvas image with main's blit appended as `ui_blit_ref`, the blit the LCD timing is
+/// accepted with; every other label is where it is in `REAL`.
+pub const REF: Image = Image {
+    code: include_bytes!(concat!(env!("OUT_DIR"), "/ui_ref.bin")),
+    labels: include_str!(concat!(env!("OUT_DIR"), "/ui_ref.lab")),
+    frame: 0x9340,
+    vars: 0x86EC,
+};
+
 pub const MOVED: Image = Image {
     code: include_bytes!(concat!(env!("OUT_DIR"), "/ui_moved.bin")),
     labels: include_str!(concat!(env!("OUT_DIR"), "/ui_moved.lab")),
@@ -99,6 +108,8 @@ pub enum Op {
         total: u16,
     },
     Blit,
+    /// `ui_blit_ref` of the `REF` image.
+    BlitRef,
     Clear,
     ClearRows {
         first: u8,
@@ -119,6 +130,10 @@ pub enum Op {
     ClearLcdWrites,
     /// A busy loop of `n` rounds, 26 T-states each, with the interrupt state as it is.
     Delay(u16),
+    /// One byte of RAM at an address, which the run's guards do not cover.
+    Poke(u16, u8),
+    /// `n` NOPs, 4 T-states each, to move what follows by less than a round of `Delay`.
+    Nops(u8),
     /// An LCD command, after a delay that lets the controller take it.
     Command(u8),
     /// The LCD status byte, read from port 10h.
@@ -355,6 +370,7 @@ impl Script {
                 self.run("ui_bar", &[], call);
             }
             Op::Blit => self.run("ui_blit", &[], call),
+            Op::BlitRef => self.run("ui_blit_ref", &[], call),
             Op::Clear => self.run("ui_clear", &[], call),
             Op::ClearRows { first, count } => {
                 self.code.extend_from_slice(&[0x3E, *first, 0x06, *count]);
@@ -387,6 +403,14 @@ impl Script {
                 self.code.extend_from_slice(&[0x0B, 0x78, 0xB1, 0x20, 0xFB]);
             }
             Op::Delay(_) => {}
+            Op::Poke(at, value) => {
+                if call {
+                    self.word(&[0x21], *at);
+                    self.code.extend_from_slice(&[0x36, *value]);
+                }
+            }
+            Op::Nops(n) if call => self.code.extend(std::iter::repeat_n(0x00, usize::from(*n))),
+            Op::Nops(_) => {}
             Op::Status => {
                 if call {
                     self.code.extend_from_slice(&[0xDB, 0x10]);
@@ -485,6 +509,8 @@ pub struct Outcome {
     pub lcd_ram: Vec<bool>,
     /// The writes to the LCD's ports 10h and 11h since the start or the last `Op::ClearLcdWrites`.
     pub lcd_writes: Vec<LcdAccess>,
+    /// Every read and write of ports 10h and 11h in the same span, with its clock.
+    pub lcd_trace: Vec<LcdAccess>,
     /// The variable block, `VARS_LEN` bytes.
     pub vars: Vec<u8>,
     /// Where the last run stopped.
@@ -554,6 +580,7 @@ pub fn run_code_on(
         MARK,
         &[],
         LIMIT,
+        0,
     )
     .expect("the script halts")
 }
@@ -579,7 +606,27 @@ pub fn run_bounded(
         MARK,
         &[],
         limit,
+        0,
     )
+}
+
+/// `run_code` with the LCD controller busy for `window` CPU clocks at 6 MHz after a write.
+pub fn run_window(image: Image, settings: (Speed, bool), window: u32, ops: &[Op]) -> Outcome {
+    assert!(window != 0, "0 is the core's own window");
+    run_marked(
+        STUB_ROM,
+        false,
+        image,
+        image.code,
+        settings,
+        ops,
+        true,
+        MARK,
+        &[],
+        LIMIT,
+        window,
+    )
+    .expect("the script halts")
 }
 
 /// The deepest the stack goes in a run of `ops`, as the larger of two measures with different
@@ -600,6 +647,7 @@ pub fn stack_depth(image: Image, ops: &[Op]) -> usize {
                 mark,
                 &[],
                 LIMIT,
+                0,
             )
             .expect("the script halts")
             .stack
@@ -620,6 +668,7 @@ fn run_marked(
     stack_mark: u8,
     watch: &[(u16, u16)],
     limit: u32,
+    window: u32,
 ) -> Option<Outcome> {
     let mut script = Script {
         code: vec![],
@@ -642,6 +691,9 @@ fn run_marked(
         "the script reaches the end of bank B"
     );
     let mut m = Machine::new(rom).expect("the ROM boots");
+    if window != 0 {
+        m.set_lcd_busy_window(window);
+    }
     if ports {
         os_ports(&mut m);
     }
@@ -727,11 +779,12 @@ fn run_marked(
     };
     let lcd = pixels(m.lcd());
     let lcd_ram = pixels(m.lcd_ram());
-    let lcd_writes = m
+    let lcd_trace: Vec<LcdAccess> = m
         .take_lcd_trace()
         .into_iter()
-        .filter(|a| a.is_write() && matches!(a.port, 0x10 | 0x11))
+        .filter(|a| matches!(a.port, 0x10 | 0x11))
         .collect();
+    let lcd_writes = lcd_trace.iter().filter(|a| a.is_write()).copied().collect();
     let vars = m.read_ram(image.vars, usize::from(VARS_LEN));
     Some(Outcome {
         frame,
@@ -740,6 +793,7 @@ fn run_marked(
         lcd,
         lcd_ram,
         lcd_writes,
+        lcd_trace,
         vars,
         pc,
         stack,
@@ -753,7 +807,7 @@ fn run_marked(
 pub fn run_watched(image: Image, ops: &[Op], watch: &[(u16, u16)]) -> Outcome {
     let settings = (Speed::Mhz6, true);
     run_marked(
-        STUB_ROM, false, image, image.code, settings, ops, true, MARK, watch, LIMIT,
+        STUB_ROM, false, image, image.code, settings, ops, true, MARK, watch, LIMIT, 0,
     )
     .expect("the script halts")
 }

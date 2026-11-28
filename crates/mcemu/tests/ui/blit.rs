@@ -4,7 +4,7 @@ use mcui::canvas::{Call, Canvas};
 
 /// Speed and whether the TI-OS wait states are programmed. Without them the LCD controller's
 /// busy window is all that holds a write back.
-const SETTINGS: [(Speed, bool); 4] = [
+pub const SETTINGS: [(Speed, bool); 4] = [
     (Speed::Mhz6, true),
     (Speed::Mhz15, true),
     (Speed::Mhz6, false),

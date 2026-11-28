@@ -269,11 +269,11 @@ fn blits_of_few_rows_and_the_row_routines_cost_what_they_are_pinned_at() {
         dir,
     };
     let cases: Vec<(&str, Speed, Vec<Op>, u32)> = vec![
-        ("blit of FFh", Speed::Mhz6, blit(0xFF), 74253),
-        ("blit of FFh", Speed::Mhz15, blit(0xFF), 150977),
-        ("blit of one row", Speed::Mhz6, blit(0x08), 13037),
-        ("blit of two rows", Speed::Mhz6, blit(0x18), 21804),
-        ("blit of no row", Speed::Mhz6, blit(0x00), 418),
+        ("blit of FFh", Speed::Mhz6, blit(0xFF), 73486),
+        ("blit of FFh", Speed::Mhz15, blit(0xFF), 150930),
+        ("blit of one row", Speed::Mhz6, blit(0x08), 13644),
+        ("blit of two rows", Speed::Mhz6, blit(0x18), 22375),
+        ("blit of no row", Speed::Mhz6, blit(0x00), 448),
         ("clear of one row", Speed::Mhz6, rows(clear(1)), 1401),
         ("clear of six rows", Speed::Mhz6, rows(clear(6)), 5091),
         ("shift of one row", Speed::Mhz6, rows(shift(1, 0)), 1416),

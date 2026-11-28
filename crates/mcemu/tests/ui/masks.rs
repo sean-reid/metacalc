@@ -260,6 +260,9 @@ fn the_empty_mask_writes_the_two_modes_and_nothing_else() {
 
 /// The row the handler marks in `ui_dirty`, row 5.
 const HANDLER_BIT: u8 = 0x20;
+/// The RAM byte that holds the bit the next run of the handler marks: it starts at `HANDLER_BIT` and
+/// moves up one bit a run, so a mark lost to the blit's clear is not hidden by an earlier run's.
+const HANDLER_NEXT: u16 = 0xC800;
 /// The frame byte the handler sets, in row 1, and the value it sets.
 const HANDLER_AT: u16 = REAL.frame + 96 + 5;
 const HANDLER_BYTE: u8 = 0xC3;
@@ -275,19 +278,27 @@ fn writing_rom() -> Vec<u8> {
     let mut rom = mcemu::STUB_ROM.to_vec();
     assert_eq!(rom[0x38], 0xC3, "jp isr");
     let at = (0x100..0x3F00)
-        .find(|&a| rom[a..a + 48].iter().all(|&b| b == 0xFF))
+        .find(|&a| rom[a..a + 64].iter().all(|&b| b == 0xFF))
         .expect("room for a handler");
     let word = |a: u16| a.to_le_bytes();
     let dirty = REAL.vars + u16::from(dirty_at());
     let mut isr = vec![0xF5, 0xDB, 0x03, 0xF5, 0xAF, 0xD3, 0x03, 0xF1, 0xD3, 0x03];
     isr.extend([0x3E, 0x80, 0xD3, 0x10]);
-    isr.extend([0x3A, word(dirty)[0], word(dirty)[1]]);
-    isr.extend([0xF6, HANDLER_BIT]);
-    isr.extend([0x32, word(dirty)[0], word(dirty)[1]]);
+    isr.push(0xC5);
+    isr.extend([
+        0x3A,
+        word(HANDLER_NEXT)[0],
+        word(HANDLER_NEXT)[1],
+        0x4F,
+        0x87,
+    ]);
+    isr.extend([0x32, word(HANDLER_NEXT)[0], word(HANDLER_NEXT)[1]]);
+    isr.extend([0x3A, word(dirty)[0], word(dirty)[1], 0xB1]);
+    isr.extend([0x32, word(dirty)[0], word(dirty)[1], 0xC1]);
     isr.extend([0x3E, HANDLER_BYTE]);
     isr.extend([0x32, word(HANDLER_AT)[0], word(HANDLER_AT)[1]]);
     isr.extend([0xF1, 0xFB, 0xED, 0x4D]);
-    assert!(isr.len() <= 48);
+    assert!(isr.len() <= 64);
     rom[at..at + isr.len()].copy_from_slice(&isr);
     rom[0x39..0x3B].copy_from_slice(&word(at as u16));
     rom
@@ -308,6 +319,7 @@ fn handled_script(mask: u8, delay: u16) -> Vec<Op> {
         Op::SetVar(dirty_at(), mask),
         Op::SetVar(sent_at(), mask ^ 0xA5),
         Op::ClearLcdWrites,
+        Op::Poke(HANDLER_NEXT, HANDLER_BIT),
         Op::Interrupts(true),
         Op::Delay(delay),
         Op::Blit,
@@ -332,6 +344,11 @@ fn quiet(mask: u8) -> (Vec<(u8, u8)>, Vec<bool>) {
     (writes(&got), got.lcd_ram)
 }
 
+/// The bits the handler's runs from the `first`th on mark, `count` of them.
+fn handler_bits(first: usize, count: usize) -> u8 {
+    (first..first + count).fold(0, |bits, k| bits | HANDLER_BIT << k)
+}
+
 /// What a handled run shows: `Ok` with whether the handler ran after the blit's last write, or the first way
 /// the run differs from the blit with no interrupt, the handler's own writes aside.
 fn judge(got: &Outcome, mask: u8) -> Result<bool, String> {
@@ -346,7 +363,7 @@ fn judge(got: &Outcome, mask: u8) -> Result<bool, String> {
     if all[..start].iter().any(|&w| w != handler) {
         return Err("a write before the blit that is not the handler's".into());
     }
-    let marked = if before > 0 { mask | HANDLER_BIT } else { mask };
+    let marked = mask | handler_bits(0, before);
     let (want, want_lcd) = quiet(marked);
     let end = start + want.len();
     if all.len() < end || all[start..end] != want[..] {
@@ -371,7 +388,7 @@ fn judge(got: &Outcome, mask: u8) -> Result<bool, String> {
         return Err(format!("ui_sent is {sent:02X}, not {marked:02X}"));
     }
     let dirty = got.vars[usize::from(dirty_at())];
-    let left = if after > 0 { HANDLER_BIT } else { 0 };
+    let left = handler_bits(before, after);
     if dirty != left {
         return Err(format!("ui_dirty is {dirty:02X}, not {left:02X}"));
     }
@@ -395,39 +412,27 @@ fn sweep(rom: &[u8], code: &[u8], mask: u8) -> Result<usize, String> {
     Ok(held)
 }
 
-/// The blit's code with its `di` moved from the top to just after it reads the mask: the bytes from
-/// after the di to the mask read move one place down, the polls' jump targets with them.
+/// The blit's code with its `di` moved from the top to just before the jump to the list build, after
+/// the mask is read, cleared, stored in ui_sent and sorted into its three ways: the bytes between
+/// move one place down. The jumps among them go to labels outside the moved bytes.
 fn di_after_the_mask(code: &[u8]) -> Vec<u8> {
     let di = usize::from(label(REAL, "bl_mask")) - 0x4000;
     assert_eq!(code[di], 0xF3, "the di");
-    let dirty = label(REAL, "ui_dirty").to_le_bytes();
-    let read = [0x21, dirty[0], dirty[1], 0x7E];
-    let end = (di..di + 120)
-        .find(|&at| code[at..at + 4] == read)
-        .expect("the mask read")
-        + 4;
+    let list = label(REAL, "ui_blit_list").to_le_bytes();
+    let jump = [0xC3, list[0], list[1]];
+    let end = (di..di + 60)
+        .find(|&at| code[at..at + 3] == jump)
+        .expect("the jump to the list build");
     let mut out = code.to_vec();
     out.copy_within(di + 1..end, di);
     out[end - 1] = 0xF3;
-    let mut shifted = 0;
-    for at in di..end - 2 {
-        if out[at] == 0xF2 {
-            let target = u16::from_le_bytes([out[at + 1], out[at + 2]]);
-            let first = 0x4000 + di as u16;
-            if (first..first + 120).contains(&target) {
-                out[at + 1..at + 3].copy_from_slice(&(target - 1).to_le_bytes());
-                shifted += 1;
-            }
-        }
-    }
-    assert_eq!(shifted, 2, "the two polls' jumps");
     out
 }
 
 #[test]
 fn a_handler_runs_before_or_after_a_blit_never_in_it_and_each_way_of_losing_the_di_shows() {
     let rom = writing_rom();
-    for mask in [0x18, 0x4C] {
+    for mask in [0x18, 0x0D] {
         let held = sweep(&rom, REAL.code, mask)
             .unwrap_or_else(|e| panic!("mask {mask:02X}: the blit as it is: {e}"));
         println!("mask {mask:02X}: the handler ran after the blit in {held} phases");
@@ -446,8 +451,27 @@ fn a_handler_runs_before_or_after_a_blit_never_in_it_and_each_way_of_losing_the_
         ("the di removed", gone),
         ("the di after the mask is read", late),
     ] {
-        let err = sweep(&rom, &code, 0x18).expect_err(&format!("{what}: no phase showed it"));
-        println!("{what}: {err}");
+        // a handler that pushes below the list is a run the harness refuses as a panic
+        let shown =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sweep(&rom, &code, 0x18)));
+        match shown {
+            Ok(run) => {
+                let err = run.expect_err(&format!("{what}: no phase showed it"));
+                println!("{what}: {err}");
+            }
+            Err(panic) => {
+                let text = panic
+                    .downcast_ref::<String>()
+                    .cloned()
+                    .or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()))
+                    .unwrap_or_default();
+                assert!(
+                    text.contains("RAM outside the two blocks changed"),
+                    "{what}: {text}"
+                );
+                println!("{what}: {text}");
+            }
+        }
     }
 }
 
