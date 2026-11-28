@@ -143,24 +143,24 @@ fn typed(list: &mut Lister, mirror: &mut Mirror, text: &str, at: &str, pins: &[u
 /// What the presses of `text` cost under `name`, measured on ring at 6 MHz with their frames.
 fn first_pins(name: &str, text: &str) -> &'static [u32] {
     match (name, text) {
-        ("All", "s") => &[464_153],
-        ("All", "k") => &[243_932],
-        ("All", "sg") => &[464_153, 309_358],
-        ("Theorems", "s") => &[516_961],
-        ("Theorems", "k") => &[276_559],
-        ("Theorems", "sg") => &[516_961, 354_816],
-        ("Axioms", "s") => &[1_016_548],
-        ("Axioms", "k") => &[281_718],
-        ("Axioms", "sg") => &[1_016_548, 224_910],
-        ("Unchecked, ones", "s") => &[594_843],
-        ("Unchecked, ones", "k") => &[342_688],
-        ("Unchecked, ones", "sg") => &[594_843, 437_114],
-        ("Unchecked, none checked", "s") => &[571_569],
-        ("Unchecked, none checked", "k") => &[334_409],
-        ("Unchecked, none checked", "sg") => &[571_569, 429_925],
-        ("Unchecked, no table", "s") => &[467_590],
-        ("Unchecked, no table", "k") => &[247_127],
-        ("Unchecked, no table", "sg") => &[467_590, 312_754],
+        ("All", "s") => &[463_386],
+        ("All", "k") => &[243_165],
+        ("All", "sg") => &[463_386, 308_591],
+        ("Theorems", "s") => &[516_194],
+        ("Theorems", "k") => &[275_792],
+        ("Theorems", "sg") => &[516_194, 354_049],
+        ("Axioms", "s") => &[1_015_781],
+        ("Axioms", "k") => &[280_951],
+        ("Axioms", "sg") => &[1_015_781, 224_143],
+        ("Unchecked, ones", "s") => &[594_076],
+        ("Unchecked, ones", "k") => &[341_921],
+        ("Unchecked, ones", "sg") => &[594_076, 436_347],
+        ("Unchecked, none checked", "s") => &[570_802],
+        ("Unchecked, none checked", "k") => &[333_642],
+        ("Unchecked, none checked", "sg") => &[570_802, 429_158],
+        ("Unchecked, no table", "s") => &[466_823],
+        ("Unchecked, no table", "k") => &[246_360],
+        ("Unchecked, no table", "sg") => &[466_823, 311_987],
         other => panic!("no pin for {other:?}"),
     }
 }
@@ -235,7 +235,7 @@ fn on_ring_the_worst_prefixes_and_the_walk_back_fit_the_budget() {
         "eleqtrrd",
         "All, eleqtrrd",
         &[
-            455_111, 356_199, 327_662, 329_080, 338_820, 341_461, 343_714, 353_370,
+            454_344, 355_432, 326_895, 328_313, 338_053, 340_694, 342_947, 352_603,
         ],
     );
     println!("PIN All, eleqtrrd: {:?}", costs);
@@ -247,7 +247,7 @@ fn on_ring_the_worst_prefixes_and_the_walk_back_fit_the_budget() {
         "sylan9er",
         "All, sylan9er",
         &[
-            464_153, 331_405, 334_251, 326_151, 328_901, 323_520, 331_736, 287_891,
+            463_386, 330_638, 333_484, 325_384, 328_134, 322_753, 330_969, 287_124,
         ],
     );
     println!("PIN All, sylan9er: {:?}", costs);
@@ -255,12 +255,12 @@ fn on_ring_the_worst_prefixes_and_the_walk_back_fit_the_budget() {
         (
             Kind::Axioms,
             None,
-            &[502_699, 464_450, 430_205, 366_798, 370_257, 374_730][..],
+            &[501_932, 463_683, 429_438, 366_031, 369_490, 373_963][..],
         ),
         (
             Kind::Unchecked,
             Some(ones()),
-            &[543_905, 446_142, 458_620, 461_981, 456_671][..],
+            &[543_138, 445_375, 457_853, 461_214, 455_904][..],
         ),
     ] {
         let mut list = ring(table.as_deref());
@@ -292,11 +292,11 @@ fn on_ring_the_worst_prefixes_and_the_walk_back_fit_the_budget() {
 
 fn ending(name: &str) -> u32 {
     match name {
-        "f2" => 244_600,
-        "clear" => 244_495,
-        "down" => 245_118,
-        "right" => 246_615,
-        "up" => 236_432,
+        "f2" => 243_833,
+        "clear" => 243_728,
+        "down" => 244_351,
+        "right" => 245_848,
+        "up" => 235_665,
         other => panic!("{other}"),
     }
 }
@@ -304,10 +304,10 @@ fn ending(name: &str) -> u32 {
 /// The cost of the first "s" and of the three F3 presses after it, from `kind`, on ring with a table of ones.
 fn f3_pins(kind: Kind) -> (u32, [u32; 3]) {
     match kind {
-        Kind::All => (497_912, [566_766, 1_069_520, 634_734]),
-        Kind::Theorems => (550_720, [1_069_520, 634_734, 498_843]),
-        Kind::Axioms => (1_050_256, [609_546, 498_843, 566_766]),
-        Kind::Unchecked => (594_843, [498_843, 566_766, 1_069_520]),
+        Kind::All => (497_145, [565_999, 1_068_753, 633_967]),
+        Kind::Theorems => (549_953, [1_068_753, 633_967, 498_076]),
+        Kind::Axioms => (1_049_489, [608_779, 498_076, 565_999]),
+        Kind::Unchecked => (594_076, [498_076, 565_999, 1_068_753]),
     }
 }
 
@@ -326,7 +326,7 @@ fn on_ring_the_keys_that_end_a_find_and_f3_with_a_prefix_fit_the_budget() {
     ] {
         place(&mut list, first);
         let mut mirror = Mirror::new(&labels, items.clone());
-        typed(&mut list, &mut mirror, "d", name, &[465_019]);
+        typed(&mut list, &mut mirror, "d", name, &[464_252]);
         let (cost, answer) = press(&mut list, key, 0);
         within(name, cost, ending(name));
         assert_eq!(answer, 1, "{name}");
@@ -385,5 +385,5 @@ fn on_ring_a_letter_that_misses_over_a_table_of_ones_costs_the_whole_range_of_st
     assert_eq!(list.frame_now()[7], 0x81, "the app says miss");
     println!("Unchecked, every assertion 1, s: {cost}");
     assert!(cost < BUDGET, "{cost} against {BUDGET}");
-    within("Unchecked, every assertion 1, s", cost, 482_227);
+    within("Unchecked, every assertion 1, s", cost, 481_460);
 }

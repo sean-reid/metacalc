@@ -267,12 +267,12 @@ fn on_the_reference_os_opening_frrlem1_and_pressing_down_cost_what_the_header_sa
 }
 
 /// The measured total of the open of frrlem1 and of a key that stays.
-const OPEN_COST: u32 = 1_584_386;
+const OPEN_COST: u32 = 1_583_619;
 const STAY_COST: u32 = 218;
 const STAY_UP_COST: u32 = 146;
 const TOKEN_COST: u32 = 6_311;
 const INK_COST: u32 = 17_896;
-const BACK_COST: u32 = 1_759_578;
+const BACK_COST: u32 = 1_758_811;
 
 #[test]
 #[ignore = "needs the reference ROM image"]
@@ -513,12 +513,12 @@ fn on_the_reference_os_every_routine_of_the_dist_screen_keeps_interrupts_and_spe
 /// What a scroll with its frame costs on the 16 rows of 6 pairs, by key and first row it starts from.
 fn scroll_cost(code: u8, from: usize) -> u32 {
     match (code, from) {
-        (KEY_DOWN, 0) => 1_322_780,
-        (KEY_UP, 1) => 1_245_164,
-        (KEY_DOWN, 5) => 1_721_014,
-        (KEY_UP, 6) => 1_642_092,
-        (KEY_DOWN, 9) => 2_031_921,
-        (KEY_UP, 10) => 1_964_057,
+        (KEY_DOWN, 0) => 1_322_013,
+        (KEY_UP, 1) => 1_244_397,
+        (KEY_DOWN, 5) => 1_720_247,
+        (KEY_UP, 6) => 1_641_325,
+        (KEY_DOWN, 9) => 2_031_154,
+        (KEY_UP, 10) => 1_963_290,
         _ => panic!("no figure for key {code} from row {from}"),
     }
 }

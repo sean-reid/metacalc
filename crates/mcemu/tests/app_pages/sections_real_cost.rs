@@ -274,7 +274,7 @@ const JUMP_PINS: &[(&str, u32)] = &[
 /// The slowest move of ring's stage: Down from the cursor four rows into a view whose first title is
 /// the one that makes the six rows costliest, 339,185 T-states for the frame and 457 for the key. It is
 /// over MOVE_BUDGET, which a move should fit, so it is pinned at what it measures.
-const WORST_MOVE_OVER_THE_BUDGET: u32 = 339_642;
+const WORST_MOVE_OVER_THE_BUDGET: u32 = 338_875;
 /// The first title of that view.
 const WORST_MOVE_FIRST_TITLE: usize = 123;
 
@@ -522,8 +522,8 @@ fn on_the_reference_os_the_jump_with_the_lists_frame_fits_its_budget_under_each_
 
 /// The push and the jump where the kind shows nothing, with their frames, on ring's stage: scr_key, the draw
 /// and the blit.
-const NOTHING_PUSH: u32 = 405_452;
-const NOTHING_JUMP: u32 = 747_090;
+const NOTHING_PUSH: u32 = 404_685;
+const NOTHING_JUMP: u32 = 746_323;
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
