@@ -206,6 +206,8 @@ key_on:
 #ifdef REF_BLIT
 #define BLIT_CALL blit_all
 #include "ui/blit.inc"
+#include "ui/bllist.inc"
+#include "ui/bllast.inc"
 
 ; ui_blit with every text row marked, which sends the whole frame.
 blit_all:
