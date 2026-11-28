@@ -326,13 +326,13 @@ fn long_walk(checking: bool) {
 /// the walk is the checking one, a little under what a run printed.
 const LCD_CHECKS_FLOOR: [[usize; 2]; 8] = [
     [0, 0],
-    [340, 330],
-    [410, 420],
-    [22, 22],
-    [175, 170],
-    [0, 27],
-    [2_100, 2_100],
-    [210, 205],
+    [250, 268],
+    [165, 168],
+    [13, 13],
+    [55, 51],
+    [0, 19],
+    [2_000, 1_990],
+    [215, 212],
 ];
 
 #[test]

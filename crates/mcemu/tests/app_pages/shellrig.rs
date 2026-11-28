@@ -14,7 +14,7 @@ thread_local! {
 }
 
 /// Frames this thread has checked against the LCD since the last `reset_lcd_checks`, by the kind of
-/// the screen on top.
+/// the screen on top. A frame counts once, however many times it is checked.
 pub fn lcd_checks() -> BTreeMap<u8, usize> {
     LCD_CHECKS.with(|c| c.borrow().clone())
 }
@@ -227,6 +227,8 @@ pub struct Shell {
     /// How many times the usual time a key gets to finish: a library of 10,000 assertions makes
     /// each enter take longer than the allowance of the others.
     pub patience: u32,
+    /// The count of blits when the LCD was last checked against the frame.
+    pub checked: Option<u16>,
 }
 
 fn patch_slot(m: &mut Machine, built: &Built, kind: u8, slot: usize, to: u16) {
@@ -288,7 +290,11 @@ impl Shell {
             );
             install_hooks(m, built, enter);
         });
-        Shell { app, patience: 1 }
+        Shell {
+            app,
+            patience: 1,
+            checked: None,
+        }
     }
 
     /// Whether the CPU is inside a reader, fm or kernel call, where bank B can show the library's flash
@@ -517,8 +523,12 @@ impl Shell {
             differ, 0,
             "{what}: pixels where the LCD differs from the frame"
         );
-        let kind = self.top_kind();
-        LCD_CHECKS.with(|c| *c.borrow_mut().entry(kind).or_default() += 1);
+        let drawn = self.blits();
+        if self.checked != Some(drawn) {
+            self.checked = Some(drawn);
+            let kind = self.top_kind();
+            LCD_CHECKS.with(|c| *c.borrow_mut().entry(kind).or_default() += 1);
+        }
     }
 
     /// The LCD's pixels packed 8 to a byte, which is what the OS copies over saveSScreen at an

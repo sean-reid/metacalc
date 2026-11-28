@@ -117,7 +117,7 @@ fn the_scroll_runs_to_the_last_row_and_back_with_every_frame_the_models() {
     }
     leave(&mut walker);
     assert_lcd_checks("the Dist scroll", [KIND_DIST, KIND_THEOREM], |kind| {
-        if kind == KIND_DIST { 84 } else { 1 }
+        if kind == KIND_DIST { 81 } else { 1 }
     });
 }
 

@@ -101,7 +101,7 @@ fn a_walk_by_page_from_either_end_and_from_between_has_the_models_frames() {
         }
     }
     assert_eq!(pages, 65, "the pages walked");
-    assert_lcd_checks("the page walk", [KIND_SECTIONS], |_| 98);
+    assert_lcd_checks("the page walk", [KIND_SECTIONS], |_| 84);
 }
 
 /// Every title of each stage of the shipped list walked down and up by `scan`, `step` titles a key, with
