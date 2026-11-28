@@ -445,3 +445,66 @@ fn a_proof_whose_goal_has_31_subgoals_has_a_tree_and_one_with_32_is_too_large() 
     let err = lib.goals(index(&lib, "thm")).err();
     assert_eq!(err, Some("its proof is too large"));
 }
+
+/// The labels of a balanced wff of `n` nodes, each a syntax axiom of its own, over `wp`.
+fn balanced(n: usize, next: &mut usize, out: &mut Vec<String>) {
+    if n == 0 {
+        out.push("wp".into());
+        return;
+    }
+    let left = (n - 1) / 2;
+    balanced(left, next, out);
+    balanced(n - 1 - left, next, out);
+    out.push(format!("wb{next}"));
+    *next += 1;
+}
+
+/// A library of one theorem that proves `|- p` through `|- F` and `|- ( F -> p )`, where `F` has
+/// `k` distinct binary syntax axioms over `p`: its reference list holds `k + 3` entries.
+fn refs(k: usize) -> (Lib, usize) {
+    let mut src = String::from(
+        "$c |- wff ( ) -> $.\n$v p q $.\nwp $f wff p $.\nwq $f wff q $.\n\
+         wi $a wff ( p -> q ) $.\nax-top $a |- p $.\n\
+         ${\n  min $e |- p $.\n  maj $e |- ( p -> q ) $.\n  ax-mp $a |- q $.\n$}\n",
+    );
+    for i in 0..k {
+        src += &format!("wb{i} $a wff ( p -> q ) $.\n");
+    }
+    let mut labels = Vec::new();
+    balanced(k, &mut 0, &mut labels);
+    let phi = labels.join(" ");
+    src += &format!(
+        "${{\n  h $e |- p $.\n  thm $p |- p $= {phi} wp {phi} ax-top {phi} wp wi ax-top ax-mp $.\n$}}\n"
+    );
+    let source = db(&src);
+    let all: Vec<mm::StmtId> = (0..source.stmts.len() as mm::StmtId).collect();
+    let bytes = library::pack(&source, &all).expect("the library packs");
+    let decoded = library::decode(&bytes).unwrap();
+    let thm = decoded
+        .assertions
+        .iter()
+        .find(|a| a.label == "thm")
+        .unwrap();
+    let stored = thm.references.len();
+    let table = statuses(&bytes, &[], &[]);
+    let lib = Lib::new(
+        Installed {
+            name: "refs".into(),
+            bytes,
+        },
+        table,
+    )
+    .unwrap();
+    (lib, stored)
+}
+
+#[test]
+fn a_proof_of_512_references_has_a_tree_and_one_of_513_is_too_large() {
+    let (lib, stored) = refs(509);
+    assert_eq!(stored, 512, "the precondition");
+    lib.goals(index(&lib, "thm")).expect("512 references fit");
+    let (lib, stored) = refs(510);
+    assert_eq!(stored, 513, "the precondition");
+    let err = lib.goals(index(&lib, "thm")).err();
+    assert_eq!(err, Some("its proof is too large"));
+}

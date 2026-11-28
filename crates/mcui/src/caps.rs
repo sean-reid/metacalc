@@ -20,6 +20,12 @@ pub const MAX_SUBGOALS: usize = 31;
 pub const MAX_LINKS: usize = 857;
 /// Nodes of a proof tree, a goal counting once for each use.
 pub const MAX_PROOF_NODES: u64 = 16_777_215;
+/// Entries of a stored proof's reference list, dummy variables included.
+pub const MAX_REFS: usize = 512;
+/// Entries on the stack of a stored proof at once.
+pub const MAX_STACK_ENTRIES: usize = 256;
+/// Save markers of a stored proof.
+pub const MAX_SAVED_STEPS: usize = 512;
 
 /// Whether one statement is inside the per-statement caps.
 pub fn statement_within(expr: &Expr) -> bool {

@@ -340,7 +340,7 @@ pwp_save:
 pwp_saving:
 	ld de,(pv_nsaved)
 	ld a,d
-	cp 2
+	cp PW_MAX_SAVED >> 8
 	jr c,pwp_room
 	ld a,PW_ERR_SAVED
 	jp pw_leave

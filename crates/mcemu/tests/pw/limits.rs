@@ -264,25 +264,22 @@ pub fn deep(entries: usize) -> (Vec<u8>, u16) {
     (bytes, n)
 }
 
-/// The most entries the proof of theorem `n` holds at once, counted from the decoded library: a
-/// hypothesis pushes one, a reference takes as many as its assertion has hypotheses and pushes one.
+/// The most entries the proof of theorem `n` holds at once, counted from the decoded library by
+/// the format's rule: a hypothesis, a dummy variable and a saved step push one entry, an assertion
+/// takes as many entries as it has hypotheses and pushes one.
 pub fn peak_entries(bytes: &[u8], n: u16) -> usize {
     use mcpack::library::{Reference, Step};
     let library = mcpack::library::decode(bytes).unwrap();
     let a = &library.assertions[usize::from(n)];
+    let hyps = a.hypotheses.len();
     let (mut height, mut peak) = (0usize, 0usize);
     for step in &a.proof {
         let Step::Number(k) = *step else { continue };
-        let hyps = a.hypotheses.len();
-        if k < hyps {
-            height += 1;
-        } else if let Some(r) = a.references.get(k - hyps) {
-            let takes = match r {
-                Reference::Assertion(i) => library.assertions[*i].hypotheses.len(),
-                _ => 0,
-            };
-            height = height - takes + 1;
-        }
+        let takes = match k.checked_sub(hyps).and_then(|r| a.references.get(r)) {
+            Some(Reference::Assertion(i)) => library.assertions[*i].hypotheses.len(),
+            _ => 0,
+        };
+        height = height.saturating_sub(takes) + 1;
         peak = peak.max(height);
     }
     peak
@@ -294,21 +291,18 @@ fn the_256th_stack_entry_is_read_and_the_257th_is_refused() {
     let l = layout(&bytes, usize::from(n));
     assert_eq!((l.nhyps, l.nrefs), (2, 2));
     assert_eq!(peak_entries(&bytes, n), 256, "the precondition");
-    assert_eq!(
-        peak_entries(&deep(257).0, deep(257).1),
-        257,
-        "the precondition"
-    );
-    assert_eq!(
-        peak_entries(&deep(255).0, deep(255).1),
-        255,
-        "the precondition"
-    );
+    let (past, past_n) = deep(257);
+    assert_eq!(peak_entries(&past, past_n), 257, "the precondition");
+    let (below, below_n) = deep(255);
+    assert_eq!(peak_entries(&below, below_n), 255, "the precondition");
     accepted(&bytes, n, counts(256 + 254 + 1, 1, 0, 1), "256 entries");
-    let (bytes, n) = deep(257);
-    refused(&bytes, n, STACK, "257 entries");
-    let (bytes, n) = deep(255);
-    accepted(&bytes, n, counts(255 + 253 + 1, 1, 0, 1), "255 entries");
+    refused(&past, past_n, STACK, "257 entries");
+    accepted(
+        &below,
+        below_n,
+        counts(255 + 253 + 1, 1, 0, 1),
+        "255 entries",
+    );
 }
 
 #[test]

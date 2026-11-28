@@ -4,10 +4,12 @@
 ; FM_TOKENS, 3 bytes in 4 of the walk's stack and tables, all of its $C00:
 PW_ENTRIES          .equ FM_TOKENS
 PW_ENTRIES_SIZE     .equ $100
+PW_MAX_ENTRIES      .equ 256
 PW_STARTS           .equ FM_TOKENS + $100
 PW_STARTS_SIZE      .equ $200
 PW_SAVED            .equ FM_TOKENS + $300
 PW_SAVED_SIZE       .equ $200
+PW_MAX_SAVED        .equ 512
 PW_SIZES            .equ FM_TOKENS + $500
 PW_SIZES_SIZE       .equ $300
 PW_MEMO             .equ FM_TOKENS + $800
@@ -16,6 +18,18 @@ PW_MEMO_SIZE        .equ PW_MAX_REFS * 2
 PW_TOKENS_USED      .equ PW_MEMO + PW_MEMO_SIZE - FM_TOKENS
 #if PW_TOKENS_USED != FM_TOKENS_SIZE
  .error "the walk's tables are meant to fill fm's token store"
+#endif
+#if PW_MAX_ENTRIES != PW_ENTRIES_SIZE
+ .error "the entry column holds a byte for each entry"
+#endif
+#if PW_MAX_ENTRIES != $100
+ .error "pw_push compares the high byte of the entry count: the stack holds 256 entries"
+#endif
+#if PW_MAX_SAVED != PW_SAVED_SIZE
+ .error "the saved column holds a byte for each saved step"
+#endif
+#if PW_MAX_SAVED & $FF
+ .error "pwp_saving compares the high byte of the saved count: a multiple of 256 saved steps"
 #endif
 #if PW_SIZES_SIZE < 3 * 255
  .error "a size is 3 bytes and a proof has at most 255 goals"

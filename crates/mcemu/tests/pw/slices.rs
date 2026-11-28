@@ -5,8 +5,15 @@ use crate::state::*;
 use crate::support::*;
 use mcpack::library::{Library, decode};
 
-/// The budget the header recommends for the idle hook.
-pub const RECOMMENDED: u16 = 26;
+/// The budget the header recommends for the idle hook, PW_IDLE_BUDGET in the built image.
+pub fn recommended() -> u16 {
+    u16::try_from(constant_of(PW.labels, "PW_IDLE_BUDGET")).unwrap()
+}
+
+#[test]
+fn the_idle_budget_is_the_one_the_pinned_costs_were_measured_at() {
+    assert_eq!(recommended(), 26);
+}
 
 /// Units of work the header counts for theorem `n`: a hypothesis, a reference and each number or
 /// save marker of the proof.
@@ -82,7 +89,7 @@ pub fn cut_equals_uncut(name: &str, bytes: &[u8], budgets: &[u16], every: usize)
 #[test]
 fn a_walk_cut_into_slices_leaves_the_bytes_the_uncut_walk_leaves() {
     let bytes = fixture();
-    let done = cut_equals_uncut("fixture", &bytes, &[1, 2, 7, RECOMMENDED], 1);
+    let done = cut_equals_uncut("fixture", &bytes, &[1, 2, 7, recommended()], 1);
     assert_eq!(done, 4 * 8);
 }
 
@@ -90,7 +97,7 @@ fn a_walk_cut_into_slices_leaves_the_bytes_the_uncut_walk_leaves() {
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn every_theorem_of_ring_cut_into_slices_equals_the_uncut_walk() {
     let bytes = crate::libs::shipped("ring");
-    let done = cut_equals_uncut("ring", &bytes, &[1, 2, 7, RECOMMENDED], 1);
+    let done = cut_equals_uncut("ring", &bytes, &[1, 2, 7, recommended()], 1);
     assert_eq!(done, 4 * 3049);
 }
 
@@ -116,7 +123,7 @@ fn each_refusal_met_in_a_later_slice_gives_the_status_of_the_uncut_walk() {
     let mut statuses = std::collections::BTreeSet::new();
     let mut cut = Vec::new();
     for e in exits() {
-        for budget in [1u16, 2, 7, RECOMMENDED] {
+        for budget in [1u16, 2, 7, recommended()] {
             let mut rig = rigged(&e, 0, 0x81, false);
             rig.seed_result();
             let tc = provable(&e.bytes).unwrap();

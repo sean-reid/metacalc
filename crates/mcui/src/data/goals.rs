@@ -1,5 +1,6 @@
 use crate::caps;
 use crate::expr::{Expr, Shape};
+use mcpack::library::{Assertion, Reference, Step};
 use mcpack::mm::{Database, Kind, Node, StmtId, Sym, Tree};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -64,6 +65,40 @@ pub(super) fn within_caps(root: &Rc<Node>, sizes: &HashMap<*const Node, u64>) ->
     sizes[&Rc::as_ptr(root)] <= caps::MAX_PROOF_NODES
 }
 
+/// Whether the stored proof of assertion `i` is inside the caps of the walk that reads it: the
+/// reference list, the entries on the stack at once and the save markers. A hypothesis, a dummy
+/// variable and a saved step push one entry, a reference takes as many entries as the assertion it
+/// names has hypotheses and pushes one.
+pub(super) fn stored_within_caps(assertions: &[Assertion], i: usize) -> bool {
+    let a = &assertions[i];
+    if a.references.len() > caps::MAX_REFS {
+        return false;
+    }
+    let hyps = a.hypotheses.len();
+    let (mut height, mut saves) = (0usize, 0usize);
+    for step in &a.proof {
+        match *step {
+            Step::Save => {
+                saves += 1;
+                if saves > caps::MAX_SAVED_STEPS {
+                    return false;
+                }
+            }
+            Step::Number(k) => {
+                let takes = match k.checked_sub(hyps).and_then(|r| a.references.get(r)) {
+                    Some(Reference::Assertion(j)) => assertions[*j].hypotheses.len(),
+                    _ => 0,
+                };
+                height = height.saturating_sub(takes) + 1;
+                if height > caps::MAX_STACK_ENTRIES {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
 /// How a goal was proved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum By {
@@ -119,6 +154,7 @@ impl Goals {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcpack::library::Hypothesis;
 
     #[test]
     fn counts_over_a_tree_that_shares_its_children_saturate() {
@@ -209,5 +245,75 @@ mod tests {
         let mut sizes = HashMap::new();
         assert_eq!(measure(&past, &mut sizes), 16_777_216);
         assert!(!allowed(&past));
+    }
+
+    fn stored(hyps: usize, references: Vec<Reference>, proof: Vec<Step>) -> Assertion {
+        Assertion {
+            theorem: true,
+            label: "thm".into(),
+            hypotheses: (0..hyps)
+                .map(|_| Hypothesis::Essential(vec!["|-".into()]))
+                .collect(),
+            disjoint: Vec::new(),
+            conclusion: vec!["|-".into()],
+            extra_disjoint: Vec::new(),
+            references,
+            proof,
+        }
+    }
+
+    fn axiom(hyps: usize) -> Assertion {
+        Assertion {
+            theorem: false,
+            ..stored(hyps, Vec::new(), Vec::new())
+        }
+    }
+
+    fn inside(a: Assertion) -> bool {
+        stored_within_caps(&[axiom(2), a], 1)
+    }
+
+    #[test]
+    fn a_reference_list_of_512_is_inside_the_caps_and_one_of_513_is_not() {
+        let list = |n: usize| (0..n).map(|_| Reference::Invalid(0)).collect();
+        assert!(inside(stored(0, list(512), Vec::new())));
+        assert!(!inside(stored(0, list(513), Vec::new())));
+    }
+
+    #[test]
+    fn a_stack_of_256_entries_is_inside_the_caps_and_one_of_257_is_not() {
+        let push = |hyps: usize| (0..hyps).map(Step::Number).collect::<Vec<_>>();
+        assert!(inside(stored(256, Vec::new(), push(256))));
+        assert!(!inside(stored(257, Vec::new(), push(257))));
+    }
+
+    #[test]
+    fn a_saved_step_pushes_an_entry_and_a_reference_takes_those_of_its_hypotheses() {
+        let reuse = |n: usize| {
+            let mut proof = vec![Step::Number(0), Step::Save];
+            proof.extend(vec![Step::Number(1); n]);
+            stored(1, Vec::new(), proof)
+        };
+        assert!(inside(reuse(255)));
+        assert!(!inside(reuse(256)));
+        let folded = |after: usize| {
+            let mut proof = vec![Step::Number(0); 256];
+            proof.push(Step::Number(1));
+            proof.extend(vec![Step::Number(0); after]);
+            stored(1, vec![Reference::Assertion(0)], proof)
+        };
+        assert!(inside(folded(1)));
+        assert!(!inside(folded(2)));
+    }
+
+    #[test]
+    fn a_proof_with_512_save_markers_is_inside_the_caps_and_one_with_513_is_not() {
+        let saves = |n: usize| {
+            let mut proof = vec![Step::Number(0)];
+            proof.extend(vec![Step::Save; n]);
+            stored(1, Vec::new(), proof)
+        };
+        assert!(inside(saves(512)));
+        assert!(!inside(saves(513)));
     }
 }

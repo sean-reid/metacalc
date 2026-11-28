@@ -205,9 +205,9 @@
 ;   PW_ERR_NO_TABLE       48  pw_find with no walk that returned 0, or one whose table is not one
 ;                             the walk makes
 ; pw_more and pw_find give 2 for a block that is not wholly in bank B or touches the state block.
-; The caps on the entries and the saved steps are the kernel's CAP_STACK_ENTRIES and
-; CAP_SAVED_ENTRIES (kernel/ram.inc); the other numbers are PW_MAX_GOALS, PW_MAX_SUBGOALS,
-; PW_MAX_LINKS and PW_MAX_REFS in pw/ram.inc.
+; The caps on the entries and the saved steps, PW_MAX_ENTRIES and PW_MAX_SAVED, are the kernel's
+; CAP_STACK_ENTRIES and CAP_SAVED_ENTRIES (kernel/ram.inc); the other numbers are PW_MAX_GOALS,
+; PW_MAX_SUBGOALS, PW_MAX_LINKS and PW_MAX_REFS, all in pw/ram.inc.
 
 #include "pw/ram.inc"
 #include "pw/head.inc"
