@@ -393,7 +393,9 @@ pub fn hypotheses(floats: usize) -> (Vec<u8>, u16) {
         }
         (from..to - 1)
             .rev()
-            .fold(format!("v{}", to - 1), |tail, i| format!("( v{i} -> {tail} )"))
+            .fold(format!("v{}", to - 1), |tail, i| {
+                format!("( v{i} -> {tail} )")
+            })
     };
     let vars: String = (0..floats).map(|i| format!(" v{i}")).collect();
     let decls: String = (0..floats)
@@ -423,13 +425,25 @@ pub fn hypotheses(floats: usize) -> (Vec<u8>, u16) {
 #[test]
 fn a_theorem_of_112_hypotheses_is_read_and_one_of_113_is_refused() {
     let (bytes, n) = hypotheses(84);
-    assert_eq!(layout(&bytes, usize::from(n)).nhyps, 112, "the precondition");
+    assert_eq!(
+        layout(&bytes, usize::from(n)).nhyps,
+        112,
+        "the precondition"
+    );
     accepted(&bytes, n, counts(1, 1, 0, 1), "112 hypotheses");
     let (bytes, n) = hypotheses(85);
-    assert_eq!(layout(&bytes, usize::from(n)).nhyps, 113, "the precondition");
+    assert_eq!(
+        layout(&bytes, usize::from(n)).nhyps,
+        113,
+        "the precondition"
+    );
     refused(&bytes, n, HYPS, "113 hypotheses");
     let (bytes, n) = hypotheses(227);
-    assert_eq!(layout(&bytes, usize::from(n)).nhyps, 255, "the most a record holds");
+    assert_eq!(
+        layout(&bytes, usize::from(n)).nhyps,
+        255,
+        "the most a record holds"
+    );
     refused(&bytes, n, HYPS, "255 hypotheses");
 }
 

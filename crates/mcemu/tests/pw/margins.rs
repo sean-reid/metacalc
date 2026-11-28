@@ -4,7 +4,6 @@
 
 use crate::libs::{LIBRARIES, shipped};
 use crate::needsfig::expected;
-use crate::proofs::*;
 use crate::rig::*;
 use crate::shape::model_of;
 use crate::support::*;
@@ -71,7 +70,10 @@ fn figure(library: &str, measure: &str) -> (usize, String) {
         .unwrap_or_else(|| panic!("{library} has no line for {measure}"));
     let worst = line.split(" / ").nth(2).expect("a worst");
     let (value, rest) = worst.split_once(" (").expect("a theorem");
-    (value.parse().unwrap(), rest.trim_end_matches(')').to_string())
+    (
+        value.parse().unwrap(),
+        rest.trim_end_matches(')').to_string(),
+    )
 }
 
 #[test]
@@ -109,7 +111,12 @@ fn no_theorem_of_the_shipped_libraries_is_refused_by_the_model_or_by_the_walk() 
         let tc = provable(&bytes).unwrap();
         let mut rig = opened(&bytes);
         let (mut walked, mut syntax) = (0, 0);
-        for (n, a) in library.assertions.iter().enumerate().filter(|(_, a)| a.theorem) {
+        for (n, a) in library
+            .assertions
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| a.theorem)
+        {
             rig.seed_result();
             match rig.shape(n as u16, tc).status() {
                 SYNTAX => syntax += 1,

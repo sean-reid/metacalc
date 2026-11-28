@@ -435,10 +435,7 @@ pub fn measure(bytes: &[u8]) -> Vec<String> {
             &format!("proofs over {} {name}", worst.saturating_sub(1)),
             over(worst.saturating_sub(1)).to_string(),
         );
-        put(
-            &format!("proofs over {cap} {name}"),
-            over(cap).to_string(),
-        );
+        put(&format!("proofs over {cap} {name}"), over(cap).to_string());
     }
     out
 }

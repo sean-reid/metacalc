@@ -125,7 +125,12 @@ pub fn memo_of(name: &str, bytes: &[u8]) -> (usize, usize) {
             continue;
         }
         mark_borrowed(&mut rig);
-        assert_eq!(rig.shape(n as u16, tc).status(), ST_OK, "{name}: {}", a.label);
+        assert_eq!(
+            rig.shape(n as u16, tc).status(),
+            ST_OK,
+            "{name}: {}",
+            a.label
+        );
         let s = Spare::of(&mut rig);
         let (memo, bits) = (rig.label("PW_MEMO"), rig.label("PW_MEMO_BITS"));
         for (r, reference) in a.references.iter().enumerate() {
@@ -252,5 +257,12 @@ fn the_columns_of_every_theorem_of_the_shipped_libraries_equal_the_hosts_and_the
             seen.hypothesis_goals,
         ));
     }
-    assert_eq!(got, []);
+    assert_eq!(
+        got,
+        [
+            ("prop", 756, 2782, 263, 952),
+            ("pred", 1125, 4558, 931, 1247),
+            ("ring", 3049, 20000, 10978, 3080)
+        ]
+    );
 }

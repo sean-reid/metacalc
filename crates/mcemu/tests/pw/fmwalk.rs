@@ -78,7 +78,8 @@ fn drawn(rig: &mut Rig) -> Vec<u8> {
 
 /// fm opened and loaded with theorem `n`, a walk of it, then the calls that need a session: they
 /// answer NOT_OPEN, and after fm_open the statement loads with the widths and the frame of a
-/// machine that never ran a walk. The walk's applied column starts at the cache, so it always reaches it.
+/// machine that never ran a walk. The walk's applied column starts at the cache, so the walk
+/// always reaches it.
 fn closed_then_reopened(bytes: &[u8], n: u16) {
     let tc = provable(bytes).unwrap();
     let mut never = machine(bytes);
@@ -100,7 +101,11 @@ fn closed_then_reopened(bytes: &[u8], n: u16) {
     rig.seed_result();
     let (status, mores) = rig.sliced(n, tc, 4);
     assert_eq!((status, mores > 0), (ST_OK, true));
-    assert_ne!(widths(&mut rig), want_widths, "the walk overwrote the cache");
+    assert_ne!(
+        widths(&mut rig),
+        want_widths,
+        "the walk overwrote the cache"
+    );
     assert_eq!(
         fm_assertion(&mut rig, n),
         NOT_OPEN,

@@ -84,7 +84,12 @@ pub fn neighbours(rig: &Rig) -> Vec<(&'static str, u16, u16)> {
             l("KERNEL_RAM_LOW") + 0x100 - l("KV_READY") - 2,
         ),
     ];
-    out.extend(gaps("FM_LOW between the tables", low, l("FM_LOW_SIZE"), &taken));
+    out.extend(gaps(
+        "FM_LOW between the tables",
+        low,
+        l("FM_LOW_SIZE"),
+        &taken,
+    ));
     out.extend(gaps(
         "FM_TOKENS between the tables",
         l("FM_TOKENS"),

@@ -40,7 +40,10 @@ fn the_tables_lie_in_the_ranges_fm_leaves_alone_and_end_where_their_neighbours_b
     assert_eq!(l("PW_STACK_TOP"), l("FM_KEEP_LOW") + l("FM_KEEP_LOW_SIZE"));
 
     assert_eq!(l("PW_BY"), l("FM_SYMS"));
-    assert_eq!(end("PW_BY", "PW_BY_SIZE") + 2, l("FM_SYMS") + l("FM_SYMS_SIZE"));
+    assert_eq!(
+        end("PW_BY", "PW_BY_SIZE") + 2,
+        l("FM_SYMS") + l("FM_SYMS_SIZE")
+    );
 
     assert_eq!(l("PW_SAVEB"), l("FM_KEEP_HIGH"));
     assert_eq!(end("PW_SAVEB", "PW_SAVEB_SIZE"), l("PW_FEND"));
@@ -138,7 +141,13 @@ fn a_walk_at_each_cap_fills_its_table_to_the_last_byte() {
 
     let (_, mut rig) = boundary(&case_of(references(cap("PW_MAX_REFS"))), ST_OK);
     filled_to_the_end(&mut rig, "192 references", "PW_MEMO", "PW_MEMO_SIZE", 2);
-    filled_to_the_end(&mut rig, "192 references", "PW_MEMO_BITS", "PW_MEMO_BITS_SIZE", 1);
+    filled_to_the_end(
+        &mut rig,
+        "192 references",
+        "PW_MEMO_BITS",
+        "PW_MEMO_BITS_SIZE",
+        1,
+    );
 
     let (_, mut rig) = boundary(&case_of(deep(cap("PW_MAX_ENTRIES"))), ST_OK);
     filled_to_the_end(&mut rig, "256 entries", "PW_ENTRIES", "PW_ENTRIES_SIZE", 4);
@@ -154,15 +163,27 @@ fn a_walk_one_over_a_cap_writes_nothing_in_the_table_after_the_full_one() {
 
     let case = case_of(deep(cap("PW_MAX_ENTRIES") + 1));
     let (_, mut rig) = boundary(&case, STACK);
-    assert_eq!(bytes_at(&mut rig, "PW_STARTS", 2), first_step(&case).to_le_bytes());
-    assert_eq!(bytes_at(&mut rig, "PW_SAVED", 8), primed_at(&rig, "PW_SAVED", 8));
+    assert_eq!(
+        bytes_at(&mut rig, "PW_STARTS", 2),
+        first_step(&case).to_le_bytes()
+    );
+    assert_eq!(
+        bytes_at(&mut rig, "PW_SAVED", 8),
+        primed_at(&rig, "PW_SAVED", 8)
+    );
 
     let mut proof = vec![Num(1)];
     proof.extend(vec![Save; cap("PW_MAX_SAVED") + 1]);
     let case = case_of(one(&[], &proof));
     let (_, mut rig) = boundary(&case, SAVED);
-    assert_eq!(bytes_at(&mut rig, "PW_MEMO", 8), primed_at(&rig, "PW_MEMO", 8));
-    assert_eq!(bytes_at(&mut rig, "PW_FEND", 2), first_step(&case).to_le_bytes());
+    assert_eq!(
+        bytes_at(&mut rig, "PW_MEMO", 8),
+        primed_at(&rig, "PW_MEMO", 8)
+    );
+    assert_eq!(
+        bytes_at(&mut rig, "PW_FEND", 2),
+        first_step(&case).to_le_bytes()
+    );
 
     let case = case_of(chain(128, true));
     let (_, mut rig) = boundary(&case, GOALS);

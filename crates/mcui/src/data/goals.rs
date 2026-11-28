@@ -66,9 +66,9 @@ pub(super) fn within_caps(root: &Rc<Node>, sizes: &HashMap<*const Node, u64>) ->
 }
 
 /// Whether the stored proof of assertion `i` is inside the caps of the walk that reads it: the
-/// theorem's hypotheses, the reference list, the entries on the stack at once and the save markers. A hypothesis, a dummy
-/// variable and a saved step push one entry, a reference takes as many entries as the assertion it
-/// names has hypotheses and pushes one.
+/// theorem's hypotheses, the reference list, the entries on the stack at once and the save
+/// markers. A hypothesis, a dummy variable and a saved step push one entry, a reference takes as
+/// many entries as the assertion it names has hypotheses and pushes one.
 pub(super) fn stored_within_caps(assertions: &[Assertion], i: usize) -> bool {
     let a = &assertions[i];
     if a.references.len() > caps::MAX_REFS || a.hypotheses.len() > caps::MAX_THEOREM_HYPOTHESES {
