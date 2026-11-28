@@ -1359,6 +1359,9 @@ fn assemble_reader(out: &Path) {
     for entry in fs::read_dir(dir).unwrap().flatten() {
         println!("cargo:rerun-if-changed={}", entry.path().display());
     }
+    for entry in fs::read_dir("../../pw").unwrap().flatten() {
+        println!("cargo:rerun-if-changed={}", entry.path().display());
+    }
     println!("cargo:rerun-if-changed=tests/routines/reader_test.z80");
     println!("cargo:rerun-if-changed=tests/routines/ramplan.z80");
     let src = Path::new("tests/routines/reader_test.z80");
@@ -1395,6 +1398,8 @@ fn assemble_reader(out: &Path) {
             "reader_straddle",
             &["LIB_BOUNCE=$FE80", "LIB_BOUNCE_ANYWHERE"][..],
         ),
+        ("pw_test", &["WITH_PW"][..]),
+        ("pw_kernel_test", &["WITH_PW", "WITH_KERNEL"][..]),
     ] {
         spasm(src, &out.join(format!("{name}.bin")), defines, &args);
     }
@@ -1407,6 +1412,12 @@ fn assemble_reader(out: &Path) {
         src,
         &out.join("fm_test.bin"),
         &["WITH_FM", "IMAGE_ORG=$1400"],
+        &fm_args,
+    );
+    spasm(
+        src,
+        &out.join("fm_pw_test.bin"),
+        &["WITH_FM", "WITH_PW", "IMAGE_ORG=$0E00"],
         &fm_args,
     );
     spasm(
