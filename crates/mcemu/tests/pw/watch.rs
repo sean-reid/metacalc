@@ -52,7 +52,9 @@ fn primed(bytes: &[u8]) -> Rig {
     rig
 }
 
-fn allowed_for(rig: &mut Rig, block: usize) -> Allowed {
+/// What a call may write: the walk's bytes, its stack, the caller's block and, for a start only,
+/// the kernel's ready mark.
+fn allowed_for(rig: &mut Rig, block: usize, mark: bool) -> Allowed {
     let mut allowed = Allowed::of(PW);
     let l = |n: &str| rig.label(n);
     let low_end = l("PW_STACK_TOP") - l("PW_STACK_ROOM");
@@ -66,7 +68,9 @@ fn allowed_for(rig: &mut Rig, block: usize) -> Allowed {
         l("PW_STACK_TOP") - PRIVATE_DEPTH as u16,
         PRIVATE_DEPTH,
     ));
-    allowed.extra.push((SPARE_PAGE, l("KV_READY"), 2));
+    if mark {
+        allowed.extra.push((SPARE_PAGE, l("KV_READY"), 2));
+    }
     allowed
         .extra
         .push((SPARE_PAGE, l("FM_TOKENS"), usize::from(l("PW_TOKENS_USED"))));
@@ -86,10 +90,11 @@ fn a_start_a_continue_and_a_find_write_only_the_bytes_the_header_names() {
     let state = rig.label("LIB_STATE");
     let mut touched = [false; 2];
     let mut calls = 0;
+    let mut wrote = false;
     rig.seed_result();
     let before = rig.peek(state, size);
     let mut out = rig.call(SHAPE, regs_with(n, tc, 4));
-    let allowed = allowed_for(&mut rig, 8);
+    let allowed = allowed_for(&mut rig, 8, true);
     assert_eq!(stray(&mut rig, &allowed), vec![], "start");
     assert_eq!(
         state_changes(&mut rig, &before, &START),
@@ -97,11 +102,18 @@ fn a_start_a_continue_and_a_find_write_only_the_bytes_the_header_names() {
         "start: state"
     );
     assert_eq!(out.status(), MORE, "the precondition: a cut start");
+    let mark = usize::from(rig.label("KV_READY"));
+    assert_eq!(&rig.m.ram_page(SPARE_PAGE)[mark - 0xC000..][..2], [0, 0]);
+    for at in mark..mark + 2 {
+        rig.m.ram_page(SPARE_PAGE)[at - 0xC000] = pattern(SPARE_PAGE, at - 0xC000);
+    }
     while out.status() == MORE {
         calls += 1;
         let before = rig.peek(state, size);
+        let page = rig.m.ram_page(SPARE_PAGE).to_vec();
         out = rig.more(4);
-        let allowed = allowed_for(&mut rig, 8);
+        wrote |= rig.m.ram_page(SPARE_PAGE).to_vec() != page;
+        let allowed = allowed_for(&mut rig, 8, false);
         assert_eq!(stray(&mut rig, &allowed), vec![], "continue {calls}");
         assert_eq!(
             state_changes(&mut rig, &before, &SCRATCH),
@@ -109,7 +121,8 @@ fn a_start_a_continue_and_a_find_write_only_the_bytes_the_header_names() {
             "continue: state"
         );
     }
-    touched[0] = calls > 1;
+    assert!(calls > 1, "the walk went on more than once");
+    touched[0] = wrote;
     assert_eq!(out.status(), ST_OK);
     assert_ne!(rig.result_bytes(), [MARK; 8]);
     let place = 3;
@@ -117,7 +130,7 @@ fn a_start_a_continue_and_a_find_write_only_the_bytes_the_header_names() {
     let before = rig.peek(state, size);
     let out = rig.find(place);
     assert_eq!(out.status(), ST_OK);
-    let allowed = allowed_for(&mut rig, 47);
+    let allowed = allowed_for(&mut rig, 47, false);
     assert_eq!(stray(&mut rig, &allowed), vec![], "find");
     assert_eq!(
         state_changes(&mut rig, &before, &SCRATCH),
