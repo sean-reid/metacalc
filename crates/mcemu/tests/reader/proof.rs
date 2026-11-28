@@ -430,31 +430,43 @@ fn it_writes_only_the_state_the_bounce_buffer_and_the_callers_bytes() {
             (name, at, usize::from(len))
         })
         .collect();
-    let before = rig.peek(state, size);
     let count = decode(&bytes).unwrap().assertions.len();
-    let mut ran = 0;
-    for n in (0..count).step_by(37).chain([0, count - 1]) {
+    let (mut ran, mut written) = (0, std::collections::BTreeSet::new());
+    let mut outside = std::collections::BTreeSet::new();
+    let mut check = |rig: &mut Rig, n: usize, status: &[u8]| {
+        rig.m.watch_writes(state, size as u16);
         let out = rig.proof(n as u16);
-        assert!(matches!(out.status(), ST_OK | ST_NONE), "{n}");
+        rig.m.unwatch_writes();
+        assert!(status.contains(&out.status()), "{n}");
+        for w in rig.m.take_writes() {
+            match named
+                .iter()
+                .find(|&&(_, at, len)| (at..at + len).contains(&usize::from(w.addr - state)))
+            {
+                Some(&(name, _, _)) => {
+                    written.insert(name);
+                }
+                None => {
+                    outside.insert(w.addr);
+                }
+            }
+        }
+    };
+    for n in (0..count).step_by(37).chain([0, count - 1]) {
+        check(&mut rig, n, &[ST_OK, ST_NONE]);
         ran += 1;
     }
-    assert_eq!(rig.proof(count as u16).status(), ST_INDEX);
-    let found = stray(&mut rig, &Allowed::of(DEFAULT));
-    assert!(found.is_empty(), "{found:x?}");
-    let after = rig.peek(state, size);
-    let outside: Vec<usize> = (0..size)
-        .filter(|&i| before[i] != after[i])
-        .filter(|&i| {
-            !named
-                .iter()
-                .any(|&(_, at, len)| (at..at + len).contains(&i))
-        })
-        .collect();
+    check(&mut rig, count, &[ST_INDEX]);
     assert_eq!(
-        outside,
-        Vec::<usize>::new(),
+        outside.into_iter().collect::<Vec<u16>>(),
+        Vec::<u16>::new(),
         "state bytes the header does not list"
     );
+    for name in ["LR_TR", "LR_CN", "LR_WLEN", "LR_DN", "LR_HDR"] {
+        assert!(written.contains(name), "{name} is written, so it is listed");
+    }
+    let found = stray(&mut rig, &Allowed::of(DEFAULT));
+    assert!(found.is_empty(), "{found:x?}");
     assert!(ran > 60);
 }
 
