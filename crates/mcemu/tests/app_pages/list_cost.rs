@@ -100,7 +100,7 @@ pub fn the_fit(app: &mut App) -> u32 {
 /// The most T-states a cursor move of the list may take with the frame it redraws: list_key, scr_draw
 /// and ui_blit, a little above the 192,428 the move by a page takes on the stub. A list row has a label
 /// and a mark to draw and a Libraries row a name and a progress text, and the list's frame has six
-/// rows, so it costs more than the 163,768 of cost_stages.rs.
+/// rows, so it costs more than the 163,400 of cost_stages.rs.
 pub const MOVE_CEILING: u32 = 192_511;
 /// The least the same move takes, 189,647 by a row: a list that drew no row or no mark would take less.
 pub const MOVE_FLOOR: u32 = 187_811;
@@ -109,8 +109,8 @@ pub const MOVE_FLOOR: u32 = 187_811;
 pub const FIT_RANGE: (u32, u32) = (47_000, 51_100);
 /// The most a settled frame, scr_draw and ui_blit, takes: 202,904 after the move by a row.
 pub const SETTLED_CEILING: u32 = 203_039;
-/// The least it takes, 201,659 after the move by a page, within 2%.
-pub const SETTLED_FLOOR: u32 = 197_239;
+/// The least it takes, 201,659 after the move by a page, less 2%.
+pub const SETTLED_FLOOR: u32 = 197_630;
 
 #[test]
 fn a_cursor_move_and_the_frame_it_redraws_cost_what_the_ceiling_says() {

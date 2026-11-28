@@ -65,7 +65,7 @@ const NOTICE_COLD: u32 = 116_850;
 /// The theorem screen's frame of the first assertion's conclusion, which has no hypothesis.
 const THEOREM: u32 = 121_300;
 const THEOREM_COLD: u32 = 123_550;
-/// The least it may take: 120,400 warm and 122,633 cold were measured, so a frame that costs far less did
+/// The least it may take: 121,300 warm and 123,550 cold were measured, so a frame that costs far less did
 /// not draw the screen.
 const THEOREM_FLOOR: u32 = 119_000;
 const THEOREM_COLD_FLOOR: u32 = 121_400;

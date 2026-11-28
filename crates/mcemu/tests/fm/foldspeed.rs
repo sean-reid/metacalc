@@ -11,9 +11,9 @@ const BUDGET: u32 = 50 * 6000;
 pub struct Ceilings {
     pub set: u32,
     pub frame_worst: u32,
-    /// The worst frame's exact cost when it is over the 50 ms. The fixture's is 300,732, 4,561 over
-    /// main's 296,171: the marks of ui_text, ui_title and ui_soft_keys, the cursor's ui_invert marks
-    /// and the blit's dispatch.
+    /// The worst frame's exact cost when it is over the 50 ms. The fixture's is 300,732, 732 over the
+    /// 300,000 of the budget: the marks of ui_text, ui_title and ui_soft_keys, the cursor's ui_invert
+    /// marks and the blit's dispatch cost more than the budget leaves.
     pub over_budget: Option<u32>,
     pub apply_one: u32,
     pub apply_all: u32,

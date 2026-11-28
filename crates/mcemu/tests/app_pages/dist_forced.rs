@@ -102,7 +102,7 @@ pub struct Forced {
     pub phase: u32,
     pub candidates: usize,
     pub answer: u8,
-    /// Whether the clock had to run on at a HALT for the timer's interrupt to be pending there.
+    /// Whether the clock had to run on in a `jr $` for the timer's interrupt to be pending there.
     pub waited: bool,
     /// The carry, the interrupt flip-flop and the speed port as the call returned.
     pub carry: bool,
