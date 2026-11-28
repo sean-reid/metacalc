@@ -439,6 +439,10 @@ ui_vblk:
 #endif
 ui_tv0:	HEAD(0)
 	jr ui_v0
+#include "bllist.inc"
+#if ($-ui_tv0) > 128
+ .error "the blit's list build outgrew the head of the first jump block"
+#endif
 	.fill (128-($&127))&127,0
 ui_v0:	TAIL(0)
 #if (ui_v0&255) != $80
@@ -447,9 +451,17 @@ ui_v0:	TAIL(0)
 #if (ui_tv0-ui_vblk) != 0
  .error "one byte form block ui_tv0 is not at ui_vblk+0*256: a tail or head outgrew its 256 bytes"
 #endif
+#include "softkeys.inc"
+#if ($-ui_tv0) > 256
+ .error "ui_soft_keys outgrew the tail of the first jump block"
+#endif
 	.fill (256-($&255))&255,0
 ui_tw1:	HEAD1(1)
 	jr ui_w1
+#include "bllast.inc"
+#if ($-ui_tw1) > 128
+ .error "the blit's last step outgrew the head of the second jump block"
+#endif
 	.fill (128-($&127))&127,0
 ui_w1:	TAIL1(1)
 #if (ui_w1&255) != $80
