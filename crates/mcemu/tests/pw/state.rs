@@ -335,6 +335,7 @@ fn the_walk_writes_only_the_bytes_its_header_names() {
         allowed
             .extra
             .push((SPARE_PAGE, top - PRIVATE_DEPTH as u16, PRIVATE_DEPTH));
+        allowed.extra.push((SPARE_PAGE, rig.label("KV_READY"), 2));
         allowed
             .extra
             .push((SPARE_PAGE, tokens, usize::from(tokens_used)));
@@ -457,9 +458,11 @@ fn an_interrupt_at_any_point_changes_nothing() {
         let top = usize::from(rig.label("PW_STACK_TOP") - 0xC000);
         let tokens = usize::from(rig.label("FM_TOKENS") - 0xC000);
         let used = usize::from(rig.label("PW_TOKENS_USED"));
+        let ready = usize::from(rig.label("KV_READY") - 0xC000);
         let stray: Vec<usize> = (0..page.len())
             .filter(|&at| {
                 page[at] != pattern(SPARE_PAGE, at)
+                    && !(ready..ready + 2).contains(&at)
                     && !(bounce..bounce + 256).contains(&at)
                     && !(vars..top).contains(&at)
                     && !(tokens..tokens + used).contains(&at)

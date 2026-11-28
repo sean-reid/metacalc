@@ -61,6 +61,7 @@ fn allowed_for(rig: &mut Rig, block: usize) -> Allowed {
         usize::from(low_end - l("PW_VARS")),
     ));
     allowed.extra.push((SPARE_PAGE, l("PW_STACK_TOP") - 16, 16));
+    allowed.extra.push((SPARE_PAGE, l("KV_READY"), 2));
     allowed
         .extra
         .push((SPARE_PAGE, l("FM_TOKENS"), usize::from(l("PW_TOKENS_USED"))));

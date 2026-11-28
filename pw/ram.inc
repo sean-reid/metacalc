@@ -137,6 +137,9 @@ PW_USED             .equ $69
 ; What a find writes in the caller's block.
 PW_FIND_SIZE        .equ 16 + PW_MAX_SUBGOALS
 
+; The budget an idle hook passes: its worst slice is within a tenth of 100,000 T-states.
+PW_IDLE_BUDGET      .equ 26
+
 ; The entry goes in a stack entry's byte for a syntax statement.
 PW_SYNTAX           .equ $FF
 PW_MARK_RUN         .equ $5A

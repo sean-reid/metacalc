@@ -92,22 +92,40 @@
 ;                         among the essential ones
 ;   PW_LINKS   $D077 857  the subgoals of the goals one after the other, a goal's number a byte
 ;   the stack   down from PW_STACK_TOP $D400: 6 bytes at most, with $10 bytes reserved under the links
-; The walk writes nothing else on the spare page but the reader's bounce buffer, and in bank B only
-; the reader's state: what lib_proof and the record reads write, and lr_bufp, lr_scratch, lr_tr,
-; lr_k and lr_cn for the entries' arguments; and the caller's block. It never writes the kernel's
+; and one more word of the kernel's first page, the ready mark kv_ready (KERNEL_RAM_LOW + $A0, 2
+; bytes), which a start clears unless fm owns it: see the kernel's mark below. The walk writes
+; nothing else on the spare page but the reader's bounce buffer, and in bank B only the reader's
+; state: what lib_proof and the record reads write, and lr_bufp, lr_scratch, lr_tr, lr_k and lr_cn
+; for the entries' arguments; and the caller's block. It never writes the rest of the kernel's
 ; first page, fm's variables, the open mark or FM_STACK, the first $100 bytes of FM_LOW or its
 ; bytes from +$E00. The bytes of FM_TOKENS and FM_LOW above belong to the walk from the first
 ; write of a start until fm loads a statement or the kernel runs.
 ;
+; The kernel's mark. The borrowed bytes of FM_LOW hold the kernel's floats, stack, cache of sound
+; records, saved starts and the first plane of its CRC table, and kernel_verify trusts the cache
+; whenever kv_ready holds READY_MAGIC. A start that reaches the tables reads kv_ready before its
+; first write to the borrowed bytes and, unless it holds FM_OWNED, writes 0 there: the kernel
+; refuses until kernel_init has run, and fm's next session finds a mark that is not its own and
+; closes as it does after any kernel entry. When it holds FM_OWNED it is left, so fm stays open
+; and only its loaded statements are gone. The walk never writes FM_OWNED or READY_MAGIC. A
+; continue and a find do not touch the mark, and a start that returns before its first write
+; leaves it.
+;
 ; Fm's statements. A start that returns anything but a refusal before its first write destroys the
 ; statements fm has loaded, and fm does not notice: the caller loads them again with fm_assertion
-; or fm_statement. The starts that write nothing on the spare page are the ones that return 4, 2,
-; 5, 3 or 9 from the reader's lookup, 3 for a conclusion it cannot read, 42 for a conclusion of
-; another typecode and 44 for more than 512 references; they leave a table and a walk as they
-; were. A continue that returns 46 and a find that returns 48 write nothing on the spare page and
-; nothing in the block. Any other find writes only the variables of one call, from +$32 of PW_VARS,
-; and a find that returns 0 also the block.
-;
+; or fm_statement. A start that returns 4, 2 or 5, or 3 or 9 from the reader's lookup, or 3 for a
+; conclusion it cannot read, 42 for a conclusion of another typecode or 44 for more than 512
+; references, writes nothing in the borrowed bytes or in the kernel's mark and leaves a table and a
+; walk as they were. What it does write: the reader's scratch in bank B, and, for the returns 3, 9,
+; 42 and 44, which have read the library, LIB_BOUNCE on the spare page through lr_read. A continue
+; and a find write lr_bufp and lr_scratch or lr_tr before they check their block and the mark.
+; A continue that returns 46 or 2 and a find that returns 2 write nothing else. A find that
+; returns 48 has two exits: the check of the mark and the sum, before the session, writes nothing
+; on the spare page or in the block; pwf_corrupt, inside the session, for a level whose subgoals
+; are not a range a walk makes or a depth past 255, has written the variables of the call, from
+; +$32 of PW_VARS, and not the block. Any other find, 47 included, writes the same variables and
+; a find that returns 0 also the block.
+
 ; What stays valid. The table and the walk's saved state stay valid from the first write of a start
 ; until fm loads a statement, the kernel runs, or another start begins. A mark and a sum of the
 ; persistent variables tell a continue or a find whether the variables are as a walk left them: a
@@ -117,17 +135,28 @@
 ; another library or close this one: the reader's other routines are fine, and pw_find is refused
 ; until the walk ends. The block can differ from one slice to the next.
 ;
-; Ports and interrupts. Before the session the walk is the reader's. The session reads the interrupt
-; state with ld a,i twice, turns interrupts off, saves ports 7 and 5 in registers, maps the spare
-; page, stores them and SP in it and switches to the private stack. From the port 5 write to that
-; switch, and from the restore of SP to the port 5 write after it, no instruction touches the stack,
-; which lies in the page being swapped; the same holds between the two port 5 writes of the check a
-; continue and a find make first. Interrupts are off for as long as port 5 or 7 differs from the
-; caller's, which is inside one slice. Every exit of the session, whatever the status, puts port 7
-; back, seals the walk when the entry is not a find and the status is 0 or 45, writes the block when
-; the status is 0 and the entry is not a find, restores SP, then port 5, then turns interrupts on if they were on. The
+; Ports and interrupts. Before the session the walk is the reader's. A start reads the interrupt
+; state with ld a,i twice, turns interrupts off and, once its lookups are done, reads ports 7 and 5
+; into registers, maps the spare page, stores them and SP in it and switches to the private stack.
+; A continue and a find do the same in the other order: they read both ports before they write
+; port 5 for the check of the mark and the sum, and hand them to the session, which reads no port
+; again. From the port 5 write to the switch of stacks, and from the restore of SP to the port 5
+; write after it, no instruction touches the stack, which lies in the page being swapped; the same
+; holds between the two port 5 writes of the check. Every exit of the session, whatever the status,
+; seals the walk when the entry is not a find and the status is 0 or 45, puts port 7 back, writes
+; the block when the status is 0 and the entry is not a find, restores SP, then port 5, then turns
+; interrupts on if they were on. Interrupts are off from the entry's read of the interrupt state to
+; its return, which is one slice; the walk's own ports differ from the caller's only inside it. The
 ; shadow registers are touched only by lr_read, after its own di.
 ;
+; How long interrupts stay off. A unit is the most the walk does between two looks at the budget,
+; so a slice is its setup, at most its budget of units and its exit. At 6 MHz, over every theorem
+; of ring, on the stub OS: a start costs at most 48,687 T-states and a continue at most 18,155 with
+; a budget of 1, and the continue is the worst unit with the entry and exit of its call; with a
+; budget of 26, PW_IDLE_BUDGET, which an idle hook passes, a start costs at most 107,412 and a
+; continue 103,999. A budget of 0 is no cut: interrupts stay off for the whole walk, 1,175,266
+; T-states for the worst theorem of ring.
+
 ; Bounds. lib_proof checks that the theorem's record, reference list and proof lie in one 16 KB
 ; chunk and inside the library, and the walk reads them from the one page that shows it. The head of
 ; another assertion's record is read with each pointer checked against the end of the page it lies
@@ -135,8 +164,10 @@
 ; its chunk, gives 3.
 ;
 ; Stack. On the caller's stack a start goes at most 10 bytes below the return address, 2 for the
-; call of lib_proof and its 8; a continue and a find 2, for the call that reads the interrupt state.
-; On the private stack a start and a continue go 6 bytes below its top and a find 4.
+; call of lib_proof and its 8. A continue and a find go at most 4 on every exit, a refusal 2
+; included: lr_chkbuf's call, 2, and the push of DE in lr_overlap, which runs when the block
+; starts below the end of the reader's state; the check of the mark pushes 2 once. On the private
+; stack a start and a continue go 6 bytes below its top and a find 4.
 ;
 ; Statuses, in the order a start finds them. The reader's: 4 before lib_open; 2 for a block not
 ; wholly in bank B or touching the state block; lib_proof's, 5 for a number at or past the assertion
@@ -153,12 +184,13 @@
 ;   PW_ERR_UNDERFLOW      32  a reference takes more entries than the stack holds
 ;   PW_ERR_SAVE_EMPTY     35  a save marker with an empty stack
 ;   PW_ERR_SAVED          40  a 513th save marker
-; and in a step that makes a goal, after the underflow check and in this order, for each subgoal in
-; order and then for the goal:
+; and in a step that makes a goal, after the underflow check, for each subgoal in order
 ;   PW_ERR_SUBGOALS       50  a 32nd subgoal of one goal
 ;   PW_ERR_LINKS          49  a subgoal past the 857th link of the table
-;   PW_ERR_TOTAL          43  a size past 16,777,215, in the sum or in its one more
-;   PW_ERR_GOALS          38  a 256th distinct goal
+;   PW_ERR_TOTAL          43  the sum of the subgoals' sizes past 16,777,215
+; and then for the goal
+;   PW_ERR_GOALS          38  a 256th distinct goal, checked before its size is made
+;   PW_ERR_TOTAL          43  the sum's one more past 16,777,215
 ;   PW_ERR_STACK          39  a 257th entry, in the push of the entry the step makes
 ; then at the end of the proof:
 ;   PW_ERR_NO_ENTRY       36  the stack is empty

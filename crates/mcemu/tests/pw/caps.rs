@@ -11,7 +11,16 @@ pub fn neighbours(rig: &Rig) -> Vec<(&'static str, u16, u16)> {
     let l = |name: &str| rig.label(name);
     let low_end = l("FM_LOW") + 0x1100;
     vec![
-        ("kernel's first page", l("KERNEL_RAM_LOW"), 0x100),
+        (
+            "kernel's first page below the ready mark",
+            l("KERNEL_RAM_LOW"),
+            l("KV_READY") - l("KERNEL_RAM_LOW"),
+        ),
+        (
+            "kernel's first page above the ready mark",
+            l("KV_READY") + 2,
+            l("KERNEL_RAM_LOW") + 0x100 - l("KV_READY") - 2,
+        ),
         ("fm's headers", l("FM_LOW"), 0x100),
         (
             "links' room",

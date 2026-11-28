@@ -295,9 +295,10 @@
 ;                          above hold and no shadow register or port is touched outside it. The
 ;                          stack goes 8 bytes below the return address on every exit that reads the
 ;                          library and 4 on a refusal at open or at the count. Writes only scratch of the state
-;                          block (lr_tr, lr_cn, lr_sr, lr_n, lr_hdr, lr_ent, lr_win, the record
-;                          window's lr_off, lr_hoff, lr_want, lr_wbase, lr_wp and lr_q, and the
-;                          descriptor), the block and the bounce buffer.
+;                          block (lr_tr, lr_cn, lr_sr, lr_n, lr_hdr, lr_ent, lr_win, lr_off,
+;                          lr_hoff, lr_want, lr_wbase, lr_wp, lr_wlen, lr_cnt, lr_q, lr_dcbase,
+;                          lr_read's lr_dest, lr_old5, lr_iff, lr_page1, lr_n2, lr_src and lr_n1,
+;                          and the descriptor), the block and the bounce buffer.
 ; Statuses (LIB_ERR_*): 1 offset or length past the library, 2 a count or destination that is
 ; not allowed, 3 bytes the format forbids, 4 lib_open has not succeeded, 5 an assertion,
 ; hypothesis, symbol, title or syntax number out of range, 6 and 7 and 8 a damaged trailer, table

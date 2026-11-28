@@ -383,6 +383,35 @@ fn the_stack_goes_exactly_as_deep_as_the_header_says_on_each_exit() {
     }
 }
 
+/// The state bytes lib_proof may write, by the labels the build gives, as its header lists them.
+const WRITTEN: [(&str, u16); 25] = [
+    ("LR_TR", 3),
+    ("LR_CN", 2),
+    ("LR_SR", 2),
+    ("LR_N", 2),
+    ("LR_HDR", 4),
+    ("LR_ENT", 3),
+    ("LR_WIN", 32),
+    ("LR_OFF", 3),
+    ("LR_HOFF", 3),
+    ("LR_WANT", 1),
+    ("LR_WBASE", 3),
+    ("LR_WP", 1),
+    ("LR_WLEN", 1),
+    ("LR_CNT", 1),
+    ("LR_Q", 2),
+    ("LR_DCBASE", 2),
+    ("LR_DEST", 2),
+    ("LR_OLD5", 1),
+    ("LR_IFF", 1),
+    ("LR_PAGE1", 1),
+    ("LR_N2", 1),
+    ("LR_SRC", 2),
+    ("LR_N1", 2),
+    ("LR_DN", 0x1A),
+    ("LR_DC", 32),
+];
+
 #[test]
 fn it_writes_only_the_state_the_bounce_buffer_and_the_callers_bytes() {
     let bytes = packed(&multi_source(2400));
@@ -393,12 +422,15 @@ fn it_writes_only_the_state_the_bounce_buffer_and_the_callers_bytes() {
     rig.open_ok();
     let state = rig.label("LIB_STATE");
     let size = usize::from(rig.label("LIB_STATE_SIZE"));
-    let facts = |rig: &mut Rig| {
-        let mut all = rig.peek(state + 0x10, 0x10);
-        all.extend(rig.peek(state + 0xA8, size - 0xA8));
-        all
-    };
-    let before = facts(&mut rig);
+    let named: Vec<(&str, usize, usize)> = WRITTEN
+        .iter()
+        .map(|&(name, len)| {
+            let at = usize::from(rig.label(name) - state);
+            assert!(at + usize::from(len) <= size, "{name}");
+            (name, at, usize::from(len))
+        })
+        .collect();
+    let before = rig.peek(state, size);
     let count = decode(&bytes).unwrap().assertions.len();
     let mut ran = 0;
     for n in (0..count).step_by(37).chain([0, count - 1]) {
@@ -409,11 +441,12 @@ fn it_writes_only_the_state_the_bounce_buffer_and_the_callers_bytes() {
     assert_eq!(rig.proof(count as u16).status(), ST_INDEX);
     let found = stray(&mut rig, &Allowed::of(DEFAULT));
     assert!(found.is_empty(), "{found:x?}");
-    assert_eq!(
-        facts(&mut rig),
-        before,
-        "the facts and the sections are kept"
-    );
+    let after = rig.peek(state, size);
+    let outside: Vec<usize> = (0..size)
+        .filter(|&i| before[i] != after[i])
+        .filter(|&i| !named.iter().any(|&(_, at, len)| (at..at + len).contains(&i)))
+        .collect();
+    assert_eq!(outside, Vec::<usize>::new(), "state bytes the header does not list");
     assert!(ran > 60);
 }
 

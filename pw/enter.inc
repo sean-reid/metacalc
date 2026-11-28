@@ -92,9 +92,12 @@ pwi_on:
 
 ; in: B = the interrupt flag, E = the mark the caller needs, interrupts off. Maps the spare page,
 ; compares the mark and the sum of the persistent variables with what is stored, writes nothing,
-; puts port 5 back, and either enters the session for the entry that asked, or returns its status
-; to that entry's caller. No instruction between the two port 5 writes touches the stack.
+; puts port 5 back, and either enters the session for the entry that asked, with the ports it read
+; first, or returns its status to that entry's caller. No instruction between the two port 5 writes
+; touches the stack.
 pw_peek:
+	in a,(7)
+	push af
 	in a,(5)
 	ld c,a
 	ld a,KERNEL_RAM_PAGE
@@ -127,15 +130,17 @@ pwk_back:
 	ld a,c
 	out (5),a
 pwk_window_end:
+	pop hl
 	ld a,d
+	ld d,h
 	or a
 	jr nz,pwk_none
 	ld a,e
 	cp PW_MARK_RUN
 	ld e,1
-	jp z,pw_session
+	jp z,pws_have
 	ld e,2
-	jp pw_session
+	jp pws_have
 pwk_none:
 	ld a,e
 	cp PW_MARK_RUN
@@ -156,16 +161,33 @@ pwk_off:
 	ret
 
 ; in: B = the interrupt flag, E = 0 for a start, 1 for a continue, 2 for a find, interrupts off.
-; The caller's ports and stack pointer are kept in the spare page and the walk goes on the private
-; stack. No instruction between the two stack changes touches the stack.
+; pws_have takes C = port 5 and D = port 7 as the caller left them. The caller's ports and stack
+; pointer are kept in the spare page and the walk goes on the private stack. No instruction between
+; the two stack changes touches the stack. A start reads kv_ready first and, unless fm owns it,
+; clears it.
 pw_session:
 	in a,(7)
 	ld d,a
 	in a,(5)
 	ld c,a
+pws_have:
 	ld a,KERNEL_RAM_PAGE
 pws_window:
 	out (5),a
+	ld a,e
+	or a
+	jr nz,pws_vars
+	ld hl,(kv_ready)
+	ld a,l
+	cp FM_OWNED & $FF
+	jr nz,pws_unowned
+	ld a,h
+	cp FM_OWNED >> 8
+	jr z,pws_vars
+pws_unowned:
+	ld hl,0
+	ld (kv_ready),hl
+pws_vars:
 	ld a,b
 	ld (pv_iff),a
 	ld a,c
