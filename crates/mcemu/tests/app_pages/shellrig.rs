@@ -494,10 +494,17 @@ impl Shell {
     }
 
     fn lcd_holds_the_frame(&mut self, what: &str, full: bool) {
-        let (start, end) = (self.app.label("ui_blit"), self.app.label("ui_blit_end"));
+        let blit: Vec<std::ops::Range<u16>> = [
+            ("ui_blit", "ui_blit_end"),
+            ("ui_blit_list", "ui_blit_list_end"),
+            ("bl_last", "bl_last_end"),
+        ]
+        .iter()
+        .map(|(start, end)| self.app.label(start)..self.app.label(end))
+        .collect();
         for _ in 0..2_000 {
             let m = &mut self.app.m;
-            if !(m.in_port(6) == DRAW_PAGE && (start..end).contains(&m.pc())) {
+            if !(m.in_port(6) == DRAW_PAGE && blit.iter().any(|r| r.contains(&m.pc()))) {
                 break;
             }
             assert_eq!(m.run_app(200).stop, Stop::Limit, "{what}: the blit goes on");

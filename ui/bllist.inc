@@ -56,3 +56,4 @@ bl_gap:
 	inc de
 	ld a,b
 	jr bl_new
+ui_blit_list_end:

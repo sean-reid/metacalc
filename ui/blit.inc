@@ -27,14 +27,15 @@
 ;           columns are sent and is restored from ui_sp on every exit, so the stack needed is the
 ;           return address only: 2 bytes. The data bytes keep the gaps they have in a full frame, inside
 ;           a block and at a block's head; the byte after a row command is reached through the block
-;           head's own loop instructions, 40 T-states and 4 fetches before its load, where the full
-;           frame has 20 T-states after its row command. Every command has at least the gap the full
-;           frame gives it before the next access. The last poll to a row command's write is one
-;           4 T-state load, a full frame's is 7. A full frame has no row command whose operand is not
-;           80h and none after data in a column; the partial path has both, and each is at least
-;           115 T-states and 12 fetches after the last data write, the full frame's column end, and
-;           40 T-states and 4 fetches before its first byte. The last data write of a column to the
-;           next column command is 128 T-states and 13 fetches.
+;           head's count update (a load, a decrement and a store of ui_blk) and its ld de,UI_STRIDE, 40
+;           T-states and 4 fetches before its load, where the full frame has 20 T-states after its
+;           row command. Every command has at least the gap the full frame gives it before the next
+;           access. The last poll to a row command's write is one 4 T-state load, a full frame's is 7.
+;           A full frame has no row command whose operand is not 80h and none after data in a column;
+;           the partial path has both, and each is at least 115 T-states and 12 fetches after the last
+;           data write, the full frame's column end, and 40 T-states and 4 fetches before its first
+;           byte. The last data write of a column to the next column command is 128 T-states and 13
+;           fetches.
 ;           destroys AF BC DE HL
 
 #if ((UI_VARS + 16) > (ui_kb + 1)) || ((ui_kb + 3) > ui_dirty) || ((ui_kn + 1) > ui_dirty)

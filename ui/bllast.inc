@@ -23,3 +23,4 @@ bl_last:
 	ld (hl),d
 	ld hl,(ui_kb+1)
 	jp bl_modes
+bl_last_end:
