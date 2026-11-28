@@ -16,6 +16,8 @@ mod fmwalk;
 mod goal;
 #[path = "pw/goalcost.rs"]
 mod goalcost;
+#[path = "pw/goalfaults.rs"]
+mod goalfaults;
 #[path = "pw/goalrefuse.rs"]
 mod goalrefuse;
 #[path = "common/guard.rs"]
