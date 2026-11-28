@@ -13,7 +13,7 @@ pub fn recommended() -> u16 {
 
 #[test]
 fn the_idle_budget_is_the_one_the_pinned_costs_were_measured_at() {
-    assert_eq!(recommended(), 26);
+    assert_eq!(recommended(), 24);
 }
 
 /// Units of work the header counts for theorem `n`: a hypothesis, a reference and each number or

@@ -11,11 +11,11 @@ const BLOCK_AT: u16 = 0xA100;
 const MARK: u8 = 0xE5;
 const LIB_PROOF_MEDIAN: u32 = 17_871;
 const LIB_PROOF_WORST: u32 = 42_913;
-const WALK_MEDIAN: u32 = 70_010;
-const WALK_WORST: u32 = 1_175_468;
-const PER_STEP: u32 = 2_720;
-const SLICE_START: u32 = 107_614;
-const SLICE_MORE: u32 = 104_244;
+const WALK_MEDIAN: u32 = 73_435;
+const WALK_WORST: u32 = 1_273_106;
+const PER_STEP: u32 = 2_894;
+const SLICE_START: u32 = 105_154;
+const SLICE_MORE: u32 = 106_243;
 const FIND_DEEPEST: u32 = 46_385;
 const FIND_WIDEST: u32 = 26_951;
 const MORE: u8 = 45;
@@ -219,7 +219,7 @@ fn what_the_proof_walk_costs_through_its_far_entries_on_the_reference_os_is_prin
     near("a step over ring", (spent / steps as u64) as u32, PER_STEP);
 
     let budget = app.label("PW_IDLE_BUDGET");
-    assert_eq!(budget, 26, "the budget the header recommends");
+    assert_eq!(budget, 24, "the budget the header recommends");
     let (mut start_worst, mut more_worst, mut calls) = (0, 0, 0);
     for &(n, _) in &walks {
         let (status, start, worst, c) = sliced(app, tc, n as u16, budget);

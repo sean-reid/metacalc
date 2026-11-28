@@ -185,7 +185,7 @@ PW_USED             .equ $6C
 PW_FIND_SIZE        .equ 16 + PW_MAX_SUBGOALS
 
 ; The budget an idle hook passes: its worst slice is within a tenth of 100,000 T-states.
-PW_IDLE_BUDGET      .equ 26
+PW_IDLE_BUDGET      .equ 24
 
 ; The entry goes in a stack entry's byte for a syntax statement.
 PW_SYNTAX           .equ $FF
