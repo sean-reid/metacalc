@@ -282,7 +282,7 @@ fn a_continue_and_a_find_refuse_a_block_in_bank_c_on_the_state_or_across_the_end
                     "{what}"
                 );
                 assert_eq!(rig.m.in_port(0x20), before, "{what}: speed");
-                assert_eq!(out.af & 0x40 != 0, false, "{what}: zero flag");
+                assert!(out.af & 0x40 == 0, "{what}: zero flag");
                 let now = rig.m.ram_page(SPARE_PAGE).to_vec();
                 let shown = if port7 == 0x81 {
                     page.len() - STACK_AT_TOP
