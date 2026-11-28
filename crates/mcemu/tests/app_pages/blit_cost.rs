@@ -9,11 +9,12 @@ use mcemu::Speed;
 /// Where the test puts the string ui_text draws, in the scratch range the app on the ROM keeps clear.
 const STRING: u16 = 0xA9D0;
 
-/// One call of ui_text before the rows were marked, "Metamath" at x 1 on row 3, and the full blit.
-const OLD_TEXT: u32 = 6_274;
+/// One call of ui_text with no mark of its row, "Metamath" at x 1 on row 3, and the unmasked blit's
+/// full frame.
+const UNMARKED_TEXT: u32 = 6_274;
 /// What marking the row adds to it.
 const TEXT_MARK: u32 = 57;
-const OLD_BLIT: u32 = 73_579;
+const UNMASKED_BLIT: u32 = 73_579;
 
 fn app_on_rom() -> App {
     let app = App::on_real_os(shipped_staged());
@@ -77,7 +78,10 @@ fn on_the_reference_os_the_blit_costs_what_the_rows_it_sends_say() {
     let one = blit(&mut app, 0x08);
     let two = blit(&mut app, 0x18);
     let none = blit(&mut app, 0x00);
-    println!("ROM 6 MHz: the full blit was {OLD_BLIT} before the mask");
+    println!(
+        "ROM 6 MHz: the full blit takes {} more than the unmasked blit's {UNMASKED_BLIT}",
+        full - UNMASKED_BLIT
+    );
     pinned("full blit", full, FULL);
     pinned("blit of one row", one, ONE);
     pinned("blit of two adjacent rows", two, TWO);
@@ -100,10 +104,10 @@ fn on_the_reference_os_marking_a_row_adds_what_the_header_says_to_ui_text() {
     app.poke(dirty, &[0x00]);
     let got = text_cost(&mut app);
     println!(
-        "ROM 6 MHz: ui_text once: {OLD_TEXT} before, {got} now, {} more",
-        got - OLD_TEXT
+        "ROM 6 MHz: ui_text once: {got} against {UNMARKED_TEXT} with no mark, {} more",
+        got - UNMARKED_TEXT
     );
-    assert_eq!(got - OLD_TEXT, TEXT_MARK, "what the mark costs");
+    assert_eq!(got - UNMARKED_TEXT, TEXT_MARK, "what the mark costs");
     assert_eq!(app.peek(dirty, 1), [1 << 3], "the row's bit in ui_dirty");
     pinned("ui_text once", got, TEXT);
     app.poke(dirty, &[0x84]);
