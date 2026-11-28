@@ -75,12 +75,14 @@ pub fn check_places(rig: &mut Rig, goals: &Goals, pairs: &Pairs, z: &Table, plac
 }
 
 /// The refusals of a finished walk: place 0, past the total and FFFFFFh, those a place of 24 bits
-/// can be.
-pub fn check_refusals(rig: &mut Rig, total: u32) {
+/// can be. Returns how many places it asked.
+pub fn check_refusals(rig: &mut Rig, total: u32) -> usize {
+    let mut asked = 0;
     for place in [0, total + 1, 0xFF_FFFF] {
         if place != 0 && (place <= total || place > 0xFF_FFFF) {
             continue;
         }
+        asked += 1;
         rig.seed_find();
         let out = rig.find(place);
         assert_eq!(out.status(), PLACE, "place {place}");
@@ -90,6 +92,7 @@ pub fn check_refusals(rig: &mut Rig, total: u32) {
             "place {place}: the block"
         );
     }
+    asked
 }
 
 /// Walks every theorem of `library` in `chosen` and finds `want(total)` places of each.
@@ -103,14 +106,19 @@ pub fn find_in(
     let lib = model_of(name, bytes);
     let tc = provable(bytes).unwrap();
     let mut rig = opened(bytes);
-    let (mut places, mut deepest) = (0, 0);
+    let (mut places, mut deepest, mut refusals) = (0, 0, 0);
     for &n in chosen {
         let (z, goals, pairs) = walked_with_tree(&mut rig, &lib, library, bytes, tc, n);
         let list = want(z.total);
         deepest = deepest.max(check_places(&mut rig, &goals, &pairs, &z, &list));
-        check_refusals(&mut rig, z.total);
+        refusals += check_refusals(&mut rig, z.total);
         places += list.len();
     }
+    assert_eq!(
+        refusals,
+        3 * chosen.len(),
+        "place 0, the total + 1 and FFFFFFh of each"
+    );
     (places, deepest)
 }
 
@@ -181,7 +189,11 @@ fn find_is_exact_past_255_65535_and_8388607_in_a_tree_of_16777215_nodes() {
     ];
     let deepest = check_places(&mut rig, &goals, &pairs, &z, &places);
     assert_eq!(deepest, 23, "the last place is under 23 goals");
-    check_refusals(&mut rig, z.total);
+    assert_eq!(
+        check_refusals(&mut rig, z.total),
+        1,
+        "only place 0: the total + 1 and FFFFFFh are not places of 24 bits past the total"
+    );
     let over = crate::caps::doubling(true);
     let mut rig = opened(&over.bytes);
     let (status, _) = rig.sliced(over.n, tc, 0);
@@ -203,6 +215,10 @@ fn a_goal_of_31_subgoals_fills_the_block_to_its_last_byte_and_not_one_more() {
     let (z, goals, pairs) = walked_with_tree(&mut rig, &lib, &library, &case.bytes, tc, n);
     let want = expected(&goals, &pairs, &z, 1);
     assert_eq!(want.subgoals.len(), 31, "the precondition");
+    assert_eq!(z.total, 32, "the precondition");
+    let deepest = check_places(&mut rig, &goals, &pairs, &z, &[2, 3, 17, 31, 32]);
+    assert_eq!(deepest, 1, "the subgoals are leaves");
+    assert_eq!(check_refusals(&mut rig, z.total), 3);
     rig.poke(BLOCK, &[MARK; FIND_SIZE + 1]);
     assert_eq!(rig.find(1).status(), ST_OK);
     let block = rig.peek(BLOCK, FIND_SIZE + 1);

@@ -12,6 +12,9 @@ use crate::support::*;
 const WALKED: &str = "mp2s";
 const TOTAL_OF_WALKED: u32 = 5;
 
+/// What kernel_verify answers for a proof that verifies.
+const VERIFIED: u8 = 0;
+
 fn mark(rig: &mut Rig) -> u16 {
     Spare::of(rig).u16(rig.label("KV_READY"))
 }
@@ -127,9 +130,9 @@ fn kernel_init_then_a_walk_then_kernel_verify_is_refused_by_the_kernel() {
         rig
     };
     let mut rig = ready(&bytes);
-    assert_ne!(
-        rig.kernel_verify(0),
-        malformed,
+    assert_eq!(
+        rig.kernel_verify(usize::from(n)),
+        VERIFIED,
         "the kernel verifies before the walk"
     );
     let mut rig = ready(&bytes);
@@ -137,16 +140,28 @@ fn kernel_init_then_a_walk_then_kernel_verify_is_refused_by_the_kernel() {
     let (status, mores) = rig.sliced(n, tc, 4);
     assert_eq!((status, mores > 0), (ST_OK, true));
     assert_eq!(mark(&mut rig), 0);
-    assert_eq!(rig.kernel_verify(0), malformed, "after a walk");
-    let mut rig = ready(&bytes);
-    let out = rig.call(SHAPE, regs_with(number_of(&bytes, "ax-mp") + 1000, tc, 0));
-    assert_eq!(out.status(), ST_INDEX);
-    assert_eq!(
-        mark(&mut rig),
-        magic,
-        "a start refused before its first write"
-    );
-    assert_ne!(rig.kernel_verify(0), malformed, "after a refused start");
+    assert_eq!(rig.kernel_verify(usize::from(n)), malformed, "after a walk");
+    for (regs, want) in [
+        (
+            regs_with(number_of(&bytes, "ax-mp") + 1000, tc, 0),
+            ST_INDEX,
+        ),
+        (regs_with(n, tc.wrapping_add(1), 0), SYNTAX),
+        (regs_with(number_of(&bytes, "ax-mp"), tc, 0), NONE),
+    ] {
+        let mut rig = ready(&bytes);
+        assert_eq!(rig.call(SHAPE, regs).status(), want);
+        assert_eq!(
+            mark(&mut rig),
+            magic,
+            "a start refused with {want} before its first write"
+        );
+        assert_eq!(
+            rig.kernel_verify(usize::from(n)),
+            VERIFIED,
+            "after a start refused with {want}"
+        );
+    }
 }
 
 /// The starts every one of the statuses 4, 2, 5, 3, 9, 42 and 44 is met by, before the first write
@@ -228,10 +243,27 @@ fn a_start_refused_before_its_first_write_leaves_the_spare_page_the_block_and_th
     }
 }
 
-/// The caller's own stack, at the top of the page when port 5 shows the spare page there. Port 7
-/// values 82h to 87h show that page in bank B too, where the driver's variables are, so the page is
-/// compared only at 81h.
+/// The caller's own stack, at the top of the page when port 5 shows the spare page there.
 const STACK_AT_TOP: usize = 16;
+
+/// The bytes of the spare page that a refused entry may write when port 7 shows that page in bank
+/// B (82h to 87h are one page): the driver's variables and the entry's own stores into the
+/// reader's state, lr_bufp, lr_scratch and lr_tr. None when bank B shows another page.
+fn bank_b_writes(rig: &Rig, port7: u8) -> Vec<std::ops::Range<usize>> {
+    if port7 < 0x82 {
+        return Vec::new();
+    }
+    let at = |name: &str, len: usize| {
+        let from = usize::from(rig.label(name) - 0x8000);
+        from..from + len
+    };
+    vec![
+        at("TEST_TARGET", 0x30),
+        at("LR_BUFP", 2),
+        at("LR_SCRATCH", 2),
+        at("LR_TR", 3),
+    ]
+}
 
 /// Where a block may not lie: in bank C, on the reader's state, and across the end of bank B.
 fn bad_blocks(rig: &Rig) -> [(&'static str, u16); 3] {
@@ -284,20 +316,17 @@ fn a_continue_and_a_find_refuse_a_block_in_bank_c_on_the_state_or_across_the_end
                 assert_eq!(rig.m.in_port(0x20), before, "{what}: speed");
                 assert!(out.af & 0x40 == 0, "{what}: zero flag");
                 let now = rig.m.ram_page(SPARE_PAGE).to_vec();
-                let shown = if port7 == 0x81 {
-                    page.len() - STACK_AT_TOP
-                } else {
-                    0
-                };
-                let changed: Vec<usize> = (0..shown).filter(|&i| page[i] != now[i]).collect();
+                let shown = page.len() - STACK_AT_TOP;
+                let allowed = bank_b_writes(&rig, port7);
+                let changed: Vec<usize> = (0..shown)
+                    .filter(|&i| page[i] != now[i] && !allowed.iter().any(|r| r.contains(&i)))
+                    .collect();
                 assert_eq!(changed, Vec::<usize>::new(), "{what}: the spare page");
-                if port7 == 0x81 {
-                    assert_eq!(
-                        rig.peek(BUF, 0x200),
-                        around,
-                        "{what}: the block's neighbours"
-                    );
-                }
+                assert_eq!(
+                    rig.peek(BUF, 0x200),
+                    around,
+                    "{what}: the block's neighbours"
+                );
                 refusals += 1;
             }
             if find {
