@@ -537,7 +537,7 @@ fn hypotheses(floats: usize) -> (Lib, usize) {
         src += &format!("  e{i} $e |- {} $.\n", chained(at, at + take));
         at += take;
     }
-    let first = chained(0, floats / 28 + usize::from(floats % 28 > 0));
+    let first = chained(0, floats / 28 + usize::from(!floats.is_multiple_of(28)));
     src += &format!("  thm $p |- {first} $= e0 $.\n$}}\n");
     let bytes = support::pack_all(&db(&src)).expect("the theorem packs");
     let decoded = library::decode(&bytes).unwrap();
