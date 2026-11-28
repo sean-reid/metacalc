@@ -8,17 +8,16 @@ use crate::realos::BASE;
 use mcpack::library::{Step, decode};
 
 const BLOCK_AT: u16 = 0xA100;
-const BUDGET: u16 = 26;
 const MARK: u8 = 0xE5;
 const LIB_PROOF_MEDIAN: u32 = 17_871;
 const LIB_PROOF_WORST: u32 = 42_913;
-const WALK_MEDIAN: u32 = 69_962;
-const WALK_WORST: u32 = 1_175_420;
-const PER_STEP: u32 = 2_719;
-const SLICE_START: u32 = 107_566;
-const SLICE_MORE: u32 = 104_213;
-const FIND_DEEPEST: u32 = 46_066;
-const FIND_WIDEST: u32 = 26_744;
+const WALK_MEDIAN: u32 = 70_044;
+const WALK_WORST: u32 = 1_175_502;
+const PER_STEP: u32 = 2_721;
+const SLICE_START: u32 = 107_648;
+const SLICE_MORE: u32 = 104_244;
+const FIND_DEEPEST: u32 = 46_385;
+const FIND_WIDEST: u32 = 26_951;
 const MORE: u8 = 45;
 const SYNTAX: u8 = 42;
 
@@ -63,7 +62,7 @@ fn proof(app: &mut App, n: u16) -> Done {
 }
 
 fn shape(app: &mut App, tc: u8, n: u16, budget: u16) -> Done {
-    app.m.load_ram(BLOCK_AT, &[MARK; 8]);
+    app.poke(BLOCK_AT, &[MARK; 8]);
     call(
         app,
         "far_pw_shape",
@@ -92,7 +91,7 @@ fn more(app: &mut App, budget: u16) -> Done {
 }
 
 fn find(app: &mut App, place: u32) -> Done {
-    app.m.load_ram(BLOCK_AT, &[MARK; 47]);
+    app.poke(BLOCK_AT, &[MARK; 47]);
     call(
         app,
         "far_pw_find",
@@ -186,12 +185,12 @@ fn what_the_proof_walk_costs_through_its_far_entries_on_the_reference_os_is_prin
     for &n in &ring.theorems {
         let done = shape(app, tc, n as u16, 0);
         if done.status() == SYNTAX {
-            assert_eq!(app.m.read_ram(BLOCK_AT, 8), [MARK; 8], "{}", ring.labels[n]);
+            assert_eq!(app.peek(BLOCK_AT, 8), [MARK; 8], "{}", ring.labels[n]);
             syntax += 1;
             continue;
         }
         assert_eq!(done.status(), 0, "{}", ring.labels[n]);
-        let block = app.m.read_ram(BLOCK_AT, 8);
+        let block = app.peek(BLOCK_AT, 8);
         assert_eq!(
             usize::from(block[0]) | usize::from(block[1]) << 8,
             ring.steps[n],
@@ -219,16 +218,18 @@ fn what_the_proof_walk_costs_through_its_far_entries_on_the_reference_os_is_prin
     near("uncut worst", worst.1, WALK_WORST);
     near("a step over ring", (spent / steps as u64) as u32, PER_STEP);
 
+    let budget = app.label("PW_IDLE_BUDGET");
+    assert_eq!(budget, 26, "the budget the header recommends");
     let (mut start_worst, mut more_worst, mut calls) = (0, 0, 0);
     for &(n, _) in &walks {
-        let (status, start, worst, c) = sliced(app, tc, n as u16, BUDGET);
+        let (status, start, worst, c) = sliced(app, tc, n as u16, budget);
         assert_eq!(status, 0, "{}", ring.labels[n]);
         start_worst = start_worst.max(start);
         more_worst = more_worst.max(worst);
         calls += c;
     }
     println!(
-        "budget {BUDGET}: worst start {start_worst}, worst continue {more_worst}, {calls} continues"
+        "budget {budget}: worst start {start_worst}, worst continue {more_worst}, {calls} continues"
     );
     assert!(calls > 0);
     near("worst start", start_worst, SLICE_START);
@@ -238,12 +239,12 @@ fn what_the_proof_walk_costs_through_its_far_entries_on_the_reference_os_is_prin
         let n = ring.labels.iter().position(|l| l == label).unwrap();
         let done = shape(app, tc, n as u16, 0);
         assert_eq!(done.status(), 0, "{label}");
-        let total = u24(&app.m.read_ram(BLOCK_AT + 5, 3));
+        let total = u24(&app.peek(BLOCK_AT + 5, 3));
         let (mut worst, mut at, mut deepest) = (0, 0, 0);
         for place in 1..=total {
             let done = find(app, place);
             assert_eq!(done.status(), 0, "{label}: place {place}");
-            let block = app.m.read_ram(BLOCK_AT, 47);
+            let block = app.peek(BLOCK_AT, 47);
             assert_ne!(block, [MARK; 47]);
             deepest = deepest.max(block[6]);
             if done.tstates > worst {

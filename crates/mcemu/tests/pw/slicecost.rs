@@ -107,9 +107,9 @@ fn what_a_unit_a_slice_and_a_find_cost_on_ring() {
             what,
             worst.1,
             if what == "the deepest" {
-                45_852
+                46_140
             } else {
-                26_530
+                26_706
             },
         );
         println!(

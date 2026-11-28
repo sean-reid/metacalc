@@ -288,7 +288,12 @@ fn every_place_of_the_worst_proofs_and_of_every_50th_theorem_is_found_as_the_mod
             library.assertions[by_goals.0].label,
             by_goals.1,
         );
-        assert!(chosen.len() >= 15 && places >= 50, "{name}");
+        let want = match name {
+            "prop" => (16, 63),
+            "pred" => (23, 134),
+            _ => (66, 960),
+        };
+        assert_eq!((chosen.len(), places), want, "{name}");
         assert_eq!(
             usize::from(deepest) + 1,
             by_depth.1,
