@@ -4,7 +4,7 @@
 //! holds both the T-states and the fetches between two accesses.
 
 use crate::blit::SETTINGS;
-use crate::masks::{dirty_at, expected, frames, var};
+use crate::masks::{dirty_at, expected, frames};
 use crate::support::*;
 use mcemu::{LcdAccess, Speed};
 use std::collections::BTreeSet;
@@ -142,10 +142,6 @@ fn measure(reference: &[Step]) -> Gaps {
         column: one("column command", cmds(&|s| (0x20..0x2C).contains(&s.value))),
         row: one("row command", cmds(&|s| s.value == 0x80)),
     }
-}
-
-fn setting_name(settings: (Speed, bool)) -> String {
-    format!("{settings:?}")
 }
 
 /// The reference's full frame at each of `SETTINGS` and then each of `WINDOWS`, from a printed run:

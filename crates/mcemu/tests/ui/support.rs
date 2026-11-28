@@ -132,8 +132,6 @@ pub enum Op {
     Delay(u16),
     /// One byte of RAM at an address, which the run's guards do not cover.
     Poke(u16, u8),
-    /// `n` NOPs, 4 T-states each, to move what follows by less than a round of `Delay`.
-    Nops(u8),
     /// An LCD command, after a delay that lets the controller take it.
     Command(u8),
     /// The LCD status byte, read from port 10h.
@@ -409,8 +407,6 @@ impl Script {
                     self.code.extend_from_slice(&[0x36, *value]);
                 }
             }
-            Op::Nops(n) if call => self.code.extend(std::iter::repeat_n(0x00, usize::from(*n))),
-            Op::Nops(_) => {}
             Op::Status => {
                 if call {
                     self.code.extend_from_slice(&[0xDB, 0x10]);
