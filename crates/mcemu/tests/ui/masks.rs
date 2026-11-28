@@ -269,6 +269,9 @@ const HANDLER_BYTE: u8 = 0xC3;
 /// The sweep of waits before the blit, in rounds of 26 T-states: wider than the timer's period, 11,719
 /// T-states at 6 MHz, so the interrupt arrives at every point of the blit and of the calls before it.
 const PHASES: std::ops::RangeInclusive<u16> = 1..=520;
+/// The stub timer's period at 6 MHz: a blit that takes longer has an interrupt due inside it, which it
+/// holds to its end.
+const TIMER_PERIOD: u32 = 11_719;
 /// More than the longest blit with its waits and the handlers.
 const RUN_LIMIT: u32 = 3_000_000;
 
@@ -312,12 +315,12 @@ fn handled_script(mask: u8, delay: u16) -> Vec<Op> {
         Op::SetFrame(a),
         Op::SetVar(dirty_at(), 0xFF),
         Op::Blit,
-        Op::Interrupts(true),
-        Op::Delay(200),
-        Op::Interrupts(false),
         Op::SetFrame(b),
         Op::SetVar(dirty_at(), mask),
         Op::SetVar(sent_at(), mask ^ 0xA5),
+        Op::Interrupts(true),
+        Op::Delay(200),
+        Op::Interrupts(false),
         Op::ClearLcdWrites,
         Op::Poke(HANDLER_NEXT, HANDLER_BIT),
         Op::Interrupts(true),
@@ -349,9 +352,9 @@ fn handler_bits(first: usize, count: usize) -> u8 {
     (first..first + count).fold(0, |bits, k| bits | HANDLER_BIT << k)
 }
 
-/// What a handled run shows: `Ok` with whether the handler ran after the blit's last write, or the first way
-/// the run differs from the blit with no interrupt, the handler's own writes aside.
-fn judge(got: &Outcome, mask: u8) -> Result<bool, String> {
+/// What a handled run shows: `Ok` with the handler's runs before the blit and after its last write, or the
+/// first way the run differs from the blit with no interrupt, the handler's own writes aside.
+fn judge(got: &Outcome, mask: u8) -> Result<(usize, usize), String> {
     let (a, b) = frames();
     let all = writes(got);
     let handler = (CMD, 0x80);
@@ -369,6 +372,14 @@ fn judge(got: &Outcome, mask: u8) -> Result<bool, String> {
     if all.len() < end || all[start..end] != want[..] {
         return Err(format!(
             "the blit's writes differ from the blit with no interrupt (mask {marked:02X})"
+        ));
+    }
+    let span = got.lcd_writes[end - 1]
+        .clock
+        .wrapping_sub(got.lcd_writes[start].clock);
+    if span <= TIMER_PERIOD {
+        return Err(format!(
+            "the blit takes {span} T-states, not over the timer's period"
         ));
     }
     let after = all.len() - end;
@@ -395,21 +406,36 @@ fn judge(got: &Outcome, mask: u8) -> Result<bool, String> {
     if got.lcd_ram != want_lcd || got.lcd_ram != mirror(&a, &b, marked) {
         return Err("the LCD".into());
     }
-    Ok(after > 0)
+    Ok((before, after))
 }
 
-/// Runs every phase of `mask` on `code`: the first way one differs, or one that did not finish, or `Ok`
-/// with the number of phases whose handler ran after the blit.
-fn sweep(rom: &[u8], code: &[u8], mask: u8) -> Result<usize, String> {
-    let mut held = 0;
+/// What a sweep over the phases of one mask saw.
+#[derive(Debug)]
+struct Seen {
+    /// Phases in which the handler ran only after the blit, an interrupt the blit held.
+    held: usize,
+    /// Phases in which the handler ran after the blit, with or without a run before it.
+    after: usize,
+}
+
+/// Runs every phase of `mask` on `code` with the script `script` makes: the first way one differs, or
+/// one that did not finish, or `Ok` with what the phases saw.
+fn sweep(
+    rom: &[u8],
+    code: &[u8],
+    mask: u8,
+    script: fn(u8, u16) -> Vec<Op>,
+) -> Result<Seen, String> {
+    let mut seen = Seen { held: 0, after: 0 };
     for delay in PHASES {
-        let Some(got) = run_bounded(rom, REAL, code, &handled_script(mask, delay), RUN_LIMIT)
-        else {
+        let Some(got) = run_bounded(rom, REAL, code, &script(mask, delay), RUN_LIMIT) else {
             return Err(format!("phase {delay}: no end within {RUN_LIMIT} T-states"));
         };
-        held += usize::from(judge(&got, mask).map_err(|e| format!("phase {delay}: {e}"))?);
+        let (before, after) = judge(&got, mask).map_err(|e| format!("phase {delay}: {e}"))?;
+        seen.held += usize::from(before == 0 && after > 0);
+        seen.after += usize::from(after > 0);
     }
-    Ok(held)
+    Ok(seen)
 }
 
 /// The blit's code with its `di` moved from the top to just before the jump to the list build, after
@@ -429,49 +455,203 @@ fn di_after_the_mask(code: &[u8]) -> Vec<u8> {
     out
 }
 
+/// What a sweep over the patched `code` shows: the first way a phase differs, or that one did not end
+/// within the limit, or the text of the harness's refusal when the handler's pushes land in the frame.
+fn shown<T: std::fmt::Debug>(
+    rom: &[u8],
+    code: &[u8],
+    sweep: impl Fn(&[u8], &[u8]) -> Result<T, String>,
+) -> String {
+    let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sweep(rom, code)));
+    match run {
+        Ok(run) => run.expect_err("no phase showed it"),
+        Err(panic) => {
+            let text = panic
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()))
+                .unwrap_or_default();
+            assert!(
+                text.contains("RAM outside the two blocks changed"),
+                "the run panicked: {text}"
+            );
+            text
+        }
+    }
+}
+
+/// The byte of `code` at `label` plus `skip`, which must be a `di`.
+fn di_at(code: &[u8], name: &str, skip: usize) -> usize {
+    let at = usize::from(label(REAL, name)) - 0x4000 + skip;
+    assert_eq!(code[at], 0xF3, "the di after {name}");
+    at
+}
+
+/// Phases, of each mask, in which the timer's interrupt falls due inside the blit with no handler run
+/// before it, the blit holding it to its end.
+const HELD: usize = 279;
+
 #[test]
 fn a_handler_runs_before_or_after_a_blit_never_in_it_and_each_way_of_losing_the_di_shows() {
     let rom = writing_rom();
     for mask in [0x18, 0x0D] {
-        let held = sweep(&rom, REAL.code, mask)
+        let seen = sweep(&rom, REAL.code, mask, handled_script)
             .unwrap_or_else(|e| panic!("mask {mask:02X}: the blit as it is: {e}"));
-        println!("mask {mask:02X}: the handler ran after the blit in {held} phases");
+        println!(
+            "mask {mask:02X}: the handler ran after the blit in {} of {} phases, with none before it in {}",
+            seen.after,
+            PHASES.count(),
+            seen.held
+        );
         assert_eq!(
-            held,
+            seen.after,
             PHASES.count(),
             "mask {mask:02X}: phases that held the handler to the end"
         );
+        assert_eq!(
+            seen.held, HELD,
+            "mask {mask:02X}: phases with no handler run before the blit"
+        );
     }
-    let mut gone = REAL.code.to_vec();
-    let di = usize::from(label(REAL, "bl_mask")) - 0x4000;
-    assert_eq!(gone[di], 0xF3, "the di");
-    gone[di] = 0x00;
     let late = di_after_the_mask(REAL.code);
-    for (what, code) in [
-        ("the di removed", gone),
-        ("the di after the mask is read", late),
-    ] {
-        // a handler that pushes below the list is a run the harness refuses as a panic
-        let shown =
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sweep(&rom, &code, 0x18)));
-        match shown {
-            Ok(run) => {
-                let err = run.expect_err(&format!("{what}: no phase showed it"));
-                println!("{what}: {err}");
-            }
-            Err(panic) => {
-                let text = panic
-                    .downcast_ref::<String>()
-                    .cloned()
-                    .or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()))
-                    .unwrap_or_default();
-                assert!(
-                    text.contains("RAM outside the two blocks changed"),
-                    "{what}: {text}"
-                );
-                println!("{what}: {text}");
-            }
-        }
+    let (_, quiet_lcd) = quiet(0x18);
+    let (a, b) = frames();
+    let calm = run_code(
+        REAL,
+        &late,
+        (Speed::Mhz6, true),
+        &[
+            Op::SetFrame(a.clone()),
+            Op::SetVar(dirty_at(), 0xFF),
+            Op::Blit,
+            Op::SetFrame(b.clone()),
+            Op::SetVar(dirty_at(), 0x18),
+            Op::SetVar(sent_at(), 0x18 ^ 0xA5),
+            Op::ClearLcdWrites,
+            Op::Blit,
+        ],
+        true,
+    );
+    assert_eq!(
+        writes(&calm),
+        quiet(0x18).0,
+        "the late di with no interrupt writes as the blit does"
+    );
+    assert_eq!(calm.lcd_ram, quiet_lcd, "and leaves the LCD as it does");
+    assert_eq!(calm.frame, b, "and the frame");
+    let mut gone = REAL.code.to_vec();
+    gone[di_at(REAL.code, "bl_mask", 0)] = 0x00;
+    let err = shown(&rom, &gone, |rom, code| {
+        sweep(rom, code, 0x18, handled_script)
+    });
+    println!("the di removed: {err}");
+    let err = shown(&rom, &late, |rom, code| {
+        sweep(rom, code, 0x18, handled_script)
+    });
+    println!("the di after the mask is read: {err}");
+    assert!(
+        err.starts_with("phase 276: the blit's writes differ from the blit with no interrupt"),
+        "the late di shows as a blit that wrote more than the quiet one, in the phase it falls in: {err}"
+    );
+}
+
+/// A call of `op` on the noise frame, made with interrupts on after a wait of `delay` rounds, the
+/// timer's pending interrupt taken before.
+fn clear_script(op: &Op, delay: u16) -> Vec<Op> {
+    let (a, _) = frames();
+    vec![
+        Op::SetFrame(a),
+        Op::SetVar(dirty_at(), 0x00),
+        Op::Interrupts(true),
+        Op::Delay(200),
+        Op::Interrupts(false),
+        Op::Poke(HANDLER_NEXT, HANDLER_BIT),
+        Op::Interrupts(true),
+        Op::Delay(delay),
+        op.clone(),
+        Op::Interrupts(false),
+    ]
+}
+
+/// What a handled clear shows: `Ok` with whether the handler ran only after the call (for a clear of
+/// rows, its one run is the only mark above the call's rows), or the first way the frame or `ui_dirty` is
+/// not what the call leaves with the handler's one byte and marks.
+fn judge_clear(got: &Outcome, op: &Op) -> Result<bool, String> {
+    let (a, _) = frames();
+    let rows = match op {
+        Op::ClearRows { first, count } => Some((usize::from(*first), usize::from(*count))),
+        _ => None,
+    };
+    let (first, count) = rows.unwrap_or((0, 8));
+    let mut want = a;
+    want[96 * first..96 * (first + count)].fill(0);
+    let at = usize::from(HANDLER_AT - REAL.frame);
+    let after = got.frame[at] == HANDLER_BYTE;
+    if after {
+        want[at] = HANDLER_BYTE;
+    }
+    if got.frame != want {
+        let n = got.frame.iter().zip(&want).filter(|(x, y)| x != y).count();
+        return Err(format!("{n} frame bytes differ from the cleared frame"));
+    }
+    let dirty = got.vars[usize::from(dirty_at())];
+    let runs = (dirty >> 5).count_ones() as usize;
+    let marked = match rows {
+        None => 0xFF,
+        Some((first, count)) => rows_mask(first, count) | handler_bits(0, runs),
+    };
+    if dirty != marked {
+        return Err(format!("ui_dirty is {dirty:02X}, not {marked:02X}"));
+    }
+    if after && rows.is_some() && runs == 0 {
+        return Err("the handler set its byte and marked nothing".into());
+    }
+    Ok(after && (rows.is_none() || runs == 1))
+}
+
+/// The bits of the text rows `first` to `first + count - 1`.
+fn rows_mask(first: usize, count: usize) -> u8 {
+    (first..first + count).fold(0, |m, r| m | 1 << r)
+}
+
+/// Every phase of `op`: the first way one differs or one that did not finish, or `Ok` with the number of
+/// phases in which the handler ran only after the call.
+fn clear_sweep(rom: &[u8], code: &[u8], op: &Op) -> Result<usize, String> {
+    let mut held = 0;
+    for delay in PHASES {
+        let Some(got) = run_bounded(rom, REAL, code, &clear_script(op, delay), RUN_LIMIT) else {
+            return Err(format!("phase {delay}: no end within {RUN_LIMIT} T-states"));
+        };
+        held += usize::from(judge_clear(&got, op).map_err(|e| format!("phase {delay}: {e}"))?);
+    }
+    Ok(held)
+}
+
+/// Phases in which each clear call below held the handler to its end: of the whole frame, every phase the
+/// handler ran after it, and of rows, those with no run before it.
+const CLEAR_HELD: [usize; 2] = [304, 114];
+
+#[test]
+fn a_handler_runs_before_or_after_a_clear_never_in_it_and_each_di_removed_shows() {
+    let rom = writing_rom();
+    let ops = [Op::Clear, Op::ClearRows { first: 1, count: 4 }];
+    for (op, want) in ops.iter().zip(CLEAR_HELD) {
+        let held = clear_sweep(&rom, REAL.code, op)
+            .unwrap_or_else(|e| panic!("{op:?}: the clear as it is: {e}"));
+        println!(
+            "{op:?}: the handler ran only after the call in {held} of {} phases",
+            PHASES.count()
+        );
+        assert_eq!(
+            held, want,
+            "{op:?}: phases that held the handler to the end"
+        );
+    }
+    for (name, skip, op) in [("uc_go", 3, &ops[0]), ("ur_go", 3, &ops[1])] {
+        let mut gone = REAL.code.to_vec();
+        gone[di_at(REAL.code, name, skip)] = 0x00;
+        let err = shown(&rom, &gone, |rom, code| clear_sweep(rom, code, op));
+        println!("{op:?} with the di after {name} removed: {err}");
     }
 }
 
