@@ -8,6 +8,7 @@ use crate::host::{Table, mirror};
 use crate::needsteps::Steps;
 use crate::statement::Context;
 use mcpack::library::{Assertion, Hypothesis, Library, Reference, Step};
+use mcui::caps;
 use std::collections::{BTreeSet, HashMap};
 
 /// "median / p99 / worst (where)" of values with the place of each; the worst is the first to
@@ -98,16 +99,15 @@ fn collisions(ended: &[Ended], ahead: usize) -> (usize, String) {
     (count, pair)
 }
 
-/// Each cap's shipped value, and the value about twice the worst measured, rounded up to a
-/// multiple of 16 or as the code that checks the cap allows. A proof over a lower cap is refused.
-const LOWER: [(&str, usize); 7] = [
-    ("goals", 240),
-    ("links", 240),
-    ("subgoals", 24),
-    ("references", 176),
-    ("stack", 256),
-    ("saves", 256),
-    ("hypotheses", 48),
+/// Each cap of the walk, by the model's constants. A proof over a cap is refused.
+const CAPS: [(&str, usize); 7] = [
+    ("goals", caps::MAX_GOALS),
+    ("links", caps::MAX_LINKS),
+    ("subgoals", caps::MAX_SUBGOALS),
+    ("references", caps::MAX_REFS),
+    ("stack", caps::MAX_STACK_ENTRIES),
+    ("saves", caps::MAX_SAVED_STEPS),
+    ("hypotheses", caps::MAX_THEOREM_HYPOTHESES),
 ];
 
 /// Tokens a view loads, over which it overwrites a tail of FM_TOKENS from this many records.
@@ -155,7 +155,7 @@ pub fn measure(bytes: &[u8]) -> Vec<String> {
     let (mut views, mut v_reach, mut v_skim, mut v_passes, mut v_ranges, mut v_build, mut v_total) =
         <(Pairs, Pairs, Pairs, Pairs, Pairs, Pairs, Pairs)>::default();
     let (mut v_tokens, mut v_levels, mut walked): (Pairs, Pairs, Pairs) = Default::default();
-    let mut caps: Vec<Pairs> = vec![Vec::new(); 7];
+    let mut measured: Vec<Pairs> = vec![Vec::new(); 7];
     let (mut built, mut no_floats, mut no_essentials, mut needing) = (0, 0, 0, 0);
     let (mut over_255, mut table_misses, mut class_a, mut class_b) = (0, 0, 0, 0);
     let (mut hybrid_zero, mut float_after_essential, mut saved_over_255) = (0, 0, 0);
@@ -190,7 +190,7 @@ pub fn measure(bytes: &[u8]) -> Vec<String> {
             saves,
             a.hypotheses.len(),
         ];
-        for (list, m) in caps.iter_mut().zip(measures) {
+        for (list, m) in measured.iter_mut().zip(measures) {
             list.push((m, label.clone()));
         }
         // What each goal needs: the tokens of its statement, and for a goal built from steps
@@ -427,7 +427,7 @@ pub fn measure(bytes: &[u8]) -> Vec<String> {
         let n = v_tokens.iter().filter(|v| v.0 > t).count();
         put(&format!("views over {t} tokens"), n.to_string());
     }
-    for (list, (name, lower)) in caps.iter().zip(LOWER) {
+    for (list, (name, cap)) in measured.iter().zip(CAPS) {
         let worst = list.iter().map(|v| v.0).max().unwrap();
         put(&format!("cap {name}"), dist(list));
         let over = |t: usize| list.iter().filter(|v| v.0 > t).count();
@@ -436,8 +436,8 @@ pub fn measure(bytes: &[u8]) -> Vec<String> {
             over(worst.saturating_sub(1)).to_string(),
         );
         put(
-            &format!("proofs over {lower} {name}"),
-            over(lower).to_string(),
+            &format!("proofs over {cap} {name}"),
+            over(cap).to_string(),
         );
     }
     out

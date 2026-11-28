@@ -60,16 +60,16 @@ views over 640 tokens: 0
 views over 768 tokens: 0
 cap goals: 1 / 3 / 3 (eqm)
 proofs over 2 goals: 1
-proofs over 240 goals: 0
+proofs over 255 goals: 0
 cap links: 0 / 2 / 2 (eqm)
 proofs over 1 links: 1
-proofs over 240 links: 0
+proofs over 360 links: 0
 cap subgoals: 0 / 2 / 2 (eqm)
 proofs over 1 subgoals: 1
-proofs over 24 subgoals: 0
+proofs over 31 subgoals: 0
 cap references: 3 / 4 / 4 (eqm)
 proofs over 3 references: 1
-proofs over 176 references: 0
+proofs over 192 references: 0
 cap stack: 3 / 5 / 5 (eqm)
 proofs over 4 stack: 1
 proofs over 256 stack: 0
@@ -78,7 +78,7 @@ proofs over 1 saves: 1
 proofs over 256 saves: 0
 cap hypotheses: 2 / 3 / 3 (eqm)
 proofs over 2 hypotheses: 1
-proofs over 48 hypotheses: 0",
+proofs over 112 hypotheses: 0",
         "fixture" => "\
 proofs: 8
 save markers a proof: 1 / 1 / 1 (use2)
@@ -132,16 +132,16 @@ views over 640 tokens: 0
 views over 768 tokens: 0
 cap goals: 2 / 5 / 5 (mp2)
 proofs over 4 goals: 2
-proofs over 240 goals: 0
+proofs over 255 goals: 0
 cap links: 3 / 4 / 4 (mp2)
 proofs over 3 links: 3
-proofs over 240 links: 0
+proofs over 360 links: 0
 cap subgoals: 2 / 3 / 3 (use3)
 proofs over 2 subgoals: 1
-proofs over 24 subgoals: 0
+proofs over 31 subgoals: 0
 cap references: 1 / 2 / 2 (sv2)
 proofs over 1 references: 1
-proofs over 176 references: 0
+proofs over 192 references: 0
 cap stack: 4 / 6 / 6 (mp2)
 proofs over 5 stack: 2
 proofs over 256 stack: 0
@@ -150,7 +150,7 @@ proofs over 0 saves: 5
 proofs over 256 saves: 0
 cap hypotheses: 2 / 6 / 6 (mp2)
 proofs over 5 hypotheses: 2
-proofs over 48 hypotheses: 0",
+proofs over 112 hypotheses: 0",
         "pred" => "\
 proofs: 1125
 save markers a proof: 0 / 9 / 22 (mo4)
@@ -204,16 +204,16 @@ views over 640 tokens: 0
 views over 768 tokens: 0
 cap goals: 4 / 13 / 44 (mo4)
 proofs over 43 goals: 1
-proofs over 240 goals: 0
+proofs over 255 goals: 0
 cap links: 3 / 12 / 46 (mo4)
 proofs over 45 links: 1
-proofs over 240 links: 0
+proofs over 360 links: 0
 cap subgoals: 2 / 3 / 6 (hbn1w)
 proofs over 5 subgoals: 1
-proofs over 24 subgoals: 0
+proofs over 31 subgoals: 0
 cap references: 3 / 14 / 44 (mo4)
 proofs over 43 references: 1
-proofs over 176 references: 0
+proofs over 192 references: 0
 cap stack: 8 / 23 / 57 (mo4)
 proofs over 56 stack: 1
 proofs over 256 stack: 0
@@ -222,7 +222,7 @@ proofs over 21 saves: 1
 proofs over 256 saves: 0
 cap hypotheses: 4 / 9 / 13 (syl221anc)
 proofs over 12 hypotheses: 1
-proofs over 48 hypotheses: 0",
+proofs over 112 hypotheses: 0",
         "prop" => "\
 proofs: 756
 save markers a proof: 0 / 6 / 12 (pm5.32)
@@ -276,16 +276,16 @@ views over 640 tokens: 0
 views over 768 tokens: 0
 cap goals: 3 / 9 / 14 (oplem1)
 proofs over 13 goals: 1
-proofs over 240 goals: 0
+proofs over 255 goals: 0
 cap links: 2 / 8 / 13 (oplem1)
 proofs over 12 links: 1
-proofs over 240 links: 0
+proofs over 360 links: 0
 cap subgoals: 2 / 3 / 5 (syl221anc)
 proofs over 4 subgoals: 1
-proofs over 24 subgoals: 0
+proofs over 31 subgoals: 0
 cap references: 3 / 10 / 12 (dedlema)
 proofs over 11 references: 3
-proofs over 176 references: 0
+proofs over 192 references: 0
 cap stack: 8 / 15 / 22 (oplem1)
 proofs over 21 stack: 1
 proofs over 256 stack: 0
@@ -294,7 +294,7 @@ proofs over 11 saves: 1
 proofs over 256 saves: 0
 cap hypotheses: 5 / 9 / 13 (syl221anc)
 proofs over 12 hypotheses: 1
-proofs over 48 hypotheses: 0",
+proofs over 112 hypotheses: 0",
         "ring" => "\
 proofs: 3049
 save markers a proof: 0 / 33 / 74 (oprabidw)
@@ -348,16 +348,16 @@ views over 640 tokens: 2
 views over 768 tokens: 1
 cap goals: 4 / 45 / 115 (oprabidw)
 proofs over 114 goals: 1
-proofs over 240 goals: 0
+proofs over 255 goals: 0
 cap links: 3 / 47 / 119 (oprabidw)
 proofs over 118 links: 1
-proofs over 240 links: 0
+proofs over 360 links: 0
 cap subgoals: 2 / 4 / 12 (ovmpodx)
 proofs over 11 subgoals: 1
-proofs over 24 subgoals: 0
+proofs over 31 subgoals: 0
 cap references: 6 / 47 / 81 (addrid)
 proofs over 80 references: 1
-proofs over 176 references: 0
+proofs over 192 references: 0
 cap stack: 9 / 54 / 124 (tfrlem9)
 proofs over 123 stack: 1
 proofs over 256 stack: 0
@@ -366,7 +366,7 @@ proofs over 73 saves: 1
 proofs over 256 saves: 0
 cap hypotheses: 4 / 12 / 24 (ovmpodxf)
 proofs over 23 hypotheses: 1
-proofs over 48 hypotheses: 0",
+proofs over 112 hypotheses: 0",
         "syntax" => "\
 proofs: 5
 save markers a proof: 1 / 2 / 2 (deep)
@@ -420,16 +420,16 @@ views over 640 tokens: 0
 views over 768 tokens: 0
 cap goals: 3 / 6 / 6 (late)
 proofs over 5 goals: 1
-proofs over 240 goals: 0
+proofs over 255 goals: 0
 cap links: 2 / 6 / 6 (late)
 proofs over 5 links: 1
-proofs over 240 links: 0
+proofs over 360 links: 0
 cap subgoals: 2 / 2 / 2 (chain)
 proofs over 1 subgoals: 3
-proofs over 24 subgoals: 0
+proofs over 31 subgoals: 0
 cap references: 2 / 3 / 3 (chain)
 proofs over 2 references: 2
-proofs over 176 references: 0
+proofs over 192 references: 0
 cap stack: 4 / 5 / 5 (chain)
 proofs over 4 stack: 2
 proofs over 256 stack: 0
@@ -438,7 +438,7 @@ proofs over 1 saves: 1
 proofs over 256 saves: 0
 cap hypotheses: 2 / 3 / 3 (chain)
 proofs over 2 hypotheses: 2
-proofs over 48 hypotheses: 0",
+proofs over 112 hypotheses: 0",
         _ => panic!("no figures for {name}"),
     }
 }

@@ -499,12 +499,73 @@ fn refs(k: usize) -> (Lib, usize) {
 }
 
 #[test]
-fn a_proof_of_512_references_has_a_tree_and_one_of_513_is_too_large() {
-    let (lib, stored) = refs(509);
-    assert_eq!(stored, 512, "the precondition");
-    lib.goals(index(&lib, "thm")).expect("512 references fit");
-    let (lib, stored) = refs(510);
-    assert_eq!(stored, 513, "the precondition");
+fn a_proof_of_192_references_has_a_tree_and_one_of_193_is_too_large() {
+    let (lib, stored) = refs(189);
+    assert_eq!(stored, 192, "the precondition");
+    lib.goals(index(&lib, "thm")).expect("192 references fit");
+    let (lib, stored) = refs(190);
+    assert_eq!(stored, 193, "the precondition");
+    let err = lib.goals(index(&lib, "thm")).err();
+    assert_eq!(err, Some("its proof is too large"));
+}
+
+/// The wff `( v<a> -> ( v<a+1> -> ... ) )` over the variables `from` to `to`, or `p` for none.
+fn chained(from: usize, to: usize) -> String {
+    if from == to {
+        return "p".into();
+    }
+    let last = format!("v{}", to - 1);
+    (from..to - 1)
+        .rev()
+        .fold(last, |tail, i| format!("( v{i} -> {tail} )"))
+}
+
+/// A library of one theorem that proves the statement of its first hypothesis, with 28 essential
+/// hypotheses and `floats` floats, one for each variable they mention, and the number of
+/// hypotheses the library stores for it.
+fn hypotheses(floats: usize) -> (Lib, usize) {
+    let mut src = String::from("$c |- wff ( ) -> $.\n$v p q");
+    src += &(0..floats).map(|i| format!(" v{i}")).collect::<String>();
+    src += " $.\nwp $f wff p $.\nwq $f wff q $.\nwi $a wff ( p -> q ) $.\n";
+    src += &(0..floats)
+        .map(|i| format!("wv{i} $f wff v{i} $.\n"))
+        .collect::<String>();
+    src += "${\n";
+    let mut at = 0;
+    for i in 0..28 {
+        let take = floats / 28 + usize::from(i < floats % 28);
+        src += &format!("  e{i} $e |- {} $.\n", chained(at, at + take));
+        at += take;
+    }
+    let first = chained(0, floats / 28 + usize::from(floats % 28 > 0));
+    src += &format!("  thm $p |- {first} $= e0 $.\n$}}\n");
+    let bytes = support::pack_all(&db(&src)).expect("the theorem packs");
+    let decoded = library::decode(&bytes).unwrap();
+    let thm = decoded
+        .assertions
+        .iter()
+        .find(|a| a.label == "thm")
+        .unwrap();
+    let stored = thm.hypotheses.len();
+    let table = statuses(&bytes, &[], &[]);
+    let lib = Lib::new(
+        Installed {
+            name: "hyps".into(),
+            bytes,
+        },
+        table,
+    )
+    .unwrap();
+    (lib, stored)
+}
+
+#[test]
+fn a_theorem_of_112_hypotheses_has_a_tree_and_one_of_113_is_too_large() {
+    let (lib, stored) = hypotheses(84);
+    assert_eq!(stored, 112, "the precondition: 84 floats and 28 essentials");
+    lib.goals(index(&lib, "thm")).expect("112 hypotheses fit");
+    let (lib, stored) = hypotheses(85);
+    assert_eq!(stored, 113, "the precondition");
     let err = lib.goals(index(&lib, "thm")).err();
     assert_eq!(err, Some("its proof is too large"));
 }

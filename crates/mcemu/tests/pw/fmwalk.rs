@@ -78,8 +78,8 @@ fn drawn(rig: &mut Rig) -> Vec<u8> {
 
 /// fm opened and loaded with theorem `n`, a walk of it, then the calls that need a session: they
 /// answer NOT_OPEN, and after fm_open the statement loads with the widths and the frame of a
-/// machine that never ran a walk. `clobbers` says whether the walk's goals reach the cache.
-fn closed_then_reopened(bytes: &[u8], n: u16, clobbers: bool) {
+/// machine that never ran a walk. The walk's applied column starts at the cache, so it always reaches it.
+fn closed_then_reopened(bytes: &[u8], n: u16) {
     let tc = provable(bytes).unwrap();
     let mut never = machine(bytes);
     assert_eq!(fm_open(&mut never), 0);
@@ -100,11 +100,7 @@ fn closed_then_reopened(bytes: &[u8], n: u16, clobbers: bool) {
     rig.seed_result();
     let (status, mores) = rig.sliced(n, tc, 4);
     assert_eq!((status, mores > 0), (ST_OK, true));
-    assert_eq!(
-        widths(&mut rig) != want_widths,
-        clobbers,
-        "the walk overwrote the cache"
-    );
+    assert_ne!(widths(&mut rig), want_widths, "the walk overwrote the cache");
     assert_eq!(
         fm_assertion(&mut rig, n),
         NOT_OPEN,
@@ -129,15 +125,15 @@ fn closed_then_reopened(bytes: &[u8], n: u16, clobbers: bool) {
 fn fm_is_closed_by_a_walk_that_reaches_its_symbol_cache_and_opened_again_it_measures_as_before() {
     let (bytes, n) = chain(127, false);
     assert_eq!(outline_shape(&bytes, usize::from(n)).goals, 255);
-    closed_then_reopened(&bytes, n, true);
+    closed_then_reopened(&bytes, n);
 }
 
 #[test]
-fn fm_is_closed_by_a_walk_that_leaves_its_symbol_cache_alone() {
+fn fm_is_closed_by_a_walk_of_five_goals_whose_first_rows_already_lie_over_its_symbol_cache() {
     let bytes = fixture();
     let n = number_of(&bytes, "mp2s");
     assert_eq!(outline_shape(&bytes, usize::from(n)).goals, 5);
-    closed_then_reopened(&bytes, n, false);
+    closed_then_reopened(&bytes, n);
 }
 
 #[test]

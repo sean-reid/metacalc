@@ -1,72 +1,100 @@
 #include "fm/ram.inc"
 
-; The walk lies in the bytes of the spare page that fm's statement store and FM_LOW give up. In
-; FM_TOKENS, 3 bytes in 4 of the walk's stack and tables, all of its $C00:
-PW_ENTRIES          .equ FM_TOKENS
-PW_ENTRIES_SIZE     .equ $100
+; The walk lies in the bytes of the spare page that fm's loads give up. Its caps: 255 goals, 31
+; subgoals of one goal, 360 links, 192 references, 256 stack entries, 256 save markers and 112
+; hypotheses of the theorem. The kernel's cap on save markers is 512 and the walk's 256 on purpose:
+; a proof past the walk's checks and cannot be shown.
+;
+; Tables that only the walk and pw_find read lie in the bytes a load writes. In FM_TOKENS, 3,067 of
+; its $C00 bytes:
 PW_MAX_ENTRIES      .equ 256
-PW_STARTS           .equ FM_TOKENS + $100
-PW_STARTS_SIZE      .equ $200
-PW_SAVED            .equ FM_TOKENS + $300
-PW_SAVED_SIZE       .equ $200
-PW_MAX_SAVED        .equ 512
-PW_SIZES            .equ FM_TOKENS + $500
-PW_SIZES_SIZE       .equ $300
-PW_MEMO             .equ FM_TOKENS + $800
-PW_MAX_REFS         .equ 512
-PW_MEMO_SIZE        .equ PW_MAX_REFS * 2
-PW_TOKENS_USED      .equ PW_MEMO + PW_MEMO_SIZE - FM_TOKENS
-#if PW_TOKENS_USED != FM_TOKENS_SIZE
- .error "the walk's tables are meant to fill fm's token store"
-#endif
-#if PW_MAX_ENTRIES != PW_ENTRIES_SIZE
- .error "the entry column holds a byte for each entry"
-#endif
+PW_MAX_SAVED        .equ 256
+PW_MAX_REFS         .equ 192
+PW_MAX_GOALS        .equ 255
+PW_MAX_LINKS        .equ 360
+PW_MAX_SUBGOALS     .equ 31
+PW_MAX_HYPS         .equ 112
+PW_COLUMN           .equ 2 * PW_MAX_GOALS
+PW_ENTRIES          .equ FM_TOKENS
+PW_ENTRIES_SIZE     .equ PW_MAX_ENTRIES
+PW_STARTS           .equ PW_ENTRIES + PW_ENTRIES_SIZE
+PW_STARTS_SIZE      .equ 2 * PW_MAX_ENTRIES
+PW_SAVED            .equ PW_STARTS + PW_STARTS_SIZE
+PW_SAVED_SIZE       .equ PW_MAX_SAVED
+PW_MEMO             .equ PW_SAVED + PW_SAVED_SIZE
+PW_MEMO_SIZE        .equ 2 * PW_MAX_REFS
+PW_MEMO_BITS        .equ PW_MEMO + PW_MEMO_SIZE
+PW_MEMO_BITS_SIZE   .equ (PW_MAX_REFS + 7) / 8
+PW_SIZES            .equ PW_MEMO_BITS + PW_MEMO_BITS_SIZE
+PW_SIZES_SIZE       .equ 3 * PW_MAX_GOALS
+PW_LSTART           .equ PW_SIZES + PW_SIZES_SIZE
+PW_LSTART_SIZE      .equ PW_COLUMN
+PW_LINKS            .equ PW_LSTART + PW_LSTART_SIZE
+PW_LINKS_SIZE       .equ PW_MAX_LINKS
+PW_TOKENS_USED      .equ PW_LINKS + PW_LINKS_SIZE - FM_TOKENS
+RAM_WITHIN(FM_TOKENS, PW_TOKENS_USED, FM_TOKENS, FM_TOKENS + FM_TOKENS_SIZE, "the walk's tables in FM_TOKENS run past fm's token store")
+RAM_DISJOINT(PW_ENTRIES, PW_ENTRIES_SIZE, PW_STARTS, PW_STARTS_SIZE, "PW_ENTRIES and PW_STARTS overlap")
+RAM_DISJOINT(PW_STARTS, PW_STARTS_SIZE, PW_SAVED, PW_SAVED_SIZE, "PW_STARTS and PW_SAVED overlap")
+RAM_DISJOINT(PW_SAVED, PW_SAVED_SIZE, PW_MEMO, PW_MEMO_SIZE, "PW_SAVED and PW_MEMO overlap")
+RAM_DISJOINT(PW_MEMO, PW_MEMO_SIZE, PW_MEMO_BITS, PW_MEMO_BITS_SIZE, "PW_MEMO and PW_MEMO_BITS overlap")
+RAM_DISJOINT(PW_MEMO_BITS, PW_MEMO_BITS_SIZE, PW_SIZES, PW_SIZES_SIZE, "PW_MEMO_BITS and PW_SIZES overlap")
+RAM_DISJOINT(PW_SIZES, PW_SIZES_SIZE, PW_LSTART, PW_LSTART_SIZE, "PW_SIZES and PW_LSTART overlap")
+RAM_DISJOINT(PW_LSTART, PW_LSTART_SIZE, PW_LINKS, PW_LINKS_SIZE, "PW_LSTART and PW_LINKS overlap")
 #if PW_MAX_ENTRIES != $100
  .error "pw_push compares the high byte of the entry count: the stack holds 256 entries"
 #endif
-#if PW_MAX_SAVED != PW_SAVED_SIZE
- .error "the saved column holds a byte for each saved step"
+#if PW_MAX_SAVED != $100
+ .error "pwp_saving compares the high byte of the saved count: 256 saved steps"
 #endif
-#if PW_MAX_SAVED & $FF
- .error "pwp_saving compares the high byte of the saved count: a multiple of 256 saved steps"
+#if PW_MAX_SAVED > CAP_SAVED_ENTRIES
+ .error "the walk's cap on save markers must not pass the kernel's"
 #endif
-#if PW_SIZES_SIZE < 3 * 255
- .error "a size is 3 bytes and a proof has at most 255 goals"
+#if PW_MAX_REFS > $100
+ .error "the walk keeps a reference's number in a byte"
 #endif
 
-; In FM_LOW from +$100 for $D00 bytes: the variables, the goal table with one column for each
-; field, two bytes a goal in the first four, the hypothesis ranks, the subgoal links, and the stack
-; at the top.
-PW_LOW              .equ FM_LOW + $100
-PW_LOW_SIZE         .equ $D00
-#if PW_LOW & $FF
- .error "PW_LOW must be a multiple of $100: the sum of the variables ends at a page's start"
-#endif
-PW_VARS             .equ PW_LOW
+; The variables, the goal table's columns that pw_goal reads after fm's loads and the hypothesis
+; ranks lie in FM_KEEP_LOW with the stack, and the two columns of the walk's cursor in FM_KEEP_HIGH:
+; PW_SAVEB, 4 bytes for each save marker, the address of the first step of the entry it saves and
+; the address of the marker; PW_FEND, 2 bytes for each goal, the address where its float arguments
+; end. PW_BY lies over FM_SYMW and FM_SYMF.
+PW_VARS             .equ FM_KEEP_LOW
 PW_VARS_SIZE        .equ $80
-PW_MAX_GOALS        .equ 255
-PW_COLUMN           .equ 2 * PW_MAX_GOALS
 PW_STEP             .equ PW_VARS + PW_VARS_SIZE
-PW_BEGIN            .equ PW_STEP + PW_COLUMN
-PW_BY               .equ PW_BEGIN + PW_COLUMN
-PW_LSTART           .equ PW_BY + PW_COLUMN
-PW_HYPK             .equ PW_LSTART + PW_COLUMN
-PW_HYPK_SIZE        .equ 255
-PW_LINKS            .equ PW_HYPK + PW_HYPK_SIZE
-PW_MAX_LINKS        .equ 857
-PW_STACK_TOP        .equ PW_LOW + PW_LOW_SIZE
+PW_STEP_SIZE        .equ PW_COLUMN
+PW_BEGIN            .equ PW_STEP + PW_STEP_SIZE
+PW_BEGIN_SIZE       .equ PW_COLUMN
+PW_HYPK             .equ PW_BEGIN + PW_BEGIN_SIZE
+PW_HYPK_SIZE        .equ PW_MAX_HYPS
+PW_STACK_TOP        .equ FM_KEEP_LOW + FM_KEEP_LOW_SIZE
 PW_STACK_ROOM       .equ $10
-#if (PW_LINKS + PW_MAX_LINKS) > (PW_STACK_TOP - PW_STACK_ROOM)
- .error "the links table runs into the stack's room"
+PW_BY               .equ FM_SYMS
+PW_BY_SIZE          .equ PW_COLUMN
+PW_SAVEB            .equ FM_KEEP_HIGH
+PW_SAVEB_SIZE       .equ 4 * PW_MAX_SAVED
+PW_FEND             .equ PW_SAVEB + PW_SAVEB_SIZE
+PW_FEND_SIZE        .equ PW_COLUMN
+#if PW_VARS & $FF
+ .error "PW_VARS must be a multiple of $100: the sum of the variables ends at a page's start"
 #endif
-PW_MAX_SUBGOALS     .equ 31
-#if PW_MAX_LINKS < 3 * 255
- .error "the links table must hold at least 765 links"
-#endif
-#if (PW_LOW + PW_LOW_SIZE) > (FM_LOW + $F00)
- .error "the walk may use FM_LOW only to +$E00"
-#endif
+RAM_WITHIN(PW_VARS, PW_VARS_SIZE, FM_KEEP_LOW, FM_KEEP_LOW + FM_KEEP_LOW_SIZE, "PW_VARS runs past FM_KEEP_LOW")
+RAM_WITHIN(PW_STEP, PW_STEP_SIZE, FM_KEEP_LOW, FM_KEEP_LOW + FM_KEEP_LOW_SIZE, "PW_STEP runs past FM_KEEP_LOW")
+RAM_WITHIN(PW_BEGIN, PW_BEGIN_SIZE, FM_KEEP_LOW, FM_KEEP_LOW + FM_KEEP_LOW_SIZE, "PW_BEGIN runs past FM_KEEP_LOW")
+RAM_WITHIN(PW_HYPK, PW_HYPK_SIZE, FM_KEEP_LOW, FM_KEEP_LOW + FM_KEEP_LOW_SIZE, "PW_HYPK runs past FM_KEEP_LOW")
+RAM_WITHIN(PW_STACK_TOP - PW_STACK_ROOM, PW_STACK_ROOM, FM_KEEP_LOW, FM_KEEP_LOW + FM_KEEP_LOW_SIZE, "the stack's room runs past FM_KEEP_LOW")
+RAM_DISJOINT(PW_VARS, PW_VARS_SIZE, PW_STEP, PW_STEP_SIZE, "PW_VARS and PW_STEP overlap")
+RAM_DISJOINT(PW_STEP, PW_STEP_SIZE, PW_BEGIN, PW_BEGIN_SIZE, "PW_STEP and PW_BEGIN overlap")
+RAM_DISJOINT(PW_BEGIN, PW_BEGIN_SIZE, PW_HYPK, PW_HYPK_SIZE, "PW_BEGIN and PW_HYPK overlap")
+RAM_DISJOINT(PW_HYPK, PW_HYPK_SIZE, PW_STACK_TOP - PW_STACK_ROOM, PW_STACK_ROOM, "PW_HYPK runs into the stack's room")
+RAM_WITHIN(PW_BY, PW_BY_SIZE, FM_SYMS, FM_SYMS + FM_SYMS_SIZE, "PW_BY runs past FM_SYMW and FM_SYMF")
+RAM_WITHIN(PW_SAVEB, PW_SAVEB_SIZE, FM_KEEP_HIGH, FM_KEEP_HIGH + FM_KEEP_HIGH_SIZE, "PW_SAVEB runs past FM_KEEP_HIGH")
+RAM_WITHIN(PW_FEND, PW_FEND_SIZE, FM_KEEP_HIGH, FM_KEEP_HIGH + FM_KEEP_HIGH_SIZE, "PW_FEND runs past FM_KEEP_HIGH")
+RAM_DISJOINT(PW_SAVEB, PW_SAVEB_SIZE, PW_FEND, PW_FEND_SIZE, "PW_SAVEB and PW_FEND overlap")
+RAM_DISJOINT(PW_VARS, PW_STACK_TOP - PW_VARS, FM_TOKENS, FM_TOKENS_SIZE, "the walk's kept bytes in FM_LOW overlap FM_TOKENS")
+RAM_DISJOINT(PW_VARS, PW_STACK_TOP - PW_VARS, FM_SYMS, FM_SYMS_SIZE, "the walk's kept bytes in FM_LOW overlap FM_SYMW and FM_SYMF")
+RAM_DISJOINT(PW_SAVEB, PW_FEND + PW_FEND_SIZE - PW_SAVEB, FM_TOKENS, FM_TOKENS_SIZE, "PW_SAVEB and PW_FEND overlap FM_TOKENS")
+RAM_DISJOINT(PW_SAVEB, PW_FEND + PW_FEND_SIZE - PW_SAVEB, FM_SYMS, FM_SYMS_SIZE, "PW_SAVEB and PW_FEND overlap FM_SYMW and FM_SYMF")
+RAM_DISJOINT(PW_BY, PW_BY_SIZE, FM_TOKENS, FM_TOKENS_SIZE, "PW_BY overlaps FM_TOKENS")
 
 #define PW_NEXT 0
 #macro PW_VAR(name, offset, size)
@@ -146,7 +174,9 @@ PW_VAR(pf_cp, $5D, 3)
 PW_VAR(pf_cs, $60, 3)
 PW_VAR(pf_ce, $63, 3)
 PW_VAR(pf_parent, $66, 3)
-PW_USED             .equ $69
+PW_VAR(pv_fl, $69, 1)
+PW_VAR(pv_fend, $6A, 2)
+PW_USED             .equ $6C
 
 ; What a find writes in the caller's block.
 PW_FIND_SIZE        .equ 16 + PW_MAX_SUBGOALS
@@ -178,3 +208,4 @@ PW_ERR_PLACE        .equ 47
 PW_ERR_NO_TABLE     .equ 48
 PW_ERR_LINKS        .equ 49
 PW_ERR_SUBGOALS     .equ 50
+PW_ERR_HYPS         .equ 51

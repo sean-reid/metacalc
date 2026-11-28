@@ -41,6 +41,7 @@ pub const PLACE: u8 = 47;
 pub const NO_TABLE: u8 = 48;
 pub const LINKS: u8 = 49;
 pub const SUBGOALS: u8 = 50;
+pub const HYPS: u8 = 51;
 pub const NONE: u8 = 9;
 
 pub const MORE_ENTRY: &str = "PW_MORE";

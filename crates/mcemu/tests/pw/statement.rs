@@ -394,7 +394,7 @@ impl<'a> Context<'a> {
     /// The end of the float arguments of the goal whose steps lie in `from` to `to`: the step
     /// after the one that completes the entry of the last float. The entries of all the goal's
     /// hypotheses are skimmed for it, each as the step that completes it.
-    fn float_end(&self, p: &Proof, from: usize, to: usize, floats: usize, all: usize) -> usize {
+    pub fn float_end(&self, p: &Proof, from: usize, to: usize, floats: usize, all: usize) -> usize {
         let mut ends: Vec<usize> = Vec::new();
         for i in from..to {
             if let Step::Number(_) = p.steps[i] {

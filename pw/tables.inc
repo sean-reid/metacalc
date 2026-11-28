@@ -55,8 +55,9 @@ pwg_done:
 	ld (pv_stage),a
 	jp pw_run
 
-; The references: for each, in the memo, the hypothesis count of the assertion it names and 1 when
-; its conclusion starts with the provable typecode; a dummy variable gives 0 and 0.
+; The references: for each, in the memo, the hypothesis count of the assertion it names and its
+; float count, and in the bit column a bit that is set when its conclusion starts with the provable
+; typecode; a dummy variable gives 0, 0 and a clear bit. The bit column is cleared by a start.
 pw_refs:
 	ld a,(pv_rpage)
 	out (7),a
@@ -91,6 +92,7 @@ pwr_earlier:
 	jr pwr_memo
 pwr_dummy:
 	ld bc,0
+	ld d,b
 pwr_memo:
 	ld hl,(pv_mp)
 	ld (hl),b
@@ -98,6 +100,9 @@ pwr_memo:
 	ld (hl),c
 	inc hl
 	ld (pv_mp),hl
+	ld a,d
+	or a
+	call nz,pw_setbit
 	ld a,(pv_rpage)
 	out (7),a
 	jr pwr_loop
@@ -105,3 +110,34 @@ pwr_done:
 	ld a,2
 	ld (pv_stage),a
 	jp pw_run
+
+; Sets the bit of the reference just read, its number being the count less what is left of the
+; list less one. Destroys A, BC, DE, HL.
+pw_setbit:
+	ld hl,(pv_ri)
+	ld a,(pv_nrefs)
+	sub l
+	dec a
+	ld c,a
+	rrca
+	rrca
+	rrca
+	and $1F
+	ld e,a
+	ld d,0
+	ld hl,PW_MEMO_BITS
+	add hl,de
+	ld a,c
+	and 7
+	ld b,a
+	ld a,1
+	inc b
+pwb_shift:
+	dec b
+	jr z,pwb_set
+	add a,a
+	jr pwb_shift
+pwb_set:
+	or (hl)
+	ld (hl),a
+	ret

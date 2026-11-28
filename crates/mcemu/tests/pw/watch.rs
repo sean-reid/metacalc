@@ -1,8 +1,7 @@
-use crate::caps::{neighbours, snapshot};
+use crate::caps::{neighbours, snapshot, writable};
 use crate::guard::{Allowed, pattern, prime, stray};
 use crate::proofs::*;
 use crate::rig::*;
-use crate::state::PRIVATE_DEPTH;
 use crate::support::*;
 
 /// The reader's state bytes each entry may write, by the labels the build gives.
@@ -57,23 +56,10 @@ fn primed(bytes: &[u8]) -> Rig {
 fn allowed_for(rig: &mut Rig, block: usize, mark: bool) -> Allowed {
     let mut allowed = Allowed::of(PW);
     let l = |n: &str| rig.label(n);
-    let low_end = l("PW_STACK_TOP") - l("PW_STACK_ROOM");
-    allowed.extra.push((
-        SPARE_PAGE,
-        l("PW_VARS"),
-        usize::from(low_end - l("PW_VARS")),
-    ));
-    allowed.extra.push((
-        SPARE_PAGE,
-        l("PW_STACK_TOP") - PRIVATE_DEPTH as u16,
-        PRIVATE_DEPTH,
-    ));
+    allowed.extra.extend(writable(rig));
     if mark {
         allowed.extra.push((SPARE_PAGE, l("KV_READY"), 2));
     }
-    allowed
-        .extra
-        .push((SPARE_PAGE, l("FM_TOKENS"), usize::from(l("PW_TOKENS_USED"))));
     allowed.extra.push((APP_PAGE, BLOCK, block));
     allowed
 }

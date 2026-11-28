@@ -65,6 +65,16 @@ RAM_DISJOINT(FM_HDR, FM_HDR_SIZE, KSTACK, KSTACK_TOP - KSTACK, "the statement he
  .error "fm must leave $280 bytes of FM_LOW unused"
 #endif
 
+; What a load leaves alone in FM_LOW: a load writes FM_HDR, FM_TOKENS from its start, FM_SYMW and
+; FM_SYMF, and nothing else in FM_LOW until fm_nodes builds a node table. These two ranges keep
+; their bytes across every load.
+FM_KEEP_LOW         .equ FM_TLEN
+FM_KEEP_LOW_SIZE    .equ FM_SYMW - FM_TLEN
+FM_SYMS             .equ FM_SYMW
+FM_SYMS_SIZE        .equ FM_FIRST - FM_SYMW
+FM_KEEP_HIGH        .equ FM_FIRST
+FM_KEEP_HIGH_SIZE   .equ FM_LOW + FM_LOW_USED - FM_FIRST
+
 #define FM_NEXT 0
 #macro FM_VAR(name, offset, size)
 RAM_VAR(name, FM_RAM, offset, size, FM_VARS_SIZE, FM_NEXT, "the fm variables overlap, leave a gap, or run past FM_VARS_SIZE")

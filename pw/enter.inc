@@ -52,6 +52,13 @@ pws_provable:
 	or a
 	ret
 pws_refs_fit:
+	ld a,(lr_dnhyps)
+	cp PW_MAX_HYPS + 1
+	jr c,pws_hyps_fit
+	ld a,PW_ERR_HYPS
+	or a
+	ret
+pws_hyps_fit:
 	call pw_iff
 	ld e,0
 	jp pw_session
@@ -246,6 +253,11 @@ pw_start:
 	ld (pv_pend),hl
 	ld hl,PW_MEMO
 	ld (pv_mp),hl
+	ld hl,PW_MEMO_BITS
+	ld de,PW_MEMO_BITS+1
+	ld bc,PW_MEMO_BITS_SIZE-1
+	ld (hl),0
+	ldir
 	ld hl,PW_HYPK
 	ld (pv_hk),hl
 	xor a

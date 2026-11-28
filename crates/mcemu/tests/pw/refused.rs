@@ -50,7 +50,7 @@ fn a_start_that_reaches_the_tables_clears_the_ready_mark_whatever_it_holds() {
     let magic = constant_of(PW.labels, "READY_MAGIC") as u16;
     let owned = constant_of(PW.labels, "FM_OWNED") as u16;
     let mut cleared = 0;
-    for name in ["ok", "underflow", "forward reference", "858 links"] {
+    for name in ["ok", "underflow", "forward reference", "361 links"] {
         let e = all.iter().find(|e| e.name == name).unwrap();
         for (what, value) in [
             ("a stale value", 0x1234),

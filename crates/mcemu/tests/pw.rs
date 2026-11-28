@@ -2,6 +2,8 @@
 mod caps;
 #[path = "pw/claim.rs"]
 mod claim;
+#[path = "pw/columns.rs"]
+mod columns;
 #[path = "pw/cost.rs"]
 mod cost;
 #[path = "pw/figures.rs"]
@@ -16,10 +18,14 @@ mod guard;
 mod heads;
 #[path = "pw/host.rs"]
 mod host;
+#[path = "pw/layout.rs"]
+mod layout;
 #[path = "pw/libs.rs"]
 mod libs;
 #[path = "pw/limits.rs"]
 mod limits;
+#[path = "pw/margins.rs"]
+mod margins;
 #[path = "pw/model.rs"]
 mod model;
 #[path = "pw/modelcaps.rs"]

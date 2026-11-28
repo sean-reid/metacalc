@@ -53,8 +53,8 @@
 ;               syntax axioms' arities there, a byte each, at most 383, while it checks the shapes
 ;   +$600 $100  FM_SYMW, the width of each symbol's token, valid where its flags byte is set
 ;   +$700 $100  FM_SYMF, the token's spacing flags with bit 7 set once its width is measured;
-;               fm_open clears the entries of the library's symbols. The proof walk's tables lie
-;               over both: fm is opened again after a walk
+;               fm_open clears the entries of the library's symbols. A table of the proof walk
+;               lies over both: fm is opened again after a walk
 ;   +$800 $180  FM_FIRST, the first token of each node of the node tables, the tables of the
 ;               statements one after the other, at most 384 rows
 ;   +$980 $180  FM_LAST, the last token of each node
@@ -111,13 +111,17 @@
 ; offset and length are the same, or it has no shapes now and had none. A kernel_reset at the start
 ; of an app closes fm.
 ;
-; The proof walk (pw/pw.z80) borrows FM_TOKENS whole and FM_LOW from +$100 to +$E00, its variables
-; and its stack included, until fm is opened again or the kernel runs. Its tables lie over FM_SYMW
-; and FM_SYMF, so a start of the walk destroys the statements fm has loaded and its symbol width
-; cache, and writes 0 to the kernel's ready mark, whatever it held: the kernel then refuses until
-; kernel_init has run, and fm's next session closes. A caller that draws after a walk calls fm_open
-; again, which rebuilds the cache, and loads its statements again with fm_assertion or fm_statement.
-; The walk leaves fm's variables, the open mark and FM_STACK as they were.
+; The proof walk (pw/pw.z80) borrows FM_TOKENS whole, FM_LOW from +$100 to +$E00 and the kernel's
+; ready mark, its variables and its stack included, until fm is opened again or the kernel runs.
+; A load writes FM_HDR, FM_TOKENS from its start upward, FM_SYMW and FM_SYMF, and leaves the rest
+; of FM_LOW alone until fm_nodes builds a node table: FM_KEEP_LOW, FM_TLEN to FM_SYMW, and
+; FM_KEEP_HIGH, FM_FIRST to the end of FM_FOLDS (fm/ram.inc). The walk keeps what a goal's
+; statement pass needs in those two ranges, and the tables only the walk and pw_find read in the
+; bytes a load writes. A start of the walk destroys the statements fm has loaded and its symbol
+; width cache, and writes 0 to the kernel's ready mark, whatever it held: the kernel then refuses
+; until kernel_init has run, and fm's next session closes. A caller that draws after a walk calls
+; fm_open again, which rebuilds the cache, and loads its statements again with fm_assertion or
+; fm_statement. The walk leaves fm's variables, the open mark and FM_STACK as they were.
 ;
 ; The test image (crates/mcemu/tests/routines/reader_test.z80) starts at $1400, in page 0, because
 ; the kernel, the reader, the canvas and fm together are longer than one 16 KB page. The app

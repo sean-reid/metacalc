@@ -306,8 +306,8 @@ fn the_256th_stack_entry_is_read_and_the_257th_is_refused() {
 }
 
 #[test]
-fn the_512th_saved_step_is_read_and_the_513th_is_refused() {
-    for (saves, status) in [(511usize, ST_OK), (512, ST_OK), (513, SAVED), (600, SAVED)] {
+fn the_256th_saved_step_is_read_and_the_257th_is_refused() {
+    for (saves, status) in [(255usize, ST_OK), (256, ST_OK), (257, SAVED), (600, SAVED)] {
         let mut proof = vec![Num(1)];
         proof.extend(vec![Save; saves]);
         let (bytes, n) = one(&[], &proof);
@@ -370,18 +370,67 @@ pub fn references(count: usize) -> (Vec<u8>, u16) {
 }
 
 #[test]
-fn a_reference_list_of_512_is_read_and_one_of_513_is_refused() {
-    let (bytes, n) = references(512);
+fn a_reference_list_of_192_is_read_and_one_of_193_is_refused() {
+    let (bytes, n) = references(192);
     let l = layout(&bytes, usize::from(n));
-    assert_eq!(l.nrefs, 512, "the precondition");
-    accepted(&bytes, n, counts(513, 1, 0, 1), "512 references");
-    let (bytes, n) = references(513);
+    assert_eq!(l.nrefs, 192, "the precondition");
+    accepted(&bytes, n, counts(193, 1, 0, 1), "192 references");
+    let (bytes, n) = references(193);
     assert_eq!(
         layout(&bytes, usize::from(n)).nrefs,
-        513,
+        193,
         "the precondition"
     );
-    refused(&bytes, n, REFS, "513 references");
+    refused(&bytes, n, REFS, "193 references");
+}
+
+/// A theorem of 28 essential hypotheses and `floats` floats, one for each variable they mention,
+/// which proves the statement of its first hypothesis: `floats + 28` hypotheses in all.
+pub fn hypotheses(floats: usize) -> (Vec<u8>, u16) {
+    let chained = |from: usize, to: usize| {
+        if from == to {
+            return "p".to_string();
+        }
+        (from..to - 1)
+            .rev()
+            .fold(format!("v{}", to - 1), |tail, i| format!("( v{i} -> {tail} )"))
+    };
+    let vars: String = (0..floats).map(|i| format!(" v{i}")).collect();
+    let decls: String = (0..floats)
+        .map(|i| format!("wv{i} $f wff v{i} $.\n"))
+        .collect();
+    let src = String::from(BASE)
+        .replacen("$v p q r $.", &format!("$v p q r{vars} $."), 1)
+        .replacen("wi $a", &format!("{decls}wi $a"), 1);
+    let mut src = src;
+    let (mut at, mut hyps, mut first) = (0, Vec::new(), String::new());
+    for i in 0..28 {
+        let take = floats / 28 + usize::from(i < floats % 28);
+        let statement = format!("|- {}", chained(at, at + take));
+        if i == 0 {
+            first = statement.clone();
+        }
+        hyps.push((format!("e{i}"), statement));
+        at += take;
+    }
+    let hyps: Vec<(&str, &str)> = hyps.iter().map(|(h, s)| (h.as_str(), s.as_str())).collect();
+    src += &theorem("tgt", &hyps, &first, &[], &[Num(floats)]);
+    let bytes = packed(&src);
+    let n = number_of(&bytes, "tgt");
+    (bytes, n)
+}
+
+#[test]
+fn a_theorem_of_112_hypotheses_is_read_and_one_of_113_is_refused() {
+    let (bytes, n) = hypotheses(84);
+    assert_eq!(layout(&bytes, usize::from(n)).nhyps, 112, "the precondition");
+    accepted(&bytes, n, counts(1, 1, 0, 1), "112 hypotheses");
+    let (bytes, n) = hypotheses(85);
+    assert_eq!(layout(&bytes, usize::from(n)).nhyps, 113, "the precondition");
+    refused(&bytes, n, HYPS, "113 hypotheses");
+    let (bytes, n) = hypotheses(227);
+    assert_eq!(layout(&bytes, usize::from(n)).nhyps, 255, "the most a record holds");
+    refused(&bytes, n, HYPS, "255 hypotheses");
 }
 
 #[test]
