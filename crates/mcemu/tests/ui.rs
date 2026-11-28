@@ -18,6 +18,10 @@ mod frames;
 mod gaps;
 #[path = "ui/marks.rs"]
 mod marks;
+#[path = "ui/mask_handler.rs"]
+mod mask_handler;
+#[path = "ui/mask_state.rs"]
+mod mask_state;
 #[path = "ui/masks.rs"]
 mod masks;
 #[path = "ui/rows.rs"]
