@@ -1,7 +1,11 @@
 #[path = "pw/caps.rs"]
 mod caps;
+#[path = "pw/claim.rs"]
+mod claim;
 #[path = "pw/cost.rs"]
 mod cost;
+#[path = "pw/figures.rs"]
+mod figures;
 #[path = "pw/find.rs"]
 mod find;
 #[path = "pw/fmwalk.rs"]
@@ -23,6 +27,8 @@ mod modelcaps;
 #[allow(dead_code)]
 #[path = "common/proofs.rs"]
 mod proofs;
+#[path = "pw/readoff.rs"]
+mod readoff;
 #[path = "pw/refused.rs"]
 mod refused;
 #[path = "pw/rig.rs"]
@@ -37,6 +43,8 @@ mod slices;
 mod stackfree;
 #[path = "pw/state.rs"]
 mod state;
+#[path = "pw/statement.rs"]
+mod statement;
 #[allow(dead_code)]
 #[path = "reader/support.rs"]
 mod support;
