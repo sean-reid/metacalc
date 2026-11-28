@@ -101,13 +101,13 @@
 ; Cost, in T-states at 6 MHz on the reference OS, each total, the token and the pair pinned within 2 percent in dist_real.rs
 ; and the parts of a total
 ; printed there: a token, far_lib_glyph
-; and far_ui_text_width, takes 6,311, so placing a pair takes 12,622 and drawing one 17,725 more. Opening frrlem1 of ring, 33
-; pairs over 6 rows, takes 1,584,386 (264.1 ms) against 1,800,000: the key 733, dist_enter 448,365, dist_draw 1,060,734 and
-; the blit 74,554. DOWN and UP there stay, in 218 and 146. A scroll with its frame takes 1,245,164 to 2,031,921 (207 to 339
+; and far_ui_text_width, takes 6,311, so placing a pair takes 12,622 and drawing one 17,896 more. Opening frrlem1 of ring, 33
+; pairs over 6 rows, takes 1,583,619 (263.9 ms) against 1,800,000: the key 733, dist_enter 448,365, dist_draw 1,060,734 and
+; the blit 73,787. DOWN and UP there stay, in 218 and 146. A scroll with its frame takes 1,244,397 to 2,031,154 (207 to 339
 ; ms) on a library of 16 rows of 6 pairs, over the budget of 300,000: dist_draw reads the glyphs of every pair above the first
-; row shown, 12,622 each, and then draws the rows, and dist_open takes 1,249, the title 25,039 and the blit 74,554. No shipped
+; row shown, 12,622 each, and then draws the rows, and dist_open takes 1,249, the title 25,039 and the blit 73,787. No shipped
 ; assertion has more than six rows, so no shipped screen scrolls. The way back to the theorem screen from rglcom4d, ring's
-; costliest open with pairs, is the key 50, the theorem's enter 1,492,152 and its frame 267,376: 1,759,578.
+; costliest open with pairs, is the key 50, the theorem's enter 1,492,152 and its frame 266,609: 1,758,811.
 
 DIST_ROWS	.equ 6
 DIST_WIDTH	.equ 94
