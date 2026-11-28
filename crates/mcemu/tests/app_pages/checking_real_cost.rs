@@ -5,7 +5,7 @@
 
 use crate::app::*;
 use crate::checking_depth::{
-    Class, Fill, LEAVES, SHELL_STACK, Sample, agreed, assert_stop_path, by_class, idle_calls,
+    Class, Fill, LEAVES, SHELL_STACK, Sample, agreed, assert_stop_path, by_class, idle_calls_to,
     inside_by_class, live_depths,
 };
 use crate::checking_real::*;
@@ -19,9 +19,9 @@ use mcemu::Machine;
 /// The least and the most T-states scr_draw and ui_blit may take together, cold, for each frame of
 /// the checking screen of prop in ring's build, a little under and a little above what they take
 /// on the reference OS.
-const ROM_FRAME_READING: (u32, u32) = (129_984, 135_084);
-const ROM_FRAME_STEPS: (u32, u32) = (154_098, 160_198);
-const ROM_FRAME_FINISHED: (u32, u32) = (127_784, 132_884);
+const ROM_FRAME_READING: (u32, u32) = (129_984, 134_390);
+const ROM_FRAME_STEPS: (u32, u32) = (154_098, 159_470);
+const ROM_FRAME_FINISHED: (u32, u32) = (127_784, 132_140);
 /// The least and greatest bytes an idle call of each class writes below the stack pointer
 /// scr_idle was called with on the reference OS, interrupts off at the call, and the fewest calls
 /// of the class in prop's check, exactly for the classes that leave the screen.
@@ -117,19 +117,20 @@ fn on_the_reference_os_a_frame_of_the_checking_screen_costs_what_its_ceiling_say
 
 /// Prop's whole check on the reference OS and one call after the finish, every idle call sampled
 /// with interrupts on at the call, or off when `mask` is set.
-fn prop_calls(mask: bool, fill: Fill, lead_us: u32) -> Vec<Sample> {
+pub fn prop_run(mask: bool, fill: Fill, lead_us: u32, halt: Option<usize>) -> (Run, Vec<Sample>) {
     let built = shipped_staged();
     let end = built.stages[0].end;
     let mut run = launched(built, 0, &[]);
     run.step_us(lead_us);
     run.m().press_key(F2);
     let mut finished = None;
-    let all = idle_calls(
+    let all = idle_calls_to(
         "prop on the reference OS",
         &mut run,
         0,
         mask,
         fill,
+        halt,
         |_, _| {},
         |r, s, n| {
             if n == 2 {
@@ -151,51 +152,69 @@ fn prop_calls(mask: bool, fill: Fill, lead_us: u32) -> Vec<Sample> {
             n > at
         },
     );
-    let at = finished.expect("the check finished");
-    assert_eq!(all.len(), at + 1, "one call after the finish");
-    all
+    if halt.is_none() {
+        let at = finished.expect("the check finished");
+        assert_eq!(all.len(), at + 1, "one call after the finish");
+    }
+    (run, all)
+}
+
+fn prop_calls(mask: bool, fill: Fill, lead_us: u32) -> Vec<Sample> {
+    prop_run(mask, fill, lead_us, None).1
 }
 
 /// The idle calls of two stops on the reference OS: ON down at the idle point, and ON down as the
 /// kernel is called, which the job answers with CK_PAUSED. Both pop the screen, whichever call they
 /// land in.
-fn stop_calls(mask: bool, fill: Fill, lead_us: u32) -> Vec<Sample> {
-    let mut all = Vec::new();
-    for paused in [false, true] {
-        let built = shipped_staged();
-        let mut run = launched(built, 0, &[]);
-        run.step_us(lead_us);
-        run.m().press_key(F2);
-        let calls = idle_calls(
-            "ON on the reference OS",
-            &mut run,
-            0,
-            mask,
-            fill,
-            |r, n| {
-                if paused && n == 4 {
-                    r.m().press_key(Machine::KEY_ON);
-                }
-            },
-            |r, _, n| {
-                if n == 2 {
-                    r.m().release_key(F2);
-                }
-                if !paused && n == 3 {
-                    r.m().press_key(Machine::KEY_ON);
-                }
-                n > 3 && r.depth() == 1
-            },
-        );
+pub fn stop_run(
+    paused: bool,
+    mask: bool,
+    fill: Fill,
+    lead_us: u32,
+    halt: Option<usize>,
+) -> (Run, Vec<Sample>) {
+    let built = shipped_staged();
+    let mut run = launched(built, 0, &[]);
+    run.step_us(lead_us);
+    run.m().press_key(F2);
+    let calls = idle_calls_to(
+        "ON on the reference OS",
+        &mut run,
+        0,
+        mask,
+        fill,
+        halt,
+        |r, n| {
+            if paused && n == 4 {
+                r.m().press_key(Machine::KEY_ON);
+            }
+        },
+        |r, _, n| {
+            if n == 2 {
+                r.m().release_key(F2);
+            }
+            if !paused && n == 3 {
+                r.m().press_key(Machine::KEY_ON);
+            }
+            n > 3 && r.depth() == 1
+        },
+    );
+    if halt.is_none() {
         assert_eq!(
             calls.last().map(|s| (s.action, s.carry, s.stays)),
             Some((1, true, false)),
             "ON popped the screen, paused {paused}"
         );
         assert_stop_path("ON on the reference OS", &calls, !paused);
-        all.extend(calls);
     }
-    all
+    (run, calls)
+}
+
+fn stop_calls(mask: bool, fill: Fill, lead_us: u32) -> Vec<Sample> {
+    [false, true]
+        .into_iter()
+        .flat_map(|paused| stop_run(paused, mask, fill, lead_us, None).1)
+        .collect()
 }
 
 /// Every idle call of the checking screen on the reference OS, over the whole of prop's check and
@@ -204,7 +223,8 @@ fn stop_calls(mask: bool, fill: Fill, lead_us: u32) -> Vec<Sample> {
 /// (a step that stays, a step that redraws, a chunk, the call that ends the CRC run, the finishing
 /// step, a call after the finish, and the two ON stops) writes the depths the header gives below the
 /// stack pointer scr_idle was called with. Run with interrupts on, the greatest of each class is
-/// deeper where an interrupt landed in the call.
+/// deeper where an interrupt landed in the call, and within the handler's bytes of the masked depth; the top
+/// of that range is reached in checking_real_forced.rs.
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn on_the_reference_os_every_idle_call_keeps_the_interrupts_the_speed_and_the_stack_the_header_gives()
@@ -271,7 +291,6 @@ fn on_the_reference_os_every_idle_call_keeps_the_interrupts_the_speed_and_the_st
         );
     }
     let on = by_class(&swept);
-    let mut reached = Vec::new();
     for (class, most) in &live_most {
         let (least, greatest, _) = classes[class];
         let least_on = on[class].0;
@@ -283,15 +302,7 @@ fn on_the_reference_os_every_idle_call_keeps_the_interrupts_the_speed_and_the_st
             (greatest..=greatest + REFERENCE_STACK).contains(most),
             "{class:?}: {most} bytes with interrupts on, masked {greatest}, the handler holds {REFERENCE_STACK}"
         );
-        if *most == greatest + REFERENCE_STACK {
-            reached.push(*class);
-        }
     }
-    println!("classes that reach the masked depth plus the handler: {reached:?}");
-    assert!(
-        !reached.is_empty(),
-        "an interrupt landed at the deepest point of some class"
-    );
     assert_eq!(
         live_most.len(),
         classes.len(),

@@ -43,6 +43,8 @@ mod checking_real;
 mod checking_real_cost;
 #[path = "app_pages/checking_real_exit.rs"]
 mod checking_real_exit;
+#[path = "app_pages/checking_real_forced.rs"]
+mod checking_real_forced;
 #[path = "app_pages/checking_returns.rs"]
 mod checking_returns;
 #[path = "app_pages/checking_rows.rs"]

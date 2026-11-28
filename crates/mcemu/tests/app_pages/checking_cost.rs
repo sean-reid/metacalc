@@ -10,9 +10,9 @@ use crate::shellrig::*;
 /// checking screen, cold (the strings copied to APP_STAGE first), a little under and a little above
 /// what they take, and what the warm frame saves.
 const FRAME_READING: (u32, u32) = (128_784, 133_184);
-const FRAME_STEPS: (u32, u32) = (147_798, 153_298);
-const FRAME_FINISHED: (u32, u32) = (123_834, 128_684);
-const FRAME_DAMAGED: (u32, u32) = (127_090, 132_140);
+const FRAME_STEPS: (u32, u32) = (147_798, 152_990);
+const FRAME_FINISHED: (u32, u32) = (123_834, 128_050);
+const FRAME_DAMAGED: (u32, u32) = (127_090, 131_430);
 const SAVED_WARM: u32 = 1_921;
 const SAVED_WARM_DAMAGED: u32 = 2_641;
 

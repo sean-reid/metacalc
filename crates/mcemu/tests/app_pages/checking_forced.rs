@@ -16,29 +16,34 @@ use crate::dist_forced::{Deepest, Forced, deepest_from, take_from};
 use crate::timer_spacing::STUB_STACK;
 use std::collections::BTreeMap;
 
-/// A call of each class: the run it is in, its number in that run, and what it returned.
-fn first_of_each(speed: u8) -> BTreeMap<Class, (Play, usize, Sample)> {
+/// A run of idle calls, replayable: stopped at the call of scr_idle of the call numbered by the argument
+/// when given, else to its end.
+pub type Replay<'a> = &'a dyn Fn(Option<usize>) -> (Run, Vec<Sample>);
+
+/// A call of each class: the replay it is in, its number in that run, and what it returned.
+pub fn first_of_each<'a>(replays: &[Replay<'a>]) -> BTreeMap<Class, (usize, usize, Sample)> {
     let mut found = BTreeMap::new();
-    for kind in PLAYS {
-        let (_, calls) = play(kind, speed, false, Fill::Odd, 0, None);
+    for (n, replay) in replays.iter().enumerate() {
+        let (_, calls) = replay(None);
         for (i, s) in calls.iter().enumerate() {
-            found.entry(s.class()).or_insert((kind, i + 1, *s));
+            found.entry(s.class()).or_insert((n, i + 1, *s));
         }
     }
     found
 }
 
-/// The run of `kind` stopped at the entry of scr_idle in its call number `k`, the call made, after an interrupt that was due at the call.
-fn at_entry(kind: Play, speed: u8, k: usize) -> Run {
-    let (mut run, before) = play(kind, speed, false, Fill::Odd, 0, Some(k));
-    assert_eq!(before.len(), k - 1, "{kind:?}: the run reaches call {k}");
+/// The run stopped at the entry of scr_idle in its call number `k`, the call made, after an interrupt that
+/// was due at the call.
+fn at_entry(replay: Replay, k: usize) -> Run {
+    let (mut run, before) = replay(Some(k));
+    assert_eq!(before.len(), k - 1, "the run reaches call {k}");
     let entry = run.shell.app.label("scr_idle");
     let mut steps = 0;
     run.m().resume(1);
     while run.m().regs().pc != entry {
         run.m().resume(1);
         steps += 1;
-        assert!(steps < 100_000, "{kind:?}: the call of scr_idle was made");
+        assert!(steps < 100_000, "the call of scr_idle was made");
     }
     run
 }
@@ -55,9 +60,9 @@ fn shown(run: &mut Run, stays: bool) -> Shown {
     (run.frames(), run.frame(), run.byte("CKS_PHASE"))
 }
 
-/// The call of `kind` unforced and live from its entry.
-fn unforced(kind: Play, speed: u8, k: usize, stays: bool) -> Shown {
-    let mut run = at_entry(kind, speed, k);
+/// The call unforced and live from its entry.
+fn unforced(replay: Replay, k: usize, stays: bool) -> Shown {
+    let mut run = at_entry(replay, k);
     let back = run.shell.app.label("app_work") + 8;
     run.run_to_addr("the return of scr_idle", back, WAIT);
     shown(&mut run, stays)
@@ -65,12 +70,19 @@ fn unforced(kind: Play, speed: u8, k: usize, stays: bool) -> Shown {
 
 /// Every deepest instruction of the call, taken once, after the clock ran on only where the timer was
 /// not pending without. Each run's shell afterwards is `want`.
-fn forced(kind: Play, speed: u8, k: usize, d: &Deepest, want: &Shown, stays: bool) -> Vec<Forced> {
+fn forced(
+    replay: Replay,
+    speed: u8,
+    k: usize,
+    d: &Deepest,
+    want: &Shown,
+    stays: bool,
+) -> Vec<Forced> {
     let mut all = Vec::new();
     for &target in &d.reachable {
         let mut got = None;
         for idle in [false, true] {
-            let mut run = at_entry(kind, speed, k);
+            let mut run = at_entry(replay, k);
             let Some(f) = take_from(&mut run, "scr_idle", speed, d, target, idle, true) else {
                 continue;
             };
@@ -78,16 +90,82 @@ fn forced(kind: Play, speed: u8, k: usize, d: &Deepest, want: &Shown, stays: boo
             assert_eq!(
                 &shown(&mut run, stays),
                 want,
-                "{kind:?}: the shell after the forced interrupt is the unforced run's"
+                "the shell after the forced interrupt is the unforced run's"
             );
             got = Some(f);
             break;
         }
         all.push(got.unwrap_or_else(|| {
-            panic!("{kind:?} call {k}: the timer is pending once the clock runs on after {target:06X?}, of {:06X?}", d.reachable)
+            panic!(
+                "call {k}: the timer is pending once the clock runs on after {target:06X?}, of {:06X?}",
+                d.reachable
+            )
         }));
     }
     all
+}
+
+/// One call of `class`, number `k` of its replay, with an interrupt forced after each of its deepest
+/// instructions: asserts each adds exactly `handler` bytes to `masked`, the call answers as `sample` did, the
+/// speed is `speed` and the shell afterwards is the unforced run's. Returns what each did, and how many
+/// deepest instructions run with interrupts off or just after an EI.
+pub fn force_class(
+    replay: Replay,
+    speed: u8,
+    class: Class,
+    (k, sample): (usize, Sample),
+    (masked, handler): (u16, u16),
+) -> (Vec<Forced>, usize) {
+    let mut run = at_entry(replay, k);
+    let d = deepest_from(&mut run, "scr_idle", speed);
+    println!(
+        "speed {speed}, {class:?}: call {k}, {} deepest instructions with interrupts on, {} off or after an EI, sp {:04X} to {:04X}",
+        d.reachable.len(),
+        d.unreachable,
+        d.entry,
+        d.low
+    );
+    assert_eq!(
+        d.entry + 2 - d.low,
+        masked,
+        "{class:?}: the trace's depth is the masked figure"
+    );
+    if d.reachable.is_empty() {
+        assert!(
+            d.unreachable > 0,
+            "{class:?}: instructions at the deepest point"
+        );
+        return (Vec::new(), d.unreachable);
+    }
+    // The run ends with a key that leaves the screen, so no idle call follows the last one.
+    let goes_on = sample.stays && class != Class::AfterFinish;
+    let want = unforced(replay, k, goes_on);
+    let found = forced(replay, speed, k, &d, &want, goes_on);
+    assert_eq!(
+        found.len(),
+        d.reachable.len(),
+        "{class:?}: an interrupt after each"
+    );
+    for f in &found {
+        println!(
+            "   after {:06X} with sp {:04X}: depth {}, handler {} bytes lowest at {:04X}, clock run on {}",
+            f.at.0, f.at.1, f.depth, f.handler, f.handler_at, f.waited
+        );
+        assert_eq!(f.handler, handler, "{class:?}: the handler's bytes");
+        assert_eq!(
+            f.depth,
+            masked + handler,
+            "{class:?}: the masked depth and the handler"
+        );
+        assert_eq!(
+            (f.answer, f.carry),
+            (sample.action, sample.carry),
+            "{class:?}: what the call answers"
+        );
+        assert_eq!(f.speed, speed, "{class:?}: the speed the shell had");
+        assert_eq!(f.iff2, 1, "{class:?}: interrupts on as at the call");
+    }
+    (found, d.unreachable)
 }
 
 /// For each class at speed 0 and 1, how many of its deepest instructions have the timer's interrupt pending
@@ -114,63 +192,27 @@ fn an_interrupt_at_a_deepest_instruction_of_each_idle_call_adds_what_its_handler
     let mut waits: BTreeMap<Class, [(usize, usize); 2]> = BTreeMap::new();
     let mut masked_top = Vec::new();
     for speed in [0u8, 1] {
-        let firsts = first_of_each(speed);
+        let replays: Vec<Box<dyn Fn(Option<usize>) -> (Run, Vec<Sample>)>> = PLAYS
+            .iter()
+            .map(|&kind| {
+                Box::new(move |halt| play(kind, speed, false, Fill::Odd, 0, halt))
+                    as Box<dyn Fn(Option<usize>) -> (Run, Vec<Sample>)>
+            })
+            .collect();
+        let refs: Vec<Replay> = replays.iter().map(|r| r.as_ref()).collect();
+        let firsts = first_of_each(&refs);
         assert_eq!(
             firsts.keys().copied().collect::<Vec<_>>(),
             STUB.map(|c| c.0).to_vec(),
             "speed {speed}: the classes of call, none unclassified"
         );
         for (class, (_, masked, _)) in STUB {
-            let (kind, k, sample) = firsts[&class];
-            let mut run = at_entry(kind, speed, k);
-            let d = deepest_from(&mut run, "scr_idle", speed);
-            println!(
-                "speed {speed}, {class:?}: call {k} of {kind:?}, {} deepest instructions with interrupts on, {} off or after an EI, sp {:04X} to {:04X}",
-                d.reachable.len(),
-                d.unreachable,
-                d.entry,
-                d.low
-            );
-            assert_eq!(
-                d.entry + 2 - d.low,
-                masked,
-                "{class:?} at speed {speed}: the trace's depth is the masked figure"
-            );
-            if d.reachable.is_empty() {
-                assert!(
-                    d.unreachable > 0,
-                    "{class:?}: instructions at the deepest point"
-                );
-                masked_top.push((speed, class));
+            let (n, k, sample) = firsts[&class];
+            let (found, off) =
+                force_class(refs[n], speed, class, (k, sample), (masked, STUB_STACK));
+            if found.is_empty() {
+                masked_top.push((speed, class, off));
                 continue;
-            }
-            // The run ends with a key that leaves the screen, so no idle call follows the last one.
-            let goes_on = sample.stays && class != Class::AfterFinish;
-            let want = unforced(kind, speed, k, goes_on);
-            let found = forced(kind, speed, k, &d, &want, goes_on);
-            assert_eq!(
-                found.len(),
-                d.reachable.len(),
-                "{class:?}: an interrupt after each"
-            );
-            for f in &found {
-                println!(
-                    "   after {:06X} with sp {:04X}: depth {}, handler {} bytes lowest at {:04X}, clock run on {}",
-                    f.at.0, f.at.1, f.depth, f.handler, f.handler_at, f.waited
-                );
-                assert_eq!(f.handler, STUB_STACK, "{class:?}: the handler's bytes");
-                assert_eq!(
-                    f.depth,
-                    masked + STUB_STACK,
-                    "{class:?} at speed {speed}: the masked depth and the handler"
-                );
-                assert_eq!(
-                    (f.answer, f.carry),
-                    (sample.action, sample.carry),
-                    "{class:?}: what the call answers"
-                );
-                assert_eq!(f.speed, speed, "{class:?}: the speed the shell had");
-                assert_eq!(f.iff2, 1, "{class:?}: interrupts on as at the call");
             }
             let waited = found.iter().filter(|f| f.waited).count();
             waits.entry(class).or_default()[usize::from(speed)] = (found.len() - waited, waited);
