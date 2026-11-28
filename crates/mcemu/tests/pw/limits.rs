@@ -264,11 +264,46 @@ pub fn deep(entries: usize) -> (Vec<u8>, u16) {
     (bytes, n)
 }
 
+/// The most entries the proof of theorem `n` holds at once, counted from the decoded library: a
+/// hypothesis pushes one, a reference takes as many as its assertion has hypotheses and pushes one.
+pub fn peak_entries(bytes: &[u8], n: u16) -> usize {
+    use mcpack::library::{Reference, Step};
+    let library = mcpack::library::decode(bytes).unwrap();
+    let a = &library.assertions[usize::from(n)];
+    let (mut height, mut peak) = (0usize, 0usize);
+    for step in &a.proof {
+        let Step::Number(k) = *step else { continue };
+        let hyps = a.hypotheses.len();
+        if k < hyps {
+            height += 1;
+        } else if let Some(r) = a.references.get(k - hyps) {
+            let takes = match r {
+                Reference::Assertion(i) => library.assertions[*i].hypotheses.len(),
+                _ => 0,
+            };
+            height = height - takes + 1;
+        }
+        peak = peak.max(height);
+    }
+    peak
+}
+
 #[test]
 fn the_256th_stack_entry_is_read_and_the_257th_is_refused() {
     let (bytes, n) = deep(256);
     let l = layout(&bytes, usize::from(n));
     assert_eq!((l.nhyps, l.nrefs), (2, 2));
+    assert_eq!(peak_entries(&bytes, n), 256, "the precondition");
+    assert_eq!(
+        peak_entries(&deep(257).0, deep(257).1),
+        257,
+        "the precondition"
+    );
+    assert_eq!(
+        peak_entries(&deep(255).0, deep(255).1),
+        255,
+        "the precondition"
+    );
     accepted(&bytes, n, counts(256 + 254 + 1, 1, 0, 1), "256 entries");
     let (bytes, n) = deep(257);
     refused(&bytes, n, STACK, "257 entries");

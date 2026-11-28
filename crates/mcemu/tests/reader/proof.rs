@@ -165,11 +165,11 @@ fn the_shipped_libraries_give_the_offsets_the_format_gives() {
         let (t, a) = sweep(&bytes, name, 1);
         println!("{name}: {t} theorems and {a} axioms");
         let want = match name {
-            "prop" => (756, 0),
-            "pred" => (1_127, 0),
-            _ => (3_051, 0),
+            "prop" => (756, 23),
+            "pred" => (1_127, 44),
+            _ => (3_051, 275),
         };
-        assert_eq!((t, a != 0), (want.0, true), "{name}");
+        assert_eq!((t, a), want, "{name}");
     }
 }
 

@@ -93,7 +93,7 @@ pub fn theorem(
 }
 
 /// The theorems the tests know the goal trees of: label, steps, distinct goals, links, total.
-pub const KNOWN: [(&str, usize, usize, usize, u64); 7] = [
+pub const KNOWN: [(&str, usize, usize, usize, u64); 8] = [
     ("one", 1, 1, 0, 1),
     ("mp2", 9, 5, 4, 5),
     ("use2", 4, 2, 2, 3),
@@ -101,6 +101,7 @@ pub const KNOWN: [(&str, usize, usize, usize, u64); 7] = [
     ("syn1", 3, 1, 0, 1),
     ("ref1", 3, 2, 1, 2),
     ("mp2s", 9, 5, 4, 5),
+    ("sv2", 7, 4, 4, 7),
 ];
 
 /// The base and the theorems of `KNOWN`, then `wtest`, which proves a syntax statement.
@@ -178,6 +179,13 @@ pub fn fixture_source() -> String {
             Num(5),
             Num(6),
         ],
+    );
+    src += &theorem(
+        "sv2",
+        &[h("s1", "|- p")],
+        "|- ( p -> p )",
+        &["ax-c", "two"],
+        &[Num(0), Num(0), Num(1), Num(1), Num(2), Save, Num(4), Num(3)],
     );
     src += &theorem(
         "wtest",

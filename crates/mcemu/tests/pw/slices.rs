@@ -83,7 +83,7 @@ pub fn cut_equals_uncut(name: &str, bytes: &[u8], budgets: &[u16], every: usize)
 fn a_walk_cut_into_slices_leaves_the_bytes_the_uncut_walk_leaves() {
     let bytes = fixture();
     let done = cut_equals_uncut("fixture", &bytes, &[1, 2, 7, RECOMMENDED], 1);
-    assert_eq!(done, 4 * 7);
+    assert_eq!(done, 4 * 8);
 }
 
 #[test]

@@ -2,6 +2,7 @@ use crate::caps::{neighbours, snapshot};
 use crate::guard::{Allowed, pattern, prime, stray};
 use crate::proofs::*;
 use crate::rig::*;
+use crate::state::PRIVATE_DEPTH;
 use crate::support::*;
 
 /// The reader's state bytes each entry may write, by the labels the build gives.
@@ -60,7 +61,11 @@ fn allowed_for(rig: &mut Rig, block: usize) -> Allowed {
         l("PW_VARS"),
         usize::from(low_end - l("PW_VARS")),
     ));
-    allowed.extra.push((SPARE_PAGE, l("PW_STACK_TOP") - 16, 16));
+    allowed.extra.push((
+        SPARE_PAGE,
+        l("PW_STACK_TOP") - PRIVATE_DEPTH as u16,
+        PRIVATE_DEPTH,
+    ));
     allowed.extra.push((SPARE_PAGE, l("KV_READY"), 2));
     allowed
         .extra
@@ -79,7 +84,7 @@ fn a_start_a_continue_and_a_find_write_only_the_bytes_the_header_names() {
     let near = snapshot(&mut rig, &regions);
     let size = usize::from(rig.label("LIB_STATE_SIZE"));
     let state = rig.label("LIB_STATE");
-    let mut touched = [false; 3];
+    let mut touched = [false; 2];
     let mut calls = 0;
     rig.seed_result();
     let before = rig.peek(state, size);
@@ -125,8 +130,7 @@ fn a_start_a_continue_and_a_find_write_only_the_bytes_the_header_names() {
         snapshot(&mut rig, &regions),
         "the neighbours of the borrowed bytes"
     );
-    touched[2] = true;
-    assert_eq!(touched, [true; 3]);
+    assert_eq!(touched, [true; 2]);
 }
 
 #[test]
@@ -237,24 +241,46 @@ fn depths(rig: &mut Rig, flip: u8, call: impl FnOnce(&mut Rig) -> Out) -> (u8, u
     (out.status(), os.len() - lowest, own)
 }
 
-/// The deepest the caller's stack and the walk's own go in a start, a continue and a find, over
-/// every status each gives on the fixture.
-pub fn entry_depths() -> [(usize, usize); 3] {
+/// The deepest the caller's stack and the walk's own go in a start, a continue and a find with the
+/// caller's block at `block`, over every status each gives on the fixture.
+pub fn entry_depths(block: u16) -> [(usize, usize); 3] {
     let bytes = fixture();
     let tc = provable(&bytes).unwrap();
     let mut worst = [(0, 0); 3];
     let mut note = |k: usize, (_, c, p): (u8, usize, usize)| {
         worst[k] = (worst[k].0.max(c), worst[k].1.max(p));
     };
+    let start = |n: u16| Regs {
+        de: block,
+        ..regs_with(n, tc, 3)
+    };
+    let more = move |r: &mut Rig| {
+        r.call(
+            MORE_ENTRY,
+            Regs {
+                de: block,
+                ..regs_with(0x1111, 0x5A, 3)
+            },
+        )
+    };
+    let find = move |r: &mut Rig, place| {
+        r.call(
+            FIND,
+            Regs {
+                de: block,
+                ..Rig::find_regs(place)
+            },
+        )
+    };
     for flip in [0u8, 0xFF] {
         for name in ["mp2s", "use3", "ref1"] {
             let n = number_of(&bytes, name);
             let mut rig = opened(&bytes);
-            note(2, depths(&mut rig, flip, |r| r.find(1)));
-            note(1, depths(&mut rig, flip, |r| r.more(3)));
+            note(2, depths(&mut rig, flip, |r| find(r, 1)));
+            note(1, depths(&mut rig, flip, more));
             let mut out = Out::default();
             let first = depths(&mut rig, flip, |r| {
-                out = r.call(SHAPE, regs_with(n, tc, 3));
+                out = r.call(SHAPE, start(n));
                 out
             });
             note(0, first);
@@ -262,15 +288,15 @@ pub fn entry_depths() -> [(usize, usize); 3] {
                 note(
                     1,
                     depths(&mut rig, flip, |r| {
-                        out = r.more(3);
+                        out = more(r);
                         out
                     }),
                 );
             }
             for place in [1, 2, 1000, 0] {
-                note(2, depths(&mut rig, flip, |r| r.find(place)));
+                note(2, depths(&mut rig, flip, |r| find(r, place)));
             }
-            note(1, depths(&mut rig, flip, |r| r.more(3)));
+            note(1, depths(&mut rig, flip, more));
         }
     }
     worst
@@ -278,7 +304,17 @@ pub fn entry_depths() -> [(usize, usize); 3] {
 
 #[test]
 fn the_stacks_of_a_start_a_continue_and_a_find_go_exactly_as_deep_as_the_header_says() {
-    let got = entry_depths();
-    println!("{got:?}");
-    assert_eq!(got, [(12, 6), (4, 6), (4, 4)]);
+    let rig = Rig::with_image(PW);
+    let state = rig.label("LIB_STATE");
+    let above = entry_depths(BLOCK);
+    let below = entry_depths(0x8400);
+    let refused = entry_depths(state);
+    println!("{above:?} {below:?} {refused:?}");
+    assert!(
+        0x8400 + 47 <= state,
+        "the precondition: the block is below the state"
+    );
+    assert_eq!(above, [(12, 6), (4, 6), (4, 4)], "a block above the state");
+    assert_eq!(below, [(12, 6), (6, 6), (6, 4)], "a block below it");
+    assert_eq!(refused[1..], [(6, 0), (6, 0)], "a refused block");
 }

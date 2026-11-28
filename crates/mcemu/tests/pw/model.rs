@@ -54,7 +54,7 @@ fn the_fixture_gives_the_counts_the_model_and_the_stated_values_give() {
         );
     }
     let (trees, syntax, axioms) = against_the_model("fixture", &bytes, 5_000_000);
-    assert_eq!((trees, syntax, axioms), (7, 1, 6));
+    assert_eq!((trees, syntax, axioms), (8, 1, 6));
 }
 
 #[test]
@@ -78,8 +78,5 @@ fn the_corpus_libraries_give_the_models_counts() {
         seen = (seen.0 + t, seen.1 + s, seen.2 + a);
         libraries += 1;
     }
-    assert!(
-        libraries >= 3 && seen.0 >= 3 && seen.2 >= 20,
-        "{libraries} {seen:?}"
-    );
+    assert_eq!((libraries, seen), (3, (4, 0, 21)));
 }

@@ -217,3 +217,68 @@ fn the_255th_goal_is_read_and_the_256th_refused_with_the_neighbours_untouched() 
     let (bytes, n) = chain(128, true);
     at_the_boundary(&Case { bytes, n }, GOALS);
 }
+
+/// Appends to `out` the steps that leave one entry of size `size` on the stack, counting the goals
+/// they make and the saved steps they use: a hypothesis is 1, an odd size is a goal over two uses
+/// of the entry for half of it less one, an even size a goal over the entry for one less.
+fn grow(size: u64, saved: &mut usize, goals: &mut usize, out: &mut Vec<Token>) {
+    *goals += 1;
+    if size == 1 {
+        out.push(Num(0));
+    } else if size % 2 == 1 {
+        grow((size - 1) / 2, saved, goals, out);
+        out.extend([Save, Num(4 + *saved), Num(2)]);
+        *saved += 1;
+    } else {
+        grow(size - 1, saved, goals, out);
+        out.push(Num(1));
+    }
+}
+
+/// A theorem of no variables whose root takes three subgoals, a tree of `x` nodes, a chain of
+/// `chain + 1` and one hypothesis, so that their sizes add up to 2^24 - 1 - the root's own is the
+/// 2^24th node. Returns the case and the number of goals the walk makes, the root the last.
+fn crowded(chain: usize) -> (Case, usize) {
+    let x = (1u64 << 24) - 3 - chain as u64;
+    let (mut saved, mut goals, mut proof) = (0, 0, Vec::new());
+    grow(x, &mut saved, &mut goals, &mut proof);
+    proof.push(Num(0));
+    proof.extend(vec![Num(1); chain]);
+    proof.push(Num(0));
+    proof.push(Num(3));
+    goals += chain + 1 + 1 + 1;
+    let mut src = String::from(BASE);
+    src += "${ a1 $e |- ( ) $. ax1 $a |- ( ) $. $}\n";
+    src += "${ d1 $e |- ( ) $. d2 $e |- ( ) $. axD $a |- ( ) $. $}\n";
+    src += "${ s1 $e |- ( ) $. s2 $e |- ( ) $. s3 $e |- ( ) $. axT $a |- ( ) $. $}\n";
+    src += &theorem(
+        "tgt",
+        &[("h", "|- ( )")],
+        "|- ( )",
+        &["ax1", "axD", "axT"],
+        &proof,
+    );
+    let bytes = packed(&src);
+    let n = number_of(&bytes, "tgt");
+    (Case { bytes, n }, goals)
+}
+
+#[test]
+fn a_goal_that_is_the_256th_is_refused_as_that_when_its_subgoals_add_up_to_16777215() {
+    for chain in [211, 212] {
+        let (case, goals) = crowded(chain);
+        assert_eq!(goals, 256, "the precondition");
+        let library = decode(&case.bytes).unwrap();
+        let table = mirror(&library, &case.bytes, usize::from(case.n)).unwrap();
+        assert_eq!(table.rows.len(), 256, "the precondition: the host's count");
+        let root = table.rows.last().unwrap();
+        let sum: u32 = root
+            .subgoals
+            .iter()
+            .map(|&g| table.rows[usize::from(g)].size)
+            .sum();
+        assert_eq!(sum, 16_777_215, "the precondition: the subgoals' sizes");
+        assert_eq!(root.subgoals.len(), 3);
+        at_the_boundary(&case, GOALS);
+    }
+}

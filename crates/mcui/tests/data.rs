@@ -413,3 +413,35 @@ fn each_statement_is_a_tree_where_the_library_stores_one_and_flat_where_it_does_
     );
     assert_eq!(hyp.all().len(), 2);
 }
+
+/// A library of one theorem whose proof takes `n` copies of its one hypothesis under an axiom of
+/// `n` hypotheses, so its root has `n` subgoals.
+fn fan(n: usize) -> Lib {
+    let mut src = String::from("$c |- wff $.\n$v p $.\nwp $f wff p $.\n${\n");
+    for i in 0..n {
+        src += &format!("  e{i} $e |- p $.\n");
+    }
+    src += &format!("  ax{n} $a |- p $.\n$}}\n${{\n  h $e |- p $.\n  thm $p |- p $= wp");
+    src += &" h".repeat(n);
+    src += &format!(" ax{n} $.\n$}}\n");
+    let bytes = support::pack_all(&db(&src)).expect("the fan packs");
+    let table = statuses(&bytes, &[], &[]);
+    Lib::new(
+        Installed {
+            name: "fan".into(),
+            bytes,
+        },
+        table,
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_proof_whose_goal_has_31_subgoals_has_a_tree_and_one_with_32_is_too_large() {
+    let lib = fan(31);
+    let goals = lib.goals(index(&lib, "thm")).expect("31 subgoals fit");
+    assert_eq!(goals.root.children.len(), 31);
+    let lib = fan(32);
+    let err = lib.goals(index(&lib, "thm")).err();
+    assert_eq!(err, Some("its proof is too large"));
+}

@@ -74,9 +74,13 @@ pub fn check_places(rig: &mut Rig, goals: &Goals, pairs: &Pairs, z: &Table, plac
     deepest
 }
 
-/// The three refusals of a finished walk: place 0, past the total and FFFFFFh.
+/// The refusals of a finished walk: place 0, past the total and FFFFFFh, those a place of 24 bits
+/// can be.
 pub fn check_refusals(rig: &mut Rig, total: u32) {
     for place in [0, total + 1, 0xFF_FFFF] {
+        if place != 0 && (place <= total || place > 0xFF_FFFF) {
+            continue;
+        }
         rig.seed_find();
         let out = rig.find(place);
         assert_eq!(out.status(), PLACE, "place {place}");
@@ -118,7 +122,7 @@ fn every_place_of_every_fixture_theorem_is_found_as_the_model_reads_it() {
         .filter(|&n| library.assertions[n].theorem && library.assertions[n].label != "wtest")
         .collect();
     let (places, deepest) = find_in("fixture", &bytes, &library, &chosen, |t| (1..=t).collect());
-    assert_eq!(places, 1 + 5 + 3 + 4 + 1 + 2 + 5, "{chosen:?}");
+    assert_eq!(places, 1 + 5 + 3 + 4 + 1 + 2 + 5 + 7, "{chosen:?}");
     assert_eq!(deepest, 2);
 }
 
@@ -153,12 +157,62 @@ fn a_find_with_no_finished_walk_is_refused_and_writes_nothing() {
         ST_OK,
         "an axiom is refused before the first write"
     );
-    let (bad, _) = {
-        let (b, n) = crate::limits::one(&[], &[Num(7)]);
-        let mut r = opened(&b);
-        (r.sliced(n, provable(&b).unwrap(), 2), r.find(1).status())
-    };
-    assert_eq!(bad.0, BAD_REF);
+    let (b, bad) = crate::limits::one(&[], &[Num(7)]);
+    let mut r = opened(&b);
+    let (status, _) = r.sliced(bad, provable(&b).unwrap(), 2);
+    assert_eq!(status, BAD_REF);
+    r.seed_find();
+    assert_eq!(r.find(1).status(), NO_TABLE, "after a walk refused partway");
+    assert_eq!(r.find_bytes(), [MARK; FIND_SIZE]);
+}
+
+#[test]
+fn find_is_exact_past_255_65535_and_8388607_in_a_tree_of_16777215_nodes() {
+    let case = crate::caps::doubling(false);
+    let library = decode(&case.bytes).unwrap();
+    let lib = model_of("doubling", &case.bytes);
+    let tc = provable(&case.bytes).unwrap();
+    let mut rig = opened(&case.bytes);
+    let n = usize::from(case.n);
+    let (z, goals, pairs) = walked_with_tree(&mut rig, &lib, &library, &case.bytes, tc, n);
+    assert_eq!(z.total, 16_777_215, "the precondition");
+    let places = [
+        1, 2, 255, 256, 257, 65_535, 65_536, 65_537, 8_388_608, 16_777_214, 16_777_215,
+    ];
+    let deepest = check_places(&mut rig, &goals, &pairs, &z, &places);
+    assert_eq!(deepest, 23, "the last place is under 23 goals");
+    check_refusals(&mut rig, z.total);
+    let over = crate::caps::doubling(true);
+    let mut rig = opened(&over.bytes);
+    let (status, _) = rig.sliced(over.n, tc, 0);
+    assert_eq!(status, TOTAL, "the tree of 16777216 nodes");
+    rig.seed_find();
+    assert_eq!(rig.find(1).status(), NO_TABLE);
+    assert_eq!(rig.find(16_777_215).status(), NO_TABLE);
+    assert_eq!(rig.find_bytes(), [MARK; FIND_SIZE]);
+}
+
+#[test]
+fn a_goal_of_31_subgoals_fills_the_block_to_its_last_byte_and_not_one_more() {
+    let case = crate::caps::fanout(&[31]);
+    let library = decode(&case.bytes).unwrap();
+    let lib = model_of("fanout", &case.bytes);
+    let tc = provable(&case.bytes).unwrap();
+    let mut rig = opened(&case.bytes);
+    let n = usize::from(case.n);
+    let (z, goals, pairs) = walked_with_tree(&mut rig, &lib, &library, &case.bytes, tc, n);
+    let want = expected(&goals, &pairs, &z, 1);
+    assert_eq!(want.subgoals.len(), 31, "the precondition");
+    rig.poke(BLOCK, &[MARK; FIND_SIZE + 1]);
+    assert_eq!(rig.find(1).status(), ST_OK);
+    let block = rig.peek(BLOCK, FIND_SIZE + 1);
+    assert_eq!(found(&block[..FIND_SIZE]), want);
+    assert_eq!(
+        block[FIND_SIZE - 1],
+        want.subgoals[30],
+        "the last byte is the 31st subgoal"
+    );
+    assert_eq!(block[FIND_SIZE], MARK, "the byte after the block");
 }
 
 #[test]

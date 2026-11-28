@@ -178,11 +178,24 @@ fn the_fixture_table_equals_the_model_and_the_hosts_reading() {
         walked(&mut rig, &lib, &library, &bytes, tc, n);
         seen += 1;
     }
-    assert_eq!(seen, 7);
+    assert_eq!(seen, 8);
     let at = |l: &str| usize::from(number_of(&bytes, l));
     let z = walked(&mut rig, &lib, &library, &bytes, tc, at("use3"));
     assert_eq!(z.rows.len(), 2, "a saved step used three times is one goal");
     assert_eq!(z.rows[1].subgoals, vec![0, 0, 0]);
+    let z = walked(&mut rig, &lib, &library, &bytes, tc, at("sv2"));
+    assert_eq!(
+        z.rows.len(),
+        4,
+        "two hypothesis goals, the saved goal and the root"
+    );
+    assert_eq!(
+        z.rows[2].subgoals,
+        vec![0, 1],
+        "the saved goal has two subgoals"
+    );
+    assert_eq!(z.rows[3].subgoals, vec![2, 2], "and is used twice");
+    assert_eq!((z.steps, z.links, z.total), (7, 4, 7));
     let z = walked(&mut rig, &lib, &library, &bytes, tc, at("mp2s"));
     assert_eq!((z.rows.len(), z.total), (5, 5));
     let z = walked(&mut rig, &lib, &library, &bytes, tc, at("one"));
