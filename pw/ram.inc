@@ -49,6 +49,9 @@ RAM_DISJOINT(PW_LSTART, PW_LSTART_SIZE, PW_LINKS, PW_LINKS_SIZE, "PW_LSTART and 
 #if PW_MAX_SAVED > CAP_SAVED_ENTRIES
  .error "the walk's cap on save markers must not pass the kernel's"
 #endif
+#if (PW_MEMO_BITS & $FF) + PW_MEMO_BITS_SIZE > $100
+ .error "the bit column's byte index is added to the low byte of its address"
+#endif
 #if PW_MAX_REFS > $100
  .error "the walk keeps a reference's number in a byte"
 #endif

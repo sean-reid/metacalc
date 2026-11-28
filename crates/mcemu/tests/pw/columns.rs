@@ -162,8 +162,8 @@ pub fn memo_of(name: &str, bytes: &[u8]) -> (usize, usize) {
         let used = a.references.len().div_ceil(8);
         let size = usize::from(rig.label("PW_MEMO_BITS_SIZE"));
         assert!(
-            (used..size).all(|i| s.u8(bits + i as u16) == 0),
-            "{name}: {}: the bits past the references are cleared",
+            (used..size).all(|i| s.u8(bits + i as u16) == MARK),
+            "{name}: {}: the bits past the references are left as they were",
             a.label
         );
     }

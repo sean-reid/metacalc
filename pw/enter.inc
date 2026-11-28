@@ -253,11 +253,22 @@ pw_start:
 	ld (pv_pend),hl
 	ld hl,PW_MEMO
 	ld (pv_mp),hl
+	ld a,(pv_nrefs)
+	add a,7
+	rrca
+	rrca
+	rrca
+	and $1F
+	jr z,pw_nobits
 	ld hl,PW_MEMO_BITS
-	ld de,PW_MEMO_BITS+1
-	ld bc,PW_MEMO_BITS_SIZE-1
 	ld (hl),0
+	dec a
+	jr z,pw_nobits
+	ld c,a
+	ld b,0
+	ld de,PW_MEMO_BITS+1
 	ldir
+pw_nobits:
 	ld hl,PW_HYPK
 	ld (pv_hk),hl
 	xor a
@@ -268,7 +279,7 @@ pw_start:
 	ld bc,PW_CLEAR_SIZE-1
 	ld (hl),a
 	ldir
-	jr pw_run
+	jp pw_run
 
 pw_resume:
 	xor a

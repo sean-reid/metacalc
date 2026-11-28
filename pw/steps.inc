@@ -31,34 +31,6 @@ pwn_stack_full:
 	ld a,PW_ERR_STACK
 	jp pw_leave
 
-; in: DE = a reference's number. out: A = 1 when its conclusion starts with the provable typecode,
-; else 0. Keeps BC and DE; destroys HL.
-pw_provable:
-	push bc
-	ld a,e
-	rrca
-	rrca
-	rrca
-	and $1F
-	ld l,a
-	ld h,0
-	ld bc,PW_MEMO_BITS
-	add hl,bc
-	ld a,e
-	and 7
-	ld b,a
-	ld a,(hl)
-	inc b
-pwv_shift:
-	dec b
-	jr z,pwv_got
-	rrca
-	jr pwv_shift
-pwv_got:
-	and 1
-	pop bc
-	ret
-
 ; Stores the two bytes at `src` in the row of `col` that pv_t2 (twice the goal's number) names.
 #macro PW_STORE2(col, src)
 	ld hl,(pv_t2)
@@ -292,7 +264,25 @@ pwp_by:
 	inc hl
 	ld a,(hl)
 	ld (pv_fl),a
-	call pw_provable
+	ld a,e
+	and 7
+	ld hl,pw_bit_masks
+	add a,l
+	ld l,a
+	adc a,h
+	sub l
+	ld h,a
+	ld d,(hl)
+	ld a,e
+	rrca
+	rrca
+	rrca
+	and $1F
+	add a,PW_MEMO_BITS & $FF
+	ld l,a
+	ld h,PW_MEMO_BITS >> 8
+	ld a,(hl)
+	and d
 	ld c,a
 	ld hl,(pv_nstack)
 	ld e,b
