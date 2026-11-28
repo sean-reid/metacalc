@@ -4,6 +4,8 @@ mod caps;
 mod cost;
 #[path = "pw/find.rs"]
 mod find;
+#[path = "pw/fmwalk.rs"]
+mod fmwalk;
 #[path = "common/guard.rs"]
 mod guard;
 #[path = "pw/heads.rs"]

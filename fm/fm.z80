@@ -53,7 +53,8 @@
 ;               syntax axioms' arities there, a byte each, at most 383, while it checks the shapes
 ;   +$600 $100  FM_SYMW, the width of each symbol's token, valid where its flags byte is set
 ;   +$700 $100  FM_SYMF, the token's spacing flags with bit 7 set once its width is measured;
-;               fm_open clears the entries of the library's symbols
+;               fm_open clears the entries of the library's symbols. The proof walk's tables lie
+;               over both: fm is opened again after a walk
 ;   +$800 $180  FM_FIRST, the first token of each node of the node tables, the tables of the
 ;               statements one after the other, at most 384 rows
 ;   +$980 $180  FM_LAST, the last token of each node
@@ -97,10 +98,10 @@
 ;
 ; The kernel's contract. The ready mark kv_ready holds READY_MAGIC after a good kernel_init and
 ; nothing else makes the kernel treat it as set. On entry a session reads the mark: unless it holds
-; FM_OWNED, some kernel entry (kernel_init, good or refused, or kernel_reset) has run since the last
-; fm session and may have written either region, so fm is closed: every routine but fm_open then
-; returns FM_ERR_NOT_OPEN and draws nothing. Then the session always writes FM_OWNED to the mark,
-; so kernel_verify, kernel_crc_begin and kernel_crc_chunk refuse until kernel_init runs again. An
+; FM_OWNED, some kernel entry (kernel_init, good or refused, or kernel_reset) or the start of a
+; proof walk has run since the last fm session and may have written either region, so fm is
+; closed: every routine but fm_open then returns FM_ERR_NOT_OPEN and draws nothing. Then the
+; session always writes FM_OWNED to the mark, so kernel_verify, kernel_crc_begin and kernel_crc_chunk refuse until kernel_init runs again. An
 ; fm call between kernel_crc_begin and the last kernel_crc_chunk therefore ends the CRC run: the
 ; next chunk is refused. A caller opens fm again with fm_open, which copies the glyph and shapes
 ; sections afresh; fm_open also keeps where the glyph section was, the flash page of the library,
@@ -111,12 +112,12 @@
 ; of an app closes fm.
 ;
 ; The proof walk (pw/pw.z80) borrows FM_TOKENS whole and FM_LOW from +$100 to +$E00, its variables
-; and its stack included, until fm loads a statement or the kernel runs: a start of the walk
-; destroys the statements fm has loaded, which fm does not notice, and a caller that draws next loads
-; them again with fm_assertion or fm_statement. It leaves fm's variables, the open mark and FM_STACK
-; as they were. A start also clears the kernel's ready mark unless it holds FM_OWNED: the kernel
-; then refuses until kernel_init has run and fm's next session closes. When the mark is FM_OWNED fm
-; stays open.
+; and its stack included, until fm is opened again or the kernel runs. Its tables lie over FM_SYMW
+; and FM_SYMF, so a start of the walk destroys the statements fm has loaded and its symbol width
+; cache, and writes 0 to the kernel's ready mark, whatever it held: the kernel then refuses until
+; kernel_init has run, and fm's next session closes. A caller that draws after a walk calls fm_open
+; again, which rebuilds the cache, and loads its statements again with fm_assertion or fm_statement.
+; The walk leaves fm's variables, the open mark and FM_STACK as they were.
 ;
 ; The test image (crates/mcemu/tests/routines/reader_test.z80) starts at $1400, in page 0, because
 ; the kernel, the reader, the canvas and fm together are longer than one 16 KB page. The app

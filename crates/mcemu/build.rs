@@ -1402,6 +1402,12 @@ fn assemble_reader(out: &Path) {
     );
     spasm(
         src,
+        &out.join("fm_pw_test.bin"),
+        &["WITH_FM", "WITH_PW", "IMAGE_ORG=$0E00"],
+        &fm_args,
+    );
+    spasm(
+        src,
         &out.join("fm_short.bin"),
         &["WITH_FM", "IMAGE_ORG=$1400", "FM_RUN_MAX=8"],
         &fm_args,

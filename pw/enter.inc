@@ -163,8 +163,8 @@ pwk_off:
 ; in: B = the interrupt flag, E = 0 for a start, 1 for a continue, 2 for a find, interrupts off.
 ; pws_have takes C = port 5 and D = port 7 as the caller left them. The caller's ports and stack
 ; pointer are kept in the spare page and the walk goes on the private stack. No instruction between
-; the two stack changes touches the stack. A start reads kv_ready first and, unless fm owns it,
-; clears it.
+; the two stack changes touches the stack. A start clears kv_ready before it
+; writes anything else.
 pw_session:
 	in a,(7)
 	ld d,a
@@ -177,14 +177,6 @@ pws_window:
 	ld a,e
 	or a
 	jr nz,pws_vars
-	ld hl,(kv_ready)
-	ld a,l
-	cp FM_OWNED & $FF
-	jr nz,pws_unowned
-	ld a,h
-	cp FM_OWNED >> 8
-	jr z,pws_vars
-pws_unowned:
 	ld hl,0
 	ld (kv_ready),hl
 pws_vars:

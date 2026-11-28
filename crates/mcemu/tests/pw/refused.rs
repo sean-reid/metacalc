@@ -42,18 +42,18 @@ fn with_ports(bytes: &[u8], (port5, port7, ei, speed): (u8, u8, bool, u8)) -> Ri
 }
 
 #[test]
-fn a_start_that_reaches_the_tables_clears_the_ready_mark_unless_fm_owns_it() {
+fn a_start_that_reaches_the_tables_clears_the_ready_mark_whatever_it_holds() {
     let all = exits();
     let magic = constant_of(PW.labels, "READY_MAGIC") as u16;
     let owned = constant_of(PW.labels, "FM_OWNED") as u16;
     let mut cleared = 0;
     for name in ["ok", "underflow", "forward reference", "858 links"] {
         let e = all.iter().find(|e| e.name == name).unwrap();
-        for (what, value, want) in [
-            ("a stale value", 0x1234, 0),
-            ("the kernel's magic", magic, 0),
-            ("fm's", owned, owned),
-            ("zero", 0, 0),
+        for (what, value) in [
+            ("a stale value", 0x1234),
+            ("the kernel's magic", magic),
+            ("fm's", owned),
+            ("zero", 0),
         ] {
             for budget in [0u16, 3] {
                 let mut rig = rigged(e, 0, 0x81, false);
@@ -62,17 +62,17 @@ fn a_start_that_reaches_the_tables_clears_the_ready_mark_unless_fm_owns_it() {
                 regs.bc = budget;
                 let mut out = rig.call(SHAPE, regs);
                 let at = format!("{name} from {what} at budget {budget}");
-                assert_eq!(mark(&mut rig), want, "{at}: after the start");
-                cleared += usize::from(want == 0);
+                assert_eq!(mark(&mut rig), 0, "{at}: after the start");
+                cleared += 1;
                 while out.status() == MORE {
                     out = rig.more(budget);
                 }
                 assert_eq!(out.status(), e.status, "{at}");
-                assert_eq!(mark(&mut rig), want, "{at}: after the walk");
+                assert_eq!(mark(&mut rig), 0, "{at}: after the walk");
             }
         }
     }
-    assert_eq!(cleared, 4 * 3 * 2, "the starts that cleared the mark");
+    assert_eq!(cleared, 4 * 4 * 2, "the starts that cleared the mark");
 }
 
 #[test]

@@ -71,9 +71,10 @@
 ; work outside its units, so a slice costs at most that and its budget times the dearest unit, a
 ; record head read or a step that makes a goal.
 ;
-; Memory. Everything the session writes on the spare page, KERNEL_RAM_PAGE in bank C through port 5,
-; lies in bytes fm gives up, and the walk's own stack is among them. In FM_TOKENS ($F100, all $C00
-; bytes):
+; Memory. The session writes the spare page, KERNEL_RAM_PAGE in bank C through port 5, only in the
+; bytes below and in the kernel's ready mark, and the walk's own stack is among them. The bytes are
+; fm's statement store and, in FM_LOW, its symbol width cache FM_SYMW and FM_SYMF, so a start
+; leaves fm closed, its statements and its cache gone. In FM_TOKENS ($F100, all $C00 bytes):
 ;   PW_ENTRIES $F100 256  the stack's goal numbers, FFh a syntax statement
 ;   PW_STARTS  $F200 512  the address of the first step of each stack entry, 2 bytes
 ;   PW_SAVED   $F400 512  the saved entries' goal numbers
@@ -93,27 +94,28 @@
 ;   PW_LINKS   $D077 857  the subgoals of the goals one after the other, a goal's number a byte
 ;   the stack   down from PW_STACK_TOP $D400: 6 bytes at most, with $10 bytes reserved under the links
 ; and one more word of the kernel's first page, the ready mark kv_ready (KERNEL_RAM_LOW + $A0, 2
-; bytes), which a start clears unless fm owns it: see the kernel's mark below. The walk writes
+; bytes), which a start clears: see the kernel's mark below. The walk writes
 ; nothing else on the spare page but the reader's bounce buffer, and in bank B only the reader's
 ; state: what lib_proof and the record reads write, and lr_bufp, lr_scratch, lr_tr, lr_k and lr_cn
 ; for the entries' arguments; and the caller's block. It never writes the rest of the kernel's
 ; first page, fm's variables, the open mark or FM_STACK, the first $100 bytes of FM_LOW or its
-; bytes from +$E00. The bytes of FM_TOKENS and FM_LOW above belong to the walk from the first
-; write of a start until fm loads a statement or the kernel runs.
+; bytes from +$E00. PW_BY, PW_LSTART and PW_HYPK lie over FM_SYMW (FM_LOW + $600) and FM_SYMF
+; (FM_LOW + $700). The bytes of FM_TOKENS and FM_LOW above belong to the walk from the first write
+; of a start until fm is opened again or the kernel runs.
 ;
 ; The kernel's mark. The borrowed bytes of FM_LOW hold the kernel's floats, stack, cache of sound
 ; records, saved starts and the first plane of its CRC table, and kernel_verify trusts the cache
 ; whenever kv_ready holds READY_MAGIC. A start that reaches the tables reads kv_ready before its
-; first write to the borrowed bytes and, unless it holds FM_OWNED, writes 0 there: the kernel
-; refuses until kernel_init has run, and fm's next session finds a mark that is not its own and
-; closes as it does after any kernel entry. When it holds FM_OWNED it is left, so fm stays open
-; and only its loaded statements are gone. The walk never writes FM_OWNED or READY_MAGIC. A
-; continue and a find do not touch the mark, and a start that returns before its first write
-; leaves it.
+; first write to the borrowed bytes, whatever it holds, writes 0 there: the kernel refuses until
+; kernel_init has run, and fm's next session finds a mark that is not its own and closes as it does
+; after any kernel entry, its statements and its symbol width cache lost. A caller that draws after
+; a walk calls fm_open again, which rebuilds the cache and the statement store. The walk never
+; writes FM_OWNED or READY_MAGIC. A continue and a find do not touch the mark, and a start that
+; returns before its first write leaves it.
 ;
 ; Fm's statements. A start that returns anything but a refusal before its first write destroys the
-; statements fm has loaded, and fm does not notice: the caller loads them again with fm_assertion
-; or fm_statement. A start that returns 4, 2 or 5, or 3 or 9 from the reader's lookup, or 3 for a
+; statements fm has loaded and its symbol width cache and closes fm through the mark: the caller
+; calls fm_open, then loads the statements again with fm_assertion or fm_statement. A start that returns 4, 2 or 5, or 3 or 9 from the reader's lookup, or 3 for a
 ; conclusion it cannot read, 42 for a conclusion of another typecode or 44 for more than 512
 ; references, writes nothing in the borrowed bytes or in the kernel's mark and leaves a table and a
 ; walk as they were. What it does write: the reader's scratch in bank B, and, for the returns 3, 9,
@@ -127,7 +129,7 @@
 ; a find that returns 0 also the block.
 
 ; What stays valid. The table and the walk's saved state stay valid from the first write of a start
-; until fm loads a statement, the kernel runs, or another start begins. A mark and a sum of the
+; until fm is opened, the kernel runs, or another start begins. A mark and a sum of the
 ; persistent variables tell a continue or a find whether the variables are as a walk left them: a
 ; continue acts only on a walk that returned 45, a find only on one that returned 0, and the others
 ; are refused. They do not check the tables, so between two slices the caller does not call fm or
@@ -135,9 +137,9 @@
 ; another library or close this one: the reader's other routines are fine, and pw_find is refused
 ; until the walk ends. The block can differ from one slice to the next.
 ;
-; Ports and interrupts. Before the session the walk is the reader's. A start reads the interrupt
-; state with ld a,i twice, turns interrupts off and, once its lookups are done, reads ports 7 and 5
-; into registers, maps the spare page, stores them and SP in it and switches to the private stack.
+; Ports and interrupts. A start runs the reader's lookups (lib_proof and the read of the
+; conclusion's first symbol) and its checks with the caller's interrupt state, then reads that state
+; with ld a,i twice, turns interrupts off at pw_iff, reads ports 7 and 5 into registers, maps the spare page, stores them and SP in it and switches to the private stack.
 ; A continue and a find do the same in the other order: they read both ports before they write
 ; port 5 for the check of the mark and the sum, and hand them to the session, which reads no port
 ; again. From the port 5 write to the switch of stacks, and from the restore of SP to the port 5
@@ -145,17 +147,18 @@
 ; holds between the two port 5 writes of the check. Every exit of the session, whatever the status,
 ; seals the walk when the entry is not a find and the status is 0 or 45, puts port 7 back, writes
 ; the block when the status is 0 and the entry is not a find, restores SP, then port 5, then turns
-; interrupts on if they were on. Interrupts are off from the entry's read of the interrupt state to
-; its return, which is one slice; the walk's own ports differ from the caller's only inside it. The
+; interrupts on if they were on. Interrupts are off from pw_iff to the return: a continue and a
+; find call pw_iff after the check of their block, a start after its lookups. The walk's own ports differ from the caller's only inside it. The
 ; shadow registers are touched only by lr_read, after its own di.
 ;
 ; How long interrupts stay off. A unit is the most the walk does between two looks at the budget,
-; so a slice is its setup, at most its budget of units and its exit. At 6 MHz, over every theorem
-; of ring, on the stub OS: a start costs at most 48,687 T-states and a continue at most 18,155 with
+; so a slice is its setup, at most its budget of units and its exit. The figures here are the cost
+; of the whole call, an upper bound of the time with interrupts off, which a start's lookups
+; shorten. At 6 MHz, over every theorem of ring, on the stub OS: a start costs at most 48,687 T-states and a continue at most 18,155 with
 ; a budget of 1, and the continue is the worst unit with the entry and exit of its call; with a
 ; budget of 26, PW_IDLE_BUDGET, which an idle hook passes, a start costs at most 107,412 and a
-; continue 103,999. A budget of 0 is no cut: interrupts stay off for the whole walk, 1,175,266
-; T-states for the worst theorem of ring.
+; continue 103,999. A budget of 0 is no cut: the call and its interrupts-off window last for the whole walk,
+; 1,175,266 T-states for the worst theorem of ring.
 
 ; Bounds. lib_proof checks that the theorem's record, reference list and proof lie in one 16 KB
 ; chunk and inside the library, and the walk reads them from the one page that shows it. The head of
