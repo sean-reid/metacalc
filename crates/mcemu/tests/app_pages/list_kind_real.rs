@@ -220,7 +220,7 @@ fn on_the_reference_os_the_moves_under_axioms_and_theorems_fit_a_move_with_its_f
         k,
         f,
         MOVE_BUDGET,
-        Some(269352),
+        Some(268585),
     );
     let (k, f, a) = cost(&mut list, ax, 567, last_row(&axioms, 567), UP_KEY);
     assert_eq!(a, 1);
@@ -229,13 +229,13 @@ fn on_the_reference_os_the_moves_under_axioms_and_theorems_fit_a_move_with_its_f
         k,
         f,
         MOVE_BUDGET,
-        Some(238194),
+        Some(237427),
     );
     let at5 = axioms.iter().position(|&i| i == 5).unwrap();
     assert_eq!(axioms[at5 + 5], 567);
     let (k, f, a) = cost(&mut list, ax, 5, last_row(&axioms, 5), RIGHT_KEY);
     assert_eq!(a, 1);
-    report("Axioms, a page from 5", k, f, MOVE_BUDGET, Some(298225));
+    report("Axioms, a page from 5", k, f, MOVE_BUDGET, Some(297458));
     let (k, f, a) = cost(&mut list, ax, 5, 5, RIGHT_KEY);
     assert_eq!(a, 1);
     report(
@@ -243,7 +243,7 @@ fn on_the_reference_os_the_moves_under_axioms_and_theorems_fit_a_move_with_its_f
         k,
         f,
         MOVE_BUDGET,
-        Some(291649),
+        Some(290882),
     );
     let a5 = after(&axioms, 137);
     let (k, f, a) = cost(&mut list, ax, a5, 137, UP_KEY);
@@ -254,7 +254,7 @@ fn on_the_reference_os_the_moves_under_axioms_and_theorems_fit_a_move_with_its_f
         k,
         f,
         MOVE_BUDGET,
-        Some(233364),
+        Some(232597),
     );
     let (k, f, a) = cost(&mut list, th, 2988, last_row(&theorems, 2988), DOWN_KEY);
     assert_eq!(a, 1);
@@ -264,7 +264,7 @@ fn on_the_reference_os_the_moves_under_axioms_and_theorems_fit_a_move_with_its_f
         k,
         f,
         MOVE_BUDGET,
-        Some(261865),
+        Some(261098),
     );
     let (k, f, a) = cost(&mut list, th, 3019, last_row(&theorems, 3019), UP_KEY);
     assert_eq!(a, 1);
@@ -273,10 +273,10 @@ fn on_the_reference_os_the_moves_under_axioms_and_theorems_fit_a_move_with_its_f
         k,
         f,
         MOVE_BUDGET,
-        Some(243736),
+        Some(242969),
     );
     let (k, f, _) = cost(&mut list, th, 100, last_row(&theorems, 100), LEFT_KEY);
-    report("Theorems, a page", k, f, MOVE_BUDGET, Some(244844));
+    report("Theorems, a page", k, f, MOVE_BUDGET, Some(244077));
 
     let just_after = 299;
     assert!(bits[just_after]);
@@ -293,7 +293,7 @@ fn on_the_reference_os_the_moves_under_axioms_and_theorems_fit_a_move_with_its_f
         k,
         f,
         F3_BUDGET,
-        Some(261607),
+        Some(260840),
     );
     let past_last = 3320;
     assert!(past_last > *axioms.last().unwrap());
@@ -310,20 +310,20 @@ fn on_the_reference_os_the_moves_under_axioms_and_theorems_fit_a_move_with_its_f
         k,
         f,
         F3_BUDGET,
-        Some(250940),
+        Some(250173),
     );
     let (k, f, _) = cost(&mut list, code(Kind::All), 1600, 1596, F3_KEY);
-    report("F3 from All to Theorems", k, f, F3_BUDGET, Some(250600));
+    report("F3 from All to Theorems", k, f, F3_BUDGET, Some(249833));
     let (k, f, _) = cost(&mut list, code(Kind::Unchecked), 1600, 1596, F3_KEY);
     report(
         "F3 from Unchecked to All, no table",
         k,
         f,
         F3_BUDGET,
-        Some(209676),
+        Some(208909),
     );
     let (k, f, _) = cost(&mut list, code(Kind::All), 1600, 1596, DOWN_KEY);
-    report("All, a row", k, f, MOVE_BUDGET, Some(207697));
+    report("All, a row", k, f, MOVE_BUDGET, Some(206930));
 }
 
 #[test]
@@ -345,7 +345,7 @@ fn on_the_reference_os_unchecked_on_a_table_of_ones_with_the_first_and_the_last_
         k,
         f,
         WORST_ROW_CEILING,
-        Some(308647),
+        Some(307880),
     );
     let unchecked = shown_on_ring(&list, un);
     let (k, f, a) = cost(&mut list, un, n - 1, last_row(&unchecked, n - 1), UP_KEY);
@@ -355,7 +355,7 @@ fn on_the_reference_os_unchecked_on_a_table_of_ones_with_the_first_and_the_last_
         k,
         f,
         WORST_BACK_CEILING,
-        Some(306905),
+        Some(306138),
     );
     let (k, f, a) = cost(&mut list, code(Kind::Axioms), 1, 0, F3_KEY);
     assert_eq!(a, 1);
@@ -364,7 +364,7 @@ fn on_the_reference_os_unchecked_on_a_table_of_ones_with_the_first_and_the_last_
         k,
         f,
         F3_BUDGET,
-        Some(316918),
+        Some(316151),
     );
 }
 
