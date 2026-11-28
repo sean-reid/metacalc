@@ -18,7 +18,7 @@
 ; Memory, placed by app/src/ram_map.inc. FM_RAM is in bank C of the kernel's spare page
 ; KERNEL_RAM_PAGE, from KERNEL_RAM_HIGH, $1E00 bytes, which the kernel uses only inside a kernel
 ; call; fm maps the page in every public routine and keeps everything there:
-;   +$000 $100  variables (fm/ram.inc), $DF bytes of them, among them fv_rows and fv_rwid, 32 bytes
+;   +$000 $100  variables (fm/ram.inc), $E2 bytes of them, among them fv_rows and fv_rwid, 32 bytes
 ;               each: the line count of each loaded statement and the width it was counted at,
 ;               current when bit 1 of the statement's header byte 7 is set
 ;   +$100 $100  fm's private stack, FM_STACK_TOP at +$200
@@ -61,7 +61,10 @@
 ;   +$B00 $180  FM_DEPTH, the depth of each node
 ;   +$C80 $180  FM_FOLDS, the fold flag of each node, 0 or 1, in the same row as its FM_FIRST
 ;               entry; cleared for a statement when its table is built
-;   +$E00 $300  unused, FM_LOW_FREE of it kept free
+;   +$E00 $300  FM_TREES, the trees of the statements a goal build leaves, each a length word and the
+;               tree's bytes, from the start of the store to fv_tre, the address of its free end;
+;               nothing in fm reads or writes it yet, and fv_walk, one byte of the variables,
+;               is for fm_drop to set when it takes over from a walk
 ; FM_SCRATCH is 256 bytes in bank B, in saveSScreen after UI_VARS, for the buffers the reader's
 ; accessors write and the glyph codes of a run of tokens; it holds nothing between calls.
 ;

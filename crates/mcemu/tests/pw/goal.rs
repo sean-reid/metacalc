@@ -19,12 +19,8 @@ pub const FULL: u8 = 53;
 pub const NO_SCRATCH: u8 = 54;
 pub const GOAL_NUMBER: u8 = 55;
 pub const NO_TREE: u8 = 56;
-pub const BAD_TREE: u8 = 57;
-pub const BAD_VAR: u8 = 58;
 pub const EMPTY: u8 = 59;
 pub const STEP: u8 = 60;
-pub const SAVED_NUMBER: u8 = 61;
-pub const SAVED_ONE: u8 = 62;
 pub const GOAL_IN_FLOAT: u8 = 63;
 pub const FLOATS: u8 = 64;
 
@@ -67,19 +63,8 @@ fn want_of(ctx: &Context, built: &Built, kind: u8, hypothesis: u8, units: usize)
     }
 }
 
-/// The statement of goal `g` of theorem `n`, or the assertion that has no stored tree.
-pub fn wanted(
-    ctx: &Context,
-    library: &Library,
-    bytes: &[u8],
-    n: usize,
-    table: &Table,
-    g: usize,
-) -> Result<Want, NoTree> {
-    let proof = ctx.proof(bytes, n, table);
-    wanted_in(ctx, &proof, n, table, g, library)
-}
-
+/// The statement of goal `g` of theorem `n` as the host builds it, or the assertion that has no
+/// stored tree.
 pub fn wanted_in(
     ctx: &Context,
     proof: &crate::statement::Proof,
@@ -111,10 +96,6 @@ pub fn spare_put(rig: &mut Rig, at: u16, bytes: &[u8]) {
 
 pub fn spare_get(rig: &mut Rig, at: u16, len: usize) -> Vec<u8> {
     rig.m.ram_page(SPARE_PAGE)[usize::from(at - 0xC000)..][..len].to_vec()
-}
-
-pub fn constant(rig: &Rig, name: &str) -> u16 {
-    rig.label(name)
 }
 
 /// Sets the bytes fm will set, by hand: the kernel's ready word, fm's open mark, a walk fm took

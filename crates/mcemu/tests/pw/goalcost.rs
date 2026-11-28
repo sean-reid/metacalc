@@ -58,8 +58,8 @@ fn fill(rig: &mut Rig, flip: u8, floor: usize, top: usize) {
         *byte = pattern(OS_PAGE, at) ^ flip;
     }
     let page = rig.m.ram_page(SPARE_PAGE);
-    for at in floor..top {
-        page[at] = pattern(SPARE_PAGE, at) ^ flip;
+    for (at, byte) in page.iter_mut().enumerate().take(top).skip(floor) {
+        *byte = pattern(SPARE_PAGE, at) ^ flip;
     }
 }
 
@@ -123,8 +123,10 @@ pub fn costs(bytes: &[u8], every: usize, budgets: &[u16]) -> Costs {
     let mut rig = opened(bytes);
     let tc = provable(bytes).unwrap();
     let base = rig.call("CALL_NOP", Regs::default()).tstates;
-    let mut c = Costs::default();
-    c.slice_worst = budgets.iter().map(|&b| (b, 0)).collect();
+    let mut c = Costs {
+        slice_worst: budgets.iter().map(|&b| (b, 0)).collect(),
+        ..Costs::default()
+    };
     let mut seen = 0usize;
     for (n, a) in library
         .assertions
@@ -154,7 +156,7 @@ pub fn costs(bytes: &[u8], every: usize, budgets: &[u16]) -> Costs {
                 c.stored.push(t);
             }
             seen += 1;
-            if seen % every == 0 {
+            if seen.is_multiple_of(every) {
                 for (i, &b) in budgets.iter().enumerate() {
                     let mut out = rig.call(GOAL, goal_regs(g as u8, b));
                     loop {

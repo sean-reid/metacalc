@@ -229,7 +229,7 @@ pub fn measure(bytes: &[u8]) -> Vec<String> {
                 .any(|h| matches!(h, Hypothesis::Float { .. }));
             float_after_essential += usize::from(first_float_after);
             let (from, to) = (proof.index(row.begin), proof.index(row.step));
-            let end = built_goal.trace.end;
+            let end = built_goal.trace.skim;
             let first: BTreeSet<usize> = st.names(from, end).into_iter().collect();
             let levels = st.levels(&first);
             let reach: BTreeSet<usize> = levels.iter().flatten().copied().collect();

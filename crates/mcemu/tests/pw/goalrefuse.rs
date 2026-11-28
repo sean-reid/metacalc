@@ -273,7 +273,7 @@ fn a_table_that_leads_the_pass_astray_is_refused_with_the_status_of_the_fault() 
     let ctx = Context::new(&library);
     let _ = ctx;
     let mut seen = std::collections::BTreeSet::new();
-    for (n, a) in library
+    for (n, _) in library
         .assertions
         .iter()
         .enumerate()

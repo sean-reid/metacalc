@@ -47,8 +47,12 @@ pub struct Trace {
     pub markers: usize,
     /// Number steps from the goal's first step to its own, all its entries.
     pub range: usize,
-    /// The step after the last float argument, as an index of the stored proof.
+    /// The step the walk's column gives for the end of the float arguments, as an index of the
+    /// stored proof: the first step of the entry after the floats.
     pub end: usize,
+    /// The step after the one that completes the last float's entry, which markers separate from
+    /// `end` or not.
+    pub skim: usize,
     /// Where the pass would stop if it stopped when its stack first holds as many entries as the
     /// record has floats.
     pub first_full: usize,
@@ -419,6 +423,7 @@ impl<'a> Context<'a> {
             "the column's end is the skim's, or past markers only"
         );
         let mut trace = Trace {
+            skim,
             range: (from..to)
                 .filter(|&i| matches!(p.steps[i], Step::Number(_)))
                 .count(),
