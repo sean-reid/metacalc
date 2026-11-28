@@ -37,6 +37,8 @@
 ;   LIB_STATE         B     the reader's state, after the driver's scratch
 ;   KERNEL_RAM_LOW    C     the kernel's low region
 ;   KERNEL_RAM_HIGH   C     the kernel's high region
+;                           the bytes of the page between the two, D700h to DEFFh, hold TI-OS's
+;                           own data and no region lies there
 ;   LIB_BOUNCE        C     an overlay on the last 256 bytes of the kernel's high region
 ;   FM_SCRATCH        B     fm's 256 byte buffer for the reader's accessors, in saveSScreen after
 ;                           UI_VARS; it holds nothing across calls
