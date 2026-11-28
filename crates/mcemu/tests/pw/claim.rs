@@ -1,16 +1,18 @@
 //! The claim the statement pass rests on: for every goal of every proof of a library, the tree
-//! that replacement builds from the packed library's bytes (statement.rs) is the tree the host
-//! model's parser gives the goal, and its tokens are the model's. The same walk measures what the
-//! Z80's pass would hold and do for each goal.
+//! that the pass builds from the packed library's bytes (statement.rs) is the tree the packer's
+//! grammar gives the goal's tokens, node for node, and the host model's Expr and tokens agree.
+//! The same walk measures what the Z80's pass would hold and do for each goal it builds.
 
 use crate::figures::expected;
 use crate::host::mirror;
 use crate::libs::{LIBRARIES, shipped};
-use crate::proofs::{BASE, Num, Save, fixture, packed, theorem};
+use crate::parsed::Parser;
+use crate::proofs::{fixture, fixture_source, packed, parse};
 use crate::shape::{compare, model_of};
+use crate::sources::{equality_source, syntax_source};
 use crate::statement::{Built, Context, NoTree};
-use mcpack::library::{Step, decode};
-use mcpack::mm;
+use mcpack::library::{Node, Reference, decode};
+use mcpack::mm::{self, Database};
 use mcui::caps;
 use mcui::expr::Expr;
 use std::collections::{BTreeMap, BTreeSet};
@@ -43,51 +45,75 @@ pub struct Figures {
     pub hypotheses: usize,
     pub roots: usize,
     pub roots_by_hypothesis: usize,
+    /// Goals the pass builds from steps: those that apply an assertion and are not a root.
+    pub built: usize,
     /// The places of the reading order, a shared goal once for each use.
     pub places: u64,
     pub compared: usize,
     pub no_tree: usize,
-    /// Goals whose tree applies a syntax axiom that the library's syntax table leaves out, the
-    /// theorems they belong to, and each such axiom with the goals that apply it.
-    pub outside_goals: usize,
-    pub outside_theorems: usize,
-    pub outside_axioms: Vec<(String, usize)>,
+    /// The syntax assertions some proof applies, how many are theorems, how many have a stored
+    /// conclusion tree, and the labels of those that have none.
+    pub used_syntax: usize,
+    pub used_syntax_theorems: usize,
+    pub used_with_tree: usize,
+    pub used_without_tree: Vec<String>,
+    /// Goals whose float arguments apply a syntax theorem, the theorems they belong to, and each
+    /// such theorem with the goals that apply it.
+    pub theorem_goals: usize,
+    /// The same counting only the arguments whose variable the applied assertion's conclusion
+    /// has, so that the syntax theorem's result is a part of the goal's tree.
+    pub theorem_goals_in_tree: usize,
+    pub theorem_theorems: usize,
+    pub theorem_steps: Vec<(String, usize)>,
+    /// Goals whose tree differs from the packer's grammar's, and goals it cannot read.
+    pub parser_differs: usize,
+    pub parser_fails: usize,
     pub tree_differs: usize,
     pub tokens_differ: usize,
     pub tree_tokens_differ: usize,
-    /// Roots built with no axiom outside the table whose tree is not the stored conclusion's, and
-    /// roots built with one, which cannot equal it; and roots whose stored tree is not the model's.
-    pub roots_differ_from_stored: usize,
-    pub roots_outside: usize,
-    pub stored_roots_differ: usize,
+    pub hypotheses_without_tree: usize,
     pub roots_without_stored_tree: usize,
+    /// Roots whose replacement tree or tokens are not the stored conclusion's.
+    pub roots_differ_from_stored: usize,
+    /// The saved syntax steps that proofs use, those no goal's steps hold, and those that begin
+    /// before the first step of the smallest goal that holds them.
+    pub saved_used: usize,
+    pub saved_outside: usize,
+    pub saved_before: usize,
     pub tree_nodes: Worst,
     pub tokens_with_typecode: Worst,
     pub model_nodes: Worst,
-    pub stack_entries: Worst,
-    pub stack_bytes: Worst,
-    pub stack_framed: Worst,
-    pub stack_tokens: Worst,
-    pub live_bytes: Worst,
+    /// The largest goal tree in the stored format, length included.
     pub goal_bytes: Worst,
-    pub steps_median: usize,
-    pub steps_p99: usize,
-    pub steps_worst: Worst,
-    pub walked_median: usize,
-    pub walked_p99: usize,
-    pub walked_worst: Worst,
+    pub stack_entries: Worst,
+    pub stack_trees: Worst,
+    pub stack_tokens: Worst,
+    pub stack_live: Worst,
+    pub listed_median: usize,
+    pub listed_p99: usize,
+    pub listed_worst: Worst,
+    pub executed_median: usize,
+    pub executed_p99: usize,
+    pub executed_worst: Worst,
+    pub markers_worst: Worst,
+    /// Number steps from the goal's first step to its own, which the skim for the end of the
+    /// float arguments reads.
+    pub range_median: usize,
+    pub range_p99: usize,
     pub range_worst: Worst,
+    /// Applied goals, roots too, whose end of float arguments is not the first subgoal's begin in
+    /// the table, or the goal's own step when it has no subgoal.
     pub end_not_in_table: usize,
+    /// Built goals where the stack first holds as many entries as the record has floats before
+    /// the float arguments end.
+    pub full_early: usize,
     pub reusing: usize,
-    pub reusing_from_before: usize,
-    pub reuse_steps: Worst,
-    pub reuse_nodes: Worst,
-    pub reuse_nest: Worst,
+    pub rebuild_steps: Worst,
+    pub rebuild_nodes: Worst,
+    pub nest: Worst,
     pub within_statement_caps: usize,
     pub within_literal_caps: usize,
     pub views_within: usize,
-    /// The most save markers in one proof, which a table of where each saved entry began holds.
-    pub saved_steps: Worst,
     pub syntax_axioms: usize,
     pub variables: usize,
 }
@@ -115,8 +141,14 @@ fn distinct_nodes(
         .collect()
 }
 
-/// What the built statement and the model's differ in, or nothing.
-fn differences(ctx: &Context, built: &Built, model: &Expr) -> Vec<&'static str> {
+/// What the built statement and the model's, or the grammar's, differ in, or nothing.
+fn differences(
+    ctx: &Context,
+    parser: &Parser,
+    theorem: &str,
+    built: &Built,
+    model: &Expr,
+) -> Vec<&'static str> {
     let mut out = Vec::new();
     let mut at = 0;
     let shape = ctx.shape_at(&built.nodes, &mut at);
@@ -135,19 +167,66 @@ fn differences(ctx: &Context, built: &Built, model: &Expr) -> Vec<&'static str> 
     if read != model.tokens() {
         out.push("the tokens read off the tree");
     }
+    match parser.nodes(ctx, theorem, &tokens) {
+        Ok(nodes) if nodes == built.nodes => {}
+        Ok(_) => out.push("the grammar's tree"),
+        Err(_) => out.push("the grammar's reading"),
+    }
     out
 }
 
-/// Builds every goal of every proof of the library by replacement and compares it with the
-/// model's. Returns the figures and a line for each goal that differs or cannot be built.
-pub fn claim(name: &str, bytes: &[u8]) -> (Figures, Vec<String>) {
+/// The syntax assertions that some proof of the library applies, counted by whether they have a
+/// stored conclusion tree.
+fn used_syntax(ctx: &Context, f: &mut Figures) {
+    let library = ctx.library;
+    let mut used = BTreeSet::new();
+    for a in library.assertions.iter().filter(|a| a.theorem) {
+        for r in &a.references {
+            if let Reference::Assertion(j) = r
+                && library.assertions[*j].conclusion[0] != "|-"
+            {
+                used.insert(*j);
+            }
+        }
+    }
+    f.used_syntax = used.len();
+    for j in used {
+        let a = &library.assertions[j];
+        f.used_syntax_theorems += usize::from(a.theorem);
+        if ctx.trees.items[j].last().is_some_and(Option::is_some) {
+            f.used_with_tree += 1;
+        } else {
+            f.used_without_tree.push(a.label.clone());
+        }
+    }
+}
+
+/// The stored tree of assertion `label`'s conclusion as the labels and variables it names.
+pub fn stored_tree(ctx: &Context, label: &str) -> String {
+    let j = ctx.library.assertions.iter().position(|a| a.label == label);
+    let tree = ctx.trees.items[j.expect("the assertion")].last();
+    let nodes = &tree.expect("a conclusion").as_ref().expect("a tree").nodes;
+    let named = nodes.iter().map(|n| match *n {
+        Node::Axiom(i) => ctx.library.assertions[ctx.trees.syntax[i].assertion]
+            .label
+            .clone(),
+        Node::Variable(id) => ctx.name(id).to_string(),
+    });
+    named.collect::<Vec<_>>().join(" ")
+}
+
+/// Builds every goal of every proof of the library and compares it with the grammar's tree and
+/// the model's. Returns the figures and a line for each goal that differs or cannot be built.
+pub fn claim(name: &str, bytes: &[u8], db: &Database) -> (Figures, Vec<String>) {
     let library = decode(bytes).expect("it decodes");
     let lib = model_of(name, bytes);
     let ctx = Context::new(&library);
+    let parser = Parser::new(db, &ctx);
     let mut f = Figures::default();
     let mut bad = Vec::new();
-    let (mut counted, mut walked) = (Vec::new(), Vec::new());
-    let mut axioms: BTreeMap<usize, usize> = BTreeMap::new();
+    used_syntax(&ctx, &mut f);
+    let (mut listed, mut executed, mut ranges) = (Vec::new(), Vec::new(), Vec::new());
+    let mut steps: BTreeMap<usize, usize> = BTreeMap::new();
     let mut theorems: BTreeSet<usize> = BTreeSet::new();
     for (n, a) in library
         .assertions
@@ -170,9 +249,11 @@ pub fn claim(name: &str, bytes: &[u8]) -> (Figures, Vec<String>) {
         let table = mirror(&library, bytes, n).expect("the host reads a tree");
         let (goals, pairs) = compare(&lib, &library, bytes, n, &table);
         let nodes = distinct_nodes(&goals, &pairs, table.rows.len());
-        let proof = ctx.proof(bytes, n);
-        let saves = a.proof.iter().filter(|s| matches!(s, Step::Save)).count();
-        f.saved_steps.see(saves, || a.label.clone());
+        let proof = ctx.proof(bytes, n, &table.rows);
+        let (used, outside, before) = proof.audit();
+        f.saved_used += used;
+        f.saved_outside += outside;
+        f.saved_before += before;
         f.places += goals.total();
         for (g, node) in nodes.iter().enumerate() {
             let at = || format!("{} {g}", a.label);
@@ -194,29 +275,64 @@ pub fn claim(name: &str, bytes: &[u8]) -> (Figures, Vec<String>) {
                     && view.goal.tokens().len() <= caps::MAX_TOKENS,
             );
             f.model_nodes.see(view.goal.len(), at);
-            let first = row.subgoals.first().map(|&s| &table.rows[usize::from(s)]);
-            let built = match ctx.statement(&proof, row, first) {
-                Ok(built) => built,
-                Err(NoTree(j)) => {
-                    f.no_tree += 1;
-                    bad.push(format!("{name}: {}: no stored tree for {j}", at()));
-                    continue;
+            let replaced = if by_hypothesis {
+                None
+            } else {
+                match ctx.replacement(&proof, row) {
+                    Ok(built) => Some(built),
+                    Err(NoTree(j)) => {
+                        f.no_tree += 1;
+                        bad.push(format!("{name}: {}: no stored tree for {j}", at()));
+                        continue;
+                    }
                 }
             };
+            let stored = if by_hypothesis {
+                let stored = ctx.hypothesis(n, usize::from(row.by & 0x7FFF));
+                f.hypotheses_without_tree += usize::from(stored.is_none());
+                stored
+            } else if root {
+                let stored = ctx.root(n);
+                f.roots_without_stored_tree += usize::from(stored.is_none());
+                stored
+            } else {
+                None
+            };
+            if let (Some(r), Some(s)) = (&replaced, &stored)
+                && (&r.nodes, &r.tokens) != (&s.nodes, &s.tokens)
+            {
+                f.roots_differ_from_stored += 1;
+                bad.push(format!("{name}: {}: the root's replacement differs", at()));
+            }
+            let Some(built) = stored.or_else(|| replaced.clone()) else {
+                bad.push(format!("{name}: {}: no stored statement", at()));
+                continue;
+            };
             f.compared += 1;
-            let outside = ctx.outside(&built.nodes);
-            f.outside_goals += usize::from(!outside.is_empty());
-            for j in &outside {
-                *axioms.entry(*j).or_default() += 1;
+            if let Some(r) = &replaced {
+                let first = row
+                    .subgoals
+                    .first()
+                    .map(|&s| table.rows[usize::from(s)].begin);
+                let table_end = proof.index(first.unwrap_or(row.step));
+                f.end_not_in_table += usize::from(table_end != r.trace.end);
+                let used = &r.trace.theorems;
+                f.theorem_goals += usize::from(!used.is_empty());
+                f.theorem_goals_in_tree += usize::from(!r.trace.theorems_in_tree.is_empty());
+                if !used.is_empty() {
+                    theorems.insert(n);
+                }
+                for j in used {
+                    *steps.entry(*j).or_default() += 1;
+                }
             }
-            if !outside.is_empty() {
-                theorems.insert(n);
-            }
-            for what in differences(&ctx, &built, &view.goal) {
+            for what in differences(&ctx, &parser, &a.label, &built, &view.goal) {
                 match what {
                     "the tree" => f.tree_differs += 1,
                     "the replaced tokens" => f.tokens_differ += 1,
-                    _ => f.tree_tokens_differ += 1,
+                    "the tokens read off the tree" => f.tree_tokens_differ += 1,
+                    "the grammar's tree" => f.parser_differs += 1,
+                    _ => f.parser_fails += 1,
                 }
                 bad.push(format!(
                     "{name}: {}: {what} differs: built {:?} {:?}, model {:?}",
@@ -226,69 +342,49 @@ pub fn claim(name: &str, bytes: &[u8]) -> (Figures, Vec<String>) {
                     view.goal
                 ));
             }
-            if root && !by_hypothesis {
-                match ctx.conclusion_tree(n) {
-                    None => f.roots_without_stored_tree += 1,
-                    Some(stored) => {
-                        let mut pos = 0;
-                        let shape = ctx.shape_at(stored, &mut pos);
-                        if Expr::build(vec![built.typecode.clone()], &shape) != view.goal {
-                            f.stored_roots_differ += 1;
-                            bad.push(format!("{name}: {}: the stored root differs", at()));
-                        }
-                        if !outside.is_empty() {
-                            f.roots_outside += 1;
-                        } else if stored != built.nodes {
-                            f.roots_differ_from_stored += 1;
-                            bad.push(format!("{name}: {}: the root's tree differs", at()));
-                        }
-                    }
-                }
-            }
-            let size = built.nodes.len();
-            f.tree_nodes.see(size, at);
+            f.tree_nodes.see(built.nodes.len(), at);
             f.tokens_with_typecode.see(built.tokens.len() + 1, at);
-            f.goal_bytes.see(ctx.node_bytes(&built.nodes), at);
-            if by_hypothesis {
+            f.goal_bytes.see(ctx.stored_bytes(&built.nodes), at);
+            let Some(r) = replaced.filter(|_| !root) else {
                 continue;
-            }
-            let t = &built.trace;
-            counted.push(t.counted);
-            walked.push(t.walked);
-            f.steps_worst.see(t.counted, at);
-            f.walked_worst.see(t.walked, at);
+            };
+            f.built += 1;
+            let t = &r.trace;
+            listed.push(t.listed);
+            executed.push(t.executed);
+            ranges.push(t.range);
+            f.listed_worst.see(t.listed, at);
+            f.executed_worst.see(t.executed, at);
+            f.markers_worst.see(t.markers, at);
             f.range_worst.see(t.range, at);
-            f.end_not_in_table += usize::from(!t.end_in_table);
+            f.full_early += usize::from(t.first_full != t.end);
             f.stack_entries.see(t.peak_entries, at);
-            f.stack_bytes.see(t.peak_bytes, at);
-            f.stack_framed.see(t.peak_framed, at);
+            f.stack_trees.see(t.peak_trees, at);
             f.stack_tokens.see(t.peak_tokens, at);
-            f.live_bytes.see(
-                t.peak_bytes
-                    .max(t.args_bytes + ctx.node_bytes(&built.nodes)),
-                at,
-            );
-            f.reusing += usize::from(!t.reuses.is_empty());
-            f.reusing_from_before += usize::from(t.reuses.iter().any(|r| !r.inside));
-            f.reuse_nest.see(t.nest, at);
-            for r in &t.reuses {
-                f.reuse_steps.see(r.steps, at);
-                f.reuse_nodes.see(r.nodes, at);
+            f.stack_live.see(t.peak_live, at);
+            f.reusing += usize::from(!t.rebuilds.is_empty());
+            f.nest.see(t.nest, at);
+            for r in &t.rebuilds {
+                f.rebuild_steps.see(r.steps, at);
+                f.rebuild_nodes.see(r.nodes, at);
             }
         }
     }
-    f.outside_theorems = theorems.len();
-    f.outside_axioms = axioms
+    f.theorem_theorems = theorems.len();
+    f.theorem_steps = steps
         .into_iter()
         .map(|(j, goals)| (library.assertions[j].label.clone(), goals))
         .collect();
-    counted.sort_unstable();
-    walked.sort_unstable();
-    assert_eq!(counted.len(), f.compared - f.hypotheses);
-    f.steps_median = counted[counted.len() / 2];
-    f.steps_p99 = nearest_rank(&counted, 99);
-    f.walked_median = walked[walked.len() / 2];
-    f.walked_p99 = nearest_rank(&walked, 99);
+    listed.sort_unstable();
+    executed.sort_unstable();
+    ranges.sort_unstable();
+    assert_eq!(listed.len(), f.built);
+    f.listed_median = listed[listed.len() / 2];
+    f.listed_p99 = nearest_rank(&listed, 99);
+    f.executed_median = executed[executed.len() / 2];
+    f.executed_p99 = nearest_rank(&executed, 99);
+    f.range_median = ranges[ranges.len() / 2];
+    f.range_p99 = nearest_rank(&ranges, 99);
     let sections = library.sections.as_ref().unwrap();
     f.syntax_axioms = sections.trees.as_ref().unwrap().syntax.len();
     f.variables = library.variables.len();
@@ -299,50 +395,8 @@ fn report(name: &str, f: &Figures) {
     println!("{name}: {f:#?}");
 }
 
-/// The base and three theorems whose goals take syntax steps: the arguments of ax-1 in an order
-/// that tells them apart, a saved implication used again in the arguments of two goals, one saved
-/// before the first argument of the goal that uses it.
-fn syntax_source() -> String {
-    let mut src = String::from(BASE);
-    src += &theorem(
-        "order",
-        &[],
-        "|- ( q -> ( ( p -> q ) -> q ) )",
-        &["wi", "ax-1"],
-        &[Num(1), Num(0), Num(1), Num(2), Num(3)],
-    );
-    src += &theorem(
-        "twice",
-        &[],
-        "|- ( ( p -> q ) -> ( ( p -> q ) -> ( p -> q ) ) )",
-        &["wi", "ax-1"],
-        &[Num(0), Num(1), Num(2), Save, Num(4), Num(3)],
-    );
-    src += &theorem(
-        "chain",
-        &[("e1", "|- ( p -> q )")],
-        "|- ( ( p -> q ) -> ( p -> q ) )",
-        &["wi", "ax-1", "ax-mp"],
-        &[
-            Num(0),
-            Num(1),
-            Num(3),
-            Save,
-            Num(6),
-            Num(6),
-            Num(3),
-            Num(2),
-            Num(6),
-            Num(6),
-            Num(4),
-            Num(5),
-        ],
-    );
-    src
-}
-
-fn measured(name: &str, bytes: &[u8]) -> Figures {
-    let (f, bad) = claim(name, bytes);
+fn measured(name: &str, bytes: &[u8], db: &Database) -> Figures {
+    let (f, bad) = claim(name, bytes, db);
     report(name, &f);
     assert!(
         bad.is_empty(),
@@ -352,28 +406,72 @@ fn measured(name: &str, bytes: &[u8]) -> Figures {
     );
     assert!(f.compared > 0, "{name}: no goal compared");
     assert_eq!(f.compared, f.goals, "{name}: every goal is compared");
+    assert_eq!(
+        f.built + f.hypotheses + f.roots - f.roots_by_hypothesis,
+        f.goals,
+        "{name}: every goal is built from steps, a hypothesis or a root"
+    );
     f
 }
 
-#[test]
-fn replacement_builds_the_models_statement_of_every_goal_of_the_fixture() {
-    assert_eq!(measured("fixture", &fixture()), expected("fixture"));
+fn shipped_db(name: &str) -> Database {
+    let dir = std::env::var("MC_LIBRARIES").expect("MC_LIBRARIES names the built libraries");
+    let bytes = std::fs::read(format!("{dir}/{name}.mm")).expect("the database reads");
+    mm::parse(bytes).expect("the database parses")
 }
 
 #[test]
-fn replacement_builds_the_models_statement_of_goals_that_take_syntax_steps() {
-    let bytes = packed(&syntax_source());
-    assert_eq!(measured("syntax", &bytes), expected("syntax"));
+fn the_pass_builds_the_grammars_tree_of_every_goal_of_the_fixture() {
+    let db = parse(&fixture_source());
+    assert_eq!(measured("fixture", &fixture(), &db), expected("fixture"));
 }
 
 #[test]
-#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
-fn replacement_builds_the_models_statement_of_every_goal_of_the_shipped_libraries() {
+fn the_pass_builds_the_grammars_tree_of_goals_that_take_syntax_steps() {
+    let src = syntax_source();
+    let got = measured("syntax", &packed(&src), &parse(&src));
+    assert_eq!(got, expected("syntax"));
+}
+
+#[test]
+fn the_pass_builds_the_grammars_tree_of_goals_that_apply_a_syntax_theorem() {
+    let src = equality_source();
+    let bytes = packed(&src);
+    let got = measured("equality", &bytes, &parse(&src));
+    assert_eq!(got, expected("equality"));
+    let library = decode(&bytes).unwrap();
+    let ctx = Context::new(&library);
+    assert_eq!(stored_tree(&ctx, "weq"), "wceq cv x cv y");
+    assert_eq!(stored_tree(&ctx, "wceq"), "wceq A B");
+    assert_eq!(stored_tree(&ctx, "wi"), "wi p q");
+}
+
+#[test]
+#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding the .mclib and .mm of prop, pred, ring>"]
+fn the_pass_builds_the_grammars_tree_of_every_goal_of_the_shipped_libraries() {
     let got: Vec<Figures> = LIBRARIES
         .iter()
-        .map(|name| measured(name, &shipped(name)))
+        .map(|name| measured(name, &shipped(name), &shipped_db(name)))
         .collect();
     for (name, f) in LIBRARIES.iter().zip(&got) {
         assert_eq!(*f, expected(name), "{name}");
+    }
+    let cases: [(&str, &[(&str, &str)]); 3] = [
+        ("prop", &[("wi", "wi ph ps"), ("wn", "wn ph")]),
+        (
+            "pred",
+            &[("weq", "wceq cv x cv y"), ("wel", "wcel cv x cv y")],
+        ),
+        (
+            "ring",
+            &[("weq", "wceq cv x cv y"), ("wel", "wcel cv x cv y")],
+        ),
+    ];
+    for (name, labels) in cases {
+        let library = decode(&shipped(name)).unwrap();
+        let ctx = Context::new(&library);
+        for (label, tree) in labels {
+            assert_eq!(stored_tree(&ctx, label), *tree, "{name} {label}");
+        }
     }
 }

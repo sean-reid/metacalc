@@ -1,6 +1,5 @@
 //! What a built tree says: its size in the library's stored format, its tokens and its shape,
-//! read off with the syntax table, the shapes section and the records of the axioms outside the
-//! table.
+//! read off with the syntax table and the shapes section.
 
 use crate::statement::Context;
 use mcpack::library::Node;
@@ -13,44 +12,10 @@ const INLINE: usize = 127;
 const SHORT_TREE: usize = 253;
 
 impl Context<'_> {
-    /// The assertions of the axioms outside the syntax table that `nodes` applies.
-    pub fn outside(&self, nodes: &[Node]) -> Vec<usize> {
-        let table = self.trees.syntax.len();
-        let outside = self.outside.borrow();
-        let mut out: Vec<usize> = nodes
-            .iter()
-            .filter_map(|n| match *n {
-                Node::Axiom(i) if i >= table => Some(outside[i - table]),
-                _ => None,
-            })
-            .collect();
-        out.sort_unstable();
-        out.dedup();
-        out
-    }
-
-    /// Syntax axiom `index` of the nodes: its assertion, its arity, and its shape bytes, from the
-    /// shapes section for one in the syntax table and from its record for one outside it (0 for a
-    /// constant, else 1 + the place of the float whose variable stands there).
-    pub fn axiom(&self, index: usize) -> (usize, usize, Vec<u8>) {
-        let table = self.trees.syntax.len();
-        if let Some(axiom) = self.trees.syntax.get(index) {
-            return (
-                axiom.assertion,
-                axiom.arity,
-                self.shapes.axioms[index].clone(),
-            );
-        }
-        let j = self.outside.borrow()[index - table];
-        let floats = self.floats(j);
-        let parts = self.library.assertions[j].conclusion[1..]
-            .iter()
-            .map(|s| match floats.iter().position(|f| *f == s) {
-                Some(k) => 1 + k as u8,
-                None => 0,
-            })
-            .collect();
-        (j, floats.len(), parts)
+    /// Syntax axiom `index` of the table: its assertion, its arity and its shape bytes.
+    fn axiom(&self, index: usize) -> (usize, usize, &[u8]) {
+        let axiom = &self.trees.syntax[index];
+        (axiom.assertion, axiom.arity, &self.shapes.axioms[index])
     }
 
     /// The bytes the nodes of a tree take in the library, its length not counted.
@@ -71,12 +36,6 @@ impl Context<'_> {
         body + if body <= SHORT_TREE { 1 } else { 3 }
     }
 
-    /// The stored tree of theorem `n`'s conclusion.
-    pub fn conclusion_tree(&self, n: usize) -> Option<&[Node]> {
-        let tree = self.trees.items[n].last()?.as_ref()?;
-        Some(&tree.nodes)
-    }
-
     /// The tokens of the subtree at `at`, read off the tree with the shapes: each syntax axiom's
     /// constants are those of its own conclusion, in order, and each shape byte says which child
     /// goes where. `at` moves past the subtree.
@@ -94,7 +53,7 @@ impl Context<'_> {
                     .iter()
                     .filter(|s| self.constants.contains(s.as_str()));
                 let mut out = Vec::new();
-                for &part in &shape {
+                for &part in shape {
                     match part {
                         0 => out.push(constants.next().expect("a constant").clone()),
                         k => out.extend(children[usize::from(k) - 1].iter().cloned()),

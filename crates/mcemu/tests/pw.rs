@@ -24,6 +24,8 @@ mod limits;
 mod model;
 #[path = "pw/modelcaps.rs"]
 mod modelcaps;
+#[path = "pw/parsed.rs"]
+mod parsed;
 #[allow(dead_code)]
 #[path = "common/proofs.rs"]
 mod proofs;
@@ -39,6 +41,8 @@ mod shape;
 mod slicecost;
 #[path = "pw/slices.rs"]
 mod slices;
+#[path = "pw/sources.rs"]
+mod sources;
 #[path = "common/stackfree.rs"]
 mod stackfree;
 #[path = "pw/state.rs"]

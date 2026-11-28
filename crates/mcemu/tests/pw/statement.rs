@@ -1,64 +1,74 @@
-//! The statement of a goal built as the Z80's statement pass will have to build it: the stored
-//! tree of the applied assertion's conclusion, each variable replaced by the tree that the syntax
-//! steps of the matching float argument build, those steps read from the stored proof and a saved
-//! step walked again from where its entry began. It is written from the format's rules in
-//! crates/mcpack/src/library/mod.rs and calls nothing of the host model.
+//! The statement of a goal built as the Z80's statement pass will have to build it. A goal that is
+//! a hypothesis or the root is the stored statement. Any other goal is the stored tree of the
+//! applied assertion's conclusion, each variable replaced by the tree of the matching float
+//! argument; those trees come the same way from the records of the syntax steps, which are read
+//! from the stored proof from the goal's first step. A saved step is built again by running the
+//! steps of the smallest goal that holds its marker, from that goal's first step to the marker, on
+//! the same stack. It is written from the format's rules in crates/mcpack/src/library/mod.rs and
+//! calls nothing of the host model.
 
 use crate::host::Row;
 use crate::proofs::layout;
 use mcpack::library::{Hypothesis, Library, Node, Reference, Shapes, Step, Trees};
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 const PROVABLE: &str = "|-";
 
-/// The applied assertion's conclusion has no stored tree: the grammar read nothing from it.
+/// The assertion has no stored conclusion tree, so a step that applies it cannot be built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NoTree(pub usize);
 
 /// A syntax statement as the stack of the statement pass holds it: the nodes of its tree in
-/// preorder and its tokens after the typecode.
+/// preorder and its tokens after the typecode, with the syntax theorems its steps applied.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Arg {
     pub nodes: Vec<Node>,
     pub tokens: Vec<String>,
+    theorems: Vec<usize>,
 }
 
-/// A saved step that a goal's float arguments use again.
+/// What one rebuild of a saved step cost.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Reuse {
-    /// Whether the saved entry begins inside the float arguments: else it began before the
-    /// goal's first argument and only its address says where.
-    pub inside: bool,
-    /// Steps of the entry, a saved step inside it walked again.
+pub struct Rebuild {
+    /// Proof steps executed, those of rebuilds inside it included.
     pub steps: usize,
+    /// Nodes of the entry it keeps.
     pub nodes: usize,
 }
 
-/// What the walk over a goal's float arguments held and did.
+/// What the pass over a goal's float arguments held and did.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Trace {
-    /// Proof steps of the float arguments, a saved step counted once where it is used.
-    pub counted: usize,
-    /// The same with every saved step's entry walked again.
-    pub walked: usize,
-    /// Proof steps from the first step the goal's step takes to that step, all its entries.
+    /// Number steps of the float arguments as the proof lists them: a saved step is one.
+    pub listed: usize,
+    /// Number steps executed, those of every rebuild included.
+    pub executed: usize,
+    /// Save markers read and passed over.
+    pub markers: usize,
+    /// Number steps from the goal's first step to its own, all its entries.
     pub range: usize,
-    /// Whether the end of the float arguments is the start of the first subgoal's entry, or the
-    /// goal's own step when it has no essential hypothesis, as the goal table says.
-    pub end_in_table: bool,
-    pub peak_entries: usize,
-    /// Bytes of the trees on the stack at its most, in the stored format without a length.
-    pub peak_bytes: usize,
-    /// The same with each tree's length bytes.
-    pub peak_framed: usize,
-    pub peak_tokens: usize,
-    /// Bytes of the trees on the stack when the float arguments are all built, which the
-    /// goal's own tree is built beside.
-    pub args_bytes: usize,
-    /// How deep a saved step's walk lay inside another's.
+    /// The step after the last float argument, as an index of the stored proof.
+    pub end: usize,
+    /// Where the pass would stop if it stopped when its stack first holds as many entries as the
+    /// record has floats.
+    pub first_full: usize,
+    /// Rebuilds made by the goal's own steps.
+    pub rebuilds: Vec<Rebuild>,
+    /// How deep a rebuild lay inside another.
     pub nest: usize,
-    pub reuses: Vec<Reuse>,
+    pub peak_entries: usize,
+    /// Bytes of the trees live at once, in the stored format with each length.
+    pub peak_trees: usize,
+    /// Tokens live at once, a byte each.
+    pub peak_tokens: usize,
+    /// Trees and tokens together, at the moment of the most.
+    pub peak_live: usize,
+    /// The syntax theorems the goal's float arguments apply, and those among them in an argument
+    /// whose variable the applied assertion's conclusion has.
+    pub theorems: Vec<usize>,
+    pub theorems_in_tree: Vec<usize>,
+    floats: usize,
+    full: Option<usize>,
 }
 
 /// A goal's statement.
@@ -66,8 +76,7 @@ pub struct Trace {
 pub struct Built {
     pub typecode: String,
     pub nodes: Vec<Node>,
-    /// The tokens after the typecode: the conclusion's symbols, each variable replaced by its
-    /// argument's tokens.
+    /// The tokens after the typecode.
     pub tokens: Vec<String>,
     pub trace: Trace,
 }
@@ -80,23 +89,49 @@ pub struct Context<'a> {
     syntax: HashMap<usize, usize>,
     ids: HashMap<&'a str, usize>,
     pub constants: HashSet<&'a str>,
-    /// Syntax axioms the proofs apply that the library's syntax table leaves out, in the order
-    /// they were first met; the node of one has the index after the table's.
-    pub outside: RefCell<Vec<usize>>,
 }
 
-/// A theorem's stored proof: its steps with the addresses the goal table gives, and each saved
-/// entry's first step and marker.
+/// A saved entry of a stored proof.
+struct Saved {
+    marker: usize,
+    start: usize,
+    goal: bool,
+    used: bool,
+    /// The first step of the smallest goal whose steps hold the marker.
+    from: Option<usize>,
+}
+
+/// A theorem's stored proof: its steps with the addresses the goal table gives, whether each
+/// makes a goal, and each saved entry.
 pub struct Proof {
     theorem: usize,
     steps: Vec<Step>,
     at: HashMap<u16, usize>,
-    saved: Vec<(usize, usize)>,
+    makes_goal: Vec<bool>,
+    /// How many entries each step takes off the stack.
+    takes: Vec<usize>,
+    saved: Vec<Saved>,
 }
 
 /// A step's address, in bank B, as the Z80 sees it.
 fn address(base: usize) -> u16 {
     0x8000 | (base & 0x3FFF) as u16
+}
+
+impl Proof {
+    /// The index of the step at `address`.
+    pub fn index(&self, address: u16) -> usize {
+        self.at[&address]
+    }
+
+    /// Of the saved syntax steps the proof uses: how many there are, how many lie in no goal's
+    /// steps, and how many begin before the first step of the smallest goal that holds them.
+    pub fn audit(&self) -> (usize, usize, usize) {
+        let used = || self.saved.iter().filter(|s| s.used && !s.goal);
+        let outside = used().filter(|s| s.from.is_none()).count();
+        let before = used().filter(|s| s.from.is_some_and(|f| s.start < f));
+        (used().count(), outside, before.count())
+    }
 }
 
 impl<'a> Context<'a> {
@@ -121,88 +156,94 @@ impl<'a> Context<'a> {
                 .collect(),
             ids: names.enumerate().map(|(i, n)| (n, i)).collect(),
             constants: library.constants.iter().map(String::as_str).collect(),
-            outside: RefCell::new(Vec::new()),
         }
     }
 
-    /// The stored proof of theorem `n` in the library `bytes`.
-    pub fn proof(&self, bytes: &[u8], n: usize) -> Proof {
-        let steps = self.library.assertions[n].proof.clone();
+    /// The symbol id of `name`.
+    pub fn id_of(&self, name: &str) -> usize {
+        self.ids[name]
+    }
+
+    /// The place of assertion `j` in the syntax table, when a stored tree applies it.
+    pub fn syntax_index(&self, j: usize) -> Option<usize> {
+        self.syntax.get(&j).copied()
+    }
+
+    /// The stored proof of theorem `n` in the library `bytes`, with `rows`, the goal table of the
+    /// theorem, saying which goal holds each save marker.
+    pub fn proof(&self, bytes: &[u8], n: usize, rows: &[Row]) -> Proof {
+        let a = &self.library.assertions[n];
+        let (hyps, refs) = (a.hypotheses.len(), a.references.len());
         let mut at = address(layout(bytes, n).proof);
         let mut map = HashMap::new();
-        let mut saved = Vec::new();
-        let mut starts: Vec<usize> = Vec::new();
-        let (hyps, refs) = self.shape_of(n);
-        for (i, step) in steps.iter().enumerate() {
+        let mut makes_goal = Vec::new();
+        let mut takes = Vec::new();
+        let mut saved: Vec<Saved> = Vec::new();
+        let mut entries: Vec<(usize, bool)> = Vec::new();
+        for (i, step) in a.proof.iter().enumerate() {
             map.insert(at, i);
+            makes_goal.push(false);
+            takes.push(0);
             match *step {
                 Step::Save => {
-                    saved.push((*starts.last().expect("a save has an entry"), i));
+                    let &(start, goal) = entries.last().expect("a save has an entry");
+                    saved.push(Saved {
+                        marker: i,
+                        start,
+                        goal,
+                        used: false,
+                        from: None,
+                    });
                     at += 1;
                 }
                 Step::Number(k) => {
                     at += if k < 0xF0 { 1 } else { 2 };
-                    let take = self.takes(n, k, hyps, refs);
+                    let (take, goal) = match k.checked_sub(hyps) {
+                        None => (
+                            0,
+                            matches!(&a.hypotheses[k], Hypothesis::Essential(s) if s[0] == PROVABLE),
+                        ),
+                        Some(r) if r < refs => match &a.references[r] {
+                            Reference::Assertion(j) => {
+                                let t = &self.library.assertions[*j];
+                                (t.hypotheses.len(), t.conclusion[0] == PROVABLE)
+                            }
+                            _ => (0, false),
+                        },
+                        Some(r) => {
+                            saved[r - refs].used = true;
+                            (0, saved[r - refs].goal)
+                        }
+                    };
                     let start = if take == 0 {
                         i
                     } else {
-                        starts[starts.len() - take]
+                        entries[entries.len() - take].0
                     };
-                    starts.truncate(starts.len() - take);
-                    starts.push(start);
+                    entries.truncate(entries.len() - take);
+                    entries.push((start, goal));
+                    makes_goal[i] = goal;
+                    takes[i] = take;
                 }
             }
         }
+        let held: Vec<(usize, usize, u16)> = rows
+            .iter()
+            .map(|r| (map[&r.begin], map[&r.step], r.step - r.begin))
+            .collect();
+        for s in &mut saved {
+            let holds = held
+                .iter()
+                .filter(|&&(from, to, _)| from <= s.marker && s.marker <= to);
+            s.from = holds.min_by_key(|h| h.2).map(|h| h.0);
+        }
         Proof {
             theorem: n,
-            steps,
+            steps: a.proof.clone(),
             at: map,
+            makes_goal,
+            takes,
             saved,
-        }
-    }
-
-    fn shape_of(&self, n: usize) -> (usize, usize) {
-        let a = &self.library.assertions[n];
-        (a.hypotheses.len(), a.references.len())
-    }
-
-    /// How many entries step `k` of theorem `n` takes off the stack.
-    fn takes(&self, n: usize, k: usize, hyps: usize, refs: usize) -> usize {
-        match k.checked_sub(hyps) {
-            Some(r) if r < refs => match &self.library.assertions[n].references[r] {
-                Reference::Assertion(j) => self.library.assertions[*j].hypotheses.len(),
-                _ => 0,
-            },
-            _ => 0,
-        }
-    }
-
-    pub fn name(&self, id: usize) -> &str {
-        let constants = &self.library.constants;
-        match id.checked_sub(constants.len()) {
-            None => &constants[id],
-            Some(v) => &self.library.variables[v].name,
-        }
-    }
-
-    /// The node index of syntax axiom `j`: its place in the syntax table, else one past the table
-    /// for each axiom the table leaves out.
-    fn index_of(&self, j: usize) -> usize {
-        if let Some(&i) = self.syntax.get(&j) {
-            return i;
-        }
-        let mut outside = self.outside.borrow_mut();
-        let at = outside.iter().position(|&x| x == j).unwrap_or_else(|| {
-            outside.push(j);
-            outside.len() - 1
-        });
-        self.trees.syntax.len() + at
-    }
-
-    fn leaf(&self, variable: &str) -> Arg {
-        Arg {
-            nodes: vec![Node::Variable(self.ids[variable])],
-            tokens: vec![variable.to_string()],
         }
     }
 
@@ -215,6 +256,22 @@ impl<'a> Context<'a> {
                 Hypothesis::Essential(_) => None,
             })
             .collect()
+    }
+
+    pub fn name(&self, id: usize) -> &str {
+        let constants = &self.library.constants;
+        match id.checked_sub(constants.len()) {
+            None => &constants[id],
+            Some(v) => &self.library.variables[v].name,
+        }
+    }
+
+    fn leaf(&self, variable: &str) -> Arg {
+        Arg {
+            nodes: vec![Node::Variable(self.ids[variable])],
+            tokens: vec![variable.to_string()],
+            theorems: Vec::new(),
+        }
     }
 
     /// The statement `symbols` of assertion `j` after its typecode, each variable replaced by the
@@ -231,36 +288,59 @@ impl<'a> Context<'a> {
         out
     }
 
-    fn observe(&self, stack: &[Arg], trace: &mut Trace) {
-        let bytes: usize = stack.iter().map(|a| self.node_bytes(&a.nodes)).sum();
-        let framed: usize = stack.iter().map(|a| self.stored_bytes(&a.nodes)).sum();
-        let tokens: usize = stack.iter().map(|a| a.tokens.len()).sum();
-        trace.peak_entries = trace.peak_entries.max(stack.len());
-        trace.peak_bytes = trace.peak_bytes.max(bytes);
-        trace.peak_framed = trace.peak_framed.max(framed);
-        trace.peak_tokens = trace.peak_tokens.max(tokens);
+    /// The stored tree of assertion `j`'s conclusion, each variable replaced by the tree of the
+    /// argument at the float's place.
+    fn replace_tree(&self, j: usize, args: &[Arg]) -> Result<Vec<Node>, NoTree> {
+        let tree = self.trees.items[j].last().and_then(Option::as_ref);
+        let tree = tree.ok_or(NoTree(j))?;
+        let floats = self.floats(j);
+        let mut nodes = Vec::new();
+        for node in &tree.nodes {
+            match *node {
+                Node::Variable(id) => {
+                    let place = floats.iter().position(|f| *f == self.name(id));
+                    nodes.extend(&args[place.expect("a variable with a float")].nodes);
+                }
+                Node::Axiom(_) => nodes.push(*node),
+            }
+        }
+        Ok(nodes)
     }
 
-    /// The steps `from` to `to` of the proof on `stack`, which they leave one entry taller for
-    /// each entry they complete. Only syntax steps are met: a goal in the float arguments is a
-    /// fault. A saved step is walked again from the first step of the entry it copies.
-    fn walk(
+    /// Records what the stack holds, with `result`, the bytes and tokens of the statement being
+    /// built beside it.
+    fn observe(&self, stack: &[Arg], result: (usize, usize), trace: &mut Trace) {
+        let trees: usize = stack.iter().map(|a| self.stored_bytes(&a.nodes)).sum();
+        let tokens: usize = stack.iter().map(|a| a.tokens.len()).sum();
+        let (trees, tokens) = (trees + result.0, tokens + result.1);
+        trace.peak_entries = trace.peak_entries.max(stack.len());
+        trace.peak_trees = trace.peak_trees.max(trees);
+        trace.peak_tokens = trace.peak_tokens.max(tokens);
+        trace.peak_live = trace.peak_live.max(trees + tokens);
+    }
+
+    /// Runs steps `range` of the proof on `stack`. Only syntax steps are met: a step that makes a
+    /// goal is a fault. A saved step runs the steps of the smallest goal that holds its marker,
+    /// from that goal's first step to the marker, keeps the entry that leaves on top and drops the
+    /// others.
+    fn run(
         &self,
         p: &Proof,
         range: (usize, usize),
         stack: &mut Vec<Arg>,
         trace: &mut Trace,
         depth: usize,
-        first: usize,
-    ) {
+    ) -> Result<(), NoTree> {
         let a = &self.library.assertions[p.theorem];
         let (hyps, refs) = (a.hypotheses.len(), a.references.len());
         for i in range.0..range.1 {
             let Step::Number(k) = p.steps[i] else {
+                trace.markers += 1;
                 continue;
             };
-            trace.walked += 1;
-            trace.counted += usize::from(depth == 0);
+            assert!(!p.makes_goal[i], "a goal in a float");
+            trace.executed += 1;
+            trace.listed += usize::from(depth == 0);
             if k < hyps {
                 match &a.hypotheses[k] {
                     Hypothesis::Float { variable, .. } => stack.push(self.leaf(variable)),
@@ -272,41 +352,53 @@ impl<'a> Context<'a> {
                     Reference::Invalid(_) => panic!("an invalid dummy entry"),
                     Reference::Assertion(j) => {
                         let syntax = &self.library.assertions[*j];
-                        assert_ne!(syntax.conclusion[0], PROVABLE, "a goal in a float");
-                        let index = self.index_of(*j);
                         let args = stack.split_off(stack.len() - syntax.hypotheses.len());
-                        let mut nodes = vec![Node::Axiom(index)];
-                        args.iter().for_each(|x| nodes.extend(&x.nodes));
-                        let tokens = self.replace_tokens(*j, &syntax.conclusion, &args);
-                        stack.push(Arg { nodes, tokens });
+                        let mut theorems: Vec<usize> =
+                            args.iter().flat_map(|x| x.theorems.clone()).collect();
+                        if syntax.theorem {
+                            theorems.push(*j);
+                        }
+                        theorems.sort_unstable();
+                        theorems.dedup();
+                        stack.push(Arg {
+                            nodes: self.replace_tree(*j, &args)?,
+                            tokens: self.replace_tokens(*j, &syntax.conclusion, &args),
+                            theorems,
+                        });
                     }
                 }
             } else {
-                let (start, marker) = p.saved[k - hyps - refs];
-                let before = trace.walked;
+                let s = &p.saved[k - hyps - refs];
+                let from = s.from.expect("a goal holds the marker");
+                let (before, base) = (trace.executed, stack.len());
                 trace.nest = trace.nest.max(depth + 1);
-                self.walk(p, (start, marker), stack, trace, depth + 1, first);
+                self.run(p, (from, s.marker), stack, trace, depth + 1)?;
+                let top = stack.pop().expect("the entry is built");
+                stack.truncate(base);
                 if depth == 0 {
-                    trace.reuses.push(Reuse {
-                        inside: start >= first,
-                        steps: trace.walked - before,
-                        nodes: stack.last().expect("the entry is built").nodes.len(),
+                    trace.rebuilds.push(Rebuild {
+                        steps: trace.executed - before,
+                        nodes: top.nodes.len(),
                     });
                 }
+                stack.push(top);
             }
-            self.observe(stack, trace);
+            if depth == 0 && trace.full.is_none() && stack.len() == trace.floats {
+                trace.full = Some(i + 1);
+            }
+            self.observe(stack, (0, 0), trace);
         }
+        Ok(())
     }
 
-    /// The end of the float arguments of the goal whose entries lie in steps `from` to `to`: the
-    /// step after the one that completes the entry of the last float.
+    /// The end of the float arguments of the goal whose steps lie in `from` to `to`: the step
+    /// after the one that completes the entry of the last float. The entries of all the goal's
+    /// hypotheses are skimmed for it, each as the step that completes it.
     fn float_end(&self, p: &Proof, from: usize, to: usize, floats: usize, all: usize) -> usize {
-        let a = &self.library.assertions[p.theorem];
-        let (hyps, refs) = (a.hypotheses.len(), a.references.len());
         let mut ends: Vec<usize> = Vec::new();
         for i in from..to {
-            if let Step::Number(k) = p.steps[i] {
-                ends.truncate(ends.len() - self.takes(p.theorem, k, hyps, refs));
+            if let Step::Number(_) = p.steps[i] {
+                ends.truncate(ends.len() - p.takes[i]);
                 ends.push(i + 1);
             }
         }
@@ -318,71 +410,87 @@ impl<'a> Context<'a> {
         floats.checked_sub(1).map_or(from, |last| ends[last])
     }
 
-    /// The statement of the goal `row` of the theorem `p` proves; `first_subgoal` is the row of
-    /// the goal's first subgoal when it has one.
-    pub fn statement(
-        &self,
-        p: &Proof,
-        row: &Row,
-        first_subgoal: Option<&Row>,
-    ) -> Result<Built, NoTree> {
-        let n = p.theorem;
-        if row.by & 0x8000 != 0 {
-            return Ok(self.hypothesis(n, usize::from(row.by & 0x7FFF)));
-        }
+    /// The statement of a goal that applies an assertion, built by replacement: the root of a
+    /// theorem too, which the pass takes from the stored conclusion instead.
+    pub fn replacement(&self, p: &Proof, row: &Row) -> Result<Built, NoTree> {
+        assert_eq!(row.by & 0x8000, 0, "a goal that applies an assertion");
         let j = usize::from(row.by);
         let a = &self.library.assertions[j];
-        let floats = self.floats(j);
+        let floats = self.floats(j).len();
         let (from, to) = (p.at[&row.begin], p.at[&row.step]);
-        let end = self.float_end(p, from, to, floats.len(), a.hypotheses.len());
+        let end = self.float_end(p, from, to, floats, a.hypotheses.len());
         let mut trace = Trace {
             range: (from..to)
                 .filter(|&i| matches!(p.steps[i], Step::Number(_)))
                 .count(),
-            end_in_table: match first_subgoal {
-                Some(sub) => p.at[&sub.begin] == end,
-                None => end == to,
-            },
+            end,
+            floats,
             ..Trace::default()
         };
         let mut stack = Vec::new();
-        self.walk(p, (from, end), &mut stack, &mut trace, 0, from);
-        assert_eq!(stack.len(), floats.len(), "one entry for each float");
-        trace.args_bytes = stack.iter().map(|x| self.node_bytes(&x.nodes)).sum();
+        self.run(p, (from, end), &mut stack, &mut trace, 0)?;
+        assert_eq!(stack.len(), floats, "one entry for each float");
+        trace.first_full = if floats == 0 {
+            from
+        } else {
+            trace.full.expect("the stack held the floats")
+        };
+        let nodes = self.replace_tree(j, &stack)?;
+        let tokens = self.replace_tokens(j, &a.conclusion, &stack);
+        let result = (self.stored_bytes(&nodes), tokens.len());
+        self.observe(&stack, result, &mut trace);
+        trace.theorems = stack.iter().flat_map(|x| x.theorems.clone()).collect();
         let tree = self.trees.items[j].last().and_then(Option::as_ref);
-        let tree = tree.ok_or(NoTree(j))?;
-        let mut nodes = Vec::new();
-        for node in &tree.nodes {
-            match *node {
-                Node::Variable(id) => {
-                    let place = floats.iter().position(|f| *f == self.name(id));
-                    nodes.extend(&stack[place.expect("a variable with a float")].nodes);
-                }
-                Node::Axiom(_) => nodes.push(*node),
-            }
+        let in_tree = |v: &str| {
+            let tree = tree.expect("a tree");
+            tree.nodes
+                .iter()
+                .any(|n| matches!(*n, Node::Variable(id) if self.name(id) == v))
+        };
+        let names = self.floats(j);
+        trace.theorems_in_tree = (0..floats)
+            .filter(|&k| in_tree(names[k]))
+            .flat_map(|k| stack[k].theorems.clone())
+            .collect();
+        for list in [&mut trace.theorems, &mut trace.theorems_in_tree] {
+            list.sort_unstable();
+            list.dedup();
         }
         Ok(Built {
             typecode: a.conclusion[0].clone(),
             nodes,
-            tokens: self.replace_tokens(j, &a.conclusion, &stack),
+            tokens,
             trace,
         })
     }
 
-    /// The stored statement of the `rank`th essential hypothesis of theorem `n`, from 1.
-    fn hypothesis(&self, n: usize, rank: usize) -> Built {
+    /// The stored conclusion of theorem `n`, when it has a stored tree.
+    pub fn root(&self, n: usize) -> Option<Built> {
+        let a = &self.library.assertions[n];
+        let tree = self.trees.items[n].last()?.as_ref()?;
+        Some(Built {
+            typecode: a.conclusion[0].clone(),
+            nodes: tree.nodes.clone(),
+            tokens: a.conclusion[1..].to_vec(),
+            trace: Trace::default(),
+        })
+    }
+
+    /// The stored statement of the `rank`th essential hypothesis of theorem `n`, from 1, when it
+    /// has a stored tree.
+    pub fn hypothesis(&self, n: usize, rank: usize) -> Option<Built> {
         let a = &self.library.assertions[n];
         let essentials = a.hypotheses.iter().filter_map(|h| match h {
             Hypothesis::Essential(symbols) => Some(symbols),
             Hypothesis::Float { .. } => None,
         });
         let symbols = essentials.clone().nth(rank - 1).expect("the hypothesis");
-        let tree = self.trees.items[n][rank - 1].as_ref().expect("a tree");
-        Built {
+        let tree = self.trees.items[n][rank - 1].as_ref()?;
+        Some(Built {
             typecode: symbols[0].clone(),
             nodes: tree.nodes.clone(),
             tokens: symbols[1..].to_vec(),
             trace: Trace::default(),
-        }
+        })
     }
 }
