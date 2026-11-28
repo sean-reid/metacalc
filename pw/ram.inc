@@ -179,7 +179,52 @@ PW_VAR(pf_ce, $63, 3)
 PW_VAR(pf_parent, $66, 3)
 PW_VAR(pv_fl, $69, 1)
 PW_VAR(pv_fend, $6A, 2)
-PW_USED             .equ $6C
+
+; What a goal build keeps from one slice to the next: a mark and the sum of the bytes after it, the
+; goal's number, the scratch's base, the top entry, the free end of the entries, the lowest frame, and
+; the step and end of the run in hand with the entry below it.
+PW_VAR(pg_mark, $6C, 1)
+PW_VAR(pg_sum, $6D, 1)
+PW_VAR(pg_g, $6E, 1)
+PW_VAR(pg_base, $6F, 2)
+PW_VAR(pg_top, $71, 2)
+PW_VAR(pg_hp, $73, 2)
+PW_VAR(pg_fp, $75, 2)
+PW_VAR(pg_pp, $77, 2)
+PW_VAR(pg_end, $79, 2)
+PW_VAR(pg_rb, $7B, 2)
+PW_USED             .equ $7D
+PG_KEPT_SIZE        .equ PW_USED - (pg_g - PW_VARS)
+
+; The bytes of one call that a goal build uses, in the place of the walk's and pw_find's.
+pt_j                .equ PW_VARS + $3E
+pt_nh               .equ PW_VARS + $40
+pt_nf               .equ PW_VARS + $41
+pt_cl               .equ PW_VARS + $42
+pt_cp               .equ PW_VARS + $43
+pt_rpg              .equ PW_VARS + $45
+pt_tpg              .equ PW_VARS + $46
+pt_tp               .equ PW_VARS + $47
+pt_tl               .equ PW_VARS + $49
+pt_skip             .equ PW_VARS + $4B
+pt_want             .equ PW_VARS + $4C
+pt_tc               .equ PW_VARS + $4D
+pt_kind             .equ PW_VARS + $4E
+pt_final            .equ PW_VARS + $4F
+pt_l1               .equ PW_VARS + $52
+pt_tt               .equ PW_VARS + $54
+pt_e0               .equ PW_VARS + $56
+pt_nodes            .equ PW_VARS + $58
+pt_s                .equ PW_VARS + $5C
+pt_prev             .equ PW_VARS + $5E
+pt_trn              .equ PW_VARS + $60
+pt_tro              .equ PW_VARS + $62
+pt_trees            .equ PW_VARS + $65
+pt_nc               .equ PW_VARS + $66
+pr_idx              .equ PW_VARS + $67
+pr_cnt              .equ PW_VARS + $68
+pt_ntok             .equ PW_VARS + $5A
+pt_arg              .equ pt_tp
 
 ; What a find writes in the caller's block.
 PW_FIND_SIZE        .equ 16 + PW_MAX_SUBGOALS
@@ -212,3 +257,30 @@ PW_ERR_NO_TABLE     .equ 48
 PW_ERR_LINKS        .equ 49
 PW_ERR_SUBGOALS     .equ 50
 PW_ERR_HYPS         .equ 51
+
+; The goal builds' statuses: a goal too large to draw and a tree that does not fit the tree store
+; are not errors, the others are.
+PW_ST_BIG           .equ 52
+PW_ST_FULL          .equ 53
+PW_ERR_SCRATCH      .equ 54
+PW_ERR_GOAL         .equ 55
+PW_ERR_NOTREE       .equ 56
+PW_ERR_TREE         .equ 57
+PW_ERR_VAR          .equ 58
+PW_ERR_EMPTY        .equ 59
+PW_ERR_STEP         .equ 60
+PW_ERR_SAVEDNO      .equ 61
+PW_ERR_SAVEDONE     .equ 62
+PW_ERR_GOALARG      .equ 63
+PW_ERR_FLOATS       .equ 64
+
+; What fm must hold for a goal build: the kernel's ready word, fm's open mark, a walk fm took over.
+PW_NEED_READY       .equ FM_OWNED
+PW_NEED_OPEN        .equ FM_OPEN_MAGIC
+PW_MODE_GOAL       .equ 3
+PW_MODE_GOAL_MORE        .equ 4
+PW_GOAL_BLOCK       .equ 255
+PW_GOAL_SEAL             .equ $B7
+PG_SCRATCH_END      .equ FM_TOKENS + FM_TOKENS_SIZE + $100
+PG_TREES_END        .equ FM_TREES + FM_TREES_SIZE
+PW_GOAL_BUDGET      .equ 1

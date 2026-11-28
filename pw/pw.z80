@@ -240,3 +240,7 @@
 #include "pw/enter.inc"
 #include "pw/tables.inc"
 #include "pw/find.inc"
+#include "pw/goal.inc"
+#include "pw/run.inc"
+#include "pw/apply.inc"
+#include "pw/build.inc"

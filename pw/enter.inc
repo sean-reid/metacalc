@@ -214,6 +214,8 @@ pws_uncut:
 	jr z,pw_start
 	dec a
 	jp z,pw_resume
+	dec a
+	jp nz,pg_run
 	jp pw_find_run
 
 pw_start:

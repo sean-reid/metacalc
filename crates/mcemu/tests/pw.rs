@@ -12,6 +12,8 @@ mod figures;
 mod find;
 #[path = "pw/fmwalk.rs"]
 mod fmwalk;
+#[path = "pw/goal.rs"]
+mod goal;
 #[path = "common/guard.rs"]
 mod guard;
 #[path = "pw/heads.rs"]

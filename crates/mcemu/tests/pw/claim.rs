@@ -75,11 +75,8 @@ pub struct Figures {
     pub roots_without_stored_tree: usize,
     /// Roots whose replacement tree or tokens are not the stored conclusion's.
     pub roots_differ_from_stored: usize,
-    /// The saved syntax steps that proofs use, those no goal's steps hold, and those that begin
-    /// before the first step of the smallest goal that holds them.
+    /// The saved syntax steps that proofs use.
     pub saved_used: usize,
-    pub saved_outside: usize,
-    pub saved_before: usize,
     pub tree_nodes: Worst,
     pub tokens_with_typecode: Worst,
     pub model_nodes: Worst,
@@ -249,11 +246,8 @@ pub fn claim(name: &str, bytes: &[u8], db: &Database) -> (Figures, Vec<String>) 
         let table = mirror(&library, bytes, n).expect("the host reads a tree");
         let (goals, pairs) = compare(&lib, &library, bytes, n, &table);
         let nodes = distinct_nodes(&goals, &pairs, table.rows.len());
-        let proof = ctx.proof(bytes, n, &table.rows);
-        let (used, outside, before) = proof.audit();
-        f.saved_used += used;
-        f.saved_outside += outside;
-        f.saved_before += before;
+        let proof = ctx.proof(bytes, n, &table);
+        f.saved_used += proof.saved_used();
         f.places += goals.total();
         for (g, node) in nodes.iter().enumerate() {
             let at = || format!("{} {g}", a.label);

@@ -7,7 +7,7 @@
 //! the same stack. It is written from the format's rules in crates/mcpack/src/library/mod.rs and
 //! calls nothing of the host model.
 
-use crate::host::Row;
+use crate::host::{Row, Table};
 use crate::proofs::layout;
 use mcpack::library::{Hypothesis, Library, Node, Reference, Shapes, Step, Trees};
 use std::collections::{HashMap, HashSet};
@@ -97,8 +97,8 @@ pub struct Saved {
     pub start: usize,
     pub goal: bool,
     pub used: bool,
-    /// The first step of the smallest goal whose steps hold the marker.
-    pub from: Option<usize>,
+    /// The first step of the entry the marker saves, as the walk's column gives it.
+    pub from: usize,
 }
 
 /// A theorem's stored proof: its steps with the addresses the goal table gives, whether each
@@ -124,13 +124,9 @@ impl Proof {
         self.at[&address]
     }
 
-    /// Of the saved syntax steps the proof uses: how many there are, how many lie in no goal's
-    /// steps, and how many begin before the first step of the smallest goal that holds them.
-    pub fn audit(&self) -> (usize, usize, usize) {
-        let used = || self.saved.iter().filter(|s| s.used && !s.goal);
-        let outside = used().filter(|s| s.from.is_none()).count();
-        let before = used().filter(|s| s.from.is_some_and(|f| s.start < f));
-        (used().count(), outside, before.count())
+    /// How many saved syntax steps the proof uses.
+    pub fn saved_used(&self) -> usize {
+        self.saved.iter().filter(|s| s.used && !s.goal).count()
     }
 }
 
@@ -169,9 +165,9 @@ impl<'a> Context<'a> {
         self.syntax.get(&j).copied()
     }
 
-    /// The stored proof of theorem `n` in the library `bytes`, with `rows`, the goal table of the
-    /// theorem, saying which goal holds each save marker.
-    pub fn proof(&self, bytes: &[u8], n: usize, rows: &[Row]) -> Proof {
+    /// The stored proof of theorem `n` in the library `bytes`, with `table`, the goal table of the
+    /// theorem, whose columns give each saved entry's first step.
+    pub fn proof(&self, bytes: &[u8], n: usize, table: &Table) -> Proof {
         let a = &self.library.assertions[n];
         let (hyps, refs) = (a.hypotheses.len(), a.references.len());
         let mut at = address(layout(bytes, n).proof);
@@ -192,7 +188,7 @@ impl<'a> Context<'a> {
                         start,
                         goal,
                         used: false,
-                        from: None,
+                        from: 0,
                     });
                     at += 1;
                 }
@@ -227,15 +223,15 @@ impl<'a> Context<'a> {
                 }
             }
         }
-        let held: Vec<(usize, usize, u16)> = rows
-            .iter()
-            .map(|r| (map[&r.begin], map[&r.step], r.step - r.begin))
-            .collect();
-        for s in &mut saved {
-            let holds = held
-                .iter()
-                .filter(|&&(from, to, _)| from <= s.marker && s.marker <= to);
-            s.from = holds.min_by_key(|h| h.2).map(|h| h.0);
+        assert_eq!(
+            table.saved.len(),
+            saved.len(),
+            "a column row for each marker"
+        );
+        for (s, &(begin, marker)) in saved.iter_mut().zip(&table.saved) {
+            s.from = map[&begin];
+            assert_eq!(map[&marker], s.marker, "the marker's address");
+            assert_eq!(s.from, s.start, "the column's first step is the entry's");
         }
         Proof {
             theorem: n,
@@ -369,19 +365,17 @@ impl<'a> Context<'a> {
                 }
             } else {
                 let s = &p.saved[k - hyps - refs];
-                let from = s.from.expect("a goal holds the marker");
+                assert!(!s.goal, "a saved goal in a float");
                 let (before, base) = (trace.executed, stack.len());
                 trace.nest = trace.nest.max(depth + 1);
-                self.run(p, (from, s.marker), stack, trace, depth + 1)?;
-                let top = stack.pop().expect("the entry is built");
-                stack.truncate(base);
+                self.run(p, (s.from, s.marker), stack, trace, depth + 1)?;
+                assert_eq!(stack.len(), base + 1, "a saved entry leaves one entry");
                 if depth == 0 {
                     trace.rebuilds.push(Rebuild {
                         steps: trace.executed - before,
-                        nodes: top.nodes.len(),
+                        nodes: stack[base].nodes.len(),
                     });
                 }
-                stack.push(top);
             }
             if depth == 0 && trace.full.is_none() && stack.len() == trace.floats {
                 trace.full = Some(i + 1);
@@ -418,7 +412,12 @@ impl<'a> Context<'a> {
         let a = &self.library.assertions[j];
         let floats = self.floats(j).len();
         let (from, to) = (p.at[&row.begin], p.at[&row.step]);
-        let end = self.float_end(p, from, to, floats, a.hypotheses.len());
+        let end = p.index(row.fend);
+        assert_eq!(
+            end,
+            self.float_end(p, from, to, floats, a.hypotheses.len()),
+            "the column's end is the skim's"
+        );
         let mut trace = Trace {
             range: (from..to)
                 .filter(|&i| matches!(p.steps[i], Step::Number(_)))

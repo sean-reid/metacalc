@@ -171,7 +171,7 @@ pub fn measure(bytes: &[u8]) -> Vec<String> {
             continue;
         };
         proofs += 1;
-        let proof = ctx.proof(bytes, n, &table.rows);
+        let proof = ctx.proof(bytes, n, &table);
         let mut st = Steps::new(&proof, a);
         let label = a.label.clone();
         let saves = proof.saved.len();

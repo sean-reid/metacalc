@@ -72,7 +72,7 @@ pub fn columns_of(name: &str, bytes: &[u8]) -> Seen {
         assert_eq!(out.status(), ST_OK, "{name}: {}", a.label);
         let z = read_table(&mut rig);
         assert_eq!(z, host, "{name}: {}: the table", a.label);
-        let proof = ctx.proof(bytes, n, &host.rows);
+        let proof = ctx.proof(bytes, n, &host);
         let steps = Steps::new(&proof, a);
         let markers: Vec<(u16, u16)> = proof
             .saved
