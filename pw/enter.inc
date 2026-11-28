@@ -34,6 +34,7 @@ pw_shape:
 	ld a,(lr_dconc+2)
 	call lr_rd
 	ret nz
+pws_typecode:
 	ld a,(lr_hdr)
 	ld hl,lr_k
 	cp (hl)

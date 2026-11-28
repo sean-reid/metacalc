@@ -88,3 +88,39 @@ fn a_record_at_the_end_of_the_library_is_refused_before_a_page_past_it_is_mapped
         "pw_map refuses an offset at the library's length itself"
     );
 }
+
+#[test]
+fn a_conclusion_that_runs_past_the_library_is_refused_before_the_walk_reads_its_first_symbol() {
+    let source = {
+        let mut src = String::from(BASE);
+        src += "ax-top $a |- p $.\n";
+        src += &theorem("tgt", &[("h", "|- p")], "|- p", &["ax-top"], &WALKED);
+        src
+    };
+    let bytes = kernel_only(&source);
+    let n = number_of(&bytes, "tgt");
+    let l = layout(&bytes, usize::from(n));
+    let length = l.pairs + 2 + 2 * get16(&bytes, l.pairs);
+    assert_eq!(usize::from(bytes[length]), 2, "the conclusion is `|- p`");
+    assert!(
+        bytes.len() - length < 255,
+        "the record ends the library, so 255 symbols run past it"
+    );
+    let reaches_typecode = |bytes: &[u8]| {
+        let mut rig = opened(bytes);
+        rig.prepare(SHAPE, regs(n, provable(bytes).unwrap()));
+        let entry = rig.label("CALL_ENTRY");
+        rig.m.run(entry, 40);
+        let typecode = rig.label("pws_typecode");
+        rig.m.run_to(FLASH_TEST_PAGE, typecode, 2_000_000)
+    };
+    assert_eq!(
+        reaches_typecode(&bytes),
+        Reached::Target,
+        "the undamaged library"
+    );
+    let cut = edited(&bytes, |b| b[length] = 255);
+    assert_eq!(reaches_typecode(&cut), Reached::Limit);
+    let a = walk(&cut, n);
+    assert_eq!((a.status, a.untouched), (ST_BAD, true));
+}
