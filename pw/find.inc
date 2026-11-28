@@ -139,6 +139,7 @@ pwf_child:
 	add hl,de
 	ld a,(pf_cs+2)
 	adc a,b
+	jr c,pwf_down
 	ld (pf_ce),hl
 	ld (pf_ce+2),a
 	ld hl,(pf_place)
