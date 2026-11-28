@@ -1385,7 +1385,10 @@ fn assemble_reader(out: &Path) {
             &["LIB_BOUNCE=$FE80", "LIB_BOUNCE_ANYWHERE"][..],
         ),
         ("pw_test", &["WITH_PW"][..]),
-        ("pw_kernel_test", &["WITH_PW", "WITH_KERNEL"][..]),
+        (
+            "pw_kernel_test",
+            &["WITH_PW", "WITH_KERNEL", "IMAGE_ORG=$3000"][..],
+        ),
     ] {
         spasm(src, &out.join(format!("{name}.bin")), defines, &args);
     }
@@ -1403,7 +1406,7 @@ fn assemble_reader(out: &Path) {
     spasm(
         src,
         &out.join("fm_pw_test.bin"),
-        &["WITH_FM", "WITH_PW", "IMAGE_ORG=$0E00"],
+        &["WITH_FM", "WITH_PW", "PW_NO_GOAL", "IMAGE_ORG=$0E00"],
         &fm_args,
     );
     spasm(

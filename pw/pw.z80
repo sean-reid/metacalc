@@ -240,7 +240,11 @@
 #include "pw/enter.inc"
 #include "pw/tables.inc"
 #include "pw/find.inc"
+#ifndef PW_NO_GOAL
 #include "pw/goal.inc"
 #include "pw/run.inc"
 #include "pw/apply.inc"
 #include "pw/build.inc"
+#else
+pg_run .equ pw_find_run
+#endif

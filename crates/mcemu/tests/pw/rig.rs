@@ -12,7 +12,7 @@ pub const PW: Image = Image {
 pub const PW_KERNEL: Image = Image {
     code: include_bytes!(concat!(env!("OUT_DIR"), "/pw_kernel_test.bin")),
     labels: include_str!(concat!(env!("OUT_DIR"), "/pw_kernel_test.lab")),
-    org: 0x4000,
+    org: 0x3000,
 };
 
 pub const SHAPE: &str = "PW_SHAPE";

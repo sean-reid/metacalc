@@ -1,7 +1,7 @@
 //! What fm is after a walk: closed, and rebuilt by fm_open to what a machine that never ran a walk
-//! has. The walk is linked into the image that holds fm, in page 0 from $0E00,
-//! the stub OS ending at $08DB: the kernel, the reader, the canvas, fm and the walk are 847 bytes
-//! longer than from $1400 leaves room for.
+//! has. The walk is linked into the image that holds fm, without the goal builds, which would
+//! not fit bank A, in page 0 from $0E00, the stub OS ending at $08DB: the kernel, the reader, the
+//! canvas, fm and the walk are 847 bytes longer than from $1400 leaves room for.
 
 use crate::limits::chain;
 use crate::proofs::*;

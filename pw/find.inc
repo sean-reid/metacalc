@@ -57,6 +57,8 @@ pwq_bad:
 	ret
 
 pw_find_run:
+	xor a
+	ld (pg_mark),a
 	ld hl,(lr_tr)
 	ld (pf_place),hl
 	ld a,(lr_tr+2)
