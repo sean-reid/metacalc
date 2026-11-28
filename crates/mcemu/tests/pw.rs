@@ -24,6 +24,12 @@ mod limits;
 mod model;
 #[path = "pw/modelcaps.rs"]
 mod modelcaps;
+#[path = "pw/needs.rs"]
+mod needs;
+#[path = "pw/needsfig.rs"]
+mod needsfig;
+#[path = "pw/needsteps.rs"]
+mod needsteps;
 #[path = "pw/parsed.rs"]
 mod parsed;
 #[allow(dead_code)]

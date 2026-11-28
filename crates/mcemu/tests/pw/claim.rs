@@ -26,7 +26,7 @@ const SYNTAX: &str = "it proves a syntax statement";
 pub struct Worst(pub usize, pub String);
 
 impl Worst {
-    fn see(&mut self, value: usize, at: impl FnOnce() -> String) {
+    pub fn see(&mut self, value: usize, at: impl FnOnce() -> String) {
         if value > self.0 {
             *self = Worst(value, at());
         }
@@ -118,7 +118,7 @@ pub struct Figures {
     pub variables: usize,
 }
 
-fn nearest_rank(sorted: &[usize], per_hundred: usize) -> usize {
+pub fn nearest_rank(sorted: &[usize], per_hundred: usize) -> usize {
     sorted[(sorted.len() * per_hundred).div_ceil(100) - 1]
 }
 

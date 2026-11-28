@@ -92,25 +92,25 @@ pub struct Context<'a> {
 }
 
 /// A saved entry of a stored proof.
-struct Saved {
-    marker: usize,
-    start: usize,
-    goal: bool,
-    used: bool,
+pub struct Saved {
+    pub marker: usize,
+    pub start: usize,
+    pub goal: bool,
+    pub used: bool,
     /// The first step of the smallest goal whose steps hold the marker.
-    from: Option<usize>,
+    pub from: Option<usize>,
 }
 
 /// A theorem's stored proof: its steps with the addresses the goal table gives, whether each
 /// makes a goal, and each saved entry.
 pub struct Proof {
-    theorem: usize,
-    steps: Vec<Step>,
-    at: HashMap<u16, usize>,
-    makes_goal: Vec<bool>,
+    pub theorem: usize,
+    pub steps: Vec<Step>,
+    pub at: HashMap<u16, usize>,
+    pub makes_goal: Vec<bool>,
     /// How many entries each step takes off the stack.
-    takes: Vec<usize>,
-    saved: Vec<Saved>,
+    pub takes: Vec<usize>,
+    pub saved: Vec<Saved>,
 }
 
 /// A step's address, in bank B, as the Z80 sees it.
