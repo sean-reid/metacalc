@@ -44,6 +44,22 @@
 ;                                floats included, or its own address when it takes none
 ;                        +16  n  its subgoals' numbers in order, a shared goal once for each use
 ;                      and on any other status the block is not written.
+;   pw_goal       in:  A = the number of a goal of the table a walk made, from 0, the root last; BC = the
+;                      budget, in units of work, 0 meaning no cut; DE = a buffer of 255 bytes in bank B,
+;                      clear of the reader's state. Starts the build of that goal's statement and
+;                      abandons any other.
+;   pw_goal_more  in:  BC = the budget; DE = the same buffer. Goes on with a build a start left.
+;   Both end in PW_ST_MORE, 45, when the budget is spent with work left. On status 0: B = the
+;                      token count, the typecode included; the buffer holds the tokens, a symbol id a
+;                      byte, the typecode first; HL = the length in bytes of the tree, which lies
+;                      with its length word (2 bytes) at fv_tre in the tree store FM_TREES, not yet
+;                      part of the store: the call does not move fv_tre; C = 0 for a goal built by
+;                      replacement, 1 for a hypothesis of the theorem, with E = its number among the
+;                      essential ones, from 0, as fm_statement numbers them, 2 for the theorem's
+;                      conclusion (E = 0 then and for C = 0). A hypothesis goal that is also the
+;                      root gives C = 1. On any other status the buffer is not written and nothing of
+;                      the tree store below fv_tre is. Registers other than IX, IY are destroyed,
+;                      and A = the status with the zero flag set exactly when it is 0.
 ;
 ; Method. lib_proof says where the theorem's record, reference list and proof lie. The walk maps the
 ; flash page that holds them in bank B through port 7 and reads them in place, and reads the head of
@@ -233,6 +249,61 @@
 ; cap on save markers, PW_MAX_SAVED, 256, is not the kernel's CAP_SAVED_ENTRIES, 512, on purpose: a
 ; proof past the walk's cap checks and cannot be shown. The other numbers are PW_MAX_GOALS,
 ; PW_MAX_SUBGOALS, PW_MAX_LINKS, PW_MAX_REFS and PW_MAX_HYPS, all in pw/ram.inc.
+
+; Goal builds. A goal that applies an assertion is the stored tree of that assertion's conclusion with
+; each variable replaced by the tree of the matching float's argument, and its conclusion's symbols
+; likewise. The arguments are built by running the proof's steps from the goal's first step
+; (PW_BEGIN) to the end of its float arguments (PW_FEND) on a stack of entries on the scratch, each
+; step that applies an assertion built the same way from that assertion's own record and stored
+; tree, a syntax axiom or a syntax theorem alike, a float of the theorem or a dummy variable the
+; variable alone. A saved step used again runs the steps of the entry from PW_SAVEB's first step to
+; its marker above the entries held, under a frame of 6 bytes, and must leave one entry; a saved
+; goal is refused. A goal that is a hypothesis of the theorem or the root copies its stored tree
+; and symbols. The tree is read from flash by a reader of its own: the trees section's row of the
+; assertion, then the trees of its essential hypotheses skipped by their lengths, then the
+; conclusion's, each pointer checked against its page and the library's end (status 3), as the walk
+; reads a record's head.
+; Units: a proof step run, a save marker passed, or the one statement copied; the finishing of a
+; goal is not one, so a goal of U units ends in the slice of its last unit and one of none ends in
+; the first call.
+; Memory. A goal build reads PW_VARS' persistent bytes, PW_STEP, PW_BEGIN, PW_HYPK, PW_SAVEB and
+; PW_FEND, and from flash the records, trees and proof; not PW_BY, PW_LSTART, PW_LINKS, PW_SIZES,
+; PW_SAVED or PW_MEMO. Its scratch is the spare page from fv_tokp, read at a start and kept, to $FDFF,
+; and nothing else outside PW_VARS, the tree store from fv_tre and the buffer is written:
+;   entries    grow up from fv_tokp: the address of the entry below (2), its tree's bytes (2), its
+;              nodes (2), its tokens (2), the tree, the tokens
+;   frames     grow down from $FE00, 6 bytes each: the step, the end and the base entry of the run
+;              under it
+;   floats     3 bytes each below the frames while a step is built: the variable's number, its entry
+; A step's entry is built above the entries, then moved down over those the step took.
+; PW_VARS keeps from $6C, as the walk's mark and sum do: a mark and the sum of the bytes after it,
+; the goal's number, fv_tokp, the top entry, the free end, the lowest frame, and the step, end and
+; base entry of the run in hand ($6C to $7C). pw_shape and pw_find clear the mark, so a continue
+; after either is refused. The rest of one call's bytes, from $3E, are the call's.
+; Order checks, before any write and in the same window as the walk's: the walk's mark and sum as
+; a find needs them, kv_ready = PW_NEED_READY, fv_open = PW_NEED_OPEN and fv_walk nonzero; else
+; PW_ERR_NO_TABLE. A continue also needs its own mark and sum, else the same status, found in
+; the session before any write but the call's variables.
+; Statuses of a goal build in the order found: the reader's 4 (closed) and 2 (the buffer), 48,
+; then PW_ERR_GOAL for a number at or past the table's goals, PW_ERR_SCRATCH for fv_tokp outside
+; fm's token store or past $FDFF, PW_ERR_STEP for a goal whose step is no hypothesis with a rank or
+; assertion, or whose float arguments' steps are not between the proof's first byte and its end.
+; Then as the pass meets them: 3 for a pointer off its page or the library; PW_ERR_GOALARG for a
+; step in a float argument that makes a goal (an essential hypothesis, an assertion of the provable
+; typecode, a saved goal); PW_ERR_SAVEDNO for a saved number past the markers; PW_ERR_SAVEDONE for
+; a saved entry that leaves no entry or more than one; PW_ERR_EMPTY for a step that takes more
+; entries than its run holds; PW_ERR_SCRATCH for entries, bytes or frames past the scratch;
+; PW_ERR_VAR for a variable that is no float of its record; PW_ERR_NOTREE for an assertion with no
+; stored tree; PW_ERR_TREE for a tree whose escape byte ends it; PW_ERR_FLOATS for float arguments
+; that leave other than the record's floats; then PW_ST_BIG for a goal of more than 255 nodes or
+; 255 tokens with its typecode and PW_ST_FULL for a tree that does not fit the store's free end.
+; Both are for the caller to draw as a number and an ellipsis.
+; Ports and interrupts as a continue's: ports 5 and 7 and the speed are the caller's again at every
+; exit, more and each refusal included, and interrupts stay off from pw_iff, which comes after the
+; checks of the buffer and of the reader, until the return. The goal builds' exit with status 0
+; leaves by pgo_window. Stack: at most 4 bytes below the return address on the caller's stack
+; (lr_chkbuf's call and the push in lr_overlap, then the push of the ports in pg_peek) and 8 on the
+; private one.
 
 #include "pw/ram.inc"
 #include "pw/head.inc"

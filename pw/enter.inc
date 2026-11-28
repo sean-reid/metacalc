@@ -221,6 +221,7 @@ pws_uncut:
 pw_start:
 	xor a
 	ld (pv_mark),a
+	ld (pg_mark),a
 	ld a,(lr_k)
 	ld (pv_tc),a
 	ld a,(lr_page)

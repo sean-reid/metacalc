@@ -14,6 +14,10 @@ mod find;
 mod fmwalk;
 #[path = "pw/goal.rs"]
 mod goal;
+#[path = "pw/goalcost.rs"]
+mod goalcost;
+#[path = "pw/goalrefuse.rs"]
+mod goalrefuse;
 #[path = "common/guard.rs"]
 mod guard;
 #[path = "pw/heads.rs"]

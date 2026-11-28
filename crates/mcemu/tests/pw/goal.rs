@@ -16,7 +16,7 @@ pub const NOT_FOUND: u8 = 0xE5;
 
 pub const BIG: u8 = 52;
 pub const FULL: u8 = 53;
-pub const SCRATCH: u8 = 54;
+pub const NO_SCRATCH: u8 = 54;
 pub const GOAL_NUMBER: u8 = 55;
 pub const NO_TREE: u8 = 56;
 pub const BAD_TREE: u8 = 57;
@@ -316,8 +316,23 @@ fn every_goal_that_applies_a_syntax_theorem_is_built_as_the_host_builds_it() {
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn every_goal_of_the_shipped_libraries_is_built_as_the_host_builds_it() {
-    for name in LIBRARIES {
-        let got = sweep(&shipped(name), if name == "ring" { 97 } else { 13 });
+    let want = [
+        ("prop", (2782, 1074, 952, 756, 6348, 57)),
+        ("pred", (4558, 2186, 1247, 1125, 16458, 83)),
+        ("ring", (20000, 13871, 3080, 3049, 256489, 265)),
+    ];
+    for (name, (goals, replaced, hypotheses, roots, units, most)) in want {
+        let got = sweep(&shipped(name), if name == "ring" { 5 } else { 1 });
         println!("{name}: {got:?}");
+        let expected = Counts {
+            goals,
+            replaced,
+            hypotheses,
+            roots,
+            units,
+            most_units: most,
+        };
+        assert_eq!(got, expected, "{name}");
+        assert!(LIBRARIES.contains(&name));
     }
 }

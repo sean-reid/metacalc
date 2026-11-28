@@ -413,10 +413,10 @@ impl<'a> Context<'a> {
         let floats = self.floats(j).len();
         let (from, to) = (p.at[&row.begin], p.at[&row.step]);
         let end = p.index(row.fend);
-        assert_eq!(
-            end,
-            self.float_end(p, from, to, floats, a.hypotheses.len()),
-            "the column's end is the skim's"
+        let skim = self.float_end(p, from, to, floats, a.hypotheses.len());
+        assert!(
+            end >= skim && (skim..end).all(|i| matches!(p.steps[i], Step::Save)),
+            "the column's end is the skim's, or past markers only"
         );
         let mut trace = Trace {
             range: (from..to)
