@@ -78,6 +78,7 @@ fn on_the_reference_os_the_blit_costs_what_the_rows_it_sends_say() {
     let one = blit(&mut app, 0x08);
     let two = blit(&mut app, 0x18);
     let none = blit(&mut app, 0x00);
+    assert!(full >= UNMASKED_BLIT, "the full blit is not cheaper");
     println!(
         "ROM 6 MHz: the full blit takes {} more than the unmasked blit's {UNMASKED_BLIT}",
         full - UNMASKED_BLIT

@@ -186,15 +186,16 @@ fn a_handler_that_writes_the_lcd_cannot_tear_the_frame_during_a_blit() {
         );
     }
 
-    // with the blit's di removed the handler's pushes land in the run list, so the run does not end
+    // with the blit's di removed the handler's pushes land in the run list, so the run ends with a torn frame
     let mut code = REAL.code.to_vec();
     let di = usize::from(label(REAL, "bl_mask")) - 0x4000;
     assert_eq!(code[di], 0xF3, "the di");
     code[di] = 0x00;
     let torn = run_bounded(&rom, REAL, &code, &script, 5_000_000);
+    let torn = torn.expect("the run ends");
     assert!(
-        torn.is_none_or(|got| !lcd_equals(&frame, &got.lcd)),
-        "the handler never reached the blit"
+        !lcd_equals(&frame, &torn.lcd),
+        "the handler's pushes tore the frame"
     );
 }
 

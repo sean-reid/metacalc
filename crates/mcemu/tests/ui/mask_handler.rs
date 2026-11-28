@@ -292,6 +292,10 @@ fn a_handler_runs_before_or_after_a_blit_never_in_it_and_each_way_of_losing_the_
         sweep(rom, code, 0x18, handled_script)
     });
     println!("the di removed: {err}");
+    assert_eq!(
+        err, "RAM outside the two blocks changed at 86E8",
+        "without the di the handler's pushes land in the blit's run list, which the harness refuses"
+    );
     let err = shown(&rom, &late, |rom, code| {
         sweep(rom, code, 0x18, handled_script)
     });
@@ -394,10 +398,21 @@ fn a_handler_runs_before_or_after_a_clear_never_in_it_and_each_di_removed_shows(
             "{op:?}: phases that held the handler to the end"
         );
     }
-    for (name, skip, op) in [("uc_go", 3, &ops[0]), ("ur_go", 3, &ops[1])] {
+    let shows = [
+        "RAM outside the two blocks changed at 933A",
+        "phase 30: 6 frame bytes differ from the cleared frame",
+    ];
+    for ((name, skip, op), shows) in [("uc_go", 3, &ops[0]), ("ur_go", 3, &ops[1])]
+        .into_iter()
+        .zip(shows)
+    {
         let mut gone = REAL.code.to_vec();
         gone[di_at(REAL.code, name, skip)] = 0x00;
         let err = shown(&rom, &gone, |rom, code| clear_sweep(rom, code, op));
         println!("{op:?} with the di after {name} removed: {err}");
+        assert_eq!(
+            err, shows,
+            "{op:?} with the di after {name} removed: the handler's pushes land in the frame"
+        );
     }
 }
