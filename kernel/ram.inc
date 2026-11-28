@@ -124,6 +124,8 @@ CACHE_IDS           .equ $2000
 CAP_STACK_SYMS      .equ $0C00
 CAP_STACK_ENTRIES   .equ 256
 CAP_SAVED_SYMS      .equ $0C00
+; The proof walk (pw/ram.inc) caps save markers at 256, not 512, on purpose: a proof past its cap checks
+; here and cannot be shown.
 CAP_SAVED_ENTRIES   .equ 512
 
 ST_OK               .equ 0
