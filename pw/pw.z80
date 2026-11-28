@@ -148,17 +148,19 @@
 ; seals the walk when the entry is not a find and the status is 0 or 45, puts port 7 back, writes
 ; the block when the status is 0 and the entry is not a find, restores SP, then port 5, then turns
 ; interrupts on if they were on. Interrupts are off from pw_iff to the return: a continue and a
-; find call pw_iff after the check of their block, a start after its lookups. The walk's own ports differ from the caller's only inside it. The
-; shadow registers are touched only by lr_read, after its own di.
+; find call pw_iff after the check of their block, a start after its lookups. The walk's own ports
+; differ from the caller's only inside it. The shadow registers are touched only by lr_read, after
+; its own di.
 ;
 ; How long interrupts stay off. A unit is the most the walk does between two looks at the budget,
 ; so a slice is its setup, at most its budget of units and its exit. The figures here are the cost
 ; of the whole call, an upper bound of the time with interrupts off, which a start's lookups
-; shorten. At 6 MHz, over every theorem of ring, on the stub OS: a start costs at most 48,687 T-states and a continue at most 18,155 with
-; a budget of 1, and the continue is the worst unit with the entry and exit of its call; with a
-; budget of 26, PW_IDLE_BUDGET, which an idle hook passes, a start costs at most 107,412 and a
-; continue 103,999. A budget of 0 is no cut: the call and its interrupts-off window last for the whole walk,
-; 1,175,266 T-states for the worst theorem of ring.
+; shorten. At 6 MHz, over every theorem of ring, on the stub OS: a start costs at most 48,644
+; T-states and a continue at most 18,155 with a budget of 1, and the continue is the worst unit
+; with the entry and exit of its call; with a budget of 26, PW_IDLE_BUDGET, which an idle hook
+; passes, a start costs at most 107,369 and a continue 103,999. A budget of 0 is no cut: the call
+; and its interrupts-off window last for the whole walk, 1,175,223 T-states for the worst theorem
+; of ring.
 
 ; Bounds. lib_proof checks that the theorem's record, reference list and proof lie in one 16 KB
 ; chunk and inside the library, and the walk reads them from the one page that shows it. The head of

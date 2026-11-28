@@ -51,9 +51,9 @@ fn what_a_unit_a_slice_and_a_find_cost_on_ring() {
     let rows = measure(&bytes);
     let (median, worst) = report("ring", &rows);
     println!("uncut walk: median {median}, worst {worst}");
-    near("uncut median", median, 70_042);
-    near("uncut worst", worst, 1_175_266);
-    for (budget, start_at, more_at) in [(1, 48_687, 18_155), (recommended(), 107_412, 103_999)] {
+    near("uncut median", median, 69_999);
+    near("uncut worst", worst, 1_175_223);
+    for (budget, start_at, more_at) in [(1, 48_644, 18_155), (recommended(), 107_369, 103_999)] {
         let (start, more, calls) = worst_slices(&bytes, budget);
         println!("budget {budget}: worst start {start}, worst continue {more}, {calls} continues");
         near(&format!("worst start at {budget}"), start, start_at);
