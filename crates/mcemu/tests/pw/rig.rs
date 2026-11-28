@@ -8,6 +8,13 @@ pub const PW: Image = Image {
     org: 0x4000,
 };
 
+/// The same with the kernel linked in, for the sequences that cross the kernel's ready mark.
+pub const PW_KERNEL: Image = Image {
+    code: include_bytes!(concat!(env!("OUT_DIR"), "/pw_kernel_test.bin")),
+    labels: include_str!(concat!(env!("OUT_DIR"), "/pw_kernel_test.lab")),
+    org: 0x4000,
+};
+
 pub const SHAPE: &str = "PW_SHAPE";
 
 /// Where the caller keeps the walk's result block, in bank B.

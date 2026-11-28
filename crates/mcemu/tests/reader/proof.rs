@@ -444,9 +444,17 @@ fn it_writes_only_the_state_the_bounce_buffer_and_the_callers_bytes() {
     let after = rig.peek(state, size);
     let outside: Vec<usize> = (0..size)
         .filter(|&i| before[i] != after[i])
-        .filter(|&i| !named.iter().any(|&(_, at, len)| (at..at + len).contains(&i)))
+        .filter(|&i| {
+            !named
+                .iter()
+                .any(|&(_, at, len)| (at..at + len).contains(&i))
+        })
         .collect();
-    assert_eq!(outside, Vec::<usize>::new(), "state bytes the header does not list");
+    assert_eq!(
+        outside,
+        Vec::<usize>::new(),
+        "state bytes the header does not list"
+    );
     assert!(ran > 60);
 }
 

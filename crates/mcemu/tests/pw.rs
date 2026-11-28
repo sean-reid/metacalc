@@ -21,6 +21,8 @@ mod modelcaps;
 #[allow(dead_code)]
 #[path = "common/proofs.rs"]
 mod proofs;
+#[path = "pw/refused.rs"]
+mod refused;
 #[path = "pw/rig.rs"]
 mod rig;
 #[path = "pw/shape.rs"]

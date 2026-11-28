@@ -1,3 +1,4 @@
+use crate::caps::fanout;
 use crate::guard::{Allowed, pattern, prime, stray};
 use crate::limits::*;
 use crate::proofs::*;
@@ -92,6 +93,13 @@ pub fn exits() -> Vec<Exit> {
     ));
     out.push(exit("a tree past 24 bits", doubling(24), TOTAL));
     out.push(exit("513 references", references(513), REFS));
+    let cap = usize::from(Rig::with_image(PW).label("PW_MAX_LINKS"));
+    let mut arities = vec![31; cap / 31];
+    arities.insert(0, cap % 31 + 1);
+    let links = fanout(&arities);
+    out.push(exit("858 links", (links.bytes, links.n), LINKS));
+    let wide = fanout(&[32]);
+    out.push(exit("32 subgoals", (wide.bytes, wide.n), SUBGOALS));
     let (good, n) = one(&[], &[Num(1)]);
     let l = layout(&good, usize::from(n));
     out.push(exit(
@@ -147,6 +155,35 @@ pub fn exits() -> Vec<Exit> {
     out.push(exit(
         "a referenced directory entry past 24 bits",
         (edited(&bytes, |b| b[directory + 4 * used + 3] = 1), n),
+        ST_BAD,
+    ));
+    let used = usize::from(at("ref1"));
+    let one = layout(&fixture, usize::from(at("one")));
+    let concluded = |l: Layout| l.pairs + 2 + 2 * get16(&fixture, l.pairs);
+    out.push(exit(
+        "a referenced hypothesis of a kind that is no kind",
+        (edited(&fixture, |b| b[one.hyps] = 2), used as u16),
+        ST_BAD,
+    ));
+    out.push(exit(
+        "a referenced conclusion of length 0",
+        (edited(&fixture, |b| b[concluded(one)] = 0), used as u16),
+        ST_BAD,
+    ));
+    out.push(exit(
+        "a referenced pair list of 32768 pairs",
+        (
+            edited(&fixture, |b| {
+                b[one.pairs..one.pairs + 2].copy_from_slice(&0x8000u16.to_le_bytes())
+            }),
+            used as u16,
+        ),
+        ST_BAD,
+    ));
+    let own = layout(&fixture, usize::from(at("mp2")));
+    out.push(exit(
+        "the theorem's own conclusion of length 0",
+        (edited(&fixture, |b| b[concluded(own)] = 0), at("mp2")),
         ST_BAD,
     ));
     let cut = kernel_only(&fixture_source());
@@ -223,7 +260,7 @@ fn ports_the_interrupt_state_the_speed_and_the_index_registers_come_back_at_ever
     }
     assert_eq!(seen, 4 * all.len() - 2);
     let want: Vec<u8> = [
-        0, 2, 3, 4, 5, 9, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44,
+        0, 2, 3, 4, 5, 9, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 49, 50,
     ]
     .to_vec();
     assert_eq!(statuses.into_iter().collect::<Vec<_>>(), want);
@@ -244,6 +281,34 @@ fn the_shadow_registers_are_touched_only_by_a_read_and_only_with_interrupts_off(
         let reads = !matches!(e.status, ST_CLOSED | ST_INDEX | ST_ARG);
         assert_eq!(shadows != seed, reads, "{}: {shadows:x?}", e.name);
     }
+}
+
+/// Whether the exit's status is met inside a session, where the walk has written its tables, and
+/// not by a check before the first write.
+pub fn reaches_session(name: &str) -> bool {
+    matches!(
+        name,
+        "ok" | "ok with a theorem referenced"
+            | "block at the end of bank B"
+            | "underflow"
+            | "bad reference"
+            | "save on nothing"
+            | "two entries"
+            | "256 distinct goals"
+            | "257 stack entries"
+            | "513 saved steps"
+            | "a tree past 24 bits"
+            | "no entry"
+            | "cut number"
+            | "forward reference"
+            | "a referenced record past the library"
+            | "a referenced directory entry past 24 bits"
+            | "858 links"
+            | "32 subgoals"
+            | "a referenced hypothesis of a kind that is no kind"
+            | "a referenced conclusion of length 0"
+            | "a referenced pair list of 32768 pairs"
+    )
 }
 
 fn depths(e: &Exit) -> (usize, usize) {
@@ -284,24 +349,7 @@ fn the_stacks_go_exactly_as_deep_as_the_header_says_on_each_exit() {
     let private = table.iter().map(|&(_, (_, p))| p).max().unwrap();
     assert_eq!((caller, private), (2 + CALLER_DEPTH, PRIVATE_DEPTH));
     for (name, (c, p)) in &table {
-        let session = matches!(
-            *name,
-            "ok" | "ok with a theorem referenced"
-                | "block at the end of bank B"
-                | "underflow"
-                | "bad reference"
-                | "save on nothing"
-                | "two entries"
-                | "256 distinct goals"
-                | "257 stack entries"
-                | "513 saved steps"
-                | "a tree past 24 bits"
-                | "no entry"
-                | "cut number"
-                | "forward reference"
-                | "a referenced record past the library"
-                | "a referenced directory entry past 24 bits"
-        );
+        let session = reaches_session(name);
         assert_eq!(
             *p > 0,
             session,

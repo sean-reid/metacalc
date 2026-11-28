@@ -1385,6 +1385,7 @@ fn assemble_reader(out: &Path) {
             &["LIB_BOUNCE=$FE80", "LIB_BOUNCE_ANYWHERE"][..],
         ),
         ("pw_test", &["WITH_PW"][..]),
+        ("pw_kernel_test", &["WITH_PW", "WITH_KERNEL"][..]),
     ] {
         spasm(src, &out.join(format!("{name}.bin")), defines, &args);
     }
