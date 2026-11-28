@@ -41,7 +41,7 @@
 ; fewer. By call (stay, redraw, chunk, CRC run's end, finishing step, after the finish): stub OS 28, 28,
 ; 14, 30, 28, 10; reference OS 42, 42, 14, 44, 42, 10. The deepest, 30 and 44, includes the ON and
 ; CK_PAUSED stops, and on the stub OS a table lost, a reader failure and the damaged notice; the reference
-; OS ran prop and two ON stops. An interrupt adds the handler's bytes: the greatest seen is 32 stub, 52 reference.
+; OS ran prop and two ON stops. An interrupt adds the handler's bytes: at the deepest instruction 34 stub, 54 reference.
 ; Cost of scr_draw and ui_blit for a frame, cold, in T-states. Stub OS: 130,588 reading, 149,994 steps with
 ; a label, 125,546 finished, 128,861 damaged notice. Reference OS: 131,758, 156,351, 129,558.
 ; checking_draw   clears the canvas, stages checking_block, builds the strings in APP_TEXT and draws. done
