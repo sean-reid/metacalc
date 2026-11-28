@@ -23,14 +23,14 @@ use mcui::Key;
 use std::collections::BTreeSet;
 
 /// Where the stack is lowest in a call.
-struct Deepest {
-    entry: u16,
-    low: u16,
+pub struct Deepest {
+    pub entry: u16,
+    pub low: u16,
     /// The instructions after which the pointer is `low` and an interrupt is taken, as (physical pc,
     /// pointer before it).
-    reachable: BTreeSet<(usize, u16)>,
+    pub reachable: BTreeSet<(usize, u16)>,
     /// How many instructions leave the pointer at `low` with interrupts off or just after an EI.
-    unreachable: usize,
+    pub unreachable: usize,
 }
 
 /// Interrupts on and no source enabled: steps from the entry of `label` to its return and says where the
@@ -38,6 +38,11 @@ struct Deepest {
 fn deepest(run: &mut Run, label: &str, speed: u8) -> Deepest {
     let at = run.shell.app.label(label);
     run.run_to_addr(label, at, WAIT);
+    deepest_from(run, label, speed)
+}
+
+/// `deepest` for a run stopped at the entry of the call `label` names.
+pub fn deepest_from(run: &mut Run, label: &str, speed: u8) -> Deepest {
     run.m().out_port(0x20, speed);
     let mut regs = run.m().regs();
     regs.iff1 = 1;
@@ -99,6 +104,10 @@ pub struct Forced {
     pub answer: u8,
     /// Whether the clock had to run on at a HALT for the timer's interrupt to be pending there.
     pub waited: bool,
+    /// The carry, the interrupt flip-flop and the speed port as the call returned.
+    pub carry: bool,
+    pub iff2: u8,
+    pub speed: u8,
 }
 
 /// The call of `label` from its entry, masked, with the timer's interrupt taken after the first time the
@@ -113,10 +122,25 @@ fn take(
 ) -> Option<Forced> {
     let at = run.shell.app.label(label);
     run.run_to_addr(label, at, WAIT);
+    take_from(run, label, speed, d, target, idle, false)
+}
+
+/// `take` for a run stopped at the entry of the call `label` names. With `seen_on` the code sees interrupts on
+/// (the second flip-flop, which LD A,I reads, is set) while none is taken before the target: the flip-flop
+/// that takes them is cleared after every instruction but the target's.
+pub fn take_from(
+    run: &mut Run,
+    label: &str,
+    speed: u8,
+    d: &Deepest,
+    target: (usize, u16),
+    idle: bool,
+    seen_on: bool,
+) -> Option<Forced> {
     run.m().out_port(0x20, speed);
     let mut regs = run.m().regs();
     regs.iff1 = 0;
-    regs.iff2 = 0;
+    regs.iff2 = u8::from(seen_on);
     run.m().set_regs(&regs);
     assert_eq!(regs.sp, d.entry, "{label}: the same stack as the trace");
     let ret = {
@@ -129,10 +153,14 @@ fn take(
     let mut taken = None;
     let mut returned = false;
     for _ in 0..3_000_000 {
-        let r = run.m().regs();
+        let mut r = run.m().regs();
         if r.pc == ret && r.sp == d.entry + 2 {
             returned = true;
             break;
+        }
+        if r.iff1 != 0 {
+            r.iff1 = 0;
+            run.m().set_regs(&r);
         }
         let here = (run.m().physical_pc(), r.sp);
         if taken.is_none() && here == target && wait_for_timer(run, idle) {
@@ -162,7 +190,7 @@ fn take(
             }
             let mut back = run.m().regs();
             back.iff1 = 0;
-            back.iff2 = 0;
+            back.iff2 = u8::from(seen_on);
             run.m().set_regs(&back);
             taken = Some((here, d.low - low, low_at));
             continue;
@@ -178,6 +206,7 @@ fn take(
         .zip(&fill)
         .position(|(a, f)| a != f)
         .map_or(0, |i| 256 - i as u16);
+    let returned_at_speed = run.m().in_port(0x20) & 1;
     let mut done = regs;
     done.iff1 = 1;
     done.iff2 = 1;
@@ -193,13 +222,16 @@ fn take(
         candidates: d.reachable.len(),
         answer: (regs.af >> 8) as u8,
         waited: idle,
+        carry: regs.af & 1 != 0,
+        iff2: regs.iff2,
+        speed: returned_at_speed,
     })
 }
 
 /// Whether the timer's interrupt is pending, after letting the clock run in a JR to itself in erased
 /// flash of the first page with interrupts off until it is when `idle` is set, which leaves the
 /// registers and the two bytes of the loop as they were.
-fn wait_for_timer(run: &mut Run, idle: bool) -> bool {
+pub fn wait_for_timer(run: &mut Run, idle: bool) -> bool {
     let pending = |run: &mut Run| run.m().in_port(4) & 2 != 0;
     if !idle {
         return pending(run);

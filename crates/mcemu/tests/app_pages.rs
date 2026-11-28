@@ -25,6 +25,8 @@ mod checking_exits;
 mod checking_first_status;
 #[path = "app_pages/checking_flow.rs"]
 mod checking_flow;
+#[path = "app_pages/checking_forced.rs"]
+mod checking_forced;
 #[path = "app_pages/checking_frames.rs"]
 mod checking_frames;
 #[path = "app_pages/checking_idle.rs"]
@@ -33,6 +35,8 @@ mod checking_idle;
 mod checking_keys;
 #[path = "app_pages/checking_leave.rs"]
 mod checking_leave;
+#[path = "app_pages/checking_play.rs"]
+mod checking_play;
 #[path = "app_pages/checking_real.rs"]
 mod checking_real;
 #[path = "app_pages/checking_real_cost.rs"]

@@ -191,6 +191,22 @@ pub fn idle_calls(
     speed: u8,
     mask: bool,
     with: Fill,
+    before: impl FnMut(&mut Run, usize),
+    each: impl FnMut(&mut Run, &Sample, usize) -> bool,
+) -> Vec<Sample> {
+    idle_calls_to(what, run, speed, mask, with, None, before, each)
+}
+
+/// `idle_calls` that, with `halt` set to the number of a call, returns the calls before it with the
+/// machine stopped at its call of scr_idle, after `before` ran for it.
+#[allow(clippy::too_many_arguments)]
+pub fn idle_calls_to(
+    what: &str,
+    run: &mut Run,
+    speed: u8,
+    mask: bool,
+    with: Fill,
+    halt: Option<usize>,
     mut before: impl FnMut(&mut Run, usize),
     mut each: impl FnMut(&mut Run, &Sample, usize) -> bool,
 ) -> Vec<Sample> {
@@ -215,6 +231,9 @@ pub fn idle_calls(
             WAIT,
         );
         before(run, all.len() + 1);
+        if halt == Some(all.len() + 1) {
+            return all;
+        }
         if mask {
             set_interrupts(run, 0);
         }
