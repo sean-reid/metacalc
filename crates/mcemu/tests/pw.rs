@@ -20,6 +20,10 @@ mod goalcost;
 mod goalfaults;
 #[path = "pw/goalrefuse.rs"]
 mod goalrefuse;
+#[path = "pw/goalscratch.rs"]
+mod goalscratch;
+#[path = "pw/goalwatch.rs"]
+mod goalwatch;
 #[path = "common/guard.rs"]
 mod guard;
 #[path = "pw/heads.rs"]

@@ -11,7 +11,7 @@ use crate::support::*;
 use mcpack::library::decode;
 
 /// A chain of `k` negations over `leaf`, proved from itself by one hypothesis.
-fn chain_source(k: usize, leaf: &str, floats: u16) -> String {
+pub fn chain_source(k: usize, leaf: &str, floats: u16) -> String {
     let mut src = String::from(
         "$c |- wff class setvar ( ) -> = -. $.
 $v p q x y A B $.
@@ -38,7 +38,7 @@ wceq $a wff A = B $.
     src
 }
 
-fn chain_goal(k: usize, leaf: &str, floats: u16) -> (Rig, Vec<u8>) {
+pub fn chain_goal(k: usize, leaf: &str, floats: u16) -> (Rig, Vec<u8>) {
     let bytes = packed(&chain_source(k, leaf, floats));
     let n = number_of(&bytes, "big") as usize;
     (walked(&bytes, n), bytes)

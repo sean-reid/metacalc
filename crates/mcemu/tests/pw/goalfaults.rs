@@ -49,18 +49,23 @@ fn num(ctx: &Context, label: &str) -> usize {
 
 /// Where the tree of assertion `j`'s conclusion lies in `bytes`: its header, its body, its length.
 pub fn conclusion_tree(bytes: &[u8], ctx: &Context, j: usize) -> (usize, usize, usize) {
+    stored_tree(bytes, ctx, j, ctx.trees.items[j].len() - 1)
+}
+
+/// The same for tree `which` of the item of assertion `j`: its essential hypotheses' trees, then
+/// its conclusion's.
+pub fn stored_tree(bytes: &[u8], ctx: &Context, j: usize, which: usize) -> (usize, usize, usize) {
     let entries = locate_sections(bytes).unwrap().unwrap();
     let section = entries.iter().find(|e| e.id == TREES).unwrap().offset;
     let rows = section + 2 + 3 * ctx.trees.syntax.len();
     let mut at = get32(bytes, rows + 4 * j) as usize;
-    let count = ctx.trees.items[j].len();
-    for k in 0..count {
+    for k in 0..=which {
         let (len, body) = match bytes[at] {
             0xFE => (0, at + 1),
             0xFF => (get16(bytes, at + 1), at + 3),
             n => (usize::from(n), at + 1),
         };
-        if k == count - 1 {
+        if k == which {
             return (at, body, len);
         }
         at = body + len;
