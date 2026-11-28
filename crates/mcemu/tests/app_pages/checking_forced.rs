@@ -18,7 +18,8 @@ use std::collections::BTreeMap;
 
 /// A run of idle calls, replayable: stopped at the call of scr_idle of the call numbered by the argument
 /// when given, else to its end.
-pub type Replay<'a> = &'a dyn Fn(Option<usize>) -> (Run, Vec<Sample>);
+pub type Source = dyn Fn(Option<usize>) -> (Run, Vec<Sample>);
+pub type Replay<'a> = &'a Source;
 
 /// A call of each class: the replay it is in, its number in that run, and what it returned.
 pub fn first_of_each<'a>(replays: &[Replay<'a>]) -> BTreeMap<Class, (usize, usize, Sample)> {
@@ -192,11 +193,10 @@ fn an_interrupt_at_a_deepest_instruction_of_each_idle_call_adds_what_its_handler
     let mut waits: BTreeMap<Class, [(usize, usize); 2]> = BTreeMap::new();
     let mut masked_top = Vec::new();
     for speed in [0u8, 1] {
-        let replays: Vec<Box<dyn Fn(Option<usize>) -> (Run, Vec<Sample>)>> = PLAYS
+        let replays: Vec<Box<Source>> = PLAYS
             .iter()
             .map(|&kind| {
-                Box::new(move |halt| play(kind, speed, false, Fill::Odd, 0, halt))
-                    as Box<dyn Fn(Option<usize>) -> (Run, Vec<Sample>)>
+                Box::new(move |halt| play(kind, speed, false, Fill::Odd, 0, halt)) as Box<Source>
             })
             .collect();
         let refs: Vec<Replay> = replays.iter().map(|r| r.as_ref()).collect();
