@@ -109,6 +109,8 @@ mod exit_kit;
 mod fixture;
 #[path = "app_pages/frame_equiv.rs"]
 mod frame_equiv;
+#[path = "app_pages/frame_mask.rs"]
+mod frame_mask;
 #[path = "app_pages/frame_rig.rs"]
 mod frame_rig;
 #[allow(dead_code)]
