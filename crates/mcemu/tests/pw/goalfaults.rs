@@ -126,7 +126,7 @@ fn goal_status(rig: &mut Rig, g: u8) -> (u8, bool) {
 
 /// Every fault of the module by name, as a rig on which `goal` gives `status`, built over the
 /// fixture, and the goal and status wanted.
-pub const FAULTS: [(&str, u8); 11] = [
+pub const FAULTS: [(&str, u8); 13] = [
     ("escape ends a tree", TREE),
     ("variable escape ends a tree", TREE),
     ("variable past 255", TREE),
@@ -138,6 +138,8 @@ pub const FAULTS: [(&str, u8); 11] = [
     ("saved entry of two entries", SAVED_ONE),
     ("float end before the begin", STEP),
     ("float end past the proof", STEP),
+    ("goal step at the proof's end", STEP),
+    ("goal step before the proof", STEP),
 ];
 
 pub fn fault(name: &str) -> (Rig, u8) {
@@ -213,6 +215,23 @@ pub fn fault(name: &str) -> (Rig, u8) {
                 vec![0xFF, 0xBF]
             };
             spare_put(&mut rig, fend + at, &put);
+            (rig, f.goal)
+        }
+        "goal step at the proof's end" | "goal step before the proof" => {
+            let f = faulty(|_, _| {});
+            let mut rig = f.rig();
+            let (step, proof, end) = (
+                rig.label("PW_STEP"),
+                rig.label("PV_PROOF"),
+                rig.label("PV_PEND"),
+            );
+            let from = if name.ends_with("end") { end } else { proof };
+            let mut at = spare_get(&mut rig, from, 2);
+            if name.ends_with("before the proof") {
+                let v = u16::from_le_bytes([at[0], at[1]]) - 1;
+                at = v.to_le_bytes().to_vec();
+            }
+            spare_put(&mut rig, step + 2 * u16::from(f.goal), &at);
             (rig, f.goal)
         }
         _ => panic!("no fault {name}"),

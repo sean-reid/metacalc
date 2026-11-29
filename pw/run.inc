@@ -89,6 +89,9 @@ pgh_next:
 	dec e
 	jr nz,pgh_skip
 pgh_there:
+	ld bc,2
+	call pw_room
+	jp nz,pw_leave
 	ld a,(hl)
 	or a
 	jp nz,pg_bad_goalarg

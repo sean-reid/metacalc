@@ -213,6 +213,21 @@ pg_chkrun:
 	jp c,pg_bad_step
 	ret
 
+; in: DE = an address. Leaves with PW_ERR_STEP unless the proof's first byte <= DE < the proof's end.
+; Destroys HL, A.
+pg_inside:
+	ld hl,(pv_pend)
+	or a
+	sbc hl,de
+	jp z,pg_bad_step
+	jp c,pg_bad_step
+	ld hl,(pv_proof)
+	or a
+	sbc hl,de
+	ret c
+	ret z
+	jp pg_bad_step
+
 ; in: A = a goal's number. out: pt_kind (0 built by replacement, 1 a hypothesis of the theorem, 2
 ; the root), pt_j (the assertion whose conclusion it is built from, the theorem for 1 and 2), pt_want
 ; (the hypothesis's number among all of them for 1, else FFh), pt_skip (the essential hypothesis's
@@ -226,6 +241,7 @@ pg_info:
 	ld e,(hl)
 	inc hl
 	ld d,(hl)
+	call pg_inside
 	ld a,(pv_rpage)
 	out (7),a
 	ld a,(de)
@@ -233,7 +249,9 @@ pg_info:
 	cp $F0
 	jr c,pgi_small
 	sub $F0
-	ld h,a
+	ld b,a
+	call pg_inside
+	ld h,b
 	ld a,(de)
 	ld l,a
 	ld de,$F0
