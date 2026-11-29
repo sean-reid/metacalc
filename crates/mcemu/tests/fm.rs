@@ -38,6 +38,8 @@ mod layout;
 mod libraries;
 #[path = "fm/nodes.rs"]
 mod nodes;
+#[path = "fm/put.rs"]
+mod put;
 #[path = "fm/rig.rs"]
 mod rig;
 #[allow(dead_code)]

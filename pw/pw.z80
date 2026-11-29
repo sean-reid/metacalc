@@ -126,7 +126,7 @@
 ;                         the next goal's start, the last one's the links, less its own
 ;   PW_LINKS   $FB93 360  the subgoals of the goals one after the other, a goal's number a byte
 ; and one more word of the kernel's first page, the ready mark kv_ready (KERNEL_RAM_LOW + $A0, 2
-; bytes), which a start clears: see the kernel's mark below. The walk writes nothing else on the
+; bytes), which a start clears or sets to FM_WALKED: see the kernel's mark below. The walk writes nothing else on the
 ; spare page but the reader's bounce buffer, and in bank B only the reader's state: what lib_proof
 ; and the record reads write, and lr_bufp, lr_scratch, lr_tr, lr_k and lr_cn for the entries'
 ; arguments; and the caller's block. It never writes the rest of the kernel's first page, fm's
@@ -140,12 +140,15 @@
 ; The kernel's mark. The borrowed bytes of FM_LOW hold the kernel's floats, stack, cache of sound
 ; records, saved starts and the first plane of its CRC table, and kernel_verify trusts the cache
 ; whenever kv_ready holds READY_MAGIC. A start that reaches the tables reads kv_ready before its
-; first write to the borrowed bytes, whatever it holds, writes 0 there: the kernel refuses until
-; kernel_init has run, and fm's next session finds a mark that is not its own and closes as it does
-; after any kernel entry, its statements and its symbol width cache lost. A caller that draws after
-; a walk calls fm_open again, which rebuilds the cache and the statement store. The walk never
-; writes FM_OWNED or READY_MAGIC. A continue and a find do not touch the mark, and a start that
-; returns before its first write leaves it.
+; first write to the borrowed bytes, writes FM_WALKED there when it held FM_OWNED or FM_WALKED and 0
+; otherwise: the kernel refuses until kernel_init has run, and fm's next session but fm_drop finds a
+; mark that is not its own and closes as it does after any kernel entry, its statements and its
+; symbol width cache lost. A caller that draws after a walk calls fm_open again, which rebuilds the
+; cache and the statement store, or fm_drop, which takes the walk over (fm/fm.z80 gives the whole
+; order). The walk never writes FM_OWNED or READY_MAGIC. A continue and a find do not write the
+; mark, and a start that returns before its first write leaves it. A continue and a find refuse
+; with 48 unless the mark is FM_WALKED or 0, so a kernel call, an fm session or a load since the
+; walk made it something else.
 ;
 ; Fm's statements. A start that returns anything but a refusal before its first write destroys the
 ; statements fm has loaded and its symbol width cache and closes fm through the mark: the caller

@@ -11,7 +11,7 @@ const HEAD: &str = "$c ( ) -> -. <-> /\\ \\/ A. E. = e. { } | , wff |- setvar cl
     wn $a wff -. ph $.\nwi $a wff ( ph -> ps ) $.\nwb $a wff ( ph <-> ps ) $.\n\
     wa $a wff ( ph /\\ ps ) $.\nwo $a wff ( ph \\/ ps ) $.\n\
     wal $a wff A. x ph $.\nwex $a wff E. x ph $.\n\
-    weq $a wff x = y $.\nwceq $a wff A = B $.\nwcel $a wff A e. B $.\n\
+    wceq $a wff A = B $.\nwcel $a wff A e. B $.\n\
     cv $a class x $.\ncab $a class { x | ph } $.\n";
 
 const AXIOMS: &str = "ax-1 $a |- ( ph -> ( ps -> ph ) ) $.\n\
@@ -53,8 +53,12 @@ pub fn custom(extra: &str) -> Vec<u8> {
 /// Statements of set.mm's shapes: short and long, many hypotheses, a token wider than a narrow
 /// line, and one of 255 symbols.
 pub fn source() -> String {
-    format!("{HEAD}{AXIOMS}{}", longest())
+    format!("{HEAD}{AXIOMS}{}{EQ_SHAPE}", longest())
 }
+
+/// The conclusion of set.mm's weq: wceq directly over two cv nodes, a tree in which a node's only
+/// part is its child.
+pub const EQ_SHAPE: &str = "eqshape $a |- x = y $.\n";
 
 /// Constants that are each a syntax axiom of their own, so that a later syntax axiom has an index
 /// of 127 or more and its nodes take two bytes in a tree.

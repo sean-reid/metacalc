@@ -182,8 +182,8 @@ pwk_off:
 ; in: B = the interrupt flag, E = 0 for a start, 1 for a continue, 2 for a find, interrupts off.
 ; pws_have takes C = port 5 and D = port 7 as the caller left them. The caller's ports and stack
 ; pointer are kept in the spare page and the walk goes on the private stack. No instruction between
-; the two stack changes touches the stack. A start clears kv_ready before it
-; writes anything else.
+; the two stack changes touches the stack. A start writes FM_WALKED or 0 to
+; kv_ready before it writes anything else.
 pw_session:
 	in a,(7)
 	ld d,a

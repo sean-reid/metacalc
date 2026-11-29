@@ -132,14 +132,14 @@ fn fm_step_is_the_models_on_the_shipped_libraries() {
         got,
         [
             (
-                1287,
-                3259,
+                1282,
+                3254,
                 [7412, 3763, 3649, 3649],
                 [1722, 5371, 5485, 5485]
             ),
             (
-                1287,
-                6398,
+                1282,
+                6393,
                 [39561, 19403, 20171, 20156],
                 [6073, 26231, 25463, 25478]
             )
@@ -202,8 +202,8 @@ fn fm_span_is_the_models_on_the_shipped_libraries() {
     assert_eq!(
         got,
         [
-            (13257, 13257, 33246, 16813, 6703, 333),
-            (25152, 25152, 66931, 33340, 27086, 2358)
+            (13252, 13252, 33241, 16808, 6703, 333),
+            (25147, 25147, 66926, 33335, 27086, 2358)
         ],
         "fm_span unfolded median and worst, worst with stale folds, worst with a node hidden, over prop and ring"
     );

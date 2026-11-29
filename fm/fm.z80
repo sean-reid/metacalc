@@ -18,7 +18,7 @@
 ; Memory, placed by app/src/ram_map.inc. FM_RAM is in bank C of the kernel's spare page
 ; KERNEL_RAM_PAGE, from KERNEL_RAM_HIGH, $1E00 bytes, which the kernel uses only inside a kernel
 ; call; fm maps the page in every public routine and keeps everything there:
-;   +$000 $100  variables (fm/ram.inc), $E2 bytes of them, among them fv_rows and fv_rwid, 32 bytes
+;   +$000 $100  variables (fm/ram.inc), $E3 bytes of them, among them fv_rows and fv_rwid, 32 bytes
 ;               each: the line count of each loaded statement and the width it was counted at,
 ;               current when bit 1 of the statement's header byte 7 is set
 ;   +$100 $100  fm's private stack, FM_STACK_TOP at +$200
@@ -61,10 +61,13 @@
 ;   +$B00 $180  FM_DEPTH, the depth of each node
 ;   +$C80 $180  FM_FOLDS, the fold flag of each node, 0 or 1, in the same row as its FM_FIRST
 ;               entry; cleared for a statement when its table is built
-;   +$E00 $300  FM_TREES, the trees of the statements a goal build leaves, each a length word and the
-;               tree's bytes, from the start of the store to fv_tre, the address of its free end;
-;               nothing in fm reads or writes it yet, and fv_walk, one byte of the variables,
-;               is for fm_drop to set when it takes over from a walk
+
+;   +$E00 $300  FM_TREES, the trees of the put statements, each a length word and the tree's bytes,
+;               in the order the statements were put, from the start of the store to fv_tre, the
+;               address of its free end. pw_goal builds a tree at fv_tre and fm_put takes it in;
+;               fm_nodes reads a put statement's tree there. fv_walk, one byte of the variables, is
+;               nonzero from an fm_drop that took over a walk until fm_open or the first node table,
+;               and tells pw_goal that the bytes under fm are a walk's
 ; FM_SCRATCH is 256 bytes in bank B, in saveSScreen after UI_VARS, for the buffers the reader's
 ; accessors write and the glyph codes of a run of tokens; it holds nothing between calls.
 ;
@@ -103,8 +106,10 @@
 ; nothing else makes the kernel treat it as set. On entry a session reads the mark: unless it holds
 ; FM_OWNED, some kernel entry (kernel_init, good or refused, or kernel_reset) or the start of a
 ; proof walk has run since the last fm session and may have written either region, so fm is
-; closed: every routine but fm_open then returns FM_ERR_NOT_OPEN and draws nothing. Then the
-; session always writes FM_OWNED to the mark, so kernel_verify, kernel_crc_begin and kernel_crc_chunk refuse until kernel_init runs again. An
+; closed: every routine but fm_open then returns FM_ERR_NOT_OPEN and draws nothing. The one
+; exception is fm_drop on the mark FM_WALKED, which a walk's start leaves when it found FM_OWNED
+; or FM_WALKED there: the session keeps fm's open mark and the mark, and fm_drop takes both over.
+; Every other session then writes FM_OWNED to the mark, so kernel_verify, kernel_crc_begin and kernel_crc_chunk refuse until kernel_init runs again. An
 ; fm call between kernel_crc_begin and the last kernel_crc_chunk therefore ends the CRC run: the
 ; next chunk is refused. A caller opens fm again with fm_open, which copies the glyph and shapes
 ; sections afresh; fm_open also keeps where the glyph section was, the flash page of the library,
@@ -121,10 +126,33 @@
 ; FM_KEEP_HIGH, FM_FIRST to the end of FM_FOLDS (fm/ram.inc). The walk keeps what a goal's
 ; statement pass needs in those two ranges, and the tables only the walk and pw_find read in the
 ; bytes a load writes. A start of the walk destroys the statements fm has loaded and its symbol
-; width cache, and writes 0 to the kernel's ready mark, whatever it held: the kernel then refuses
-; until kernel_init has run, and fm's next session closes. A caller that draws after a walk calls
-; fm_open again, which rebuilds the cache, and loads its statements again with fm_assertion or
-; fm_statement. The walk leaves fm's variables, the open mark and FM_STACK as they were.
+; width cache, and writes FM_WALKED to the kernel's ready mark when it held FM_OWNED or FM_WALKED,
+; else 0: the kernel then refuses until kernel_init has run, and every fm session but fm_drop on
+; FM_WALKED closes fm. A caller that draws after a walk calls fm_open again, which rebuilds the
+; cache, and loads its statements again with fm_assertion or fm_statement, or calls fm_drop and
+; goes on with the order below. The walk leaves fm's variables, the open mark and FM_STACK as they
+; were.
+;
+; The order of a proof view, each step owning what it names and destroying what it says:
+;   fm_open        owns FM_GLYPHS, FM_SECOND, FM_SYMW, FM_SYMF and all of fm's memory; destroys any
+;                  walk's table and clears fv_walk.
+;   pw_shape, pw_more to ready: own FM_TOKENS and FM_LOW from +$100 to +$E00, the walk's table, and
+;                  write FM_WALKED to the ready mark; destroy fm's statements and width cache.
+;   pw_find        reads the table; writes nothing of fm's. Refused (48) once the mark is neither
+;                  FM_WALKED nor 0.
+;   fm_drop        gives FM_OWNED back; empties the store, FM_SYMF and the tree store (fv_tre =
+;                  FM_TREES); sets fv_walk. Destroys nothing of the walk that pw_goal reads
+;                  (FM_KEEP_LOW, FM_KEEP_HIGH), and the table pw_find reads: a find after it is
+;                  refused.
+;   pw_goal, pw_goal_more, then fm_put, for the goal and each subgoal in order: pw_goal reads
+;                  FM_KEEP_LOW and FM_KEEP_HIGH, builds in FM_TOKENS above fv_tokp and at the free
+;                  end of the tree store, leaves the tokens in FM_SCRATCH; fm_put appends them.
+;                  A refused put changes no byte of the store.
+;   fm_select, fm_nodes for each statement in order; fm_trim at the first FM_ERR_LIMIT. The first
+;                  node table overwrites FM_KEEP_LOW and FM_KEEP_HIGH and clears fv_walk, so
+;                  pw_goal is refused from then on and a walk's table is dead.
+;   fm_fit_each, fm_draw. A new view starts with pw_shape; fm stays open and the walk's start
+;                  writes FM_WALKED again.
 ;
 ; The test image (crates/mcemu/tests/routines/reader_test.z80) starts at $1400, in page 0, because
 ; the kernel, the reader, the canvas and fm together are longer than one 16 KB page. The app
@@ -167,7 +195,8 @@
 ;                      The node tables of an earlier load are gone and the cursor is cleared, also
 ;                      when the call is refused after the open check.
 ;   fm_select     in:  E = statement, numbered as fm_statement numbers them: the hypotheses from
-;                      0, FFh the conclusion
+;                      0, FFh the conclusion; in a store of put statements the hypotheses are
+;                      numbered from 0 in the order they were put, the first put being FFh
 ;                 out: A = status, B = its token count. Makes the statement the one fm_rows,
 ;                      fm_draw, fm_nodes, fm_fold, fm_folded and fm_cursor work on, and clears the
 ;                      cursor. Reads no flash and copies no token or node: the stored statement
@@ -216,7 +245,8 @@
 ;                      whose only part is a child has no node of its own: the child takes its
 ;                      place at its depth. A statement the library has no tree for is one node
 ;                      over every token, depth 0, as is every statement of a library with no
-;                      trees; the host model, unlike fm, parses the grammar itself for a library
+;                      trees; a put statement's tree is read from the tree store in place of the
+;                      library and checked the same way; any build clears fv_walk; the host model, unlike fm, parses the grammar itself for a library
 ;                      that exports its database and stores no trees. A variable's symbol id in
 ;                      a tree is one byte, because fm_tree_node refuses a larger one. The table is
 ;                      built once and stays valid across fm_select, until the next fm_assertion,
@@ -323,6 +353,41 @@
 ;                      are placed as ly_scan places them. The cursor is left as it was; 134 bytes of code. Statuses, in
 ;                      order: FM_ERR_NOT_OPEN, FM_ERR_INDEX when the table is not built or has no node E,
 ;                      FM_ERR_CLIPPED. On a nonzero status B = 0 and C is undefined.
+;   fm_drop       in:  nothing
+;                 out: A = status, B = 0. With fm open and the mark FM_OWNED: drops the loaded
+;                      statements as a load does, clears FM_SYMF so widths are measured again,
+;                      sets fv_tre to FM_TREES and clears fv_walk. With the mark FM_WALKED and fm's
+;                      open mark intact: the same, writes FM_OWNED and sets fv_walk. Writes the
+;                      variables the store keeps, FM_HDR's first eight bytes, FM_SYMF and the ready
+;                      mark, besides the session's. FM_ERR_NOT_OPEN otherwise, after which fm is
+;                      closed and the mark is FM_OWNED.
+;   fm_put        in:  B = the token count, the symbol ids in FM_SCRATCH, HL = the length of the tree
+;                      in bytes, the tree at fv_tre after a length word, in FM_TREES
+;                 out: A = status, B = the statements in the store. Appends the statement as a load
+;                      does: the same token records, widths, gaps, flags and the same header, but
+;                      byte 6 holds FEh, which marks a tree in the tree store, and bit 0 of byte 7 is
+;                      clear. Writes HL as the tree's length word, and moves fv_tre past the tree.
+;                      The first statement put into an emptied store is the conclusion (fv_last =
+;                      0), each later one a hypothesis, fv_nhyps = the statements less one. Selects
+;                      nothing and builds no node table. FM_ERR_LIMIT: 32 statements or 768 tokens
+;                      held, or the tree does not fit the 768 bytes of the tree store, which includes
+;                      a length that wraps. FM_ERR_BAD: a symbol id past the glyph map or a token
+;                      wider than 255 pixels. A refused call leaves the store, the counts, fv_tre and
+;                      the selection as they were; it may have written the header slot and the
+;                      records past the store's end and the width cache.
+;   fm_trim       in:  E = a statement's index, 0 the first put
+;                 out: A = status, B = the statements left. Drops that statement and every later one:
+;                      the statement and token counts, the token end, fv_tre and the node rows go back
+;                      to where that statement began (tables built in statement order), the
+;                      conclusion is selected and the cursor is cleared. E = 0 empties the store as
+;                      fm_drop does and keeps the width cache and fv_walk. What the store holds
+;                      afterwards is byte for byte what a store that only held the earlier statements
+;                      holds, the header bytes and records past the count apart. FM_ERR_INDEX: E at
+;                      or past the count, or the store is not one of put statements.
+;   fm_fit_each   in:  B, D, E as fm_fit
+;                 out: as fm_fit. Does what fm_fit does when there are more statements than lines,
+;                      whatever the count: every statement alone to one line at width D, then the
+;                      conclusion alone to B lines at width E, and to one line when it cannot fit B.
 ; Other statuses: FM_ERR_NOT_OPEN, from every routine but fm_open.
 ; Register C: only fm_span defines it, as the end of the span; after every other routine C is undefined.
 
@@ -330,6 +395,8 @@
 .org $4000
 #endif
 
+; fm/drop.inc, fm/put.inc and fm/trim.inc are not included here: ui/glyph.inc places each whole in
+; a hole of the canvas's aligned blocks when FM_EMBEDDED is defined.
 #include "fm/ram.inc"
 #include "fm/session.inc"
 #include "fm/open.inc"
