@@ -253,23 +253,55 @@ impl Lister {
 
 fn keys(pass: &mut Pass) {
     let mut o = on_screen(pass, Kind::All, Table::None);
-    for (name, scan, want) in [
-        ("down", DOWN, SCR_REDRAW),
-        ("right", RIGHT, SCR_REDRAW),
-        ("up", UP, SCR_REDRAW),
-        ("left", LEFT, SCR_REDRAW),
-        ("letter", LETTER, SCR_STAY),
-        ("f2", F2, SCR_STAY),
-        ("f5", F5, SCR_STAY),
+    for (name, scan, want, draw, flag) in [
+        ("down", DOWN, SCR_REDRAW, "draw down in view", Some(0)),
+        ("right", RIGHT, SCR_REDRAW, "draw right", None),
+        ("up", UP, SCR_REDRAW, "draw up in view", Some(0)),
+        ("left", LEFT, SCR_REDRAW, "draw left", None),
+        ("letter", LETTER, SCR_STAY, "", None),
+        ("f2", F2, SCR_STAY, "", None),
+        ("f5", F5, SCR_STAY, "", None),
     ] {
         o.press(scan);
         let t = o.list.trace("sections_key", pass.mask, pass.speed);
         assert_eq!(t.action, want, "key {name}");
+        if let Some(case) = flag {
+            assert_eq!(
+                (o.list.run.byte("scr_patch"), o.list.run.byte("SX_CASE")),
+                (1, case),
+                "key {name} asks for a partial draw that leaves the first title"
+            );
+        } else if want == SCR_REDRAW {
+            assert_eq!(o.list.run.byte("scr_patch"), 0, "key {name}: a full draw");
+        }
         pass.put(&format!("key {name}"), &[t]);
         if want == SCR_REDRAW {
             let t = o.list.trace("sections_draw", pass.mask, pass.speed);
-            pass.put(&format!("draw after {name}"), &[t]);
+            pass.put(draw, &[t]);
         }
+        o.release(scan);
+    }
+    for (name, scan, from, to) in [("down", DOWN, 0, 5), ("up", UP, 6, 1)] {
+        let mut o = on_screen(pass, Kind::All, Table::None);
+        o.list.goto_title(from);
+        o.list.goto_title(to);
+        let was = o.list.sections();
+        assert_eq!(
+            was.cursor - was.top,
+            if scan == DOWN { 5 } else { 0 },
+            "{name}: the cursor is on the row the move scrolls from"
+        );
+        o.press(scan);
+        let t = o.list.trace("sections_key", pass.mask, pass.speed);
+        assert_eq!(t.action, SCR_REDRAW, "key {name} scrolls");
+        assert_eq!(
+            (o.list.run.byte("scr_patch"), o.list.run.byte("SX_CASE")),
+            (1, if scan == DOWN { 1 } else { 2 }),
+            "key {name} asks for a partial draw that scrolls by one"
+        );
+        pass.put(&format!("key {name} scrolling"), &[t]);
+        let t = o.list.trace("sections_draw", pass.mask, pass.speed);
+        pass.put(&format!("draw {name} scrolled"), &[t]);
         o.release(scan);
     }
     for (name, scan) in [("up", UP), ("left", LEFT)] {
@@ -296,7 +328,7 @@ fn keys(pass: &mut Pass) {
     let t = o.list.trace("sections_key", pass.mask, pass.speed);
     assert_eq!(t.action, SCR_REDRAW);
     let t = o.list.trace("sections_draw", pass.mask, pass.speed);
-    pass.put("draw near the last", &[t]);
+    pass.put("draw up in view near the last", &[t]);
     o.release(UP);
     let mut o = on_screen(pass, Kind::All, Table::None);
     o.press(CLEAR);
@@ -313,7 +345,7 @@ fn keys(pass: &mut Pass) {
     o.release(ENTER);
     let mut o = on_screen(pass, Kind::All, Table::None);
     o.list.fail_at(0, "far_lib_title", 4, 0x54);
-    o.press(DOWN);
+    o.press(RIGHT);
     o.list.trace("sections_key", pass.mask, pass.speed);
     let t = o.list.trace("sections_draw", pass.mask, pass.speed);
     pass.put("draw with a refused row", &[t]);
@@ -458,16 +490,18 @@ pub fn traced(site: &Site, want: &[(&str, u16)]) {
 /// speeds, with interrupts masked. "key enter X" is sections_key answering a jump whose landing X is
 /// the list's land that follows it; "list_enter after X" is the list's enter that runs between them.
 pub const STUB_FIGURES: &[(&str, u16)] = &[
-    ("draw after down", 26),
-    ("draw after left", 26),
-    ("draw after right", 26),
-    ("draw after up", 26),
+    ("draw down in view", 24),
+    ("draw down scrolled", 26),
     ("draw first all", 26),
     ("draw first axioms", 26),
     ("draw first nothing", 26),
     ("draw first theorems", 26),
     ("draw first unchecked", 26),
-    ("draw near the last", 26),
+    ("draw left", 26),
+    ("draw right", 26),
+    ("draw up in view", 24),
+    ("draw up in view near the last", 24),
+    ("draw up scrolled", 26),
     ("draw with a refused row", 26),
     ("enter all", 18),
     ("enter axioms", 18),
@@ -478,6 +512,7 @@ pub const STUB_FIGURES: &[(&str, u16)] = &[
     ("key clear", 4),
     ("key down", 4),
     ("key down at the last", 4),
+    ("key down scrolling", 4),
     ("key enter direct above", 18),
     ("key enter direct below", 18),
     ("key enter direct same", 18),
@@ -494,6 +529,7 @@ pub const STUB_FIGURES: &[(&str, u16)] = &[
     ("key right at the last", 4),
     ("key up", 4),
     ("key up at the first", 4),
+    ("key up scrolling", 4),
     ("land direct above", 4),
     ("land direct below", 6),
     ("land direct same", 4),
