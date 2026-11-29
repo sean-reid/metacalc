@@ -66,7 +66,7 @@ fn region(app: &App, addr: u16, sp: u16) -> String {
 /// Runs the routine `label` from its entry to its return with a watch on bank B, interrupts off, and
 /// returns every write it and what it called made, each as the name of its region and, for a write the
 /// screen's own code made, whether it was.
-fn watched(walker: &mut Walker, label: &str) -> Vec<(String, u16, bool)> {
+pub fn watched(walker: &mut Walker, label: &str) -> Vec<(String, u16, bool)> {
     let run = &mut walker.list.run;
     let at = run.shell.app.label(label);
     run.run_to_addr(label, at, WAIT);
@@ -105,11 +105,11 @@ fn watched(walker: &mut Walker, label: &str) -> Vec<(String, u16, bool)> {
         .collect()
 }
 
-fn names(writes: &[(String, u16, bool)]) -> BTreeSet<String> {
+pub fn names(writes: &[(String, u16, bool)]) -> BTreeSet<String> {
     writes.iter().map(|w| w.0.clone()).collect()
 }
 
-fn set(of: &[&str]) -> BTreeSet<String> {
+pub fn set(of: &[&str]) -> BTreeSet<String> {
     of.iter().map(|s| s.to_string()).collect()
 }
 

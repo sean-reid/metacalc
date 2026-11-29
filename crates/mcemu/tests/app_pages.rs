@@ -82,6 +82,8 @@ mod dist_large;
 #[allow(dead_code)]
 #[path = "app_pages/dist_lib.rs"]
 mod dist_lib;
+#[path = "app_pages/dist_more.rs"]
+mod dist_more;
 #[path = "app_pages/dist_power.rs"]
 mod dist_power;
 #[path = "app_pages/dist_real.rs"]
@@ -96,8 +98,12 @@ mod dist_rig;
 mod dist_rows;
 #[path = "app_pages/dist_screens.rs"]
 mod dist_screens;
+#[path = "app_pages/dist_shapes.rs"]
+mod dist_shapes;
 #[path = "app_pages/dist_straddle.rs"]
 mod dist_straddle;
+#[path = "app_pages/dist_table.rs"]
+mod dist_table;
 #[path = "app_pages/dist_watch.rs"]
 mod dist_watch;
 #[path = "app_pages/draw.rs"]
