@@ -68,7 +68,9 @@ pub fn trace_here(run: &mut Run, label: &str, mask: bool, speed: u8) -> Trace {
     run.m().load_ram(sp - 256, &fill);
     let before = (run.m().regs().iff1, run.m().in_port(0x20) & 1);
     let back = match label {
-        "list_key" | "theorem_key" | "dist_key" => run.shell.app.label("scr_key") + 5,
+        "list_key" | "theorem_key" | "dist_key" => {
+            run.shell.app.label("scr_key") + crate::shellrig::ENTRY_LEN
+        }
         _ => ret,
     };
     run.run_to_addr(&format!("the return of {label}"), back, WAIT);

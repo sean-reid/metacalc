@@ -215,6 +215,7 @@ fn refused(case: &str, speed: u8, at: usize, hooks: &[(&str, u8)], want: [u16; 5
 
 #[test]
 fn every_status_fm_can_refuse_with_settles_the_preview_with_nothing_at_both_speeds() {
+    let _forced = crate::frame_rig::expect_forced_at_least(48);
     let cut = clipped_assertion(with_library());
     for speed in [0, 1] {
         refused(

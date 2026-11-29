@@ -306,5 +306,5 @@ fn draw_calls_only_the_top_screens_draw_and_refresh_only_its_enter_in(ei: bool) 
 #[test]
 fn the_variables_use_the_bytes_the_header_says() {
     let rig = Rig::new(REAL);
-    assert_eq!(rig.label("SCR_USED"), 41);
+    assert_eq!(rig.label("SCR_USED"), 42);
 }

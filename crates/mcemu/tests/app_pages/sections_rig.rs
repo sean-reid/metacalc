@@ -215,6 +215,34 @@ pub fn title_counts(built: &Built) -> Vec<usize> {
         .collect()
 }
 
+/// The cursor and the first title shown of a sections screen, when that is the state.
+pub fn place(state: &State) -> Option<(usize, usize)> {
+    match state {
+        State::Sections { cursor, top, .. } => Some((*cursor, *top)),
+        _ => None,
+    }
+}
+
+/// The mask the blit of a key's frame sends, from the model's cursor and first title before and after
+/// it: UP and DOWN that move the cursor send row 0 and the two rows whose inversion changes when the first
+/// title stays, and rows 0 to 6 when it moves by one; every other key sends all eight.
+pub fn mask_of(scan: u8, was: (usize, usize), now: (usize, usize)) -> crate::frame_rig::Mask {
+    use crate::frame_rig::Mask;
+    if (scan != UP && scan != DOWN) || was.0 == now.0 {
+        return Mask::Full;
+    }
+    assert!(
+        was.1.abs_diff(now.1) <= 1,
+        "a step moves the first title by at most one"
+    );
+    if was.1 == now.1 {
+        let row = |(cursor, top): (usize, usize)| 1u8 << (cursor - top + 1);
+        Mask::Exact(1 | row(was) | row(now))
+    } else {
+        Mask::Exact(0x7F)
+    }
+}
+
 /// The model's open sections screen: cursor, first title shown and the count.
 pub struct At {
     pub cursor: usize,
@@ -272,9 +300,6 @@ impl Lister {
         assert_eq!(self.run.top_kind(), KIND_SECTIONS, "still on the screen");
         let at = self.sections();
         self.same_sections(&format!("after {scan:02X}"), &at);
-        self.run
-            .shell
-            .assert_lcd_holds_the_frame(&format!("sections after {scan:02X}"));
         drew
     }
 

@@ -2,46 +2,10 @@
 //! kind's enter ran, and the keys the shell takes.
 
 use crate::app::*;
+pub use crate::frame_counts::{assert_lcd_checks, count_lcd_check, reset_lcd_checks};
 use crate::list_rig::LIMIT;
 use crate::realos::BASE;
-use crate::ui_support::same_frame;
 use mcemu::{Machine, Stop};
-use std::cell::RefCell;
-use std::collections::BTreeMap;
-
-thread_local! {
-    static LCD_CHECKS: RefCell<BTreeMap<u8, usize>> = const { RefCell::new(BTreeMap::new()) };
-}
-
-/// Frames this thread has checked against the LCD since the last `reset_lcd_checks`, by the kind of
-/// the screen on top. A frame counts once, however many times it is checked.
-pub fn lcd_checks() -> BTreeMap<u8, usize> {
-    LCD_CHECKS.with(|c| c.borrow().clone())
-}
-
-/// Starts counting the frames checked against the LCD again.
-pub fn reset_lcd_checks() {
-    LCD_CHECKS.with(|c| c.borrow_mut().clear());
-}
-
-/// Asserts that every kind in `kinds` had at least `floor(kind)` frames checked since the last reset, and
-/// prints the counts.
-pub fn assert_lcd_checks(
-    what: &str,
-    kinds: impl IntoIterator<Item = u8>,
-    floor: impl Fn(u8) -> usize,
-) {
-    let got = lcd_checks();
-    println!("{what}: frames checked against the LCD by kind {got:?}");
-    for kind in kinds {
-        let (n, want) = (got.get(&kind).copied().unwrap_or(0), floor(kind));
-        assert!(want > 0, "{what}: kind {kind} has a floor");
-        assert!(
-            n >= want,
-            "{what}: {n} frames of kind {kind} checked, floor {want}"
-        );
-    }
-}
 
 pub const F1: u8 = 0x35;
 pub const F2: u8 = 0x34;
@@ -81,7 +45,11 @@ const ENTERS: u16 = 0xB510;
 pub const FLAG: u16 = 0xB520;
 pub const SCR_KEYS: u16 = 0xB530;
 const WAITING: u16 = 0xB540;
-const IDLES: u16 = 0xB542;
+pub const IDLES: u16 = 0xB542;
+const ARMS: u16 = 0xB544;
+pub const ARM_HOOK: u16 = 0xB460;
+/// The bytes of the hook on app_arm: the counter's five instructions, `ld a,(APP_SENTINEL_FRAME)` and `jp`.
+pub const ARM_HOOK_LEN: u16 = 15;
 const KEY_HOOK: u16 = 0xB4C0;
 const BLIT_HOOK: u16 = 0xB440;
 const ENTER_HOOK: u16 = 0xB560;
@@ -100,6 +68,40 @@ fn put(m: &mut Machine, at: u16, limit: u16, code: &[u8]) {
         code.len()
     );
     m.load_ram(at, code);
+}
+
+/// The bytes scr_key and scr_idle start with: `ld c,id`, `ld hl,scr_patch`, `ld (hl),0`, `call scr_on_top`.
+pub const ENTRY_LEN: u16 = 10;
+
+/// What a framework without scr_patch starts those routines with: `ld c,id`, `call scr_on_top`.
+const BARE_ENTRY_LEN: u16 = 5;
+
+/// How many bytes `built`'s scr_key and scr_idle start with before the call to scr_on_top.
+pub fn entry_len(built: &Built) -> u16 {
+    if built.try_label("scr_patch").is_some() {
+        ENTRY_LEN
+    } else {
+        BARE_ENTRY_LEN
+    }
+}
+
+/// The first `entry_len` bytes of the routine at `at`, which must be what the framework's source
+/// starts with: a hook that runs them again would otherwise go on running a routine that changed.
+fn entry_of(m: &mut Machine, built: &Built, at: u16, id: u8) -> Vec<u8> {
+    let [o0, o1] = built.label("scr_on_top").to_le_bytes();
+    let want = match built.try_label("scr_patch") {
+        Some(patch) => {
+            let [p0, p1] = patch.to_le_bytes();
+            vec![0x0E, id, 0x21, p0, p1, 0x36, 0x00, 0xCD, o0, o1]
+        }
+        None => vec![0x0E, id, 0xCD, o0, o1],
+    };
+    let got = m.read_flash(BASE, usize::from(at - 0x4000), want.len());
+    assert_eq!(
+        got, want,
+        "the routine at {at:04X} no longer starts as its rig hook assumes"
+    );
+    got
 }
 
 /// `push hl`, `ld hl,(counter)`, `inc hl`, `ld (counter),hl`, `pop hl`, `jp then`.
@@ -171,18 +173,19 @@ pub enum Enter {
 /// scr_idle, and the failing enters `enter` asks for.
 pub fn install_hooks(m: &mut Machine, built: &Built, enter: Enter) {
     m.load_ram(BLITS, &[0; (ENTER_HOOK - BLITS) as usize]);
-    // scr_key starts `ld c,SCR_AT_KEY`, `call scr_on_top`: five bytes the hook runs itself.
+    // scr_key starts `ld c,SCR_AT_KEY`, `ld hl,scr_patch`, `ld (hl),0`, `call scr_on_top`: ten bytes the
+    // hook runs itself, after it has checked that the routine starts that way.
     let key = built.label("scr_key");
     let [c0, c1] = SCR_KEYS.to_le_bytes();
-    let [o0, o1] = built.label("scr_on_top").to_le_bytes();
-    let [r0, r1] = (key + 5).to_le_bytes();
-    let hook = [
-        0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0xE1, 0x0E, 0x04, 0xCD, o0, o1, 0xC3, r0, r1,
-    ];
+    let [r0, r1] = (key + entry_len(built)).to_le_bytes();
+    let mut hook = vec![0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0xE1];
+    hook.extend(entry_of(m, built, key, 0x04));
+    hook.extend([0xC3, r0, r1]);
     put(m, KEY_HOOK, BLITS, &hook);
     let [h0, h1] = KEY_HOOK.to_le_bytes();
     m.load_flash(BASE, usize::from(key - 0x4000), &[0xC3, h0, h1]);
     count_idle_point(m, built);
+    count_arms(m, built);
     let far = built.label("far_page1");
     put(m, BLIT_HOOK, KEY_HOOK, &counting_hook(BLITS, far));
     hook_stub(m, built, "far_ui_blit", BLIT_HOOK);
@@ -229,9 +232,11 @@ pub struct Shell {
     pub patience: u32,
     /// The count of blits when the LCD was last checked against the frame.
     pub checked: Option<u16>,
+    /// What the frame checks remember between frames.
+    pub notes: crate::frame_rig::Notes,
 }
 
-fn patch_slot(m: &mut Machine, built: &Built, kind: u8, slot: usize, to: u16) {
+pub fn patch_slot(m: &mut Machine, built: &Built, kind: u8, slot: usize, to: u16) {
     let at = usize::from(built.label("screen_kinds") - 0x4000) + usize::from(kind - 1) * 10 + slot;
     m.load_flash(BASE, at, &to.to_le_bytes());
 }
@@ -243,6 +248,27 @@ fn patch_enter(m: &mut Machine, built: &Built, kind: u8, to: u16) {
 /// Points the idle slot of `kind`'s row in the kind table at `to`.
 pub fn patch_idle(m: &mut Machine, built: &Built, kind: u8, to: u16) {
     patch_slot(m, built, kind, 8, to);
+}
+
+/// Counts every call of app_arm, which the shell makes once after each blit returns: `jp` to a hook
+/// that counts and runs app_arm's first instruction, `ld a,(APP_SENTINEL_FRAME)`.
+fn count_arms(m: &mut Machine, built: &Built) {
+    let arm = built.label("app_arm");
+    let [f0, f1] = built.label("APP_SENTINEL_FRAME").to_le_bytes();
+    let first = m.read_flash(BASE, usize::from(arm - 0x4000), 3);
+    assert_eq!(
+        first,
+        [0x3A, f0, f1],
+        "app_arm no longer starts as its rig hook assumes"
+    );
+    let [r0, r1] = (arm + 3).to_le_bytes();
+    let mut hook = counting_hook(ARMS, 0);
+    hook.truncate(9);
+    hook.extend([0x3A, f0, f1, 0xC3, r0, r1]);
+    assert_eq!(hook.len(), usize::from(ARM_HOOK_LEN));
+    put(m, ARM_HOOK, KEY_HOOK, &hook);
+    let [h0, h1] = ARM_HOOK.to_le_bytes();
+    m.load_flash(BASE, usize::from(arm - 0x4000), &[0xC3, h0, h1]);
 }
 
 /// Counts every call of app_key_waiting and of scr_idle, as the hook on scr_key counts scr_key:
@@ -260,11 +286,11 @@ fn count_idle_point(m: &mut Machine, built: &Built) {
     put(m, WAITING_HOOK, IDLE_HOOK, &hook);
     jump(m, WAITING_HOOK, waiting);
     let idle = built.label("scr_idle");
-    let [o0, o1] = built.label("scr_on_top").to_le_bytes();
-    let [r0, r1] = (idle + 5).to_le_bytes();
+    let [r0, r1] = (idle + entry_len(built)).to_le_bytes();
     let mut hook = counting_hook(IDLES, 0);
     hook.truncate(9);
-    hook.extend([0x0E, 0x08, 0xCD, o0, o1, 0xC3, r0, r1]);
+    hook.extend(entry_of(m, built, idle, 0x08));
+    hook.extend([0xC3, r0, r1]);
     put(m, IDLE_HOOK, HOOKS.1, &hook);
     jump(m, IDLE_HOOK, idle);
 }
@@ -294,6 +320,7 @@ impl Shell {
             app,
             patience: 1,
             checked: None,
+            notes: Default::default(),
         }
     }
 
@@ -351,6 +378,12 @@ impl Shell {
     /// Times the enter of `kind` has run since the boot.
     pub fn enters(&mut self, kind: u8) -> u16 {
         self.word(ENTERS + 2 * u16::from(kind - 1))
+    }
+
+    /// Times the shell has armed the sentinel since the boot: once for each frame whose blit has
+    /// returned.
+    pub fn arms(&mut self) -> u16 {
+        self.word(ARMS)
     }
 
     /// Times the app has called app_key_waiting since the boot.
@@ -476,85 +509,23 @@ impl Shell {
     }
 
     /// The frame is `want`, the last blit sent every row, nothing has been drawn since, and the
-    /// LCD's memory holds the frame. Counted by `lcd_checks` on this thread.
+    /// LCD's memory holds the frame (`check_frame`). Counted by `lcd_checks` on this thread.
+    #[track_caller]
     pub fn shows(&mut self, what: &str, want: &[u8]) {
-        same_frame(what, &self.frame(), want);
-        self.assert_lcd_holds_the_frame(what);
+        self.check_frame(what, Some(want), crate::frame_rig::Mask::Full);
     }
 
     /// ui_sent is FFh, ui_dirty is 0 and the controller's memory equals the frame.
+    #[track_caller]
     pub fn assert_lcd_holds_the_frame(&mut self, what: &str) {
-        self.lcd_holds_the_frame(what, true);
+        self.check_frame(what, None, crate::frame_rig::Mask::Full);
     }
 
     /// As `assert_lcd_holds_the_frame` for a frame the app drew on its own, which may send only the
     /// rows it wrote: ui_sent is not 0.
+    #[track_caller]
     pub fn assert_lcd_holds_the_idle_frame(&mut self, what: &str) {
-        self.lcd_holds_the_frame(what, false);
-    }
-
-    fn lcd_holds_the_frame(&mut self, what: &str, full: bool) {
-        let blit: Vec<std::ops::Range<u16>> = [
-            ("ui_blit", "ui_blit_end"),
-            ("ui_blit_list", "ui_blit_list_end"),
-            ("bl_last", "bl_last_end"),
-        ]
-        .iter()
-        .map(|(start, end)| self.app.label(start)..self.app.label(end))
-        .collect();
-        for _ in 0..2_000 {
-            let m = &mut self.app.m;
-            if !(m.in_port(6) == DRAW_PAGE && blit.iter().any(|r| r.contains(&m.pc()))) {
-                break;
-            }
-            assert_eq!(m.run_app(200).stop, Stop::Limit, "{what}: the blit goes on");
-        }
-        let (sent, dirty) = (self.app.label("ui_sent"), self.app.label("ui_dirty"));
-        let (sent, dirty) = (self.peek(sent, 1)[0], self.peek(dirty, 1)[0]);
-        assert_eq!(dirty, 0, "{what}: ui_dirty");
-        if full {
-            assert_eq!(sent, 0xFF, "{what}: ui_sent");
-        } else {
-            assert_ne!(sent, 0, "{what}: the blit sent a row");
-        }
-        let frame = self.frame();
-        let lcd = self.app.m.lcd_ram();
-        let differ = (0..64 * 96)
-            .filter(|&i| {
-                let (y, x) = (i / 96, i % 96);
-                let lit = frame[y * 12 + x / 8] & (0x80 >> (x % 8)) != 0;
-                lcd.pixel(x, y) != lit
-            })
-            .count();
-        assert_eq!(
-            differ, 0,
-            "{what}: pixels where the LCD differs from the frame"
-        );
-        let drawn = self.blits();
-        if self.checked != Some(drawn) {
-            self.checked = Some(drawn);
-            let kind = self.top_kind();
-            LCD_CHECKS.with(|c| *c.borrow_mut().entry(kind).or_default() += 1);
-        }
-    }
-
-    /// The LCD's pixels packed 8 to a byte, which is what the OS copies over saveSScreen at an
-    /// auto power down.
-    pub fn lcd_bytes(&mut self) -> Vec<u8> {
-        let lcd = self.app.m.lcd();
-        (0..64)
-            .flat_map(|y| lcd.row(y).to_vec())
-            .collect::<Vec<bool>>()
-            .chunks(8)
-            .map(|px| px.iter().fold(0u8, |b, &lit| (b << 1) | u8::from(lit)))
-            .collect()
-    }
-
-    /// What an auto power down does to the app's RAM: the screen's pixels land over saveSScreen.
-    pub fn power_down(&mut self) {
-        let pixels = self.lcd_bytes();
-        self.at_rest();
-        self.app.poke(SAVE_SCREEN, &pixels);
+        self.check_frame(what, None, crate::frame_rig::Mask::Idle);
     }
 
     pub fn sentinel(&mut self) -> (u16, u16) {

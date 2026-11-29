@@ -112,6 +112,7 @@ fn an_enter_with_the_cursor_on_the_first_row_keeps_the_frame() {
 
 #[test]
 fn a_refused_read_for_the_cursors_predecessor_leaves_the_first_row_on_the_cursor_in_the_enter() {
+    let _forced = crate::frame_rig::expect_forced_at_least(2);
     let (cursor, top) = (21, 1);
     let mut list = list_under_a_notice(cursor, top);
     list.fail_at(0, "far_lib_kind_prev", 1, 4);
@@ -131,6 +132,7 @@ fn a_refused_read_for_the_cursors_predecessor_leaves_the_first_row_on_the_cursor
 
 #[test]
 fn a_refused_read_for_the_cursors_predecessor_leaves_the_first_row_on_the_cursor_in_a_move() {
+    let _forced = crate::frame_rig::expect_forced_at_least(5);
     let mut list = Lister::open(alternating(), None, 0);
     list.settle();
     list.go_to_kind(Kind::Theorems);

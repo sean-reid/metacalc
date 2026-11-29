@@ -49,6 +49,7 @@ impl Mirror {
             a,
             b,
             sp: 0,
+            patch: 0,
         }
         .given()
     }

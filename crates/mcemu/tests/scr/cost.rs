@@ -74,9 +74,28 @@ fn the_cost_of_a_key_is_small_and_stays_under_its_ceilings() {
     assert!(rolled <= CEIL_ROLLED, "failing PUSH {rolled}");
 }
 
-const CEIL_STAY: u32 = 600;
+const CEIL_STAY: u32 = 620;
+const CEIL_IDLE: u32 = 640;
 const CEIL_PUSH: u32 = 4400;
 const CEIL_PUSH_LOW: u32 = 1800;
 const CEIL_POP: u32 = 1200;
 const CEIL_JUMP: u32 = 1800;
 const CEIL_ROLLED: u32 = 7600;
+
+#[test]
+fn the_cost_of_an_idle_call_that_stays_is_small() {
+    let mut pair = Pair::opened(REAL, MAX_DEPTH);
+    pair.mirror.idle(Act::Stay, false, &[]);
+    let (out, log) = pair.rig.idle(Act::Stay, false, &[]);
+    let base = pair.rig.call("CALL_NOP", Regs::default()).tstates;
+    assert_eq!(log.len(), 1);
+    let regs = Regs {
+        hl: log[0].at,
+        ..Regs::default()
+    };
+    let fake = pair.rig.cost("fk1_idle", regs);
+    let cost = out.tstates - base - fake;
+    println!("scr_idle STAY: {cost} T-states");
+    assert!(cost <= CEIL_IDLE, "STAY {cost}");
+    assert!(cost >= 500, "STAY {cost}");
+}

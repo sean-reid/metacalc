@@ -19,6 +19,18 @@
 ;               again whole when they fit the row, and SX_USED then holds SX_LEN) and its indent. A row
 ;               whose title the reader refuses leaves SX_LEN and SX_USED as the row before wrote them
 ;   SX_RIGHT    "cursor/count" as glyph codes, SX_NAME the stage's name cut to its room, SX_TEXT a row
+;   SX_OLD, SX_CASE   the notes sections_key leaves for the draw after a move: SX_OLD is the cursor's
+;               row before the move (0 to 5), written by every move; SX_CASE is SX_VIEW (0) when an UP
+;               or DOWN leaves the first title shown as it is, SX_DOWN (1) when it moves the first
+;               title forward by one and SX_UP (2) when it moves it back by one, written only by an UP
+;               or DOWN that moves. The draw reads them only when scr_patch is not 0. They are never
+;               stale: scr_patch is 1 only after the latest scr_key ran this screen's sections_key,
+;               which wrote both just before it set it, and the shell draws once after every key that
+;               answers SCR_REDRAW, so no second key writes them before the draw reads them; a key
+;               that stays, an enter, a push, a pop, a jump and a refresh leave scr_patch 0 for the
+;               draw (the framework clears it before each key), and so does the shell after the
+;               refresh of an auto power down. SX_END is the first byte after them: 81 bytes of
+;               APP_TEXT are free there.
 ; The count is the only state a key reads that the frame lacks. The enter builds it again, with the stage
 ; table (APP_LIST) it reads the stage's end from, through libs_list: nothing of APP_COUNTS, APP_CRC or
 ; OP1 to OP5 is read or written by this screen's enter, key, draw or idle, none of which asks the store.
@@ -46,16 +58,34 @@
 ; sections_key   in: A = the key, HL = the frame. UP, DOWN, LEFT and RIGHT move the cursor by one or six
 ;                titles, never past either end, and move the first title as little as the model's reveal
 ;                does, answering SCR_REDRAW and writing bytes 2 and 3 of the frame, and 4 and 5 when the
-;                first title moves; one that moves nothing answers SCR_STAY with the frame and the
-;                variables untouched. ENTER and F1 answer SCR_JUMP with DE = the cursor's title's first
+;                first title moves, and SX_OLD; an UP or DOWN that moves also writes SX_CASE and sets
+;                scr_patch to 1, the framework's byte after scr_evict, and LEFT and RIGHT
+;                leave scr_patch as it was, which is 0. One that moves nothing answers SCR_STAY with
+;                the frame and the variables untouched. ENTER and F1 answer SCR_JUMP with DE = the cursor's title's first
 ;                assertion, writing FM_SCRATCH, LIB_STATE and FAR_VARS, or push the error notice with the
 ;                reader's status when the read is refused, writing scr_new too. CLEAR pops. Every other
 ;                key stays and writes nothing.
-; sections_draw  in: HL = the frame. Clears the canvas, stages sections_block, and draws the title, the
-;                rows and the key. A title the reader refuses is drawn as an empty row. Writes SX_STAGE,
-;                SX_CUR, SX_TOP, SX_I, SX_ROW, SX_LEN, SX_USED, SX_PAD, SX_RIGHT, SX_NAME, SX_TEXT,
-;                FM_SCRATCH, the canvas (UI_FRAME and UI_VARS), the reader's LIB_STATE and FAR_VARS, and
-;                APP_STAGE when it does not hold this screen's block already.
+; sections_draw  in: HL = the frame. With scr_patch 0 it clears the canvas, stages sections_block, and
+;                draws the title, the rows and the key; the canvas then marks every text row. A title
+;                the reader refuses is drawn as an empty row. Writes SX_STAGE, SX_CUR, SX_TOP, SX_I,
+;                SX_ROW, SX_LEN, SX_USED, SX_PAD, SX_RIGHT, SX_NAME, SX_TEXT, FM_SCRATCH, the canvas
+;                (UI_FRAME and UI_VARS), the reader's LIB_STATE and FAR_VARS, and APP_STAGE when it
+;                does not hold this screen's block already.
+;                With scr_patch not 0 the frame buffer holds the frame drawn last, and the draw
+;                reads SX_OLD and SX_CASE. Both cases write APP_STAGE when it does not hold this screen's
+;                block, set SX_I from the frame before they branch, and read SX_N through the title.
+;                In view (SX_VIEW) it stages the block, inverts the old
+;                cursor row (text row SX_OLD + 1) and the new one with far_ui_invert_row, which flips
+;                what a selected row flips, clears text row 0 and draws the title: no title is read,
+;                the canvas marks rows 0, SX_OLD + 1 and the new cursor row, and it writes SX_STAGE,
+;                SX_CUR, SX_TOP, SX_I, SX_RIGHT and SX_NAME. Scrolling by one (SX_DOWN, SX_UP) it
+;                inverts the old row back, shifts text rows 1 to 6 by one with far_ui_shift_rows (up
+;                for SX_DOWN, down for SX_UP, which clears the row it vacates), draws the entering
+;                row, the new cursor's, from the library with sections_row, clears text row 0 and
+;                draws the title: the canvas marks rows 0 to 6, and it writes what the in-view draw
+;                writes and SX_ROW (the entering row), SX_LEN, SX_USED, SX_PAD, SX_TEXT, FM_SCRATCH
+;                and the reader's LIB_STATE and FAR_VARS. Either way the frame buffer comes out as
+;                the full draw makes it, and the soft keys are not drawn again.
 ; Idle is screen_idle and land is screen_ret.
 ; Interrupts and speed: every routine returns with both as at the call, at every exit, and the screen
 ; writes no port 20h and executes no DI; the reader's reads turn interrupts off for their own length and
@@ -65,8 +95,9 @@
 ; 18 under All, Theorems and Axioms, 22 under Unchecked with a table or when it shows nothing, 8 when the
 ; reader refuses (the same as list_key's F5, which jumps to it); sections_enter 18, 8 when a read is
 ; refused; sections_key 4 for a move, a stay and CLEAR, 18 for ENTER and F1, 8 when the read is refused;
-; sections_draw 26. Reference OS: sections_push 18 and 36, 8 refused; sections_enter 18 and 8;
-; sections_key 4, 18 and 8; sections_draw 26.
+; sections_draw 24 in view and 26 when it scrolls or draws everything. Reference OS: sections_push 18
+; and 36, 8 refused; sections_enter 18 and 8; sections_key 4, 18 and 8; sections_draw 24 in view and
+; 26 otherwise.
 
 SX_ROWS		.equ 6
 SX_INDENT_MAX	.equ 3
@@ -87,7 +118,12 @@ SX_PAD		.equ APP_TEXT + 12
 SX_RIGHT	.equ APP_TEXT + 13
 SX_NAME		.equ SX_RIGHT + 12
 SX_TEXT		.equ SX_NAME + LIST_NAME_SIZE
-SX_END		.equ SX_TEXT + SX_TEXT_SIZE
+SX_OLD		.equ SX_TEXT + SX_TEXT_SIZE
+SX_CASE		.equ SX_OLD + 1
+SX_END		.equ SX_CASE + 1
+SX_VIEW		.equ 0
+SX_DOWN		.equ 1
+SX_UP		.equ 2
 #if SX_END > (APP_TEXT + APP_TEXT_SIZE)
  .error "the sections screen's variables are longer than APP_TEXT"
 #endif
@@ -172,9 +208,9 @@ sections_key:
 	cp KEY_RIGHT
 	jr z, sxk_right
 	cp KEY_ENTER
-	jr z, sxk_go
+	jp z, sxk_go
 	cp KEY_F1
-	jr z, sxk_go
+	jp z, sxk_go
 	cp KEY_CLEAR
 	ld a, SCR_POP
 	ret z
@@ -223,6 +259,9 @@ sxk_moved:
 	cp h
 	jr z, sxk_stay
 sxk_set:
+	ld a, (ix + 2)
+	sub (ix + 4)
+	ld (SX_OLD), a
 	ld (ix + 2), l
 	ld (ix + 3), h
 	ld e, (ix + 4)
@@ -240,13 +279,25 @@ sxk_below:
 	add hl, de
 	ld de, 1 - SX_ROWS
 	add hl, de
+	ld b, SX_DOWN
 	jr sxk_top
 sxk_above:
 	add hl, de
+	ld b, SX_UP
 sxk_top:
 	ld (ix + 4), l
 	ld (ix + 5), h
+	jr sxk_note
 sxk_redraw:
+	ld b, SX_VIEW
+sxk_note:
+	dec c
+	jr nz, sxk_drawn
+	ld a, b
+	ld (SX_CASE), a
+	ld a, 1
+	ld (scr_patch), a
+sxk_drawn:
 	ld a, SCR_REDRAW
 	ret
 sxk_go:
@@ -265,170 +316,6 @@ sxk_fail:
 	ld a, KIND_NOTICE
 	jp screen_push_param
 
-; In: HL = the frame.
-sections_draw:
-	inc hl
-	ld a, (hl)
-	ld (SX_STAGE), a
-	inc hl
-	ld e, (hl)
-	inc hl
-	ld d, (hl)
-	ld (SX_CUR), de
-	inc hl
-	ld e, (hl)
-	inc hl
-	ld d, (hl)
-	ld (SX_TOP), de
-	ld (SX_I), de
-	call far_ui_clear
-	ld hl, sections_block
-	ld bc, SECTIONS_BLOCK_SIZE
-	call app_stage_block
-	call sections_title
-	xor a
-	ld (SX_ROW), a
-sd_row:
-	ld hl, (SX_I)
-	ld de, (SX_N)
-	or a
-	sbc hl, de
-	jr nc, sd_keys
-	call sections_row
-	ld hl, (SX_I)
-	inc hl
-	ld (SX_I), hl
-	ld hl, SX_ROW
-	inc (hl)
-	ld a, (hl)
-	cp SX_ROWS
-	jr c, sd_row
-sd_keys:
-	ld hl, STG_SX_KEYS
-	jp far_ui_soft_keys
-
-; Draws the title bar: the stage's name cut to the room "cursor/count" leaves.
-sections_title:
-	ld hl, (SX_CUR)
-	inc hl
-	ld de, SX_RIGHT
-	call app_dec16
-	ld a, UI_FONT_CH_2F
-	ld (de), a
-	inc de
-	ld hl, (SX_N)
-	call app_dec16
-	xor a
-	ld (de), a
-	ld a, (SX_STAGE)
-	call stage_strings
-	ld de, SX_NAME
-	call app_strcpy
-	ld hl, SX_RIGHT
-	call list_room
-	ld hl, SX_NAME
-	ld d, h
-	ld e, l
-	ld b, LIST_NAME_SIZE
-	call far_ui_truncate
-	ld hl, SX_NAME
-	ld de, SX_RIGHT
-	jp far_ui_title
-
-; Draws the row SX_ROW + 1 for the title SX_I: its depth less one in spaces, at most SX_INDENT_MAX, then
-; its first SX_TEXT_MAX characters, cut to the row; empty when the reader refuses the title.
-sections_row:
-	ld hl, (SX_I)
-	ld de, FM_SCRATCH
-	call far_lib_title
-	ld de, SX_TEXT
-	or a
-	jr nz, sr_blank
-	ld a, c
-	sub 1
-	jr nc, sr_depth
-	xor a
-sr_depth:
-	cp SX_INDENT_MAX + 1
-	jr c, sr_indent
-	ld a, SX_INDENT_MAX
-sr_indent:
-	ld c, a
-	ld a, b
-	cp SX_TEXT_MAX + 1
-	jr c, sr_pad
-	ld a, SX_TEXT_MAX
-sr_pad:
-	ld (SX_LEN), a
-	ld a, c
-	ld (SX_PAD), a
-	ld a, (SX_LEN)
-	cp SX_WINDOW + 1
-	jr c, sr_build
-	ld a, SX_WINDOW
-sr_build:
-	ld b, a
-	ld (SX_USED), a
-	ld de, SX_TEXT
-	ld a, (SX_PAD)
-	ld c, a
-	or a
-	jr z, sr_text
-sr_space:
-	ld a, UI_FONT_CH_20
-	ld (de), a
-	inc de
-	dec c
-	jr nz, sr_space
-sr_text:
-	ld hl, FM_SCRATCH
-	call ll_glyph
-	call sr_cut
-	ld a, (SX_USED)
-	ld b, a
-	ld a, (SX_LEN)
-	cp b
-	jr z, sr_row
-	ld hl, SX_TEXT
-sr_end:
-	ld a, (hl)
-	inc hl
-	or a
-	jr nz, sr_end
-	dec hl
-	dec hl
-	ld a, (hl)
-	cp UI_FONT_CH_2026
-	jr z, sr_row
-	ld a, (SX_LEN)
-	jr sr_build
-sr_blank:
-	xor a
-	ld (de), a
-	call sr_cut
-sr_row:
-	ld hl, (SX_I)
-	ld de, (SX_CUR)
-	or a
-	sbc hl, de
-	ld c, 0
-	jr nz, sr_draw
-	inc c
-sr_draw:
-	ld a, (SX_ROW)
-	inc a
-	ld b, a
-	ld hl, SX_TEXT
-	ld de, STG_SX_NONE
-	jp far_ui_list_row
-
-sr_cut:
-	ld hl, SX_TEXT
-	ld d, h
-	ld e, l
-	ld b, SX_TEXT_SIZE
-	ld c, SX_ROW_WIDTH
-	jp far_ui_truncate
 #else
 sections_enter:
 sections_draw:

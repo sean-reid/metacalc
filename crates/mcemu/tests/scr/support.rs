@@ -102,12 +102,15 @@ pub struct Rec {
     pub b: u8,
     /// SP at the routine's first instruction.
     pub sp: u16,
+    /// scr_patch at the routine's first instruction.
+    pub patch: u8,
 }
 
 impl Rec {
     /// The record with the registers the routine was not given set to 0.
     pub fn given(mut self) -> Rec {
         self.sp = 0;
+        self.patch = 0;
         if self.routine != Routine::Key {
             (self.a, self.b) = (0, 0);
         }
@@ -200,6 +203,24 @@ impl Rig {
 
     pub fn peek(&mut self, addr: u16, len: usize) -> Vec<u8> {
         self.m.read_ram(addr, len)
+    }
+
+    /// The byte at scr_patch.
+    pub fn patch(&mut self) -> u8 {
+        let at = self.label("SCR_PATCH");
+        self.peek(at, 1)[0]
+    }
+
+    /// Stores `value` in scr_patch.
+    pub fn seed_patch(&mut self, value: u8) {
+        let at = self.label("SCR_PATCH");
+        self.poke(at, &[value]);
+    }
+
+    /// Every fake routine but draw stores `value` in scr_patch before it returns.
+    pub fn fakes_write_patch(&mut self, value: u8) {
+        let at = self.label("FK_SET");
+        self.poke(at, &[value]);
     }
 
     pub fn table(&self) -> u16 {
@@ -399,6 +420,7 @@ impl Rig {
                 a: r[22],
                 b: r[23],
                 sp: u16::from_le_bytes([r[24], r[25]]),
+                patch: r[26],
             })
             .collect()
     }

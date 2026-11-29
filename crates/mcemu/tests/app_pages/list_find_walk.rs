@@ -401,6 +401,7 @@ fn library_refusals(ops: &[Op]) -> Vec<Refuse> {
 
 #[test]
 fn a_read_refused_in_the_walk_after_a_hit_is_met_at_each_call_under_theorems_and_axioms() {
+    let _forced = crate::frame_rig::expect_forced_at_least(307);
     let mut tally = Tally::default();
     let mut runs = 0;
     for kind in [Kind::Theorems, Kind::Axioms] {

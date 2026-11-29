@@ -304,6 +304,7 @@ fn on_large_stub() -> Walker {
 
 #[test]
 fn the_routines_return_with_interrupts_and_speed_as_they_were_and_the_stack_balanced() {
+    let _forced = crate::frame_rig::expect_forced_at_least(126);
     for mask in [true, false] {
         let mut seen = BTreeMap::new();
         for speed in [0, 1] {

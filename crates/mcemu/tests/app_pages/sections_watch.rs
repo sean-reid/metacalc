@@ -7,8 +7,9 @@
 use crate::checkrig::WAIT;
 use crate::list_rig::*;
 use crate::sections_depth::{ROM, SCR_STAY, STUB, Site, Table};
+use crate::sections_watch_case::{assert_case, assert_rows, place_of};
 use crate::shellrig::*;
-use mcui::Kind;
+use mcui::{Key, Kind};
 use std::collections::BTreeSet;
 
 const SECTIONS: &str = include_str!("../../../../app/src/screen_sections.inc");
@@ -74,7 +75,7 @@ fn names(list: &Lister, of: &[(&str, u16)]) -> Vec<(u16, String)> {
 }
 
 /// The SX_ variables, the end marker last.
-pub const SX_NAMES: [(&str, u16); 13] = [
+pub const SX_NAMES: [(&str, u16); 15] = [
     ("SX_N", 0),
     ("SX_CUR", 0),
     ("SX_TOP", 0),
@@ -87,6 +88,8 @@ pub const SX_NAMES: [(&str, u16); 13] = [
     ("SX_RIGHT", 0),
     ("SX_NAME", 0),
     ("SX_TEXT", 0),
+    ("SX_OLD", 0),
+    ("SX_CASE", 0),
     ("SX_END", 0),
 ];
 
@@ -132,7 +135,7 @@ pub fn watched(list: &mut Lister, label: &str, vars: &[(&str, u16)]) -> Wrote {
     let ret = list.run.m().read_ram(sp, 2);
     let ret = u16::from_le_bytes([ret[0], ret[1]]);
     let back = if matches!(label, "list_key" | "sections_key" | "sections_push") {
-        list.run.shell.app.label("scr_key") + 5
+        list.run.shell.app.label("scr_key") + crate::shellrig::ENTRY_LEN
     } else {
         ret
     };
@@ -270,6 +273,12 @@ const DRAW_NEXT: &[&str] = &[
     "UI_FRAME",
     "UI_VARS",
 ];
+const DRAW_VIEW: &[&str] = &["APP_TEXT", "FAR_VARS", "UI_FRAME", "UI_VARS"];
+const SX_VIEW_VARS: &[&str] = &[
+    "SX_CUR", "SX_I", "SX_NAME", "SX_RIGHT", "SX_STAGE", "SX_TOP",
+];
+const KEY_PATCH_REGIONS: &[&str] = &["APP_TEXT", "SCR_STACK", "SCR_VARS"];
+const KEY_PAGE_REGIONS: &[&str] = &["APP_TEXT", "SCR_STACK"];
 const PUSH_REGIONS: &[&str] = &["APP_TEXT", "FAR_VARS", "LIB_STATE", "SCR_VARS"];
 const PUSH_STORE_REGIONS: &[&str] = &["APP_TEXT", "FAR_VARS", "LIB_STATE", "OP1", "SCR_VARS"];
 const ENTER_REGIONS: &[&str] = &["APP_LIST", "APP_TEXT", "FAR_VARS", "LIB_STATE"];
@@ -371,56 +380,84 @@ const EXPECTED: &[Expect] = &[
         header: SECTIONS,
     },
     Expect {
-        name: "key down",
-        regions: &["SCR_STACK"],
-        vars: &[],
+        name: "key down in view",
+        regions: KEY_PATCH_REGIONS,
+        vars: &["SX_CASE", "SX_OLD"],
         frames: &[(2, 2), (2, 3)],
         header: SECTIONS,
     },
     Expect {
-        name: "key up",
-        regions: &["SCR_STACK"],
-        vars: &[],
+        name: "key up in view",
+        regions: KEY_PATCH_REGIONS,
+        vars: &["SX_CASE", "SX_OLD"],
         frames: &[(2, 2), (2, 3)],
         header: SECTIONS,
     },
     Expect {
-        name: "key left",
-        regions: &["SCR_STACK"],
-        vars: &[],
-        frames: &[(2, 2), (2, 3)],
-        header: SECTIONS,
-    },
-    Expect {
-        name: "key right",
-        regions: &["SCR_STACK"],
-        vars: &[],
+        name: "key down scrolled",
+        regions: KEY_PATCH_REGIONS,
+        vars: &["SX_CASE", "SX_OLD"],
         frames: &[(2, 2), (2, 3), (2, 4), (2, 5)],
         header: SECTIONS,
     },
     Expect {
-        name: "draw after down",
+        name: "key up scrolled",
+        regions: KEY_PATCH_REGIONS,
+        vars: &["SX_CASE", "SX_OLD"],
+        frames: &[(2, 2), (2, 3), (2, 4), (2, 5)],
+        header: SECTIONS,
+    },
+    Expect {
+        name: "key left",
+        regions: KEY_PAGE_REGIONS,
+        vars: &["SX_OLD"],
+        frames: &[(2, 2), (2, 3), (2, 4), (2, 5)],
+        header: SECTIONS,
+    },
+    Expect {
+        name: "key right",
+        regions: KEY_PAGE_REGIONS,
+        vars: &["SX_OLD"],
+        frames: &[(2, 2), (2, 3), (2, 4), (2, 5)],
+        header: SECTIONS,
+    },
+    Expect {
+        name: "draw down in view",
+        regions: DRAW_VIEW,
+        vars: SX_VIEW_VARS,
+        frames: &[],
+        header: SECTIONS,
+    },
+    Expect {
+        name: "draw up in view",
+        regions: DRAW_VIEW,
+        vars: SX_VIEW_VARS,
+        frames: &[],
+        header: SECTIONS,
+    },
+    Expect {
+        name: "draw down scrolled",
         regions: DRAW_NEXT,
         vars: SX_ALL,
         frames: &[],
         header: SECTIONS,
     },
     Expect {
-        name: "draw after up",
+        name: "draw up scrolled",
         regions: DRAW_NEXT,
         vars: SX_ALL,
         frames: &[],
         header: SECTIONS,
     },
     Expect {
-        name: "draw after left",
+        name: "draw left",
         regions: DRAW_NEXT,
         vars: SX_ALL,
         frames: &[],
         header: SECTIONS,
     },
     Expect {
-        name: "draw after right",
+        name: "draw right",
         regions: DRAW_NEXT,
         vars: SX_ALL,
         frames: &[],
@@ -516,8 +553,10 @@ fn os_writes(rom: bool, name: &str) -> usize {
         "f5 all" | "f5 axioms" | "f5 unchecked" => (0, 0),
         "enter all" | "enter axioms" | "enter unchecked" => (1, 3),
         "first draw all" | "first draw axioms" | "first draw unchecked" => (1, 2),
-        "key down" | "key up" | "key left" | "key right" | "key letter" => (0, 0),
-        "draw after down" | "draw after up" | "draw after left" | "draw after right" => (1, 4),
+        "key down in view" | "key up in view" | "key down scrolled" | "key up scrolled" => (0, 0),
+        "key left" | "key right" | "key letter" => (0, 0),
+        "draw down in view" | "draw up in view" => (0, 0),
+        "draw down scrolled" | "draw up scrolled" | "draw left" | "draw right" => (1, 4),
         "land all" | "land theorems" => (0, 0),
         "land axioms" | "land nothing" => (0, 2),
         "land unchecked" => (1, 2),
@@ -558,20 +597,33 @@ fn check(site: &Site) {
         list.run.release(F5);
         list.run.run(2_000_000);
     }
-    for (name, scan) in [
-        ("down", DOWN),
-        ("right", RIGHT),
-        ("up", UP),
-        ("left", LEFT),
-        ("letter", LETTER),
+    for (name, scan, to) in [
+        ("down in view", DOWN, vec![0]),
+        ("down scrolled", DOWN, vec![5]),
+        ("up in view", UP, vec![1]),
+        ("up scrolled", UP, vec![6, 1]),
+        ("right", RIGHT, vec![0]),
+        ("left", LEFT, vec![6]),
+        ("letter", LETTER, vec![]),
     ] {
         let mut list = opened(site, Kind::All, Table::None);
+        for k in to {
+            list.goto_title(k);
+        }
+        list.run.shell.finish_frame();
+        let was = place_of(&list);
         list.run.press(scan);
         let w = watched(&mut list, "sections_key", &SX_NAMES);
         found.push((format!("key {name}"), w));
         if scan != LETTER {
+            if name.starts_with("up ") || name.starts_with("down ") {
+                let key = if scan == UP { Key::Up } else { Key::Down };
+                assert_case(&mut list, name, key, was);
+            }
+            let before = list.run.shell.frame();
             let w = watched(&mut list, "sections_draw", &SX_NAMES);
-            found.push((format!("draw after {name}"), w));
+            found.push((format!("draw {name}"), w));
+            assert_rows(name, &before, &list.run.shell.frame());
         }
         list.run.release(scan);
     }

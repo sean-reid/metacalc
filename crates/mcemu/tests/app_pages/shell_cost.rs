@@ -70,14 +70,14 @@ const THEOREM_COLD: u32 = 123_550;
 const THEOREM_FLOOR: u32 = 119_000;
 const THEOREM_COLD_FLOOR: u32 = 121_400;
 /// The most the loop may take around app_key for a key no screen answers, scr_key included.
-const IGNORED_KEY: u32 = 2_470;
-/// The least: it takes 2,457 with the idle point.
-const IGNORED_KEY_FLOOR: u32 = 2_408;
+const IGNORED_KEY: u32 = 2_560;
+/// The least: it takes 2,536 with the idle point.
+const IGNORED_KEY_FLOOR: u32 = 2_485;
 /// The most app_stage_block may take for a block the area already holds.
 const WARM_STAGE: u32 = 120;
 /// The most bytes each code page may use: entry, draw and data.
-const PAGES_PLAIN: [u32; 3] = [2_908, 16_050, 13_315];
-const PAGES_LIBRARY: [u32; 3] = [12_110, 16_050, 13_315];
+const PAGES_PLAIN: [u32; 3] = [2_943, 16_050, 13_315];
+const PAGES_LIBRARY: [u32; 3] = [12_268, 16_050, 13_315];
 
 /// Clears the staging tag, so that the next draw copies its screen's strings.
 pub fn go_cold(app: &mut App) {
@@ -268,7 +268,7 @@ fn staging_a_block_the_area_holds_costs_little() {
 
 /// `ei`, then `bcall(_GetKey)`: the three bytes after app_key's `ei` become a call to a routine
 /// that counts, turns interrupts off and returns the left arrow's code.
-fn spinning(built: &'static Built) -> App {
+pub fn spinning(built: &'static Built) -> App {
     App::boot_with(built, |m| {
         let [c0, c1] = COUNT.to_le_bytes();
         let hook = [

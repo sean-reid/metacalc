@@ -7,6 +7,11 @@ struct Raw {
     _private: [u8; 0],
 }
 
+#[repr(C)]
+struct RawSnap {
+    _private: [u8; 0],
+}
+
 unsafe extern "C" {
     fn mcemu_new(rom: *const u8, len: usize) -> *mut Raw;
     fn mcemu_new_os(rom: *const u8, len: usize) -> *mut Raw;
@@ -46,6 +51,9 @@ unsafe extern "C" {
     fn mcemu_lcd_trace_take(calc: *mut Raw, out: *mut LcdAccess, cap: usize) -> usize;
     fn mcemu_lcd(calc: *mut Raw, out: *mut u8, width: i32, height: i32) -> i32;
     fn mcemu_lcd_ram(calc: *mut Raw, out: *mut u8, width: i32, height: i32) -> i32;
+    fn mcemu_snapshot(calc: *mut Raw) -> *mut RawSnap;
+    fn mcemu_restore(calc: *mut Raw, snap: *const RawSnap);
+    fn mcemu_snapshot_free(snap: *mut RawSnap);
 }
 
 /// The Z80 registers the tests set and read.
@@ -116,9 +124,29 @@ impl LcdAccess {
     }
 }
 
+/// A copy of a machine, taken by `Calc::snapshot`.
+pub struct Snapshot(NonNull<RawSnap>);
+
+impl Drop for Snapshot {
+    fn drop(&mut self) {
+        // SAFETY: the handle is live and not used again.
+        unsafe { mcemu_snapshot_free(self.0.as_ptr()) }
+    }
+}
+
 pub struct Calc(NonNull<Raw>);
 
 impl Calc {
+    pub fn snapshot(&mut self) -> Snapshot {
+        // SAFETY: the handle is live; the C side copies what it needs and keeps nothing of the machine's.
+        Snapshot(NonNull::new(unsafe { mcemu_snapshot(self.0.as_ptr()) }).expect("a snapshot"))
+    }
+
+    pub fn restore(&mut self, snapshot: &Snapshot) {
+        // SAFETY: both handles are live and the snapshot is of this machine.
+        unsafe { mcemu_restore(self.0.as_ptr(), snapshot.0.as_ptr()) }
+    }
+
     pub fn new(rom: &[u8]) -> Option<Calc> {
         // SAFETY: the pointer and length describe `rom`, which the C side copies and does not keep.
         NonNull::new(unsafe { mcemu_new(rom.as_ptr(), rom.len()) }).map(Calc)
@@ -298,6 +326,18 @@ impl Calc {
         let n = unsafe { mcemu_watch_take(self.0.as_ptr(), out.as_mut_ptr(), len, &mut lost) };
         out.truncate(n);
         (out, lost)
+    }
+
+    /// How many port writes the record holds.
+    pub fn port_log_cap() -> usize {
+        // SAFETY: no arguments.
+        unsafe { mcemu_port_cap() }
+    }
+
+    /// How many LCD accesses the trace holds.
+    pub fn lcd_trace_cap() -> usize {
+        // SAFETY: no arguments.
+        unsafe { mcemu_lcd_trace_cap() }
     }
 
     /// The writes to ports 1, 3 and 4 since the last call, and whether the record filled up.

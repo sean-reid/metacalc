@@ -184,6 +184,7 @@ impl Walker {
         let want = list.shown();
         let drew = want != before || list.ui.depth() != depth;
         if drew {
+            list.run.shell.expect_model(before.clone(), want.clone());
             let frame = list.run.next_blit();
             list.seen = (list.var("LV_PREVIEW"), list.var("LV_COUNT"));
             same_frame(&format!("after {scan:02X}"), &frame, &want);
@@ -320,6 +321,7 @@ impl Walker {
         let want = list.shown();
         let drew = want != before || list.ui.depth() != depth;
         if drew {
+            list.run.shell.expect_model(before.clone(), want.clone());
             let frame = list.run.next_blit();
             same_frame(&format!("after {scan:02X}"), &frame, &want);
             wait_for_blits(list, blits + 1);

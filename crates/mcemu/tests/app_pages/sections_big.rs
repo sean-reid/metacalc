@@ -227,7 +227,7 @@ fn a_jump_from_titles_254_to_257_and_the_last_lands_as_the_model_does_under_all_
 
 /// Where the header's rule leaves the cursor and the first title after a key, or None when the key stays:
 /// one or six titles, never past either end, the first title moving as little as it must.
-fn mirror(cursor: usize, top: usize, scan: u8, len: usize) -> Option<(usize, usize)> {
+pub fn mirror(cursor: usize, top: usize, scan: u8, len: usize) -> Option<(usize, usize)> {
     let c = match scan {
         UP => cursor.saturating_sub(1),
         LEFT => cursor.saturating_sub(6),

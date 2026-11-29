@@ -50,6 +50,7 @@ fn unused_first(list: &Lister) -> char {
 
 #[test]
 fn a_prefix_with_an_empty_range_calls_neither_the_walk_nor_the_copy() {
+    let _forced = crate::frame_rig::expect_forced_at_least(34);
     for (kind, table) in CASES {
         let at = format!("{kind:?} table {table}");
         let mut list = counted(kind, table);

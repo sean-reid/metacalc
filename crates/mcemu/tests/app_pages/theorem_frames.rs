@@ -229,6 +229,7 @@ fn long_seeded_walks_of_the_keys_are_the_models_on_the_fixture() {
     let built = with_library();
     let lib = lib_of(built);
     let mut changed = BTreeMap::new();
+    crate::frame_rig::reset_mask_counts();
     for (seed, pick) in [(1u64, 0usize), (2, 1), (3, 2), (4, 3)] {
         let n = match pick {
             0 => find(&lib, |f| f.hyps >= 6 && !f.large).0,
@@ -240,6 +241,7 @@ fn long_seeded_walks_of_the_keys_are_the_models_on_the_fixture() {
         run(&mut walker, &random_keys(seed, 150), &mut changed);
     }
     println!("walk {changed:?}");
+    crate::frame_rig::thread_counts().assert_forced_at_least("the theorem's seeded walks", 320);
     assert_floors(
         &changed,
         [
