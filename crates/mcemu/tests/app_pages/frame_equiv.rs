@@ -2,12 +2,18 @@
 //! screen, the list and the theorem screen, run with the forced full draw and without it, ends with the
 //! same registers, clock, RAM, LCD memory, port reads and LCD port accesses.
 
-use crate::frame_rig::{Mask, bound_counts, mask_counts, reset_mask_counts, set_forced_draw};
+use crate::frame_rig::{
+    Mask, bound_counts, funnel_entries, mask_counts, reset_mask_counts, set_forced_draw, set_funnel,
+};
 use crate::sections_rig::*;
 use crate::shellrig::*;
 use crate::theorem_rig::Walker;
 use mcui::Key;
 
+/// The most accesses the harness's LCD record holds (csrc/harness.c); a walk past it cuts its trace.
+const LCD_LOG: usize = 65_536;
+
+/// Everything the harness can read of the machine at a point of the walk.
 #[derive(PartialEq, Debug)]
 struct Ended {
     regs: mcemu::Regs,
@@ -15,41 +21,18 @@ struct Ended {
     ram: Vec<u8>,
     pages: [Vec<u8>; 2],
     lcd: Vec<bool>,
+    /// Ports 0 to 7 and the timers' ports 30h to 38h as a read returns them.
     ports: Vec<u8>,
+    keys_down: Vec<bool>,
+    banks: Vec<(u8, u8)>,
+    port_writes: Vec<mcemu::PortWrite>,
     lcd_trace: Vec<mcemu::LcdAccess>,
     blits: u16,
 }
 
-fn walk(forced: bool) -> Ended {
-    set_forced_draw(forced);
-    let mut walker = Walker::on_list(rich(), None, 5);
-    walker.list.run.shell.app.m.trace_lcd(true);
-    walker.goto(30);
-    let list = &mut walker.list;
-    list.open_sections();
-    for (scan, key) in [
-        (DOWN, Key::Down),
-        (DOWN, Key::Down),
-        (DOWN, Key::Down),
-        (DOWN, Key::Down),
-        (DOWN, Key::Down),
-        (DOWN, Key::Down),
-        (DOWN, Key::Down),
-        (UP, Key::Up),
-        (UP, Key::Up),
-        (RIGHT, Key::Right),
-        (DOWN, Key::Down),
-        (LEFT, Key::Left),
-        (UP, Key::Up),
-    ] {
-        assert!(list.sections_key(scan, key), "the cursor moves");
-    }
-    list.leave(CLEAR, Key::Clear);
-    walker.open();
-    walker.press(DOWN, Key::Down);
-    let shell = &mut walker.list.run.shell;
-    shell.finish_frame();
-    shell.at_rest();
+/// What the harness reads now, with the machine left where it stands.
+fn read(shell: &mut Shell) -> Ended {
+    let blits = u16::from_le_bytes(shell.app.peek(BLITS, 2).try_into().unwrap());
     let m = &mut shell.app.m;
     let lcd = m.lcd_ram();
     let ended = Ended {
@@ -58,46 +41,180 @@ fn walk(forced: bool) -> Ended {
         ram: m.read_ram(0x8000, 0x8000),
         pages: [m.ram_page(0).to_vec(), m.ram_page(1).to_vec()],
         lcd: (0..64).flat_map(|y| lcd.row(y).to_vec()).collect(),
-        ports: (0..8).map(|p| m.in_port(p)).collect(),
+        ports: (0..8).chain(0x30..0x39).map(|p| m.in_port(p)).collect(),
+        keys_down: (0..64).map(|k| m.key_is_down(k)).collect(),
+        banks: m.banks_written(),
+        port_writes: m.take_port_writes(),
         lcd_trace: m.take_lcd_trace(),
-        blits: shell.blits(),
+        blits,
     };
-    set_forced_draw(true);
+    assert!(
+        ended.lcd_trace.len() < LCD_LOG,
+        "{} LCD port accesses fill the record, which cuts a longer trace",
+        ended.lcd_trace.len()
+    );
     ended
 }
 
+/// What a read of the logs gives after an earlier read took what they held: nothing.
+fn drained(mut read: Ended) -> Vec<Ended> {
+    assert!(!read.lcd_trace.is_empty(), "the read took a trace");
+    read.port_writes.clear();
+    read.lcd_trace.clear();
+    vec![read]
+}
+
+/// What the harness reads once the frame under way is done and the CPU is outside any call.
+fn capture(shell: &mut Shell) -> Ended {
+    shell.finish_frame();
+    shell.at_rest();
+    read(shell)
+}
+
+/// The scripted walk, with the funnel of frame checks on or off and its forced full draw on or off,
+/// captured at the start, after the sections screen opens, after seven DOWN, after two UP, and at the end.
+fn walk(funnel: bool, forced: bool) -> Vec<Ended> {
+    let _funnel = set_funnel(funnel);
+    let _forced = set_forced_draw(forced);
+    let mut walker = Walker::on_list(rich(), None, 5);
+    walker.list.run.shell.app.m.trace_lcd(true);
+    let mut points = vec![capture(&mut walker.list.run.shell)];
+    walker.goto(30);
+    let list = &mut walker.list;
+    list.open_sections();
+    points.push(capture(&mut list.run.shell));
+    let keys = [
+        (DOWN, Key::Down, 7),
+        (UP, Key::Up, 2),
+        (RIGHT, Key::Right, 1),
+        (DOWN, Key::Down, 1),
+        (LEFT, Key::Left, 1),
+        (UP, Key::Up, 1),
+    ];
+    for (scan, key, times) in keys {
+        for _ in 0..times {
+            assert!(list.sections_key(scan, key), "the cursor moves");
+        }
+        if times > 1 {
+            points.push(capture(&mut list.run.shell));
+        }
+    }
+    list.leave(CLEAR, Key::Clear);
+    walker.open();
+    walker.press(DOWN, Key::Down);
+    points.push(capture(&mut walker.list.run.shell));
+    points
+}
+
+fn same(a: &[Ended], b: &[Ended], what: &str) {
+    assert_eq!(a.len(), b.len(), "{what}: points captured");
+    for (i, (x, y)) in a.iter().zip(b).enumerate() {
+        let at = format!("{what}, point {i}");
+        assert_eq!(x.blits, y.blits, "{at}: frames drawn");
+        assert_eq!(x.regs, y.regs, "{at}: registers");
+        assert_eq!(x.clock, y.clock, "{at}: clock");
+        assert!(x.ram == y.ram, "{at}: RAM at 8000h to FFFFh");
+        assert!(x.pages == y.pages, "{at}: RAM pages 0 and 1");
+        assert!(x.lcd == y.lcd, "{at}: LCD memory");
+        assert_eq!(
+            x.ports, y.ports,
+            "{at}: ports 0 to 7 and the timers' read back"
+        );
+        assert_eq!(x.keys_down, y.keys_down, "{at}: keys down");
+        assert_eq!(x.banks, y.banks, "{at}: bank writes");
+        assert!(x.port_writes == y.port_writes, "{at}: port write log");
+        assert!(x.lcd_trace == y.lcd_trace, "{at}: the LCD's port accesses");
+    }
+}
+
 #[test]
-fn a_walk_with_the_forced_full_draw_ends_as_one_without_it() {
+fn a_walk_with_the_frame_checks_ends_as_one_with_no_check_at_all() {
     reset_mask_counts();
-    let with = walk(true);
+    let before = funnel_entries();
+    let raw = walk(false, false);
+    assert_eq!(funnel_entries(), before, "the raw walk ran no frame check");
+    let checked = walk(true, true);
+    let entered = funnel_entries() - before;
     let masks = mask_counts();
     let (bounded, unbounded) = bound_counts();
-    println!("{bounded} frames bounded by the model's frames, {unbounded} with no model frame");
+    println!(
+        "{entered} checks, {bounded} frames bounded by the model's frames, {unbounded} with none"
+    );
+    assert!(entered > 27, "{entered} frame checks ran");
     assert!(
         bounded > 20,
         "{bounded} frames of the walk have the model's rows to cover"
     );
-    let without = walk(false);
     assert!(
         masks.len() >= 3 && masks.contains_key(&0xFF) && masks.contains_key(&0x7F),
         "the walk drew full, scrolled and in view frames: {masks:02X?}"
     );
-    assert!(with.blits > 20, "{} frames drawn", with.blits);
-    assert_eq!(with.blits, without.blits, "frames drawn");
-    assert_eq!(with.regs, without.regs, "registers");
-    assert_eq!(with.clock, without.clock, "clock");
-    assert!(with.ram == without.ram, "RAM at 8000h to FFFFh");
-    assert!(with.pages == without.pages, "RAM pages 0 and 1");
-    assert!(with.lcd == without.lcd, "LCD memory");
-    assert_eq!(with.ports, without.ports, "ports 0 to 7 read back");
+    assert!(raw.len() >= 5, "{} points", raw.len());
+    let last = raw.last().unwrap();
+    assert!(last.blits > 20, "{} frames drawn", last.blits);
     assert!(
-        with.lcd_trace == without.lcd_trace,
-        "the LCD's port accesses"
+        last.lcd_trace.len() > 1_000
+            && raw.iter().map(|p| p.lcd_trace.len()).sum::<usize>() > 10_000,
+        "the walk's LCD trace is long enough to mean something"
+    );
+    let writes: Vec<usize> = raw.iter().map(|p| p.port_writes.len()).collect();
+    let traced: Vec<usize> = raw.iter().map(|p| p.lcd_trace.len()).collect();
+    println!(
+        "port writes by point {writes:?}, LCD accesses by point {traced:?}, clock {}",
+        last.clock
     );
     assert!(
-        with.lcd_trace.len() > 10_000,
-        "{} LCD port accesses",
-        with.lcd_trace.len()
+        writes.iter().sum::<usize>() > 0,
+        "the port log holds writes: {writes:?}"
+    );
+    same(&raw, &checked, "no check against checked");
+}
+
+#[test]
+fn a_walk_with_the_forced_full_draw_ends_as_one_without_it() {
+    let (with, without) = (walk(true, true), walk(true, false));
+    same(&with, &without, "forced against not forced");
+}
+
+/// The shell on a sections screen after one move in view, reached with no frame check.
+fn after_one_move() -> Walker {
+    let _unchecked = set_funnel(false);
+    let mut walker = Walker::on_list(rich(), None, 5);
+    walker.list.run.shell.app.m.trace_lcd(true);
+    walker.list.open_sections();
+    assert!(walker.list.sections_key(DOWN, Key::Down));
+    walker
+}
+
+#[test]
+fn a_forced_draw_alone_leaves_the_machine_as_it_found_it() {
+    let mut walker = after_one_move();
+    let shell = &mut walker.list.run.shell;
+    shell.at_rest();
+    let before = drained(capture(shell));
+    let clock = shell.app.m.clock();
+    shell
+        .try_forced_draw("one move")
+        .expect("the frame is the full draw's");
+    let after = vec![capture(shell)];
+    assert_eq!(after[0].clock, clock, "the clock did not move");
+    same(&before, &after, "before and after a forced draw");
+}
+
+#[test]
+fn a_frame_check_alone_leaves_the_machine_as_it_found_it() {
+    let mut walker = after_one_move();
+    let shell = &mut walker.list.run.shell;
+    assert!(!shell.in_call(), "the CPU is outside any call");
+    let before = drained(read(shell));
+    shell.check_frame("one move", None, Mask::Exact(0x07));
+    let after = vec![read(shell)];
+    same(&before, &after, "before and after a frame check");
+    shell.finish_frame();
+    assert_ne!(
+        read(shell).clock,
+        before[0].clock,
+        "a frame was under way, which the check ran on and put back"
     );
 }
 

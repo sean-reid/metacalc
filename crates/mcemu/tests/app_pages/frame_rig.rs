@@ -7,8 +7,9 @@ use crate::realos::BASE;
 use crate::shellrig::*;
 use crate::ui_support::same_frame;
 use mcemu::Reached;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
+use std::thread::LocalKey;
 
 /// The most T-states the rig lets the machine run to finish a frame.
 const FINISH: u32 = 60_000_000;
@@ -29,7 +30,9 @@ pub enum Mask {
 }
 
 thread_local! {
-    static FORCED: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    static FORCED: Cell<bool> = const { Cell::new(true) };
+    static FUNNEL: Cell<bool> = const { Cell::new(true) };
+    static ENTERED: Cell<usize> = const { Cell::new(0) };
     static BOUNDS: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
     static MASKS: RefCell<BTreeMap<(u8, u8), usize>> = const { RefCell::new(BTreeMap::new()) };
 }
@@ -70,9 +73,48 @@ pub fn mask_counts_of(kind: u8) -> BTreeMap<u8, usize> {
     })
 }
 
-/// Turns the forced full draw of the frame checks on or off on this thread; it starts on.
-pub fn set_forced_draw(on: bool) {
-    FORCED.with(|f| f.set(on));
+/// Puts a switch back as it was when it goes out of scope, a panic included.
+pub struct Switch {
+    cell: &'static LocalKey<Cell<bool>>,
+    was: bool,
+}
+
+impl Drop for Switch {
+    fn drop(&mut self) {
+        self.cell.with(|c| c.set(self.was));
+    }
+}
+
+fn switch(cell: &'static LocalKey<Cell<bool>>, on: bool) -> Switch {
+    Switch {
+        cell,
+        was: cell.with(|c| c.replace(on)),
+    }
+}
+
+/// Turns the forced full draw of the frame checks on or off on this thread until the guard drops; it
+/// starts on.
+#[must_use]
+pub fn set_forced_draw(on: bool) -> Switch {
+    switch(&FORCED, on)
+}
+
+/// Turns the frame checks on or off on this thread until the guard drops; off, no check runs, takes a
+/// snapshot or moves the machine. It starts on.
+#[must_use]
+pub fn set_funnel(on: bool) -> Switch {
+    switch(&FUNNEL, on)
+}
+
+/// How many frame checks have started on this thread, whichever way they ended.
+pub fn funnel_entries() -> usize {
+    ENTERED.with(Cell::get)
+}
+
+fn enter_funnel() -> bool {
+    let on = FUNNEL.with(Cell::get);
+    ENTERED.with(|n| n.set(n.get() + usize::from(on)));
+    on
 }
 
 /// Frames checked on this thread whose rows the blit sent were compared with the rows the model's frames
@@ -232,6 +274,9 @@ impl Shell {
         model: Option<&[u8]>,
         mask: Mask,
     ) -> Result<(), Found> {
+        if !enter_funnel() {
+            return Ok(());
+        }
         self.notes.full_next = false;
         let as_it_was = self.app.m.snapshot();
         self.finish_frame();
@@ -246,6 +291,9 @@ impl Shell {
     /// `try_check_frame` for the frame a blit is about to send, with the machine at the blit stub's first
     /// instruction: the blit is run to its end and the machine put back at the stub.
     pub fn try_check_at_blit(&mut self, what: &str) -> Result<(), Found> {
+        if !enter_funnel() {
+            return Ok(());
+        }
         let at_stub = self.app.m.snapshot();
         let forced = self.try_forced_draw(what);
         let mask = self.frame_mask();
@@ -365,7 +413,7 @@ impl Shell {
 
     /// Whether the frame a full draw of the top screen makes, with scr_patch 0, is the frame in the
     /// buffer; the machine is put back exactly as it was.
-    fn try_forced_draw(&mut self, what: &str) -> Result<(), Found> {
+    pub fn try_forced_draw(&mut self, what: &str) -> Result<(), Found> {
         if self.notes.injected || !FORCED.with(|f| f.get()) {
             return Ok(());
         }
