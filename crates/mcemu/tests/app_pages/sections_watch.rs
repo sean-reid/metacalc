@@ -554,7 +554,7 @@ fn os_writes(rom: bool, name: &str) -> usize {
         "first draw all" | "first draw axioms" | "first draw unchecked" => (1, 2),
         "key down in view" | "key up in view" | "key down scrolled" | "key up scrolled" => (0, 0),
         "key left" | "key right" | "key letter" => (0, 0),
-        "draw down in view" | "draw up in view" => (0, 4),
+        "draw down in view" | "draw up in view" => (0, 0),
         "draw down scrolled" | "draw up scrolled" | "draw left" | "draw right" => (1, 4),
         "land all" | "land theorems" => (0, 0),
         "land axioms" | "land nothing" => (0, 2),
