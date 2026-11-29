@@ -324,6 +324,9 @@ fn long_labels() -> &'static Built {
     })
 }
 
+/// The fixture's last eight assertions have the long labels: the model cuts the 80 narrow ones, the
+/// 16 wide ones, both runs of m and the label that mixes characters, and leaves whole the two
+/// shorter runs of W and the short one. The pages go on until every assertion was shown.
 #[test]
 fn labels_cut_to_the_room_their_mark_leaves_and_a_stage_name_cut_to_the_room_its_counts_leave() {
     let built = long_labels();
@@ -341,15 +344,24 @@ fn labels_cut_to_the_room_their_mark_leaves_and_a_stage_name_cut_to_the_room_its
     );
     let mut list = Lister::open(built, Some((&data, &status)), 0);
     list.settle();
-    let mut cut = 0;
-    for _ in 0..n / 5 + 1 {
-        for (left, _) in rows_of(&list.ui) {
-            cut += usize::from(left.ends_with(mcglyph::ELLIPSIS));
+    let mut cut = vec![false; n];
+    let mut shown = vec![false; n];
+    for _ in 0..n {
+        if shown.iter().all(|&s| s) {
+            break;
+        }
+        let top = list.pos().top;
+        for (row, (left, _)) in rows_of(&list.ui).iter().enumerate() {
+            shown[top + row] = true;
+            cut[top + row] |= left.ends_with(mcglyph::ELLIPSIS);
         }
         list.key(RIGHT, Key::Right);
         list.settle();
     }
-    assert!(cut >= 3, "{cut} labels were cut by the model");
+    assert!(shown.iter().all(|&s| s), "every assertion was shown");
+    let cuts: Vec<usize> = (0..n).filter(|&i| cut[i]).collect();
+    println!("cut assertions {cuts:?} of {n}");
+    assert_eq!(cuts, [n - 8, n - 7, n - 4, n - 3, n - 2]);
 }
 
 /// A page lands on the last assertion from five before it, from four before it (one past it) and the
