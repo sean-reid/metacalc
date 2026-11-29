@@ -108,6 +108,15 @@ pg_run:
 	jr nz,pgr_none
 	ld a,(pg_mark)
 	cp PW_GOAL_SEAL
+	jr nz,pgr_none
+	ld hl,(fv_tokp)
+	ld de,(pg_base)
+	or a
+	sbc hl,de
+	jr nz,pgr_none
+	ld a,(fv_nw)
+	ld hl,pg_nw
+	cp (hl)
 	jr z,pg_resume
 pgr_none:
 	ld a,PW_ERR_NO_TABLE
@@ -115,7 +124,7 @@ pgr_none:
 pg_resume:
 	xor a
 	ld (pg_mark),a
-	jr pg_go
+	jp pg_go
 
 ; out: A = the sum of the kept bytes after the sum. Destroys B, HL.
 pg_total:
@@ -152,6 +161,8 @@ pgs_goal:
 	add hl,de
 	ld (pg_base),hl
 	ld (pg_hp),hl
+	ld a,(fv_nw)
+	ld (pg_nw),a
 	ld hl,0
 	ld (pg_top),hl
 	ld (pg_rb),hl

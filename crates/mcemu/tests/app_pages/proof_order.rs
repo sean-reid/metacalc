@@ -6,6 +6,7 @@ use crate::app::*;
 use crate::checking_frames::proofs;
 use crate::fixture;
 use crate::proof_calls as calls;
+use crate::support::SPARE_PAGE;
 use crate::proof_calls::{LIMIT, NO_TABLE, NOT_OPEN, SYNTAX, goal, goal_more, is, spare};
 use crate::pw_rom::{Ring, provable};
 use mcui::Status;
@@ -121,11 +122,17 @@ fn a_view_in_order_puts_every_goal_and_builds_the_conclusions_nodes_as_the_model
         assert_eq!(spare(&mut app, "fv_walk", 1), [1], "a walk's drop");
         assert_eq!(find(&mut app), NO_TABLE, "a find after fm_drop");
         // The goal first: the table orders the root last, a view the goal first.
-        for (i, g) in std::iter::once(count - 1).chain(0..count - 1).enumerate() {
+        let order: Vec<usize> = std::iter::once(count - 1).chain(0..count - 1).collect();
+        let mut built_goals = Vec::new();
+        for &g in &order {
             let built = goal(&mut app, g, 0);
             assert_eq!(built.status(), 0, "{} goal {g}", ring.labels[n]);
             assert_eq!(put(&mut app, &built), 0, "{} goal {g}: put", ring.labels[n]);
             goals += 1;
+            built_goals.push(built);
+        }
+        assert_eq!(spare(&mut app, "fv_walk", 1), [1], "no table yet");
+        for (i, built) in built_goals.iter().enumerate() {
             let k = if i == 0 { 0xFF } else { (i - 1) as u8 };
             assert_eq!(select(&mut app, k), 0);
             let out = app.far("far_fm_nodes", In::default());
@@ -137,7 +144,7 @@ fn a_view_in_order_puts_every_goal_and_builds_the_conclusions_nodes_as_the_model
             );
             if out.status() == LIMIT {
                 refused += 1;
-                break;
+                continue;
             }
             tables += 1;
             if i == 0 {
@@ -154,14 +161,10 @@ fn a_view_in_order_puts_every_goal_and_builds_the_conclusions_nodes_as_the_model
                 );
                 assert_eq!(spare(&mut app, "fv_walk", 1), [0], "a node table clears it");
                 assert_eq!(
-                    goal(&mut app, g, 0).status(),
+                    goal(&mut app, order[0], 0).status(),
                     NO_TABLE,
                     "pw_goal after the first table"
                 );
-            }
-            if i == 0 && count > 1 {
-                // The table is built, so the rest of the goals are refused: a new view walks again.
-                break;
             }
         }
     }
@@ -170,7 +173,8 @@ fn a_view_in_order_puts_every_goal_and_builds_the_conclusions_nodes_as_the_model
         walks.len()
     );
     assert_eq!(refused, 0);
-    assert_eq!(tables, walks.len());
+    assert_eq!(goals, walks.iter().map(|w| w.1).sum::<usize>());
+    assert_eq!(tables, goals);
 }
 
 #[test]
@@ -179,10 +183,7 @@ fn each_call_out_of_order_is_refused_and_never_works_on_stale_bytes() {
     let (tc, ring) = (provable(&bytes), Ring::of(&bytes));
     let mut app = App::start(proofs());
     let walks = walkable(&mut app, tc, &ring);
-    let (n, count) = *walks
-        .iter()
-        .find(|w| w.1 >= 3)
-        .expect("a theorem with goals");
+    let n = walks.iter().find(|w| w.1 >= 3).expect("a theorem with goals").0;
     let begin = |app: &mut App| {
         open(app);
         assert_eq!(shape(app, tc, n), 0);
@@ -231,10 +232,94 @@ fn each_call_out_of_order_is_refused_and_never_works_on_stale_bytes() {
         "a walk over a walk keeps the mark"
     );
     assert_eq!(far(&mut app, "far_fm_drop", In::default()), 0);
-    // A cut build left pending, then a put refused as the build is not done is not asked: the
-    // build goes on with pw_goal_more, which a put in between ends.
-    let cut = goal(&mut app, 0, 1);
-    assert!(matches!(cut.status(), 0 | MORE));
-    assert_eq!(spare(&mut app, "fv_walk", 1), [1]);
-    let _ = count;
+}
+
+/// A theorem's walk and drop, then goals until one is cut at budget 1: the number of that goal.
+fn cut_goal(app: &mut App, tc: u8, n: usize, count: usize) -> usize {
+    open(app);
+    assert_eq!(shape(app, tc, n), 0);
+    assert_eq!(far(app, "far_fm_drop", In::default()), 0);
+    for g in 0..count {
+        let built = goal(app, g, 1);
+        match built.status() {
+            MORE => return g,
+            0 => assert_eq!(put(app, &built), 0),
+            other => panic!("goal {g}: status {other}"),
+        }
+    }
+    panic!("no goal of theorem {n} is cut at a budget of 1");
+}
+
+/// The load that follows a cut build: a put of one token, fm_statement or fm_assertion of the
+/// theorem.
+fn load(app: &mut App, how: &str, n: usize) {
+    let scratch = app.label("FM_SCRATCH");
+    app.poke(scratch, &[0]);
+    let (entry, input) = match how {
+        "put" => (
+            "far_fm_put",
+            In {
+                bc: 0x0100,
+                hl: 0,
+                ..In::default()
+            },
+        ),
+        "statement" => (
+            "far_fm_statement",
+            In {
+                de: 0xFF,
+                hl: n as u16,
+                ..In::default()
+            },
+        ),
+        _ => (
+            "far_fm_assertion",
+            In {
+                hl: n as u16,
+                ..In::default()
+            },
+        ),
+    };
+    assert_eq!(far(app, entry, input), 0, "{how}");
+}
+
+#[test]
+fn a_cut_goal_build_is_refused_after_a_put_a_statement_or_an_assertion_is_loaded() {
+    let bytes = fixture::proofs();
+    let (tc, ring) = (provable(&bytes), Ring::of(&bytes));
+    let mut app = App::start(proofs());
+    let walks = walkable(&mut app, tc, &ring);
+    let (n, count) = *walks.iter().find(|w| w.1 >= 3).expect("a theorem with goals");
+    let vars = app.label("PW_VARS");
+    let top = app.label("PW_STACK_TOP");
+    let room = app.label("PW_STACK_ROOM");
+    let scratch = app.label("FM_SCRATCH");
+    let mut refused = 0;
+    for how in ["none", "put", "statement", "assertion"] {
+        cut_goal(&mut app, tc, n, count);
+        if how != "none" {
+            load(&mut app, how, n);
+        }
+        let page = |app: &mut App| {
+            let mut bytes = app.m.ram_page(SPARE_PAGE).to_vec();
+            let at = usize::from(vars - 0xC000);
+            bytes[at..at + 0x80].fill(0);
+            let (low, high) = (usize::from(top - room - 0xC000), usize::from(top - 0xC000));
+            bytes[low..high].fill(0);
+            bytes
+        };
+        let (before, buffer) = (page(&mut app), app.peek(scratch, 255));
+        let status = goal_more(&mut app);
+        if how == "none" {
+            assert!(matches!(status, 0 | MORE), "an untouched build goes on: {status}");
+            continue;
+        }
+        assert_eq!(status, NO_TABLE, "pw_goal_more after {how}");
+        let after = page(&mut app);
+        let changed: Vec<usize> = (0..before.len()).filter(|&i| before[i] != after[i]).collect();
+        assert!(changed.is_empty(), "{how}: the spare page changed at {changed:X?}");
+        assert_eq!(app.peek(scratch, 255), buffer, "{how}: the buffer changed");
+        refused += 1;
+    }
+    assert_eq!(refused, 3);
 }

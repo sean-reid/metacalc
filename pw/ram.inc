@@ -182,7 +182,7 @@ PW_VAR(pv_fend, $6A, 2)
 
 ; What a goal build keeps from one slice to the next: a mark and the sum of the bytes after it, the
 ; goal's number, the scratch's base, the top entry, the free end of the entries, the lowest frame, and
-; the step and end of the run in hand with the entry below it.
+; the step and end of the run in hand with the entry below it, and fm's statement count at the start.
 PW_VAR(pg_mark, $6C, 1)
 PW_VAR(pg_sum, $6D, 1)
 PW_VAR(pg_g, $6E, 1)
@@ -193,7 +193,8 @@ PW_VAR(pg_fp, $75, 2)
 PW_VAR(pg_pp, $77, 2)
 PW_VAR(pg_end, $79, 2)
 PW_VAR(pg_rb, $7B, 2)
-PW_USED             .equ $7D
+PW_VAR(pg_nw, $7D, 1)
+PW_USED             .equ $7E
 PG_KEPT_SIZE        .equ PW_USED - (pg_g - PW_VARS)
 
 ; The bytes of one call that a goal build uses, in the place of the walk's and pw_find's.

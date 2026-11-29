@@ -290,12 +290,15 @@
 ; A step's entry is built above the entries, then moved down over those the step took.
 ; PW_VARS keeps from $6C, as the walk's mark and sum do: a mark and the sum of the bytes after it,
 ; the goal's number, fv_tokp, the top entry, the free end, the lowest frame, and the step, end and
-; base entry of the run in hand ($6C to $7C). pw_shape and pw_find clear the mark, so a continue
+; base entry of the run in hand, and fm's statement count at the start ($6C to $7D). pw_shape and pw_find clear the mark, so a continue
 ; after either is refused. The rest of one call's bytes, from $3E, are the call's.
 ; Order checks, before any write and in the same window as the walk's: the walk's mark and sum as
 ; a find needs them, kv_ready = PW_NEED_READY, fv_open = PW_NEED_OPEN and fv_walk nonzero; else
 ; PW_ERR_NO_TABLE. A continue also needs its own mark and sum, else the same status, found in
-; the session before any write but the call's variables.
+; the session before any write but the call's variables, and fm's token end and statement count
+; as the start read them: a put, fm_statement or fm_assertion between a start and its continue
+; writes FM_TOKENS from the entries' base or moves one of the two, and the continue is refused.
+; A put and a fm_trim back to the same counts is not seen.
 ; Statuses of a goal build in the order found: the reader's 4 (closed) and 2 (the buffer), 48,
 ; then PW_ERR_GOAL for a number at or past the table's goals, PW_ERR_SCRATCH for fv_tokp outside
 ; fm's token store or past $FDFF, PW_ERR_STEP for a goal whose step is no hypothesis with a rank or
