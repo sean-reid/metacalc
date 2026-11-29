@@ -56,10 +56,13 @@ impl Probe {
         )
     }
 
-    /// sections_key for scancode-code `code`: its status and T-states.
+    /// sections_key for scancode-code `code`, called as scr_key calls it with scr_patch 0: its status and
+    /// T-states.
     pub fn key(&mut self, code: u8) -> (u8, u32) {
         let frame = self.frame;
         let app = self.app();
+        let patch = app.label("scr_patch");
+        app.poke(patch, &[0]);
         let key = app.label("sections_key");
         let done = app.timed(
             BASE,
@@ -162,11 +165,11 @@ pub fn row_of(built: &Built, n: usize) -> (usize, usize, u8) {
     )
 }
 
-const SCR_REDRAW: u8 = 1;
-const UP_CODE: u8 = 1;
-const DOWN_CODE: u8 = 2;
-const LEFT_CODE: u8 = 3;
-const RIGHT_CODE: u8 = 4;
+pub const SCR_REDRAW: u8 = 1;
+pub const UP_CODE: u8 = 1;
+pub const DOWN_CODE: u8 = 2;
+pub const LEFT_CODE: u8 = 3;
+pub const RIGHT_CODE: u8 = 4;
 const OPEN_BUDGET: u32 = 1_800_000;
 
 /// Where a key leaves the cursor and the first title shown: one or six titles, clamped, the first title
@@ -188,23 +191,44 @@ fn after(cursor: usize, top: usize, code: u8, len: usize) -> (usize, usize) {
     (c, t)
 }
 
-/// Pinned costs: asserted within 1% above and 2% below, and printed as source lines when one is missing.
+/// Pinned costs: asserted within 1% above and 2% below, every figure printed first, and printed as
+/// source lines when one is missing or moved.
 fn pinned(pins: &[(&str, u32)], measured: &[(String, u32)]) {
-    let mut missing = Vec::new();
+    let mut wrong = Vec::new();
     for (name, got) in measured {
         println!("ROM {name}: {got} T-states");
+        let line = format!("    (\"{name}\", {got}),");
         match pins.iter().find(|(n, _)| n == name) {
-            Some(&(_, want)) => within(name, *got, want),
-            None => missing.push(format!("    (\"{name}\", {got}),")),
+            Some(&(_, want)) => {
+                let (low, high) = (want - want / 50, want + want / 100);
+                if !(low..=high).contains(got) {
+                    wrong.push(line);
+                }
+            }
+            None => wrong.push(line),
         }
     }
-    assert!(missing.is_empty(), "no pin for:\n{}", missing.join("\n"));
+    assert!(
+        wrong.is_empty(),
+        "no pin, or a pin that moved:\n{}",
+        wrong.join("\n")
+    );
 }
 
 impl Probe {
     /// A move from `cursor` with the first title at `top`: the key was taken, the cursor and first title are
     /// the model's rule, one frame is blitted. Returns the key, the draw and the blit.
     pub fn moved(&mut self, cursor: usize, top: usize, code: u8) -> (u32, u32, u32) {
+        self.moved_with(cursor, top, code, false)
+    }
+
+    /// `moved` with the draw forced to draw everything, as a key that does not ask for a partial draw
+    /// leaves it.
+    pub fn moved_full(&mut self, cursor: usize, top: usize, code: u8) -> (u32, u32, u32) {
+        self.moved_with(cursor, top, code, true)
+    }
+
+    fn moved_with(&mut self, cursor: usize, top: usize, code: u8, full: bool) -> (u32, u32, u32) {
         self.put(cursor, top);
         let blits = self.list.run.blits();
         let (status, key) = self.key(code);
@@ -212,38 +236,50 @@ impl Probe {
         let want = after(cursor, top, code, self.len);
         assert_ne!(want.0, cursor, "the cursor moves");
         assert_eq!(self.at(), want, "the cursor and first title after");
+        let patch = self.app().label("scr_patch");
+        let asked = self.app().peek(patch, 1)[0];
+        let partial = matches!(code, UP_CODE | DOWN_CODE);
+        assert_eq!(
+            asked,
+            u8::from(partial),
+            "the key asks for a partial draw as the rule says"
+        );
+        if full {
+            self.app().poke(patch, &[0]);
+        }
         let (draw, blit) = self.frame_cost();
         assert_eq!(self.list.run.blits(), blits + 1, "one frame blitted");
         (key, draw, blit)
     }
 }
 
-/// A move with its frame at the first, middle and last title of each stage, in T-states, as measured.
+/// A move with its frame at the first, middle and last title of each stage, in T-states, as measured: the
+/// row moves redraw part of the screen, the page moves all of it.
 const MOVE_PINS: &[(&str, u32)] = &[
-    ("stage 0 first row on", 311665),
-    ("stage 0 first page on", 308941),
-    ("stage 0 middle row back", 309715),
-    ("stage 0 middle page back", 299187),
-    ("stage 0 middle row on", 310787),
-    ("stage 0 middle page on", 314880),
-    ("stage 0 last row back", 321454),
-    ("stage 0 last page back", 315486),
-    ("stage 1 first row on", 311391),
-    ("stage 1 first page on", 308667),
-    ("stage 1 middle row back", 330856),
-    ("stage 1 middle page back", 323844),
-    ("stage 1 middle row on", 330938),
-    ("stage 1 middle page on", 322714),
-    ("stage 1 last row back", 326019),
-    ("stage 1 last page back", 327774),
-    ("stage 2 first row on", 312142),
-    ("stage 2 first page on", 309418),
-    ("stage 2 middle row back", 324859),
-    ("stage 2 middle page back", 312913),
-    ("stage 2 middle row on", 324936),
-    ("stage 2 middle page on", 323439),
-    ("stage 2 last row back", 279457),
-    ("stage 2 last page back", 292728),
+    ("stage 0 first row on", 57401),
+    ("stage 0 first page on", 309064),
+    ("stage 0 middle row back", 59876),
+    ("stage 0 middle page back", 299310),
+    ("stage 0 middle row on", 60979),
+    ("stage 0 middle page on", 315003),
+    ("stage 0 last row back", 60964),
+    ("stage 0 last page back", 315609),
+    ("stage 1 first row on", 57127),
+    ("stage 1 first page on", 308790),
+    ("stage 1 middle row back", 60572),
+    ("stage 1 middle page back", 323967),
+    ("stage 1 middle row on", 60685),
+    ("stage 1 middle page on", 322837),
+    ("stage 1 last row back", 60700),
+    ("stage 1 last page back", 327897),
+    ("stage 2 first row on", 57878),
+    ("stage 2 first page on", 309541),
+    ("stage 2 middle row back", 61608),
+    ("stage 2 middle page back", 313036),
+    ("stage 2 middle row on", 61716),
+    ("stage 2 middle page on", 323562),
+    ("stage 2 last row back", 62552),
+    ("stage 2 last page back", 292851),
 ];
 
 /// Opening the screen from the stage's last assertion: scr_key (F5, the push and the enter), the first
@@ -271,16 +307,17 @@ const JUMP_PINS: &[(&str, u32)] = &[
     ("jump unchecked last", 670981),
 ];
 
-/// The slowest move of ring's stage: Down from the cursor four rows into a view whose first title is
-/// the one that makes the six rows costliest, 338,875 T-states for the key and the frame. It is over
-/// MOVE_BUDGET, which a move should fit, so it is pinned at what it measures.
-const WORST_MOVE_OVER_THE_BUDGET: u32 = 338_875;
+/// The slowest frame of ring's stage drawn in full: Down from the cursor four rows into a view whose
+/// first title is the one that makes the six rows costliest, with the draw forced to draw everything,
+/// 339,023 T-states for the key and the frame. It is over MOVE_BUDGET, which a move should fit, so it is
+/// pinned at what it measures.
+const WORST_MOVE_OVER_THE_BUDGET: u32 = 339_023;
 /// The first title of that view.
 const WORST_MOVE_FIRST_TITLE: usize = 123;
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
-fn on_the_reference_os_21_of_the_24_moves_with_their_frame_cost_more_than_50_ms_and_cost_this_at_the_first_middle_and_last_title_of_each_stage()
+fn on_the_reference_os_10_of_the_24_moves_with_their_frame_cost_more_than_50_ms_and_cost_this_at_the_first_middle_and_last_title_of_each_stage()
  {
     let mut measured = Vec::new();
     for stage in 0..3 {
@@ -334,16 +371,16 @@ fn on_the_reference_os_21_of_the_24_moves_with_their_frame_cost_more_than_50_ms_
 }
 
 /// How many of the 24 moves cost more than MOVE_BUDGET, 50 ms at 6 MHz.
-const MOVES_OVER_THE_BUDGET: usize = 21;
+const MOVES_OVER_THE_BUDGET: usize = 10;
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
-fn on_the_reference_os_the_slowest_move_on_ring_is_over_the_budget_and_costs_this() {
+fn on_the_reference_os_the_slowest_full_frame_on_ring_is_over_the_budget_and_costs_this() {
     let mut p = Probe::open(RING);
     let n = p.len;
     let mut costs = Vec::new();
     for top in 0..=n - 6 {
-        let (key, draw, blit) = p.moved(top + 4, top, DOWN_CODE);
+        let (key, draw, blit) = p.moved_full(top + 4, top, DOWN_CODE);
         costs.push((key + draw + blit, top));
     }
     let (worst, at) = *costs.iter().max().unwrap();

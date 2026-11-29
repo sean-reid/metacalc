@@ -268,7 +268,7 @@ fn staging_a_block_the_area_holds_costs_little() {
 
 /// `ei`, then `bcall(_GetKey)`: the three bytes after app_key's `ei` become a call to a routine
 /// that counts, turns interrupts off and returns the left arrow's code.
-fn spinning(built: &'static Built) -> App {
+pub fn spinning(built: &'static Built) -> App {
     App::boot_with(built, |m| {
         let [c0, c1] = COUNT.to_le_bytes();
         let hook = [

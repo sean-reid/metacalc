@@ -282,7 +282,7 @@ fn the_second_pass_runs_for_the_rows_whose_first_24_characters_fit_and_for_no_ot
 
 /// T-states on the stub from the first SX_USED write of a row to the write of SX_ROW that ends it, for a
 /// row of 29 narrow characters that is converted twice and for a row of exactly 24 that is converted once, and
-/// the part of the first up to the second SX_USED write.
+/// the part of the first up to the second SX_USED write. No timer tick falls inside either span.
 const SECOND_PASS_ROW: u32 = 43_674;
 const ONE_PASS_ROW: u32 = 26_971;
 const UP_TO_THE_SECOND_PASS: u32 = 11_568;
@@ -308,7 +308,7 @@ fn a_row_with_a_second_pass_costs_this_many_t_states_on_the_stub() {
     for (name, title, passes) in [("second pass", first, 2), ("one pass", single, 1)] {
         list.goto_title(title);
         list.run.m().take_writes();
-        list.run.m().watch_writes(row, 3);
+        list.run.m().watch_writes(0x8000, 0x8000);
         list.run.shell.power_down();
         let moved = if list.sections().cursor > 0 {
             list.sections_key(UP, Key::Up)
@@ -341,6 +341,15 @@ fn a_row_with_a_second_pass_costs_this_many_t_states_on_the_stub() {
             "{name}: SX_USED written once for each pass of the row"
         );
         let span = bumps[r + 1] - in_row[0];
+        let ticks = writes
+            .iter()
+            .filter(|w| w.pc < 0x4000 && w.addr < 0xFF00)
+            .filter(|w| w.clock > in_row[0] && w.clock < bumps[r + 1])
+            .count();
+        assert_eq!(
+            ticks, 0,
+            "{name}: no OS write, so no timer tick, inside the span"
+        );
         let to_second = in_row.get(1).map(|c| c - in_row[0]);
         println!(
             "{name}: title {title} at row {r}: {span} T-states, the second pass starts after {to_second:?}"

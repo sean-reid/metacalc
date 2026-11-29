@@ -246,6 +246,8 @@ mod list_wait;
 mod numbers;
 #[path = "common/refs.rs"]
 mod oracle;
+#[path = "app_pages/patch_cost.rs"]
+mod patch_cost;
 #[path = "app_pages/patch_flag.rs"]
 mod patch_flag;
 #[path = "app_pages/power.rs"]
@@ -286,6 +288,8 @@ mod sections_land_paths;
 mod sections_owner;
 #[path = "app_pages/sections_partial.rs"]
 mod sections_partial;
+#[path = "app_pages/sections_partial_cost.rs"]
+mod sections_partial_cost;
 #[path = "app_pages/sections_power.rs"]
 mod sections_power;
 #[path = "app_pages/sections_push_fail.rs"]
