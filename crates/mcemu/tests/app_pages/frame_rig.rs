@@ -29,6 +29,7 @@ pub enum Mask {
 }
 
 thread_local! {
+    static FORCED: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
     static MASKS: RefCell<BTreeMap<u8, usize>> = const { RefCell::new(BTreeMap::new()) };
 }
 
@@ -48,6 +49,11 @@ pub struct Notes {
 /// Frames checked on this thread since the last `reset_mask_counts`, by the mask the blit sent.
 pub fn mask_counts() -> BTreeMap<u8, usize> {
     MASKS.with(|c| c.borrow().clone())
+}
+
+/// Turns the forced full draw of the frame checks on or off on this thread; it starts on.
+pub fn set_forced_draw(on: bool) {
+    FORCED.with(|f| f.set(on));
 }
 
 pub fn reset_mask_counts() {
@@ -280,7 +286,7 @@ impl Shell {
     /// Whether the frame a full draw of the top screen makes, with scr_patch 0, is the frame in the
     /// buffer; the machine is put back exactly as it was.
     fn try_forced_draw(&mut self, what: &str) -> Result<(), Found> {
-        if self.notes.injected {
+        if self.notes.injected || !FORCED.with(|f| f.get()) {
             return Ok(());
         }
         self.at_rest();

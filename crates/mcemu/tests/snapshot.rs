@@ -26,16 +26,21 @@ struct State {
     clock: u32,
     ram: Vec<u8>,
     lcd: Vec<bool>,
+    shown: Vec<bool>,
 }
 
 fn state(m: &mut Machine) -> State {
     let lcd = m.lcd_ram();
+    let shown = m.lcd();
     State {
         regs: m.regs(),
         clock: m.clock(),
         ram: m.read_ram(0x8000, 0x8000),
         lcd: (0..64)
             .flat_map(|y| lcd.row(y).to_vec())
+            .collect::<Vec<bool>>(),
+        shown: (0..64)
+            .flat_map(|y| shown.row(y).to_vec())
             .collect::<Vec<bool>>(),
     }
 }
@@ -45,11 +50,13 @@ fn same(a: &State, b: &State, what: &str) {
     assert_eq!(a.clock, b.clock, "{what}: clock");
     assert!(a.ram == b.ram, "{what}: RAM");
     assert!(a.lcd == b.lcd, "{what}: the LCD controller's memory");
+    assert!(a.shown == b.shown, "{what}: the screen as the core shows it");
 }
 
 #[test]
 fn a_restored_machine_is_the_snapshot_and_runs_on_as_the_first_one_did() {
     let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
+    m.out_port(0x10, 0x03);
     m.load_ram(CODE, &program());
     assert_eq!(m.run(CODE, 40_000).stop, Stop::Limit);
     let before = state(&mut m);
@@ -58,6 +65,7 @@ fn a_restored_machine_is_the_snapshot_and_runs_on_as_the_first_one_did() {
         "the program ran"
     );
     assert!(before.lcd.iter().any(|&p| p), "the program drew");
+    assert!(before.shown.iter().any(|&p| p), "the display is on");
     let snapshot = m.snapshot();
 
     assert_eq!(m.resume(60_000).stop, Stop::Limit);
