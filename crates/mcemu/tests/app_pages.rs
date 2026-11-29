@@ -284,6 +284,8 @@ mod sections_jump;
 mod sections_land;
 #[path = "app_pages/sections_land_paths.rs"]
 mod sections_land_paths;
+#[path = "app_pages/sections_lcd_trace.rs"]
+mod sections_lcd_trace;
 #[path = "app_pages/sections_owner.rs"]
 mod sections_owner;
 #[path = "app_pages/sections_partial.rs"]

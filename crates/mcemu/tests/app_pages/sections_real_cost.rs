@@ -24,6 +24,11 @@ impl Probe {
     pub fn open(stage: usize) -> Probe {
         let mut list = Lister::on_rom(stage);
         list.open_on_rom();
+        Probe::on_sections(list)
+    }
+
+    /// The sections screen opened from `list`, which shows an assertion list.
+    pub fn on_sections(mut list: Lister) -> Probe {
         let at = list.open_sections();
         list.run.shell.at_rest();
         let stack = list.run.shell.app.label("SCR_STACK");
