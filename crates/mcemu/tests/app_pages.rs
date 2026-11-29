@@ -110,6 +110,8 @@ mod dist_shapes;
 mod dist_straddle;
 #[path = "app_pages/dist_straddle_rows.rs"]
 mod dist_straddle_rows;
+#[path = "app_pages/dist_stray.rs"]
+mod dist_stray;
 #[path = "app_pages/dist_table.rs"]
 mod dist_table;
 #[path = "app_pages/dist_watch.rs"]
