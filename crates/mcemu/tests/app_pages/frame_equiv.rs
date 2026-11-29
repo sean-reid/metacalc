@@ -175,7 +175,18 @@ fn a_walk_with_the_frame_checks_ends_as_one_with_no_check_at_all() {
 
 #[test]
 fn a_walk_with_the_forced_full_draw_ends_as_one_without_it() {
-    let ((with, _), (without, _)) = (walk(true, true), walk(true, false));
+    let ((with, forced), (without, unforced)) = (walk(true, true), walk(true, false));
+    println!("forced draw on: {forced:?}, off: {unforced:?}");
+    assert!(forced.frames > 0, "the walk drew frames");
+    assert_eq!(
+        forced.forced, forced.frames,
+        "every frame of the walk had a forced draw"
+    );
+    assert_eq!(unforced.forced, 0, "no frame of the other walk had one");
+    assert_eq!(
+        unforced.frames, forced.frames,
+        "the two walks drew the same number of frames"
+    );
     same(&with, &without, "forced against not forced");
 }
 
