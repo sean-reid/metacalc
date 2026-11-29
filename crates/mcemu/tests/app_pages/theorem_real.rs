@@ -611,11 +611,9 @@ fn on_the_reference_os_every_routine_of_the_theorem_screen_keeps_interrupts_and_
             println!("ROM, speed {speed}, {what}, masked: {masked:?}");
             let mut masked = masked;
             assert_eq!(masked.remove("list_key enter"), Some(8), "speed {speed}");
-            assert_eq!(
-                masked,
-                crate::theorem_depth::depths_on_the_reference_os(),
-                "speed {speed}, {what}"
-            );
+            let mut want = crate::theorem_depth::depths_on_the_reference_os();
+            want.retain(|name, _| !name.ends_with("while byte 8 is 0"));
+            assert_eq!(masked, want, "speed {speed}, {what}");
         }
         crate::theorem_depth::figures_of(&before, (n, plain), speed, false);
     }

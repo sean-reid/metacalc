@@ -176,10 +176,33 @@ pub fn figures_of(
             walker.press(LEFT, Key::Left);
         }
         walker.press(DOWN, Key::Down);
+        let quiet = matches!(name, "f5" | "letter");
+        let mut label = format!("key {name}");
+        if quiet {
+            let moves = [(UP, Key::Up), (LEFT, Key::Left), (DOWN, Key::Down)];
+            for step in 0..60 {
+                if walker.frame()[8] == 0 {
+                    break;
+                }
+                let (scan, key) = moves[step % 3];
+                walker.press(scan, key);
+            }
+            if walker.frame()[8] == 0 {
+                label.push_str(" while byte 8 is 0");
+            }
+        }
         walker.list.run.m().press_key(scan);
         let t = walker.trace("theorem_key", mask, speed);
         walker.list.run.m().release_key(scan);
-        put(&format!("key {name}"), &[t]);
+        put(&label, &[t]);
+        if quiet {
+            let mut walker = at(n);
+            assert_eq!(walker.frame()[8], 1, "{name}: an opened screen follows");
+            walker.list.run.m().press_key(scan);
+            let t = walker.trace("theorem_key", mask, speed);
+            walker.list.run.m().release_key(scan);
+            put(&format!("key {name}"), &[t]);
+        }
     }
     let mut walker = at(n);
     walker.tap(F3);
@@ -229,7 +252,9 @@ pub fn depths(enter: u16, draw: u16) -> BTreeMap<String, u16> {
         ("key f3", 6),
         ("key f4", 6),
         ("key f5", 4),
+        ("key f5 while byte 8 is 0", 12),
         ("key letter", 4),
+        ("key letter while byte 8 is 0", 12),
     ]
     .map(|(name, depth)| (name.to_string(), depth))
     .into()
