@@ -101,6 +101,14 @@ pub fn spans(expr: &Expr) -> Vec<(usize, usize, usize)> {
         .collect()
 }
 
+/// How far a view goes: the node tables, then the fit and the draw, then the frame compared.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    Nodes,
+    Drawn,
+    Frames,
+}
+
 /// What one view left, and what it cost.
 #[derive(Default)]
 pub struct Run {
@@ -135,9 +143,16 @@ fn model_frame(view: &GoalView, taken: usize) -> Vec<u8> {
 }
 
 /// Runs the view of goal `g` of theorem `n` in the order and compares what fm holds with the
-/// model: its tokens and nodes for every statement kept, and the statements left out. With
-/// `frames`, fits and draws too.
-pub fn run_view(app: &mut App, env: &Env, n: usize, g: usize, views: &[GoalView], frames: bool) -> Run {
+/// model: its tokens and nodes for every statement kept, and the statements left out. Beyond
+/// `Mode::Nodes` it fits and draws too, and `Mode::Frames` compares the frame.
+pub fn run_view(
+    app: &mut App,
+    env: &Env,
+    n: usize,
+    g: usize,
+    views: &[GoalView],
+    mode: Mode,
+) -> Run {
     let mut run = Run::default();
     open(app);
     let walk = shape(app, env.tc, n);
@@ -207,7 +222,7 @@ pub fn run_view(app: &mut App, env: &Env, n: usize, g: usize, views: &[GoalView]
         run.tokens += ids.len();
         run.nodes += have.nodes.len();
     }
-    if frames {
+    if mode != Mode::Nodes {
         let width = TEXT_WIDTH - indent(view.subgoals.len());
         let fit = fit_each(app, GOAL_ROWS, width, STATEMENT_WIDTH);
         run.spent.fit = u64::from(fit.tstates);
@@ -245,8 +260,10 @@ pub fn run_view(app: &mut App, env: &Env, n: usize, g: usize, views: &[GoalView]
             run.spent.draw += u64::from(drawn.tstates);
             assert_eq!(drawn.status(), 0, "{}: fm_draw", what(i));
         }
-        let got = app.frame();
-        same_frame(&what(0), &got, &model_frame(view, run.kept - 1));
+        if mode == Mode::Frames {
+            let got = app.frame();
+            same_frame(&what(0), &got, &model_frame(view, run.kept - 1));
+        }
     }
     run
 }
@@ -272,12 +289,27 @@ pub struct Counts {
 /// The sizes of the views by tokens, for the sample: (tokens, theorem, goal).
 pub type Sizes = Vec<(usize, usize, usize)>;
 
+/// The T-states of the whole sequence of each view: (T-states, theorem, goal).
+pub type Sizes64 = Vec<(u64, usize, usize)>;
+
+/// The T-states of the entries of every view: the whole sequence, fm_drop, the mean fm_put of a
+/// view, each fm_trim and fm_fit_each.
+#[derive(Default)]
+pub struct Costs {
+    pub whole: Sizes64,
+    pub drop: Vec<u64>,
+    pub puts: Vec<u64>,
+    pub trims: Vec<u64>,
+    pub fit: Vec<u64>,
+}
+
 /// Every goal of the theorems in `range` of `env`'s library.
 pub fn every_goal(
     app: &mut App,
     env: &Env,
     range: std::ops::Range<usize>,
     sizes: &mut Sizes,
+    costs: &mut Costs,
 ) -> Counts {
     let mut counts = Counts::default();
     for &n in env.ring.theorems.iter().filter(|n| range.contains(n)) {
@@ -309,7 +341,7 @@ pub fn every_goal(
         let views = pair(env, &goals, &table);
         counts.theorems += 1;
         for g in 0..table.goals {
-            let run = run_view(app, env, n, g, &views, false);
+            let run = run_view(app, env, n, g, &views, Mode::Drawn);
             counts.views += 1;
             counts.replaced += usize::from(run.kinds[0] == 0);
             counts.hypotheses += usize::from(run.kinds[0] == 1);
@@ -323,6 +355,13 @@ pub fn every_goal(
             counts.tokens += run.tokens;
             counts.nodes += run.nodes;
             sizes.push((run.tokens, n, g));
+            costs.whole.push((run.spent.all(), n, g));
+            costs.drop.push(run.spent.drop);
+            costs.fit.push(run.spent.fit);
+            costs.puts.push(run.spent.puts / run.put as u64);
+            if run.trimmed.is_some() {
+                costs.trims.push(run.spent.trims);
+            }
         }
     }
     counts
@@ -347,7 +386,7 @@ pub fn frames_of(app: &mut App, env: &Env, picked: &[(usize, usize, usize)]) -> 
         assert_eq!(shape(app, env.tc, n).status(), 0);
         let goals = env.lib.goals(n).unwrap();
         let views = pair(env, &goals, &Table::read(app));
-        let run = run_view(app, env, n, g, &views, true);
+        let run = run_view(app, env, n, g, &views, Mode::Frames);
         assert!(!run.folded_rows.is_empty());
         drawn += 1;
     }
@@ -383,12 +422,74 @@ mod tests {
         let env = Env::new(&bytes);
         let mut app = App::start(proofs());
         let mut sizes = Sizes::new();
-        let counts = every_goal(&mut app, &env, 0..usize::MAX, &mut sizes);
+        let counts = every_goal(&mut app, &env, 0..usize::MAX, &mut sizes, &mut Costs::default());
         println!("{counts:?}");
         assert_eq!(counts, FIXTURE);
         let picked = sample(&mut sizes);
         assert!(picked.len() >= 8, "{} views sampled", picked.len());
         let drawn = frames_of(&mut app, &env, &picked);
         assert_eq!(drawn, picked.len());
+    }
+
+    fn lcd_differs(app: &mut App) -> usize {
+        let frame = app.frame();
+        let lcd = app.m.lcd_ram();
+        (0..64 * 96)
+            .filter(|&i| {
+                let (y, x) = (i / 96, i % 96);
+                lcd.pixel(x, y) != (frame[y * 12 + x / 8] & (0x80 >> (x % 8)) != 0)
+            })
+            .count()
+    }
+
+    #[test]
+    fn a_put_statement_marks_the_rows_it_draws_so_the_masked_blit_sends_them() {
+        let bytes = fixture::proofs();
+        let env = Env::new(&bytes);
+        let mut app = App::start(proofs());
+        let (dirty, sent) = (app.label("ui_dirty"), app.label("ui_sent"));
+        let n = env
+            .ring
+            .theorems
+            .iter()
+            .copied()
+            .find(|&n| {
+                open(&mut app);
+                shape(&mut app, env.tc, n).status() == 0 && env.lib.goals(n).is_ok()
+            })
+            .expect("a walkable theorem");
+        open(&mut app);
+        assert_eq!(shape(&mut app, env.tc, n).status(), 0);
+        let table = Table::read(&mut app);
+        assert_eq!(drop_walk(&mut app).status(), 0);
+        let built = goal(&mut app, table.root(), 0);
+        assert_eq!(built.status(), 0);
+        assert_eq!(put(&mut app, &built).status(), 0);
+        assert_eq!(select(&mut app, 0xFF).status(), 0);
+        assert_eq!(nodes(&mut app).status(), 0);
+        assert_eq!(fit_each(&mut app, GOAL_ROWS, TEXT_WIDTH, STATEMENT_WIDTH).status(), 0);
+        far(&mut app, "far_ui_clear", In::default());
+        app.poke(dirty, &[0xFF]);
+        far(&mut app, "far_ui_blit", In::default());
+        assert_eq!(app.peek(dirty, 1), [0], "the blit took every mark");
+        assert_eq!(lcd_differs(&mut app), 0, "a blank frame is on the LCD");
+        let width = (STATEMENT_WIDTH as u16) << 8;
+        let rows = far(&mut app, "far_fm_rows", In { de: width, ..In::default() });
+        assert_eq!(rows.status(), 0);
+        let input = In {
+            hl: 1,
+            de: width | GUTTER as u16,
+            bc: (1 << 8) | (1 + GOAL_ROWS as u16),
+            ..In::default()
+        };
+        assert_eq!(far(&mut app, "far_fm_draw", input).status(), 0);
+        let marked = app.peek(dirty, 1)[0];
+        assert!(marked != 0 && marked != 0xFF, "rows marked: {marked:02X}");
+        let blank = app.peek(sent, 1)[0];
+        assert!(lcd_differs(&mut app) > 0, "the statement is not on the LCD yet");
+        far(&mut app, "far_ui_blit", In::default());
+        assert_eq!(app.peek(sent, 1), [marked], "the blit sent the marked rows");
+        assert_ne!(blank, marked);
+        assert_eq!(lcd_differs(&mut app), 0, "the LCD holds the frame");
     }
 }
