@@ -375,7 +375,7 @@ fn move_after(poke_frame: bool, poke_lcd: bool) -> Option<String> {
     let mut walker = opened();
     let list = &mut walker.list;
     place(list, 2, 0);
-    list.run.shell.at_rest();
+    list.run.shell.finish_frame();
     let at = UI_FRAME + (STRAY_ROW * 12 + STRAY_COLUMN) as u16;
     let was = list.run.shell.app.peek(at, 1)[0];
     if poke_frame {
@@ -390,9 +390,14 @@ fn move_after(poke_frame: bool, poke_lcd: bool) -> Option<String> {
             })
         };
         let before = lit(m);
-        m.out_port(0x10, 0x80 | STRAY_ROW as u8);
-        m.out_port(0x10, 0x20 | STRAY_COLUMN as u8);
-        m.out_port(0x11, !before);
+        for (port, value) in [
+            (0x10, 0x20 | STRAY_COLUMN as u8),
+            (0x10, 0x80 | STRAY_ROW as u8),
+            (0x11, !before),
+        ] {
+            m.out_port(port, value);
+            m.run_app(200);
+        }
         assert_eq!(lit(m), !before, "the write reached the controller's memory");
     }
     let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

@@ -14,6 +14,8 @@ use std::collections::BTreeMap;
 const FINISH: u32 = 60_000_000;
 /// The frame is 8 text rows of 96 bytes.
 const ROW_BYTES: usize = 96;
+/// The bytes of app_arm's four instructions, and of the hook that replaces its first.
+const ARM_LEN: u16 = 8;
 
 /// The mask the blit that sent a frame must have sent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,19 +110,22 @@ impl Shell {
     }
 
     /// Runs on until the frame the app has begun is done: the blit has returned and the shell has reached
-    /// app_arm. Nothing runs when the machine already stands there or no frame is under way. A host
+    /// app_idle, after the sentinel is armed. Nothing runs when no frame is under way. A host
     /// call must not be made before this, since a partial blit points SP into the canvas's variables.
     pub fn finish_frame(&mut self) {
         let (blits, arms) = (self.blits(), self.arms());
         let arm = self.app.label("app_arm");
-        if blits == arms || self.app.m.pc() == arm {
+        let pc = self.app.m.pc();
+        let arming = (arm..arm + ARM_LEN).contains(&pc);
+        if blits == arms && !arming {
             return;
         }
-        assert_eq!(blits, arms + 1, "at most one frame is under way");
+        assert!(blits == arms + 1 || arming, "at most one frame is under way");
+        let idle = self.app.label("app_idle");
         let m = &mut self.app.m;
         let start = m.clock();
         loop {
-            match m.run_to(BASE, arm, FINISH) {
+            match m.run_to(BASE, idle, FINISH) {
                 Reached::Target => break,
                 Reached::Vector38 => {}
                 Reached::Limit => panic!("the frame under way never ended"),
@@ -135,7 +140,7 @@ impl Shell {
     /// The checks after a frame whose blit is done, at a point where the machine may be run: the frame is
     /// `model` when given, the controller's memory is the frame, the mask sent is `mask`, every row the
     /// model changed is in it, and a forced full draw leaves the frame as it is. The machine ends at
-    /// app_arm if a frame was under way, and as it was otherwise.
+    /// app_idle if a frame was under way, and as it was otherwise.
     #[track_caller]
     pub fn check_frame(&mut self, what: &str, model: Option<&[u8]>, mask: Mask) {
         if let Err(Found(why)) = self.try_check_frame(what, model, mask) {
@@ -180,14 +185,14 @@ impl Shell {
         told.unwrap_or_else(|| self.usual_mask())
     }
 
-    /// Runs the machine from the blit stub to app_arm.
+    /// Runs the machine from the blit stub to app_idle.
     fn finish_blit_from_stub(&mut self) {
         self.at_rest();
-        let arm = self.app.label("app_arm");
+        let idle = self.app.label("app_idle");
         let m = &mut self.app.m;
         let start = m.clock();
         loop {
-            match m.run_to(BASE, arm, FINISH) {
+            match m.run_to(BASE, idle, FINISH) {
                 Reached::Target => break,
                 Reached::Vector38 => {}
                 Reached::Limit => panic!("the blit never ended"),

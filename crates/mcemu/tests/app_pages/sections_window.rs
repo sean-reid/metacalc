@@ -283,8 +283,8 @@ fn the_second_pass_runs_for_the_rows_whose_first_24_characters_fit_and_for_no_ot
 /// T-states on the stub from the first SX_USED write of a row to the write of SX_ROW that ends it, for a
 /// row of 29 narrow characters that is converted twice and for a row of exactly 24 that is converted once, and
 /// the part of the first up to the second SX_USED write.
-const SECOND_PASS_ROW: u32 = 44_820;
-const ONE_PASS_ROW: u32 = 28_117;
+const SECOND_PASS_ROW: u32 = 43_674;
+const ONE_PASS_ROW: u32 = 26_971;
 const UP_TO_THE_SECOND_PASS: u32 = 11_568;
 
 #[test]
@@ -310,7 +310,12 @@ fn a_row_with_a_second_pass_costs_this_many_t_states_on_the_stub() {
         list.run.m().take_writes();
         list.run.m().watch_writes(row, 3);
         list.run.shell.power_down();
-        assert!(list.sections_key(UP, Key::Up) || list.sections_key(DOWN, Key::Down));
+        let moved = if list.sections().cursor > 0 {
+            list.sections_key(UP, Key::Up)
+        } else {
+            list.sections_key(DOWN, Key::Down)
+        };
+        assert!(moved, "the key after the power down moves the cursor");
         let writes = list.run.m().take_writes();
         list.run.m().unwatch_writes();
         let at = list.sections();

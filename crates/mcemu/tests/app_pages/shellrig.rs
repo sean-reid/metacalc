@@ -560,8 +560,10 @@ impl Shell {
             .collect()
     }
 
-    /// What an auto power down does to the app's RAM: the screen's pixels land over saveSScreen.
+    /// What an auto power down does to the app's RAM: the screen's pixels land over saveSScreen, after
+    /// the frame under way is done and the sentinel armed.
     pub fn power_down(&mut self) {
+        self.finish_frame();
         let pixels = self.lcd_bytes();
         self.expect_refresh();
         self.at_rest();
