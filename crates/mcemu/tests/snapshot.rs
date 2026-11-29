@@ -50,7 +50,10 @@ fn same(a: &State, b: &State, what: &str) {
     assert_eq!(a.clock, b.clock, "{what}: clock");
     assert!(a.ram == b.ram, "{what}: RAM");
     assert!(a.lcd == b.lcd, "{what}: the LCD controller's memory");
-    assert!(a.shown == b.shown, "{what}: the screen as the core shows it");
+    assert!(
+        a.shown == b.shown,
+        "{what}: the screen as the core shows it"
+    );
 }
 
 #[test]

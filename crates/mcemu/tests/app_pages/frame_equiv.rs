@@ -2,7 +2,7 @@
 //! screen, the list and the theorem screen, run with the forced full draw and without it, ends with the
 //! same registers, clock, RAM, LCD memory, port reads and LCD port accesses.
 
-use crate::frame_rig::{Mask, mask_counts, reset_mask_counts, set_forced_draw};
+use crate::frame_rig::{Mask, bound_counts, mask_counts, reset_mask_counts, set_forced_draw};
 use crate::sections_rig::*;
 use crate::shellrig::*;
 use crate::theorem_rig::Walker;
@@ -71,6 +71,12 @@ fn a_walk_with_the_forced_full_draw_ends_as_one_without_it() {
     reset_mask_counts();
     let with = walk(true);
     let masks = mask_counts();
+    let (bounded, unbounded) = bound_counts();
+    println!("{bounded} frames bounded by the model's frames, {unbounded} with no model frame");
+    assert!(
+        bounded > 20,
+        "{bounded} frames of the walk have the model's rows to cover"
+    );
     let without = walk(false);
     assert!(
         masks.len() >= 3 && masks.contains_key(&0xFF) && masks.contains_key(&0x7F),
@@ -84,7 +90,10 @@ fn a_walk_with_the_forced_full_draw_ends_as_one_without_it() {
     assert!(with.pages == without.pages, "RAM pages 0 and 1");
     assert!(with.lcd == without.lcd, "LCD memory");
     assert_eq!(with.ports, without.ports, "ports 0 to 7 read back");
-    assert!(with.lcd_trace == without.lcd_trace, "the LCD's port accesses");
+    assert!(
+        with.lcd_trace == without.lcd_trace,
+        "the LCD's port accesses"
+    );
     assert!(
         with.lcd_trace.len() > 10_000,
         "{} LCD port accesses",
@@ -112,7 +121,11 @@ fn a_frame_of_the_list_or_the_theorem_screen_that_sent_fewer_than_all_eight_rows
     assert!(said.contains("ui_sent is 7F, not FF"), "{said}");
     walker.goto(30);
     walker.open();
-    assert_eq!(found_after_poking_sent(&mut walker, 0xFF), None, "the theorem");
+    assert_eq!(
+        found_after_poking_sent(&mut walker, 0xFF),
+        None,
+        "the theorem"
+    );
     let said = found_after_poking_sent(&mut walker, 0x07).expect("a partial frame on the theorem");
     assert!(said.contains("ui_sent is 07, not FF"), "{said}");
 }

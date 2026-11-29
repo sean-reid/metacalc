@@ -273,7 +273,9 @@ const DRAW_NEXT: &[&str] = &[
     "UI_VARS",
 ];
 const DRAW_VIEW: &[&str] = &["APP_TEXT", "FAR_VARS", "UI_FRAME", "UI_VARS"];
-const SX_VIEW_VARS: &[&str] = &["SX_CUR", "SX_I", "SX_NAME", "SX_RIGHT", "SX_STAGE", "SX_TOP"];
+const SX_VIEW_VARS: &[&str] = &[
+    "SX_CUR", "SX_I", "SX_NAME", "SX_RIGHT", "SX_STAGE", "SX_TOP",
+];
 const KEY_PATCH_REGIONS: &[&str] = &["APP_TEXT", "SCR_STACK", "SCR_VARS"];
 const KEY_PAGE_REGIONS: &[&str] = &["APP_TEXT", "SCR_STACK"];
 const PUSH_REGIONS: &[&str] = &["APP_TEXT", "FAR_VARS", "LIB_STATE", "SCR_VARS"];

@@ -50,10 +50,12 @@ pub struct Notes {
 /// Frames checked on this thread since the last `reset_mask_counts`, by the mask the blit sent.
 pub fn mask_counts() -> BTreeMap<u8, usize> {
     MASKS.with(|c| {
-        c.borrow().iter().fold(BTreeMap::new(), |mut all, (&(_, mask), n)| {
-            *all.entry(mask).or_default() += n;
-            all
-        })
+        c.borrow()
+            .iter()
+            .fold(BTreeMap::new(), |mut all, (&(_, mask), n)| {
+                *all.entry(mask).or_default() += n;
+                all
+            })
     })
 }
 
@@ -192,7 +194,10 @@ impl Shell {
         if blits == arms && !arming {
             return;
         }
-        assert!(blits == arms + 1 || arming, "at most one frame is under way");
+        assert!(
+            blits == arms + 1 || arming,
+            "at most one frame is under way"
+        );
         let idle = self.app.label("app_idle");
         let m = &mut self.app.m;
         let start = m.clock();
