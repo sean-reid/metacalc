@@ -165,6 +165,7 @@ fn fm_drop_clears_the_width_cache_of_symbols_128_and_over_after_a_load_and_after
         );
         cases += 1;
     }
+    println!("{cases} cases, {walked} of them after a walk");
     assert!(walked >= 10, "{walked} walks");
     assert_eq!(cases, 1 + walked);
 }
