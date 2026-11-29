@@ -18,6 +18,8 @@ mod goal;
 mod goalcost;
 #[path = "pw/goalfaults.rs"]
 mod goalfaults;
+#[path = "pw/goalnull.rs"]
+mod goalnull;
 #[path = "pw/goalrefuse.rs"]
 mod goalrefuse;
 #[path = "pw/goalscratch.rs"]
