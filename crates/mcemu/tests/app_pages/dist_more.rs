@@ -218,3 +218,22 @@ pub fn layout_of(label: &str) -> (mcui::data::Lib, Vec<Vec<usize>>) {
     let rows = rows_of(&lib, index_of(&lib, label));
     (lib, rows)
 }
+
+/// The thread's counts after walks that armed `armed` refusals, each reached before its frame was checked,
+/// so that the forced draw is off for that one frame and no other: the Dist screen's frames were `partial` of
+/// 7Eh and `full` of FFh.
+#[track_caller]
+pub fn assert_refused(what: &str, armed: usize, partial: usize, full: usize) {
+    assert_eq!(
+        crate::frame_rig::mask_counts_of(KIND_DIST),
+        dist_masks(partial, full),
+        "{what}: frames of the Dist screen by mask"
+    );
+    let all = crate::frame_rig::thread_counts();
+    println!("{what}: {all:?}");
+    assert_eq!(
+        all.frames - all.forced,
+        armed,
+        "{what}: the forced draw is off for the frame each refusal decided and no other"
+    );
+}

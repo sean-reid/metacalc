@@ -38,7 +38,7 @@ pub fn without_rows(frame: &[u8]) -> Vec<u8> {
 
 #[test]
 fn a_refusal_in_the_enter_pushes_the_error_notice_over_the_theorem_screen() {
-    let _forced = crate::frame_rig::expect_forced_at_least(32);
+    crate::frame_rig::reset_mask_counts();
     let built = dist_lib::built();
     let lib = lib_of(built);
     let pairs = lib.dist(index_of(&lib, SEVEN)).len();
@@ -83,6 +83,7 @@ fn a_refusal_in_the_enter_pushes_the_error_notice_over_the_theorem_screen() {
         assert_eq!(walker.list.run.depth(), 3);
     }
     assert_eq!(refused, 6);
+    crate::dist_more::assert_refused("a refused enter", refused, 0, 0);
 }
 
 /// The pairs a full draw at first row 1 walks: those of rows 1 to 6 and the first of the row after them.
@@ -100,7 +101,7 @@ fn a_refusal_in_the_scroll_draws_everything_again_and_the_frame_is_the_models() 
     let rows = rows_of(&lib, n);
     assert!(rows.len() > 6, "{} rows scroll", rows.len());
     let walked = walked_from_row_1(&rows);
-    let _forced = crate::frame_rig::expect_forced_at_least(1);
+    crate::frame_rig::reset_mask_counts();
     let mut seen = Vec::new();
     for (stub, refused_at, calls, full) in [
         ("far_lib_record", 1u8, 2, true),
@@ -131,4 +132,11 @@ fn a_refusal_in_the_scroll_draws_everything_again_and_the_frame_is_the_models() 
         seen.push(full);
     }
     assert_eq!(seen, [true, false, true, true, true]);
+    let fell_back = seen.iter().filter(|&&full| full).count();
+    crate::dist_more::assert_refused(
+        "a refused scroll",
+        seen.len(),
+        seen.len() - fell_back,
+        seen.len() + fell_back,
+    );
 }

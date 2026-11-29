@@ -362,7 +362,7 @@ fn on_large_stub() -> Walker {
 
 #[test]
 fn the_routines_return_with_interrupts_and_speed_as_they_were_and_the_stack_balanced() {
-    let _forced = crate::frame_rig::expect_forced_at_least(126);
+    crate::frame_rig::reset_mask_counts();
     for mask in [true, false] {
         let mut seen = BTreeMap::new();
         for speed in [0, 1] {
@@ -379,4 +379,19 @@ fn the_routines_return_with_interrupts_and_speed_as_they_were_and_the_stack_bala
             );
         }
     }
+    let all = crate::frame_rig::thread_counts();
+    println!("the depth walks: {all:?}");
+    assert_eq!(
+        all.forced, all.frames,
+        "every frame the walks checked had a forced draw"
+    );
+    assert_eq!(
+        all.bounded, all.frames,
+        "and a model pair: no refusal is armed at a frame that is checked"
+    );
+    assert_eq!(all.frames, DEPTH_FRAMES, "the frames the walks check");
 }
+
+/// The frames the four walks above check, all of them the theorem screen's: no frame of the Dist screen goes
+/// through the rig's checks here, the keys are traced by hand.
+const DEPTH_FRAMES: usize = 348;

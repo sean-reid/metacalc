@@ -3,6 +3,7 @@
 
 use crate::app::*;
 use crate::dist_lib::{self, Case, SEVEN, all_pairs, block, declare, names, variables};
+use crate::dist_more::dist_masks;
 use crate::dist_rig::*;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
@@ -50,6 +51,7 @@ pub fn built() -> &'static Built {
 
 #[test]
 fn f2_on_a_too_large_screen_with_pairs_shows_the_models_rows_and_clear_comes_back() {
+    crate::frame_rig::reset_mask_counts();
     let built = built();
     let lib = lib_of(built);
     let mut shown = 0;
@@ -87,4 +89,11 @@ fn f2_on_a_too_large_screen_with_pairs_shows_the_models_rows_and_clear_comes_bac
         shown += 1;
     }
     assert_eq!(shown, 2);
+    assert_eq!(
+        crate::frame_rig::mask_counts_of(KIND_DIST),
+        dist_masks(2, 2),
+        "the Dist frames by mask: an open each and the scroll down and up of the 7 rows"
+    );
+    let all = crate::frame_rig::thread_counts();
+    assert_eq!(all.forced, all.frames, "every frame had a forced draw");
 }

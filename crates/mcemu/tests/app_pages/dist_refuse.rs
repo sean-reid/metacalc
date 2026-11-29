@@ -128,7 +128,7 @@ fn refused_draw(stub: &str, call: u8, top: usize) -> Vec<u8> {
 
 #[test]
 fn a_refused_token_in_the_middle_of_a_row_stops_the_walk_with_the_pairs_before_it_drawn() {
-    let _forced = crate::frame_rig::expect_forced_at_least(4);
+    crate::frame_rig::reset_mask_counts();
     let built = dist_lib::built();
     let lib = lib_of(built);
     let n = index_of(&lib, SCROLL);
@@ -158,6 +158,7 @@ fn a_refused_token_in_the_middle_of_a_row_stops_the_walk_with_the_pairs_before_i
         checked += 1;
     }
     assert_eq!(checked, 2);
+    crate::dist_more::assert_refused("a refused token", checked, checked, 2 * checked);
     assert_ne!(
         want,
         stopped_at(&lib, n, top, q + 1),
@@ -172,7 +173,7 @@ fn a_refused_token_in_the_middle_of_a_row_stops_the_walk_with_the_pairs_before_i
 
 #[test]
 fn a_refused_second_read_stops_the_walk_sixteen_pairs_after_the_first_row_shown() {
-    let _forced = crate::frame_rig::expect_forced_at_least(1);
+    crate::frame_rig::reset_mask_counts();
     let built = dist_lib::built();
     let lib = lib_of(built);
     let n = index_of(&lib, SCROLL);
@@ -188,6 +189,7 @@ fn a_refused_second_read_stops_the_walk_sixteen_pairs_after_the_first_row_shown(
     let got = refused_draw("far_lib_read", 2, top);
     let want = stopped_at(&lib, n, top, first + 16);
     same_frame("the second read", &got, &want);
+    crate::dist_more::assert_refused("a refused read", 1, 1, 2);
     assert_ne!(
         want,
         stopped_at(&lib, n, top, first + 32),

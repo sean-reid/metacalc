@@ -3,6 +3,7 @@
 
 use crate::app::*;
 use crate::dist_lib::{Case, all_pairs, pair_width, source_over, token_width};
+use crate::dist_more::assert_walk;
 use crate::dist_rig::*;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
@@ -50,6 +51,7 @@ pub fn built() -> &'static Built {
 
 #[test]
 fn rows_above_255_scroll_to_the_last_and_clamp_there_with_every_frame_the_models() {
+    crate::frame_rig::reset_mask_counts();
     let names = wide_names();
     assert_eq!(names.len(), 24, "names with a wide token");
     let pairs = all_pairs(names);
@@ -100,4 +102,5 @@ fn rows_above_255_scroll_to_the_last_and_clamp_there_with_every_frame_the_models
     }
     assert_eq!(back, last - 250);
     leave(&mut walker);
+    assert_walk("276 rows", moved + back, 1);
 }
