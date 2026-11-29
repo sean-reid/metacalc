@@ -259,18 +259,18 @@ pub fn row_gaps(trace: &[LcdAccess]) -> Vec<u32> {
     out
 }
 
-/// The most status reads in a row before any one write.
-pub fn most_polls(trace: &[LcdAccess]) -> usize {
-    let (mut run, mut most) = (0, 0);
+/// The status reads before each write, in order of the writes.
+pub fn polls_before_writes(trace: &[LcdAccess]) -> Vec<usize> {
+    let (mut run, mut out) = (0, Vec::new());
     for a in trace {
         if a.is_write() {
+            out.push(run);
             run = 0;
         } else if a.port == LCD_CMD {
             run += 1;
-            most = most.max(run);
         }
     }
-    most
+    out
 }
 
 /// A change the test makes to the probe's memory in one case of one pass: to ui_dirty or the frame

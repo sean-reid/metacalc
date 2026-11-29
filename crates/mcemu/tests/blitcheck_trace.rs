@@ -115,7 +115,6 @@ fn each_cases_blit_makes_the_accesses_the_header_names_and_the_data_and_commands
                 c.blit.iter().all(|a| matches!(a.port, LCD_CMD | LCD_DATA)),
                 "{at}: only the LCD ports"
             );
-            assert!(most_polls(&c.blit) <= 255, "{at}: a wait gave up late");
         }
     }
 }
@@ -165,7 +164,6 @@ fn the_read_back_after_each_case_makes_only_its_own_accesses() {
                 c.read.iter().all(|a| matches!(a.port, LCD_CMD | LCD_DATA)),
                 "{at}: only the LCD ports"
             );
-            assert!(most_polls(&c.read) <= 255, "{at}: a wait gave up late");
         }
     }
 }
@@ -191,5 +189,35 @@ fn a_partial_blits_row_commands_follow_their_last_poll_three_clocks_sooner_than_
         assert_eq!(partial.len(), 216, "the partial blits' row commands");
         assert!(full.iter().all(|&g| g == 31), "{full:?}");
         assert!(partial.iter().all(|&g| g == 28), "{partial:?}");
+    }
+}
+
+#[test]
+fn with_a_controller_that_never_clears_each_wait_ends_at_its_limit_and_every_write_is_still_made() {
+    // The record holds 65536 accesses, which a blit of more than two rows overruns with polls.
+    let small: Vec<(usize, &u8)> = MASKS
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.count_ones() <= 2)
+        .collect();
+    assert_eq!(small.len(), 7, "the masks of at most two rows");
+    for (case, &mask) in small {
+        let mut s = Stub::new(PROBE, Speed::Mhz6, 0, false);
+        for _ in 0..=case {
+            s.run_to_label("BLIT_B_START");
+        }
+        assert_eq!(usize::from(s.byte("S_CASE")), case);
+        s.m.stick_lcd_busy(true);
+        s.m.trace_lcd(true);
+        s.run_to_label("BLIT_B_DONE");
+        let trace = s.m.take_lcd_trace();
+        let polls = polls_before_writes(&trace);
+        let writes = commands(mask).len() + data_sent(mask).len();
+        assert_eq!(polls.len(), writes, "mask {mask:02X}: every write is made");
+        assert!(
+            polls.iter().all(|&p| p == 255),
+            "mask {mask:02X}: {polls:?}"
+        );
+        assert_eq!(kinds(&trace), mirror(mask), "mask {mask:02X}");
     }
 }
