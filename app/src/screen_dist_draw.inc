@@ -3,7 +3,9 @@
 ; dist_draw   in: HL = the frame. The full draw, or the partial one when scr_patch is not 0.
 ; dist_title  Draws the title bar. dist_open describes the assertion, out: A = the reader's status.
 ; dist_seek   in: HL = a row, with dist_open done. Points the walk at the first pair of the row, or of row 23 past the table.
-; dist_note   in: HL = the row dist_walk has just started, in count mode. Writes the table's entry for it.
+; dist_rowend in: DV_ROW as dist_seek left it. Sets the pairs left to the pairs of the row dist_seek started at, when under 23.
+; dist_note   in: HL = the row dist_walk has just started, in count mode. Writes the table's entry for it; the walk's end writes
+;             entry [rows] with it.
 ; dist_count  The enter's walk: the whole list, nothing drawn, the table written. dist_walk is the walk from where dist_seek
 ;             left it, in draw mode. out of both: A = the reader's status, NZ when not 0.
 ; dist_next   out: DV_IDA and DV_IDB the next pair, a run read when the last is taken. dist_token reads a symbol's codes.
@@ -90,6 +92,7 @@ dsp_set:
 	ld hl, (DV_TOP)
 	add hl, de
 	call dist_seek
+	call dist_rowend
 	call dist_walk
 	ret z
 dsd_again:
@@ -199,6 +202,30 @@ dsk_row:
 	ld (DV_LW), hl
 	ret
 
+; Sets the pairs left to the pairs of the row dist_seek started at, when that row is under 23: the table's next entry
+; less its own. A later row keeps the pairs left dist_seek set.
+dist_rowend:
+	ld hl, (DV_ROW)
+	inc hl
+	ld a, l
+	cp DIST_TABLE_ROWS - 1
+	ret nc
+	add hl, hl
+	ld de, DV_TABLE
+	add hl, de
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	inc hl
+	ld a, (hl)
+	inc hl
+	ld h, (hl)
+	ld l, a
+	or a
+	sbc hl, de
+	ld (DV_LEFT), hl
+	ret
+
 ; Notes in the table the index of the pair just taken as the first of row HL, for the rows the table holds.
 dist_note:
 	ld a, h
@@ -231,8 +258,8 @@ dist_note:
 ; columns after the one before it on a row, from the pair dist_enter or dist_seek has set up. With DV_MODE 0
 ; it draws nothing, notes where each of the first DIST_TABLE_ROWS rows starts and leaves the last row's number
 ; in DV_ROW, FFFFh for no pair. With DV_MODE 1 it draws each pair of the rows DV_TOP + DV_SKIP to DV_TOP +
-; DV_STOP - 1 as it places it and stops at the first pair of the next. Out: A = the reader's status, NZ when
-; not 0.
+; DV_STOP - 1 as it places it and stops when the pairs left are taken or at the first pair of the next row. Out: A = the
+; reader's status, NZ when not 0.
 dist_count:
 	ld hl, (DV_NPAIRS)
 	ld (DV_LEFT), hl
@@ -334,6 +361,15 @@ dsw_placed:
 	ret nz
 	jp dsw_next
 dsw_done:
+	ld a, (DV_MODE)
+	or a
+	jr nz, dsw_ok
+	ld hl, 0FFFFh
+	ld (DV_LEFT), hl
+	ld hl, (DV_ROW)
+	inc hl
+	call dist_note
+dsw_ok:
 	xor a
 	ret
 

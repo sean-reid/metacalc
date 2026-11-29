@@ -30,10 +30,11 @@
 ; The pairs are read DIST_RUN, 16, at a time with far_lib_read into DV_BUF, and the screen keeps no list of them: dist_walk
 ; places each pair as it is read. dist_enter walks every pair once with nothing drawn to count the rows, DV_ROWS, which the key
 ; needs to know the last first row, the rows less 6 and 0 for fewer, and notes in the row table, DV_TABLE, the index of the first
-; pair of each of the first DIST_TABLE_ROWS, 24, rows: two bytes a row, 48 bytes. The draw starts at the first pair of the first
-; row it draws, from the table when that row is in it: DV_PTR is the list's start plus two bytes a pair before it, and no pair
-; above it is read. A row past the table is reached by walking on from the first pair of row 23 placing pairs with nothing drawn,
-; which costs 13,868 T-states a pair with its reads. No shipped assertion has more than six rows. The pointer to the next pair
+; pair of each of the first DIST_TABLE_ROWS, 24, rows: two bytes a row, 48 bytes. When the rows are fewer than 24 it notes one
+; entry more, entry [rows], the pair count, so that entry r + 1 less entry r is the pairs of row r for every row r under 23.
+; The draw starts at the first pair of the first row it draws, from the table when that row is in it: DV_PTR is the list's start
+; plus two bytes a pair before it, and no pair above it is read. A row past the table is reached by walking on from the first
+; pair of row 23 placing pairs with nothing drawn, which costs 13,869 T-states a pair with its reads. No shipped assertion has more than six rows. The pointer to the next pair
 ; is 24 bits, and dist_next carries into its high byte. A packed library never crosses there: mcpack keeps every record, at most
 ; CHUNK, 16,384 bytes, between two consecutive multiples of 4000h, and 10000h is one, so no pair list straddles it;
 ; dist_straddle.rs moves a record by hand to test the carry.
@@ -44,7 +45,9 @@
 ; from the first one shown, the keys. A draw that finds it not 0 assumes the frame buffer holds the frame this screen drew last.
 ; It stages the block, calls dist_open, shifts text rows 1 to 6 by one with far_ui_shift_rows, up for DOWN and down for UP, which
 ; zeroes the row that enters, and draws the pairs of the entering row only, row top + 5 at text row 6 going down and row top at
-; text row 1 going up, stopping at the first pair of the row after it, which it has read to place. It draws no title and no
+; text row 1 going up. For an entering row under 23 the pairs left are the table's next entry less its own, so the walk ends
+; when the row's pairs are taken and its read is of that many pairs; for row 23 and past it the walk goes on to the first pair of
+; the row after it, which it has read and placed to find the row's end. It draws no title and no
 ; keys, since the title does not depend on the first row, and the canvas marks text rows 1 to 6, so the blit sends 7Eh. Any
 ; refused read, of the record, the run or a glyph, stores 0 in scr_patch and draws everything from the start, which clears
 ; whatever the partial draw had done. DV_NOTE is never stale: scr_patch is not 0 only after the latest scr_key ran dist_key,
@@ -78,7 +81,8 @@
 ; dist_key writes the frame's bytes 4 and 5, scr_patch and DV_NOTE.
 ;
 ; Registers: each routine below may destroy AF BC DE HL and IX.
-; dist_enter   in: HL = the frame. Counts the rows and fills the table. out: A = the reader's status, 0 for good, with Z as A:
+; dist_enter   in: HL = the frame. Counts the rows and fills the table, with entry [rows] when they are under 24. out: A = the
+;              reader's status, 0 for good, with Z as A:
 ;              far_lib_record's from dist_open, far_lib_read's from dist_next, far_lib_glyph's from dist_token. A status makes the
 ;              shell push the error notice.
 ; dist_key     in: A = the key, HL = the frame. out: A = SCR_POP for CLEAR; SCR_REDRAW for DOWN when the first row is under
@@ -125,12 +129,12 @@
 ; app_strcpy, app_dec16 and list_room on this page.
 ; Cost, in T-states at 6 MHz on the reference OS, each total pinned within 2 percent in dist_real.rs and the parts of a total
 ; printed there: a token, far_lib_glyph and far_ui_text_width, takes 6,362, so placing a pair takes 12,724 and placing and
-; drawing the 33 pairs of frrlem1 takes 18,798 a pair with the reads of its runs. Opening frrlem1 of ring, 33 pairs over 6
-; rows, takes 1,184,466 (197.4 ms) against 1,800,000: the key 733, dist_enter 455,374, dist_draw 654,572 and the blit 73,787.
-; DOWN and UP there stay, in 218 and 146. A scroll by one row with its frame takes 186,956 to 203,450 (31.2 to 33.9 ms) on a
+; drawing the 33 pairs of frrlem1 takes 18,799 a pair with the reads of its runs. Opening frrlem1 of ring, 33 pairs over 6
+; rows, takes 1,184,832 (197.5 ms) against 1,800,000: the key 733, dist_enter 455,708, dist_draw 654,604 and the blit 73,787.
+; DOWN and UP there stay, in 218 and 146. A scroll by one row with its frame takes 186,062 to 189,085 (31.0 to 31.5 ms) on a
 ; library of 16 rows of 6 pairs, under the budget of 300,000: the key 276 down and 224 up, dist_open 1,249, the shift 13,807
-; down and 13,811 up, the seek and the read of the entering row's run 2,965 to 3,897, the 6 pairs of the row and the first of the
-; next about 110,000 to 126,000, the rest of the draw about 1,080 and the blit of 7Eh 57,498. The way back to the theorem screen
+; down and 13,811 up, the seek, the row's end and the read of its 6 pairs 3,163, the 6 pairs of the row 109,032 to 112,055, the
+; rest of the draw about 1,090 and the blit of 7Eh 57,498. The way back to the theorem screen
 ; from rglcom4d, ring's costliest open with pairs, is the key 50, the theorem's enter 1,492,152 and its frame 266,609: 1,758,811.
 
 DIST_ROWS	.equ 6

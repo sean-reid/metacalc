@@ -197,6 +197,7 @@ impl DistRom {
             },
         )
         .tstates;
+        let end = call(&mut self.rom, "dist_rowend", In::default()).tstates;
         let read = call(&mut self.rom, "dist_next", In::default()).tstates;
         call(&mut self.rom, "dist_open", In::default());
         call(
@@ -207,14 +208,15 @@ impl DistRom {
                 ..In::default()
             },
         );
+        call(&mut self.rom, "dist_rowend", In::default());
         let walk = call(&mut self.rom, "dist_walk", In::default()).tstates;
         Split {
             key: cost.key,
             open,
             shift,
-            read: seek + read,
+            read: seek + end + read,
             pairs: walk.saturating_sub(read),
-            rest: cost.draw.saturating_sub(open + shift + seek + walk),
+            rest: cost.draw.saturating_sub(open + shift + seek + end + walk),
             blit: cost.blit,
         }
     }
@@ -351,12 +353,12 @@ fn on_the_reference_os_opening_frrlem1_and_pressing_down_cost_what_the_header_sa
 }
 
 /// The measured total of the open of frrlem1 and of a key that stays.
-const OPEN_COST: u32 = 1_184_466;
+const OPEN_COST: u32 = 1_184_832;
 const STAY_COST: u32 = 218;
 const STAY_UP_COST: u32 = 146;
 const TOKEN_COST: u32 = 6_362;
-const PAIR_COST: u32 = 18_798;
-const PLACED_COST: u32 = 13_868;
+const PAIR_COST: u32 = 18_799;
+const PLACED_COST: u32 = 13_869;
 const BACK_COST: u32 = 1_758_811;
 
 #[test]
@@ -603,12 +605,12 @@ fn on_the_reference_os_every_routine_of_the_dist_screen_keeps_interrupts_and_spe
 /// What a scroll with its frame costs on the 16 rows of 6 pairs, by key and first row it starts from.
 fn scroll_cost(code: u8, from: usize) -> u32 {
     match (code, from) {
-        (KEY_DOWN, 0) => 201_069,
-        (KEY_UP, 1) => 203_450,
-        (KEY_DOWN, 5) => 201_069,
-        (KEY_UP, 6) => 202_254,
-        (KEY_DOWN, 9) => 186_956,
-        (KEY_UP, 10) => 200_427,
+        (KEY_DOWN, 0) => 186_704,
+        (KEY_UP, 1) => 189_085,
+        (KEY_DOWN, 5) => 186_704,
+        (KEY_UP, 6) => 187_889,
+        (KEY_DOWN, 9) => 187_196,
+        (KEY_UP, 10) => 186_062,
         _ => panic!("no figure for key {code} from row {from}"),
     }
 }
