@@ -21,21 +21,23 @@
 ; column are kept, not shown: a line has room for the mask and three counts.
 ;
 ; Screens: for each speed, a first screen of eight lines and a second of five, each ended by any
-; key (ON is not a key); the first has no room for a prompt. A line is the speed (6 or F for 15 MHz),
+; key (ON is not a key); the first has no room to say so. A line is the speed (6, or F for 15 MHz),
 ; the mask in hex, then three counts of three digits: the bytes that differ, those in rows that
 ; should have been sent, those in rows that should have been left. The second screen adds the
-; columns' names and, after the 15 MHz pass, "all 000" when no case differed or "diff" and the
-; number of cases that did. CLEAR at any wait leaves the probe.
+; columns' names, what F means and "any key"; after the 15 MHz pass its last line is "all 000"
+; when no case differed in either pass, or "diff" and the number of cases that did, then "any key".
+; CLEAR at any wait leaves the probe.
 ;
 ; Safety. Every wait is bounded as ui_blit's: UI_BUSY_LIMIT polls of the busy flag, then the write
-; is made anyway. The probe writes only the ports and commands ui_blit sends (port 10h: 01h, 05h,
-; 20h + column, and 80h + 8 * row; port 11h data) and the read-back's (the same commands, reads of
-; port 11h), and port 20h for the speed; no contrast, bank or flash write. A pass sets the speed with
-; interrupts off, masked to its low bit, runs every case with them off and puts the speed found back
-; with them off; the OS's calls run only at that speed, with interrupts on at every wait. The shadow
-; registers are not used by the probe's own code (ui_blit and the read-back keep to the same).
-; The exit sets graphDraw, as the app does because it writes plotSScreen, and goes to the home screen
-; through _JForceCmdNoChar after EI, the only way out, CLEAR's too.
+; is made anyway. The probe writes only what ui_blit writes to the LCD (port 10h: 01h, 05h,
+; 20h + column and 80h + 8 * row; port 11h: data) and its read-back's (the same commands, polls
+; of port 10h and reads of port 11h), and port 20h for the speed, which it also reads once at the
+; start. It writes no contrast, bank or flash. The speed found is masked to its low bit. A pass
+; sets its speed with interrupts off, runs every case with them off and puts the speed found back
+; with them off; the OS's calls run only at the speed found, and interrupts are on at every wait.
+; The probe's own code does not use the shadow registers, nor do ui_blit and the read-back. The exit
+; sets graphDraw, as the app does because it writes plotSScreen, and goes to the home screen
+; through _JForceCmdNoChar after EI; it is the only exit, CLEAR's too.
 ;
 ; Memory: scratch in appData, S_SIZE bytes from S_BASE, derived from the symbols and checked in RAM_WITHIN
 ; against appData; the read-back in appBackUpScreen; the frame in plotSScreen and ui_blit's variables

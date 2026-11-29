@@ -5,63 +5,14 @@
 mod keytables;
 #[path = "common/lcdcheck.rs"]
 mod kit;
+#[path = "common/osscreen.rs"]
+mod osscreen;
 #[path = "common/realos.rs"]
 mod realos;
 
 use kit::*;
+use osscreen::*;
 use realos::*;
-
-const TEXT_SHADOW: usize = 0x508;
-const CONTRAST: usize = 0x447;
-
-/// The OS's text rows, and the lit pixels of the screen.
-fn text(os: &mut RealOs) -> Vec<String> {
-    os.ram(TEXT_SHADOW, 128)
-        .chunks(16)
-        .map(|row| {
-            row.iter()
-                .map(|&c| {
-                    if (0x20..0x7F).contains(&c) {
-                        c as char
-                    } else {
-                        ' '
-                    }
-                })
-                .collect()
-        })
-        .collect()
-}
-
-/// Each row of the screen starts with its text and shows nothing after it: the text shadow keeps
-/// what a cleared screen no longer shows, so the pixels are checked too.
-fn assert_screen(os: &mut RealOs, name: &str, rows: &[&str]) {
-    assert_eq!(rows.len(), 8, "{name}: eight rows");
-    let (text, lcd) = (text(os), os.screen());
-    write_pgm(&format!("lcdcheck-{}.pgm", name.replace(' ', "-")), &lcd);
-    for (r, want) in rows.iter().enumerate() {
-        assert!(
-            text[r].starts_with(want),
-            "{name}: row {r} is {:?}, want {want:?}",
-            text[r]
-        );
-        let lit = |cols: std::ops::Range<usize>| {
-            (r * 8..r * 8 + 8).any(|y| {
-                lcd[y * 96 + cols.start..y * 96 + cols.end]
-                    .iter()
-                    .any(|&p| p)
-            })
-        };
-        assert_eq!(
-            lit(0..want.len() * 6),
-            !want.is_empty(),
-            "{name}: row {r} shows {want:?}"
-        );
-        assert!(
-            !lit(want.len() * 6..96),
-            "{name}: row {r} shows more than {want:?}"
-        );
-    }
-}
 
 fn pass_screen(speed: &str, in20: u8) -> Vec<String> {
     [
@@ -108,11 +59,21 @@ fn start() -> (RealOs, Image) {
 #[ignore = "needs the reference ROM image"]
 fn the_pass_screens_show_what_the_reference_os_gives_at_both_speeds() {
     let (mut os, img) = start();
-    assert_screen(&mut os, "pass 6", &refs(&pass_screen("6MHz", 0)));
+    assert_screen(
+        &mut os,
+        "lcdcheck",
+        "pass 6",
+        &refs(&pass_screen("6MHz", 0)),
+    );
     assert_eq!(os.ram(usize::from(img.label("S_SPEED0")) - 0x8000, 1), [0]);
     os.tap(SCAN_5, 150, 300);
     os.run_ms(3000);
-    assert_screen(&mut os, "pass 15", &refs(&pass_screen("15MHz", 1)));
+    assert_screen(
+        &mut os,
+        "lcdcheck",
+        "pass 15",
+        &refs(&pass_screen("15MHz", 1)),
+    );
     assert_eq!(os.m.in_port(0x20), 0, "the speed found is back");
 }
 
@@ -185,7 +146,7 @@ fn the_cases_show_the_pattern_and_the_prompt_and_report_the_bytes_written_during
         os.tap(SCAN_5, 150, 300);
         os.run_ms(1000);
         let rows = case_screen(names[case], codes[case], results[case]);
-        assert_screen(&mut os, &format!("case {case}"), &refs(&rows));
+        assert_screen(&mut os, "lcdcheck", &format!("case {case}"), &refs(&rows));
         let pre = word(&mut os, &img, "S_PRE");
         assert_eq!(Slot::from(&pre), NONE);
         os.tap(SCAN_5, 150, 300);
@@ -212,7 +173,12 @@ fn clear_leaves_the_probe_from_its_first_screen_with_a_clean_home_screen_and_the
     os.tap(KEY_APPS, 150, 600);
     os.tap(KEY_2, 150, 300);
     os.run_ms(3000);
-    assert_screen(&mut os, "before clear", &refs(&pass_screen("6MHz", 0)));
+    assert_screen(
+        &mut os,
+        "lcdcheck",
+        "before clear",
+        &refs(&pass_screen("6MHz", 0)),
+    );
     os.tap(KEY_CLEAR, 150, 300);
     os.run_ms(1500);
     assert_blank_home(&mut os, "after clear");
