@@ -19,6 +19,18 @@
 ;               again whole when they fit the row, and SX_USED then holds SX_LEN) and its indent. A row
 ;               whose title the reader refuses leaves SX_LEN and SX_USED as the row before wrote them
 ;   SX_RIGHT    "cursor/count" as glyph codes, SX_NAME the stage's name cut to its room, SX_TEXT a row
+;   SX_OLD, SX_CASE   the notes sections_key leaves for the draw after a move: SX_OLD is the cursor's
+;               row before the move (0 to 5), written by every move; SX_CASE is SX_VIEW (0) when an UP
+;               or DOWN leaves the first title shown as it is, SX_DOWN (1) when it moves the first
+;               title forward by one and SX_UP (2) when it moves it back by one, written only by an UP
+;               or DOWN that moves. The draw reads them only when scr_patch is not 0. They are never
+;               stale: scr_patch is 1 only after the latest scr_key ran this screen's sections_key,
+;               which wrote both just before it set it, and the shell draws once after every key that
+;               answers SCR_REDRAW, so no second key writes them before the draw reads them; a key
+;               that stays, an enter, a push, a pop, a jump and a refresh leave scr_patch 0 for the
+;               draw (the framework clears it before each key), and so does the shell after the
+;               refresh of an auto power down. SX_END is the first byte after them: 81 bytes of
+;               APP_TEXT are free there.
 ; The count is the only state a key reads that the frame lacks. The enter builds it again, with the stage
 ; table (APP_LIST) it reads the stage's end from, through libs_list: nothing of APP_COUNTS, APP_CRC or
 ; OP1 to OP5 is read or written by this screen's enter, key, draw or idle, none of which asks the store.
@@ -46,16 +58,32 @@
 ; sections_key   in: A = the key, HL = the frame. UP, DOWN, LEFT and RIGHT move the cursor by one or six
 ;                titles, never past either end, and move the first title as little as the model's reveal
 ;                does, answering SCR_REDRAW and writing bytes 2 and 3 of the frame, and 4 and 5 when the
-;                first title moves; one that moves nothing answers SCR_STAY with the frame and the
-;                variables untouched. ENTER and F1 answer SCR_JUMP with DE = the cursor's title's first
+;                first title moves, and SX_OLD; an UP or DOWN that moves also writes SX_CASE and sets
+;                scr_patch to 1, in the framework's variables beside scr_new, and LEFT and RIGHT
+;                leave scr_patch as it was, which is 0. One that moves nothing answers SCR_STAY with
+;                the frame and the variables untouched. ENTER and F1 answer SCR_JUMP with DE = the cursor's title's first
 ;                assertion, writing FM_SCRATCH, LIB_STATE and FAR_VARS, or push the error notice with the
 ;                reader's status when the read is refused, writing scr_new too. CLEAR pops. Every other
 ;                key stays and writes nothing.
-; sections_draw  in: HL = the frame. Clears the canvas, stages sections_block, and draws the title, the
-;                rows and the key. A title the reader refuses is drawn as an empty row. Writes SX_STAGE,
-;                SX_CUR, SX_TOP, SX_I, SX_ROW, SX_LEN, SX_USED, SX_PAD, SX_RIGHT, SX_NAME, SX_TEXT,
-;                FM_SCRATCH, the canvas (UI_FRAME and UI_VARS), the reader's LIB_STATE and FAR_VARS, and
-;                APP_STAGE when it does not hold this screen's block already.
+; sections_draw  in: HL = the frame. With scr_patch 0 it clears the canvas, stages sections_block, and
+;                draws the title, the rows and the key; the canvas then marks every text row. A title
+;                the reader refuses is drawn as an empty row. Writes SX_STAGE, SX_CUR, SX_TOP, SX_I,
+;                SX_ROW, SX_LEN, SX_USED, SX_PAD, SX_RIGHT, SX_NAME, SX_TEXT, FM_SCRATCH, the canvas
+;                (UI_FRAME and UI_VARS), the reader's LIB_STATE and FAR_VARS, and APP_STAGE when it
+;                does not hold this screen's block already.
+;                With scr_patch not 0 the frame buffer holds the frame drawn last, and the draw
+;                reads SX_OLD and SX_CASE. In view (SX_VIEW) it stages the block, inverts the old
+;                cursor row (text row SX_OLD + 1) and the new one with far_ui_invert_row, which flips
+;                what a selected row flips, clears text row 0 and draws the title: no title is read,
+;                the canvas marks rows 0, SX_OLD + 1 and the new cursor row, and it writes SX_STAGE,
+;                SX_CUR, SX_TOP, SX_I, SX_RIGHT and SX_NAME. Scrolling by one (SX_DOWN, SX_UP) it
+;                inverts the old row back, shifts text rows 1 to 6 by one with far_ui_shift_rows (up
+;                for SX_DOWN, down for SX_UP, which clears the row it vacates), draws the entering
+;                row, the new cursor's, from the library with sections_row, clears text row 0 and
+;                draws the title: the canvas marks rows 0 to 6, and it writes what the in-view draw
+;                writes and SX_ROW (the entering row), SX_LEN, SX_USED, SX_PAD, SX_TEXT, FM_SCRATCH
+;                and the reader's LIB_STATE and FAR_VARS. Either way the frame buffer comes out as
+;                the full draw makes it, and the soft keys are not drawn again.
 ; Idle is screen_idle and land is screen_ret.
 ; Interrupts and speed: every routine returns with both as at the call, at every exit, and the screen
 ; writes no port 20h and executes no DI; the reader's reads turn interrupts off for their own length and
@@ -65,8 +93,9 @@
 ; 18 under All, Theorems and Axioms, 22 under Unchecked with a table or when it shows nothing, 8 when the
 ; reader refuses (the same as list_key's F5, which jumps to it); sections_enter 18, 8 when a read is
 ; refused; sections_key 4 for a move, a stay and CLEAR, 18 for ENTER and F1, 8 when the read is refused;
-; sections_draw 26. Reference OS: sections_push 18 and 36, 8 refused; sections_enter 18 and 8;
-; sections_key 4, 18 and 8; sections_draw 26.
+; sections_draw 24 in view and 26 when it scrolls or draws everything. Reference OS: sections_push 18
+; and 36, 8 refused; sections_enter 18 and 8; sections_key 4, 18 and 8; sections_draw 24 in view and
+; 26 otherwise.
 
 SX_ROWS		.equ 6
 SX_INDENT_MAX	.equ 3
