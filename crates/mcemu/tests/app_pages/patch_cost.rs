@@ -2,7 +2,6 @@
 //! loop's whole trip for a key no screen answers: the clock read as the machine reaches each address.
 
 use crate::app::*;
-use crate::builds::*;
 use crate::realos::BASE;
 use crate::shell_cost::spinning;
 use mcemu::Reached;

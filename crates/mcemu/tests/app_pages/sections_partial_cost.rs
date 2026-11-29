@@ -4,7 +4,6 @@
 
 use crate::app::*;
 use crate::list_real::RING;
-use crate::list_rig::within;
 use crate::realos::BASE;
 use crate::sections_real_cost::*;
 use mcemu::{Reached, Regs};
@@ -92,7 +91,7 @@ fn sweep(p: &mut Probe) -> Sweep {
         scroll_down: Vec::new(),
         scroll_up: Vec::new(),
     };
-    let mut measure = |p: &mut Probe, cursor: usize, top: usize, code: u8| {
+    let measure = |p: &mut Probe, cursor: usize, top: usize, code: u8| {
         let (key, draw, blit) = p.moved(cursor, top, code);
         Move {
             total: key + draw + blit,
@@ -340,10 +339,6 @@ fn parts(p: &mut Probe, cursor: usize, code: u8, order: &[&str]) -> Vec<(String,
         );
     }
     out
-}
-
-fn part(parts: &[(String, u32)], name: &str, nth: usize) -> u32 {
-    parts.iter().filter(|(n, _)| n == name).nth(nth).unwrap().1
 }
 
 /// The parts of the moves in the worst view of the study, first title 123, as `parts` returns them: the
