@@ -6,7 +6,7 @@
 #endif
 
 #ifndef FM_VARS_SIZE
-FM_VARS_SIZE        .equ $E3
+FM_VARS_SIZE        .equ $E4
 #endif
 #if FM_VARS_SIZE > $100
  .error "FM_VARS_SIZE must leave the stack at FM_RAM + $100 alone"
@@ -193,6 +193,7 @@ FM_VAR(fv_nohdr, $D7, 8)
 FM_VAR(fv_tre, $DF, 2)
 FM_VAR(fv_walk, $E1, 1)
 FM_VAR(fv_fall, $E2, 1)
+FM_VAR(fv_gen, $E3, 1)
 
 FM_OPEN_MAGIC       .equ $464D
 FM_OWNED            .equ $4F46

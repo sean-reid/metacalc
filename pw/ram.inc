@@ -193,7 +193,7 @@ PW_VAR(pg_fp, $75, 2)
 PW_VAR(pg_pp, $77, 2)
 PW_VAR(pg_end, $79, 2)
 PW_VAR(pg_rb, $7B, 2)
-PW_VAR(pg_nw, $7D, 1)
+PW_VAR(pg_gen, $7D, 1)
 PW_USED             .equ $7E
 PG_KEPT_SIZE        .equ PW_USED - (pg_g - PW_VARS)
 

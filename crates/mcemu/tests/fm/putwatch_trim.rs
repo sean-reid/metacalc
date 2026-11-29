@@ -58,6 +58,7 @@ fn a_trim_at_each_index_writes_the_counters_and_the_selection_and_no_row_record_
                 ("FV_TRE", 2),
                 ("FV_HDR", 2),
                 ("FV_COUNT", 1),
+                ("FV_GEN", 1),
             ];
             if e == 0 {
                 names.extend([("FV_LAST", 1), ("FV_NOHDR", 8)]);
@@ -117,7 +118,8 @@ fn a_trim_refused_for_its_index_or_its_store_writes_nothing_but_the_session() {
             let w = watch(&mut fm, c, "FM_TRIM", trim_regs(e));
             the_callers_own(&w, &fm, c, INDEX, &format!("index {e}"));
             assert_eq!(w.out.bc >> 8, 0, "index {e}: B");
-            assert_no_stray(&w, &fm, &session(&fm), &format!("index {e}"));
+            let allowed = [session(&fm), vec![var(&fm, "FV_GEN", 1)]].concat();
+            assert_no_stray(&w, &fm, &allowed, &format!("index {e}"));
             assert_eq!(store(&mut fm), before, "index {e}");
             seen += 1;
         }
@@ -127,7 +129,8 @@ fn a_trim_refused_for_its_index_or_its_store_writes_nothing_but_the_session() {
         let before = store(&mut fm);
         let w = watch(&mut fm, c, "FM_TRIM", trim_regs(0));
         the_callers_own(&w, &fm, c, INDEX, "an empty store");
-        assert_no_stray(&w, &fm, &session(&fm), "an empty store");
+        let allowed = [session(&fm), vec![var(&fm, "FV_GEN", 1)]].concat();
+        assert_no_stray(&w, &fm, &allowed, "an empty store");
         assert_eq!(store(&mut fm), before);
         let mut fm = Fm::bare_in(&bytes, c.port7);
         assert_eq!(fm.open().status(), 0);
@@ -138,7 +141,8 @@ fn a_trim_refused_for_its_index_or_its_store_writes_nothing_but_the_session() {
         for e in 0..2 {
             let w = watch(&mut fm, c, "FM_TRIM", trim_regs(e));
             the_callers_own(&w, &fm, c, INDEX, "a loaded store");
-            assert_no_stray(&w, &fm, &session(&fm), "a loaded store");
+            let allowed = [session(&fm), vec![var(&fm, "FV_GEN", 1)]].concat();
+        assert_no_stray(&w, &fm, &allowed, "a loaded store");
             assert_eq!(store(&mut fm), before);
             seen += 2;
         }

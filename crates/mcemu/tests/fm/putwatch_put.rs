@@ -30,6 +30,7 @@ fn counters(fm: &Fm) -> Vec<Region> {
         ("FV_NHYPS", 1),
         ("FV_LAST", 1),
         ("FV_TRE", 2),
+        ("FV_GEN", 1),
     ]
     .map(|(n, l)| var(fm, n, l))
     .into()
@@ -205,7 +206,11 @@ fn a_put_refused_for_the_statements_or_the_tree_store_writes_nothing_but_the_ses
         let w = watch(&mut fm, c, "FM_PUT", regs);
         let allowed = [
             session(&fm),
-            vec![var(&fm, "FV_NTOK", 2), var(&fm, "FV_TOKP", 2)],
+            vec![
+                var(&fm, "FV_NTOK", 2),
+                var(&fm, "FV_TOKP", 2),
+                var(&fm, "FV_GEN", 1),
+            ],
         ]
         .concat();
         refused(&w, &fm, c, LIMIT, "the 33rd statement", &allowed);
@@ -224,7 +229,8 @@ fn a_put_refused_for_the_statements_or_the_tree_store_writes_nothing_but_the_ses
                 ..staged(&mut fm, &small_part)
             };
             let w = watch(&mut fm, c, "FM_PUT", regs);
-            refused(&w, &fm, c, LIMIT, what, &session(&fm));
+            let allowed = [session(&fm), vec![var(&fm, "FV_GEN", 1)]].concat();
+            refused(&w, &fm, c, LIMIT, what, &allowed);
             assert_eq!(store(&mut fm), before, "{what}");
             seen += 1;
         }
@@ -252,7 +258,11 @@ fn a_put_refused_for_the_tokens_restores_the_two_counters_it_moved_and_writes_no
         let w = watch(&mut fm, c, "FM_PUT", regs);
         let allowed = [
             session(&fm),
-            vec![var(&fm, "FV_NTOK", 2), var(&fm, "FV_TOKP", 2)],
+            vec![
+                var(&fm, "FV_NTOK", 2),
+                var(&fm, "FV_TOKP", 2),
+                var(&fm, "FV_GEN", 1),
+            ],
         ]
         .concat();
         refused(&w, &fm, c, LIMIT, "the 769th token", &allowed);
@@ -303,6 +313,7 @@ fn a_put_refused_for_a_symbol_or_a_wide_token_leaves_the_store_and_writes_only_w
                 vec![
                     var(&fm, "FV_NTOK", 2),
                     var(&fm, "FV_TOKP", 2),
+                    var(&fm, "FV_GEN", 1),
                     spot("the header slot", fm.rig.label("FM_HDR") + 8 * nw, 8),
                     spot("the records", tokp, 4 * bad.len()),
                     var(&fm, "FM_SYMW", 0x100),

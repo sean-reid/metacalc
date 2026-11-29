@@ -19,7 +19,7 @@ struct Ceilings {
 const CEILINGS: [Ceilings; 3] = [
     Ceilings {
         name: "prop",
-        open: 64970,
+        open: 64994,
         median: 23949,
         statement: 63260,
         rows: 7831,

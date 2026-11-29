@@ -109,13 +109,8 @@ pg_run:
 	ld a,(pg_mark)
 	cp PW_GOAL_SEAL
 	jr nz,pgr_none
-	ld hl,(fv_tokp)
-	ld de,(pg_base)
-	or a
-	sbc hl,de
-	jr nz,pgr_none
-	ld a,(fv_nw)
-	ld hl,pg_nw
+	ld a,(fv_gen)
+	ld hl,pg_gen
 	cp (hl)
 	jr z,pg_resume
 pgr_none:
@@ -161,8 +156,8 @@ pgs_goal:
 	add hl,de
 	ld (pg_base),hl
 	ld (pg_hp),hl
-	ld a,(fv_nw)
-	ld (pg_nw),a
+	ld a,(fv_gen)
+	ld (pg_gen),a
 	ld hl,0
 	ld (pg_top),hl
 	ld (pg_rb),hl

@@ -130,6 +130,9 @@ statement_body:
 	ld (fv_k),a
 	ld (fv_cn),hl
 	call fm_clear
+	ld a,e
+	cp FM_PUT_TREE
+	jr z,sb_index
 	call fm_same_library
 	jp nz,fm_fail
 	ld a,(fv_k)
@@ -160,6 +163,7 @@ sb_skip:
 	ld hl,fv_j
 	inc (hl)
 	jr nz,sb_next
+sb_index:
 	ld a,FM_ERR_INDEX
 	jp fm_fail
 sb_conclusion:

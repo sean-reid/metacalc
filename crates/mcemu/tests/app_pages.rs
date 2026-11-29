@@ -260,6 +260,8 @@ mod power;
 mod proof_calls;
 #[path = "app_pages/proof_caps.rs"]
 mod proof_caps;
+#[path = "app_pages/proof_gen.rs"]
+mod proof_gen;
 #[path = "app_pages/proof_order.rs"]
 mod proof_order;
 #[path = "app_pages/proof_pins.rs"]

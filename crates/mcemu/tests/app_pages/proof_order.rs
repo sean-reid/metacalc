@@ -13,6 +13,7 @@ use mcui::Status;
 use mcui::data::{Installed, Lib};
 
 const MORE: u8 = crate::proof_calls::MORE;
+const WALKS: usize = 0;
 
 fn far(app: &mut App, name: &str, input: In) -> u8 {
     calls::far(app, name, input).status()
@@ -38,6 +39,38 @@ fn select(app: &mut App, k: u8) -> u8 {
     calls::select(app, k).status()
 }
 
+/// The spare page with what every session writes zeroed: the ports and stack pointer it keeps, the
+/// ready mark and the private stack.
+fn page_without_session(app: &mut App) -> Vec<u8> {
+    page_without(app, false)
+}
+
+/// The same, and with a goal call's own bytes zeroed too: the walk's variables and its stack.
+fn page_without(app: &mut App, call: bool) -> Vec<u8> {
+    let mut bytes = app.m.ram_page(SPARE_PAGE).to_vec();
+    if call {
+        let top = app.label("PW_STACK_TOP");
+        for (from, len) in [
+            (app.label("PW_VARS"), 0x80),
+            (top - app.label("PW_STACK_ROOM"), usize::from(app.label("PW_STACK_ROOM"))),
+        ] {
+            let at = usize::from(from - 0xC000);
+            bytes[at..at + len].fill(0);
+        }
+    }
+    for (label, len) in [
+        ("FV_SP", 2),
+        ("FV_P5", 1),
+        ("FV_IFF", 1),
+        ("KV_READY", 2),
+        ("FM_STACK", 0x100),
+    ] {
+        let at = usize::from(app.label(label) - 0xC000);
+        bytes[at..at + len].fill(0);
+    }
+    bytes
+}
+
 /// The theorems whose walk succeeds, with their goal counts.
 fn walkable(app: &mut App, tc: u8, ring: &Ring) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
@@ -58,7 +91,7 @@ fn a_walk_marks_fm_walked_and_every_fm_entry_but_fm_drop_then_refuses_and_a_find
     let (tc, ring) = (provable(&bytes), Ring::of(&bytes));
     let mut app = App::start(proofs());
     let walks = walkable(&mut app, tc, &ring);
-    assert!(walks.len() >= 8, "{} walks", walks.len());
+    assert_eq!(walks.len(), WALKS, "the fixture's theorems whose walk succeeds");
     let n = walks[0].0;
     for entry in [
         "far_fm_nodes",
@@ -78,7 +111,12 @@ fn a_walk_marks_fm_walked_and_every_fm_entry_but_fm_drop_then_refuses_and_a_find
             hl: 1,
             f: 0xFF,
         };
+        let before = page_without_session(&mut app);
         assert_eq!(far(&mut app, entry, seeded), NOT_OPEN, "{entry}");
+        assert!(
+            page_without_session(&mut app) == before,
+            "{entry}: the refusal changed fm's page"
+        );
         assert!(
             is(&mut app, "kv_ready", "FM_OWNED"),
             "{entry}: the refusal marks fm's own"
@@ -236,6 +274,15 @@ fn each_call_out_of_order_is_refused_and_never_works_on_stale_bytes() {
         "a walk over a walk keeps the mark"
     );
     assert_eq!(far(&mut app, "far_fm_drop", In::default()), 0);
+    // A cut build, a put, then the continue.
+    let g = cut_goal(&mut app, tc, n, walks.iter().find(|w| w.0 == n).unwrap().1);
+    load(&mut app, "put", n);
+    let before = page_without(&mut app, true);
+    assert_eq!(goal_more(&mut app), NO_TABLE, "pw_goal_more after a put, goal {g}");
+    assert!(
+        page_without(&mut app, true) == before,
+        "the refused continue changed the store"
+    );
 }
 
 /// A theorem's walk and drop, then goals until one is cut at budget 1: the number of that goal.

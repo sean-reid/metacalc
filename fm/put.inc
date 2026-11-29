@@ -4,6 +4,9 @@
 put_body:
 	call fm_need
 	jp nz,fm_fail
+	ld a,(fv_gen)
+	inc a
+	ld (fv_gen),a
 	push hl
 	ld de,(fv_tre)
 	add hl,de

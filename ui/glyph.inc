@@ -474,14 +474,8 @@ ui_w1:	TAIL1(1)
 #if (ui_w1&255) != $80
  .error "a jump block's head must fit below its tail"
 #endif
-#ifdef FM_EMBEDDED
-#include "fm/put.inc"
-#endif
 #if (ui_tw1-ui_vblk) != 256
  .error "one byte form block ui_tw1 is not at ui_vblk+1*256: a tail or head outgrew its 256 bytes"
-#endif
-#if ($-ui_tw1) > 256
- .error "fm/put.inc outgrew the tail of the second one byte form block"
 #endif
 	.fill (256-($&255))&255,0
 ui_tw2:	HEAD1(2)

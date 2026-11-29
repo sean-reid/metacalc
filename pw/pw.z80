@@ -292,15 +292,15 @@
 ; A step's entry is built above the entries, then moved down over those the step took.
 ; PW_VARS keeps from $6C, as the walk's mark and sum do: a mark and the sum of the bytes after it,
 ; the goal's number, fv_tokp, the top entry, the free end, the lowest frame, and the step, end and
-; base entry of the run in hand, and fm's statement count at the start ($6C to $7D). pw_shape and pw_find clear the mark, so a continue
+; base entry of the run in hand, and fm's generation byte fv_gen at the start ($6C to $7D). pw_shape and pw_find clear the mark, so a continue
 ; after either is refused. The rest of one call's bytes, from $3E, are the call's.
 ; Order checks, before any write and in the same window as the walk's: the walk's mark and sum as
 ; a find needs them, kv_ready = PW_NEED_READY, fv_open = PW_NEED_OPEN and fv_walk nonzero; else
 ; PW_ERR_NO_TABLE. A continue also needs its own mark and sum, else the same status, found in
-; the session before any write but the call's variables, and fm's token end and statement count
-; as the start read them: a put, fm_statement or fm_assertion between a start and its continue
-; writes FM_TOKENS from the entries' base or moves one of the two, and the continue is refused.
-; A put and a fm_trim back to the same counts is not seen.
+; the session before any write but the call's variables, and fv_gen as the start read it: every
+; fm_put, also a refused one, every fm_trim, fm_statement, fm_assertion, fm_drop and fm_open
+; changes it, so a continue after any of them is refused, whatever counts the store is back at.
+; One case is not seen: exactly 256 of those calls between a start and its continue.
 ; Statuses of a goal build in the order found: the reader's 4 (closed) and 2 (the buffer), 48,
 ; then PW_ERR_GOAL for a number at or past the table's goals, PW_ERR_SCRATCH for fv_tokp outside
 ; fm's token store or past $FDFF, PW_ERR_STEP for a goal whose step is no hypothesis with a rank or
@@ -311,7 +311,8 @@
 ; a saved entry that leaves no entry or more than one; PW_ERR_EMPTY for a step that takes more
 ; entries than its run holds; PW_ERR_SCRATCH for entries, bytes or frames past the scratch;
 ; PW_ERR_VAR for a variable that is no float of its record; PW_ERR_NOTREE for an assertion with no
-; stored tree; PW_ERR_TREE for a tree whose escape byte ends it; PW_ERR_FLOATS for float arguments
+; stored tree; PW_ERR_TREE for a tree whose escape byte ends it, an argument entry with no token after its
+; typecode, which a packed library does not hold (a tree of no byte is the status of no tree); PW_ERR_FLOATS for float arguments
 ; that leave other than the record's floats; then PW_ST_BIG for a goal of more than 255 nodes or
 ; 255 tokens with its typecode and PW_ST_FULL for a tree that does not fit the store's free end.
 ; Both are for the caller to draw as a number and an ellipsis.

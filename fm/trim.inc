@@ -4,6 +4,8 @@
 trim_body:
 	call fm_need
 	jp nz,fm_fail
+	ld hl,fv_gen
+	inc (hl)
 	ld a,(FM_HDR+6)
 	cp FM_PUT_TREE
 	jr nz,tm_index

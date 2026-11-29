@@ -239,6 +239,7 @@ pub fn store_vars(fm: &Fm) -> Vec<Region> {
         ("FV_TRE", 2),
         ("FV_WALK", 1),
         ("FV_NOHDR", 8),
+        ("FV_GEN", 1),
     ]
     .map(|(n, l)| var(fm, n, l))
     .into()

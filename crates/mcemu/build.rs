@@ -1434,7 +1434,15 @@ fn assemble_reader(out: &Path) {
         (&["FM_RUN_MAX=127"][..], None),
         (&["FM_RUN_MAX=0"][..], Some("FM_RUN_MAX must be 1 to 128")),
         (&["FM_RUN_MAX=129"][..], Some("FM_RUN_MAX must be 1 to 128")),
+        (
+            &["FM_LOW=$C500", "FM_LOW_SIZE=$1100"][..],
+            Some("FM_LOW must not start below KERNEL_RAM_LOW + $100"),
+        ),
         (&["FM_LOW=$C600", "FM_LOW_SIZE=$1100"][..], None),
+        (
+            &["FM_LOW=$C700", "FM_LOW_SIZE=$1100"][..],
+            Some("FM_LOW runs outside the kernel's low region"),
+        ),
         (
             &["FM_LOW=$C800", "FM_LOW_SIZE=$1100"][..],
             Some("the statement headers must stay off the kernel's stack page"),
@@ -1863,8 +1871,8 @@ fn assemble_layout_probes(out: &Path) {
             "FM",
             "#include \"fm/ram.inc\"\n".to_string(),
             &ui_args[..],
-            "FM_VARS_SIZE=$E6",
-            0xE3,
+            "FM_VARS_SIZE=$E8",
+            0xE4,
             "the fm variables overlap, leave a gap, or run past FM_VARS_SIZE",
         ),
         (

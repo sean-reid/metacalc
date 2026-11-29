@@ -18,7 +18,7 @@
 ; Memory, placed by app/src/ram_map.inc. FM_RAM is in bank C of the kernel's spare page
 ; KERNEL_RAM_PAGE, from KERNEL_RAM_HIGH, $1E00 bytes, which the kernel uses only inside a kernel
 ; call; fm maps the page in every public routine and keeps everything there:
-;   +$000 $100  variables (fm/ram.inc), $E3 bytes of them, among them fv_rows and fv_rwid, 32 bytes
+;   +$000 $100  variables (fm/ram.inc), $E4 bytes of them, among them fv_rows and fv_rwid, 32 bytes
 ;               each: the line count of each loaded statement and the width it was counted at,
 ;               current when bit 1 of the statement's header byte 7 is set
 ;   +$100 $100  fm's private stack, FM_STACK_TOP at +$200
@@ -69,6 +69,9 @@
 ;               fm_nodes reads a put statement's tree there. fv_walk, one byte of the variables, is
 ;               nonzero from an fm_drop that took over a walk until fm_open or the first node table,
 ;               and tells pw_goal that the bytes under fm are a walk's
+;               fv_gen, the last byte of the variables, goes up by one in fm_clear (fm_open, fm_statement,
+;               fm_assertion, fm_drop, fm_trim 0) and at each fm_put and fm_trim that passes the open check,
+;               refused or not, so pw_goal_more can tell that the store moved since its start.
 ; FM_SCRATCH is 256 bytes in bank B, in saveSScreen after UI_VARS, for the buffers the reader's
 ; accessors write and the glyph codes of a run of tokens; it holds nothing between calls but the
 ; tokens pw_goal leaves for fm_put.
@@ -211,7 +214,9 @@
 ;                 out: A = status, B = the number of tokens. The tokens are the statement's
 ;                      symbols as lib_hypothesis and lib_conclusion give them, the typecode
 ;                      first. Loads that one statement as a store of one and selects it.
-;                      FM_ERR_INDEX: no such assertion or statement. FM_ERR_BAD: a symbol past
+;                      FM_ERR_INDEX: no such assertion or statement, or E = FEh, which marks a put
+;                      statement in its header, so that the 255th essential hypothesis of a record
+;                      cannot be loaded alone. FM_ERR_BAD: a symbol past
 ;                      the glyph map, or a token wider than 255 pixels. A refused call leaves no
 ;                      statement loaded. Clears the cursor, also when
 ;                      refused after the open check.
@@ -375,7 +380,8 @@
 ;                      held, or the tree does not fit the 768 bytes of the tree store, which includes
 ;                      a length that wraps. FM_ERR_BAD: a symbol id past the glyph map or a token
 ;                      wider than 255 pixels. B = 0 puts a statement of no token: it is stored and
-;                      counted, with status 0. A refused call leaves the store, the counts, fv_tre and
+;                      counted, with status 0, no token is counted, fm_rows then gives it 0 lines and
+;                      fm_nodes answers FM_ERR_INDEX for it. A refused call leaves the store, the counts, fv_tre and
 ;                      the selection as they were; it may have written the header slot and the
 ;                      records past the store's end and the width cache. A symbol whose width is
 ;                      not cached is measured as a load measures it: a 0 is written after its glyph
@@ -403,8 +409,8 @@
 .org $4000
 #endif
 
-; fm/drop.inc, fm/put.inc and fm/trim.inc are not included here: ui/glyph.inc places each whole in
-; a hole of the canvas's aligned blocks when FM_EMBEDDED is defined.
+; fm/drop.inc and fm/trim.inc are not included here: ui/glyph.inc places each whole in a hole of the
+; canvas's aligned blocks when FM_EMBEDDED is defined. fm/put.inc ends the file then.
 #include "fm/ram.inc"
 #include "fm/session.inc"
 #include "fm/open.inc"
@@ -419,3 +425,6 @@
 #include "fm/step.inc"
 #include "fm/nodes.inc"
 #include "fm/tree.inc"
+#ifdef FM_EMBEDDED
+#include "fm/put.inc"
+#endif

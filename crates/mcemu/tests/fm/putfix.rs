@@ -150,6 +150,11 @@ fn trim_to_nothing_is_refused_on_a_store_the_library_loaded() {
         };
         assert_eq!(load.status(), 0, "{what}");
         assert_eq!(fm.memory("FV_LAST", 1), [expect_last], "{what}");
+        if what == "hypotheses" {
+            let at = usize::from(fm.rig.label("FV_LAST") - SPARE_BASE);
+            fm.rig.m.ram_page(SPARE_PAGE)[at] = 0;
+            assert_eq!(fm.memory("FV_LAST", 1), [0], "the old test of a put store");
+        }
         let before = store(&mut fm);
         let out = Regs {
             a: 0x55,
@@ -181,10 +186,86 @@ fn the_largest_symbol_id_is_put_and_the_first_past_it_is_refused_and_no_tokens_a
     assert_eq!(fm.put(&[symbols - 1], &[1]).status(), 0, "the last symbol");
     assert_eq!(fm.memory("FV_NW", 1), [1]);
     assert_eq!(fm.word("FV_NTOK"), 1);
-    let out = fm.put(&[], &[1]);
-    println!(
-        "a put of no tokens: status {} B {}",
-        out.status(),
-        out.bc >> 8
+    let tre = fm.word("FV_TRE");
+    let none = fm.put(&[], &[1]);
+    assert_eq!(none.status(), 0);
+    assert_eq!(none.bc >> 8, 2, "B: the statements in the store");
+    assert_eq!(fm.memory("FV_NW", 1), [2]);
+    assert_eq!(fm.word("FV_NTOK"), 1, "no token was counted");
+    assert_eq!(fm.word("FV_TRE"), tre + 3, "the tree's length word and its byte");
+    let header = fm.memory("FM_HDR", 16);
+    assert_eq!(header[8 + 2], 0, "the token count in the header");
+    assert_eq!(header[8 + 6], 0xFE, "marked as a put statement");
+    assert_eq!(fm.select(0).status(), 0);
+    let rows = fm.rows(94);
+    assert_eq!((rows.status(), rows.bc >> 8), (0, 0), "no line for no token");
+    assert_eq!(fm.nodes().status(), INDEX, "no node table for no token");
+}
+
+#[test]
+fn the_255th_essential_hypothesis_is_not_loaded_under_the_mark_of_a_put_statement() {
+    let mut src = String::from("$c T $.\nwtru $a wff T $.\n${\n");
+    for i in 1..=255 {
+        src += &format!("h{i} $e |- T $.\n");
+    }
+    src += "many $a |- T $.\n$}\n";
+    let bytes = fixture::custom(&src);
+    let n = number_of(&bytes, "many");
+    let model = crate::nodes::Model::new(&bytes);
+    assert_eq!(model.hyps(n), 255);
+    let mut fm = open(&bytes);
+    let empty = store(&mut fm);
+    assert_eq!(fm.statement(n, 0xFE).status(), INDEX, "E = FEh");
+    assert_eq!(store(&mut fm), empty, "nothing is loaded");
+    assert_eq!(fm.statement(n, 0xFD).status(), 0, "the one before it");
+    assert_eq!(fm.memory("FM_HDR", 8)[6], 0xFD);
+    let out = fm.nodes();
+    assert_eq!(out.status(), 0);
+    assert_eq!(fm.table(count(out)), model.table(n, 0xFD));
+    let before = store(&mut fm);
+    assert_eq!(fm.trim(0).status(), INDEX, "trim of a statement the library loaded");
+    assert_eq!(store(&mut fm), before);
+    assert_eq!(fm.assertion(n).status(), LIMIT, "an assertion of 255 statements");
+    let held = fm.memory("FM_HDR", 32 * 8);
+    assert!(
+        held.chunks(8).all(|h| h[6] != 0xFE),
+        "no statement of an assertion is stored under FEh"
     );
+}
+
+#[test]
+fn fv_gen_moves_by_the_amount_the_header_gives_at_every_call_that_changes_the_store() {
+    let bytes = fixture::proofs();
+    let parts = proof_parts(&bytes);
+    let some = number_of(&bytes, "ax-mp");
+    let mut fm = open(&bytes);
+    let symbols = fm.memory("FV_NSYMS", 1)[0];
+    let mut cases = 0;
+    let mut step = |fm: &mut Fm, what: &str, status: u8, by: u8, call: &dyn Fn(&mut Fm) -> u8| {
+        let before = fm.memory("FV_GEN", 1)[0];
+        assert_eq!(call(fm), status, "{what}");
+        let after = fm.memory("FV_GEN", 1)[0];
+        assert_eq!(after.wrapping_sub(before), by, "{what}: fv_gen {before} to {after}");
+        cases += 1;
+    };
+    step(&mut fm, "open", 0, 1, &|fm| fm.open().status());
+    step(&mut fm, "put", 0, 1, &|fm| fm.put(&parts[0].0, &parts[0].1).status());
+    step(&mut fm, "put refused for a symbol", BAD, 1, &|fm| {
+        fm.put(&[0, symbols], &[1]).status()
+    });
+    step(&mut fm, "put refused for the tree store", LIMIT, 1, &|fm| {
+        let regs = fm.stage_put(&[0], &[]);
+        let regs = Regs { hl: 0x300, ..regs };
+        fm.rig.call("FM_PUT", regs).status()
+    });
+    step(&mut fm, "put", 0, 1, &|fm| fm.put(&parts[1].0, &parts[1].1).status());
+    step(&mut fm, "trim 1", 0, 1, &|fm| fm.trim(1).status());
+    step(&mut fm, "trim past the count", INDEX, 1, &|fm| fm.trim(9).status());
+    step(&mut fm, "trim 0", 0, 2, &|fm| fm.trim(0).status());
+    step(&mut fm, "statement", 0, 1, &|fm| fm.statement(some, 0xFF).status());
+    step(&mut fm, "assertion", 0, 1, &|fm| fm.assertion(some).status());
+    step(&mut fm, "drop", 0, 1, &|fm| fm.drop_all().status());
+    fm.mark("READY_MAGIC");
+    step(&mut fm, "put while closed", 1, 0, &|fm| fm.put(&parts[0].0, &parts[0].1).status());
+    assert_eq!(cases, 12);
 }
