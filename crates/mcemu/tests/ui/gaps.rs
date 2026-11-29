@@ -9,13 +9,18 @@ use crate::support::*;
 use mcemu::{LcdAccess, Speed};
 use std::collections::BTreeSet;
 
-const CMD: u8 = 0x10;
+pub(crate) const CMD: u8 = 0x10;
 const DATA: u8 = 0x11;
-const WINDOWS: [u32; 2] = [50, 60];
+pub(crate) const WINDOWS: [u32; 2] = [50, 60];
 
 /// The accesses to ports 10h and 11h of one blit of `mask` on a frame of noise, `ui_blit` or
 /// main's `ui_blit_ref`, both in the `REF` image.
-fn trace(settings: (Speed, bool), window: u32, mask: u8, reference: bool) -> Vec<LcdAccess> {
+pub(crate) fn trace(
+    settings: (Speed, bool),
+    window: u32,
+    mask: u8,
+    reference: bool,
+) -> Vec<LcdAccess> {
     let (_, frame) = frames();
     let script = [
         Op::SetFrame(frame),
@@ -37,16 +42,16 @@ fn trace(settings: (Speed, bool), window: u32, mask: u8, reference: bool) -> Vec
 /// (what the byte waits after the access before it), and `before` the clocks from the last poll to
 /// the write. `pos` is the number of data writes since the last command, for a data write.
 #[derive(Clone, Debug)]
-struct Step {
-    port: u8,
-    value: u8,
-    after: Option<u32>,
-    into: Option<u32>,
-    before: u32,
-    pos: usize,
+pub(crate) struct Step {
+    pub port: u8,
+    pub value: u8,
+    pub after: Option<u32>,
+    pub into: Option<u32>,
+    pub before: u32,
+    pub pos: usize,
 }
 
-fn steps(trace: &[LcdAccess]) -> Vec<Step> {
+pub(crate) fn steps(trace: &[LcdAccess]) -> Vec<Step> {
     let mut out: Vec<Step> = vec![];
     for (i, w) in trace.iter().enumerate().filter(|(_, a)| a.is_write()) {
         assert!(
@@ -269,13 +274,13 @@ const REFERENCE: [[(Gaps, usize); 2]; 4] = [
     ],
 ];
 
-fn data_masks() -> Vec<u8> {
+pub(crate) fn data_masks() -> Vec<u8> {
     let mut masks: Vec<u8> = (0..8).map(|r| 1 << r).collect();
     masks.extend([0x03, 0x66, 0x81, 0x55, 0xAA, 0x7E]);
     masks
 }
 
-fn runs(mask: u8) -> usize {
+pub(crate) fn runs(mask: u8) -> usize {
     (mask & !(mask << 1)).count_ones() as usize
 }
 
