@@ -36,15 +36,16 @@ impl Cost {
     }
 }
 
-/// What a scroll costs by part: the key, the walk to the first row shown, the six rows, the title, the
-/// dist_open, the rest of the draw (the clear, the strings and the keys) and the blit.
+/// What a partial scroll costs by part: the key, dist_open, the shift of the rows, the seek to the entering row
+/// with the read of its run, the pairs placed and drawn, the rest of the draw (the stage and the entry) and the
+/// blit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Split {
     pub key: u32,
-    pub to_first_row: u32,
-    pub six_rows: u32,
-    pub title: u32,
     pub open: u32,
+    pub shift: u32,
+    pub read: u32,
+    pub pairs: u32,
     pub rest: u32,
     pub blit: u32,
 }
@@ -127,6 +128,8 @@ impl DistRom {
     /// A key on the screen, timed with its frame when it draws: the answer and the cost.
     pub fn press(&mut self, code: u8) -> (u8, Cost) {
         let hl = self.rom.stack + 48;
+        let patch = self.rom.list.run.shell.app.label("scr_patch");
+        self.rom.list.run.shell.app.poke(patch, &[0]);
         let done = call(
             &mut self.rom,
             "dist_key",
@@ -150,29 +153,68 @@ impl DistRom {
         (answer, cost)
     }
 
-    /// The same cost split into its parts, after a draw of the screen at its frame's first row: the
-    /// walk to that row is the walk over the pairs above it with nothing drawn.
-    pub fn split(&mut self, cost: Cost, top: usize) -> Split {
-        let above: usize = rows_of(&self.lib, self.assertion)[..top]
-            .iter()
-            .map(Vec::len)
-            .sum();
-        let open = call(&mut self.rom, "dist_open", In::default()).tstates;
-        let walk = call(&mut self.rom, "dist_walk", In::default()).tstates;
-        let npairs = self.rom.list.run.shell.app.label("DV_NPAIRS");
-        call(&mut self.rom, "dist_open", In::default());
+    /// A full draw of the screen at its frame's first row, as the shell makes after an enter: scr_patch is 0.
+    pub fn redraw(&mut self) {
         let app = &mut self.rom.list.run.shell.app;
-        app.poke(npairs, &(above as u16).to_le_bytes());
-        let to_first_row = call(&mut self.rom, "dist_walk", In::default()).tstates;
+        let patch = app.label("scr_patch");
+        app.poke(patch, &[0]);
+        let draw = app.label("scr_draw");
+        measure(app, draw, In::default());
+        let blit = app.label("far_ui_blit");
+        measure(app, blit, In::default());
+    }
+
+    /// The same cost split into its parts, after a key that scrolled by one row and the draw that followed,
+    /// whose variables still describe the entering row.
+    pub fn split(&mut self, cost: Cost, down: bool) -> Split {
+        let row = {
+            let app = &mut self.rom.list.run.shell.app;
+            let word = |app: &mut App, name: &str| {
+                let at = app.label(name);
+                let b = app.peek(at, 2);
+                usize::from(u16::from_le_bytes([b[0], b[1]]))
+            };
+            word(app, "DV_TOP") + if down { 5 } else { 0 }
+        };
+        let open = call(&mut self.rom, "dist_open", In::default()).tstates;
+        let shift = call(
+            &mut self.rom,
+            "far_ui_shift_rows",
+            In {
+                a: 1,
+                bc: (6 << 8) | u16::from(!down),
+                ..In::default()
+            },
+        )
+        .tstates;
         call(&mut self.rom, "dist_open", In::default());
-        let title = call(&mut self.rom, "dist_title", In::default()).tstates;
+        let seek = call(
+            &mut self.rom,
+            "dist_seek",
+            In {
+                hl: row as u16,
+                ..In::default()
+            },
+        )
+        .tstates;
+        let read = call(&mut self.rom, "dist_next", In::default()).tstates;
+        call(&mut self.rom, "dist_open", In::default());
+        call(
+            &mut self.rom,
+            "dist_seek",
+            In {
+                hl: row as u16,
+                ..In::default()
+            },
+        );
+        let walk = call(&mut self.rom, "dist_walk", In::default()).tstates;
         Split {
             key: cost.key,
-            to_first_row,
-            six_rows: walk.saturating_sub(to_first_row),
-            title,
             open,
-            rest: cost.draw.saturating_sub(open + walk + title),
+            shift,
+            read: seek + read,
+            pairs: walk.saturating_sub(read),
+            rest: cost.draw.saturating_sub(open + shift + seek + walk),
             blit: cost.blit,
         }
     }
@@ -246,13 +288,36 @@ fn on_the_reference_os_opening_frrlem1_and_pressing_down_cost_what_the_header_sa
         },
     )
     .tstates;
-    let ink = call(&mut dist.rom, "dist_ink", In::default()).tstates;
+    let pairs_open = {
+        call(&mut dist.rom, "dist_open", In::default());
+        let top = dist.rom.list.run.shell.app.label("DV_TOP");
+        let (mode, skip, stop) = (
+            dist.rom.list.run.shell.app.label("DV_MODE"),
+            dist.rom.list.run.shell.app.label("DV_SKIP"),
+            dist.rom.list.run.shell.app.label("DV_STOP"),
+        );
+        let app = &mut dist.rom.list.run.shell.app;
+        app.poke(top, &[0, 0]);
+        app.poke(mode, &[1]);
+        app.poke(skip, &[0]);
+        app.poke(stop, &[6]);
+        call(
+            &mut dist.rom,
+            "dist_seek",
+            In {
+                hl: 0,
+                ..In::default()
+            },
+        );
+        call(&mut dist.rom, "dist_walk", In::default()).tstates
+    };
+    let pair = pairs_open / 33;
     println!(
-        "ROM, one token (far_lib_glyph and far_ui_text_width): {token} T-states, so {} to place a pair; drawing one pair (two more tokens and three far_ui_text): {ink}",
+        "ROM, one token (far_lib_glyph and far_ui_text_width): {token} T-states, so {} to place a pair; the 33 pairs of frrlem1 placed and drawn as the walk goes: {pairs_open}, {pair} a pair with its reads",
         2 * token
     );
     within("one token", token, TOKEN_COST);
-    within("drawing one pair", ink, INK_COST);
+    within("a pair placed and drawn", pair, PAIR_COST);
     let mut stays = Vec::new();
     for (name, code) in [("Down", KEY_DOWN), ("Up", KEY_UP)] {
         let (answer, stay) = dist.press(code);
@@ -267,17 +332,16 @@ fn on_the_reference_os_opening_frrlem1_and_pressing_down_cost_what_the_header_sa
 }
 
 /// The measured total of the open of frrlem1 and of a key that stays.
-const OPEN_COST: u32 = 1_583_619;
+const OPEN_COST: u32 = 1_184_466;
 const STAY_COST: u32 = 218;
 const STAY_UP_COST: u32 = 146;
-const TOKEN_COST: u32 = 6_311;
-const INK_COST: u32 = 17_896;
+const TOKEN_COST: u32 = 6_362;
+const PAIR_COST: u32 = 18_798;
 const BACK_COST: u32 = 1_758_811;
 
 #[test]
 #[ignore = "needs the reference ROM image"]
-fn on_the_reference_os_a_scroll_on_the_packed_library_is_over_50_ms_and_no_shipped_library_has_one_to_scroll()
- {
+fn on_the_reference_os_a_scroll_by_one_row_on_the_packed_library_is_under_50_ms() {
     let built = dist_lib::built();
     let mut dist = DistRom::new(built, 0);
     let n = label_index(dist.lib(), SCROLL);
@@ -290,18 +354,24 @@ fn on_the_reference_os_a_scroll_on_the_packed_library_is_over_50_ms_and_no_shipp
     for (what, top) in [("first", 0), ("middle", last / 2), ("last", last - 1)] {
         for (name, code, from) in [("Down", KEY_DOWN, top), ("Up", KEY_UP, top + 1)] {
             dist.show_row(from);
+            dist.redraw();
             let (answer, cost) = dist.press(code);
             assert_eq!(answer, 1, "{what} {name}: scrolls");
-            let to = if code == KEY_DOWN { from + 1 } else { from - 1 };
-            let split = dist.split(cost, to);
+            let patch = dist.rom.list.run.shell.app.label("scr_patch");
+            assert_ne!(
+                dist.rom.list.run.shell.app.peek(patch, 1)[0],
+                0,
+                "{what} {name}: the key asks for a partial draw"
+            );
+            let split = dist.split(cost, code == KEY_DOWN);
             let total = cost.key + cost.draw + cost.blit;
             println!(
                 "ROM, {name} from row {from} of {rows} ({what}): {total} T-states ({:.1} ms), split {split:?}",
                 f64::from(total) / 6000.0
             );
             assert!(
-                total > SCROLL_BUDGET,
-                "{name} from row {from}: {total} is over the 50 ms the shipped libraries stay inside"
+                total < SCROLL_BUDGET,
+                "{name} from row {from}: {total} is inside the 50 ms the shipped libraries stay inside"
             );
             within(
                 &format!("{name} from row {from}"),
@@ -317,17 +387,17 @@ fn on_the_reference_os_a_scroll_on_the_packed_library_is_over_50_ms_and_no_shipp
     assert_eq!(scrolls, 6);
     let (total, split, what) = worst;
     println!(
-        "ROM, the worst scroll, {what}: {total} T-states ({:.1} ms) against {SCROLL_BUDGET}: the key {}, the walk to the first row shown {}, the six rows {}, the title {}, dist_open {}, the rest of the draw {}, the blit {}",
+        "ROM, the worst scroll, {what}: {total} T-states ({:.1} ms) against {SCROLL_BUDGET}: the key {}, dist_open {}, the shift {}, the seek and the read {}, the pairs {}, the rest of the draw {}, the blit {}",
         f64::from(total) / 6000.0,
         split.key,
-        split.to_first_row,
-        split.six_rows,
-        split.title,
         split.open,
+        split.shift,
+        split.read,
+        split.pairs,
         split.rest,
         split.blit
     );
-    assert_eq!(what, "Down from row 9", "the worst scroll");
+    assert_eq!(what, WORST, "the worst scroll");
 }
 
 #[test]
@@ -513,12 +583,14 @@ fn on_the_reference_os_every_routine_of_the_dist_screen_keeps_interrupts_and_spe
 /// What a scroll with its frame costs on the 16 rows of 6 pairs, by key and first row it starts from.
 fn scroll_cost(code: u8, from: usize) -> u32 {
     match (code, from) {
-        (KEY_DOWN, 0) => 1_322_013,
-        (KEY_UP, 1) => 1_244_397,
-        (KEY_DOWN, 5) => 1_720_247,
-        (KEY_UP, 6) => 1_641_325,
-        (KEY_DOWN, 9) => 2_031_154,
-        (KEY_UP, 10) => 1_963_290,
+        (KEY_DOWN, 0) => 201_069,
+        (KEY_UP, 1) => 203_450,
+        (KEY_DOWN, 5) => 201_069,
+        (KEY_UP, 6) => 202_254,
+        (KEY_DOWN, 9) => 186_956,
+        (KEY_UP, 10) => 200_427,
         _ => panic!("no figure for key {code} from row {from}"),
     }
 }
+
+const WORST: &str = "Up from row 1";

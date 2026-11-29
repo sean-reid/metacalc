@@ -49,6 +49,34 @@ pub fn traced(
     t
 }
 
+/// A key traced on `dist_key`, and the draw that follows it traced on `dist_draw` with the reader's `refusal`
+/// armed when there is one, then let finish and the model told: the frame the app shows is the model's.
+pub fn traced_draw(
+    walker: &mut Walker,
+    scan: u8,
+    key: Key,
+    (speed, mask): (u8, bool),
+    refusal: Option<(&str, u8)>,
+) -> (Trace, Trace) {
+    walker.list.run.press(scan);
+    let moved = walker.trace("dist_key", mask, speed);
+    assert_eq!(moved.action, SCR_REDRAW, "{scan:02X}: the key moves");
+    if let Some((stub, call)) = refusal {
+        walker.list.fail_at(0, stub, call, 0x6A);
+    }
+    let drawn = walker.trace("dist_draw", mask, speed);
+    walker.list.run.release(scan);
+    walker.list.run.run(3_000_000);
+    walker.list.ui.press(key);
+    walker.list.log.push(key);
+    same_frame(
+        &format!("after the traced {scan:02X}"),
+        &walker.list.run.frame(),
+        &walker.list.shown(),
+    );
+    (moved, drawn)
+}
+
 /// What each routine of the screen did on each path, at `speed`, with the interrupts masked for each call
 /// or on at it: `on_theorem` gives the theorem screen of an assertion by label, `label` being the
 /// assertion of 7 rows, and `on_large` the too large screen of an assertion that has pairs.
@@ -96,19 +124,37 @@ pub fn figures_on(
         &walker.list.shown(),
     );
     assert_eq!(walker.list.run.top_kind(), KIND_DIST);
+    for (name, stub) in [
+        (
+            "draw, a partial scroll refused at the record",
+            "far_lib_record",
+        ),
+        ("draw, a partial scroll refused at a read", "far_lib_read"),
+        ("draw, a partial scroll refused at a glyph", "far_lib_glyph"),
+    ] {
+        let both = (speed, mask);
+        let (_, drawn) = traced_draw(&mut walker, DOWN, Key::Down, both, Some((stub, 1)));
+        put(name, drawn);
+        traced_draw(&mut walker, UP, Key::Up, both, None);
+    }
+    let both = (speed, mask);
+    let (moved, drawn) = traced_draw(&mut walker, DOWN, Key::Down, both, None);
+    put("key down, a move", moved);
+    put("draw, a partial scroll down", drawn);
+    put(
+        "key down, at the end",
+        traced(&mut walker, "dist_key", DOWN, Key::Down, both),
+    );
+    let (moved, drawn) = traced_draw(&mut walker, UP, Key::Up, both, None);
+    put("key up, a move", moved);
+    put("draw, a partial scroll up", drawn);
     for (name, scan, key) in [
-        ("key down, a move", DOWN, Key::Down),
-        ("key down, at the end", DOWN, Key::Down),
-        ("key up, a move", UP, Key::Up),
         ("key up, at the start", UP, Key::Up),
         ("key f1", F1, Key::F1),
         ("key letter", LETTER, Key::Letter('A')),
         ("key clear", CLEAR, Key::Clear),
     ] {
-        put(
-            name,
-            traced(&mut walker, "dist_key", scan, key, (speed, mask)),
-        );
+        put(name, traced(&mut walker, "dist_key", scan, key, both));
     }
     for (name, stub, call) in [
         ("enter refused at the record", "far_lib_record", 1),
@@ -231,6 +277,11 @@ pub fn expected() -> BTreeMap<String, (u16, u8)> {
         ("draw", (26, 0)),
         ("enter with a cold descriptor", (22, 0)),
         ("draw with a cold descriptor", (26, 0)),
+        ("draw, a partial scroll down", (22, 0)),
+        ("draw, a partial scroll up", (22, 0)),
+        ("draw, a partial scroll refused at the record", (26, 0)),
+        ("draw, a partial scroll refused at a read", (26, 0)),
+        ("draw, a partial scroll refused at a glyph", (26, 0)),
         ("enter refused at a record the reader refuses", (12, 5)),
         ("enter refused at a pair id the reader refuses", (22, 5)),
         ("draw refused at a pair id the reader refuses", (26, 0)),
