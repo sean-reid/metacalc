@@ -278,6 +278,13 @@ PW_ERR_FLOATS       .equ 64
 ; What fm must hold for a goal build: the kernel's ready word, fm's open mark, a walk fm took over.
 PW_NEED_READY       .equ FM_OWNED
 PW_NEED_OPEN        .equ FM_OPEN_MAGIC
+; What a start writes to the ready word when it did not find fm's mark there: none of 0, the kernel's
+; magic, FM_OWNED and FM_WALKED, so that the kernel and fm treat it as any stranger and a failed
+; kernel_init, which leaves 0, is not taken for a walk.
+PW_MARK_OWN         .equ $5057
+#if (PW_MARK_OWN == READY_MAGIC) || (PW_MARK_OWN == 0) || (PW_MARK_OWN == FM_OWNED) || (PW_MARK_OWN == FM_WALKED)
+ .error "PW_MARK_OWN must differ from 0, the kernel's ready magic, FM_OWNED and FM_WALKED"
+#endif
 PW_MODE_GOAL       .equ 3
 PW_MODE_GOAL_MORE        .equ 4
 PW_GOAL_BLOCK       .equ 255

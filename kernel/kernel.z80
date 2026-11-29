@@ -73,7 +73,7 @@
 ; leaves ST_NO_REFS and never an earlier assertion's list. kernel_refs also needs the ready
 ; mark: it returns ST_NO_REFS when the mark is not the magic, and a flag byte other than 1
 ; counts as no list. The list is therefore gone once fm has run, which sets the mark to
-; FM_OWNED, or once anything else has written the kernel's regions (a proof walk's start writes FM_WALKED or 0
+; FM_OWNED, or once anything else has written the kernel's regions (a proof walk's start writes FM_WALKED or PW_MARK_OWN
 ; there, its tables lie over fm's FM_SYMW and FM_SYMF, and fm must be opened again after a walk):
 ; the app calls kernel_refs right after kernel_verify, before any fm call. kernel_refs does not change the list and may be
 ; called again; kernel_crc_begin and kernel_crc_chunk leave it alone. The offset stays right as

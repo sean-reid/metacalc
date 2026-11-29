@@ -91,7 +91,11 @@ fn a_start_a_continue_and_a_find_write_only_the_bytes_the_header_names() {
     );
     assert_eq!(out.status(), MORE, "the precondition: a cut start");
     let mark = usize::from(rig.label("KV_READY"));
-    assert_eq!(&rig.m.ram_page(SPARE_PAGE)[mark - 0xC000..][..2], [0, 0]);
+    let own = constant_of(PW.labels, "PW_MARK_OWN") as u16;
+    assert_eq!(
+        &rig.m.ram_page(SPARE_PAGE)[mark - 0xC000..][..2],
+        own.to_le_bytes()
+    );
     let walked = constant_of(PW.labels, "FM_WALKED") as u16;
     rig.m.ram_page(SPARE_PAGE)[mark - 0xC000..][..2].copy_from_slice(&walked.to_le_bytes());
     while out.status() == MORE {

@@ -129,7 +129,7 @@
 ; statement pass needs in those two ranges, and the tables only the walk and pw_find read in the
 ; bytes a load writes. A start of the walk destroys the statements fm has loaded and its symbol
 ; width cache, and writes FM_WALKED to the kernel's ready mark when it held FM_OWNED or FM_WALKED,
-; else 0: the kernel then refuses until kernel_init has run, and every fm session but fm_drop on
+; else PW_MARK_OWN, a stranger to both: the kernel then refuses until kernel_init has run, and every fm session but fm_drop on
 ; FM_WALKED closes fm. A caller that draws after a walk calls fm_open again, which rebuilds the
 ; cache, and loads its statements again with fm_assertion or fm_statement, or calls fm_drop and
 ; goes on with the order below. The walk leaves fm's variables, the open mark and FM_STACK as they
@@ -141,7 +141,7 @@
 ;   pw_shape, pw_more to ready: own FM_TOKENS and FM_LOW from +$100 to +$E00, the walk's table, and
 ;                  write FM_WALKED to the ready mark; destroy fm's statements and width cache.
 ;   pw_find        reads the table; writes nothing of fm's. Refused (48) once the mark is neither
-;                  FM_WALKED nor 0.
+;                  FM_WALKED nor PW_MARK_OWN.
 ;   fm_drop        gives FM_OWNED back; empties the store, FM_SYMF and the tree store (fv_tre =
 ;                  FM_TREES); sets fv_walk. Destroys nothing of the walk that pw_goal reads
 ;                  (FM_KEEP_LOW, FM_KEEP_HIGH), and the table pw_find reads: a find after it is
