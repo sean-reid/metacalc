@@ -1,0 +1,5 @@
+#include "equates.inc"
+#define APP_NAME "blitchck"
+#include "header.inc"
+#include "ui/ram.inc"
+#include "blitcheck.inc"

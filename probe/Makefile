@@ -98,7 +98,7 @@ check-statecheck: $(BUILD)/statecheck.8xk
 
 all: $(BUILD)/lcdcheck.8xk
 
-$(BUILD)/lcdcheck.8xk: lcdcheck.z80 lcdcheck.inc lcdblit.inc lcdread.inc lcdscreen.inc onbreak.inc printnum.inc ../ui/ram.inc ../app/src/header.inc ../app/src/equates.inc ../app/src/ram_map.inc
+$(BUILD)/lcdcheck.8xk: lcdcheck.z80 lcdcheck.inc lcdblit.inc lcdread.inc lcdram.inc lcdcmp.inc lcdscreen.inc lcdsys.inc lcdtext.inc onbreak.inc printnum.inc ../ui/ram.inc ../app/src/header.inc ../app/src/equates.inc ../app/src/ram_map.inc
 	mkdir -p "$(BUILD)"
 	$(ASM) -L -I ../app/src -I .. -I . lcdcheck.z80 $@
 
@@ -109,3 +109,17 @@ check-lcdcheck: $(BUILD)/lcdcheck.8xk
 	sh ../app/scripts/test-check-8xk.sh $(BUILD)/lcdcheck.8xk lcdcheck
 
 .PHONY: check-lcdcheck
+
+all: $(BUILD)/blitcheck.8xk
+
+$(BUILD)/blitcheck.8xk: lcdram.inc blitcheck.z80 blitcheck.inc blitcase.inc blitscreen.inc lcdread.inc lcdsys.inc lcdtext.inc onbreak.inc printnum.inc ../ui/ram.inc ../ui/blit.inc ../ui/bllist.inc ../ui/bllast.inc ../app/src/header.inc ../app/src/equates.inc ../app/src/ram_map.inc
+	mkdir -p "$(BUILD)"
+	$(ASM) -L -I ../app/src -I .. -I . blitcheck.z80 $@
+
+check: check-blitcheck
+
+check-blitcheck: $(BUILD)/blitcheck.8xk
+	sh ../app/scripts/check-8xk.sh $(BUILD)/blitcheck.8xk blitchck
+	sh ../app/scripts/test-check-8xk.sh $(BUILD)/blitcheck.8xk blitchck
+
+.PHONY: check-blitcheck
