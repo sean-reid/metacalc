@@ -133,14 +133,22 @@ fn a_continue_and_a_find_refuse_a_mark_that_is_neither_the_walks_nor_zero_and_ch
         assert_eq!(rig.more(4).status(), NO_WALK, "a continue at {value:X}");
         assert_eq!(rig.find(1).status(), NO_TABLE, "a find at {value:X}");
         assert_eq!(mark(&mut rig), value);
-        assert_eq!(rig.m.ram_page(SPARE_PAGE).to_vec(), page, "{value:X}: the spare page");
+        assert_eq!(
+            rig.m.ram_page(SPARE_PAGE).to_vec(),
+            page,
+            "{value:X}: the spare page"
+        );
         assert_eq!(rig.peek(BUF, 0x200), block, "{value:X}: the block");
         set_mark(&mut rig, walked);
         let mut out = rig.more(4);
         while out.status() == MORE {
             out = rig.more(4);
         }
-        assert_eq!(out.status(), ST_OK, "the walk goes on once the mark is the walk's");
+        assert_eq!(
+            out.status(),
+            ST_OK,
+            "the walk goes on once the mark is the walk's"
+        );
     }
 }
 

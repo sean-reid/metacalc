@@ -5,10 +5,8 @@
 use crate::app::*;
 use crate::checking_frames::proofs;
 use crate::fixture;
-use crate::proof_calls::{
-    LIMIT, NOT_OPEN, NO_TABLE, SYNTAX, goal, goal_more, is, spare,
-};
 use crate::proof_calls as calls;
+use crate::proof_calls::{LIMIT, NO_TABLE, NOT_OPEN, SYNTAX, goal, goal_more, is, spare};
 use crate::pw_rom::{Ring, provable};
 use mcui::Status;
 use mcui::data::{Installed, Lib};

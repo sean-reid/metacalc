@@ -768,3 +768,31 @@ fn the_new_entries_reach_the_stack_depth_the_header_states() {
     println!("stack depth reached by the new entries: {depth} of 256 bytes");
     assert_eq!(depth, PUT_DEPTH);
 }
+
+#[test]
+fn a_put_tree_over_255_bytes_is_read_through_the_scratch_and_nothing_past_it_is_written() {
+    let bytes = fixture::nodes_library();
+    let model = Model::new(&bytes);
+    let mut fm = Fm::new(&bytes);
+    let mut checked = 0;
+    for label in ["t256", "t257", "deep"] {
+        let n = number_of(&bytes, label);
+        let (ids, tree) = fm.parts(n, 0xFF).unwrap();
+        assert!(tree.len() > 255, "{label}: a tree of {} bytes", tree.len());
+        assert_eq!(fm.drop_all().status(), 0);
+        assert_eq!(fm.put(&ids, &tree).status(), 0, "{label}");
+        assert_eq!(fm.select(0xFF).status(), 0);
+        let past = fm.rig.label("FM_SCRATCH") + 256;
+        fm.rig.poke(past, &[0xC3; 256]);
+        let out = fm.nodes();
+        assert_eq!(out.status(), 0, "{label}");
+        assert_eq!(fm.table(count(out)), model.table(n, 0xFF), "{label}");
+        assert_eq!(
+            fm.rig.peek(past, 256),
+            [0xC3; 256],
+            "{label}: past the scratch"
+        );
+        checked += 1;
+    }
+    assert_eq!(checked, 3);
+}

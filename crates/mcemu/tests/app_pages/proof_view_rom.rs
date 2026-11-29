@@ -125,7 +125,12 @@ fn every_goal_of_prop_pred_and_ring_is_put_and_built_as_the_model_has_it_and_cos
         let picked = sample(&mut picked);
         let drawn = frames_of(app, &env, &picked);
         println!("{name}: {drawn} sampled views drawn as the model draws them");
-        let mut v: Vec<u64> = costs.whole.iter().filter(|c| below(c.1)).map(|c| c.0).collect();
+        let mut v: Vec<u64> = costs
+            .whole
+            .iter()
+            .filter(|c| below(c.1))
+            .map(|c| c.0)
+            .collect();
         v.sort_unstable();
         let worst = costs.whole.iter().filter(|c| below(c.1)).max().unwrap();
         let over: Vec<usize> = LIMITS
@@ -165,7 +170,10 @@ fn every_goal_of_prop_pred_and_ring_is_put_and_built_as_the_model_has_it_and_cos
             worst.0,
         ];
         for (g, w) in got.iter().zip(COSTS[stage].0) {
-            assert!(g.abs_diff(w) <= w / 50, "{name}: {g} against {w} within 2 percent");
+            assert!(
+                g.abs_diff(w) <= w / 50,
+                "{name}: {g} against {w} within 2 percent"
+            );
         }
         assert_eq!(over[..], COSTS[stage].1, "{name}: views over 1.8M and 6M");
     }

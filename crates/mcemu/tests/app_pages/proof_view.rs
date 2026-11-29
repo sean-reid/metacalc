@@ -186,14 +186,22 @@ pub fn run_view(
     }
     run.kept = run.put;
     for i in 0..run.put {
-        assert_eq!(select(app, if i == 0 { 0xFF } else { (i - 1) as u8 }).status(), 0);
+        assert_eq!(
+            select(app, if i == 0 { 0xFF } else { (i - 1) as u8 }).status(),
+            0
+        );
         let built = nodes(app);
         run.spent.nodes += u64::from(built.tstates);
         if built.status() == LIMIT {
             let cut = trim(app, i as u8);
             run.spent.trims += u64::from(cut.tstates);
             assert_eq!(cut.status(), 0, "{}: fm_trim", what(i));
-            assert_eq!(usize::from(cut.regs.bc >> 8), i, "{}: statements left", what(i));
+            assert_eq!(
+                usize::from(cut.regs.bc >> 8),
+                i,
+                "{}: statements left",
+                what(i)
+            );
             run.trimmed = Some(i);
             run.kept = i;
             break;
@@ -213,10 +221,13 @@ pub fn run_view(
         "{}: every statement put has its kind",
         what(0)
     );
-    for i in 0..run.kept {
+    for (i, expr) in statements.iter().copied().enumerate().take(run.kept) {
         let have = held(app, i);
-        let expr = statements[i];
-        let ids: Vec<&str> = have.ids.iter().map(|&id| env.names[usize::from(id)].as_str()).collect();
+        let ids: Vec<&str> = have
+            .ids
+            .iter()
+            .map(|&id| env.names[usize::from(id)].as_str())
+            .collect();
         assert_eq!(ids, expr.tokens(), "{}: tokens", what(i));
         assert_eq!(have.nodes, spans(expr), "{}: nodes", what(i));
         run.tokens += ids.len();
@@ -230,12 +241,20 @@ pub fn run_view(
         far(app, "far_ui_clear", In::default());
         let rows = goal_layout(&view.goal, false).rows();
         for i in 0..run.kept {
-            assert_eq!(select(app, if i == 0 { 0xFF } else { (i - 1) as u8 }).status(), 0);
+            assert_eq!(
+                select(app, if i == 0 { 0xFF } else { (i - 1) as u8 }).status(),
+                0
+            );
             let (x, row, w, window) = if i == 0 {
                 (GUTTER, 1, STATEMENT_WIDTH, (1u8, 1 + GOAL_ROWS as u8))
             } else {
                 let row = 1 + rows + i;
-                (MARGIN + indent(view.subgoals.len()), row, width, (row as u8, row as u8 + 1))
+                (
+                    MARGIN + indent(view.subgoals.len()),
+                    row,
+                    width,
+                    (row as u8, row as u8 + 1),
+                )
             };
             let counted = far(
                 app,
@@ -417,12 +436,19 @@ mod tests {
     };
 
     #[test]
-    fn every_goal_of_the_fixture_proofs_is_put_and_built_as_the_model_has_it_and_a_sample_is_drawn() {
+    fn every_goal_of_the_fixture_proofs_is_put_and_built_as_the_model_has_it_and_a_sample_is_drawn()
+    {
         let bytes = fixture::proofs();
         let env = Env::new(&bytes);
         let mut app = App::start(proofs());
         let mut sizes = Sizes::new();
-        let counts = every_goal(&mut app, &env, 0..usize::MAX, &mut sizes, &mut Costs::default());
+        let counts = every_goal(
+            &mut app,
+            &env,
+            0..usize::MAX,
+            &mut sizes,
+            &mut Costs::default(),
+        );
         println!("{counts:?}");
         assert_eq!(counts, FIXTURE);
         let picked = sample(&mut sizes);
@@ -467,14 +493,24 @@ mod tests {
         assert_eq!(put(&mut app, &built).status(), 0);
         assert_eq!(select(&mut app, 0xFF).status(), 0);
         assert_eq!(nodes(&mut app).status(), 0);
-        assert_eq!(fit_each(&mut app, GOAL_ROWS, TEXT_WIDTH, STATEMENT_WIDTH).status(), 0);
+        assert_eq!(
+            fit_each(&mut app, GOAL_ROWS, TEXT_WIDTH, STATEMENT_WIDTH).status(),
+            0
+        );
         far(&mut app, "far_ui_clear", In::default());
         app.poke(dirty, &[0xFF]);
         far(&mut app, "far_ui_blit", In::default());
         assert_eq!(app.peek(dirty, 1), [0], "the blit took every mark");
         assert_eq!(lcd_differs(&mut app), 0, "a blank frame is on the LCD");
         let width = (STATEMENT_WIDTH as u16) << 8;
-        let rows = far(&mut app, "far_fm_rows", In { de: width, ..In::default() });
+        let rows = far(
+            &mut app,
+            "far_fm_rows",
+            In {
+                de: width,
+                ..In::default()
+            },
+        );
         assert_eq!(rows.status(), 0);
         let input = In {
             hl: 1,
@@ -486,7 +522,10 @@ mod tests {
         let marked = app.peek(dirty, 1)[0];
         assert!(marked != 0 && marked != 0xFF, "rows marked: {marked:02X}");
         let blank = app.peek(sent, 1)[0];
-        assert!(lcd_differs(&mut app) > 0, "the statement is not on the LCD yet");
+        assert!(
+            lcd_differs(&mut app) > 0,
+            "the statement is not on the LCD yet"
+        );
         far(&mut app, "far_ui_blit", In::default());
         assert_eq!(app.peek(sent, 1), [marked], "the blit sent the marked rows");
         assert_ne!(blank, marked);

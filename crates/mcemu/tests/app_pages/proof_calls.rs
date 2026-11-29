@@ -207,9 +207,7 @@ pub fn held(app: &mut App, i: usize) -> Held {
     let records = spare_at(app, tokp, 4 * tokens);
     let count = usize::from(h[3]);
     let base = usize::from(u16::from_le_bytes([h[4], h[5]]));
-    let plane = |app: &mut App, name: &str| {
-        spare(app, name, base + count)[base..].to_vec()
-    };
+    let plane = |app: &mut App, name: &str| spare(app, name, base + count)[base..].to_vec();
     let (first, last, depth) = (
         plane(app, "FM_FIRST"),
         plane(app, "FM_LAST"),
