@@ -10,7 +10,7 @@ mod stub {
 }
 
 pub use app::{AppError, decode as decode_app};
-pub use ffi::{LcdAccess, PortWrite, Regs, Write};
+pub use ffi::{LcdAccess, PortWrite, Regs, Snapshot, Write};
 pub use vars::{E_BAD_CALL, E_MEMORY, NoRoom, Var};
 
 /// Free stub ROM: boots to a known state and jumps to `ENTRY`.
@@ -181,6 +181,19 @@ impl Machine {
                 on_press: None,
             })
             .ok_or(BootError)
+    }
+
+    /// A copy of the whole machine as it stands: RAM, flash, registers, the clock and timers, the
+    /// hardware's registers, the LCD controller's memory and the keypad. The records the harness
+    /// keeps (writes to ports, the LCD trace, a watch's writes) are cut back to their length now by
+    /// `restore`. What the Rust side holds, the keys down and the press hook, is not in it.
+    pub fn snapshot(&mut self) -> Snapshot {
+        self.calc.snapshot()
+    }
+
+    /// Puts the machine back as `snapshot` has it, which must be of this machine.
+    pub fn restore(&mut self, snapshot: &Snapshot) {
+        self.calc.restore(snapshot);
     }
 
     /// Runs on from the current state for `microseconds` of emulated time, interrupts as the code

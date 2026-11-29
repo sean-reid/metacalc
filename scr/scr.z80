@@ -131,7 +131,10 @@ scr_init:
 	ldir
 	ld a,1
 	ld (scr_count),a
-	jr scr_refresh
+	call scr_refresh
+	ld hl,scr_patch
+	ld (hl),0
+	ret
 
 scr_depth:
 	ld a,(scr_count)
@@ -200,6 +203,8 @@ scr_top:
 
 scr_key:
 	ld c,SCR_AT_KEY
+	ld hl,scr_patch
+	ld (hl),0
 	call scr_on_top
 
 ; in A = the action a routine returned, DE = its assertion for SCR_JUMP
@@ -222,6 +227,9 @@ sk_pop:
 	call scr_refresh
 	or a
 	jr nz,sk_failed
+sk_entered:
+	xor a
+	ld (scr_patch),a
 sk_redraw:
 	ld a,SCR_RES_REDRAW
 	ret
@@ -241,13 +249,15 @@ sk_jump:
 	ld de,(scr_de)
 	ld c,SCR_AT_LAND
 	call scr_on_top
-	jr sk_redraw
+	jr sk_entered
 sk_idle:
 	ld a,SCR_RES_IDLE
 	ret
 
 sk_failed:
 	ld b,a
+	xor a
+	ld (scr_patch),a
 	ld a,SCR_RES_FAILED
 	ret
 
@@ -283,7 +293,7 @@ sk_add:
 	ldir
 	call scr_refresh
 	or a
-	jr z,sk_redraw
+	jr z,sk_entered
 	ld (scr_status),a
 	ld hl,scr_count
 	dec (hl)
@@ -303,10 +313,12 @@ sk_add:
 sk_reenter:
 	call scr_refresh
 	ld a,(scr_status)
-	jr sk_failed
+	jp sk_failed
 
 scr_idle:
 	ld c,SCR_AT_IDLE
+	ld hl,scr_patch
+	ld (hl),0
 	call scr_on_top
 	ld c,0
 	rl c

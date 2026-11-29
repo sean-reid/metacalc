@@ -107,6 +107,8 @@ mod exit_kit;
 #[allow(dead_code)]
 #[path = "fm/fixture.rs"]
 mod fixture;
+#[path = "app_pages/frame_rig.rs"]
+mod frame_rig;
 #[allow(dead_code)]
 #[path = "common/guard.rs"]
 mod guard;
@@ -242,6 +244,8 @@ mod list_wait;
 mod numbers;
 #[path = "common/refs.rs"]
 mod oracle;
+#[path = "app_pages/patch_flag.rs"]
+mod patch_flag;
 #[path = "app_pages/power.rs"]
 mod power;
 #[path = "app_pages/pw_rom.rs"]

@@ -245,6 +245,11 @@ app_keyed:
 	ld a, c
 	call scr_key
 	pop de
+	ld hl, scr_patch
+	bit 0, d
+	jr z, app_kept
+	ld (hl), 0
+app_kept:
 	or a
 	jr nz, app_result
 	ld a, d

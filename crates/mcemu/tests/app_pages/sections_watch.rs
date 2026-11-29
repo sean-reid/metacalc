@@ -132,7 +132,7 @@ pub fn watched(list: &mut Lister, label: &str, vars: &[(&str, u16)]) -> Wrote {
     let ret = list.run.m().read_ram(sp, 2);
     let ret = u16::from_le_bytes([ret[0], ret[1]]);
     let back = if matches!(label, "list_key" | "sections_key" | "sections_push") {
-        list.run.shell.app.label("scr_key") + 5
+        list.run.shell.app.label("scr_key") + crate::shellrig::ENTRY_LEN
     } else {
         ret
     };

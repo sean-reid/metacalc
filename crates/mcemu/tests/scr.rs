@@ -10,6 +10,8 @@ mod guards;
 mod idle;
 #[path = "scr/model.rs"]
 mod model;
+#[path = "scr/patch.rs"]
+mod patch;
 #[path = "scr/push.rs"]
 mod push;
 #[path = "scr/random.rs"]

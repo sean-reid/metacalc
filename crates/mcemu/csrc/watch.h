@@ -33,6 +33,8 @@ void mc_watch_resume(TilemCalc *calc, McWatch *w);
 /* Called as a run begins, so a write by the first instruction has its address. */
 void mc_watch_run(TilemCalc *calc, McWatch *w);
 size_t mc_watch_len(const McWatch *w);
+/* Drops the records past the first `len`. */
+void mc_watch_truncate(McWatch *w, size_t len);
 /* Copies up to `cap` records out and clears the record; returns the count lost to the cap since the last take in *lost. */
 size_t mc_watch_take(McWatch *w, McWrite *out, size_t cap, size_t *lost);
 void mc_watch_free(TilemCalc *calc, McWatch *w);

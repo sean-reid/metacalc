@@ -63,9 +63,9 @@ impl Lister {
         let before = (self.run.m().regs().iff1, self.run.m().in_port(0x20) & 1);
         let back = match label {
             "list_key" | "sections_key" | "sections_push" => {
-                self.run.shell.app.label("scr_key") + 5
+                self.run.shell.app.label("scr_key") + crate::shellrig::ENTRY_LEN
             }
-            "list_idle" => self.run.shell.app.label("scr_idle") + 5,
+            "list_idle" => self.run.shell.app.label("scr_idle") + crate::shellrig::ENTRY_LEN,
             _ => ret,
         };
         self.run
