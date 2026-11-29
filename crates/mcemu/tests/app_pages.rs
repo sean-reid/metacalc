@@ -108,6 +108,8 @@ mod dist_rows;
 mod dist_screens;
 #[path = "app_pages/dist_shapes.rs"]
 mod dist_shapes;
+#[path = "app_pages/dist_ship.rs"]
+mod dist_ship;
 #[path = "app_pages/dist_straddle.rs"]
 mod dist_straddle;
 #[path = "app_pages/dist_straddle_rows.rs"]
