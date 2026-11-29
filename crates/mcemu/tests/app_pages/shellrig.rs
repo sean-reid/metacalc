@@ -548,28 +548,6 @@ impl Shell {
         self.check_frame(what, None, crate::frame_rig::Mask::Idle);
     }
 
-    /// The LCD's pixels packed 8 to a byte, which is what the OS copies over saveSScreen at an
-    /// auto power down.
-    pub fn lcd_bytes(&mut self) -> Vec<u8> {
-        let lcd = self.app.m.lcd();
-        (0..64)
-            .flat_map(|y| lcd.row(y).to_vec())
-            .collect::<Vec<bool>>()
-            .chunks(8)
-            .map(|px| px.iter().fold(0u8, |b, &lit| (b << 1) | u8::from(lit)))
-            .collect()
-    }
-
-    /// What an auto power down does to the app's RAM: the screen's pixels land over saveSScreen, after
-    /// the frame under way is done and the sentinel armed.
-    pub fn power_down(&mut self) {
-        self.finish_frame();
-        let pixels = self.lcd_bytes();
-        self.expect_refresh();
-        self.at_rest();
-        self.app.poke(SAVE_SCREEN, &pixels);
-    }
-
     pub fn sentinel(&mut self) -> (u16, u16) {
         (
             self.app.label("APP_SENTINEL"),
