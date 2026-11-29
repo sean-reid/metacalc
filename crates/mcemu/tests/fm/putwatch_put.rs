@@ -362,7 +362,7 @@ fn each_new_entry_reaches_its_own_stack_depth_on_every_exit_and_the_deepest_is_t
     for mark in [0xA5u8, 0x5A] {
         let c = callers()[0];
         let mut fm = holding(&bytes, &parts, c);
-        let mut deepest = |fm: &mut Fm, slot: &mut usize, target: &str, regs: Regs, status: u8| {
+        let deepest = |fm: &mut Fm, slot: &mut usize, target: &str, regs: Regs, status: u8| {
             let (out, depth) = pushed(fm, mark, target, regs);
             assert_eq!(out.status(), status, "{target}");
             *slot = (*slot).max(depth);

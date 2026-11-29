@@ -2,17 +2,12 @@
 //! banks B and C is recorded, so a write that stores the byte already there shows too, and the
 //! pages are compared before and after.
 
-use crate::errors::make_symbols_wide;
 use crate::fixture;
 use crate::put::*;
 use crate::rig::*;
 use crate::support::*;
 use mcemu::Speed;
 
-const NOT_OPEN: u8 = 1;
-const BAD: u8 = 6;
-const INDEX: u8 = 7;
-const LIMIT: u8 = 10;
 const SPEED_PORT: u8 = 0x20;
 const FAST: u8 = 1;
 
