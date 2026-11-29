@@ -244,6 +244,8 @@ mod numbers;
 mod oracle;
 #[path = "app_pages/power.rs"]
 mod power;
+#[path = "app_pages/proof_order.rs"]
+mod proof_order;
 #[path = "app_pages/pw_goal_rom.rs"]
 mod pw_goal_rom;
 #[path = "app_pages/pw_rom.rs"]
