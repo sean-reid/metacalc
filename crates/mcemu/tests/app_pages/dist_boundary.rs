@@ -85,6 +85,9 @@ fn the_titles_count_at_9_10_and_past_255_is_the_models() {
     }
 }
 
+/// The frames of the scroll's walk that are full: the theorem screen's opening, F2's Dist frame and the way back.
+const FULL_FRAMES: usize = 10;
+
 #[test]
 fn the_scroll_runs_to_the_last_row_and_back_with_every_frame_the_models() {
     let built = dist_lib::built();
@@ -117,7 +120,13 @@ fn the_scroll_runs_to_the_last_row_and_back_with_every_frame_the_models() {
         assert!(!press(&mut walker, UP, Key::Up), "Up past the start");
     }
     leave(&mut walker);
-    crate::frame_rig::thread_counts().assert_forced_at_least("the Dist scroll", 88);
+    assert_eq!(
+        crate::frame_rig::mask_counts_of(KIND_DIST),
+        std::collections::BTreeMap::from([(0x7E, 2 * last), (0xFF, 1)]),
+        "frames of the scroll by mask: a move by one from the screen's own frame is partial, the first is full"
+    );
+    crate::frame_rig::thread_counts()
+        .assert_every_frame_checked_both_ways("the Dist scroll", 2 * last + FULL_FRAMES);
     assert_lcd_checks("the Dist scroll", [KIND_DIST, KIND_THEOREM], |kind| {
         if kind == KIND_DIST { 81 } else { 1 }
     });

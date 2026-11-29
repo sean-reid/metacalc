@@ -1,4 +1,13 @@
-; The Dist screen's draw (screen_dist.inc says what it draws and reads).
+; The Dist screen's draw (screen_dist.inc says what it draws, what it reads and writes, its stack and its cost). The routines
+; destroy AF BC DE HL and IX, and return with interrupts as they were.
+; dist_draw   in: HL = the frame. The full draw, or the partial one when scr_patch is not 0.
+; dist_title  Draws the title bar. dist_open describes the assertion, out: A = the reader's status.
+; dist_seek   in: HL = a row, with dist_open done. Points the walk at the first pair of the row, or of row 23 past the table.
+; dist_note   in: HL = the row dist_walk has just started, in count mode. Writes the table's entry for it.
+; dist_count  The enter's walk: the whole list, nothing drawn, the table written. dist_walk is the walk from where dist_seek
+;             left it, in draw mode. out of both: A = the reader's status, NZ when not 0.
+; dist_next   out: DV_IDA and DV_IDB the next pair, a run read when the last is taken. dist_token reads a symbol's codes.
+; dist_ink    Draws the pair just placed. Out of the three: A = the reader's status, NZ when not 0.
 
 #ifdef LIBRARY
 ; In: HL = the frame.

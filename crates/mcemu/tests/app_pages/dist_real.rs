@@ -311,6 +311,25 @@ fn on_the_reference_os_opening_frrlem1_and_pressing_down_cost_what_the_header_sa
         );
         call(&mut dist.rom, "dist_walk", In::default()).tstates
     };
+    let placed_open = {
+        call(&mut dist.rom, "dist_open", In::default());
+        let top = dist.rom.list.run.shell.app.label("DV_TOP");
+        dist.rom.list.run.shell.app.poke(top, &100u16.to_le_bytes());
+        call(
+            &mut dist.rom,
+            "dist_seek",
+            In {
+                hl: 0,
+                ..In::default()
+            },
+        );
+        call(&mut dist.rom, "dist_walk", In::default()).tstates
+    };
+    let placed = placed_open / 33;
+    println!(
+        "ROM, the 33 pairs of frrlem1 placed with nothing drawn, as a walk past the table does: {placed_open}, {placed} a pair with its reads"
+    );
+    within("a pair placed", placed, PLACED_COST);
     let pair = pairs_open / 33;
     println!(
         "ROM, one token (far_lib_glyph and far_ui_text_width): {token} T-states, so {} to place a pair; the 33 pairs of frrlem1 placed and drawn as the walk goes: {pairs_open}, {pair} a pair with its reads",
@@ -337,6 +356,7 @@ const STAY_COST: u32 = 218;
 const STAY_UP_COST: u32 = 146;
 const TOKEN_COST: u32 = 6_362;
 const PAIR_COST: u32 = 18_798;
+const PLACED_COST: u32 = 13_868;
 const BACK_COST: u32 = 1_758_811;
 
 #[test]
