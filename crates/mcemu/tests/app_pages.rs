@@ -114,6 +114,8 @@ mod dist_straddle_rows;
 mod dist_stray;
 #[path = "app_pages/dist_table.rs"]
 mod dist_table;
+#[path = "app_pages/dist_then.rs"]
+mod dist_then;
 #[path = "app_pages/dist_watch.rs"]
 mod dist_watch;
 #[path = "app_pages/draw.rs"]
