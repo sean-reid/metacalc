@@ -5,103 +5,38 @@
 use crate::app::*;
 use crate::checking_frames::proofs;
 use crate::fixture;
-use crate::pw_rom::{BLOCK_AT, MARK, Ring, provable};
-use crate::support::SPARE_PAGE;
+use crate::proof_calls::{
+    LIMIT, NOT_OPEN, NO_TABLE, SYNTAX, goal, goal_more, is, spare,
+};
+use crate::proof_calls as calls;
+use crate::pw_rom::{Ring, provable};
 use mcui::Status;
 use mcui::data::{Installed, Lib};
 
-const NOT_OPEN: u8 = 1;
-const NO_TABLE: u8 = 48;
-const SYNTAX: u8 = 42;
-const MORE: u8 = 45;
-const LIMIT: u8 = 10;
-
-fn spare(app: &mut App, label: &str, len: usize) -> Vec<u8> {
-    let at = usize::from(app.label(label) - 0xC000);
-    app.m.ram_page(SPARE_PAGE)[at..at + len].to_vec()
-}
-
-fn word(app: &mut App, label: &str) -> u16 {
-    let b = spare(app, label, 2);
-    u16::from_le_bytes([b[0], b[1]])
-}
-
-fn is(app: &mut App, name: &str, label: &str) -> bool {
-    let want = app.label(label);
-    word(app, name) == want
-}
+const MORE: u8 = crate::proof_calls::MORE;
 
 fn far(app: &mut App, name: &str, input: In) -> u8 {
-    app.far(name, input).status()
+    calls::far(app, name, input).status()
 }
 
 fn open(app: &mut App) {
-    assert_eq!(far(app, "far_fm_open", In::default()), 0);
-    assert!(is(app, "kv_ready", "FM_OWNED"));
+    calls::open(app);
 }
 
 fn shape(app: &mut App, tc: u8, n: usize) -> u8 {
-    app.poke(BLOCK_AT, &[MARK; 8]);
-    let input = In {
-        a: tc,
-        de: BLOCK_AT,
-        hl: n as u16,
-        f: 0xFF,
-        ..In::default()
-    };
-    far(app, "far_pw_shape", input)
+    calls::shape(app, tc, n).status()
 }
 
 fn find(app: &mut App) -> u8 {
-    app.poke(BLOCK_AT, &[MARK; 47]);
-    let input = In {
-        hl: 1,
-        de: BLOCK_AT,
-        f: 0xFF,
-        ..In::default()
-    };
-    far(app, "far_pw_find", input)
-}
-
-/// A goal built into FM_SCRATCH, where fm_put reads the tokens.
-fn goal(app: &mut App, g: usize, budget: u16) -> Done {
-    let buffer = app.label("FM_SCRATCH");
-    app.poke(buffer, &[MARK; 255]);
-    let input = In {
-        a: g as u8,
-        bc: budget,
-        de: buffer,
-        f: 0xFF,
-        ..In::default()
-    };
-    app.far("far_pw_goal", input)
-}
-
-fn goal_more(app: &mut App) -> u8 {
-    let input = In {
-        bc: 0,
-        de: app.label("FM_SCRATCH"),
-        f: 0xFF,
-        ..In::default()
-    };
-    far(app, "far_pw_goal_more", input)
+    calls::find(app).status()
 }
 
 fn put(app: &mut App, built: &Done) -> u8 {
-    let input = In {
-        bc: built.regs.bc & 0xFF00,
-        hl: built.regs.hl,
-        ..In::default()
-    };
-    far(app, "far_fm_put", input)
+    calls::put(app, built).status()
 }
 
 fn select(app: &mut App, k: u8) -> u8 {
-    let input = In {
-        de: u16::from(k),
-        ..In::default()
-    };
-    far(app, "far_fm_select", input)
+    calls::select(app, k).status()
 }
 
 /// The theorems whose walk succeeds, with their goal counts.

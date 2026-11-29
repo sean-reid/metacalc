@@ -36,6 +36,15 @@ fn number(n: usize) -> String {
     format!("{n}.")
 }
 
+/// The goal's rows: fitted to `GOAL_ROWS` and clipped, or every row when `full`.
+pub fn goal_layout(goal: &Expr, full: bool) -> Layout {
+    if full {
+        return layout(goal, &Folds::none(goal), STATEMENT_WIDTH);
+    }
+    let folds = fit_one(goal, STATEMENT_WIDTH, GOAL_ROWS);
+    layout(goal, &folds, STATEMENT_WIDTH).clipped(STATEMENT_WIDTH, GOAL_ROWS)
+}
+
 /// The subgoals' rows with the indent that follows their numbers: the ones the caps take fitted to
 /// one line, the others as an ellipsis alone, still entered like the rest.
 pub fn subgoal_layouts(goal: &Expr, subgoals: &[Expr]) -> Vec<(Layout, usize)> {
@@ -107,17 +116,7 @@ impl Proof {
         let node = self.goals.node(&self.path);
         let view = self.lib(ctx).view(&self.goals, &node);
         self.by = view.by;
-        let folds = if self.full {
-            Folds::none(&view.goal)
-        } else {
-            fit_one(&view.goal, STATEMENT_WIDTH, GOAL_ROWS)
-        };
-        let goal = layout(&view.goal, &folds, STATEMENT_WIDTH);
-        self.goal = if self.full {
-            goal
-        } else {
-            goal.clipped(STATEMENT_WIDTH, GOAL_ROWS)
-        };
+        self.goal = goal_layout(&view.goal, self.full);
         self.subgoals = subgoal_layouts(&view.goal, &view.subgoals);
     }
 
