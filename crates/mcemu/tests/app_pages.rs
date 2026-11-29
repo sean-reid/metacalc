@@ -107,6 +107,8 @@ mod exit_kit;
 #[allow(dead_code)]
 #[path = "fm/fixture.rs"]
 mod fixture;
+#[path = "app_pages/frame_counts.rs"]
+mod frame_counts;
 #[path = "app_pages/frame_equiv.rs"]
 mod frame_equiv;
 #[path = "app_pages/frame_mask.rs"]
@@ -276,6 +278,8 @@ mod sections_big;
 mod sections_depth;
 #[path = "app_pages/sections_enter_store.rs"]
 mod sections_enter_store;
+#[path = "app_pages/sections_every_key.rs"]
+mod sections_every_key;
 #[path = "app_pages/sections_fail.rs"]
 mod sections_fail;
 #[path = "app_pages/sections_frames.rs"]
@@ -304,12 +308,16 @@ mod sections_real_cost;
 mod sections_rig;
 #[path = "app_pages/sections_ring_walk.rs"]
 mod sections_ring_walk;
+#[path = "app_pages/sections_scroll_cases.rs"]
+mod sections_scroll_cases;
 #[path = "app_pages/sections_titlebar.rs"]
 mod sections_titlebar;
 #[path = "app_pages/sections_walk.rs"]
 mod sections_walk;
 #[path = "app_pages/sections_watch.rs"]
 mod sections_watch;
+#[path = "app_pages/sections_watch_case.rs"]
+mod sections_watch_case;
 #[path = "app_pages/sections_window.rs"]
 mod sections_window;
 #[path = "app_pages/sentinel.rs"]

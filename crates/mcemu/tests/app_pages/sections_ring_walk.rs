@@ -55,6 +55,7 @@ fn walked(list: &mut Lister, walk: &[(u8, Key, usize)]) -> Kinds {
         full: 0,
     };
     let mut at = (0, 0);
+    let base = list.run.shell.counts();
     assert_eq!(
         (list.sections().cursor, list.sections().top),
         at,
@@ -73,6 +74,14 @@ fn walked(list: &mut Lister, walk: &[(u8, Key, usize)]) -> Kinds {
             );
         }
     }
+    list.run
+        .shell
+        .counts()
+        .since(base)
+        .assert_every_frame_checked_both_ways(
+            "a ring walk's frames",
+            kinds.view + kinds.scrolled + kinds.full,
+        );
     kinds
 }
 

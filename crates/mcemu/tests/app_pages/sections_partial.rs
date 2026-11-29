@@ -12,13 +12,13 @@ use crate::theorem_rig::{Walker, lib_of};
 use mcui::Key;
 
 /// `rich`'s last stage, with all 49 titles.
-const STAGE: usize = 5;
-const TITLES: usize = 49;
-const ROWS: usize = 6;
+pub const STAGE: usize = 5;
+pub const TITLES: usize = 49;
+pub const ROWS: usize = 6;
 /// The byte of the flag's seed and the frame's untouched rows.
 const SEED: u8 = 0xEE;
 
-fn opened() -> Walker {
+pub fn opened() -> Walker {
     let mut walker = Walker::on_list(rich(), None, STAGE);
     let at = walker.list.open_sections();
     assert_eq!((at.cursor, at.top, at.len), (0, 0, TITLES));
@@ -26,26 +26,26 @@ fn opened() -> Walker {
 }
 
 /// The mask the last blit sent.
-fn sent(list: &mut Lister) -> u8 {
+pub fn sent(list: &mut Lister) -> u8 {
     list.run.shell.finish_frame();
     let at = list.run.shell.app.label("ui_sent");
     list.run.shell.peek(at, 1)[0]
 }
 
-fn patch(list: &mut Lister) -> u8 {
+pub fn patch(list: &mut Lister) -> u8 {
     let at = list.run.shell.app.label("scr_patch");
     list.run.shell.peek(at, 1)[0]
 }
 
 /// The cursor and the first title shown the model has.
-fn at(list: &Lister) -> (usize, usize) {
+pub fn at(list: &Lister) -> (usize, usize) {
     let at = list.sections();
     (at.cursor, at.top)
 }
 
 /// The sections screen put at `cursor` with the first title at `top`, which the model must agree
 /// holds the cursor in view, by keys that draw: down to the bottom row of the view, then up.
-fn place(list: &mut Lister, cursor: usize, top: usize) {
+pub fn place(list: &mut Lister, cursor: usize, top: usize) {
     assert!(top <= cursor && cursor < top + ROWS && top + ROWS <= TITLES);
     list.goto_title(0);
     list.goto_title(top + ROWS - 1);
@@ -59,7 +59,7 @@ fn place(list: &mut Lister, cursor: usize, top: usize) {
     );
 }
 
-fn press(list: &mut Lister, down: bool) -> bool {
+pub fn press(list: &mut Lister, down: bool) -> bool {
     if down {
         list.sections_key(DOWN, Key::Down)
     } else {
@@ -269,6 +269,7 @@ fn a_move_straight_after_each_other_way_onto_the_screen_is_partial_with_the_rows
 
 #[test]
 fn a_move_after_the_error_notice_over_the_screen_is_popped_is_partial() {
+    let _forced = crate::frame_rig::expect_forced_at_least(16);
     let mut walker = Walker::on_list(rich(), None, 5);
     walker.goto(30);
     let list = &mut walker.list;
@@ -293,7 +294,7 @@ fn a_move_after_the_error_notice_over_the_screen_is_popped_is_partial() {
 }
 
 #[test]
-fn no_path_lands_the_sections_screen_since_its_land_is_a_return_and_a_jump_ends_it() {
+fn the_sections_land_slot_is_a_return_and_enter_from_the_screen_lands_the_list_with_a_full_frame() {
     let mut walker = opened();
     let list = &mut walker.list;
     let kinds = list.run.frames();
@@ -310,11 +311,18 @@ fn no_path_lands_the_sections_screen_since_its_land_is_a_return_and_a_jump_ends_
         "land is a return"
     );
     assert_eq!(kinds.last().unwrap()[0], KIND_SECTIONS);
+    assert!(press(list, true));
+    assert_eq!(patch(list), 1, "the move asked for a partial draw");
+    assert_ne!(sent(list), 0xFF, "and sent some rows");
+    list.leave(ENTER, Key::Enter);
+    assert_eq!(list.run.top_kind(), KIND_LIST, "the jump landed the list");
+    assert_eq!(sent(list), 0xFF, "the frame after the jump is full");
+    assert_eq!(patch(list), 0, "the jump left no flag");
 }
 
 #[test]
-fn up_then_down_and_down_then_up_give_the_same_frame_in_view_and_a_scroll_gives_the_frame_a_walk_does()
- {
+fn up_then_down_in_view_returns_the_frame_byte_for_byte_and_across_a_scroll_gives_the_models_view()
+{
     let mut walker = opened();
     let list = &mut walker.list;
     place(list, 9, 7);
@@ -329,22 +337,29 @@ fn up_then_down_and_down_then_up_give_the_same_frame_in_view_and_a_scroll_gives_
             if down { "DOWN" } else { "UP" }
         );
     }
+    // Across a scroll the view differs from the one before by the model's rule, so the frame is
+    // compared with the model's, and with the view a walk reaches.
     place(list, 12, 7);
+    let before = list.run.frame();
     assert!(press(list, true));
     assert!(press(list, false));
     assert_eq!(at(list), (12, 8));
     let scrolled = list.run.frame();
-    place(list, 12, 8);
-    assert_eq!(
-        list.run.frame(),
-        scrolled,
-        "a view reached by a scroll and by a walk"
+    assert_ne!(
+        scrolled, before,
+        "the view is not the one before the scroll"
     );
+    assert_eq!(scrolled, list.shown(), "the model's view at (12, 8)");
+    place(list, 12, 8);
+    assert_eq!(list.run.frame(), scrolled, "the view a walk reaches");
     place(list, 8, 8);
+    let before = list.run.frame();
     assert!(press(list, false));
     assert!(press(list, true));
     assert_eq!(at(list), (8, 7));
     let up = list.run.frame();
+    assert_ne!(up, before, "the view is not the one before the scroll");
+    assert_eq!(up, list.shown(), "the model's view at (8, 7)");
     place(list, 8, 7);
     assert_eq!(list.run.frame(), up, "the same across a scroll up");
 }

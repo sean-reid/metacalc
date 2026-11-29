@@ -75,6 +75,7 @@ fn in_a_later_section(built: &'static Built, stage: usize, kind: Kind) -> Walker
 
 #[test]
 fn a_refused_title_lookup_opens_the_screen_on_title_0_with_the_list_as_it_was() {
+    let _forced = crate::frame_rig::expect_forced_at_least(18);
     for kind in [Kind::All, Kind::Axioms] {
         let mut walker = in_a_later_section(rich(), 5, kind);
         let list = &mut walker.list;
@@ -181,11 +182,13 @@ fn on_the_push(r: &Refusal) {
 
 #[test]
 fn a_refused_assertion_count_in_the_enter_on_the_push_leaves_the_list_under_the_error_notice() {
+    let _forced = crate::frame_rig::expect_forced_at_least(9);
     on_the_push(&ONE);
 }
 
 #[test]
 fn a_refused_title_lookup_in_the_enter_on_the_push_leaves_the_list_under_the_error_notice() {
+    let _forced = crate::frame_rig::expect_forced_at_least(18);
     on_the_push(&STAGED);
 }
 
@@ -226,12 +229,14 @@ fn after_a_power_down(r: &Refusal) {
 #[test]
 fn a_refused_assertion_count_in_the_enter_after_a_power_down_puts_the_error_notice_over_the_screen_and_drops_the_key()
  {
+    let _forced = crate::frame_rig::expect_forced_at_least(9);
     after_a_power_down(&ONE);
 }
 
 #[test]
 fn a_refused_title_lookup_in_the_enter_after_a_power_down_puts_the_error_notice_over_the_screen_and_drops_the_key()
  {
+    let _forced = crate::frame_rig::expect_forced_at_least(14);
     after_a_power_down(&STAGED);
 }
 
@@ -259,10 +264,12 @@ fn when_the_notice_closes(r: &Refusal) {
 
 #[test]
 fn a_refused_assertion_count_when_the_notice_over_the_screen_closes_leaves_the_app() {
+    let _forced = crate::frame_rig::expect_forced_at_least(3);
     when_the_notice_closes(&ONE);
 }
 
 #[test]
 fn a_refused_title_lookup_when_the_notice_over_the_screen_closes_leaves_the_app() {
+    let _forced = crate::frame_rig::expect_forced_at_least(8);
     when_the_notice_closes(&STAGED);
 }

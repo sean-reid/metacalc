@@ -5,6 +5,7 @@ use crate::app::*;
 use crate::list_real::RING;
 use crate::list_rig::*;
 use crate::realos::BASE;
+use crate::sections_partial_cost::pinned_pins;
 use crate::sections_rig::KIND_SECTIONS;
 use crate::shellrig::KIND_LIST;
 use crate::theorem_rig::lib_of;
@@ -179,7 +180,7 @@ const OPEN_BUDGET: u32 = 1_800_000;
 
 /// Where a key leaves the cursor and the first title shown: one or six titles, clamped, the first title
 /// moving as little as it must.
-fn after(cursor: usize, top: usize, code: u8, len: usize) -> (usize, usize) {
+pub fn after(cursor: usize, top: usize, code: u8, len: usize) -> (usize, usize) {
     let c = match code {
         UP_CODE => cursor.saturating_sub(1),
         LEFT_CODE => cursor.saturating_sub(6),
@@ -194,68 +195,6 @@ fn after(cursor: usize, top: usize, code: u8, len: usize) -> (usize, usize) {
         top
     };
     (c, t)
-}
-
-/// Pinned costs: asserted within 1% above and 2% below, every figure printed first, and printed as
-/// source lines when one is missing or moved.
-fn pinned(pins: &[(&str, u32)], measured: &[(String, u32)]) {
-    let mut wrong = Vec::new();
-    for (name, got) in measured {
-        println!("ROM {name}: {got} T-states");
-        let line = format!("    (\"{name}\", {got}),");
-        match pins.iter().find(|(n, _)| n == name) {
-            Some(&(_, want)) => {
-                let (low, high) = (want - want / 50, want + want / 100);
-                if !(low..=high).contains(got) {
-                    wrong.push(line);
-                }
-            }
-            None => wrong.push(line),
-        }
-    }
-    assert!(
-        wrong.is_empty(),
-        "no pin, or a pin that moved:\n{}",
-        wrong.join("\n")
-    );
-}
-
-impl Probe {
-    /// A move from `cursor` with the first title at `top`: the key was taken, the cursor and first title are
-    /// the model's rule, one frame is blitted. Returns the key, the draw and the blit.
-    pub fn moved(&mut self, cursor: usize, top: usize, code: u8) -> (u32, u32, u32) {
-        self.moved_with(cursor, top, code, false)
-    }
-
-    /// `moved` with the draw forced to draw everything, as a key that does not ask for a partial draw
-    /// leaves it.
-    pub fn moved_full(&mut self, cursor: usize, top: usize, code: u8) -> (u32, u32, u32) {
-        self.moved_with(cursor, top, code, true)
-    }
-
-    fn moved_with(&mut self, cursor: usize, top: usize, code: u8, full: bool) -> (u32, u32, u32) {
-        self.put(cursor, top);
-        let blits = self.list.run.blits();
-        let (status, key) = self.key(code);
-        assert_eq!(status, SCR_REDRAW, "the key was taken and moves");
-        let want = after(cursor, top, code, self.len);
-        assert_ne!(want.0, cursor, "the cursor moves");
-        assert_eq!(self.at(), want, "the cursor and first title after");
-        let patch = self.app().label("scr_patch");
-        let asked = self.app().peek(patch, 1)[0];
-        let partial = matches!(code, UP_CODE | DOWN_CODE);
-        assert_eq!(
-            asked,
-            u8::from(partial),
-            "the key asks for a partial draw as the rule says"
-        );
-        if full {
-            self.app().poke(patch, &[0]);
-        }
-        let (draw, blit) = self.frame_cost();
-        assert_eq!(self.list.run.blits(), blits + 1, "one frame blitted");
-        (key, draw, blit)
-    }
 }
 
 /// A move with its frame at the first, middle and last title of each stage, in T-states, as measured: the
@@ -357,7 +296,7 @@ fn on_the_reference_os_10_of_the_24_moves_with_their_frame_cost_more_than_50_ms_
             }
         }
     }
-    pinned(MOVE_PINS, &measured);
+    pinned_pins(MOVE_PINS, &measured);
     for (name, got) in &measured {
         println!(
             "ROM {name}: {got} against {MOVE_BUDGET}: {}",
@@ -504,7 +443,7 @@ fn on_the_reference_os_opening_the_screen_from_the_last_assertion_of_each_stage_
         assert!(total < OPEN_BUDGET);
         measured.push((format!("opening stage {stage}"), total));
     }
-    pinned(OPEN_PINS, &measured);
+    pinned_pins(OPEN_PINS, &measured);
 }
 
 #[test]
@@ -559,7 +498,7 @@ fn on_the_reference_os_the_jump_with_the_lists_frame_fits_its_budget_under_each_
             measured.push((format!("jump {name} {place}"), total));
         }
     }
-    pinned(JUMP_PINS, &measured);
+    pinned_pins(JUMP_PINS, &measured);
 }
 
 /// The push and the jump where the kind shows nothing, with their frames, on ring's stage: scr_key, the draw

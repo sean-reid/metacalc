@@ -33,6 +33,7 @@ fn error_frames(list: &mut Lister, depth: usize, status: u8, at: &str) {
 
 #[test]
 fn a_list_that_fails_to_enter_on_a_push_leaves_libraries_with_the_error_notice_over_it() {
+    let _forced = crate::frame_rig::expect_forced_at_least(2);
     let built = with_library();
     for (stub, call, status) in REFUSALS {
         let at = format!("{stub} call {call}");
@@ -61,6 +62,7 @@ fn a_list_that_fails_to_enter_on_a_push_leaves_libraries_with_the_error_notice_o
 
 #[test]
 fn a_list_that_fails_to_enter_on_an_uncovering_keeps_its_frame_under_the_error_notice() {
+    let _forced = crate::frame_rig::expect_forced_at_least(10);
     let built = with_library();
     for (stub, call, status) in REFUSALS {
         let at = format!("{stub} call {call}");

@@ -2,50 +2,10 @@
 //! kind's enter ran, and the keys the shell takes.
 
 use crate::app::*;
+pub use crate::frame_counts::{assert_lcd_checks, count_lcd_check, reset_lcd_checks};
 use crate::list_rig::LIMIT;
 use crate::realos::BASE;
 use mcemu::{Machine, Stop};
-use std::cell::RefCell;
-use std::collections::BTreeMap;
-
-thread_local! {
-    static LCD_CHECKS: RefCell<BTreeMap<u8, usize>> = const { RefCell::new(BTreeMap::new()) };
-}
-
-/// Frames this thread has checked against the LCD since the last `reset_lcd_checks`, by the kind of
-/// the screen on top. A frame counts once, however many times it is checked.
-pub fn lcd_checks() -> BTreeMap<u8, usize> {
-    LCD_CHECKS.with(|c| c.borrow().clone())
-}
-
-/// Counts a frame checked against the LCD, by the kind of the screen on top.
-pub fn count_lcd_check(kind: u8) {
-    LCD_CHECKS.with(|c| *c.borrow_mut().entry(kind).or_default() += 1);
-}
-
-/// Starts counting the frames checked against the LCD again.
-pub fn reset_lcd_checks() {
-    LCD_CHECKS.with(|c| c.borrow_mut().clear());
-}
-
-/// Asserts that every kind in `kinds` had at least `floor(kind)` frames checked since the last reset, and
-/// prints the counts.
-pub fn assert_lcd_checks(
-    what: &str,
-    kinds: impl IntoIterator<Item = u8>,
-    floor: impl Fn(u8) -> usize,
-) {
-    let got = lcd_checks();
-    println!("{what}: frames checked against the LCD by kind {got:?}");
-    for kind in kinds {
-        let (n, want) = (got.get(&kind).copied().unwrap_or(0), floor(kind));
-        assert!(want > 0, "{what}: kind {kind} has a floor");
-        assert!(
-            n >= want,
-            "{what}: {n} frames of kind {kind} checked, floor {want}"
-        );
-    }
-}
 
 pub const F1: u8 = 0x35;
 pub const F2: u8 = 0x34;
@@ -87,7 +47,9 @@ pub const SCR_KEYS: u16 = 0xB530;
 const WAITING: u16 = 0xB540;
 pub const IDLES: u16 = 0xB542;
 const ARMS: u16 = 0xB544;
-const ARM_HOOK: u16 = 0xB460;
+pub const ARM_HOOK: u16 = 0xB460;
+/// The bytes of the hook on app_arm: the counter's five instructions, `ld a,(APP_SENTINEL_FRAME)` and `jp`.
+pub const ARM_HOOK_LEN: u16 = 15;
 const KEY_HOOK: u16 = 0xB4C0;
 const BLIT_HOOK: u16 = 0xB440;
 const ENTER_HOOK: u16 = 0xB560;
@@ -303,6 +265,7 @@ fn count_arms(m: &mut Machine, built: &Built) {
     let mut hook = counting_hook(ARMS, 0);
     hook.truncate(9);
     hook.extend([0x3A, f0, f1, 0xC3, r0, r1]);
+    assert_eq!(hook.len(), usize::from(ARM_HOOK_LEN));
     put(m, ARM_HOOK, KEY_HOOK, &hook);
     let [h0, h1] = ARM_HOOK.to_le_bytes();
     m.load_flash(BASE, usize::from(arm - 0x4000), &[0xC3, h0, h1]);

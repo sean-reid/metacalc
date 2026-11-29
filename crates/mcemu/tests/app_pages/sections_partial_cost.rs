@@ -8,6 +8,68 @@ use crate::realos::BASE;
 use crate::sections_real_cost::*;
 use mcemu::{Reached, Regs};
 
+/// Pinned costs: asserted within 1% above and 2% below, every figure printed first, and printed as
+/// source lines when one is missing or moved.
+pub fn pinned_pins(pins: &[(&str, u32)], measured: &[(String, u32)]) {
+    let mut wrong = Vec::new();
+    for (name, got) in measured {
+        println!("ROM {name}: {got} T-states");
+        let line = format!("    (\"{name}\", {got}),");
+        match pins.iter().find(|(n, _)| n == name) {
+            Some(&(_, want)) => {
+                let (low, high) = (want - want / 50, want + want / 100);
+                if !(low..=high).contains(got) {
+                    wrong.push(line);
+                }
+            }
+            None => wrong.push(line),
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "no pin, or a pin that moved:\n{}",
+        wrong.join("\n")
+    );
+}
+
+impl Probe {
+    /// A move from `cursor` with the first title at `top`: the key was taken, the cursor and first title are
+    /// the model's rule, one frame is blitted. Returns the key, the draw and the blit.
+    pub fn moved(&mut self, cursor: usize, top: usize, code: u8) -> (u32, u32, u32) {
+        self.moved_with(cursor, top, code, false)
+    }
+
+    /// `moved` with the draw forced to draw everything, as a key that does not ask for a partial draw
+    /// leaves it.
+    pub fn moved_full(&mut self, cursor: usize, top: usize, code: u8) -> (u32, u32, u32) {
+        self.moved_with(cursor, top, code, true)
+    }
+
+    fn moved_with(&mut self, cursor: usize, top: usize, code: u8, full: bool) -> (u32, u32, u32) {
+        self.put(cursor, top);
+        let blits = self.list.run.blits();
+        let (status, key) = self.key(code);
+        assert_eq!(status, SCR_REDRAW, "the key was taken and moves");
+        let want = after(cursor, top, code, self.len);
+        assert_ne!(want.0, cursor, "the cursor moves");
+        assert_eq!(self.at(), want, "the cursor and first title after");
+        let patch = self.app().label("scr_patch");
+        let asked = self.app().peek(patch, 1)[0];
+        let partial = matches!(code, UP_CODE | DOWN_CODE);
+        assert_eq!(
+            asked,
+            u8::from(partial),
+            "the key asks for a partial draw as the rule says"
+        );
+        if full {
+            self.app().poke(patch, &[0]);
+        }
+        let (draw, blit) = self.frame_cost();
+        assert_eq!(self.list.run.blits(), blits + 1, "one frame blitted");
+        (key, draw, blit)
+    }
+}
+
 /// What a move may not cost less than, whatever the pins: the key, two flips, the title and the blit
 /// of three rows; and for a scroll the shift and a row read from the library as well.
 const IN_VIEW_FLOOR: u32 = 50_000;

@@ -624,6 +624,7 @@ pub const ROM_FIGURES: &[(&str, u16)] = &[
 
 #[test]
 fn the_sections_routines_and_the_lists_land_keep_interrupts_and_speed_and_write_these_depths() {
+    let _forced = crate::frame_rig::expect_forced_at_least(136);
     traced(&STUB, STUB_FIGURES);
 }
 

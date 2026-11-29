@@ -7,8 +7,9 @@
 use crate::checkrig::WAIT;
 use crate::list_rig::*;
 use crate::sections_depth::{ROM, SCR_STAY, STUB, Site, Table};
+use crate::sections_watch_case::{assert_case, assert_rows, place_of};
 use crate::shellrig::*;
-use mcui::Kind;
+use mcui::{Key, Kind};
 use std::collections::BTreeSet;
 
 const SECTIONS: &str = include_str!("../../../../app/src/screen_sections.inc");
@@ -610,26 +611,19 @@ fn check(site: &Site) {
             list.goto_title(k);
         }
         list.run.shell.finish_frame();
+        let was = place_of(&list);
         list.run.press(scan);
         let w = watched(&mut list, "sections_key", &SX_NAMES);
         found.push((format!("key {name}"), w));
         if scan != LETTER {
+            if name.starts_with("up ") || name.starts_with("down ") {
+                let key = if scan == UP { Key::Up } else { Key::Down };
+                assert_case(&mut list, name, key, was);
+            }
             let before = list.run.shell.frame();
             let w = watched(&mut list, "sections_draw", &SX_NAMES);
             found.push((format!("draw {name}"), w));
-            let rows = crate::frame_rig::rows_differing(&before, &list.run.shell.frame());
-            println!("{name}: frame rows the draw changed {rows:08b}");
-            if name.ends_with("in view") {
-                assert!(
-                    rows != 0 && rows & !0x7F == 0 && rows.count_ones() <= 3,
-                    "{name}: a move in view changes the title row and two rows, changed {rows:08b}"
-                );
-            } else if name.ends_with("scrolled") {
-                assert!(
-                    rows != 0 && rows & !0x7F == 0,
-                    "{name}: a scroll leaves row 7 alone, changed {rows:08b}"
-                );
-            }
+            assert_rows(name, &before, &list.run.shell.frame());
         }
         list.run.release(scan);
     }

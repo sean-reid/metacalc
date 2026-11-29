@@ -3,18 +3,17 @@
 //! screen's rule gives, and a forced full draw makes the frame the app has.
 
 use crate::app::*;
+pub use crate::frame_counts::*;
 use crate::realos::BASE;
 use crate::shellrig::*;
 use crate::ui_support::same_frame;
 use mcemu::Reached;
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::thread::LocalKey;
 
 /// The most T-states the rig lets the machine run to finish a frame.
 const FINISH: u32 = 60_000_000;
-/// The frame is 8 text rows of 96 bytes.
-const ROW_BYTES: usize = 96;
 /// The bytes of app_arm's four instructions, and of the hook that replaces its first.
 const ARM_LEN: u16 = 8;
 
@@ -33,7 +32,6 @@ thread_local! {
     static FORCED: Cell<bool> = const { Cell::new(true) };
     static FUNNEL: Cell<bool> = const { Cell::new(true) };
     static ENTERED: Cell<usize> = const { Cell::new(0) };
-    static MASKS: RefCell<BTreeMap<(u8, u8), usize>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 /// What a shell remembers between the frames it is checked on.
@@ -56,40 +54,6 @@ pub struct Notes {
     decided: Option<(u16, bool)>,
     last_forced: Option<u16>,
     pub counts: Counts,
-}
-
-/// What the checks of one shell did, a frame counted once however many times it is checked.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Counts {
-    /// Frames checked.
-    pub frames: usize,
-    /// Frames the forced full draw was compared on (check c).
-    pub forced: usize,
-    /// Frames whose rows were bounded by a model frame before the key and after it (check d).
-    pub bounded: usize,
-}
-
-/// Frames checked on this thread since the last `reset_mask_counts`, by the mask the blit sent.
-pub fn mask_counts() -> BTreeMap<u8, usize> {
-    MASKS.with(|c| {
-        c.borrow()
-            .iter()
-            .fold(BTreeMap::new(), |mut all, (&(_, mask), n)| {
-                *all.entry(mask).or_default() += n;
-                all
-            })
-    })
-}
-
-/// `mask_counts` for the frames of the screens of one kind.
-pub fn mask_counts_of(kind: u8) -> BTreeMap<u8, usize> {
-    MASKS.with(|c| {
-        c.borrow()
-            .iter()
-            .filter(|((k, _), _)| *k == kind)
-            .map(|((_, mask), n)| (*mask, *n))
-            .collect()
-    })
 }
 
 /// Puts a switch back as it was when it goes out of scope, a panic included.
@@ -134,38 +98,6 @@ fn enter_funnel() -> bool {
     let on = FUNNEL.with(Cell::get);
     ENTERED.with(|n| n.set(n.get() + usize::from(on)));
     on
-}
-
-/// Frames of one kind of screen by how much they sent: a move in view (some rows), scrolled by one
-/// (rows 0 to 6) and everything (FFh).
-#[derive(Debug, PartialEq, Eq)]
-pub struct Kinds {
-    pub view: usize,
-    pub scrolled: usize,
-    pub full: usize,
-}
-
-pub fn kinds_of(kind: u8) -> Kinds {
-    let counts = mask_counts_of(kind);
-    let at = |mask: u8| counts.get(&mask).copied().unwrap_or(0);
-    let (scrolled, full) = (at(0x7F), at(0xFF));
-    Kinds {
-        view: counts.values().sum::<usize>() - scrolled - full,
-        scrolled,
-        full,
-    }
-}
-
-pub fn reset_mask_counts() {
-    MASKS.with(|c| c.borrow_mut().clear());
-}
-
-/// The rows of the 8 text rows where two frames differ, as a mask.
-pub fn rows_differing(a: &[u8], b: &[u8]) -> u8 {
-    (0..8).fold(0, |m, r| {
-        let row = r * ROW_BYTES..(r + 1) * ROW_BYTES;
-        m | u8::from(a[row.clone()] != b[row]) << r
-    })
 }
 
 /// What `check_frame` found wrong, so a test can look for it.
@@ -284,7 +216,8 @@ impl Shell {
         let (blits, arms) = (self.blits(), self.arms());
         let arm = self.app.label("app_arm");
         let pc = self.app.m.pc();
-        let arming = (arm..arm + ARM_LEN).contains(&pc);
+        let arming =
+            (arm..arm + ARM_LEN).contains(&pc) || (ARM_HOOK..ARM_HOOK + ARM_HOOK_LEN).contains(&pc);
         if blits == arms && !arming {
             return;
         }
@@ -455,9 +388,9 @@ impl Shell {
             self.checked = Some(drawn);
             let kind = self.top_kind();
             crate::shellrig::count_lcd_check(kind);
-            MASKS.with(|c| *c.borrow_mut().entry((kind, sent)).or_default() += 1);
             self.notes.counts.frames += 1;
             self.notes.counts.bounded += usize::from(bound.is_some());
+            count_frame(kind, sent, bound.is_some());
         }
         self.notes.before = after;
         Ok(())
@@ -476,7 +409,15 @@ impl Shell {
         if self.notes.last_forced != Some(frame) {
             self.notes.last_forced = Some(frame);
             self.notes.counts.forced += 1;
+            count_forced();
         }
+        self.forced_draw_equals(what)
+    }
+
+    /// `try_forced_draw` with no decision whether it runs: the full draw is made now, and the machine is
+    /// put back as it was.
+    pub fn forced_draw_equals(&mut self, what: &str) -> Result<(), Found> {
+        self.at_rest();
         let frame = self.app.m.read_ram(UI_FRAME, FRAME_LEN);
         let snapshot = self.app.m.snapshot();
         let patch = self.app.label("scr_patch");

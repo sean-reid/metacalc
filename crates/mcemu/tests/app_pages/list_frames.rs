@@ -121,11 +121,13 @@ fn moves(built: &'static Built, stage: usize, table: Option<(&[u8], &[Status])>)
 
 #[test]
 fn the_arrows_move_by_row_and_by_page_never_past_an_end_and_the_frames_are_the_models() {
+    crate::frame_rig::reset_mask_counts();
     for built in builds_of_lists() {
         for stage in 0..stages_of(built) {
             moves(built, stage, None);
         }
     }
+    crate::frame_rig::thread_counts().assert_forced_at_least("the list's arrow walk", 720);
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! The sections screen walked by row and by page over every title of every stage of the rich library,
 //! each frame compared with the model's and each count with the model's.
 
-use crate::frame_rig::{Kinds, kinds_of, reset_mask_counts};
+use crate::frame_rig::{Counts, Kinds, kinds_of, reset_mask_counts};
 use crate::list_rig::*;
 use crate::sections_rig::*;
 use crate::shellrig::*;
@@ -43,9 +43,11 @@ fn a_walk_by_row_over_every_title_of_each_stage_has_the_models_frames_and_counts
     assert_eq!(&title_counts(built)[1..], &COUNTS);
     reset_lcd_checks();
     reset_mask_counts();
+    let mut counted = Counts::default();
     for (n, len) in COUNTS.into_iter().enumerate() {
         let mut walker = opened(n + 1);
         let list = &mut walker.list;
+        let base = list.run.shell.counts();
         let at = list.sections();
         assert_eq!((at.cursor, at.len), (0, len), "stage {}", n + 1);
         assert!(len > 0);
@@ -65,10 +67,12 @@ fn a_walk_by_row_over_every_title_of_each_stage_has_the_models_frames_and_counts
             "stage {}",
             n + 1
         );
+        counted = counted.plus(list.run.shell.counts().since(base));
     }
     assert_lcd_checks("the row walk", [KIND_SECTIONS], |_| 190);
+    let kinds = kinds_of(KIND_SECTIONS);
     assert_eq!(
-        kinds_of(KIND_SECTIONS),
+        kinds,
         Kinds {
             view: 44,
             scrolled: 142,
@@ -76,11 +80,17 @@ fn a_walk_by_row_over_every_title_of_each_stage_has_the_models_frames_and_counts
         },
         "frames of the row walk by what the blit sent: in view, scrolled by one, everything"
     );
+    counted.assert_every_frame_checked_both_ways(
+        "the row walk after each stage's first frame",
+        kinds.view + kinds.scrolled + kinds.full - COUNTS.len(),
+    );
 }
 
 #[test]
 fn a_walk_by_page_from_either_end_and_from_between_has_the_models_frames() {
     let mut pages = 0;
+    let mut counted = Counts::default();
+    let mut opens = 0;
     reset_lcd_checks();
     reset_mask_counts();
     for (n, len) in COUNTS.into_iter().enumerate() {
@@ -90,6 +100,8 @@ fn a_walk_by_page_from_either_end_and_from_between_has_the_models_frames() {
             }
             let mut walker = opened(n + 1);
             let list = &mut walker.list;
+            let base = list.run.shell.counts();
+            opens += 1;
             list.goto_title(start);
             let mut tally = Tally::default();
             let forward = (len - 1 - start).div_ceil(6);
@@ -110,18 +122,24 @@ fn a_walk_by_page_from_either_end_and_from_between_has_the_models_frames() {
                 n + 1
             );
             pages += forward + back;
+            counted = counted.plus(list.run.shell.counts().since(base));
         }
     }
     assert_eq!(pages, 65, "the pages walked");
     assert_lcd_checks("the page walk", [KIND_SECTIONS], |_| 84);
+    let kinds = kinds_of(KIND_SECTIONS);
     assert_eq!(
-        kinds_of(KIND_SECTIONS),
+        kinds,
         Kinds {
             view: 12,
             scrolled: 0,
             full: 74
         },
         "frames of the page walk by what the blit sent: the 12 in view are the keys that reach the start"
+    );
+    counted.assert_every_frame_checked_both_ways(
+        "the page walk after each stage's first frame",
+        kinds.view + kinds.scrolled + kinds.full - opens,
     );
 }
 

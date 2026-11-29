@@ -222,6 +222,43 @@ fn a_frame_check_alone_leaves_the_machine_as_it_found_it() {
     );
 }
 
+#[test]
+fn a_stop_inside_the_arm_hook_counts_as_arming_so_a_power_down_cannot_poke_before_the_sentinel_is()
+{
+    let _unchecked = set_funnel(false);
+    let mut walker = Walker::on_list(rich(), None, 5);
+    let list = &mut walker.list;
+    list.tap(DOWN);
+    let hook = ARM_HOOK..ARM_HOOK + ARM_HOOK_LEN;
+    let mut steps = 0;
+    let shell = &mut list.run.shell;
+    loop {
+        assert_eq!(shell.app.m.run_app(1).stop, mcemu::Stop::Limit);
+        steps += 1;
+        assert!(
+            steps < 2_000_000,
+            "the key's frame never reached the arm hook"
+        );
+        if hook.contains(&shell.app.m.pc()) && shell.arms() == shell.blits() {
+            break;
+        }
+    }
+    let idle = shell.app.label("app_idle");
+    let pc = shell.app.m.pc();
+    assert!(
+        hook.contains(&pc) && pc != idle,
+        "stopped inside the hook at {pc:04X}"
+    );
+    shell.finish_frame();
+    assert_eq!(shell.app.m.pc(), idle, "the frame under way was finished");
+    let (sentinel, frame) = shell.sentinel();
+    assert_eq!(
+        shell.peek(sentinel, 1)[0],
+        !shell.peek(frame, 1)[0],
+        "the sentinel is armed"
+    );
+}
+
 /// The check of a frame of the screen on top with its usual mask, after `ui_sent` is made `sent`.
 fn found_after_poking_sent(walker: &mut Walker, sent: u8) -> Option<String> {
     let shell = &mut walker.list.run.shell;

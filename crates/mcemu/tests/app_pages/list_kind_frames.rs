@@ -100,6 +100,7 @@ fn f3_four_times_round_from_the_first_the_middle_and_the_last_row_of_every_stage
 
 #[test]
 fn every_kind_is_walked_by_row_and_by_page_over_everything_it_shows() {
+    crate::frame_rig::reset_mask_counts();
     let proofs = proofs_three();
     let (data, status) = every_mark(proofs);
     let mut shown = std::collections::BTreeMap::new();
@@ -121,6 +122,7 @@ fn every_kind_is_walked_by_row_and_by_page_over_everything_it_shows() {
     }
     println!("assertions walked by kind: {shown:?}");
     assert!(shown.values().all(|&n| n > 20), "{shown:?}");
+    crate::frame_rig::thread_counts().assert_forced_at_least("the list's kind walks", 1780);
 }
 
 #[test]

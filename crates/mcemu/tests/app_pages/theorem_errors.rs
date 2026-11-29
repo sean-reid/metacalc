@@ -24,6 +24,7 @@ fn many() -> (&'static Built, usize, Facts) {
 
 #[test]
 fn a_refusal_at_a_later_call_of_the_enter_shows_the_error_notice_and_leaves_the_list() {
+    let _forced = crate::frame_rig::expect_forced_at_least(25);
     let (built, n, _) = many();
     for (stub, call, status) in [
         ("far_fm_rows", 2, 0x51),
@@ -48,6 +49,7 @@ fn a_refusal_at_a_later_call_of_the_enter_shows_the_error_notice_and_leaves_the_
 
 #[test]
 fn a_refusal_in_an_uncovering_enter_at_a_later_call_keeps_the_frame_under_the_notice() {
+    let _forced = crate::frame_rig::expect_forced_at_least(46);
     let (_, n, _) = many();
     for (stub, call, status) in [
         ("far_fm_rows", 2, 0x55),
@@ -78,6 +80,7 @@ fn a_refusal_in_an_uncovering_enter_at_a_later_call_keeps_the_frame_under_the_no
 
 #[test]
 fn a_refusal_inside_a_key_at_a_later_call_pushes_the_error_notice_and_changes_nothing() {
+    let _forced = crate::frame_rig::expect_forced_at_least(25);
     let (built, n, _) = many();
     for (stub, keys, scan, call, status) in [
         ("far_fm_nodes", vec![DOWN, UP], UP, 1, 0x59),
@@ -157,6 +160,7 @@ fn blank_rows(frame: &mut [u8], rows: std::ops::Range<usize>, scroll: usize) {
 
 #[test]
 fn a_refused_select_inside_the_draw_leaves_that_statement_blank_and_the_rest_the_models() {
+    let _forced = crate::frame_rig::expect_forced_at_least(24);
     let (built, n, _) = many();
     let prepare = || {
         let mut walker = Walker::at(built, None, 0, n);
@@ -193,6 +197,7 @@ fn a_refused_select_inside_the_draw_leaves_that_statement_blank_and_the_rest_the
 
 #[test]
 fn a_refused_cursor_inside_the_draw_leaves_the_node_with_no_rectangles() {
+    let _forced = crate::frame_rig::expect_forced_at_least(7);
     let (built, n, _) = many();
     let mut walker = Walker::at(built, None, 0, n);
     walker.list.fail_at(0, "far_fm_cursor", 1, 0x5D);
@@ -226,6 +231,7 @@ fn a_refused_cursor_inside_the_draw_leaves_the_node_with_no_rectangles() {
 
 #[test]
 fn one_error_exit_of_the_enter_and_one_of_a_key_keep_interrupts_and_speed_and_write_these_depths() {
+    let _forced = crate::frame_rig::expect_forced_at_least(27);
     let (built, n, _) = many();
     for speed in [0u8, 1] {
         let mut walker = Walker::on_list(built, None, 0);
@@ -280,6 +286,7 @@ fn codes(walker: &Walker, text: &str) -> Vec<u8> {
 
 #[test]
 fn a_refused_call_while_the_title_is_built_leaves_a_plain_title_and_no_notice() {
+    let _forced = crate::frame_rig::expect_forced_at_least(28);
     let check = mcglyph::CHECK;
     for (what, right, empty_label) in [
         ("far_lib_label", format!("{check} thm"), true),

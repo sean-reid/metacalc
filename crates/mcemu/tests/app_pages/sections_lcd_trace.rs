@@ -73,14 +73,10 @@ fn kinds(trace: &[LcdAccess]) -> Kinds {
 
 /// The frame of a move on the stub's sections screen of 33 titles, drawn as the key asks, and the LCD
 /// accesses of the blit that follows it.
-fn blit_of(p: &mut Probe, cursor: usize, top: usize, code: u8, full: bool) -> (u8, Kinds) {
+fn blit_of(p: &mut Probe, cursor: usize, top: usize, code: u8) -> (u8, Kinds) {
     p.put(cursor, top);
     let (status, _) = p.key(code);
     assert_eq!(status, SCR_REDRAW);
-    let patch = p.app().label("scr_patch");
-    if full {
-        p.app().poke(patch, &[0]);
-    }
     let app = p.app();
     let draw = app.label("scr_draw");
     app.timed(BASE, draw, In::default());
@@ -105,24 +101,20 @@ fn a_partial_sections_blit_makes_these_accesses_to_the_lcd_and_a_full_one_makes_
     let cases = [
         (
             "in view, rows 0, 3 and 4",
-            blit_of(&mut p, 22, 20, DOWN_CODE, false),
+            blit_of(&mut p, 22, 20, DOWN_CODE),
             0x19,
         ),
         (
             "in view, old row 1",
-            blit_of(&mut p, 20, 20, DOWN_CODE, false),
+            blit_of(&mut p, 20, 20, DOWN_CODE),
             0x07,
         ),
         (
             "scroll, rows 0 to 6",
-            blit_of(&mut p, 25, 20, DOWN_CODE, false),
+            blit_of(&mut p, 25, 20, DOWN_CODE),
             0x7F,
         ),
-        (
-            "full frame",
-            blit_of(&mut p, 22, 20, RIGHT_CODE, false),
-            0xFF,
-        ),
+        ("full frame", blit_of(&mut p, 22, 20, RIGHT_CODE), 0xFF),
     ];
     for (name, (sent, k), mask) in &cases {
         println!("{name}: ui_sent {sent:02X}, {k:?}, {} writes", k.writes());

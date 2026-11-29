@@ -96,9 +96,54 @@ fn a_restore_cuts_the_lcd_trace_back_to_what_it_held_at_the_snapshot() {
             assert_eq!(m.resume(20_000).stop, Stop::Limit);
             m.restore(&snapshot);
         }
-        m.take_lcd_trace().len()
+        m.take_lcd_trace()
     };
     let (held, restored) = (traced(false), traced(true));
-    assert!(held > 20, "the trace held {held} accesses");
-    assert_eq!(restored, held);
+    assert!(held.len() > 20, "the trace held {} accesses", held.len());
+    assert!(
+        restored == held,
+        "the restored trace holds the same accesses"
+    );
+}
+
+/// `out (1),a` forever with A at 0FFh: every write is logged, with its clock.
+fn port_program() -> Vec<u8> {
+    vec![0xF3, 0x3E, 0xFF, 0xD3, 0x01, 0x18, 0xFC]
+}
+
+#[test]
+fn a_restore_cuts_the_port_write_log_back_to_what_it_held_at_the_snapshot() {
+    let logged = |snap: bool| {
+        let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
+        m.load_ram(CODE, &port_program());
+        assert_eq!(m.run(CODE, 4_000).stop, Stop::Limit);
+        if snap {
+            let snapshot = m.snapshot();
+            assert_eq!(m.resume(4_000).stop, Stop::Limit);
+            m.restore(&snapshot);
+        }
+        m.take_port_writes()
+    };
+    let (held, restored) = (logged(false), logged(true));
+    assert!(held.len() > 20, "the log held {} writes", held.len());
+    assert!(restored == held, "the restored log holds the same writes");
+}
+
+#[test]
+fn a_restore_puts_back_a_flash_write_and_the_bank_mapping() {
+    let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
+    let flash = m.read_flash(0, 0x100, 8);
+    let bank = m.in_port(6);
+    let snapshot = m.snapshot();
+
+    let written: Vec<u8> = flash.iter().map(|b| !b).collect();
+    m.load_flash(0, 0x100, &written);
+    let other = bank ^ 0x01;
+    m.out_port(6, other);
+    assert_eq!(m.read_flash(0, 0x100, 8), written, "the flash write took");
+    assert_eq!(m.in_port(6), other, "the bank mapping changed");
+
+    m.restore(&snapshot);
+    assert_eq!(m.read_flash(0, 0x100, 8), flash, "the flash is as it was");
+    assert_eq!(m.in_port(6), bank, "the bank mapping is as it was");
 }

@@ -97,6 +97,7 @@ fn the_scroll_runs_to_the_last_row_and_back_with_every_frame_the_models() {
         .unwrap();
     assert_eq!(rows, most, "it has the most rows of the library");
     reset_lcd_checks();
+    crate::frame_rig::reset_mask_counts();
     let mut walker = dist_of(built, ALL);
     assert_eq!(app_rows(&mut walker), rows);
     let last = last_of(rows);
@@ -116,6 +117,7 @@ fn the_scroll_runs_to_the_last_row_and_back_with_every_frame_the_models() {
         assert!(!press(&mut walker, UP, Key::Up), "Up past the start");
     }
     leave(&mut walker);
+    crate::frame_rig::thread_counts().assert_forced_at_least("the Dist scroll", 88);
     assert_lcd_checks("the Dist scroll", [KIND_DIST, KIND_THEOREM], |kind| {
         if kind == KIND_DIST { 81 } else { 1 }
     });
