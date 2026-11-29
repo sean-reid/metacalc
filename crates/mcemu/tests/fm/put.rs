@@ -246,8 +246,13 @@ fn a_put_statement_is_the_stored_one_for_every_statement_of_the_fixture() {
         }
         compared += 1;
     }
-    println!("{compared} statements compared, {built} with a table, {refused} refused, {wide} over 100 tokens, {skipped} with no tree");
-    assert_eq!((compared, built, skipped), (all.len() - 1, all.len() - 1, 1));
+    println!(
+        "{compared} statements compared, {built} with a table, {refused} refused, {wide} over 100 tokens, {skipped} with no tree"
+    );
+    assert_eq!(
+        (compared, built, skipped),
+        (all.len() - 1, all.len() - 1, 1)
+    );
     assert_eq!(compared + skipped, all.len());
     assert!(wide >= 5, "statements of over 100 tokens");
 }
@@ -284,7 +289,11 @@ fn a_refused_put_leaves_the_store_the_counts_the_tree_store_and_the_selection_as
     }
     assert_eq!(fm.select(30).status(), 0);
     let (before, picked) = (store(&mut fm), selection(&mut fm));
-    assert_eq!(fm.put(&small.0, &small.1).status(), LIMIT, "the 33rd statement");
+    assert_eq!(
+        fm.put(&small.0, &small.1).status(),
+        LIMIT,
+        "the 33rd statement"
+    );
     assert_eq!((store(&mut fm), selection(&mut fm)), (before, picked));
     // 768 tokens exactly, then one more.
     assert_eq!(fm.drop_all().status(), 0);
@@ -321,17 +330,29 @@ fn the_tree_store_is_full_to_the_byte_and_one_more_byte_is_refused() {
     let before = store(&mut fm);
     assert_eq!(fm.put(&ids, &vec![0x55u8; room + 1]).status(), LIMIT);
     assert_eq!(store(&mut fm), before);
-    assert_eq!(fm.put(&ids, &[]).status(), 0, "an empty tree is a put the table refuses");
+    assert_eq!(
+        fm.put(&ids, &[]).status(),
+        0,
+        "an empty tree is a put the table refuses"
+    );
     assert_eq!(fm.put(&ids, &vec![0x55u8; room - 2]).status(), 0);
     let before = store(&mut fm);
-    assert_eq!(fm.put(&ids, &[1]).status(), LIMIT, "no byte is left for a second one");
+    assert_eq!(
+        fm.put(&ids, &[1]).status(),
+        LIMIT,
+        "no byte is left for a second one"
+    );
     assert_eq!(store(&mut fm), before);
     let huge = Regs {
         bc: 2 << 8,
         hl: 0xFFFF,
         ..Regs::default()
     };
-    assert_eq!(fm.rig.call("FM_PUT", huge).status(), LIMIT, "a length that wraps");
+    assert_eq!(
+        fm.rig.call("FM_PUT", huge).status(),
+        LIMIT,
+        "a length that wraps"
+    );
     assert_eq!(store(&mut fm), before);
 }
 
@@ -354,12 +375,20 @@ fn trimming_at_each_index_is_a_store_that_never_held_the_later_statements() {
         assert_eq!(full.word("FV_HDR"), hdr, "the conclusion is selected");
         for (i, p) in parts.iter().enumerate().skip(cut) {
             assert_eq!(full.put(&p.0, &p.1).status(), 0, "put {i} again");
-            assert_eq!(full.select(if i == 0 { 0xFF } else { (i - 1) as u8 }).status(), 0);
+            assert_eq!(
+                full.select(if i == 0 { 0xFF } else { (i - 1) as u8 })
+                    .status(),
+                0
+            );
             assert_eq!(full.nodes().status(), 0);
         }
         let mut whole = open(&bytes);
         put_all(&mut whole, &parts);
-        assert_eq!(store(&mut full), store(&mut whole), "puts go on after {cut}");
+        assert_eq!(
+            store(&mut full),
+            store(&mut whole),
+            "puts go on after {cut}"
+        );
     }
 }
 
@@ -389,7 +418,10 @@ fn trim_to_nothing_keeps_the_width_cache_and_an_index_past_the_count_is_refused(
     let out = fm.trim(0);
     assert_eq!(out.status(), 0);
     let empty = store(&mut fm);
-    assert_eq!((empty.tokens.len(), empty.headers.len(), empty.trees.len()), (0, 0, 0));
+    assert_eq!(
+        (empty.tokens.len(), empty.headers.len(), empty.trees.len()),
+        (0, 0, 0)
+    );
     assert_eq!(fm.memory("FM_SYMF", 256), widths, "the cache stays");
     assert_eq!(fm.trim(0).status(), INDEX, "nothing is left to trim");
     assert_eq!(fm.nodes().status(), INDEX, "nothing is selected");
@@ -405,7 +437,11 @@ fn put_statements_are_selected_by_the_order_they_were_put_and_the_first_is_the_c
     assert_eq!(fm.select(0xFF).status(), INDEX, "nothing is put");
     for (i, p) in parts.iter().enumerate() {
         assert_eq!(fm.put(&p.0, &p.1).status(), 0);
-        assert_eq!(fm.memory("FV_LAST", 1), [0], "the first put is the conclusion");
+        assert_eq!(
+            fm.memory("FV_LAST", 1),
+            [0],
+            "the first put is the conclusion"
+        );
         assert_eq!(usize::from(fm.memory("FV_NHYPS", 1)[0]), i);
     }
     let last = |fm: &mut Fm| fm.select(0xFF);
@@ -413,7 +449,11 @@ fn put_statements_are_selected_by_the_order_they_were_put_and_the_first_is_the_c
     assert_eq!((out.status(), count(out)), (0, parts[0].0.len()));
     for k in 0..parts.len() - 1 {
         let out = fm.select(k as u8);
-        assert_eq!((out.status(), count(out)), (0, parts[k + 1].0.len()), "hyp {k}");
+        assert_eq!(
+            (out.status(), count(out)),
+            (0, parts[k + 1].0.len()),
+            "hyp {k}"
+        );
     }
     assert_eq!(fm.select((parts.len() - 1) as u8).status(), INDEX);
 }
@@ -430,7 +470,13 @@ fn a_store_loaded_from_the_library_is_numbered_as_before_whatever_was_put_and_dr
     put_all(&mut used, &parts);
     used.mark("FM_WALKED");
     assert_eq!(used.drop_all().status(), 0);
-    let widths = |fm: &mut Fm| (fm.assertion(n), fm.memory("FV_LAST", 1), fm.memory("FV_NHYPS", 1));
+    let widths = |fm: &mut Fm| {
+        (
+            fm.assertion(n),
+            fm.memory("FV_LAST", 1),
+            fm.memory("FV_NHYPS", 1),
+        )
+    };
     let (a, b) = (widths(&mut fresh), widths(&mut used));
     assert_eq!((a.0.status(), count(a.0)), (0, model.hyps(n) + 1));
     assert_eq!((b.0.status(), count(b.0)), (a.0.status(), count(a.0)));
@@ -480,7 +526,11 @@ fn fm_fit_each_fits_every_statement_alone_as_the_models_fit_one_does() {
                     let expr = model.expr(a, k);
                     let r = if i == 0 {
                         let r = rows_of(&expr, concl, rows);
-                        if r <= rows { r } else { rows_of(&expr, concl, 1) }
+                        if r <= rows {
+                            r
+                        } else {
+                            rows_of(&expr, concl, 1)
+                        }
                     } else {
                         rows_of(&expr, hyp, 1)
                     };
@@ -490,7 +540,11 @@ fn fm_fit_each_fits_every_statement_alone_as_the_models_fit_one_does() {
                     assert_eq!(count(each.rows(width)), r, "{label} {take}: statement {i}");
                     want += r;
                 }
-                assert_eq!(usize::from(out.hl), want, "{label} {take}: the lines together");
+                assert_eq!(
+                    usize::from(out.hl),
+                    want,
+                    "{label} {take}: the lines together"
+                );
                 let mut together = open(&bytes);
                 put_all(&mut together, &parts[..take]);
                 let fit = together.fit(rows, hyp, concl);
@@ -504,7 +558,10 @@ fn fm_fit_each_fits_every_statement_alone_as_the_models_fit_one_does() {
         }
     }
     println!("{cases} cases, fm_fit differs from fm_fit_each in some");
-    assert!(seen_difference, "a case where fm_fit would fit them together");
+    assert!(
+        seen_difference,
+        "a case where fm_fit would fit them together"
+    );
     assert!(cases >= 20);
 }
 
@@ -528,14 +585,30 @@ fn after_a_walk_every_entry_but_fm_drop_is_refused_and_fm_drop_is_refused_after_
         ("FM_FIT", Regs::default()),
         ("FM_TRIM", Regs::default()),
     ];
-    for (target, regs) in entries.into_iter().chain([("FM_PUT", Regs::default()), ("FM_FIT_EACH", Regs::default())]) {
+    for (target, regs) in entries.into_iter().chain([
+        ("FM_PUT", Regs::default()),
+        ("FM_FIT_EACH", Regs::default()),
+    ]) {
         let mut fm = Fm::new(&bytes);
         assert_eq!(fm.drop_all().status(), 0);
         fm.mark("FM_WALKED");
         let before = page_of(&mut fm);
-        let out = fm.rig.call(target, Regs { a: 0x55, bc: 0x0505, de: 0x0505, hl: 0x0505, ..regs });
+        let out = fm.rig.call(
+            target,
+            Regs {
+                a: 0x55,
+                bc: 0x0505,
+                de: 0x0505,
+                hl: 0x0505,
+                ..regs
+            },
+        );
         assert_eq!(out.status(), NOT_OPEN, "{target}");
-        assert_eq!(fm.ready(), constant("FM_OWNED"), "{target}: the session marks fm's own");
+        assert_eq!(
+            fm.ready(),
+            constant("FM_OWNED"),
+            "{target}: the session marks fm's own"
+        );
         let after = page_of(&mut fm);
         let ok = |at: usize| {
             let a = SPARE_BASE + at as u16;
@@ -553,7 +626,11 @@ fn after_a_walk_every_entry_but_fm_drop_is_refused_and_fm_drop_is_refused_after_
             .collect();
         assert!(stray.is_empty(), "{target}: wrote {stray:X?}");
         assert_eq!(fm.memory("FV_OPEN", 2), [0, 0], "{target}: fm closed");
-        assert_eq!(fm.drop_all().status(), NOT_OPEN, "{target}: then fm_drop is refused");
+        assert_eq!(
+            fm.drop_all().status(),
+            NOT_OPEN,
+            "{target}: then fm_drop is refused"
+        );
     }
 }
 
@@ -570,8 +647,16 @@ fn fm_drop_takes_a_walk_over_and_a_plain_drop_clears_the_mark_the_build_reads() 
     assert!(symf.iter().any(|&b| b & 0x80 != 0), "widths were measured");
     let out = fm.drop_all();
     assert_eq!(out.status(), 0);
-    assert_eq!(fm.memory("FV_WALK", 1), [0], "an owned drop clears the walk's mark");
-    assert_eq!(fm.memory("FM_SYMF", 256), vec![0; 256], "widths are measured again");
+    assert_eq!(
+        fm.memory("FV_WALK", 1),
+        [0],
+        "an owned drop clears the walk's mark"
+    );
+    assert_eq!(
+        fm.memory("FM_SYMF", 256),
+        vec![0; 256],
+        "widths are measured again"
+    );
     assert_eq!(fm.word("FV_TRE"), constant("FM_TREES"));
     let empty = store(&mut fm);
     assert_eq!((empty.tokens.len(), empty.headers.len()), (0, 0));
@@ -583,7 +668,11 @@ fn fm_drop_takes_a_walk_over_and_a_plain_drop_clears_the_mark_the_build_reads() 
     assert_eq!(fm.ready(), constant("FM_OWNED"));
     assert_eq!(fm.assertion(n).status(), 0);
     assert_eq!(fm.nodes().status(), 0);
-    assert_eq!(fm.memory("FV_WALK", 1), [0], "the first node table clears it");
+    assert_eq!(
+        fm.memory("FV_WALK", 1),
+        [0],
+        "the first node table clears it"
+    );
     fm.rig.m.ram_page(SPARE_PAGE)[at] = 9;
     assert_eq!(fm.open().status(), 0);
     assert_eq!(fm.memory("FV_WALK", 1), [0], "fm_open clears it");

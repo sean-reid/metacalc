@@ -7,8 +7,8 @@ use crate::checking_frames::proofs;
 use crate::fixture;
 use crate::pw_rom::{BLOCK_AT, MARK, Ring, provable};
 use crate::support::SPARE_PAGE;
-use mcui::data::{Installed, Lib};
 use mcui::Status;
+use mcui::data::{Installed, Lib};
 
 const NOT_OPEN: u8 = 1;
 const NO_TABLE: u8 = 48;
@@ -126,7 +126,14 @@ fn a_walk_marks_fm_walked_and_every_fm_entry_but_fm_drop_then_refuses_and_a_find
     let walks = walkable(&mut app, tc, &ring);
     assert!(walks.len() >= 8, "{} walks", walks.len());
     let n = walks[0].0;
-    for entry in ["far_fm_nodes", "far_fm_select", "far_fm_fit", "far_fm_put", "far_fm_fit_each", "far_fm_trim"] {
+    for entry in [
+        "far_fm_nodes",
+        "far_fm_select",
+        "far_fm_fit",
+        "far_fm_put",
+        "far_fm_fit_each",
+        "far_fm_trim",
+    ] {
         open(&mut app);
         assert_eq!(shape(&mut app, tc, n), 0);
         assert!(is(&mut app, "kv_ready", "FM_WALKED"), "{entry}");
@@ -138,9 +145,16 @@ fn a_walk_marks_fm_walked_and_every_fm_entry_but_fm_drop_then_refuses_and_a_find
             f: 0xFF,
         };
         assert_eq!(far(&mut app, entry, seeded), NOT_OPEN, "{entry}");
-        assert!(is(&mut app, "kv_ready", "FM_OWNED"), "{entry}: the refusal marks fm's own");
+        assert!(
+            is(&mut app, "kv_ready", "FM_OWNED"),
+            "{entry}: the refusal marks fm's own"
+        );
         assert_eq!(find(&mut app), NO_TABLE, "{entry}: a find after it");
-        assert_eq!(far(&mut app, "far_fm_drop", In::default()), NOT_OPEN, "{entry}: then fm_drop");
+        assert_eq!(
+            far(&mut app, "far_fm_drop", In::default()),
+            NOT_OPEN,
+            "{entry}: then fm_drop"
+        );
     }
 }
 
@@ -163,7 +177,12 @@ fn a_view_in_order_puts_every_goal_and_builds_the_conclusions_nodes_as_the_model
     for &(n, count) in &walks {
         open(&mut app);
         assert_eq!(shape(&mut app, tc, n), 0);
-        assert_eq!(find(&mut app), 0, "{}: a find while the mark is the walk's", ring.labels[n]);
+        assert_eq!(
+            find(&mut app),
+            0,
+            "{}: a find while the mark is the walk's",
+            ring.labels[n]
+        );
         assert_eq!(far(&mut app, "far_fm_drop", In::default()), 0);
         assert!(is(&mut app, "kv_ready", "FM_OWNED"));
         assert_eq!(spare(&mut app, "fv_walk", 1), [1], "a walk's drop");
@@ -177,7 +196,12 @@ fn a_view_in_order_puts_every_goal_and_builds_the_conclusions_nodes_as_the_model
             let k = if i == 0 { 0xFF } else { (i - 1) as u8 };
             assert_eq!(select(&mut app, k), 0);
             let out = app.far("far_fm_nodes", In::default());
-            assert!(matches!(out.status(), 0 | LIMIT), "{}: nodes {}", ring.labels[n], out.status());
+            assert!(
+                matches!(out.status(), 0 | LIMIT),
+                "{}: nodes {}",
+                ring.labels[n],
+                out.status()
+            );
             if out.status() == LIMIT {
                 refused += 1;
                 break;
@@ -185,10 +209,22 @@ fn a_view_in_order_puts_every_goal_and_builds_the_conclusions_nodes_as_the_model
             tables += 1;
             if i == 0 {
                 let want = lib.statement(n).conclusion.len();
-                assert_eq!(usize::from(out.regs.bc >> 8), want, "{}: the conclusion's nodes", ring.labels[n]);
-                assert_eq!(usize::from(built.regs.bc >> 8), lib.statement(n).conclusion.tokens().len());
+                assert_eq!(
+                    usize::from(out.regs.bc >> 8),
+                    want,
+                    "{}: the conclusion's nodes",
+                    ring.labels[n]
+                );
+                assert_eq!(
+                    usize::from(built.regs.bc >> 8),
+                    lib.statement(n).conclusion.tokens().len()
+                );
                 assert_eq!(spare(&mut app, "fv_walk", 1), [0], "a node table clears it");
-                assert_eq!(goal(&mut app, g, 0).status(), NO_TABLE, "pw_goal after the first table");
+                assert_eq!(
+                    goal(&mut app, g, 0).status(),
+                    NO_TABLE,
+                    "pw_goal after the first table"
+                );
             }
             if i == 0 && count > 1 {
                 // The table is built, so the rest of the goals are refused: a new view walks again.
@@ -196,7 +232,10 @@ fn a_view_in_order_puts_every_goal_and_builds_the_conclusions_nodes_as_the_model
             }
         }
     }
-    println!("{} theorems, {goals} goals put, {tables} tables, {refused} refused", walks.len());
+    println!(
+        "{} theorems, {goals} goals put, {tables} tables, {refused} refused",
+        walks.len()
+    );
     assert_eq!(refused, 0);
     assert_eq!(tables, walks.len());
 }
@@ -207,17 +246,28 @@ fn each_call_out_of_order_is_refused_and_never_works_on_stale_bytes() {
     let (tc, ring) = (provable(&bytes), Ring::of(&bytes));
     let mut app = App::start(proofs());
     let walks = walkable(&mut app, tc, &ring);
-    let (n, count) = *walks.iter().find(|w| w.1 >= 3).expect("a theorem with goals");
+    let (n, count) = *walks
+        .iter()
+        .find(|w| w.1 >= 3)
+        .expect("a theorem with goals");
     let begin = |app: &mut App| {
         open(app);
         assert_eq!(shape(app, tc, n), 0);
     };
     // pw_goal before fm_drop.
     begin(&mut app);
-    assert_eq!(goal(&mut app, 0, 0).status(), NO_TABLE, "pw_goal after a walk");
+    assert_eq!(
+        goal(&mut app, 0, 0).status(),
+        NO_TABLE,
+        "pw_goal after a walk"
+    );
     // pw_goal after fm_open with no walk.
     open(&mut app);
-    assert_eq!(goal(&mut app, 0, 0).status(), NO_TABLE, "pw_goal after fm_open");
+    assert_eq!(
+        goal(&mut app, 0, 0).status(),
+        NO_TABLE,
+        "pw_goal after fm_open"
+    );
     // A find after a put.
     begin(&mut app);
     assert_eq!(far(&mut app, "far_fm_drop", In::default()), 0);
@@ -243,7 +293,10 @@ fn each_call_out_of_order_is_refused_and_never_works_on_stale_bytes() {
     // A second walk without a drop, then a drop.
     begin(&mut app);
     assert_eq!(shape(&mut app, tc, n), 0);
-    assert!(is(&mut app, "kv_ready", "FM_WALKED"), "a walk over a walk keeps the mark");
+    assert!(
+        is(&mut app, "kv_ready", "FM_WALKED"),
+        "a walk over a walk keeps the mark"
+    );
     assert_eq!(far(&mut app, "far_fm_drop", In::default()), 0);
     // A cut build left pending, then a put refused as the build is not done is not asked: the
     // build goes on with pw_goal_more, which a put in between ends.

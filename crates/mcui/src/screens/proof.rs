@@ -296,7 +296,8 @@ mod tests {
     }
 
     #[test]
-    fn the_goal_and_thirty_one_subgoals_are_thirty_two_statements_and_a_thirty_second_subgoal_is_left_out() {
+    fn the_goal_and_thirty_one_subgoals_are_thirty_two_statements_and_a_thirty_second_subgoal_is_left_out()
+     {
         let goal = stmt(2, 1);
         let subs = |n: usize| -> Vec<Expr> { (0..n).map(|_| stmt(2, 1)).collect() };
         assert_eq!(taken(&goal, &subs(31)), 31);
