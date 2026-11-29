@@ -1,6 +1,7 @@
 //! The sections screen walked by row and by page over every title of every stage of the rich library,
 //! each frame compared with the model's and each count with the model's.
 
+use crate::frame_rig::{Kinds, kinds_of, reset_mask_counts};
 use crate::list_rig::*;
 use crate::sections_rig::*;
 use crate::shellrig::*;
@@ -41,6 +42,7 @@ fn a_walk_by_row_over_every_title_of_each_stage_has_the_models_frames_and_counts
     let built = rich();
     assert_eq!(&title_counts(built)[1..], &COUNTS);
     reset_lcd_checks();
+    reset_mask_counts();
     for (n, len) in COUNTS.into_iter().enumerate() {
         let mut walker = opened(n + 1);
         let list = &mut walker.list;
@@ -65,12 +67,22 @@ fn a_walk_by_row_over_every_title_of_each_stage_has_the_models_frames_and_counts
         );
     }
     assert_lcd_checks("the row walk", [KIND_SECTIONS], |_| 190);
+    assert_eq!(
+        kinds_of(KIND_SECTIONS),
+        Kinds {
+            view: 44,
+            scrolled: 142,
+            full: 5
+        },
+        "frames of the row walk by what the blit sent: in view, scrolled by one, everything"
+    );
 }
 
 #[test]
 fn a_walk_by_page_from_either_end_and_from_between_has_the_models_frames() {
     let mut pages = 0;
     reset_lcd_checks();
+    reset_mask_counts();
     for (n, len) in COUNTS.into_iter().enumerate() {
         for start in [0, 3] {
             if start >= len {
@@ -102,6 +114,15 @@ fn a_walk_by_page_from_either_end_and_from_between_has_the_models_frames() {
     }
     assert_eq!(pages, 65, "the pages walked");
     assert_lcd_checks("the page walk", [KIND_SECTIONS], |_| 84);
+    assert_eq!(
+        kinds_of(KIND_SECTIONS),
+        Kinds {
+            view: 12,
+            scrolled: 0,
+            full: 74
+        },
+        "frames of the page walk by what the blit sent: the 12 in view are the keys that reach the start"
+    );
 }
 
 /// Every title of each stage of the shipped list walked down and up by `scan`, `step` titles a key, with

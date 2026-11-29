@@ -31,7 +31,7 @@ pub enum Mask {
 thread_local! {
     static FORCED: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
     static BOUNDS: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
-    static MASKS: RefCell<BTreeMap<u8, usize>> = const { RefCell::new(BTreeMap::new()) };
+    static MASKS: RefCell<BTreeMap<(u8, u8), usize>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 /// What a shell remembers between the frames it is checked on.
@@ -49,7 +49,23 @@ pub struct Notes {
 
 /// Frames checked on this thread since the last `reset_mask_counts`, by the mask the blit sent.
 pub fn mask_counts() -> BTreeMap<u8, usize> {
-    MASKS.with(|c| c.borrow().clone())
+    MASKS.with(|c| {
+        c.borrow().iter().fold(BTreeMap::new(), |mut all, (&(_, mask), n)| {
+            *all.entry(mask).or_default() += n;
+            all
+        })
+    })
+}
+
+/// `mask_counts` for the frames of the screens of one kind.
+pub fn mask_counts_of(kind: u8) -> BTreeMap<u8, usize> {
+    MASKS.with(|c| {
+        c.borrow()
+            .iter()
+            .filter(|((k, _), _)| *k == kind)
+            .map(|((_, mask), n)| (*mask, *n))
+            .collect()
+    })
 }
 
 /// Turns the forced full draw of the frame checks on or off on this thread; it starts on.
@@ -61,6 +77,26 @@ pub fn set_forced_draw(on: bool) {
 /// before and after the key differ in, and frames that had no model frame to compare.
 pub fn bound_counts() -> (usize, usize) {
     BOUNDS.with(|c| *c.borrow())
+}
+
+/// Frames of one kind of screen by how much they sent: a move in view (some rows), scrolled by one
+/// (rows 0 to 6) and everything (FFh).
+#[derive(Debug, PartialEq, Eq)]
+pub struct Kinds {
+    pub view: usize,
+    pub scrolled: usize,
+    pub full: usize,
+}
+
+pub fn kinds_of(kind: u8) -> Kinds {
+    let counts = mask_counts_of(kind);
+    let at = |mask: u8| counts.get(&mask).copied().unwrap_or(0);
+    let (scrolled, full) = (at(0x7F), at(0xFF));
+    Kinds {
+        view: counts.values().sum::<usize>() - scrolled - full,
+        scrolled,
+        full,
+    }
 }
 
 pub fn reset_mask_counts() {
@@ -294,7 +330,7 @@ impl Shell {
             self.checked = Some(drawn);
             let kind = self.top_kind();
             crate::shellrig::count_lcd_check(kind);
-            MASKS.with(|c| *c.borrow_mut().entry(sent).or_default() += 1);
+            MASKS.with(|c| *c.borrow_mut().entry((kind, sent)).or_default() += 1);
         }
         self.notes.before = after;
         Ok(())

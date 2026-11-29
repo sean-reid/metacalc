@@ -2,7 +2,7 @@
 //! screen, the list and the theorem screen, run with the forced full draw and without it, ends with the
 //! same registers, clock, RAM, LCD memory, port reads and LCD port accesses.
 
-use crate::frame_rig::{mask_counts, reset_mask_counts, set_forced_draw};
+use crate::frame_rig::{Mask, mask_counts, reset_mask_counts, set_forced_draw};
 use crate::sections_rig::*;
 use crate::shellrig::*;
 use crate::theorem_rig::Walker;
@@ -90,4 +90,29 @@ fn a_walk_with_the_forced_full_draw_ends_as_one_without_it() {
         "{} LCD port accesses",
         with.lcd_trace.len()
     );
+}
+
+/// The check of a frame of the screen on top with its usual mask, after `ui_sent` is made `sent`.
+fn found_after_poking_sent(walker: &mut Walker, sent: u8) -> Option<String> {
+    let shell = &mut walker.list.run.shell;
+    shell.finish_frame();
+    let at = shell.app.label("ui_sent");
+    shell.app.poke(at, &[sent]);
+    shell
+        .try_check_frame("a frame", None, Mask::Full)
+        .err()
+        .map(|found| found.0)
+}
+
+#[test]
+fn a_frame_of_the_list_or_the_theorem_screen_that_sent_fewer_than_all_eight_rows_fails_the_check() {
+    let mut walker = Walker::on_list(rich(), None, 5);
+    assert_eq!(found_after_poking_sent(&mut walker, 0xFF), None, "the list");
+    let said = found_after_poking_sent(&mut walker, 0x7F).expect("a partial frame on the list");
+    assert!(said.contains("ui_sent is 7F, not FF"), "{said}");
+    walker.goto(30);
+    walker.open();
+    assert_eq!(found_after_poking_sent(&mut walker, 0xFF), None, "the theorem");
+    let said = found_after_poking_sent(&mut walker, 0x07).expect("a partial frame on the theorem");
+    assert!(said.contains("ui_sent is 07, not FF"), "{said}");
 }
