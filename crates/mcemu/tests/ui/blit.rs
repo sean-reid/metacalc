@@ -4,7 +4,7 @@ use mcui::canvas::{Call, Canvas};
 
 /// Speed and whether the TI-OS wait states are programmed. Without them the LCD controller's
 /// busy window is all that holds a write back.
-const SETTINGS: [(Speed, bool); 4] = [
+pub const SETTINGS: [(Speed, bool); 4] = [
     (Speed::Mhz6, true),
     (Speed::Mhz15, true),
     (Speed::Mhz6, false),
@@ -175,21 +175,27 @@ fn a_handler_that_writes_the_lcd_cannot_tear_the_frame_during_a_blit() {
     let (frame, calls) = busy_frame();
     let mut script = ops(&calls);
     script.extend([Op::Interrupts(true), Op::Blit, Op::Interrupts(false)]);
+    let quiet = run_code(REAL, REAL.code, SETTINGS[0], &script, true);
     let rom = lcd_writing_rom();
     for settings in SETTINGS {
         let got = run_code_on(&rom, true, REAL, REAL.code, settings, &script, true);
         assert!(lcd_equals(&frame, &got.lcd), "{settings:?}");
+        assert!(
+            got.lcd_writes.len() > quiet.lcd_writes.len(),
+            "{settings:?}: the handler never wrote the LCD"
+        );
     }
 
-    // the same run with the blit's di removed tears it, so the handler does reach the LCD
+    // with the blit's di removed the handler's pushes land in the run list, so the run ends with a torn frame
     let mut code = REAL.code.to_vec();
     let di = usize::from(label(REAL, "bl_mask")) - 0x4000;
     assert_eq!(code[di], 0xF3, "the di");
     code[di] = 0x00;
-    let got = run_code_on(&rom, true, REAL, &code, SETTINGS[0], &script, true);
+    let torn = run_bounded(&rom, REAL, &code, &script, 5_000_000);
+    let torn = torn.expect("the run ends");
     assert!(
-        !lcd_equals(&frame, &got.lcd),
-        "the handler never wrote the LCD"
+        !lcd_equals(&frame, &torn.lcd),
+        "the handler's pushes tore the frame"
     );
 }
 

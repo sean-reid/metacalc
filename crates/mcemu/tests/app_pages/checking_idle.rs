@@ -1,13 +1,8 @@
 //! The interrupt state, speed and stack of every idle call of the checking screen.
 
-use crate::app::*;
 use crate::checking_depth::*;
-use crate::checking_errors::damaged;
-use crate::checking_frames::*;
-use crate::checkrig::*;
-use crate::shellrig::*;
+use crate::checking_play::*;
 use crate::timer_spacing::STUB_STACK;
-use mcemu::Machine;
 
 /// Every idle call of every scenario below with `fill` under the stack pointer: the calls made with
 /// interrupts off, then the calls made with them on. Each scenario waits `lead_us` microseconds
@@ -17,209 +12,15 @@ fn scenarios(fill: Fill, lead_us: u32) -> (Vec<Sample>, Vec<Sample>) {
     let (mut masked, mut live) = (Vec::new(), Vec::new());
     for (speed, mask) in [(0u8, false), (1, false), (0, true)] {
         let sink = if mask { &mut masked } else { &mut live };
-        let boot = |built: &'static Built, table: Option<&[u8]>| {
-            let mut run = Run::boot(built, table);
-            run.m().out_port(0x20, speed);
-            run.m().run_time(lead_us);
-            run.m().press_key(F2);
-            run
-        };
-        // The whole of a check with a CRC run: more, a chunk, the run ending, the end.
-        let built = proofs();
-        let mut run = boot(built, None);
-        let mut finished = None;
-        let all = idle_calls(
-            "full run",
-            &mut run,
-            speed,
-            mask,
-            fill,
-            |_, _| {},
-            |r, s, n| {
-                let Some(at) = finished else {
-                    if s.action == REDRAW
-                        && !s.carry
-                        && r.values_here().is_some_and(|v| v.iter().all(|&x| x != 0))
-                    {
-                        finished = Some(n);
-                        r.m().press_key(F4);
-                    }
-                    return false;
-                };
-                if n > at {
-                    r.m().release_key(F4);
-                }
-                n > at
-            },
-        );
-        let end = finished.expect("the check finished");
-        assert_eq!(
-            all.len(),
-            end + 1,
-            "one call after the finish, taken for a key"
-        );
-        assert_eq!(
-            (all[end].action, all[end].carry),
-            (STAY, false),
-            "after the finish the idle call touches nothing"
-        );
-        let kinds: std::collections::BTreeSet<(u8, bool)> =
-            all[..end].iter().map(|s| (s.action, s.carry)).collect();
-        assert!(kinds.contains(&(STAY, true)), "a step that answers more");
-        assert!(kinds.contains(&(REDRAW, true)), "a frame and more work");
-        assert!(kinds.contains(&(REDRAW, false)), "the end");
-        // ON at the idle point.
-        let mut run = boot(built, Some(&empty_table(built)));
-        let verifies = std::cell::Cell::new(None);
-        let all2 = idle_calls(
-            "ON at the idle point",
-            &mut run,
-            speed,
-            mask,
-            fill,
-            |r, n| {
-                if n == 4 {
-                    verifies.set(Some(r.verifies()));
-                }
-            },
-            |r, _, n| {
-                if n == 3 {
-                    r.m().press_key(Machine::KEY_ON);
-                }
-                n > 3 && r.depth() == 1
-            },
-        );
-        assert_stop_path("ON at the idle point", &all2, true);
-        assert_eq!(
-            Some(run.verifies()),
-            verifies.get(),
-            "ON at the idle point: no kernel call was made"
-        );
-        assert_eq!(
-            all2.last().map(|s| (s.action, s.carry)),
-            Some((REDRAW, true)),
-            "ON popped, which scr_idle answers as a redraw with the new top's work pending: {all2:?}"
-        );
-        // CK_PAUSED: ON down as the kernel is called.
-        let mut run = boot(built, Some(&empty_table(built)));
-        let verifies = std::cell::Cell::new(None);
-        let all3 = idle_calls(
-            "CK_PAUSED",
-            &mut run,
-            speed,
-            mask,
-            fill,
-            |r, n| {
-                if n == 4 {
-                    verifies.set(Some(r.verifies()));
-                    r.m().press_key(Machine::KEY_ON);
-                }
-            },
-            |r, _, n| n > 3 && r.depth() == 1,
-        );
-        assert_stop_path("CK_PAUSED", &all3, false);
-        assert_eq!(
-            Some(run.verifies()),
-            verifies.get().map(|v| v + 1),
-            "CK_PAUSED: the kernel was called and stopped"
-        );
-        assert_eq!(
-            all3.last().map(|s| (s.action, s.carry)),
-            Some((REDRAW, true)),
-            "CK_PAUSED popped: {all3:?}"
-        );
-        // CK_PAUSED from the CRC run: ON down as the third chunk is called.
-        let mut run = boot(padded(), None);
-        let all7 = idle_calls(
-            "CK_PAUSED from reading",
-            &mut run,
-            speed,
-            mask,
-            fill,
-            |r, n| {
-                if n == 4 {
-                    r.m().press_key(Machine::KEY_ON);
-                }
-            },
-            |r, _, n| n > 3 && r.depth() == 1,
-        );
-        assert_stop_path("CK_PAUSED from reading", &all7, false);
-        assert_eq!(
-            all7.last().map(|s| (s.action, s.carry)),
-            Some((REDRAW, true)),
-            "CK_PAUSED popped: {all7:?}"
-        );
-        assert_eq!(run.crc_calls(), (1, 3), "the paused call was a chunk call");
-        // A table lost between steps and a reader that fails.
-        for what in ["table", "reader"] {
-            let mut run = boot(built, Some(&empty_table(built)));
-            let length = run.shell.app.label("lr_length");
-            let all4 = idle_calls(
-                what,
-                &mut run,
-                speed,
-                mask,
-                fill,
-                |_, _| {},
-                |r, _, n| {
-                    if n == 3 {
-                        match what {
-                            "table" => {
-                                r.m().delete_var(crate::table::VAR);
-                            }
-                            _ => r.m().load_ram(length, &[0, 0, 0]),
-                        }
-                    }
-                    n > 3 && r.top_kind() == KIND_NOTICE
-                },
-            );
-            assert_eq!(
-                all4.last().map(|s| (s.action, s.carry)),
-                Some((REDRAW, false)),
-                "{what}: the screen was replaced"
-            );
-            sink.extend(all4);
-        }
-        // A CRC that is wrong.
-        let mut run = boot(damaged(false), None);
-        let all5 = idle_calls(
-            "damaged CRC",
-            &mut run,
-            speed,
-            mask,
-            fill,
-            |_, _| {},
-            |r, _, _| r.top_kind() == KIND_NOTICE,
-        );
-        assert_eq!(
-            all5.last().map(|s| (s.action, s.carry)),
-            Some((REDRAW, false))
-        );
-        // Many chunks, then steps, then a stop: the CRC run's chunks.
-        let mut run = boot(padded(), None);
-        let all6 = idle_calls(
-            "padded",
-            &mut run,
-            speed,
-            mask,
-            fill,
-            |_, _| {},
-            |r, _, n| {
-                n > chunks_of(padded()) + 20 && {
-                    r.m().press_key(Machine::KEY_ON);
-                    true
-                }
-            },
-        );
-        for more in [all, all2, all3, all5, all6, all7] {
-            sink.extend(more);
+        for kind in PLAYS {
+            sink.extend(play(kind, speed, mask, fill, lead_us, None).1);
         }
     }
     (masked, live)
 }
 
 /// The least and greatest depth and the fewest calls of each class on the stub OS, interrupts off.
-const STUB: [(Class, (u16, u16, usize)); 11] = [
+pub const STUB: [(Class, (u16, u16, usize)); 11] = [
     (Class::StepStays, (28, 28, 100)),
     (Class::StepRedraws, (28, 28, 2)),
     (Class::Chunk, (14, 14, 10)),
@@ -264,7 +65,9 @@ fn assert_masked(what: &str, classes: &std::collections::BTreeMap<Class, (u16, u
 /// 6 and at 15 MHz, for every status the job answers: more, done, a chunk, the CRC run ending, ON
 /// at the idle point, CK_PAUSED, a CRC that is wrong, a table lost and a reader that fails. Run once
 /// more with interrupts off at each call, each class of call writes the depths the header gives, and
-/// once more with interrupts on and the depth recorded too, which an interrupt in the call deepens.
+/// once more with interrupts on and the depth recorded too, which an interrupt in the call deepens. The
+/// runs with interrupts on land anywhere from the masked depth to it plus the handler's bytes; the top of
+/// that range is reached in checking_forced.rs.
 #[test]
 fn every_idle_call_of_the_checking_screen_returns_with_interrupts_on_and_the_speed_it_had() {
     let [odd, inverse] = Fill::BOTH.map(|f| scenarios(f, 0));
@@ -311,7 +114,6 @@ fn every_idle_call_of_the_checking_screen_returns_with_interrupts_on_and_the_spe
     let live_most = live_depths(&every, &swept);
     let masked = by_class(&every);
     let on = by_class(&swept);
-    let mut reached = Vec::new();
     println!(
         "class: masked greatest, interrupts on least to greatest over {} leads",
         LEADS_US.len() + 1
@@ -328,15 +130,7 @@ fn every_idle_call_of_the_checking_screen_returns_with_interrupts_on_and_the_spe
             (greatest..=greatest + STUB_STACK).contains(most),
             "{class:?}: {most} bytes with interrupts on, masked {greatest}, the handler holds {STUB_STACK}"
         );
-        if *most == greatest + STUB_STACK {
-            reached.push(*class);
-        }
     }
-    println!("classes that reach the masked depth plus the handler: {reached:?}");
-    assert!(
-        !reached.is_empty(),
-        "an interrupt landed at the deepest point of some class"
-    );
     assert_eq!(
         live_most.len(),
         masked.len(),

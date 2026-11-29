@@ -66,6 +66,45 @@ fn run_on_a_stage_checks_every_assertion_once_and_ends_on_all_checked() {
     assert_eq!(run.depth(), 1);
 }
 
+/// Every frame the checking screen draws while a check runs, after the key that starts it, is the
+/// frame the LCD holds once the blit that follows ends: the shell draws the idle frames itself, with
+/// no key taken, and each sends only the rows it wrote.
+#[test]
+fn the_lcd_holds_every_frame_the_checking_screen_draws_on_its_own() {
+    let built = proofs();
+    let mut run = Run::boot(built, None);
+    reset_lcd_checks();
+    run.m().press_key(F2);
+    let mut frames = 0;
+    let mut keys = 0;
+    loop {
+        let (_, values) = run.next_frame();
+        if frames == 0 {
+            keys = run.scr_keys();
+        }
+        run.run_to("app_arm", WAIT);
+        run.shell
+            .assert_lcd_holds_the_idle_frame(&format!("checking frame {frames}"));
+        frames += 1;
+        if values.is_some_and(|v| v.iter().all(|&x| x != 0)) {
+            break;
+        }
+        assert!(frames < 100, "the check never ended");
+    }
+    run.m().release_key(F2);
+    assert_eq!(
+        run.scr_keys(),
+        keys,
+        "no key reached the screen after the one that started the check"
+    );
+    assert_lcd_checks("the checking frames", [KIND_CHECKING], |_| CHECKING_FRAMES);
+    assert_eq!(frames, EXPECTED_FRAMES, "the frames of a whole run");
+}
+
+/// The frames of the proofs library's whole check and the least the LCD check counts of them.
+const EXPECTED_FRAMES: usize = 6;
+const CHECKING_FRAMES: usize = 5;
+
 /// Where a stop happens: in the reading phase, or after some steps.
 #[derive(Clone, Copy, Debug)]
 pub enum At {

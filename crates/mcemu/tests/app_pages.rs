@@ -5,6 +5,8 @@
 
 #[path = "app_pages/app.rs"]
 mod app;
+#[path = "app_pages/blit_cost.rs"]
+mod blit_cost;
 #[path = "app_pages/builds.rs"]
 mod builds;
 #[path = "app_pages/built.rs"]
@@ -23,6 +25,8 @@ mod checking_exits;
 mod checking_first_status;
 #[path = "app_pages/checking_flow.rs"]
 mod checking_flow;
+#[path = "app_pages/checking_forced.rs"]
+mod checking_forced;
 #[path = "app_pages/checking_frames.rs"]
 mod checking_frames;
 #[path = "app_pages/checking_idle.rs"]
@@ -31,12 +35,16 @@ mod checking_idle;
 mod checking_keys;
 #[path = "app_pages/checking_leave.rs"]
 mod checking_leave;
+#[path = "app_pages/checking_play.rs"]
+mod checking_play;
 #[path = "app_pages/checking_real.rs"]
 mod checking_real;
 #[path = "app_pages/checking_real_cost.rs"]
 mod checking_real_cost;
 #[path = "app_pages/checking_real_exit.rs"]
 mod checking_real_exit;
+#[path = "app_pages/checking_real_forced.rs"]
+mod checking_real_forced;
 #[path = "app_pages/checking_returns.rs"]
 mod checking_returns;
 #[path = "app_pages/checking_rows.rs"]

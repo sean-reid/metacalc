@@ -217,14 +217,15 @@ twin!(
 /// A key pressed while the shell loops through 3 ms slices that run with interrupts off, at twelve
 /// different phases, each after 100 ms with every key up so that APP_HELD is clear. The OS scans the
 /// keypad every 9.2 ms, so at some idle points the key is down with no code held, which only the
-/// port shows; at others the code is held. Either way the shell takes the key before the next call
+/// port shows; at others the code is held; and a press that lands in the slice running is taken as
+/// that slice returns, before any idle point. Every way the shell takes the key before the next call
 /// of scr_idle and acts on it once. The keys differ from one press to the next, since the stub
 /// reports a key only when it differs from the last one it took.
 fn a_press_the_os_has_not_scanned_is_taken_before_the_next_slice(real: bool) {
     let mut sc = script(&[KIND_LIBRARIES], &[Slice::ms(3).off().more()]);
     sc.forever = true;
     let mut rig = in_slice(real, &sc, 0, 0);
-    let (mut port_only, mut scanned) = (0, 0);
+    let (mut port_only, mut scanned, mut in_slice) = (0, 0, 0);
     let mut seen = Vec::new();
     for (i, key) in [LEFT, RIGHT, F4, LETTER]
         .into_iter()
@@ -234,34 +235,42 @@ fn a_press_the_os_has_not_scanned_is_taken_before_the_next_slice(real: bool) {
     {
         rig.step(100_000 + 700 * i as u32);
         assert_eq!(rig.held(), 0, "press {i}: the byte is clear");
-        let keys = rig.shell.scr_keys();
+        let (keys, running) = (rig.shell.scr_keys(), rig.state().calls);
         rig.m().press_key(key);
         rig.run_to_label("app_idle", 3_000_000);
         let (code, calls) = (rig.scan_code(), rig.state().calls);
-        rig.run_to_label("scr_key", 3_000_000);
-        assert_eq!(
-            rig.state().calls,
-            calls,
-            "press {i}: scr_idle was not called before the key was taken"
-        );
+        if rig.shell.scr_keys() == keys + 1 {
+            assert_eq!(
+                calls, running,
+                "press {i}: scr_idle was not called before the key was taken"
+            );
+            in_slice += 1;
+        } else {
+            rig.run_to_label("scr_key", 3_000_000);
+            assert_eq!(
+                rig.state().calls,
+                calls,
+                "press {i}: scr_idle was not called before the key was taken"
+            );
+            if code == 0 {
+                port_only += 1;
+            } else {
+                scanned += 1;
+            }
+        }
         rig.m().release_key(key);
         rig.step(1_000);
         assert_eq!(rig.shell.scr_keys(), keys + 1, "press {i}: acted on once");
         seen.push(code);
-        if code == 0 {
-            port_only += 1;
-        } else {
-            scanned += 1;
-        }
     }
     println!(
-        "{} OS: idle points with the key down and no code {port_only}, with a code {scanned}: {seen:02X?}",
+        "{} OS: idle points with the key down and no code {port_only}, with a code {scanned}, presses taken in the running slice {in_slice}: {seen:02X?}",
         if real { "reference" } else { "stub" }
     );
     assert_eq!(
-        (port_only, scanned),
-        (11, 1),
-        "presses seen only on the port, presses already scanned"
+        (port_only, scanned, in_slice),
+        if real { (10, 1, 1) } else { (10, 2, 0) },
+        "presses seen only on the port, presses already scanned, presses taken in the running slice"
     );
 }
 

@@ -1,0 +1,83 @@
+; The blit the LCD timing is accepted with: ui_blit as origin/main has it, copied unchanged but for
+; the names (ui_blit_ref, rf_ for bl_, RWAIT and RBYTE for the macros), appended to a copy of the
+; canvas image so the tests can compare the traces of the two. Nothing ships it.
+
+#include "ui.z80"
+
+#macro RWAIT
+	ld b,UI_BUSY_LIMIT
+	in f,(c)
+	jp p,$+5
+	djnz $-5
+#endmacro
+
+; two NOPs put the first poll just after the controller's busy window ends
+#macro RBYTE
+	ld a,(hl)
+	add hl,de
+	nop
+	nop
+	RWAIT
+	out (LCD_DATA),a
+#endmacro
+
+ui_blit_ref:
+	ld a,i
+	jp pe,rf_on
+	ld a,i
+	jp pe,rf_on
+	xor a
+	jr rf_go
+rf_on:
+	ld a,1
+rf_go:
+	ld (ui_iff),a
+rf_mask:
+	di
+	ld c,LCD_CMD
+	RWAIT
+	ld a,$01
+	out (LCD_CMD),a
+	RWAIT
+	ld a,$05
+	out (LCD_CMD),a
+	ld hl,UI_FRAME
+	ld de,UI_STRIDE
+	ld a,$20
+	ld (ui_cnt),a
+rf_col:
+	RWAIT
+	ld a,(ui_cnt)
+	out (LCD_CMD),a
+	RWAIT
+	ld a,$80
+	out (LCD_CMD),a
+	ld a,UI_HEIGHT/8
+	ld (ui_blk),a
+rf_block:
+	RBYTE
+	RBYTE
+	RBYTE
+	RBYTE
+	RBYTE
+	RBYTE
+	RBYTE
+	RBYTE
+	ld a,(ui_blk)
+	dec a
+	ld (ui_blk),a
+	jp nz,rf_block
+	ld bc,1-UI_FRAME_SIZE
+	add hl,bc
+	ld c,LCD_CMD
+	ld a,(ui_cnt)
+	inc a
+	ld (ui_cnt),a
+	cp $20+UI_STRIDE
+	jp nz,rf_col
+	ld a,(ui_iff)
+	or a
+	ret z
+	ei
+	ret
+ui_blit_ref_ref_end:

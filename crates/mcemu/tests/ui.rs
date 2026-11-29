@@ -14,6 +14,18 @@ mod fit_wrap;
 mod font;
 #[path = "ui/frames.rs"]
 mod frames;
+#[path = "ui/gaps.rs"]
+mod gaps;
+#[path = "ui/marks.rs"]
+mod marks;
+#[path = "ui/mask_handler.rs"]
+mod mask_handler;
+#[path = "ui/mask_state.rs"]
+mod mask_state;
+#[path = "ui/masks.rs"]
+mod masks;
+#[path = "ui/rows.rs"]
+mod rows;
 #[path = "ui/shapes.rs"]
 mod shapes;
 #[path = "ui/speed.rs"]
