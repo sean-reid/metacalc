@@ -40,6 +40,14 @@ mod libraries;
 mod nodes;
 #[path = "fm/put.rs"]
 mod put;
+#[path = "fm/putwatch.rs"]
+mod putwatch;
+#[path = "fm/putwatch_drop.rs"]
+mod putwatch_drop;
+#[path = "fm/putwatch_put.rs"]
+mod putwatch_put;
+#[path = "fm/putwatch_trim.rs"]
+mod putwatch_trim;
 #[path = "fm/rig.rs"]
 mod rig;
 #[allow(dead_code)]

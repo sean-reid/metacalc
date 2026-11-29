@@ -57,6 +57,23 @@ fn statement_with(what: &'static str, bytes: &[u8], at: (u16, u8), status: &str)
     }
 }
 
+/// Makes the first 16 symbols' tokens 60 columns of m, wider than 255 pixels, in fm's copy of the
+/// glyph section.
+pub fn make_symbols_wide(fm: &mut Fm) {
+    let copy = fm.rig.label("FM_GLYPHS") - SPARE_BASE;
+    let spare = fm.rig.label("FM_SECOND") - SPARE_BASE;
+    let page = fm.rig.m.ram_page(SPARE_PAGE);
+    let codes = crate::ui_support::table().encode(&"m".repeat(60));
+    let at = usize::from(spare);
+    page[at] = 0;
+    page[at + 1] = codes.len() as u8;
+    page[at + 2..at + 2 + codes.len()].copy_from_slice(&codes);
+    for symbol in 0..16 {
+        let at = usize::from(copy) + 3 + 2 * symbol;
+        page[at..at + 2].copy_from_slice(&(spare - copy).to_le_bytes());
+    }
+}
+
 fn record_of(bytes: &[u8], n: u16, field: &str) -> usize {
     let mut fm = Fm::new(bytes);
     assert_eq!(fm.rig.record(n), 0);
@@ -176,18 +193,7 @@ fn refusals() -> Vec<Refusal> {
         "FM_ERR_READ",
     ));
     let mut wide = statement_with("a token over 255 pixels", &good, (one, 0xFF), "FM_ERR_BAD");
-    let copy = wide.fm.rig.label("FM_GLYPHS") - SPARE_BASE;
-    let spare = wide.fm.rig.label("FM_SECOND") - SPARE_BASE;
-    let page = wide.fm.rig.m.ram_page(SPARE_PAGE);
-    let codes = crate::ui_support::table().encode(&"m".repeat(60));
-    let at = usize::from(spare);
-    page[at] = 0;
-    page[at + 1] = codes.len() as u8;
-    page[at + 2..at + 2 + codes.len()].copy_from_slice(&codes);
-    for symbol in 0..16 {
-        let at = usize::from(copy) + 3 + 2 * symbol;
-        page[at..at + 2].copy_from_slice(&(spare - copy).to_le_bytes());
-    }
+    make_symbols_wide(&mut wide.fm);
     out.push(wide);
     out.extend(crate::damaged::cases().into_iter().map(|d| d.refusal));
     out

@@ -42,33 +42,39 @@ impl Fm {
         self.rig.call("FM_FIT_EACH", regs)
     }
 
-    fn word(&mut self, name: &str) -> u16 {
+    pub fn word(&mut self, name: &str) -> u16 {
         u16::from_le_bytes(self.memory(name, 2).try_into().unwrap())
     }
 
-    fn set_word(&mut self, name: &str, value: u16) {
+    pub fn set_word(&mut self, name: &str, value: u16) {
         let at = usize::from(self.rig.label(name) - SPARE_BASE);
         self.rig.m.ram_page(SPARE_PAGE)[at..at + 2].copy_from_slice(&value.to_le_bytes());
     }
 
     /// Puts a statement of `tokens` (symbol ids) with `tree`, as pw_goal leaves them: the tokens
-    /// in FM_SCRATCH and the tree's length word and bytes at fv_tre, as far as the store holds.
+    /// in FM_SCRATCH and the tree's bytes after a length word that holds a marker, at fv_tre, as
+    /// far as the store holds; fm_put writes the length.
     pub fn put(&mut self, tokens: &[u8], tree: &[u8]) -> Out {
+        let regs = self.stage_put(tokens, tree);
+        self.rig.call("FM_PUT", regs)
+    }
+
+    /// Everything `put` does but the call: the tokens and the tree in place, and the registers.
+    pub fn stage_put(&mut self, tokens: &[u8], tree: &[u8]) -> Regs {
         let scratch = self.rig.label("FM_SCRATCH");
         self.rig.poke(scratch, &[0xE7; 256]);
         self.rig.poke(scratch, tokens);
         let at = usize::from(self.word("FV_TRE") - SPARE_BASE);
         let end = usize::from(constant("FM_TREES") - SPARE_BASE) + 0x300;
-        let mut bytes = (tree.len() as u16).to_le_bytes().to_vec();
+        let mut bytes = 0xBEEFu16.to_le_bytes().to_vec();
         bytes.extend(tree);
         bytes.truncate(end - at);
         self.rig.m.ram_page(SPARE_PAGE)[at..at + bytes.len()].copy_from_slice(&bytes);
-        let regs = Regs {
+        Regs {
             bc: (tokens.len() as u16) << 8,
             hl: tree.len() as u16,
             ..Regs::default()
-        };
-        self.rig.call("FM_PUT", regs)
+        }
     }
 
     /// The walk's mark in the kernel's ready word.
@@ -105,11 +111,11 @@ impl Fm {
 /// records it holds, the trees and the node rows in use.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Store {
-    vars: Vec<u8>,
-    headers: Vec<u8>,
-    tokens: Vec<u8>,
-    trees: Vec<u8>,
-    rows: Vec<Vec<u8>>,
+    pub vars: Vec<u8>,
+    pub headers: Vec<u8>,
+    pub tokens: Vec<u8>,
+    pub trees: Vec<u8>,
+    pub rows: Vec<Vec<u8>>,
 }
 
 /// The statement selected and the cursor.
@@ -150,13 +156,13 @@ pub fn store(fm: &mut Fm) -> Store {
     }
 }
 
-fn open(bytes: &[u8]) -> Fm {
+pub fn open(bytes: &[u8]) -> Fm {
     let mut fm = Fm::new(bytes);
     assert_eq!(fm.drop_all().status(), 0);
     fm
 }
 
-fn number_of(bytes: &[u8], label: &str) -> u16 {
+pub fn number_of(bytes: &[u8], label: &str) -> u16 {
     decoded(bytes)
         .assertions
         .iter()
@@ -166,7 +172,7 @@ fn number_of(bytes: &[u8], label: &str) -> u16 {
 
 /// A library statement as (assertion, statement number): the conclusion first, then the
 /// hypotheses in order, the order a view puts them in.
-fn view_of(bytes: &[u8], label: &str) -> Vec<(u16, u8)> {
+pub fn view_of(bytes: &[u8], label: &str) -> Vec<(u16, u8)> {
     view_of_n(bytes, number_of(bytes, label))
 }
 
@@ -178,7 +184,7 @@ fn view_of_n(bytes: &[u8], n: u16) -> Vec<(u16, u8)> {
 }
 
 /// Puts the statements, one fm_nodes each in turn, and returns the store.
-fn put_all(fm: &mut Fm, parts: &[(Vec<u8>, Vec<u8>)]) {
+pub fn put_all(fm: &mut Fm, parts: &[(Vec<u8>, Vec<u8>)]) {
     for (i, (ids, tree)) in parts.iter().enumerate() {
         assert_eq!(fm.put(ids, tree).status(), 0, "put {i}");
         let select = fm.select(if i == 0 { 0xFF } else { (i - 1) as u8 });
@@ -187,7 +193,7 @@ fn put_all(fm: &mut Fm, parts: &[(Vec<u8>, Vec<u8>)]) {
     }
 }
 
-fn parts_of(fm: &mut Fm, view: &[(u16, u8)]) -> Vec<(Vec<u8>, Vec<u8>)> {
+pub fn parts_of(fm: &mut Fm, view: &[(u16, u8)]) -> Vec<(Vec<u8>, Vec<u8>)> {
     view.iter()
         .map(|&(n, k)| fm.parts(n, k).expect("the statement has a tree"))
         .collect()
