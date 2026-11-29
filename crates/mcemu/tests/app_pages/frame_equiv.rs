@@ -10,9 +10,6 @@ use crate::shellrig::*;
 use crate::theorem_rig::Walker;
 use mcui::Key;
 
-/// The most accesses the harness's LCD record holds (csrc/harness.c); a walk past it cuts its trace.
-const LCD_LOG: usize = 65_536;
-
 /// Everything the harness can read of the machine at a point of the walk.
 #[derive(PartialEq, Debug)]
 struct Ended {
@@ -48,10 +45,14 @@ fn read(shell: &mut Shell) -> Ended {
         lcd_trace: m.take_lcd_trace(),
         blits,
     };
+    let (traced, writes) = (ended.lcd_trace.len(), ended.port_writes.len());
     assert!(
-        ended.lcd_trace.len() < LCD_LOG,
-        "{} LCD port accesses fill the record, which cuts a longer trace",
-        ended.lcd_trace.len()
+        traced < mcemu::Machine::lcd_trace_cap(),
+        "{traced} LCD port accesses fill the record, which cuts a longer trace"
+    );
+    assert!(
+        writes < mcemu::Machine::port_log_cap(),
+        "{writes} port writes fill the record, which drops the writes after it"
     );
     ended
 }

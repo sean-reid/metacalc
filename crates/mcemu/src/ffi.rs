@@ -328,6 +328,18 @@ impl Calc {
         (out, lost)
     }
 
+    /// How many port writes the record holds.
+    pub fn port_log_cap() -> usize {
+        // SAFETY: no arguments.
+        unsafe { mcemu_port_cap() }
+    }
+
+    /// How many LCD accesses the trace holds.
+    pub fn lcd_trace_cap() -> usize {
+        // SAFETY: no arguments.
+        unsafe { mcemu_lcd_trace_cap() }
+    }
+
     /// The writes to ports 1, 3 and 4 since the last call, and whether the record filled up.
     pub fn take_port_writes(&mut self) -> (Vec<PortWrite>, bool) {
         // SAFETY: the handle is live.

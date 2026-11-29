@@ -352,6 +352,11 @@ impl Machine {
         writes
     }
 
+    /// How many port writes the record holds: a record that reaches it stops taking writes.
+    pub fn port_log_cap() -> usize {
+        ffi::Calc::port_log_cap()
+    }
+
     /// `take_port_writes` for a caller that has a use for a full record: the flag says the record
     /// filled and the writes after that were dropped.
     pub fn take_port_writes_or_full(&mut self) -> (Vec<PortWrite>, bool) {
@@ -381,6 +386,11 @@ impl Machine {
     /// recorded.
     pub fn trace_lcd(&mut self, on: bool) {
         self.calc.trace_lcd(on);
+    }
+
+    /// How many LCD accesses the trace holds: a trace that reaches it stops recording.
+    pub fn lcd_trace_cap() -> usize {
+        ffi::Calc::lcd_trace_cap()
     }
 
     /// The LCD port accesses and speed writes since the last call, in order. The record holds 65536; more panics.
