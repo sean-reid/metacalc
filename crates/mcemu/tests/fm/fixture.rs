@@ -120,7 +120,12 @@ pub fn nodes_library() -> Vec<u8> {
 /// A closed subset of the propositional and predicate libraries with its real proofs: theorems with
 /// hypotheses, disjoint variables and saved steps, and one theorem whose proof is wrong.
 pub fn proofs() -> Vec<u8> {
-    pack_all(&parse(include_str!("proofs.mm")))
+    pack_all(&parse(&proofs_source()))
+}
+
+/// The source of `proofs`.
+pub fn proofs_source() -> String {
+    include_str!("proofs.mm").to_string()
 }
 
 pub fn library() -> Vec<u8> {
