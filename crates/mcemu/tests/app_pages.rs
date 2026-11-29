@@ -294,6 +294,8 @@ mod sections_push_fail;
 mod sections_real_cost;
 #[path = "app_pages/sections_rig.rs"]
 mod sections_rig;
+#[path = "app_pages/sections_ring_walk.rs"]
+mod sections_ring_walk;
 #[path = "app_pages/sections_titlebar.rs"]
 mod sections_titlebar;
 #[path = "app_pages/sections_walk.rs"]
