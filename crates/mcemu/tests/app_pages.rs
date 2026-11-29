@@ -252,6 +252,8 @@ mod proof_order;
 mod proof_view;
 #[path = "app_pages/proof_view_rom.rs"]
 mod proof_view_rom;
+#[path = "app_pages/proof_widths.rs"]
+mod proof_widths;
 #[path = "app_pages/pw_goal_rom.rs"]
 mod pw_goal_rom;
 #[path = "app_pages/pw_rom.rs"]
