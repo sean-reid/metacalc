@@ -85,9 +85,8 @@ fn a_continue_and_a_find_leave_the_ready_mark_as_it_is() {
     let bytes = fixture();
     let tc = provable(&bytes).unwrap();
     let n = number_of(&bytes, WALKED);
-    let magic = constant_of(PW.labels, "READY_MAGIC") as u16;
-    let owned = constant_of(PW.labels, "FM_OWNED") as u16;
-    for value in [magic, owned, 0x1234] {
+    let walked = constant_of(PW.labels, "FM_WALKED") as u16;
+    for value in [walked, 0] {
         let mut rig = opened(&bytes);
         assert_eq!(rig.call(SHAPE, regs_with(n, tc, 4)).status(), MORE);
         set_mark(&mut rig, value);
@@ -113,6 +112,35 @@ fn a_continue_and_a_find_leave_the_ready_mark_as_it_is() {
         assert_eq!(fresh.find(1).status(), NO_TABLE);
         assert_eq!(fresh.more(4).status(), NO_WALK);
         assert_eq!(mark(&mut fresh), value, "after the refusals of the check");
+    }
+}
+
+#[test]
+fn a_continue_and_a_find_refuse_a_mark_that_is_neither_the_walks_nor_zero_and_change_nothing() {
+    let bytes = fixture();
+    let tc = provable(&bytes).unwrap();
+    let n = number_of(&bytes, WALKED);
+    let magic = constant_of(PW.labels, "READY_MAGIC") as u16;
+    let owned = constant_of(PW.labels, "FM_OWNED") as u16;
+    let walked = constant_of(PW.labels, "FM_WALKED") as u16;
+    for value in [magic, owned, walked + 1, 0x1234] {
+        let mut rig = opened(&bytes);
+        assert_eq!(rig.call(SHAPE, regs_with(n, tc, 4)).status(), MORE);
+        set_mark(&mut rig, value);
+        let page = rig.m.ram_page(SPARE_PAGE).to_vec();
+        rig.seed_result();
+        let block = rig.peek(BUF, 0x200);
+        assert_eq!(rig.more(4).status(), NO_WALK, "a continue at {value:X}");
+        assert_eq!(rig.find(1).status(), NO_TABLE, "a find at {value:X}");
+        assert_eq!(mark(&mut rig), value);
+        assert_eq!(rig.m.ram_page(SPARE_PAGE).to_vec(), page, "{value:X}: the spare page");
+        assert_eq!(rig.peek(BUF, 0x200), block, "{value:X}: the block");
+        set_mark(&mut rig, walked);
+        let mut out = rig.more(4);
+        while out.status() == MORE {
+            out = rig.more(4);
+        }
+        assert_eq!(out.status(), ST_OK, "the walk goes on once the mark is the walk's");
     }
 }
 
@@ -188,12 +216,12 @@ fn a_start_refused_before_its_first_write_leaves_the_spare_page_the_block_and_th
         [2, 3, 4, 5, 9, 42, 44]
     );
     for e in &early {
-        for value in ["READY_MAGIC", "FM_OWNED"] {
+        for value in ["FM_WALKED", "0"] {
             let mut rig = Rig::with_image(PW);
             prime(&mut rig);
             rig.load(&walked);
             rig.open_ok();
-            let value = rig.label(value);
+            let value = if value == "0" { 0 } else { rig.label(value) };
             assert_eq!(
                 rig.sliced(n, tc, 0).0,
                 ST_OK,

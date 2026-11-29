@@ -92,17 +92,21 @@ fn a_start_a_continue_and_a_find_write_only_the_bytes_the_header_names() {
     assert_eq!(out.status(), MORE, "the precondition: a cut start");
     let mark = usize::from(rig.label("KV_READY"));
     assert_eq!(&rig.m.ram_page(SPARE_PAGE)[mark - 0xC000..][..2], [0, 0]);
-    for at in mark..mark + 2 {
-        rig.m.ram_page(SPARE_PAGE)[at - 0xC000] = pattern(SPARE_PAGE, at - 0xC000);
-    }
+    let walked = constant_of(PW.labels, "FM_WALKED") as u16;
+    rig.m.ram_page(SPARE_PAGE)[mark - 0xC000..][..2].copy_from_slice(&walked.to_le_bytes());
     while out.status() == MORE {
         calls += 1;
         let before = rig.peek(state, size);
         let page = rig.m.ram_page(SPARE_PAGE).to_vec();
         out = rig.more(4);
         wrote |= rig.m.ram_page(SPARE_PAGE).to_vec() != page;
-        let allowed = allowed_for(&mut rig, 8, false);
+        let allowed = allowed_for(&mut rig, 8, true);
         assert_eq!(stray(&mut rig, &allowed), vec![], "continue {calls}");
+        assert_eq!(
+            rig.m.ram_page(SPARE_PAGE)[mark - 0xC000..][..2],
+            walked.to_le_bytes(),
+            "continue {calls}: the mark"
+        );
         assert_eq!(
             state_changes(&mut rig, &before, &SCRATCH),
             vec![],
@@ -118,8 +122,13 @@ fn a_start_a_continue_and_a_find_write_only_the_bytes_the_header_names() {
     let before = rig.peek(state, size);
     let out = rig.find(place);
     assert_eq!(out.status(), ST_OK);
-    let allowed = allowed_for(&mut rig, 47, false);
+    let allowed = allowed_for(&mut rig, 47, true);
     assert_eq!(stray(&mut rig, &allowed), vec![], "find");
+    assert_eq!(
+        rig.m.ram_page(SPARE_PAGE)[mark - 0xC000..][..2],
+        walked.to_le_bytes(),
+        "find: the mark"
+    );
     assert_eq!(
         state_changes(&mut rig, &before, &SCRATCH),
         vec![],

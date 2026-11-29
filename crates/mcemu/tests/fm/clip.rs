@@ -216,7 +216,7 @@ fn folded_by_hand(bytes: &[u8], row_counts: &[usize], after: After) -> Tally {
         }
         let expr: Expr = model.expr(n, k);
         let mut folds = Folds::none(&expr);
-        for node in (usize::from(n % 3)..expr.len()).step_by(3) {
+        for node in (usize::from((n + 1) % 3)..expr.len()).step_by(3) {
             folds.toggle(&expr, node);
         }
         for &width in &WIDTHS {
@@ -224,7 +224,7 @@ fn folded_by_hand(bytes: &[u8], row_counts: &[usize], after: After) -> Tally {
             for &rows in row_counts {
                 assert_eq!(fm.statement(n, k).status(), 0);
                 assert_eq!(fm.nodes().status(), 0);
-                for node in (usize::from(n % 3)..expr.len()).step_by(3) {
+                for node in (usize::from((n + 1) % 3)..expr.len()).step_by(3) {
                     let out = fm.fold(node, 1);
                     assert_eq!(out.status(), 0);
                     assert_eq!(count(out) == 1, expr.foldable(node));

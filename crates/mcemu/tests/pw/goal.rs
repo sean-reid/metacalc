@@ -121,6 +121,13 @@ pub fn order(rig: &mut Rig) {
     spare_put(rig, tre, &trees.to_le_bytes());
 }
 
+/// A find after a walk: the mark is the walk's, not fm's.
+pub fn find_after_walk(rig: &mut Rig, place: u32) -> Out {
+    let (ready, walked) = (rig.label("KV_READY"), rig.label("FM_WALKED"));
+    spare_put(rig, ready, &walked.to_le_bytes());
+    rig.find(place)
+}
+
 pub fn goal_regs(g: u8, budget: u16) -> Regs {
     Regs {
         a: g,

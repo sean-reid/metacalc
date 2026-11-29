@@ -27,7 +27,7 @@ const AXIOMS: &str = "ax-1 $a |- ( ph -> ( ps -> ph ) ) $.\n\
     df-clab $a |- ( y e. { x | ph } <-> ( ph /\\ ( ph -> ph ) ) ) $.\n\
     ${\nh10 $e |- ( ( ( ph -> ps ) -> ( ch -> th ) ) -> ( ( ta -> ph ) -> ( ps -> ch ) ) ) $.\n\
     h11 $e |- ( ph <-> ps ) $.\nh12 $e |- A = B $.\nh13 $e |- ( ph -> ( ps -> ( ch -> ( th -> ta ) ) ) ) $.\n\
-    h14 $e |- ph $.\nh15 $e |- ( A. x ph /\\ E. y ps ) $.\nh16 $e |- ( x = y -> ( ph <-> ps ) ) $.\n\
+    h14 $e |- ph $.\nh15 $e |- ( A. x ph /\\ E. y ps ) $.\nh16 $e |- ( x = y -> ( ph <-> ps ) wff ) $.\n\
     h17 $e |- A e. { x | ph } $.\nh18 $e |- ( ph \\/ ps ) $.\nh19 $e |- ( ph /\\ ps ) $.\n\
     many $a |- ( ( ph /\\ ps ) -> ( ( ch \\/ th ) <-> ( ta /\\ ph ) ) ) $.\n$}\n\
     wide $a |- ( setvar class wff x A e. B ) $.\n\

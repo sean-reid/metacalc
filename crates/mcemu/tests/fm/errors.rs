@@ -155,7 +155,7 @@ fn refusals() -> Vec<Refusal> {
         statement_with(
             "one past the last",
             &good,
-            (assertion("longest") + 1, 0xFF),
+            (assertion("eqshape") + 1, 0xFF),
             index,
         ),
         statement_with("no such hypothesis", &good, (one, 0), index),

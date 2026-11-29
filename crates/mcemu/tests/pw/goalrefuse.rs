@@ -245,7 +245,10 @@ fn a_goal_past_the_table_a_continue_with_no_build_and_a_stranger_between_slices_
         let (out, _) = call(&mut rig, last, 1);
         assert_eq!(out.status(), MORE, "the precondition: a cut build");
         match stranger {
-            0 => assert_eq!(rig.find(1).status(), 0),
+            0 => {
+                assert_eq!(find_after_walk(&mut rig, 1).status(), 0);
+                order(&mut rig);
+            }
             1 => {
                 let (status, _) = rig.sliced(n as u16, tc, 0);
                 assert_eq!(status, 0);

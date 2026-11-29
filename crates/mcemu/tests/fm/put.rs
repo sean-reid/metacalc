@@ -251,7 +251,7 @@ fn a_put_statement_is_the_stored_one_for_every_statement_of_the_fixture() {
     );
     assert_eq!(
         (compared, built, skipped),
-        (all.len() - 1, all.len() - 1, 1)
+        (all.len() - 2, all.len() - 2, 2)
     );
     assert_eq!(compared + skipped, all.len());
     assert!(wide >= 5, "statements of over 100 tokens");

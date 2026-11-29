@@ -107,7 +107,7 @@ fn fm_step_is_the_models_parent_child_and_siblings_for_every_node_of_the_fixture
     );
     assert_eq!(
         (tally.statements, tally.found, tally.none),
-        (200, [1179, 913, 266, 266], [200, 466, 1113, 1113])
+        (200, [1181, 914, 267, 267], [200, 467, 1114, 1114])
     );
 }
 
@@ -327,7 +327,7 @@ fn fm_span_is_the_models_first_and_last_cursor_line_unfolded_and_under_folds() {
     );
     assert_eq!(
         (t.compared, t.hidden, t.multi, t.folded_sets),
-        (25710, 13736, 5809, 396),
+        (25838, 13852, 5839, 403),
         "spans, hidden, over several lines, fold sets"
     );
 }
@@ -378,7 +378,7 @@ fn fm_span_follows_a_fit_that_folded_and_a_fold_of_an_ancestor_made_after_it() {
     );
     assert_eq!(
         (folded, t.after_fit, t.hidden),
-        (7, 804, 322),
+        (7, 806, 324),
         "statements folded by the fit, spans after a fit, hidden"
     );
 }

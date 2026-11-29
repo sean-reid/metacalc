@@ -204,7 +204,7 @@ fn a_continue_after_a_find_a_walk_or_a_finished_build_is_refused_and_writes_noth
         let mut out = watched(&mut rig, GOAL, goal_regs(f.goal, 1), "start");
         assert_eq!(out.status(), MORE, "the precondition: a cut build");
         match stranger {
-            "a find" => assert_eq!(rig.find(1).status(), 0),
+            "a find" => assert_eq!(find_after_walk(&mut rig, 1).status(), 0),
             "a walk" => {
                 assert_eq!(rig.sliced(f.n as u16, tc, 0).0, 0);
                 order(&mut rig);
