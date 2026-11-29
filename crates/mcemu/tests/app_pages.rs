@@ -96,6 +96,8 @@ mod dist_power;
 mod dist_real;
 #[path = "app_pages/dist_real_scroll.rs"]
 mod dist_real_scroll;
+#[path = "app_pages/dist_real_split.rs"]
+mod dist_real_split;
 #[path = "app_pages/dist_refuse.rs"]
 mod dist_refuse;
 #[path = "app_pages/dist_refuse_scroll.rs"]
