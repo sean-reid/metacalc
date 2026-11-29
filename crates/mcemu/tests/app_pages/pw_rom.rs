@@ -7,22 +7,22 @@ use crate::list_kind_real::ring;
 use crate::realos::BASE;
 use mcpack::library::{Step, decode};
 
-const BLOCK_AT: u16 = 0xA100;
-const MARK: u8 = 0xE5;
+pub const BLOCK_AT: u16 = 0xA100;
+pub const MARK: u8 = 0xE5;
 const LIB_PROOF_MEDIAN: u32 = 17_871;
 const LIB_PROOF_WORST: u32 = 42_913;
-const WALK_MEDIAN: u32 = 73_435;
+pub const WALK_MEDIAN: u32 = 73_435;
 const WALK_WORST: u32 = 1_273_106;
 const PER_STEP: u32 = 2_894;
 const SLICE_START: u32 = 105_154;
 const SLICE_MORE: u32 = 106_243;
-const FIND_DEEPEST: u32 = 46_385;
+pub const FIND_DEEPEST: u32 = 46_385;
 const FIND_WIDEST: u32 = 26_951;
-const MORE: u8 = 45;
-const SYNTAX: u8 = 42;
+pub const MORE: u8 = 45;
+pub const SYNTAX: u8 = 42;
 
 /// The id of the provable typecode in the symbol table: a constant of typecode FFh named `|-`.
-fn provable(bytes: &[u8]) -> u8 {
+pub fn provable(bytes: &[u8]) -> u8 {
     let symbols = usize::from(bytes[12]) + usize::from(bytes[13]);
     let mut at = 20;
     for id in 0..symbols {
@@ -36,14 +36,14 @@ fn provable(bytes: &[u8]) -> u8 {
 }
 
 /// A figure within 2% above and 5% below the one measured: the slow path must be the one taken.
-fn near(what: &str, got: u32, measured: u32) {
+pub fn near(what: &str, got: u32, measured: u32) {
     assert!(
         got <= measured + measured / 50 && got >= measured - measured / 20,
         "{what}: {got} against {measured} measured"
     );
 }
 
-fn call(app: &mut App, entry: &str, input: In) -> Done {
+pub fn call(app: &mut App, entry: &str, input: In) -> Done {
     let target = app.label(entry);
     app.timed(BASE, target, input)
 }
@@ -61,7 +61,7 @@ fn proof(app: &mut App, n: u16) -> Done {
     )
 }
 
-fn shape(app: &mut App, tc: u8, n: u16, budget: u16) -> Done {
+pub fn shape(app: &mut App, tc: u8, n: u16, budget: u16) -> Done {
     app.poke(BLOCK_AT, &[MARK; 8]);
     call(
         app,
@@ -109,14 +109,14 @@ fn u24(b: &[u8]) -> u32 {
     u32::from(b[0]) | u32::from(b[1]) << 8 | u32::from(b[2]) << 16
 }
 
-struct Ring {
-    labels: Vec<String>,
-    theorems: Vec<usize>,
-    steps: Vec<usize>,
+pub struct Ring {
+    pub labels: Vec<String>,
+    pub theorems: Vec<usize>,
+    pub steps: Vec<usize>,
 }
 
 impl Ring {
-    fn of(bytes: &[u8]) -> Ring {
+    pub fn of(bytes: &[u8]) -> Ring {
         let library = decode(bytes).unwrap();
         Ring {
             labels: library.assertions.iter().map(|a| a.label.clone()).collect(),
@@ -137,7 +137,7 @@ impl Ring {
     }
 }
 
-fn median_and_worst(costs: &[(usize, u32)]) -> ((usize, u32), (usize, u32)) {
+pub fn median_and_worst(costs: &[(usize, u32)]) -> ((usize, u32), (usize, u32)) {
     let mut sorted = costs.to_vec();
     sorted.sort_by_key(|&(n, t)| (t, n));
     (sorted[sorted.len() / 2], *sorted.last().unwrap())

@@ -229,11 +229,11 @@ fn what_the_goal_builds_of_ring_cost_on_the_stub() {
     within_two_percent("worst view", worst_view.0, VIEW_WORST);
 }
 
-pub const MEDIAN_GOAL: u32 = 61_623;
-pub const WORST_GOAL: u32 = 1_671_322;
-pub const UNIT_ALL: u32 = 6_254;
-pub const STORED_MEDIAN: u32 = 14_880;
-pub const STORED_WORST: u32 = 30_266;
-pub const SLICE_WORST: u32 = 108_423;
-pub const VIEW_MEDIAN: u32 = 59_055;
-pub const VIEW_WORST: u32 = 4_675_445;
+pub const MEDIAN_GOAL: u32 = 62_554;
+pub const WORST_GOAL: u32 = 1_676_838;
+pub const UNIT_ALL: u32 = 6_321;
+pub const STORED_MEDIAN: u32 = 15_144;
+pub const STORED_WORST: u32 = 30_530;
+pub const SLICE_WORST: u32 = 108_687;
+pub const VIEW_MEDIAN: u32 = 60_174;
+pub const VIEW_WORST: u32 = 4_694_301;

@@ -1,0 +1,231 @@
+//! pw_goal and pw_goal_more through their far entries on the reference OS with the shipped
+//! libraries, ignored in the default run: what a goal's statement costs uncut, a unit, a slice at
+//! the budget, a stored statement, and the sum over a view, printed and pinned.
+
+use crate::app::*;
+use crate::list_real::{PROP, RING};
+use crate::list_rig::Lister;
+use crate::pw_rom::*;
+use crate::support::SPARE_PAGE;
+
+const PRED: usize = 1;
+/// PW_GOAL_BUDGET and the tick's worth of T-states a slice may take: a tenth of 100,000.
+const SLICE_CEILING: u32 = 110_000;
+const VIEW_LIMITS: [u64; 2] = [1_800_000, 6_000_000];
+
+fn put(app: &mut App, label: &str, bytes: &[u8]) {
+    let at = usize::from(app.label(label) - 0xC000);
+    app.m.ram_page(SPARE_PAGE)[at..at + bytes.len()].copy_from_slice(bytes);
+}
+
+fn get(app: &mut App, label: &str, len: usize) -> Vec<u8> {
+    let at = usize::from(app.label(label) - 0xC000);
+    app.m.ram_page(SPARE_PAGE)[at..at + len].to_vec()
+}
+
+fn word(app: &mut App, label: &str) -> usize {
+    let b = get(app, label, 2);
+    usize::from(b[0]) | usize::from(b[1]) << 8
+}
+
+/// Sets the bytes fm will set: the kernel's ready word, fm's open mark, a walk fm took over, the end
+/// of fm's loaded tokens and the free end of the tree store.
+fn order(app: &mut App) {
+    for (var, value) in [
+        ("kv_ready", "FM_OWNED"),
+        ("fv_open", "FM_OPEN_MAGIC"),
+        ("fv_tokp", "FM_TOKENS"),
+        ("fv_tre", "FM_TREES"),
+    ] {
+        let value = app.label(value);
+        put(app, var, &value.to_le_bytes());
+    }
+    put(app, "fv_walk", &[1]);
+}
+
+fn goal(app: &mut App, g: u8, budget: u16) -> Done {
+    app.poke(BLOCK_AT, &[MARK; 255]);
+    let input = In {
+        a: g,
+        bc: budget,
+        de: BLOCK_AT,
+        f: 0xFF,
+        ..In::default()
+    };
+    call(app, "far_pw_goal", input)
+}
+
+fn goal_more(app: &mut App, budget: u16) -> Done {
+    let input = In {
+        a: 0x55,
+        bc: budget,
+        de: BLOCK_AT,
+        f: 0xFF,
+        ..In::default()
+    };
+    call(app, "far_pw_goal_more", input)
+}
+
+#[derive(Default)]
+struct Survey {
+    /// Uncut cost, units, kind and name of every goal, in library order.
+    goals: Vec<(u32, usize, u8, String)>,
+    /// Views: the goal's own cost, with its subgoals', and the theorem's walk.
+    views: Vec<(u64, u64, String)>,
+    /// The worst slice of a start and of a continue at budget 1, and the goals cut.
+    start: (u32, String),
+    more: (u32, String),
+    cut: usize,
+}
+
+fn percentile(sorted: &[u64], per: usize) -> u64 {
+    sorted[(sorted.len() - 1) * per / 100]
+}
+
+fn survey(stage: usize, every: usize) -> Survey {
+    let mut list = Lister::on_rom(stage);
+    let bytes = list.built.library.clone().unwrap();
+    let ring = Ring::of(&bytes);
+    let tc = provable(&bytes);
+    let app = &mut list.run.shell.app;
+    let mut s = Survey::default();
+    for &n in &ring.theorems {
+        let walk = shape(app, tc, n as u16, 0);
+        if walk.status() == SYNTAX {
+            continue;
+        }
+        assert_eq!(walk.status(), 0, "{}", ring.labels[n]);
+        order(app);
+        let goals = get(app, "pv_goals", 1)[0] as usize;
+        let links = word(app, "pv_links");
+        let starts: Vec<usize> = get(app, "pw_lstart", 2 * goals)
+            .chunks(2)
+            .map(|c| usize::from(c[0]) | usize::from(c[1]) << 8)
+            .collect();
+        let linked = get(app, "pw_links", links);
+        let name = |g: usize| format!("{} {g}", ring.labels[n]);
+        let mut cost = Vec::new();
+        for g in 0..goals {
+            let done = goal(app, g as u8, 0);
+            assert_eq!(done.status(), 0, "{}", name(g));
+            let kind = (done.regs.bc & 0xFF) as u8;
+            let units = if kind == 0 {
+                let big = goal(app, g as u8, 60_000);
+                assert_eq!(big.status(), 0);
+                60_000 - word(app, "pv_left")
+            } else {
+                1
+            };
+            cost.push(done.tstates);
+            s.goals.push((done.tstates, units, kind, name(g)));
+        }
+        for g in 0..goals {
+            let end = starts.get(g + 1).copied().unwrap_or(links);
+            let own = u64::from(cost[g]);
+            let subs: u64 = linked[starts[g]..end]
+                .iter()
+                .map(|&x| u64::from(cost[usize::from(x)]))
+                .sum();
+            s.views.push((own + subs, u64::from(walk.tstates), name(g)));
+        }
+        // every goal's slices, for the library's every-th goals and the dearest
+        for g in (0..goals).filter(|&g| (s.goals.len() - goals + g).is_multiple_of(every)) {
+            s.cut += 1;
+            let mut out = goal(app, g as u8, 1);
+            if out.tstates > s.start.0 {
+                s.start = (out.tstates, name(g));
+            }
+            while out.status() == MORE {
+                out = goal_more(app, 1);
+                if out.tstates > s.more.0 {
+                    s.more = (out.tstates, name(g));
+                }
+            }
+            assert_eq!(out.status(), 0);
+        }
+    }
+    s
+}
+
+fn report(name: &str, s: &Survey) {
+    let mut replaced: Vec<&(u32, usize, u8, String)> =
+        s.goals.iter().filter(|g| g.2 == 0).collect();
+    replaced.sort_by_key(|g| g.0);
+    let (med, worst) = (replaced[replaced.len() / 2], replaced.last().unwrap());
+    let (t, u): (u64, usize) = replaced
+        .iter()
+        .fold((0, 0), |(t, u), g| (t + u64::from(g.0), u + g.1));
+    println!(
+        "{name}: {} goals, {} replaced; uncut replaced median {} ({}), worst {} ({}, {} units)",
+        s.goals.len(),
+        replaced.len(),
+        med.0,
+        med.3,
+        worst.0,
+        worst.3,
+        worst.1
+    );
+    println!("{name}: a unit all over all {}", t / u as u64);
+    for kind in [1u8, 2] {
+        let mut v: Vec<u32> = s
+            .goals
+            .iter()
+            .filter(|g| g.2 == kind)
+            .map(|g| g.0)
+            .collect();
+        v.sort_unstable();
+        println!(
+            "{name}: kind {kind}: {} goals, median {}, worst {}",
+            v.len(),
+            v[v.len() / 2],
+            v[v.len() - 1]
+        );
+    }
+    println!(
+        "{name}: slices at budget 1 over {} goals: worst start {} ({}), worst continue {} ({})",
+        s.cut, s.start.0, s.start.1, s.more.0, s.more.1
+    );
+    for (what, pick) in [("goals only", false), ("walk + find + goals", true)] {
+        let mut v: Vec<u64> = s
+            .views
+            .iter()
+            .map(|x| {
+                x.0 + if pick {
+                    x.1 + u64::from(FIND_DEEPEST)
+                } else {
+                    0
+                }
+            })
+            .collect();
+        v.sort_unstable();
+        let worst = s.views.iter().max_by_key(|x| x.0).unwrap();
+        let over: Vec<usize> = VIEW_LIMITS
+            .iter()
+            .map(|&l| v.iter().filter(|&&x| x > l).count())
+            .collect();
+        println!(
+            "{name}: {} views, {what}: median {}, p90 {}, p99 {}, worst {} ({}), over 1.8M {}, over 6M {}",
+            v.len(),
+            percentile(&v, 50),
+            percentile(&v, 90),
+            percentile(&v, 99),
+            v[v.len() - 1],
+            worst.2,
+            over[0],
+            over[1]
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn what_the_goal_builds_cost_through_their_far_entries_on_the_reference_os_are_printed() {
+    for (name, stage, every) in [("prop", PROP, 1), ("pred", PRED, 1), ("ring", RING, 7)] {
+        let s = survey(stage, every);
+        report(name, &s);
+        assert!(
+            s.start.0 < SLICE_CEILING && s.more.0 < SLICE_CEILING,
+            "{name}"
+        );
+    }
+}

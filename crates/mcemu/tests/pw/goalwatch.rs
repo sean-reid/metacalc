@@ -259,10 +259,10 @@ fn reads(ctx: &Context, p: &Proof, from: usize, to: usize, out: &mut Vec<usize>)
         if k >= hyps + refs {
             let s = &p.saved[k - hyps - refs];
             reads(ctx, p, s.from, s.marker, out);
-        } else if k >= hyps {
-            if let Reference::Assertion(j) = &a.references[k - hyps] {
-                out.push(*j);
-            }
+        } else if k >= hyps
+            && let Reference::Assertion(j) = &a.references[k - hyps]
+        {
+            out.push(*j);
         }
     }
 }

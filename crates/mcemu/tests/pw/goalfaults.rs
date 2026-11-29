@@ -9,6 +9,9 @@ use crate::statement::Context;
 use crate::support::*;
 use mcpack::library::{TREES, decode, locate_sections};
 
+/// An edit of a tree: the bytes, where its body starts and its length.
+type Edit<'a> = dyn Fn(&mut [u8], usize, usize, usize) + 'a;
+
 pub const TREE: u8 = 57;
 pub const VAR: u8 = 58;
 pub const SAVED_NO: u8 = 61;
@@ -143,7 +146,7 @@ pub const FAULTS: [(&str, u8); 13] = [
 ];
 
 pub fn fault(name: &str) -> (Rig, u8) {
-    let patch = |f: &dyn Fn(&mut [u8], usize, usize, usize)| {
+    let patch = |f: &Edit<'_>| {
         faulty(|b, ctx| {
             let (_, body, len) = conclusion_tree(b, ctx, num(ctx, "ax-1"));
             f(b, body, len, 0)
