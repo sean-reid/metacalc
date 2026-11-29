@@ -139,8 +139,8 @@ impl Shell {
 
     /// The checks after a frame whose blit is done, at a point where the machine may be run: the frame is
     /// `model` when given, the controller's memory is the frame, the mask sent is `mask`, every row the
-    /// model changed is in it, and a forced full draw leaves the frame as it is. The machine ends at
-    /// app_idle if a frame was under way, and as it was otherwise.
+    /// model changed is in it, and a forced full draw leaves the frame as it is. The machine, its clock
+    /// included, ends as it was, or at the end of the reader, fm or kernel call it was inside.
     #[track_caller]
     pub fn check_frame(&mut self, what: &str, model: Option<&[u8]>, mask: Mask) {
         if let Err(Found(why)) = self.try_check_frame(what, model, mask) {
@@ -156,9 +156,14 @@ impl Shell {
         mask: Mask,
     ) -> Result<(), Found> {
         self.notes.full_next = false;
+        let as_it_was = self.app.m.snapshot();
         self.finish_frame();
-        self.try_check_done(what, model, mask)?;
-        self.try_forced_draw(what)
+        let found = self
+            .try_check_done(what, model, mask)
+            .and_then(|()| self.try_forced_draw(what));
+        self.app.m.restore(&as_it_was);
+        self.at_rest();
+        found
     }
 
     /// `try_check_frame` for the frame a blit is about to send, with the machine at the blit stub's first
