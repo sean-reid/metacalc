@@ -82,7 +82,7 @@ fn ranges(found: &[(u8, usize)]) -> Vec<String> {
 }
 
 /// A call of `target` with a marked buffer, watched. Checks the caller's state and every write.
-fn watched(rig: &mut Rig, target: &str, regs: Regs, what: &str) -> Out {
+pub fn watched(rig: &mut Rig, target: &str, regs: Regs, what: &str) -> Out {
     call_checked(rig, target, regs, what, true)
 }
 

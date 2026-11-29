@@ -119,6 +119,9 @@ pgt_arg:
 	push hl
 	PG_ROOM_BLOCK
 	pop hl
+	ld a,b
+	or c
+	jp z,pg_bad_tree
 	ldir
 	pop bc
 	pop hl
@@ -223,6 +226,9 @@ pgk_var:
 	push hl
 	PG_ROOM_BLOCK
 	pop hl
+	ld a,b
+	or c
+	jp z,pg_bad_tree
 	ldir
 	pop bc
 	pop hl

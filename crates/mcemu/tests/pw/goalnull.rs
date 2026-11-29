@@ -1,66 +1,65 @@
-//! A syntax axiom whose expression is its typecode alone, used as the argument of a float: its
-//! entry has no token after the typecode, and the build must copy none for it.
+//! An argument entry with no tree byte, or with no token after its typecode, in a library that has
+//! trees: the build refuses the first as no tree and the second as a malformed tree, and copies
+//! nothing for either.
 
 use crate::goal::*;
+use crate::goalfaults::*;
+use crate::goalwatch::watched;
 use crate::proofs::*;
 use crate::rig::BLOCK;
-use mcpack::library::decode;
 
-/// wz takes no hypothesis and holds only the typecode wff. The theorem's proof applies ax-1 with p
-/// as wz, as the first hypothesis of ax-mp.
-pub fn null_source() -> String {
-    let mut src = String::from(BASE);
-    src += "wz $a wff $.\n";
-    src += &theorem(
-        "tn",
-        &[("h", "|- ( ( -> ( q -> ) ) -> q )")],
-        "|- q",
-        &["wz", "wi", "ax-1", "ax-mp"],
-        &[
-            Num(2),
-            Num(0),
-            Num(2),
-            Num(3),
-            Num(3),
-            Num(0),
-            Num(2),
-            Num(0),
-            Num(4),
-            Num(1),
-            Num(5),
-        ],
-    );
-    src
+/// Sets the length of the conclusion of syntax axiom wi, an argument of the goal ax-1 builds over
+/// wi(p, q) and q, to `tokens` symbols, its typecode counted.
+fn shorten_record(bytes: &mut [u8], wi: usize, tokens: u8) {
+    let l = layout(bytes, wi);
+    let at = l.pairs + 2 + 2 * get16(bytes, l.pairs);
+    assert!(bytes[at] > tokens, "wi has a conclusion longer than {tokens}");
+    bytes[at] = tokens;
 }
 
-/// The same with an axiom whose statement parses only if wz stands for the empty first operand of
-/// wi.
-fn used_source() -> String {
-    format!("{}az $a |- ( -> q ) $.\n", null_source())
+fn conclusion_len(bytes: &[u8], wi: usize) -> u8 {
+    let l = layout(bytes, wi);
+    bytes[l.pairs + 2 + 2 * get16(bytes, l.pairs)]
 }
 
 #[test]
-fn an_argument_entry_with_no_token_after_its_typecode_cannot_reach_the_build() {
-    let src = null_source();
-    let bytes = packed(&src);
-    let library = decode(&bytes).unwrap();
-    let sections = library.sections.as_ref().expect("a library with sections");
-    assert!(
-        sections.trees.is_none(),
-        "no tree is stored when no statement parses"
-    );
-    let n = number_of(&bytes, "tn");
-    let mut rig = walked(&bytes, usize::from(n));
-    rig.poke(BLOCK, &[0xE7; 255]);
-    let status = rig.call(GOAL, goal_regs(0, 0)).status();
-    assert_eq!(
-        status, NO_TREE,
-        "the build refuses before it copies an argument"
-    );
-    let used = packed(&used_source());
-    let sections = decode(&used).unwrap().sections.expect("sections");
-    assert!(
-        sections.trees.is_none(),
-        "a statement that parses only through wz gets no grammar either"
-    );
+fn the_unpatched_fixture_builds_the_goal_whose_argument_the_faults_empty() {
+    let len = std::cell::Cell::new(0);
+    let f = faulty(|b, ctx| len.set(conclusion_tree(b, ctx, num_of(b, "wi")).2));
+    let mut rig = f.rig();
+    rig.poke(BLOCK, &[NOT_FOUND; 255]);
+    let out = rig.call(GOAL, goal_regs(f.goal, 0));
+    assert_eq!(out.status(), 0);
+    assert!(conclusion_len(&f.bytes, f.wi) > 1);
+    assert!(len.get() > 0);
+}
+
+fn num_of(bytes: &[u8], label: &str) -> usize {
+    number_of(bytes, label) as usize
+}
+
+#[test]
+fn an_argument_with_a_tree_of_no_byte_is_refused_as_no_tree_and_copies_nothing() {
+    let wi = faulty(|_, _| {}).wi;
+    let at = std::cell::Cell::new(0);
+    let f = faulty(|b, ctx| {
+        let (hdr, _, len) = conclusion_tree(b, ctx, wi);
+        assert!(len > 0, "wi stores a tree");
+        b[hdr] = 0;
+        at.set(hdr);
+    });
+    assert_eq!(f.bytes[at.get()], 0, "wi's tree has no byte");
+    let mut rig = f.rig();
+    let out = watched(&mut rig, GOAL, goal_regs(f.goal, 0), "a tree of no byte");
+    assert_eq!(out.status(), NO_TREE, "the reader takes a tree of no byte for no tree");
+}
+
+#[test]
+fn an_argument_with_no_token_after_its_typecode_is_refused_as_a_malformed_tree_and_copies_nothing() {
+    let wi = faulty(|_, _| {}).wi;
+    let f = faulty(|b, _| shorten_record(b, wi, 1));
+    assert_eq!(conclusion_len(&f.bytes, f.wi), 1);
+    let mut rig = f.rig();
+    let out = watched(&mut rig, GOAL, goal_regs(f.goal, 0), "no token");
+    assert_eq!(out.status(), TREE);
 }
