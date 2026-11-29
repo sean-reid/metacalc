@@ -98,7 +98,7 @@ check-statecheck: $(BUILD)/statecheck.8xk
 
 all: $(BUILD)/lcdcheck.8xk
 
-$(BUILD)/lcdcheck.8xk: lcdcheck.z80 lcdcheck.inc lcdblit.inc lcdread.inc lcdscreen.inc onbreak.inc printnum.inc ../ui/ram.inc ../app/src/header.inc ../app/src/equates.inc ../app/src/ram_map.inc
+$(BUILD)/lcdcheck.8xk: lcdcheck.z80 lcdcheck.inc lcdblit.inc lcdread.inc lcdcmp.inc lcdscreen.inc lcdsys.inc lcdtext.inc onbreak.inc printnum.inc ../ui/ram.inc ../app/src/header.inc ../app/src/equates.inc ../app/src/ram_map.inc
 	mkdir -p "$(BUILD)"
 	$(ASM) -L -I ../app/src -I .. -I . lcdcheck.z80 $@
 
