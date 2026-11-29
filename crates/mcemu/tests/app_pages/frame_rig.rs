@@ -33,7 +33,6 @@ thread_local! {
     static FORCED: Cell<bool> = const { Cell::new(true) };
     static FUNNEL: Cell<bool> = const { Cell::new(true) };
     static ENTERED: Cell<usize> = const { Cell::new(0) };
-    static BOUNDS: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
     static MASKS: RefCell<BTreeMap<(u8, u8), usize>> = const { RefCell::new(BTreeMap::new()) };
 }
 
@@ -42,12 +41,32 @@ thread_local! {
 pub struct Notes {
     /// The model's frame the last check passed, the one before the key that drew the next frame.
     before: Option<Vec<u8>>,
+    /// How many times scr_idle had been called when the last key reached scr_key.
+    keyed: Option<u16>,
     /// The mask the next frame's blit must have sent, when it is not the screen's usual.
     mask: Option<Mask>,
     /// The model's frame before the key and after it, when the walk has them.
     model: Option<(Vec<u8>, Vec<u8>)>,
     full_next: bool,
-    injected: bool,
+    /// The refusals `Lister::fail_at` armed, by slot: the call that is refused.
+    refusals: BTreeMap<usize, u8>,
+    /// Whether a refusal could still decide a read when the last frame was decided.
+    armed_last: bool,
+    /// The frame number the forced draw was decided for and whether it runs.
+    decided: Option<(u16, bool)>,
+    last_forced: Option<u16>,
+    pub counts: Counts,
+}
+
+/// What the checks of one shell did, a frame counted once however many times it is checked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counts {
+    /// Frames checked.
+    pub frames: usize,
+    /// Frames the forced full draw was compared on (check c).
+    pub forced: usize,
+    /// Frames whose rows were bounded by a model frame before the key and after it (check d).
+    pub bounded: usize,
 }
 
 /// Frames checked on this thread since the last `reset_mask_counts`, by the mask the blit sent.
@@ -117,12 +136,6 @@ fn enter_funnel() -> bool {
     on
 }
 
-/// Frames checked on this thread whose rows the blit sent were compared with the rows the model's frames
-/// before and after the key differ in, and frames that had no model frame to compare.
-pub fn bound_counts() -> (usize, usize) {
-    BOUNDS.with(|c| *c.borrow())
-}
-
 /// Frames of one kind of screen by how much they sent: a move in view (some rows), scrolled by one
 /// (rows 0 to 6) and everything (FFh).
 #[derive(Debug, PartialEq, Eq)]
@@ -144,7 +157,6 @@ pub fn kinds_of(kind: u8) -> Kinds {
 }
 
 pub fn reset_mask_counts() {
-    BOUNDS.with(|c| *c.borrow_mut() = (0, 0));
     MASKS.with(|c| c.borrow_mut().clear());
 }
 
@@ -189,15 +201,46 @@ impl Shell {
         self.app.poke(SAVE_SCREEN, &pixels);
     }
 
-    /// Reads of the library are made to fail inside the draws from now on, so a frame is not a function
-    /// of the screen's state and a forced full draw is not compared with it.
-    pub fn refusals_injected(&mut self) {
-        self.notes.injected = true;
+    /// The `call`th call of the hook in `slot` is refused: a frame drawn while it can still decide a
+    /// read, and the frame it was decided in, is not a function of the screen's state, so no forced full
+    /// draw is compared with it.
+    pub fn refusal_armed(&mut self, slot: usize, call: u8) {
+        self.notes.refusals.insert(slot, call);
+        self.notes.armed_last = true;
     }
 
-    /// Reads of the library no longer fail inside the draws.
+    /// No refusal is armed any more; the forced draw is compared again from the next frame.
     pub fn clear_refusals(&mut self) {
-        self.notes.injected = false;
+        self.notes.refusals.clear();
+        self.notes.armed_last = false;
+    }
+
+    /// What the frame checks of this shell have done.
+    pub fn counts(&self) -> Counts {
+        self.notes.counts
+    }
+
+    /// Whether some armed refusal has calls left before the one it refuses.
+    fn refusal_pending(&mut self) -> bool {
+        let slots: Vec<(usize, u8)> = self.notes.refusals.iter().map(|(&s, &c)| (s, c)).collect();
+        slots.into_iter().any(|(slot, call)| {
+            let at = crate::list_rig::FAIL_COUNTERS + 2 * slot as u16;
+            let b = self.peek(at, 2);
+            u16::from_le_bytes([b[0], b[1]]) < u16::from(call)
+        })
+    }
+
+    /// Whether the forced draw runs for frame number `frame`: not while a refusal can still decide a
+    /// read, nor on the frame the last one was decided in.
+    fn forced_runs(&mut self, frame: u16) -> bool {
+        if let Some((_, runs)) = self.notes.decided.filter(|&(n, _)| n == frame) {
+            return runs;
+        }
+        let pending = self.refusal_pending();
+        let runs = !(pending || self.notes.armed_last);
+        self.notes.armed_last = pending;
+        self.notes.decided = Some((frame, runs));
+        runs
     }
 
     /// The model's frame before the key that draws the next frame checked and after it.
@@ -215,10 +258,19 @@ impl Shell {
         self.app.driver != DRIVER
     }
 
-    /// The mask a frame of the top screen sends unless told otherwise: every row, except the checking
-    /// screen's own frames, which send the rows they wrote.
+    /// A key has just reached scr_key: the frame drawn before scr_idle runs again is the key's.
+    pub fn note_key(&mut self) {
+        let idles = self.app.peek(IDLES, 2);
+        self.notes.keyed = Some(u16::from_le_bytes([idles[0], idles[1]]));
+    }
+
+    /// The mask a frame of the top screen sends unless told otherwise: every row, except a frame the
+    /// checking screen's idle routine drew on its own, which sends the rows it wrote. A frame is the key's
+    /// when no call of scr_idle has run since the last key reached scr_key.
     fn usual_mask(&mut self) -> Mask {
-        if self.top_kind() == KIND_CHECKING {
+        let idles = self.idle_calls();
+        let after_key = self.notes.keyed == Some(idles);
+        if self.top_kind() == KIND_CHECKING && !after_key {
             Mask::Idle
         } else {
             Mask::Full
@@ -280,9 +332,10 @@ impl Shell {
         self.notes.full_next = false;
         let as_it_was = self.app.m.snapshot();
         self.finish_frame();
-        let found = self
-            .try_check_done(what, model, mask)
-            .and_then(|()| self.try_forced_draw(what));
+        let found = self.try_check_done(what, model, mask).and_then(|()| {
+            let frame = self.blits();
+            self.try_forced_draw(what, frame)
+        });
         self.app.m.restore(&as_it_was);
         self.at_rest();
         found
@@ -295,7 +348,8 @@ impl Shell {
             return Ok(());
         }
         let at_stub = self.app.m.snapshot();
-        let forced = self.try_forced_draw(what);
+        let frame = self.blits() + 1;
+        let forced = self.try_forced_draw(what, frame);
         let mask = self.frame_mask();
         let done = forced.and_then(|()| {
             self.finish_blit_from_stub();
@@ -378,17 +432,13 @@ impl Shell {
             (None, Some(new)) => self.notes.before.clone().map(|old| (old, new.clone())),
             (None, None) => None,
         };
-        match &bound {
-            Some((old, new)) => {
-                let changed = rows_differing(old, new);
-                if changed & !sent != 0 {
-                    return fail(format!(
-                        "rows {changed:02X} changed and the blit sent {sent:02X}"
-                    ));
-                }
-                BOUNDS.with(|c| c.borrow_mut().0 += 1);
+        if let Some((old, new)) = &bound {
+            let changed = rows_differing(old, new);
+            if changed & !sent != 0 {
+                return fail(format!(
+                    "rows {changed:02X} changed and the blit sent {sent:02X}"
+                ));
             }
-            None => BOUNDS.with(|c| c.borrow_mut().1 += 1),
         }
         let lcd = self.app.m.lcd_ram();
         let row = (0..64).find(|&y| {
@@ -406,6 +456,8 @@ impl Shell {
             let kind = self.top_kind();
             crate::shellrig::count_lcd_check(kind);
             MASKS.with(|c| *c.borrow_mut().entry((kind, sent)).or_default() += 1);
+            self.notes.counts.frames += 1;
+            self.notes.counts.bounded += usize::from(bound.is_some());
         }
         self.notes.before = after;
         Ok(())
@@ -413,11 +465,18 @@ impl Shell {
 
     /// Whether the frame a full draw of the top screen makes, with scr_patch 0, is the frame in the
     /// buffer; the machine is put back exactly as it was.
-    pub fn try_forced_draw(&mut self, what: &str) -> Result<(), Found> {
-        if self.notes.injected || !FORCED.with(|f| f.get()) {
+    pub fn try_forced_draw(&mut self, what: &str, frame: u16) -> Result<(), Found> {
+        if !FORCED.with(|f| f.get()) {
             return Ok(());
         }
         self.at_rest();
+        if !self.forced_runs(frame) {
+            return Ok(());
+        }
+        if self.notes.last_forced != Some(frame) {
+            self.notes.last_forced = Some(frame);
+            self.notes.counts.forced += 1;
+        }
         let frame = self.app.m.read_ram(UI_FRAME, FRAME_LEN);
         let snapshot = self.app.m.snapshot();
         let patch = self.app.label("scr_patch");

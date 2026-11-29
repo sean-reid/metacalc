@@ -315,7 +315,7 @@ impl Lister {
     pub fn fail_at(&mut self, slot: usize, stub: &str, call: u8, status: u8) {
         assert!(slot < 4 && status != 0);
         let built = self.built;
-        self.run.shell.refusals_injected();
+        self.run.shell.refusal_armed(slot, call);
         let page = if stub.starts_with("far_fm_") {
             "far_page1"
         } else {

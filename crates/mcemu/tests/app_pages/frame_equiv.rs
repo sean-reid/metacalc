@@ -3,7 +3,7 @@
 //! same registers, clock, RAM, LCD memory, port reads and LCD port accesses.
 
 use crate::frame_rig::{
-    Mask, bound_counts, funnel_entries, mask_counts, reset_mask_counts, set_forced_draw, set_funnel,
+    Counts, Mask, funnel_entries, mask_counts, reset_mask_counts, set_forced_draw, set_funnel,
 };
 use crate::sections_rig::*;
 use crate::shellrig::*;
@@ -73,7 +73,7 @@ fn capture(shell: &mut Shell) -> Ended {
 
 /// The scripted walk, with the funnel of frame checks on or off and its forced full draw on or off,
 /// captured at the start, after the sections screen opens, after seven DOWN, after two UP, and at the end.
-fn walk(funnel: bool, forced: bool) -> Vec<Ended> {
+fn walk(funnel: bool, forced: bool) -> (Vec<Ended>, Counts) {
     let _funnel = set_funnel(funnel);
     let _forced = set_forced_draw(forced);
     let mut walker = Walker::on_list(rich(), None, 5);
@@ -103,7 +103,7 @@ fn walk(funnel: bool, forced: bool) -> Vec<Ended> {
     walker.open();
     walker.press(DOWN, Key::Down);
     points.push(capture(&mut walker.list.run.shell));
-    points
+    (points, walker.list.run.shell.counts())
 }
 
 fn same(a: &[Ended], b: &[Ended], what: &str) {
@@ -131,19 +131,22 @@ fn same(a: &[Ended], b: &[Ended], what: &str) {
 fn a_walk_with_the_frame_checks_ends_as_one_with_no_check_at_all() {
     reset_mask_counts();
     let before = funnel_entries();
-    let raw = walk(false, false);
+    let (raw, none) = walk(false, false);
     assert_eq!(funnel_entries(), before, "the raw walk ran no frame check");
-    let checked = walk(true, true);
+    assert_eq!(none, Counts::default(), "and counted nothing");
+    let (checked, counts) = walk(true, true);
     let entered = funnel_entries() - before;
     let masks = mask_counts();
-    let (bounded, unbounded) = bound_counts();
-    println!(
-        "{entered} checks, {bounded} frames bounded by the model's frames, {unbounded} with none"
-    );
+    println!("{entered} checks, {counts:?}");
     assert!(entered > 27, "{entered} frame checks ran");
     assert!(
-        bounded > 20,
-        "{bounded} frames of the walk have the model's rows to cover"
+        counts.bounded > 20,
+        "{} frames of the walk have the model's rows to cover",
+        counts.bounded
+    );
+    assert_eq!(
+        counts.forced, counts.frames,
+        "every frame had a forced draw"
     );
     assert!(
         masks.len() >= 3 && masks.contains_key(&0xFF) && masks.contains_key(&0x7F),
@@ -172,7 +175,7 @@ fn a_walk_with_the_frame_checks_ends_as_one_with_no_check_at_all() {
 
 #[test]
 fn a_walk_with_the_forced_full_draw_ends_as_one_without_it() {
-    let (with, without) = (walk(true, true), walk(true, false));
+    let ((with, _), (without, _)) = (walk(true, true), walk(true, false));
     same(&with, &without, "forced against not forced");
 }
 
@@ -193,8 +196,9 @@ fn a_forced_draw_alone_leaves_the_machine_as_it_found_it() {
     shell.at_rest();
     let before = drained(capture(shell));
     let clock = shell.app.m.clock();
+    let frame = shell.blits();
     shell
-        .try_forced_draw("one move")
+        .try_forced_draw("one move", frame)
         .expect("the frame is the full draw's");
     let after = vec![capture(shell)];
     assert_eq!(after[0].clock, clock, "the clock did not move");
