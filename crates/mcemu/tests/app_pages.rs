@@ -96,6 +96,8 @@ mod dist_real;
 mod dist_real_scroll;
 #[path = "app_pages/dist_refuse.rs"]
 mod dist_refuse;
+#[path = "app_pages/dist_refuse_scroll.rs"]
+mod dist_refuse_scroll;
 #[path = "app_pages/dist_rig.rs"]
 mod dist_rig;
 #[path = "app_pages/dist_rows.rs"]
