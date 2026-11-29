@@ -45,6 +45,20 @@ pub fn within(statements: &[&Expr]) -> bool {
         && statements.iter().all(|e| statement_within(e))
 }
 
+/// How many of `subgoals`, in order, a view of `goal` takes: the goal is always taken, and a
+/// subgoal is while the goal and the subgoals taken before it are inside every cap. The first one
+/// that is not, and every one after it, is left out, whatever its own size.
+pub fn subgoals_within(goal: &Expr, subgoals: &[Expr]) -> usize {
+    let mut taken = vec![goal];
+    for subgoal in subgoals {
+        taken.push(subgoal);
+        if !within(&taken) {
+            return taken.len() - 2;
+        }
+    }
+    subgoals.len()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
