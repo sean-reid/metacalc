@@ -8,7 +8,7 @@ use crate::app::LIBRARY_PAGE;
 use crate::checkrig::Run;
 use crate::dist_errors::{with_title, without_rows};
 use crate::dist_lib::{self, SCROLL, record_offset};
-use crate::dist_refuse::{Drawn, placed, row_position, stopped_at};
+use crate::dist_refuse::{placed, row_position, stopped_at};
 use crate::dist_rig::*;
 use crate::dist_straddle::axiom;
 use crate::shellrig::*;
@@ -152,14 +152,14 @@ fn draw_with(on_theorem: OnTheorem, patch: MakePatch) -> Vec<u8> {
     frame
 }
 
-/// The third pair of row 3 of SCROLL, in the middle of a row of six.
+/// The third pair of row 6 of SCROLL, in the middle of the row the first scroll down draws.
 fn middle_pair(lib: &Lib, n: usize) -> usize {
     let q = placed(lib, n)
         .iter()
-        .find(|(r, p, _)| *r == 3 && row_position(lib, n, *p).1 == 2)
+        .find(|(r, p, _)| *r == 6 && row_position(lib, n, *p).1 == 2)
         .map(|(_, p, _)| *p)
-        .expect("the third pair of row 3");
-    assert_eq!(row_position(lib, n, q), (3, 2));
+        .expect("the third pair of row 6");
+    assert_eq!(row_position(lib, n, q), (6, 2));
     q
 }
 
@@ -180,11 +180,11 @@ fn pair_ids(on_theorem: OnTheorem, os: &str) {
         let patch = |lib: &[u8], n: usize| pair_id(lib, n, q, second, id);
         enter_refused(on_theorem, SCROLL, &patch, INDEX, &at);
         let got = draw_with(on_theorem, &patch);
-        let want = stopped_at(&lib, n, 1, q, Drawn::Nothing);
+        let want = stopped_at(&lib, n, 1, q);
         same_frame(&at, &got, &want);
         assert_ne!(
             want,
-            stopped_at(&lib, n, 1, q + 1, Drawn::Nothing),
+            stopped_at(&lib, n, 1, q + 1),
             "{at}: the pairs after the refusal are not drawn"
         );
         checked += 1;

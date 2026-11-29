@@ -124,6 +124,12 @@ fn each_routine_writes_only_the_regions_and_variables_the_header_names() {
     assert_eq!(names(&key), set(&["SCR_VARS"]), "the push's key");
     let enter = watched(&mut walker, "dist_enter");
     let draw = watched(&mut walker, "dist_draw");
+    let patch = walker.list.run.shell.app.label("scr_patch");
+    assert_eq!(
+        walker.list.run.peek(patch, 1),
+        [0],
+        "the first draw is a full one"
+    );
     walker.list.run.release(F2);
     walker.list.run.run(3_000_000);
     walker.list.ui.press(Key::F2);
@@ -131,7 +137,11 @@ fn each_routine_writes_only_the_regions_and_variables_the_header_names() {
     let app = &walker.list.run.shell.app;
     let first = app.label("DV_ASSERT");
     let end = app.label("DV_VARS_END");
+    let table = app.label("DV_TABLE");
+    let note = app.label("DV_NOTE");
+    let table_end = app.label("DV_END");
     let base = app.label("FM_SCRATCH");
+    let copy = base + app.label("DIST_COPY_SIZE");
     let lib = lib_of(built);
     let font = mcglyph::Font::builtin();
     let codes = lib
@@ -151,26 +161,13 @@ fn each_routine_writes_only_the_regions_and_variables_the_header_names() {
             .filter(|a| (first..end).contains(a))
             .collect()
     };
-    for (what, writes, want) in [
-        (
-            "the enter",
-            &enter,
-            set(&["APP_TEXT", "FM_SCRATCH", "FAR_VARS", "LIB_STATE"]),
-        ),
-        (
-            "the draw",
-            &draw,
-            set(&[
-                "APP_TEXT",
-                "APP_STAGE",
-                "FM_SCRATCH",
-                "FAR_VARS",
-                "LIB_STATE",
-                "UI_FRAME",
-                "UI_VARS",
-            ]),
-        ),
-    ] {
+    let label = lib.label(n);
+    let label_room = label.len().min(usize::from(app.label("LIST_LABEL_MAX"))) + 1;
+    let glyphs = 1 + codes;
+    let regions_of = |writes: &[(String, u16, bool)],
+                      what: &str,
+                      want: BTreeSet<String>,
+                      drew: bool| {
         println!("{what}: {:?}", names(writes));
         assert_eq!(names(writes), want, "{what}: the regions written");
         assert!(
@@ -183,30 +180,65 @@ fn each_routine_writes_only_the_regions_and_variables_the_header_names() {
             .map(|w| w.1)
             .collect();
         assert!(!in_text.is_empty(), "{what}: APP_TEXT was written");
+        let upto = if what == "the enter" { table_end } else { end };
         assert!(
-            in_text.iter().all(|a| (first..end).contains(a)),
-            "{what}: every write to APP_TEXT is a variable of the screen, {first:04X} to {end:04X}: {in_text:04X?}"
+            in_text.iter().all(|a| (first..upto).contains(a)),
+            "{what}: every write to APP_TEXT is a variable of the screen, {first:04X} to {upto:04X}: {in_text:04X?}"
         );
-        let label = lib.label(n);
+        let wrote_table = in_text.iter().any(|a| (table..table_end).contains(a));
+        assert_eq!(
+            wrote_table,
+            what == "the enter",
+            "{what}: the row table is the enter's"
+        );
         let scratch: Vec<u16> = writes
             .iter()
             .filter(|w| w.0 == "FM_SCRATCH")
             .map(|w| w.1 - base)
             .collect();
         assert!(!scratch.is_empty(), "{what}: FM_SCRATCH was written");
-        let glyphs = 1 + codes;
-        let label_room = label.len().min(usize::from(app.label("LIST_LABEL_MAX"))) + 1;
         let inside = |at: u16| {
             let at = usize::from(at);
             at < glyphs
-                || (what == "the draw" && (at < label.len() || (64..64 + label_room).contains(&at)))
+                || (drew
+                    && (at < label.len()
+                        || (64..64 + label_room).contains(&at)
+                        || (128..128 + glyphs).contains(&at)))
         };
         assert!(
             scratch.iter().all(|&a| inside(a)),
-            "{what}: every write to FM_SCRATCH is a symbol's {glyphs} bytes of codes, or the label's: {scratch:?}"
+            "{what}: every write to FM_SCRATCH is a symbol's {glyphs} bytes of codes, the copy of the first at +128 or the label's: {scratch:?}"
         );
-    }
+        if drew {
+            assert!(
+                scratch.iter().any(|&a| a >= 128),
+                "{what}: the first token is copied aside"
+            );
+        }
+        assert!(
+            writes.iter().all(|w| w.1 != note),
+            "{what}: the note is the key's"
+        );
+    };
+    regions_of(
+        &enter,
+        "the enter",
+        set(&["APP_TEXT", "FM_SCRATCH", "FAR_VARS", "LIB_STATE"]),
+        false,
+    );
+    let all_draw = set(&[
+        "APP_TEXT",
+        "APP_STAGE",
+        "FM_SCRATCH",
+        "FAR_VARS",
+        "LIB_STATE",
+        "UI_FRAME",
+        "UI_VARS",
+    ]);
+    regions_of(&draw, "the full draw", all_draw, true);
+    assert_eq!(copy, base + 128);
     let mut seen = BTreeSet::new();
+    let mut partial = Vec::new();
     for (scan, key, moves) in [
         (DOWN, Key::Down, true),
         (DOWN, Key::Down, false),
@@ -218,6 +250,10 @@ fn each_routine_writes_only_the_regions_and_variables_the_header_names() {
     ] {
         walker.list.run.press(scan);
         let writes = watched(&mut walker, "dist_key");
+        if moves {
+            let part = watched(&mut walker, "dist_draw");
+            partial.push(part);
+        }
         walker.list.run.release(scan);
         walker.list.run.run(3_000_000);
         walker.list.ui.press(key);
@@ -227,18 +263,39 @@ fn each_routine_writes_only_the_regions_and_variables_the_header_names() {
         match (scan, moves) {
             (CLEAR, _) | (_, false) => assert!(writes.is_empty(), "{scan:02X}: nothing written"),
             (_, true) => {
-                assert_eq!(wrote, set(&["SCR_STACK"]), "{scan:02X}: the frame only");
+                assert_eq!(
+                    wrote,
+                    set(&["SCR_STACK", "SCR_VARS", "APP_TEXT"]),
+                    "{scan:02X}: the frame, the flag and the note"
+                );
                 let frame = walker.list.run.shell.app.label("SCR_STACK") + 16 * 3 + 4;
+                let flag = walker.list.run.shell.app.label("scr_patch");
                 let mut at: Vec<u16> = writes.iter().map(|w| w.1).collect();
                 at.sort_unstable();
+                let mut want = vec![frame, frame + 1, flag, note];
+                want.sort_unstable();
                 assert_eq!(
-                    at,
-                    vec![frame, frame + 1],
-                    "{scan:02X}: bytes 4 and 5 of the frame"
+                    at, want,
+                    "{scan:02X}: bytes 4 and 5 of the frame, scr_patch and the note"
                 );
             }
         }
         seen.insert((scan, moves));
     }
     assert_eq!(seen.len(), 7);
+    assert_eq!(partial.len(), 2, "a partial draw after each way of moving");
+    for (draw, what) in partial
+        .iter()
+        .zip(["the partial draw down", "the partial draw up"])
+    {
+        let want = set(&[
+            "APP_TEXT",
+            "FM_SCRATCH",
+            "FAR_VARS",
+            "LIB_STATE",
+            "UI_FRAME",
+            "UI_VARS",
+        ]);
+        regions_of(draw, what, want, true);
+    }
 }

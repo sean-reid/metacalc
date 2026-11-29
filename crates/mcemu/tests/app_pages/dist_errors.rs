@@ -3,6 +3,7 @@
 
 use crate::dist_lib::{self, SEVEN};
 use crate::dist_rig::*;
+use crate::frame_rig::Mask;
 use crate::shellrig::*;
 use crate::theorem_return::error_frames;
 use crate::theorem_rig::*;
@@ -84,38 +85,50 @@ fn a_refusal_in_the_enter_pushes_the_error_notice_over_the_theorem_screen() {
     assert_eq!(refused, 6);
 }
 
+/// The pairs a full draw at first row 1 walks: those of rows 1 to 6 and the first of the row after them.
+fn walked_from_row_1(rows: &[Vec<usize>]) -> usize {
+    let shown = rows.len().min(1 + mcui::canvas::CONTENT_ROWS);
+    let pairs: usize = rows[1..shown].iter().map(Vec::len).sum();
+    pairs + usize::from(rows.len() > shown)
+}
+
 #[test]
-fn a_refusal_inside_the_draw_leaves_out_what_it_refused_and_draws_the_rest() {
-    let _forced = crate::frame_rig::expect_forced_at_least(21);
+fn a_refusal_in_the_scroll_draws_everything_again_and_the_frame_is_the_models() {
     let built = dist_lib::built();
     let lib = lib_of(built);
     let n = index_of(&lib, SEVEN);
-    let label = lib.label(n).to_string();
-    let count = format!("dv {}", lib.dist(n).len());
-    for stub in [
-        "far_lib_record",
-        "far_lib_label",
-        "far_lib_read",
-        "far_lib_glyph",
+    let rows = rows_of(&lib, n);
+    assert!(rows.len() > 6, "{} rows scroll", rows.len());
+    let walked = walked_from_row_1(&rows);
+    let _forced = crate::frame_rig::expect_forced_at_least(1);
+    let mut seen = Vec::new();
+    for (stub, refused_at, calls, full) in [
+        ("far_lib_record", 1u8, 2, true),
+        ("far_lib_label", 1, 0, false),
+        ("far_lib_read", 1, 1 + walked.div_ceil(16) as u16, true),
+        ("far_lib_glyph", 1, 1 + 2 * walked as u16, true),
+        ("far_lib_glyph", 2, 2 + 2 * walked as u16, true),
     ] {
         let mut walker = on_theorem();
         open_dist(&mut walker);
-        walker.list.fail_at(0, stub, 1, 0x67);
+        walker.list.fail_at(0, stub, refused_at, 0x67);
+        let mask = if full { Mask::Full } else { Mask::Exact(0x7E) };
+        walker.list.run.shell.expect_mask(mask);
         let blits = walker.list.run.blits();
         tap(&mut walker.list, DOWN);
         let frame = walker.list.run.next_blit();
         walker.list.run.run(300_000);
         assert_eq!(walker.list.run.blits(), blits + 1, "{stub}: one frame");
-        assert!(walker.list.fail_calls(0) >= 1, "{stub}: the refusal ran");
+        assert_eq!(
+            walker.list.fail_calls(0),
+            calls,
+            "{stub} {refused_at}: the calls the draw made, the refused one and a full draw's"
+        );
         walker.list.ui.press(Key::Down);
-        let model = walker.list.shown();
         assert_eq!(model_top(&walker), 1);
-        let want = match stub {
-            "far_lib_record" => without_rows(&with_title(&model, &label, "")),
-            "far_lib_label" => with_title(&model, "", &count),
-            _ => without_rows(&model),
-        };
-        same_frame(stub, &frame, &want);
+        same_frame(stub, &frame, &walker.list.shown());
         assert_eq!(walker.list.run.top_kind(), KIND_DIST, "{stub}");
+        seen.push(full);
     }
+    assert_eq!(seen, [true, false, true, true, true]);
 }
