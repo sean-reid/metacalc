@@ -1,7 +1,7 @@
 ; probe_blit is ui_blit's instruction sequence, copied, with a count of the busy reads of every
 ; wait added right after the wait's last poll, so the gap from an LCD write to the next first poll is
 ; the same instructions as in ui_blit. Built with REF_BLIT the probe calls ui_blit itself instead,
-; which is how a test compares the two.
+; with every text row marked, which is how a test compares the two.
 ; Contract: as ui_blit (ui/blit.inc): interrupts off for the call, back as the caller had them,
 ; AF BC DE HL destroyed, the controller left in 8 bit mode with increment mode 5. The shadow
 ; registers are not touched, and the stack takes 10 bytes with the return address. It adds to

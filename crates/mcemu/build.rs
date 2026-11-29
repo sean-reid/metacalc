@@ -748,9 +748,9 @@ fn assemble_ui(out: &Path) {
     fs::create_dir_all(&font_dir).unwrap();
     fs::write(font_dir.join("font.inc"), mcglyph::z80::fonts_include()).unwrap();
     let include = dir.to_str().unwrap();
-    let assemble = |defines: &[&str], output: &Path| {
+    let assemble = |source: &Path, defines: &[&str], output: &Path| {
         spasm_try(
-            &dir.join("ui.z80"),
+            source,
             output,
             defines,
             &[
@@ -766,11 +766,18 @@ fn assemble_ui(out: &Path) {
             ],
         )
     };
-    for (name, defines) in [
-        ("ui_test", &[][..]),
-        ("ui_moved", &["UI_FRAME=$A000", "UI_VARS=$A500"][..]),
+    println!("cargo:rerun-if-changed=tests/routines/ui_ref.z80");
+    let reference = Path::new("tests/routines/ui_ref.z80");
+    for (name, source, defines) in [
+        ("ui_test", dir.join("ui.z80"), &[][..]),
+        (
+            "ui_moved",
+            dir.join("ui.z80"),
+            &["UI_FRAME=$A000", "UI_VARS=$A500"][..],
+        ),
+        ("ui_ref", reference.to_path_buf(), &[][..]),
     ] {
-        if let Err(why) = assemble(defines, &out.join(format!("{name}.bin"))) {
+        if let Err(why) = assemble(&source, defines, &out.join(format!("{name}.bin"))) {
             fail(&format!("spasm failed on the canvas image {name}: {why}"));
         }
     }
@@ -1284,7 +1291,10 @@ fn assemble_ui(out: &Path) {
             Some("the UI variables overlap, leave a gap, or run past UI_VARS_SIZE"),
         ),
     ] {
-        match (assemble(defines, &out.join("ui_probe.bin")), want) {
+        match (
+            assemble(&dir.join("ui.z80"), defines, &out.join("ui_probe.bin")),
+            want,
+        ) {
             (Ok(()), None) => {}
             (Err(why), Some(want)) if why.contains(want) => {}
             (got, _) => fail(&format!(
@@ -1295,7 +1305,11 @@ fn assemble_ui(out: &Path) {
     }
     const BOX_ERROR: &str =
         "a soft key box must span one or two whole bytes between its edge bytes";
-    match assemble(&["UI_WIDTH=250"], &out.join("ui_probe.bin")) {
+    match assemble(
+        &dir.join("ui.z80"),
+        &["UI_WIDTH=250"],
+        &out.join("ui_probe.bin"),
+    ) {
         Err(why) if why.contains(BOX_ERROR) => {}
         other => fail(&format!(
             "soft key boxes too wide for the flip gave {other:?}, not a box error"

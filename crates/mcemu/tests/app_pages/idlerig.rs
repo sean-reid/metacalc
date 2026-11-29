@@ -74,6 +74,7 @@ impl Rig {
             shell: Shell {
                 app: App::with(m, built),
                 patience: 1,
+                checked: None,
             },
             real: false,
             slices: script.slices.len(),
@@ -103,6 +104,7 @@ impl Rig {
             shell: Shell {
                 app: App::on_real_os_in(os.m, built),
                 patience: 1,
+                checked: None,
             },
             real: true,
             slices: script.slices.len(),

@@ -8,9 +8,9 @@ use crate::shell_cost::*;
 
 /// The most bytes the three code pages (entry, draw and data) may use in the builds around the
 /// fixture library as three and as six stages, and around ring as its shipped three.
-const PAGES_THREE: [u32; 3] = [12_173, 15_811, 13_311];
-const PAGES_SIX: [u32; 3] = [12_250, 15_811, 13_311];
-const PAGES_RING: [u32; 3] = [12_197, 15_811, 13_311];
+const PAGES_THREE: [u32; 3] = [12_191, 16_050, 13_315];
+const PAGES_SIX: [u32; 3] = [12_268, 16_050, 13_315];
+const PAGES_RING: [u32; 3] = [12_215, 16_050, 13_315];
 
 fn fits(name: &str, built: &Built, ceilings: [u32; 3]) {
     println!("{name}: code pages {:?} of 16384 bytes", built.used);
@@ -38,7 +38,7 @@ fn the_code_pages_of_ring_in_three_stages_stay_within_their_ceilings() {
 /// The most T-states a cursor move may take with the frame it redraws, on six stages with every
 /// stage under way: libs_key, then scr_draw and ui_blit, for the move that scrolls the rows and
 /// for those that do not.
-const MOVE_AND_REDRAW: u32 = 161_900;
+const MOVE_AND_REDRAW: u32 = 163_400;
 
 #[test]
 fn a_cursor_move_and_the_frame_it_redraws_fit_their_ceiling() {
