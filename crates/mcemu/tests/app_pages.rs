@@ -84,6 +84,8 @@ mod dist_large;
 #[allow(dead_code)]
 #[path = "app_pages/dist_lib.rs"]
 mod dist_lib;
+#[path = "app_pages/dist_long.rs"]
+mod dist_long;
 #[path = "app_pages/dist_more.rs"]
 mod dist_more;
 #[path = "app_pages/dist_power.rs"]

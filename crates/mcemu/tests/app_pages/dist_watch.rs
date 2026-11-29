@@ -67,6 +67,19 @@ fn region(app: &App, addr: u16, sp: u16) -> String {
 /// returns every write it and what it called made, each as the name of its region and, for a write the
 /// screen's own code made, whether it was.
 pub fn watched(walker: &mut Walker, label: &str) -> Vec<(String, u16, bool)> {
+    let (writes, sp) = raw_writes(walker, label);
+    let app = &walker.list.run.shell.app;
+    let (start, end) = (app.label("dist_enter"), app.label("dist_end"));
+    let own = |w: &Write| (w.pc_physical >> 14) == u32::from(BASE) && (start..end).contains(&w.pc);
+    writes
+        .iter()
+        .map(|w| (region(app, w.addr, sp), w.addr, own(w)))
+        .collect()
+}
+
+/// `watched` with every write as the emulator saw it, the writing instruction's address included, and the
+/// stack pointer at the routine's entry.
+pub fn raw_writes(walker: &mut Walker, label: &str) -> (Vec<Write>, u16) {
     let run = &mut walker.list.run;
     let at = run.shell.app.label(label);
     run.run_to_addr(label, at, WAIT);
@@ -96,13 +109,7 @@ pub fn watched(walker: &mut Walker, label: &str) -> Vec<(String, u16, bool)> {
     regs.iff1 = 1;
     regs.iff2 = 1;
     run.m().set_regs(&regs);
-    let app = &run.shell.app;
-    let (start, end) = (app.label("dist_enter"), app.label("dist_end"));
-    let own = |w: &Write| (w.pc_physical >> 14) == u32::from(BASE) && (start..end).contains(&w.pc);
-    writes
-        .iter()
-        .map(|w| (region(app, w.addr, sp), w.addr, own(w)))
-        .collect()
+    (writes, sp)
 }
 
 pub fn names(writes: &[(String, u16, bool)]) -> BTreeSet<String> {
