@@ -250,6 +250,8 @@ mod proof_calls;
 mod proof_caps;
 #[path = "app_pages/proof_order.rs"]
 mod proof_order;
+#[path = "app_pages/proof_pins.rs"]
+mod proof_pins;
 #[path = "app_pages/proof_view.rs"]
 mod proof_view;
 #[path = "app_pages/proof_view_rom.rs"]
