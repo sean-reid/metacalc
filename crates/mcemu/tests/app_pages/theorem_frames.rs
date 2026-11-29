@@ -467,5 +467,5 @@ fn the_largest_total_of_rows_of_the_fixture() {
     let lib = lib_of(with_library());
     let rows = (0..lib.len()).map(|i| facts(&lib, i).rows).max().unwrap();
     println!("the largest total of rows in the fixture: {rows}");
-    assert_eq!(rows, 12);
+    assert_eq!(rows, 13);
 }

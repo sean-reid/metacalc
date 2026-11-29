@@ -155,6 +155,10 @@ fn every_goal_of_prop_pred_and_ring_is_put_and_built_as_the_model_has_it_and_cos
             ("fm_trim", costs.trims.clone()),
             ("fm_fit_each", costs.fit.clone()),
         ] {
+            if each.is_empty() {
+                println!("{name} so far: {what}: no calls");
+                continue;
+            }
             each.sort_unstable();
             println!(
                 "{name} so far: {what}: {} calls, median {}, worst {}",

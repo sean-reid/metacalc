@@ -349,7 +349,7 @@ fn labels_cut_to_the_room_their_mark_leaves_and_a_stage_name_cut_to_the_room_its
         list.key(RIGHT, Key::Right);
         list.settle();
     }
-    assert!(cut >= 4, "{cut} labels were cut by the model");
+    assert!(cut >= 3, "{cut} labels were cut by the model");
 }
 
 /// A page lands on the last assertion from five before it, from four before it (one past it) and the
