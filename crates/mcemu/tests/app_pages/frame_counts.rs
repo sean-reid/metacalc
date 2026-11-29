@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 pub const ROW_BYTES: usize = 96;
 
 thread_local! {
-    static TOTALS: Cell<Counts> = const { Cell::new(Counts { frames: 0, forced: 0, bounded: 0 }) };
+    static TOTALS: Cell<Counts> = const { Cell::new(Counts { frames: 0, forced: 0, bounded: 0, full: 0, idle: 0 }) };
     static LCD_CHECKS: RefCell<BTreeMap<u8, usize>> = const { RefCell::new(BTreeMap::new()) };
     static MASKS: RefCell<BTreeMap<(u8, u8), usize>> = const { RefCell::new(BTreeMap::new()) };
 }
@@ -22,6 +22,10 @@ pub struct Counts {
     pub forced: usize,
     /// Frames whose rows were bounded by a model frame before the key and after it (check d).
     pub bounded: usize,
+    /// Frames held to a mask of FFh.
+    pub full: usize,
+    /// Frames the test declared idle, held only to a mask that is not 0.
+    pub idle: usize,
 }
 
 impl Counts {
@@ -31,6 +35,8 @@ impl Counts {
             frames: self.frames - before.frames,
             forced: self.forced - before.forced,
             bounded: self.bounded - before.bounded,
+            full: self.full - before.full,
+            idle: self.idle - before.idle,
         }
     }
 
@@ -40,6 +46,8 @@ impl Counts {
             frames: self.frames + other.frames,
             forced: self.forced + other.forced,
             bounded: self.bounded + other.bounded,
+            full: self.full + other.full,
+            idle: self.idle + other.idle,
         }
     }
 
@@ -143,12 +151,22 @@ pub fn rows_differing(a: &[u8], b: &[u8]) -> u8 {
 }
 
 /// Counts a frame of a screen of `kind` whose blit sent `sent`.
-pub(crate) fn count_frame(kind: u8, sent: u8, bounded: bool) {
+pub(crate) fn count_frame(kind: u8, sent: u8, bounded: bool, held: Held) {
     MASKS.with(|c| *c.borrow_mut().entry((kind, sent)).or_default() += 1);
     total(|c| {
         c.frames += 1;
         c.bounded += usize::from(bounded);
+        c.full += usize::from(held == Held::Full);
+        c.idle += usize::from(held == Held::Idle);
     });
+}
+
+/// How a counted frame's mask was held.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Held {
+    Full,
+    Idle,
+    Other,
 }
 
 /// Counts a frame a forced full draw was compared on.

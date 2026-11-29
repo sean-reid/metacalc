@@ -107,3 +107,56 @@ fn a_sections_frame_with_the_wrong_rows_or_a_full_mask_where_a_partial_one_is_du
         }
     }
 }
+
+/// Pokes ui_dirty to `dirty` at the blit stub the machine is stopped at and runs the check there.
+fn poked_check(run: &mut crate::checkrig::Run, dirty: Option<u8>) -> Result<(), Found> {
+    if let Some(dirty) = dirty {
+        let at = run.shell.app.label("ui_dirty");
+        run.shell.app.poke(at, &[dirty]);
+    }
+    run.shell.try_check_at_blit("a checking frame")
+}
+
+#[test]
+fn the_checking_screens_key_frame_is_held_to_ffh_and_a_declared_idle_frame_only_to_not_0() {
+    let mut run = crate::checkrig::Run::boot(crate::checking_frames::proofs(), None);
+    run.m().press_key(F2);
+    run.run_to("far_ui_blit", WAIT);
+    let at = run.shell.app.label("ui_dirty");
+    assert_eq!(
+        run.shell.app.peek(at, 1)[0],
+        0xFF,
+        "the push draws every row"
+    );
+    assert_eq!(
+        run.shell.top_kind(),
+        KIND_CHECKING,
+        "the frame is the checking screen's"
+    );
+    poked_check(&mut run, None).expect("the key frame as drawn passes");
+    let text = said(poked_check(&mut run, Some(0x07)));
+    assert!(text.contains("ui_sent is 07, not FF"), "{text}");
+
+    run.m().resume(1);
+    run.run_to("app_arm", WAIT);
+    run.run_to("far_ui_blit", WAIT);
+    run.shell.expect_idle_frame();
+    poked_check(&mut run, None).expect("a declared idle frame as drawn passes");
+    run.shell.expect_idle_frame();
+    poked_check(&mut run, Some(0xC0)).expect("a declared idle frame with rows 6 and 7 passes");
+    run.shell.expect_idle_frame();
+    run.shell.expect_idle_frame();
+    let text = said(poked_check(&mut run, Some(0x40)));
+    assert!(
+        text.contains("differs from the frame in text row 7"),
+        "{text}"
+    );
+    run.shell.expect_idle_frame();
+    let text = said(poked_check(&mut run, Some(0x00)));
+    assert!(text.contains("no row"), "{text}");
+    let text = said(poked_check(&mut run, Some(0x07)));
+    assert!(
+        text.contains("ui_sent is 07, not FF"),
+        "an undeclared idle frame is held to FFh: {text}"
+    );
+}

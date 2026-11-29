@@ -248,7 +248,6 @@ impl Run {
     /// A test about the gap after a release calls `Machine::release_key` itself.
     pub fn release(&mut self, scan: u8) {
         self.m().release_key(scan);
-        self.shell.note_key();
         self.m().clear_port_writes();
         scans(&self.scans).release(scan);
         let shared = Arc::clone(&self.scans);

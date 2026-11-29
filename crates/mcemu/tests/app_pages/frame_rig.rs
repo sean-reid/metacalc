@@ -20,9 +20,9 @@ const ARM_LEN: u16 = 8;
 /// The mask the blit that sent a frame must have sent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mask {
-    /// Every row: FFh, which every screen's draw but a partial one sends.
+    /// Every row: FFh, which every screen's draw but a partial one sends, and the default for every frame.
     Full,
-    /// A frame the app drew on its own, which may send only the rows it wrote: not 0.
+    /// A frame the test declared the app drew on its own, which may send only the rows it wrote: not 0.
     Idle,
     /// Exactly these rows, bit r for text row r.
     Exact(u8),
@@ -39,8 +39,6 @@ thread_local! {
 pub struct Notes {
     /// The model's frame the last check passed, the one before the key that drew the next frame.
     before: Option<Vec<u8>>,
-    /// How many times scr_idle had been called when the last key reached scr_key.
-    keyed: Option<u16>,
     /// The mask the next frame's blit must have sent, when it is not the screen's usual.
     mask: Option<Mask>,
     /// The model's frame before the key and after it, when the walk has them.
@@ -190,23 +188,10 @@ impl Shell {
         self.app.driver != DRIVER
     }
 
-    /// A key has just reached scr_key: the frame drawn before scr_idle runs again is the key's.
-    pub fn note_key(&mut self) {
-        let idles = self.app.peek(IDLES, 2);
-        self.notes.keyed = Some(u16::from_le_bytes([idles[0], idles[1]]));
-    }
-
-    /// The mask a frame of the top screen sends unless told otherwise: every row, except a frame the
-    /// checking screen's idle routine drew on its own, which sends the rows it wrote. A frame is the key's
-    /// when no call of scr_idle has run since the last key reached scr_key.
-    fn usual_mask(&mut self) -> Mask {
-        let idles = self.idle_calls();
-        let after_key = self.notes.keyed == Some(idles);
-        if self.top_kind() == KIND_CHECKING && !after_key {
-            Mask::Idle
-        } else {
-            Mask::Full
-        }
+    /// The next frame checked at the blit is one the checking screen's idle routine drew on its own, which
+    /// sends only the rows it wrote: not 0. A frame that follows a key is never declared.
+    pub fn expect_idle_frame(&mut self) {
+        self.expect_mask(Mask::Idle);
     }
 
     /// Runs on until the frame the app has begun is done: the blit has returned and the shell has reached
@@ -299,7 +284,7 @@ impl Shell {
         if std::mem::take(&mut self.notes.full_next) {
             return Mask::Full;
         }
-        told.unwrap_or_else(|| self.usual_mask())
+        told.unwrap_or(Mask::Full)
     }
 
     /// Runs the machine from the blit stub to app_idle.
@@ -390,7 +375,14 @@ impl Shell {
             crate::shellrig::count_lcd_check(kind);
             self.notes.counts.frames += 1;
             self.notes.counts.bounded += usize::from(bound.is_some());
-            count_frame(kind, sent, bound.is_some());
+            let held = match mask {
+                Mask::Full => Held::Full,
+                Mask::Idle => Held::Idle,
+                Mask::Exact(_) => Held::Other,
+            };
+            self.notes.counts.full += usize::from(held == Held::Full);
+            self.notes.counts.idle += usize::from(held == Held::Idle);
+            count_frame(kind, sent, bound.is_some(), held);
         }
         self.notes.before = after;
         Ok(())
