@@ -86,13 +86,15 @@
 ; it once the library's CRC has been read. The store destroys OP1 to
 ; OP5 and needs IY, the OS flags pointer.
 ; Sentinel. The OS writes the screen's pixels over saveSScreen when auto power down fires in
-; _GetKey, which destroys what the top screen built in saveSScreen. After every blit the shell stores
+; _GetKey. The frame buffer is plotSScreen, which the copy leaves, so it keeps the last frame; what the
+; copy destroys is the canvas's variables (ui_dirty and ui_sent) and the top screen's derived state
+; in APP_BUF and APP_STAGE. After every blit the shell stores
 ; in APP_SENTINEL, a byte of saveSScreen's tail, the complement of the frame's byte at the same
 ; offset. A pixel copy over it makes the two bytes equal, which no complement is, so when
 ; app_key returns and the byte is not that complement, scr_refresh builds the top screen again
 ; before scr_key, and the screen is drawn again even when scr_key ignores the key. That draw is a
-; full one: the frame buffer holds the OS's pixels, so the shell clears scr_patch after scr_key
-; whatever the key set. A refresh that fails is SCR_RES_FAILED.
+; full one, since a partial draw reads state the copy destroyed: the shell clears scr_patch after
+; scr_key whatever the key set. A refresh that fails is SCR_RES_FAILED.
 ; Failure. SCR_RES_FAILED pushes the error notice, and one that comes while the error notice is on
 ; top, from popping it or from refreshing it, leaves by app_exit, so a screen whose enter
 ; keeps failing cannot hold the user. When the push of the error notice fails the shell leaves too.

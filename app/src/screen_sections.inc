@@ -59,7 +59,7 @@
 ;                titles, never past either end, and move the first title as little as the model's reveal
 ;                does, answering SCR_REDRAW and writing bytes 2 and 3 of the frame, and 4 and 5 when the
 ;                first title moves, and SX_OLD; an UP or DOWN that moves also writes SX_CASE and sets
-;                scr_patch to 1, in the framework's variables beside scr_new, and LEFT and RIGHT
+;                scr_patch to 1, the framework's byte after scr_evict, and LEFT and RIGHT
 ;                leave scr_patch as it was, which is 0. One that moves nothing answers SCR_STAY with
 ;                the frame and the variables untouched. ENTER and F1 answer SCR_JUMP with DE = the cursor's title's first
 ;                assertion, writing FM_SCRATCH, LIB_STATE and FAR_VARS, or push the error notice with the
@@ -72,7 +72,9 @@
 ;                (UI_FRAME and UI_VARS), the reader's LIB_STATE and FAR_VARS, and APP_STAGE when it
 ;                does not hold this screen's block already.
 ;                With scr_patch not 0 the frame buffer holds the frame drawn last, and the draw
-;                reads SX_OLD and SX_CASE. In view (SX_VIEW) it stages the block, inverts the old
+;                reads SX_OLD and SX_CASE. Both cases write APP_STAGE when it does not hold this screen's
+;                block, set SX_I from the frame before they branch, and read SX_N through the title.
+;                In view (SX_VIEW) it stages the block, inverts the old
 ;                cursor row (text row SX_OLD + 1) and the new one with far_ui_invert_row, which flips
 ;                what a selected row flips, clears text row 0 and draws the title: no title is read,
 ;                the canvas marks rows 0, SX_OLD + 1 and the new cursor row, and it writes SX_STAGE,

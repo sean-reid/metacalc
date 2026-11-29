@@ -56,7 +56,9 @@
 ; not been entered, so the caller runs scr_refresh, or leaves, before the next scr_key or
 ; scr_idle; an idle routine does not return SCR_JUMP while one screen is open, since that changes
 ; nothing and answers carry set, and the caller would call it again until a key came; an enter and a
-; land do not set scr_patch, and an idle routine sets it only for the frame it answers SCR_REDRAW to.
+; land do not set scr_patch (one that did would be cleared after it on every path but a scr_refresh
+; called alone, which the next scr_key clears at its entry), and an idle routine sets it only for the
+; frame it answers SCR_REDRAW to.
 ;
 ; Variables. SCR_USED (42) bytes of SCR_VARS, laid out in ram.inc; scr_new is the frame a key
 ; or idle routine writes before it returns SCR_PUSH. Nothing is kept in a register across a call
