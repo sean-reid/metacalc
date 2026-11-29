@@ -106,6 +106,9 @@ fn place_of(ui: &Ui) -> (usize, usize) {
     crate::sections_rig::place(&ui.state()).expect("the model is on the sections screen")
 }
 
+/// A test of a row's text.
+type Test = fn(&str) -> bool;
+
 /// The text of the cursor's row as the model draws it.
 fn cursor_row(ui: &Ui) -> String {
     let rows: Vec<String> = ui
@@ -128,7 +131,7 @@ fn cursor_row(ui: &Ui) -> String {
 #[test]
 fn a_scroll_with_a_cut_or_an_indented_title_on_the_old_cursor_row_is_the_models() {
     let mut found: Vec<(&str, bool, usize, usize)> = Vec::new();
-    let tests: [(&str, fn(&str) -> bool); 2] = [
+    let tests: [(&str, Test); 2] = [
         ("cut", |row| row.ends_with(mcglyph::ELLIPSIS)),
         ("indented", |row| row.starts_with(' ')),
     ];
