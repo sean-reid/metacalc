@@ -8,9 +8,7 @@ put_body:
 	ld de,(fv_tre)
 	add hl,de
 	jr c,pu_room
-	inc hl
-	inc hl
-	ld de,FM_TREES+FM_TREES_SIZE+1
+	ld de,FM_TREES+FM_TREES_SIZE-1
 	or a
 	sbc hl,de
 	jr c,pu_fits

@@ -4,8 +4,8 @@
 trim_body:
 	call fm_need
 	jp nz,fm_fail
-	ld a,(fv_last)
-	or a
+	ld a,(FM_HDR+6)
+	cp FM_PUT_TREE
 	jr nz,tm_index
 	ld a,e
 	ld hl,fv_nw
@@ -14,8 +14,6 @@ trim_body:
 	or a
 	jr nz,tm_cut
 	call fm_clear
-	ld hl,FM_TREES
-	ld (fv_tre),hl
 	jr tm_done
 tm_cut:
 	ld (fv_k),a

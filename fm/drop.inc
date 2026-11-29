@@ -14,8 +14,6 @@ drop_body:
 dr_walk:
 	ld (fv_walk),a
 	call fm_clear
-	ld hl,FM_TREES
-	ld (fv_tre),hl
 	ld hl,FM_SYMF
 	ld de,FM_SYMF+1
 	ld bc,$FF

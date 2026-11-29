@@ -41,7 +41,8 @@
 ;                           own data and no region lies there
 ;   LIB_BOUNCE        C     an overlay on the last 256 bytes of the kernel's high region
 ;   FM_SCRATCH        B     fm's 256 byte buffer for the reader's accessors, in saveSScreen after
-;                           UI_VARS; it holds nothing across calls
+;                           UI_VARS; it holds nothing across calls but the tokens pw_goal leaves
+;                           for fm_put, until the put
 ;   APP_BUF           B     the shell's 256 byte buffer for what the top screen's enter or draw builds
 ;                           again, in saveSScreen after FM_SCRATCH, since the OS writes the screen's
 ;                           pixels into saveSScreen at an auto power down. Its variables follow the

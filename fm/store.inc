@@ -25,6 +25,8 @@ fm_clear:
 	ld (fv_nhyps),a
 	ld (fv_nw),a
 	ld (fv_count),a
+	ld hl,FM_TREES
+	ld (fv_tre),hl
 	ld h,a
 	ld l,a
 	ld (fv_ntok),hl

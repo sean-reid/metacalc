@@ -40,6 +40,8 @@ mod libraries;
 mod nodes;
 #[path = "fm/put.rs"]
 mod put;
+#[path = "fm/putfix.rs"]
+mod putfix;
 #[path = "fm/putwatch.rs"]
 mod putwatch;
 #[path = "fm/putwatch_drop.rs"]

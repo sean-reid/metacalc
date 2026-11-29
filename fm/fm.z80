@@ -64,12 +64,14 @@
 
 ;   +$E00 $300  FM_TREES, the trees of the put statements, each a length word and the tree's bytes,
 ;               in the order the statements were put, from the start of the store to fv_tre, the
-;               address of its free end. pw_goal builds a tree at fv_tre and fm_put takes it in;
+;               address of its free end, which every fm_open, fm_statement, fm_assertion, fm_drop and fm_trim of
+;               statement 0 sets to the start of the store. pw_goal builds a tree at fv_tre and fm_put takes it in;
 ;               fm_nodes reads a put statement's tree there. fv_walk, one byte of the variables, is
 ;               nonzero from an fm_drop that took over a walk until fm_open or the first node table,
 ;               and tells pw_goal that the bytes under fm are a walk's
 ; FM_SCRATCH is 256 bytes in bank B, in saveSScreen after UI_VARS, for the buffers the reader's
-; accessors write and the glyph codes of a run of tokens; it holds nothing between calls.
+; accessors write and the glyph codes of a run of tokens; it holds nothing between calls but the
+; tokens pw_goal leaves for fm_put.
 ;
 ; Sessions. Every public routine runs as a session, as the kernel's calls do: it reads the
 ; interrupt state with ld a,i twice, turns interrupts off, reads port 5, maps the spare page, saves
@@ -78,11 +80,11 @@
 ; measured is fm_open on the ring library, 484,449 T-states (81 ms at 6 MHz), then fm_nodes of its
 ; largest statement, 358,365, fm_assertion of its largest assertion, 187,619, and fm_draw of a full
 ; window, at most 180,804; fm_fold repeats fm_nodes with 3,300 more when the table is not built,
-; fm_cursor alone takes 726; fm_step takes 1,287 at the median and 6,398 at worst over every node of
-; ring's largest statement, and 1,287 and 3,259 over prop's. fm_span with no fold takes 25,152 for every
-; node of ring's largest statement, a pass over its tokens, and 13,257 for prop's; with two outermost folds
-; stale it takes 66,931 at worst there and 33,246 over prop's, which includes the pass that applies them,
-; and with a node hidden inside a fold 33,340 and 16,813. The ignored tests that measure them assert each
+; fm_cursor alone takes 726; fm_step takes 1,282 at the median and 6,393 at worst over every node of
+; ring's largest statement, and 1,282 and 3,254 over prop's. fm_span with no fold takes 25,147 for every
+; node of ring's largest statement, a pass over its tokens, and 13,252 for prop's; with two outermost folds
+; stale it takes 66,926 at worst there and 33,241 over prop's, which includes the pass that applies them,
+; and with a node hidden inside a fold 33,335 and 16,808. The ignored tests that measure them assert each
 ; figure. fm_fit takes 1,273,426 T-states (212 ms) at worst over ring, 76,212 at
 ; the median, and 27,285,530 (4.5 s) on the fixture's statement of 253 nested operators, whose every
 ; level takes a pass over 255 tokens; interrupts stay off throughout. fm_rows first asks whether a
@@ -358,8 +360,8 @@
 ;                      statements as a load does, clears FM_SYMF so widths are measured again,
 ;                      sets fv_tre to FM_TREES and clears fv_walk. With the mark FM_WALKED and fm's
 ;                      open mark intact: the same, writes FM_OWNED and sets fv_walk. Writes the
-;                      variables the store keeps, FM_HDR's first eight bytes, FM_SYMF and the ready
-;                      mark, besides the session's. FM_ERR_NOT_OPEN otherwise, after which fm is
+;                      variables the store keeps, fv_nohdr (the eight zero bytes fv_hdr points at),
+;                      FM_SYMF and the ready mark, besides the session's. FM_ERR_NOT_OPEN otherwise, after which fm is
 ;                      closed and the mark is FM_OWNED.
 ;   fm_put        in:  B = the token count, the symbol ids in FM_SCRATCH, HL = the length of the tree
 ;                      in bytes, the tree at fv_tre after a length word, in FM_TREES
@@ -374,7 +376,12 @@
 ;                      a length that wraps. FM_ERR_BAD: a symbol id past the glyph map or a token
 ;                      wider than 255 pixels. A refused call leaves the store, the counts, fv_tre and
 ;                      the selection as they were; it may have written the header slot and the
-;                      records past the store's end and the width cache.
+;                      records past the store's end and the width cache. A symbol whose width is
+;                      not cached is measured as a load measures it: a 0 is written after its glyph
+;                      codes in FM_GLYPHS and the byte that was there is put back before the call
+;                      returns. The tokens wait in FM_SCRATCH from pw_goal's return: DE of pw_goal
+;                      must be FM_SCRATCH for a statement that is to be put, and no fm or reader
+;                      call may come between the build and the put.
 ;   fm_trim       in:  E = a statement's index, 0 the first put
 ;                 out: A = status, B = the statements left. Drops that statement and every later one:
 ;                      the statement and token counts, the token end, fv_tre and the node rows go back
