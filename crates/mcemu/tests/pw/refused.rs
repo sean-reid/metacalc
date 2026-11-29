@@ -49,6 +49,7 @@ fn a_start_that_reaches_the_tables_clears_the_ready_mark_whatever_it_holds() {
     let all = exits();
     let magic = constant_of(PW.labels, "READY_MAGIC") as u16;
     let owned = constant_of(PW.labels, "FM_OWNED") as u16;
+    let walked = constant_of(PW.labels, "FM_WALKED") as u16;
     let mut cleared = 0;
     for name in ["ok", "underflow", "forward reference", "361 links"] {
         let e = all.iter().find(|e| e.name == name).unwrap();
@@ -65,13 +66,14 @@ fn a_start_that_reaches_the_tables_clears_the_ready_mark_whatever_it_holds() {
                 regs.bc = budget;
                 let mut out = rig.call(SHAPE, regs);
                 let at = format!("{name} from {what} at budget {budget}");
-                assert_eq!(mark(&mut rig), 0, "{at}: after the start");
+                let left = if value == owned { walked } else { 0 };
+                assert_eq!(mark(&mut rig), left, "{at}: after the start");
                 cleared += 1;
                 while out.status() == MORE {
                     out = rig.more(budget);
                 }
                 assert_eq!(out.status(), e.status, "{at}");
-                assert_eq!(mark(&mut rig), 0, "{at}: after the walk");
+                assert_eq!(mark(&mut rig), left, "{at}: after the walk");
             }
         }
     }

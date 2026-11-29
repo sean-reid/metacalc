@@ -1420,7 +1420,7 @@ fn assemble_reader(out: &Path) {
     spasm(
         src,
         &out.join("fm_pw_test.bin"),
-        &["WITH_FM", "WITH_PW", "PW_NO_GOAL", "IMAGE_ORG=$0E00"],
+        &["WITH_FM", "WITH_PW", "PW_NO_GOAL", "IMAGE_ORG=$0900"],
         &fm_args,
     );
     spasm(
