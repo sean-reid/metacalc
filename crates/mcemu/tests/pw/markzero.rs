@@ -33,7 +33,11 @@ fn a_find_after_a_kernel_init_that_failed_late_is_refused_not_answered_from_clea
     rig.seed_result();
     assert_eq!(rig.sliced(n, tc, 0).0, ST_OK);
     let own = constant_of(PW_KERNEL.labels, "PW_MARK_OWN") as u16;
-    assert_eq!(mark(&mut rig), own, "a walk over the kernel's mark leaves its own");
+    assert_eq!(
+        mark(&mut rig),
+        own,
+        "a walk over the kernel's mark leaves its own"
+    );
     rig.seed_find();
     let before = rig.find(1);
     assert_eq!(before.status(), 0);
@@ -47,7 +51,11 @@ fn a_find_after_a_kernel_init_that_failed_late_is_refused_not_answered_from_clea
     let walked = kept(&mut rig);
     rig.m.press_key(Machine::KEY_ON);
     assert_eq!(rig.kernel_init(), interrupted);
-    let changed = walked.iter().zip(kept(&mut rig)).filter(|(a, b)| *a != b).count();
+    let changed = walked
+        .iter()
+        .zip(kept(&mut rig))
+        .filter(|(a, b)| *a != b)
+        .count();
     println!("the failed kernel_init changed {changed} bytes of the walk's tables");
     assert!(changed > 0, "its cache clear wrote over the tables");
     assert_eq!(mark(&mut rig), 0, "the failed init leaves 0 too");

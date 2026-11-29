@@ -374,7 +374,8 @@
 ;                      nothing and builds no node table. FM_ERR_LIMIT: 32 statements or 768 tokens
 ;                      held, or the tree does not fit the 768 bytes of the tree store, which includes
 ;                      a length that wraps. FM_ERR_BAD: a symbol id past the glyph map or a token
-;                      wider than 255 pixels. A refused call leaves the store, the counts, fv_tre and
+;                      wider than 255 pixels. B = 0 puts a statement of no token: it is stored and
+;                      counted, with status 0. A refused call leaves the store, the counts, fv_tre and
 ;                      the selection as they were; it may have written the header slot and the
 ;                      records past the store's end and the width cache. A symbol whose width is
 ;                      not cached is measured as a load measures it: a 0 is written after its glyph

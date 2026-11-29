@@ -687,7 +687,8 @@ fn fm_drop_takes_a_walk_over_and_a_plain_drop_clears_the_mark_the_build_reads() 
 #[test]
 fn a_mark_that_is_neither_fms_nor_the_walks_closes_fm_and_fm_drop() {
     let bytes = fixture::proofs();
-    for value in [0u16, 0x5AA5, 0x4F45, 0x4F48] {
+    let (owned, walked) = (constant("FM_OWNED"), constant("FM_WALKED"));
+    for value in [0u16, 0x5AA5, owned - 1, walked + 1] {
         let mut fm = Fm::new(&bytes);
         fm.set_word("KV_READY", value);
         assert_eq!(fm.drop_all().status(), NOT_OPEN, "mark {value:04X}");

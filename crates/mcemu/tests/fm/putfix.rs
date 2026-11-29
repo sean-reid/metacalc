@@ -8,6 +8,7 @@ use crate::support::*;
 
 const INDEX: u8 = 7;
 const LIMIT: u8 = 10;
+const BAD: u8 = 6;
 
 fn constant(name: &str) -> u16 {
     constant_of(WITH_FM.labels, name) as u16
@@ -28,26 +29,45 @@ fn a_reopen_puts_the_first_tree_at_the_start_of_the_tree_store_whatever_the_free
     let view = view_of(&bytes, "ax-mp");
     let outside = constant("FM_STACK_TOP") - 0x80;
     let mut cases = 0;
-    for stale in [0u16, 1, outside, constant("FM_TREES") + 0x40, constant("FM_TREES") - 1] {
+    for stale in [
+        0u16,
+        1,
+        outside,
+        constant("FM_TREES") + 0x40,
+        constant("FM_TREES") - 1,
+    ] {
         let mut fm = Fm::new(&bytes);
         fm.set_word("FV_TRE", stale);
         let around = fm.rig.m.ram_page(SPARE_PAGE).to_vec();
         assert_eq!(fm.open().status(), 0);
-        assert_eq!(fm.word("FV_TRE"), constant("FM_TREES"), "fv_tre after {stale:04X}");
+        assert_eq!(
+            fm.word("FV_TRE"),
+            constant("FM_TREES"),
+            "fv_tre after {stale:04X}"
+        );
         put_all(&mut fm, &parts);
         for (i, &(n, k)) in view.iter().enumerate() {
             assert_eq!(
-                fm.select(if i == 0 { 0xFF } else { (i - 1) as u8 }).status(),
+                fm.select(if i == 0 { 0xFF } else { (i - 1) as u8 })
+                    .status(),
                 0
             );
             let out = fm.nodes();
             assert_eq!(out.status(), 0, "nodes {i} after {stale:04X}");
-            assert_eq!(fm.table(count(out)), model.table(n, k), "statement {i} after {stale:04X}");
+            assert_eq!(
+                fm.table(count(out)),
+                model.table(n, k),
+                "statement {i} after {stale:04X}"
+            );
         }
         let after = fm.rig.m.ram_page(SPARE_PAGE).to_vec();
         let low = usize::from(stale.saturating_sub(SPARE_BASE));
         if stale >= constant("FM_STACK") && stale < constant("FM_STACK_TOP") {
-            assert_eq!(after[low..low + 8], around[low..low + 8], "outside the store");
+            assert_eq!(
+                after[low..low + 8],
+                around[low..low + 8],
+                "outside the store"
+            );
         }
         cases += 1;
     }
@@ -143,4 +163,28 @@ fn trim_to_nothing_is_refused_on_a_store_the_library_loaded() {
         cases += 1;
     }
     assert_eq!(cases, 3);
+}
+
+#[test]
+fn the_largest_symbol_id_is_put_and_the_first_past_it_is_refused_and_no_tokens_are_probed() {
+    let bytes = fixture::library();
+    let mut fm = open(&bytes);
+    let symbols = fm.memory("FV_NSYMS", 1)[0];
+    assert!(symbols > 1);
+    let before = store(&mut fm);
+    assert_eq!(
+        fm.put(&[symbols], &[1]).status(),
+        BAD,
+        "one past the last symbol"
+    );
+    assert_eq!(store(&mut fm), before);
+    assert_eq!(fm.put(&[symbols - 1], &[1]).status(), 0, "the last symbol");
+    assert_eq!(fm.memory("FV_NW", 1), [1]);
+    assert_eq!(fm.word("FV_NTOK"), 1);
+    let out = fm.put(&[], &[1]);
+    println!(
+        "a put of no tokens: status {} B {}",
+        out.status(),
+        out.bc >> 8
+    );
 }

@@ -151,7 +151,8 @@ fn a_trim_on_a_closed_fm_is_refused_and_writes_nothing_but_the_session_and_the_o
     let bytes = fixture::proofs();
     let parts = view_parts(&bytes, "ax-mp");
     let mut seen = 0;
-    for (what, mark) in [("walked", 0x4F47u16), ("a stranger", 0x5AA5), ("zero", 0)] {
+    let walked = u16::try_from(constant_of(WITH_FM.labels, "FM_WALKED")).unwrap();
+    for (what, mark) in [("walked", walked), ("a stranger", 0x5AA5), ("zero", 0)] {
         for c in callers() {
             let mut fm = holding(&bytes, &parts, c);
             fm.set_word("KV_READY", mark);

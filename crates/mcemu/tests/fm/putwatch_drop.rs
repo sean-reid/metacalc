@@ -38,7 +38,10 @@ fn drops_what_header_says(mark: &str, walk: u8) {
             assert!(w.changed_in(r), "{what}: {} was not written", r.name);
         }
         assert!(!w.wrote(&var(&fm, "FV_OPEN", 2)), "{what}: the open mark");
-        assert_eq!(fm.memory("FV_OPEN", 2), [0x4D, 0x46]);
+        assert_eq!(
+            fm.memory("FV_OPEN", 2),
+            constant(&fm, "FM_OPEN_MAGIC").to_le_bytes()
+        );
         assert_eq!(fm.ready(), constant(&fm, "FM_OWNED"), "{what}: the mark");
         assert_eq!(fm.memory("FV_WALK", 1), [walk], "{what}: fv_walk");
         assert_eq!(fm.word("FV_TRE"), constant(&fm, "FM_TREES"));
@@ -68,15 +71,16 @@ fn fm_drop_on_the_walked_mark_writes_the_same_and_sets_the_walk_byte() {
 fn fm_drop_refuses_a_closed_fm_and_writes_nothing_but_the_session_and_the_open_mark() {
     let bytes = fixture::proofs();
     let parts = view_parts(&bytes, "ax-mp");
-    let ready = u16::try_from(constant_of(WITH_FM.labels, "READY_MAGIC")).unwrap();
+    let label = |name: &str| u16::try_from(constant_of(WITH_FM.labels, name)).unwrap();
+    let (ready, owned, walked) = (label("READY_MAGIC"), label("FM_OWNED"), label("FM_WALKED"));
     // The open mark cleared under each mark fm's session treats as its own, and each stranger.
     let cases: [(&str, u16, bool); 6] = [
-        ("owned, never opened", 0x4F46, true),
-        ("walked, never opened", 0x4F47, true),
+        ("owned, never opened", owned, true),
+        ("walked, never opened", walked, true),
         ("a stranger 0", 0, false),
         ("a stranger 5AA5", 0x5AA5, false),
         ("the kernel's ready mark", ready, false),
-        ("one past the walk's", 0x4F48, false),
+        ("one past the walk's", walked + 1, false),
     ];
     let mut seen = 0;
     for (what, mark, cleared) in cases {

@@ -45,12 +45,18 @@ fn an_argument_entry_with_no_token_after_its_typecode_cannot_reach_the_build() {
     let bytes = packed(&src);
     let library = decode(&bytes).unwrap();
     let sections = library.sections.as_ref().expect("a library with sections");
-    assert!(sections.trees.is_none(), "no tree is stored when no statement parses");
+    assert!(
+        sections.trees.is_none(),
+        "no tree is stored when no statement parses"
+    );
     let n = number_of(&bytes, "tn");
     let mut rig = walked(&bytes, usize::from(n));
     rig.poke(BLOCK, &[0xE7; 255]);
     let status = rig.call(GOAL, goal_regs(0, 0)).status();
-    assert_eq!(status, NO_TREE, "the build refuses before it copies an argument");
+    assert_eq!(
+        status, NO_TREE,
+        "the build refuses before it copies an argument"
+    );
     let used = packed(&used_source());
     let sections = decode(&used).unwrap().sections.expect("sections");
     assert!(

@@ -6,9 +6,9 @@ use crate::app::*;
 use crate::checking_frames::proofs;
 use crate::fixture;
 use crate::proof_calls as calls;
-use crate::support::SPARE_PAGE;
 use crate::proof_calls::{LIMIT, NO_TABLE, NOT_OPEN, SYNTAX, goal, goal_more, is, spare};
 use crate::pw_rom::{Ring, provable};
+use crate::support::SPARE_PAGE;
 use mcui::Status;
 use mcui::data::{Installed, Lib};
 
@@ -183,7 +183,11 @@ fn each_call_out_of_order_is_refused_and_never_works_on_stale_bytes() {
     let (tc, ring) = (provable(&bytes), Ring::of(&bytes));
     let mut app = App::start(proofs());
     let walks = walkable(&mut app, tc, &ring);
-    let n = walks.iter().find(|w| w.1 >= 3).expect("a theorem with goals").0;
+    let n = walks
+        .iter()
+        .find(|w| w.1 >= 3)
+        .expect("a theorem with goals")
+        .0;
     let begin = |app: &mut App| {
         open(app);
         assert_eq!(shape(app, tc, n), 0);
@@ -289,7 +293,10 @@ fn a_cut_goal_build_is_refused_after_a_put_a_statement_or_an_assertion_is_loaded
     let (tc, ring) = (provable(&bytes), Ring::of(&bytes));
     let mut app = App::start(proofs());
     let walks = walkable(&mut app, tc, &ring);
-    let (n, count) = *walks.iter().find(|w| w.1 >= 3).expect("a theorem with goals");
+    let (n, count) = *walks
+        .iter()
+        .find(|w| w.1 >= 3)
+        .expect("a theorem with goals");
     let vars = app.label("PW_VARS");
     let top = app.label("PW_STACK_TOP");
     let room = app.label("PW_STACK_ROOM");
@@ -311,13 +318,21 @@ fn a_cut_goal_build_is_refused_after_a_put_a_statement_or_an_assertion_is_loaded
         let (before, buffer) = (page(&mut app), app.peek(scratch, 255));
         let status = goal_more(&mut app);
         if how == "none" {
-            assert!(matches!(status, 0 | MORE), "an untouched build goes on: {status}");
+            assert!(
+                matches!(status, 0 | MORE),
+                "an untouched build goes on: {status}"
+            );
             continue;
         }
         assert_eq!(status, NO_TABLE, "pw_goal_more after {how}");
         let after = page(&mut app);
-        let changed: Vec<usize> = (0..before.len()).filter(|&i| before[i] != after[i]).collect();
-        assert!(changed.is_empty(), "{how}: the spare page changed at {changed:X?}");
+        let changed: Vec<usize> = (0..before.len())
+            .filter(|&i| before[i] != after[i])
+            .collect();
+        assert!(
+            changed.is_empty(),
+            "{how}: the spare page changed at {changed:X?}"
+        );
         assert_eq!(app.peek(scratch, 255), buffer, "{how}: the buffer changed");
         refused += 1;
     }
