@@ -105,6 +105,7 @@ fn counted(kind: Kind, table: bool, refuse: &str) -> Lister {
 
 #[test]
 fn a_refused_reader_call_is_a_miss_that_moves_nothing_and_later_letters_search_no_more() {
+    let _forced = crate::frame_rig::expect_forced_at_least(13);
     let cases = [
         (Kind::All, false, "far_lib_find_range"),
         (Kind::All, false, "far_lib_find_walk"),

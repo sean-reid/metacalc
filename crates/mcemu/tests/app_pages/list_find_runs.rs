@@ -130,6 +130,7 @@ fn last_unchecked(n: usize) -> (Lister, usize) {
 
 #[test]
 fn a_range_of_127_128_254_and_255_entries_takes_one_two_two_and_three_runs_and_finds_the_last() {
+    let _forced = crate::frame_rig::expect_forced_at_least(18);
     for (n, runs) in [(127, 1), (128, 2), (254, 2), (255, 3)] {
         let (mut list, last) = last_unchecked(n);
         list.type_text("z");
@@ -154,6 +155,7 @@ fn a_range_of_127_128_254_and_255_entries_takes_one_two_two_and_three_runs_and_f
 
 #[test]
 fn a_copy_refused_in_the_second_run_is_a_miss_that_moves_nothing() {
+    let _forced = crate::frame_rig::expect_forced_at_least(4);
     let (mut list, _) = last_unchecked(128);
     let before = list.frame_bytes();
     list.type_text("z");
@@ -176,6 +178,7 @@ fn a_copy_refused_in_the_second_run_is_a_miss_that_moves_nothing() {
 /// after it is the worst, four lf_next and five lf_prev (one and the four of lf_back4).
 #[test]
 fn the_first_row_after_a_hit_takes_nine_calls_at_the_most_and_the_worst_hit_takes_nine() {
+    let _forced = crate::frame_rig::expect_forced_at_least(10);
     let built = pattern_built("pages-find-nine", &"A".repeat(24));
     let labels = labels_of(built);
     let mut worst = (0, 0, String::new());

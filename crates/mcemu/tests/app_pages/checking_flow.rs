@@ -75,16 +75,23 @@ fn the_lcd_holds_every_frame_the_checking_screen_draws_on_its_own() {
     let mut run = Run::boot(built, None);
     reset_lcd_checks();
     run.m().press_key(F2);
-    let mut frames = 0;
-    let mut keys = 0;
+    let (mut frames, mut keys) = (0, 0);
+    let walked = run.shell.counts();
     loop {
+        if frames > 0 {
+            run.shell.expect_idle_frame();
+        }
         let (_, values) = run.next_frame();
         if frames == 0 {
             keys = run.scr_keys();
         }
         run.run_to("app_arm", WAIT);
-        run.shell
-            .assert_lcd_holds_the_idle_frame(&format!("checking frame {frames}"));
+        let what = format!("checking frame {frames}");
+        if frames == 0 {
+            run.shell.assert_lcd_holds_the_frame(&what);
+        } else {
+            run.shell.assert_lcd_holds_the_idle_frame(&what);
+        }
         frames += 1;
         if values.is_some_and(|v| v.iter().all(|&x| x != 0)) {
             break;
@@ -99,6 +106,13 @@ fn the_lcd_holds_every_frame_the_checking_screen_draws_on_its_own() {
     );
     assert_lcd_checks("the checking frames", [KIND_CHECKING], |_| CHECKING_FRAMES);
     assert_eq!(frames, EXPECTED_FRAMES, "the frames of a whole run");
+    let held = run.shell.counts().since(walked);
+    println!("the checking walk: {held:?}");
+    assert_eq!(
+        (held.frames, held.full, held.idle),
+        (EXPECTED_FRAMES, 1, EXPECTED_FRAMES - 1),
+        "the key's frame is held to FFh and every other is declared idle"
+    );
 }
 
 /// The frames of the proofs library's whole check and the least the LCD check counts of them.

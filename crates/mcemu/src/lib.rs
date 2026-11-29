@@ -10,7 +10,7 @@ mod stub {
 }
 
 pub use app::{AppError, decode as decode_app};
-pub use ffi::{LcdAccess, PortWrite, Regs, Write};
+pub use ffi::{LcdAccess, PortWrite, Regs, Snapshot, Write};
 pub use vars::{E_BAD_CALL, E_MEMORY, NoRoom, Var};
 
 /// Free stub ROM: boots to a known state and jumps to `ENTRY`.
@@ -183,6 +183,19 @@ impl Machine {
             .ok_or(BootError)
     }
 
+    /// A copy of the whole machine as it stands: RAM, flash, registers, the clock and timers, the
+    /// hardware's registers, the LCD controller's memory and the keypad. The records the harness
+    /// keeps (writes to ports, the LCD trace, a watch's writes) are cut back to their length now by
+    /// `restore`. What the Rust side holds, the keys down and the press hook, is not in it.
+    pub fn snapshot(&mut self) -> Snapshot {
+        self.calc.snapshot()
+    }
+
+    /// Puts the machine back as `snapshot` has it, which must be of this machine.
+    pub fn restore(&mut self, snapshot: &Snapshot) {
+        self.calc.restore(snapshot);
+    }
+
     /// Runs on from the current state for `microseconds` of emulated time, interrupts as the code
     /// left them.
     pub fn run_time(&mut self, microseconds: u32) -> Run {
@@ -339,6 +352,11 @@ impl Machine {
         writes
     }
 
+    /// How many port writes the record holds: a record that reaches it stops taking writes.
+    pub fn port_log_cap() -> usize {
+        ffi::Calc::port_log_cap()
+    }
+
     /// `take_port_writes` for a caller that has a use for a full record: the flag says the record
     /// filled and the writes after that were dropped.
     pub fn take_port_writes_or_full(&mut self) -> (Vec<PortWrite>, bool) {
@@ -368,6 +386,11 @@ impl Machine {
     /// recorded.
     pub fn trace_lcd(&mut self, on: bool) {
         self.calc.trace_lcd(on);
+    }
+
+    /// How many LCD accesses the trace holds: a trace that reaches it stops recording.
+    pub fn lcd_trace_cap() -> usize {
+        ffi::Calc::lcd_trace_cap()
     }
 
     /// The LCD port accesses and speed writes since the last call, in order. The record holds 65536; more panics.

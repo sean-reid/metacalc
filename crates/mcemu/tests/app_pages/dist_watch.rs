@@ -80,7 +80,7 @@ fn watched(walker: &mut Walker, label: &str) -> Vec<(String, u16, bool)> {
         u16::from_le_bytes([b[0], b[1]])
     };
     let back = if label.ends_with("_key") {
-        run.shell.app.label("scr_key") + 5
+        run.shell.app.label("scr_key") + crate::shellrig::ENTRY_LEN
     } else {
         ret
     };

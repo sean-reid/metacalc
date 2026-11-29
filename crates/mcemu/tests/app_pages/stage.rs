@@ -71,6 +71,7 @@ fn watched(built: &'static Built) -> Shell {
         app,
         patience: 1,
         checked: None,
+        notes: Default::default(),
     }
 }
 

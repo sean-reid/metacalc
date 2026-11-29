@@ -131,6 +131,7 @@ fn refused_draw(stub: &str, call: u8) -> Vec<u8> {
 
 #[test]
 fn a_refused_token_in_the_middle_of_a_row_stops_the_walk_with_the_pairs_before_it_drawn() {
+    let _forced = crate::frame_rig::expect_forced_at_least(36);
     let built = dist_lib::built();
     let lib = lib_of(built);
     let n = index_of(&lib, SCROLL);
@@ -177,6 +178,7 @@ fn a_refused_token_in_the_middle_of_a_row_stops_the_walk_with_the_pairs_before_i
 
 #[test]
 fn a_refused_second_read_stops_the_walk_at_the_seventeenth_pair() {
+    let _forced = crate::frame_rig::expect_forced_at_least(9);
     let built = dist_lib::built();
     let lib = lib_of(built);
     let n = index_of(&lib, SCROLL);

@@ -107,6 +107,14 @@ mod exit_kit;
 #[allow(dead_code)]
 #[path = "fm/fixture.rs"]
 mod fixture;
+#[path = "app_pages/frame_counts.rs"]
+mod frame_counts;
+#[path = "app_pages/frame_equiv.rs"]
+mod frame_equiv;
+#[path = "app_pages/frame_mask.rs"]
+mod frame_mask;
+#[path = "app_pages/frame_rig.rs"]
+mod frame_rig;
 #[allow(dead_code)]
 #[path = "common/guard.rs"]
 mod guard;
@@ -242,6 +250,10 @@ mod list_wait;
 mod numbers;
 #[path = "common/refs.rs"]
 mod oracle;
+#[path = "app_pages/patch_cost.rs"]
+mod patch_cost;
+#[path = "app_pages/patch_flag.rs"]
+mod patch_flag;
 #[path = "app_pages/power.rs"]
 mod power;
 #[path = "app_pages/proof_calls.rs"]
@@ -282,6 +294,8 @@ mod sections_big;
 mod sections_depth;
 #[path = "app_pages/sections_enter_store.rs"]
 mod sections_enter_store;
+#[path = "app_pages/sections_every_key.rs"]
+mod sections_every_key;
 #[path = "app_pages/sections_fail.rs"]
 mod sections_fail;
 #[path = "app_pages/sections_frames.rs"]
@@ -292,8 +306,14 @@ mod sections_jump;
 mod sections_land;
 #[path = "app_pages/sections_land_paths.rs"]
 mod sections_land_paths;
+#[path = "app_pages/sections_lcd_trace.rs"]
+mod sections_lcd_trace;
 #[path = "app_pages/sections_owner.rs"]
 mod sections_owner;
+#[path = "app_pages/sections_partial.rs"]
+mod sections_partial;
+#[path = "app_pages/sections_partial_cost.rs"]
+mod sections_partial_cost;
 #[path = "app_pages/sections_power.rs"]
 mod sections_power;
 #[path = "app_pages/sections_push_fail.rs"]
@@ -302,12 +322,18 @@ mod sections_push_fail;
 mod sections_real_cost;
 #[path = "app_pages/sections_rig.rs"]
 mod sections_rig;
+#[path = "app_pages/sections_ring_walk.rs"]
+mod sections_ring_walk;
+#[path = "app_pages/sections_scroll_cases.rs"]
+mod sections_scroll_cases;
 #[path = "app_pages/sections_titlebar.rs"]
 mod sections_titlebar;
 #[path = "app_pages/sections_walk.rs"]
 mod sections_walk;
 #[path = "app_pages/sections_watch.rs"]
 mod sections_watch;
+#[path = "app_pages/sections_watch_case.rs"]
+mod sections_watch_case;
 #[path = "app_pages/sections_window.rs"]
 mod sections_window;
 #[path = "app_pages/sentinel.rs"]

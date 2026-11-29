@@ -403,6 +403,7 @@ fn up_to_the_push(list: &mut Lister, scan: u8, at: &str) -> BTreeSet<String> {
 
 #[test]
 fn enter_and_f1_under_a_kind_write_the_kind_the_end_and_the_frame_pointer_before_they_push() {
+    let _forced = crate::frame_rig::expect_forced_at_least(14);
     let mut cases = 0;
     for (kind, table, refused) in [
         (Kind::Theorems, false, false),

@@ -184,6 +184,7 @@ fn enter_and_f1_after_a_table_is_lost_open_the_cursors_theorem_and_push_no_notic
 
 #[test]
 fn enter_and_f1_after_a_refused_read_push_the_notice_and_never_a_theorem() {
+    let _forced = crate::frame_rig::expect_forced_at_least(12);
     let mut refused = 0;
     for kind in [Kind::Theorems, Kind::Axioms] {
         for (scan, _) in OPENERS {

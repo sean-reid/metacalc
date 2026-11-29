@@ -259,6 +259,7 @@ fn the_second_pass_runs_for_the_rows_whose_first_24_characters_fit_and_for_no_ot
     assert_eq!(n, cases.len());
     for step in 0..n - 1 {
         let got = passes_written(list, |l| {
+            l.run.shell.power_down();
             assert!(l.sections_key(DOWN, Key::Down), "row {step}");
         });
         check_frame(list, &cases, &got, &format!("down {step}"));
@@ -281,64 +282,106 @@ fn the_second_pass_runs_for_the_rows_whose_first_24_characters_fit_and_for_no_ot
 
 /// T-states on the stub from the first SX_USED write of a row to the write of SX_ROW that ends it, for a
 /// row of 29 narrow characters that is converted twice and for a row of exactly 24 that is converted once, and
-/// the part of the first up to the second SX_USED write.
-const SECOND_PASS_ROW: u32 = 44_820;
-const ONE_PASS_ROW: u32 = 28_117;
+/// the part of the first up to the second SX_USED write. No timer tick falls inside either span.
+const SECOND_PASS_ROW: u32 = 43_674;
+const ONE_PASS_ROW: u32 = 26_971;
 const UP_TO_THE_SECOND_PASS: u32 = 11_568;
+
+/// What one row's draw cost on the stub after the power down that makes the frame full.
+struct Span {
+    span: u32,
+    to_second: Option<u32>,
+    /// OS writes (code below 4000h, addresses below FF00h) between the span's first and last write: a
+    /// timer tick's handler leaves them.
+    ticks: usize,
+    /// The same count from the first row's SX_ROW write to the last one: the whole draw.
+    ticks_in_draw: usize,
+}
+
+/// The key after a power down moves the cursor onto `title`'s neighbour and the full draw reads the row of
+/// `title`, converted in `passes` passes.
+fn measure(list: &mut Lister, name: &str, title: usize, passes: usize) -> Span {
+    let row = list.run.shell.app.label("SX_ROW");
+    let used = list.run.shell.app.label("SX_USED");
+    list.goto_title(title);
+    list.run.m().take_writes();
+    list.run.m().watch_writes(0x8000, 0x8000);
+    list.run.shell.power_down();
+    let moved = if list.sections().cursor > 0 {
+        list.sections_key(UP, Key::Up)
+    } else {
+        list.sections_key(DOWN, Key::Down)
+    };
+    assert!(moved, "the key after the power down moves the cursor");
+    let writes = list.run.m().take_writes();
+    list.run.m().unwatch_writes();
+    let at = list.sections();
+    let r = title - at.top;
+    let bumps: Vec<u32> = writes
+        .iter()
+        .filter(|w| w.addr == row)
+        .map(|w| w.clock)
+        .collect();
+    assert_eq!(
+        bumps.len(),
+        7,
+        "{name}: SX_ROW is set to 0 and then bumped after each of six rows"
+    );
+    let in_row: Vec<u32> = writes
+        .iter()
+        .filter(|w| w.addr == used && w.clock > bumps[r] && w.clock < bumps[r + 1])
+        .map(|w| w.clock)
+        .collect();
+    assert_eq!(
+        in_row.len(),
+        passes,
+        "{name}: SX_USED written once for each pass of the row"
+    );
+    let os_writes = |from: u32, to: u32| {
+        writes
+            .iter()
+            .filter(|w| w.pc < 0x4000 && w.addr < 0xFF00)
+            .filter(|w| w.clock > from && w.clock < to)
+            .count()
+    };
+    let ticks = os_writes(in_row[0], bumps[r + 1]);
+    Span {
+        span: bumps[r + 1] - in_row[0],
+        to_second: in_row.get(1).map(|c| c - in_row[0]),
+        ticks,
+        ticks_in_draw: os_writes(bumps[0], bumps[6]),
+    }
+}
+
+fn titles() -> (usize, usize) {
+    let cases = cases();
+    let find = |what: &str| {
+        cases
+            .iter()
+            .position(|c| c.what == what && c.depth == 1)
+            .unwrap()
+    };
+    (find("24 narrow, more that fits"), find("exactly 24 narrow"))
+}
 
 #[test]
 fn a_row_with_a_second_pass_costs_this_many_t_states_on_the_stub() {
-    let built = window();
-    let cases = cases();
-    let first = cases
-        .iter()
-        .position(|c| c.what == "24 narrow, more that fits" && c.depth == 1)
-        .unwrap();
-    let single = cases
-        .iter()
-        .position(|c| c.what == "exactly 24 narrow" && c.depth == 1)
-        .unwrap();
-    let mut walker = Walker::on_list(built, None, 0);
+    let (first, single) = titles();
+    let mut walker = Walker::on_list(window(), None, 0);
     let list = &mut walker.list;
     list.open_sections();
-    let row = list.run.shell.app.label("SX_ROW");
-    let used = list.run.shell.app.label("SX_USED");
     let mut spans = Vec::new();
     for (name, title, passes) in [("second pass", first, 2), ("one pass", single, 1)] {
-        list.goto_title(title);
-        list.run.m().take_writes();
-        list.run.m().watch_writes(row, 3);
-        assert!(list.sections_key(UP, Key::Up) || list.sections_key(DOWN, Key::Down));
-        let writes = list.run.m().take_writes();
-        list.run.m().unwatch_writes();
-        let at = list.sections();
-        let r = title - at.top;
-        let bumps: Vec<u32> = writes
-            .iter()
-            .filter(|w| w.addr == row)
-            .map(|w| w.clock)
-            .collect();
+        let m = measure(list, name, title, passes);
         assert_eq!(
-            bumps.len(),
-            7,
-            "{name}: SX_ROW is set to 0 and then bumped after each of six rows"
+            m.ticks, 0,
+            "{name}: no OS write, so no timer tick, inside the span"
         );
-        let in_row: Vec<u32> = writes
-            .iter()
-            .filter(|w| w.addr == used && w.clock > bumps[r] && w.clock < bumps[r + 1])
-            .map(|w| w.clock)
-            .collect();
-        assert_eq!(
-            in_row.len(),
-            passes,
-            "{name}: SX_USED written once for each pass of the row"
-        );
-        let span = bumps[r + 1] - in_row[0];
-        let to_second = in_row.get(1).map(|c| c - in_row[0]);
         println!(
-            "{name}: title {title} at row {r}: {span} T-states, the second pass starts after {to_second:?}"
+            "{name}: title {title}: {} T-states, the second pass starts after {:?}",
+            m.span, m.to_second
         );
-        spans.push((span, to_second));
+        spans.push((m.span, m.to_second));
     }
     within("a row with a second pass", spans[0].0, SECOND_PASS_ROW);
     within("a row with one pass", spans[1].0, ONE_PASS_ROW);
@@ -346,5 +389,23 @@ fn a_row_with_a_second_pass_costs_this_many_t_states_on_the_stub() {
         "the part before the second pass",
         spans[0].1.unwrap(),
         UP_TO_THE_SECOND_PASS,
+    );
+}
+
+#[test]
+fn the_tick_count_sees_the_timer_ticks_that_fall_in_the_whole_draw_though_none_falls_in_a_row() {
+    let (first, _) = titles();
+    let mut walker = Walker::on_list(window(), None, 0);
+    let list = &mut walker.list;
+    list.open_sections();
+    let m = measure(list, "second pass", first, 2);
+    println!(
+        "OS writes in the row's span {}, in the whole draw {}",
+        m.ticks, m.ticks_in_draw
+    );
+    assert_eq!(m.ticks, 0);
+    assert!(
+        m.ticks_in_draw >= 1,
+        "the filter counts the OS writes of a tick that falls inside a span"
     );
 }

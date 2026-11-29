@@ -405,6 +405,7 @@ pub fn refuse(walker: &mut Walker, stub: &str, status: u8) {
 
 #[test]
 fn a_theorem_that_fails_to_enter_on_a_push_leaves_the_list_with_the_error_notice_over_it() {
+    let _forced = crate::frame_rig::expect_forced_at_least(25);
     let built = with_library();
     for (stub, _, status) in REFUSALS {
         let at = stub.to_string();
@@ -438,6 +439,7 @@ fn a_theorem_that_fails_to_enter_on_a_push_leaves_the_list_with_the_error_notice
 
 #[test]
 fn a_theorem_that_fails_to_enter_on_an_uncovering_keeps_its_frame_under_the_error_notice() {
+    let _forced = crate::frame_rig::expect_forced_at_least(64);
     let built = with_library();
     let more = [("far_fm_nodes", 1, 0x39), ("far_fm_span", 1, 0x3A)];
     for (stub, _, status) in REFUSALS.into_iter().chain(more) {
@@ -461,6 +463,7 @@ fn a_theorem_that_fails_to_enter_on_an_uncovering_keeps_its_frame_under_the_erro
 
 #[test]
 fn a_status_from_fm_inside_a_key_pushes_the_error_notice_and_changes_nothing() {
+    let _forced = crate::frame_rig::expect_forced_at_least(31);
     let built = with_library();
     for (stub, scan, status) in [
         ("far_fm_step", LEFT, 0x41),

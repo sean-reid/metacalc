@@ -1336,9 +1336,9 @@ fn assemble_scr(out: &Path) {
     }
     let probe = out.join("scr_probe.bin");
     for (defines, want) in [
-        (&["SCR_VARS_SIZE=41"][..], None),
+        (&["SCR_VARS_SIZE=42"][..], None),
         (
-            &["SCR_VARS_SIZE=40"][..],
+            &["SCR_VARS_SIZE=41"][..],
             Some("the screen variables overlap, leave a gap, or run past SCR_VARS_SIZE"),
         ),
         (&["SCR_STACK_SIZE=128"][..], None),

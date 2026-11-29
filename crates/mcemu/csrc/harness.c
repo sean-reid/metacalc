@@ -8,6 +8,7 @@
 
 #include "scancodes.h"
 #include "tilem.h"
+#include "z80.h"
 #include "xz/xz.h"
 #include "watch.h"
 
@@ -583,4 +584,81 @@ int mcemu_lcd_ram(TilemCalc *calc, uint8_t *out, int width, int height)
 			out[y * width + x] = bits[y * stride + x / 8] >> (7 - x % 8) & 1;
 	free(bits);
 	return overrun ? 2 : 0;
+}
+
+/* A copy of a machine as it stood, and the harness's own record of it. */
+typedef struct {
+	TilemCalc *calc;
+	double us;
+	dword clock_at_bank;
+	uint8_t banks[3][32];
+	size_t nports;
+	size_t nlcd;
+	size_t nwatch;
+} McSnap;
+
+/* Copies the whole machine: memory, registers, timers, the hardware's registers, the LCD controller and the keypad. */
+McSnap *mcemu_snapshot(TilemCalc *calc)
+{
+	McState *st = state_of(calc);
+	McSnap *s = calloc(1, sizeof *s);
+
+	if (!s || !st)
+		abort();
+	s->calc = tilem_calc_copy(calc);
+	if (!s->calc)
+		abort();
+	s->us = st->us;
+	s->clock_at_bank = st->clock_at_bank;
+	memcpy(s->banks, st->banks, sizeof s->banks);
+	s->nports = st->nports;
+	s->nlcd = st->nlcd;
+	s->nwatch = mc_watch_len(st->watch);
+	return s;
+}
+
+/* Puts the machine back as the snapshot has it, in place: the pointer the harness knows it by stays. Port, LCD and watch records
+   are cut back to their length then. */
+void mcemu_restore(TilemCalc *calc, const McSnap *s)
+{
+	McState *st = state_of(calc);
+	const TilemCalc *c = s->calc;
+	dword msize = calc->hw.romsize + calc->hw.ramsize + calc->hw.lcdmemsize;
+	byte *mem = calc->mem;
+	dword *hwregs = calc->hwregs;
+	TilemZ80Timer *timers = calc->z80.timers;
+	TilemZ80Breakpoint *bps = calc->z80.breakpoints;
+
+	if (!st || c->z80.ntimers != calc->z80.ntimers || c->hw.nhwregs != calc->hw.nhwregs)
+		abort();
+	memcpy(mem, c->mem, msize);
+	memcpy(hwregs, c->hwregs, calc->hw.nhwregs * sizeof(dword));
+	memcpy(timers, c->z80.timers, calc->z80.ntimers * sizeof(TilemZ80Timer));
+	bps = realloc(bps, (c->z80.nbreakpoints ? c->z80.nbreakpoints : 1) * sizeof(TilemZ80Breakpoint));
+	if (!bps)
+		abort();
+	memcpy(bps, c->z80.breakpoints, c->z80.nbreakpoints * sizeof(TilemZ80Breakpoint));
+	memcpy(calc, c, sizeof *calc);
+	calc->mem = mem;
+	calc->ram = mem + calc->hw.romsize;
+	calc->lcdmem = calc->ram + calc->hw.ramsize;
+	calc->hwregs = hwregs;
+	calc->z80.timers = timers;
+	calc->z80.breakpoints = bps;
+	st->us = s->us;
+	st->clock_at_bank = s->clock_at_bank;
+	memcpy(st->banks, s->banks, sizeof st->banks);
+	if (st->nports > s->nports)
+		st->nports = s->nports;
+	if (st->nlcd > s->nlcd)
+		st->nlcd = s->nlcd;
+	mc_watch_truncate(st->watch, s->nwatch);
+}
+
+void mcemu_snapshot_free(McSnap *s)
+{
+	if (s) {
+		tilem_calc_free(s->calc);
+		free(s);
+	}
 }

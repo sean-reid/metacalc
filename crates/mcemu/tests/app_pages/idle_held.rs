@@ -233,7 +233,7 @@ fn a_press_the_os_has_not_scanned_is_taken_before_the_next_slice(real: bool) {
         .take(12)
         .enumerate()
     {
-        rig.step(100_000 + 700 * i as u32);
+        rig.step(100_100 + 700 * i as u32);
         assert_eq!(rig.held(), 0, "press {i}: the byte is clear");
         let (keys, running) = (rig.shell.scr_keys(), rig.state().calls);
         rig.m().press_key(key);

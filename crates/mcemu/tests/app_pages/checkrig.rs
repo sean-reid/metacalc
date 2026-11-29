@@ -210,6 +210,10 @@ impl Run {
     pub fn next_blit(&mut self) -> Vec<u8> {
         self.run_to("far_ui_blit", WAIT);
         let frame = self.peek(UI_FRAME, FRAME_LEN);
+        let what = format!("the frame of blit {}", self.blits());
+        if let Err(crate::frame_rig::Found(why)) = self.shell.try_check_at_blit(&what) {
+            panic!("{why}");
+        }
         self.m().resume(1);
         frame
     }

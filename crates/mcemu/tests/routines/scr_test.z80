@@ -2,10 +2,12 @@
 ; to the log at FK_LOG, then fills every register, the shadow set and IX included, with junk and
 ; returns what the test scripted:
 ;   record, 32 bytes: routine (1 enter, 2 draw, 3 key, 4 land, 5 idle), the fake's kind, the frame address,
-;   the frame's 16 bytes, DE, A, B as the routine got them, SP at its first instruction, 6 spare.
+;   the frame's 16 bytes, DE, A, B as the routine got them, SP at its first instruction, scr_patch
+;   at its first instruction, 5 spare.
 ;   enter returns the next byte of the queue at FK_STATQ; key returns the action at FK_SCRIPT, DE
 ;   from FK_SCRIPT+2, and for SCR_PUSH copies the 16 bytes at FK_SCRIPT+4 to scr_new. idle returns
 ;   the same, and carry set when FK_SCRIPT+1 is 1.
+; Every fake routine but draw stores the byte at FK_SET in scr_patch before it returns.
 ; FK_OVER is set instead of logging once the log is full.
 ; The driver makes one call per run, with the registers and interrupt state the test sets.
 
@@ -41,6 +43,8 @@ FK_RID		.equ $A068
 FK_RET_A	.equ $A069
 FK_OVER		.equ $A06A
 FK_IN_SP	.equ $A06C
+FK_IN_PATCH	.equ $A06E
+FK_SET		.equ $A06F
 FK_LOG		.equ $A100
 FK_LOG_END	.equ $A400
 FK_TABLE	.equ $A400
@@ -179,10 +183,19 @@ fk_write:
 	ld (hl),e
 	inc hl
 	ld (hl),d
-	ld de,7
+	inc hl
+	ld a,(FK_IN_PATCH)
+	ld (hl),a
+	ld de,6
 	add hl,de
 	ld (FK_LOGP),hl
 fk_dispatch:
+	ld a,(FK_RID)
+	cp 2
+	jr z,fk_routine
+	ld a,(FK_SET)
+	ld (scr_patch),a
+fk_routine:
 	ld a,(FK_RID)
 	cp 3
 	jr z,fk_key
@@ -222,6 +235,8 @@ fk_key_done:
 	ld (FK_IN_SP),sp
 	ld (FK_IN_DE),de
 	ld (FK_IN_A),a
+	ld a,(scr_patch)
+	ld (FK_IN_PATCH),a
 	ld a,b
 	ld (FK_IN_B),a
 	ld c,routine

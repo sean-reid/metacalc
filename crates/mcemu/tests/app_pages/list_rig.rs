@@ -99,8 +99,14 @@ impl Lister {
     pub fn key(&mut self, scan: u8, key: Key) -> bool {
         let blits = self.run.blits();
         let (before, depth) = (self.shown(), self.ui.depth());
+        let was = crate::sections_rig::place(&self.ui.state());
         self.tap(scan);
         self.ui.press(key);
+        if let (Some(was), Some(now)) = (was, crate::sections_rig::place(&self.ui.state())) {
+            self.run
+                .shell
+                .expect_mask(crate::sections_rig::mask_of(scan, was, now));
+        }
         if let Some(old) = self.title_from.as_mut() {
             old.press(key);
         }
@@ -108,6 +114,7 @@ impl Lister {
         let want = self.shown();
         let redraws = want != before || self.ui.depth() != depth;
         if redraws {
+            self.run.shell.expect_model(before.clone(), want.clone());
             let frame = self.run.next_blit();
             self.seen = (self.var("LV_PREVIEW"), self.var("LV_COUNT"));
             self.same(&format!("after {scan:02X}"), &frame, &want);
@@ -308,6 +315,7 @@ impl Lister {
     pub fn fail_at(&mut self, slot: usize, stub: &str, call: u8, status: u8) {
         assert!(slot < 4 && status != 0);
         let built = self.built;
+        self.run.shell.refusal_armed(slot, call);
         let page = if stub.starts_with("far_fm_") {
             "far_page1"
         } else {

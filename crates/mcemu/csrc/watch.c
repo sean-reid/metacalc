@@ -126,6 +126,12 @@ void mc_watch_run(TilemCalc *calc, McWatch *w)
 
 size_t mc_watch_len(const McWatch *w) { return w ? w->len : 0; }
 
+void mc_watch_truncate(McWatch *w, size_t len)
+{
+	if (w && w->len > len)
+		w->len = len;
+}
+
 size_t mc_watch_take(McWatch *w, McWrite *out, size_t cap, size_t *lost)
 {
 	size_t n = 0;

@@ -405,7 +405,7 @@ fn idle_over_the_caps(list: &mut Lister, at: &str, speed: u8) {
         u16::from(limit),
         "{at}: fm_fit answered FM_ERR_LIMIT"
     );
-    let back = list.run.shell.app.label("scr_idle") + 5;
+    let back = list.run.shell.app.label("scr_idle") + crate::shellrig::ENTRY_LEN;
     list.run
         .run_to_addr(&format!("the return of list_idle, {at}"), back, WAIT);
     let regs = list.run.m().regs();

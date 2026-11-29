@@ -25,7 +25,8 @@
 ; app_key when it is clear. A key is looked for between every two idle calls, and a screen with
 ; nothing pending costs one app_key_waiting and one scr_idle for each frame or key, and leaves key
 ; repeat and auto power down to app_key. After app_key the shell runs the sentinel check, scr_key,
-; and then what scr_key returns: SCR_RES_IDLE goes to the idle point with no draw and no blit,
+; clears scr_patch when the sentinel check refreshed the screen, whatever scr_key returned, and then
+; does what scr_key returned: SCR_RES_IDLE goes to the idle point with no draw and no blit,
 ; SCR_RES_REDRAW draws and blits, SCR_RES_LEAVE leaves, and SCR_RES_FAILED, with B the status of
 ; an enter that failed, pushes the error notice with scr_push_frame. 2nd+QUIT leaves from any
 ; depth before the stack sees it.
@@ -74,7 +75,7 @@
 ;                 subexpression and folds on ENTER and F1; F2 pushes the Dist screen, F3 and F4 a
 ;                 notice, CLEAR goes back (screen_theorem.inc)
 ;   8 sections    the section titles of a stage, six rows from the first shown, indented by depth; Go and
-;                 ENTER jump the list to the cursor's section, CLEAR goes back (screen_sections.inc)
+;                 ENTER jump the list to the cursor's section, CLEAR goes back (screen_sections.inc, screen_sections_draw.inc)
 ;   9 dist        an assertion's distinct-variable pairs wrapped over six rows from the first shown;
 ;                 UP and DOWN scroll a row, CLEAR goes back (screen_dist.inc)
 ; Stages. With LIBRARY the build's stage table (stages.inc, from app/Makefile) says what the rows
@@ -85,12 +86,15 @@
 ; it once the library's CRC has been read. The store destroys OP1 to
 ; OP5 and needs IY, the OS flags pointer.
 ; Sentinel. The OS writes the screen's pixels over saveSScreen when auto power down fires in
-; _GetKey, which destroys what the top screen built in saveSScreen. After every blit the shell stores
+; _GetKey. The frame buffer is plotSScreen, which the copy leaves, so it keeps the last frame; what the
+; copy destroys is the canvas's variables (ui_dirty and ui_sent) and the top screen's derived state
+; in APP_BUF and APP_STAGE. After every blit the shell stores
 ; in APP_SENTINEL, a byte of saveSScreen's tail, the complement of the frame's byte at the same
 ; offset. A pixel copy over it makes the two bytes equal, which no complement is, so when
 ; app_key returns and the byte is not that complement, scr_refresh builds the top screen again
-; before scr_key, and the screen is drawn again even when scr_key ignores the key. A refresh that
-; fails is SCR_RES_FAILED.
+; before scr_key, and the screen is drawn again even when scr_key ignores the key. That draw is a
+; full one, since a partial draw reads state the copy destroyed: the shell clears scr_patch after
+; scr_key whatever the key set. A refresh that fails is SCR_RES_FAILED.
 ; Failure. SCR_RES_FAILED pushes the error notice, and one that comes while the error notice is on
 ; top, from popping it or from refreshing it, leaves by app_exit, so a screen whose enter
 ; keeps failing cannot hold the user. When the push of the error notice fails the shell leaves too.
@@ -245,6 +249,11 @@ app_keyed:
 	ld a, c
 	call scr_key
 	pop de
+	ld hl, scr_patch
+	bit 0, d
+	jr z, app_kept
+	ld (hl), 0
+app_kept:
 	or a
 	jr nz, app_result
 	ld a, d
@@ -365,6 +374,7 @@ STAGE_COUNT .equ 0
 #include "screen_theorem_key.inc"
 #include "screen_theorem_draw.inc"
 #include "screen_sections.inc"
+#include "screen_sections_draw.inc"
 #include "screen_dist.inc"
 #ifdef LIBRARY
 #include "store.inc"

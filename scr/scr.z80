@@ -18,7 +18,8 @@
 ; but IY and gets the frame as HL, the frame's address in SCR_STACK, which holds only until the
 ; stack changes:
 ;   enter  in HL = frame. out A = 0, or a nonzero status when the screen cannot be built.
-;   draw   in HL = frame. Draws the whole frame into the canvas.
+;   draw   in HL = frame. Draws the frame into the canvas: all of it when scr_patch is 0, and
+;          otherwise as Partial draws below says.
 ;   key    in A = the key (a KEY_ code), B = its character for KEY_LETTER, HL = frame.
 ;          out A = SCR_STAY, SCR_REDRAW, SCR_PUSH (the new frame's 16 bytes are in scr_new),
 ;          SCR_POP, or SCR_JUMP (DE = the assertion to land on). Any other value is SCR_STAY.
@@ -35,28 +36,46 @@
 ; no derived state. The carry the idle routine answers is about the new kind: set when it has work
 ; pending, clear when it has none.
 ;
+; Partial draws. scr_patch, one byte of the variables, is 0 when a screen draws everything. A kind's
+; key or idle routine sets it to a value that is not 0, which the kind gives its meaning, when the
+; draw that follows needs only what that routine changed. A draw called with scr_patch not 0 may
+; assume the frame buffer and the LCD hold the frame this same screen drew last, and leaves the frame
+; buffer exactly as a draw with scr_patch 0 would; the blit then sends the rows the draw wrote. A
+; draw sees scr_patch not 0 only when the latest scr_key or scr_idle ran this screen's routine, which
+; set it and answered SCR_REDRAW, and no enter, push, pop or jump has run since: scr_key and scr_idle
+; store 0 before they call the routine, and scr_init, a push (also one that fails and enters the old
+; top again), a pop, a jump (after its land) and every SCR_RES_FAILED exit store 0 after the last
+; routine of a kind they run. A pop or jump with one screen open, SCR_RES_LEAVE, SCR_STAY and
+; SCR_REDRAW leave what the routine set; scr_draw and scr_refresh do not touch it. The shell clears
+; it after a scr_key that followed its own scr_refresh, so the frame after an auto power down is a
+; full one (app/src/metacalc.z80).
+;
 ; Contracts the code does not check: scr_init runs before any other routine; a kind is 1 to 255
 ; and has a row in the table; a key or idle routine that returns SCR_PUSH has filled scr_new with a
 ; frame whose kind is not 0; after SCR_RES_FAILED from a pop or a jump the uncovered screen has
 ; not been entered, so the caller runs scr_refresh, or leaves, before the next scr_key or
 ; scr_idle; an idle routine does not return SCR_JUMP while one screen is open, since that changes
-; nothing and answers carry set, and the caller would call it again until a key came.
+; nothing and answers carry set, and the caller would call it again until a key came; an enter and a
+; land do not set scr_patch (one that did would be cleared after it on every path but a scr_refresh
+; called alone, which the next scr_key clears at its entry), and an idle routine sets it only for the
+; frame it answers SCR_REDRAW to.
 ;
-; Variables. SCR_USED (41) bytes of SCR_VARS, laid out in ram.inc; scr_new is the frame a key
+; Variables. SCR_USED (42) bytes of SCR_VARS, laid out in ram.inc; scr_new is the frame a key
 ; or idle routine writes before it returns SCR_PUSH. Nothing is kept in a register across a call
 ; of a kind's routine. Only the stack, the variables and scr_new hold state, so all of it survives a
 ; key wait and an auto power down, except the derived state of the top screen: scr_refresh builds
 ; it again. The framework never touches IY, the shadow registers or IX, never changes the
 ; interrupt state, and works with interrupts on.
 ;
-; Stack: counting the caller's return address, scr_key, scr_push_frame, scr_draw and scr_refresh
-; use at most 10 bytes inside scr_dispatch and 4 at the entry of a kind's routine. scr_idle uses
+; Stack: counting the caller's return address, scr_init, scr_key, scr_push_frame, scr_draw and
+; scr_refresh use at most 10 bytes inside scr_dispatch and 4 at the entry of a kind's routine. scr_idle uses
 ; the same, except that when its action is a push, a pop or a jump it uses at most 12 inside
 ; scr_dispatch and 6 at the entry. The routines add their own.
 ;
 ; Routines:
 ;   scr_init     in HL = the kind table, DE = the first frame, 16 bytes outside SCR_STACK. Clears
-;                the stack, pushes the frame, runs its enter. out A = the enter's status.
+;                the stack, pushes the frame, runs its enter, clears scr_patch. out A = the
+;                enter's status.
 ;                destroys everything but IY. After a nonzero status one screen is open.
 ;   scr_key      in A = the key, B = its character. Runs the top screen's key and applies the
 ;                action as Ui::press does. out A = SCR_RES_IDLE (nothing to redraw),
@@ -131,7 +150,10 @@ scr_init:
 	ldir
 	ld a,1
 	ld (scr_count),a
-	jr scr_refresh
+	call scr_refresh
+	ld hl,scr_patch
+	ld (hl),0
+	ret
 
 scr_depth:
 	ld a,(scr_count)
@@ -200,6 +222,8 @@ scr_top:
 
 scr_key:
 	ld c,SCR_AT_KEY
+	ld hl,scr_patch
+	ld (hl),0
 	call scr_on_top
 
 ; in A = the action a routine returned, DE = its assertion for SCR_JUMP
@@ -222,6 +246,9 @@ sk_pop:
 	call scr_refresh
 	or a
 	jr nz,sk_failed
+sk_entered:
+	xor a
+	ld (scr_patch),a
 sk_redraw:
 	ld a,SCR_RES_REDRAW
 	ret
@@ -241,13 +268,15 @@ sk_jump:
 	ld de,(scr_de)
 	ld c,SCR_AT_LAND
 	call scr_on_top
-	jr sk_redraw
+	jr sk_entered
 sk_idle:
 	ld a,SCR_RES_IDLE
 	ret
 
 sk_failed:
 	ld b,a
+	xor a
+	ld (scr_patch),a
 	ld a,SCR_RES_FAILED
 	ret
 
@@ -283,7 +312,7 @@ sk_add:
 	ldir
 	call scr_refresh
 	or a
-	jr z,sk_redraw
+	jr z,sk_entered
 	ld (scr_status),a
 	ld hl,scr_count
 	dec (hl)
@@ -303,10 +332,12 @@ sk_add:
 sk_reenter:
 	call scr_refresh
 	ld a,(scr_status)
-	jr sk_failed
+	jp sk_failed
 
 scr_idle:
 	ld c,SCR_AT_IDLE
+	ld hl,scr_patch
+	ld (hl),0
 	call scr_on_top
 	ld c,0
 	rl c

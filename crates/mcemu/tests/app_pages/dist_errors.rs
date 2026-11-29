@@ -37,6 +37,7 @@ pub fn without_rows(frame: &[u8]) -> Vec<u8> {
 
 #[test]
 fn a_refusal_in_the_enter_pushes_the_error_notice_over_the_theorem_screen() {
+    let _forced = crate::frame_rig::expect_forced_at_least(32);
     let built = dist_lib::built();
     let lib = lib_of(built);
     let pairs = lib.dist(index_of(&lib, SEVEN)).len();
@@ -85,6 +86,7 @@ fn a_refusal_in_the_enter_pushes_the_error_notice_over_the_theorem_screen() {
 
 #[test]
 fn a_refusal_inside_the_draw_leaves_out_what_it_refused_and_draws_the_rest() {
+    let _forced = crate::frame_rig::expect_forced_at_least(21);
     let built = dist_lib::built();
     let lib = lib_of(built);
     let n = index_of(&lib, SEVEN);

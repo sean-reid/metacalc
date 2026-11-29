@@ -18,6 +18,7 @@ const REFUSALS: [(&str, u8, u8); 3] = [
 
 #[test]
 fn a_list_whose_enter_fails_under_the_jump_keeps_its_frame_under_the_error_notice() {
+    let _forced = crate::frame_rig::expect_forced_at_least(118);
     for kind in [Kind::All, Kind::Axioms] {
         for (stub, call, status) in REFUSALS {
             let at = format!("{kind:?}, {stub} call {call}");
@@ -69,6 +70,7 @@ fn a_list_whose_enter_fails_under_the_jump_keeps_its_frame_under_the_error_notic
 
 #[test]
 fn a_refused_read_of_the_cursors_title_pushes_the_error_notice_and_clear_brings_the_screen_back() {
+    let _forced = crate::frame_rig::expect_forced_at_least(15);
     let (stub, status) = ("far_lib_title", 0x41u8);
     let mut walker = Walker::on_list(rich(), None, 5);
     walker.goto(30);
@@ -95,11 +97,13 @@ fn a_refused_read_of_the_cursors_title_pushes_the_error_notice_and_clear_brings_
 
 #[test]
 fn a_title_the_reader_refuses_is_an_empty_row_and_the_rest_of_the_screen_is_the_models() {
+    let _forced = crate::frame_rig::expect_forced_at_least(31);
     for refused in [1usize, 3, 4, 5, 6] {
         let mut walker = Walker::on_list(rich(), None, 5);
         let list = &mut walker.list;
         list.open_sections();
         list.fail_at(0, "far_lib_title", refused as u8, 0x42);
+        list.run.shell.power_down();
         list.tap(DOWN);
         list.ui.press(Key::Down);
         list.log.push(Key::Down);
@@ -123,10 +127,12 @@ fn a_title_the_reader_refuses_is_an_empty_row_and_the_rest_of_the_screen_is_the_
 
 #[test]
 fn a_title_the_reader_refuses_on_the_cursors_own_row_is_an_inverted_empty_row() {
+    let _forced = crate::frame_rig::expect_forced_at_least(6);
     let mut walker = Walker::on_list(rich(), None, 5);
     let list = &mut walker.list;
     list.open_sections();
     list.fail_at(0, "far_lib_title", 2, 0x42);
+    list.run.shell.power_down();
     list.tap(DOWN);
     list.ui.press(Key::Down);
     list.log.push(Key::Down);
