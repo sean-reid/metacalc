@@ -5,7 +5,7 @@
 #![allow(dead_code)]
 
 use super::kit::{self, LCD_CMD, LCD_DATA, STRIDE, Stub, pat};
-use mcemu::{LcdAccess, Machine};
+use mcemu::{LcdAccess, Machine, Speed, Stop};
 
 pub const PROBE: &str = "blitcheck_probe.z80";
 pub const CASES: usize = 13;
@@ -359,4 +359,24 @@ pub fn page2(speed: char, from: usize, res: &[(u16, u16, u16)], last: &str) -> V
     let mut rows = lines(speed, from, CASES, res);
     rows.extend(["S mk tot snt lft".into(), "F is 15MHz".into(), last.into()]);
     rows
+}
+
+pub const SCAN_CLEAR: u8 = 0x0F;
+
+/// The speed an app left the machine at, from how the stub says it stopped.
+pub fn left_at(stop: Stop) -> Speed {
+    match stop {
+        Stop::Exited => Speed::Mhz6,
+        Stop::BadExit(left) => left.speed,
+        other => panic!("the probe did not leave: {other:?}"),
+    }
+}
+
+/// The values written to the speed port since the trace was last taken.
+pub fn speeds_written(s: &mut Stub) -> Vec<u8> {
+    s.m.take_lcd_trace()
+        .iter()
+        .filter(|a| a.is_write() && a.port == kit::PORT_SPEED)
+        .map(|a| a.value)
+        .collect()
 }

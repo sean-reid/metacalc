@@ -1,5 +1,6 @@
 ; The cases of blitcheck: the masks, one case run and the comparison of the LCD with what the case
-; must have put there. The including file defines the scratch bytes below, LCD_BUF and CASES.
+; must have put there. The including file defines the scratch bytes S_CASE, S_MASK, S_BAD, S_PBAD,
+; S_T, LCD_STUCK and the result slots at S_RES, LCD_BUF and CASES.
 
 ; Contract: A is a case, 0 to CASES - 1. Returns its mask in A. Destroys DE, HL and the flags.
 case_mask:
@@ -63,7 +64,8 @@ fo_loop:
 ; Contract: interrupts off, S_CASE is a case. Fills the frame with pattern A and sends it whole, fills
 ; it with pattern B, sends the case's mask, reads the LCD back and compares it with B in the text rows
 ; of the mask and A in the others. Fills the case's result slot and counts the case in S_BAD and S_PBAD
-; when it differs. Destroys AF BC DE HL and IX.
+; when it differs. After each blit it makes one status wait, bounded as ui_blit's, and returns at once
+; with LCD_STUCK set when that ran out of polls. Destroys AF BC DE HL and IX.
 run_case:
 	ld a,(S_CASE)
 	call case_mask
@@ -71,7 +73,12 @@ run_case:
 	call fill_pattern
 	ld a,0FFh
 	ld (ui_dirty),a
+blit_a_start:
 	call ui_blit
+	call lcd_wait
+	ld a,(LCD_STUCK)
+	or a
+	ret nz
 blit_a_done:
 	call fill_other
 	ld a,(S_MASK)
@@ -79,6 +86,11 @@ blit_a_done:
 blit_b_start:
 	call ui_blit
 blit_b_done:
+	call lcd_wait
+	ld a,(LCD_STUCK)
+	or a
+	ret nz
+read_start:
 	ld de,LCD_BUF
 	call read_lcd
 read_done:

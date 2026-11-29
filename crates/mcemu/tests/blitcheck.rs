@@ -304,45 +304,108 @@ fn a_pass_with_exactly_seven_differences_lists_them_on_one_screen() {
     );
 }
 
-/// What the final screen prints when the first pass is `first` (status, skips) and the second ran.
-fn final_screen(first: &str, last: &str) -> Vec<String> {
+/// The final screen: the status of each pass, a total on row 6 and "any key" on row 7.
+fn final_screen(first: &str, second: &str, total: &str) -> Vec<String> {
     let mut rows: Vec<String> = vec![
         "blitchck v1".into(),
         format!("6MHz {first}"),
-        "15MHz bad 000".into(),
+        format!("15MHz {second}"),
     ];
-    rows.resize(7, String::new());
-    rows.push(last.into());
+    rows.resize(6, String::new());
+    rows.extend([total.to_string(), "any key".into()]);
     rows
 }
 
-#[test]
-fn the_last_screen_gives_each_pass_and_the_total() {
-    for (pstat, bad, skips, first, last) in [
-        (0u8, 0u8, 0u8, "bad 000", "all 000 any key"),
-        (3, 3, 0, "bad 003", "diff 003 any key"),
-        (0xFF, 0, 1, "skipped", "skip 001 any key"),
-        (0xFF, 4, 1, "skipped", "skip 001 any key"),
-    ] {
-        let mut s = Stub::new(PROBE, Speed::Mhz6, 0, false);
-        s.run_to_label("PASS_LOOP");
-        let base = s.label("S_PSTAT");
-        s.m.load_ram(base, &[pstat]);
-        s.m.load_ram(s.label("S_PASS"), &[1]);
-        s.m.load_ram(s.label("S_BAD"), &[bad]);
-        s.m.load_ram(s.label("S_SKIPS"), &[skips]);
-        s.until_wait(1);
+/// How the second pass of `final_run` goes: its self-check fails, a case differs, or neither.
+#[derive(Clone, Copy, PartialEq)]
+enum Second {
+    Clean,
+    Skipped,
+    Differs,
+}
+
+/// Starts the second pass with the first pass's status, differing cases and skips seeded, as a
+/// pass of its own would have left them, runs it as `second` says, and returns the final screen.
+fn final_run(pstat: u8, bad: u8, skips: u8, second: Second) -> Vec<String> {
+    let mut s = Stub::new(PROBE, Speed::Mhz6, 0, false);
+    s.run_to_label("PASS_LOOP");
+    s.m.load_ram(s.label("S_PSTAT"), &[pstat]);
+    s.m.load_ram(s.label("S_PASS"), &[1]);
+    s.m.load_ram(s.label("S_BAD"), &[bad]);
+    s.m.load_ram(s.label("S_SKIPS"), &[skips]);
+    let waits = match second {
+        Second::Clean => 2,
+        Second::Skipped => {
+            s.run_to_label("CHECK_READ_DONE");
+            s.m.load_ram(s.label("S_MASK"), &[0x01]);
+            1
+        }
+        Second::Differs => {
+            for _ in 0..8 {
+                s.run_to_label("BLIT_B_START");
+            }
+            assert_eq!(s.byte("S_CASE"), 7);
+            s.m.load_ram(s.label("UI_DIRTY"), &[0x55 & !0x04]);
+            3
+        }
+    };
+    for k in 1..=waits {
+        s.until_wait(k);
         s.run_ms(300);
-        s.tap(SCAN_5);
-        s.until_wait(2);
-        s.run_ms(300);
-        s.m.press_key(SCAN_5);
-        assert_eq!(
-            s.printed_until_wait(3),
-            final_screen(first, last),
-            "{pstat} {bad} {skips}"
-        );
+        if k < waits {
+            s.tap(SCAN_5);
+        } else {
+            s.m.press_key(SCAN_5);
+        }
     }
+    s.printed_until_wait(waits + 1)
+}
+
+#[test]
+fn the_last_screen_gives_each_passs_status_and_a_total_for_every_mix() {
+    use Second::*;
+    let cases = [
+        (0u8, 0u8, 0u8, Clean, ("bad 000", "bad 000", "all 000")),
+        (3, 3, 0, Clean, ("bad 003", "bad 000", "diff 003")),
+        (0, 0, 0, Skipped, ("bad 000", "skipped", "skip 001")),
+        (0xFF, 0, 1, Clean, ("skipped", "bad 000", "skip 001")),
+        (3, 3, 0, Skipped, ("bad 003", "skipped", "skip 001 bad 003")),
+        (3, 3, 0, Differs, ("bad 003", "bad 001", "diff 004")),
+        (
+            0xFF,
+            2,
+            1,
+            Differs,
+            ("skipped", "bad 001", "skip 001 bad 003"),
+        ),
+    ];
+    for (pstat, bad, skips, second, (a, b, total)) in cases {
+        let got = final_run(pstat, bad, skips, second);
+        assert_eq!(got, final_screen(a, b, total), "{pstat} {bad} {skips}");
+    }
+}
+
+#[test]
+fn a_difference_a_real_run_makes_is_listed_with_its_row_and_column() {
+    let mut s = Stub::new(PROBE, Speed::Mhz6, 0, false);
+    for _ in 0..8 {
+        s.run_to_label("BLIT_B_START");
+    }
+    assert_eq!(s.byte("S_CASE"), 7);
+    s.m.load_ram(s.label("UI_DIRTY"), &[0x55 & !0x04]);
+    let zero = [(0, 0, 0); CASES];
+    let mut table = zero;
+    table[7] = (96, 96, 0);
+    assert_eq!(s.printed_until_wait(1), lines('6', 0, 8, &table));
+    s.m.press_key(SCAN_5);
+    assert_eq!(s.printed_until_wait(2), page2('6', 8, &table, "any key"));
+    s.m.release_key(SCAN_5);
+    s.run_ms(300);
+    s.m.press_key(SCAN_5);
+    let mut want: Vec<String> = vec!["6 55 r016 c000".into()];
+    want.resize(7, String::new());
+    want.push("any key".into());
+    assert_eq!(s.printed_until_wait(3), want);
 }
 
 #[test]
@@ -364,6 +427,6 @@ fn a_clean_run_ends_on_all_000() {
     s.m.release_key(SCAN_5);
     s.run_ms(300);
     s.m.press_key(SCAN_5);
-    let want = final_screen("bad 000", "all 000 any key");
+    let want = final_screen("bad 000", "bad 000", "all 000");
     assert_eq!(s.printed_until_wait(5), want);
 }

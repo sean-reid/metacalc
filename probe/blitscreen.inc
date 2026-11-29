@@ -1,4 +1,5 @@
-; The screens of blitcheck. The including file defines S_PASS, S_FIRST, S_LINES, S_LINE, S_PTR, S_BAD,
+; The screens of blitcheck. The including file defines the scratch bytes S_PASS, S_CASE, S_FIRST,
+; S_LINES, S_LINE, S_DI, S_PTR, S_TMP2, S_T, S_BAD, S_PBAD, S_SKIPS and S_PSTAT, the result slots at
 ; S_RES, CASES, VERSION and the scratch of printnum.inc, and includes lcdtext.inc.
 
 #define PAGE_LINES 8
@@ -255,8 +256,9 @@ show_untrusted:
 	call put_row
 	jp any_key
 
-; The last screen: each pass's status and a last line, "all 000" when no case differed, "diff" and
-; the number of cases that did, or "skip" and the number of passes skipped. Ends by any key.
+; The last screen: each pass's status, then on row 6 a total, "all 000" when no case differed and no
+; pass was skipped, "diff" and the number of cases that did, "skip" and the number of passes skipped,
+; or both ("skip 001 bad 002") when both are non-zero, and "any key" on row 7.
 show_final:
 	bcall(_ClrLCDFull)
 	xor a
@@ -274,29 +276,43 @@ show_final:
 	call putstr
 	ld a,(S_PSTAT + 1)
 	call put_status
-	ld a,7
+	ld a,6
 	call at_row
-	ld hl,txt_skip
+	call put_total
+	jp any_key
+
+put_total:
 	ld a,(S_SKIPS)
 	or a
-	jr nz,sf_put
-	ld hl,txt_diff
+	jr z,pt_noskip
+	ld hl,txt_skip
+	call putstr
+	ld a,(S_SKIPS)
+	call put_count
 	ld a,(S_BAD)
 	or a
-	jr nz,sf_put
-	ld hl,txt_all
-sf_put:
-	ld (S_TMP2),a
-	call putstr
-	ld a,(S_TMP2)
-	ld l,a
-	ld h,0
-	call putdec3
+	ret z
 	ld a,' '
 	call putchar
-	ld hl,txt_any
+	ld hl,txt_bad
 	call putstr
-	jp wait_key
+	ld a,(S_BAD)
+	jp put_count
+pt_noskip:
+	ld hl,txt_all
+	ld a,(S_BAD)
+	or a
+	jr z,pt_put
+	ld hl,txt_diff
+pt_put:
+	call putstr
+	ld a,(S_BAD)
+
+; Contract: A is a count. Prints it as three digits.
+put_count:
+	ld l,a
+	ld h,0
+	jp putdec3
 
 ; Contract: A is a pass's status, FFh for skipped. Prints a space and the status.
 put_status:

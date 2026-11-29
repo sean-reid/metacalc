@@ -67,8 +67,8 @@ fn the_screens_show_no_difference_at_both_speeds_on_the_reference_os() {
         "",
         "",
         "",
-        "",
-        "all 000 any key",
+        "all 000",
+        "any key",
     ];
     assert_screen(&mut os, "blitcheck", "final", &rows);
     assert_eq!(os.m.in_port(0x20), 0, "the speed found is back");

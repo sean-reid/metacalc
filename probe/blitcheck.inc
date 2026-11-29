@@ -28,17 +28,21 @@
 ; The second screen adds the columns' names, what F means and "any key". When any case of the pass
 ; differed, screens follow with a line for each differing case, seven to a screen: the speed, the
 ; mask, and the pixel row and byte column of its first differing byte. A last screen gives each
-; pass's number of differing cases or "skipped" and a last line, "all 000" when no case differed in
-; either pass, "diff" and the number of cases that did, or "skip" and the number of passes skipped.
+; pass's number of differing cases or "skipped", then on row 6 "all 000" when no case differed in
+; either pass and none was skipped, "diff" and the number of cases that did, "skip" and the number of
+; passes skipped, or "skip 001 bad 002" when both are non-zero, and "any key" on row 7.
 ; CLEAR at any wait leaves the probe.
 ;
 ; A stuck controller: lcd_wait sets LCD_STUCK when a wait runs out of polls. ui_blit's own waits do
-; not, but the read-back that follows every blit in a case does. After each self-check and each case
-; the probe tests LCD_STUCK; when it is set the speed is put back, interrupts come on and a screen
-; says the LCD stopped answering, at which speed and in which case (or the self-check), and any
-; key leaves. With interrupts off the longest span is therefore a pass up to the case that sticks: a
-; self-check that never clears takes 18.2 million T-states, 3 s at 6 MHz, and a controller that
-; sticks in the last case 24.5 million, 4 s.
+; not, so a case makes one status wait of its own after each of its two blits, and its read-back
+; waits too. A case whose blit gave up on a wait but whose read-back answered is shown as a plain
+; difference, not as stopped answering. After each self-check and each case the probe tests
+; LCD_STUCK; when it is set the speed is put back, interrupts come on and a screen says the LCD
+; stopped answering, at which speed and in which case (or the self-check), and any key leaves.
+; With interrupts off the longest span, measured in the stub over every case and every
+; point at which the controller can stick, is 21.9 million T-states, 3.7 s at 6 MHz: the last case
+; with the controller stuck from the start of its read-back. A self-check that never clears takes
+; 18.2 million in the 6 MHz pass and 19.9 million in the 15 MHz pass, 1.3 s.
 ;
 ; Safety. Every wait is bounded as ui_blit's: UI_BUSY_LIMIT polls of the busy flag, then the write
 ; is made anyway. The probe writes only what ui_blit writes to the LCD (port 10h: 01h, 05h,
@@ -181,8 +185,8 @@ leave:
 leave_go:
 	bjump(_JForceCmdNoChar)
 
-; Contract: interrupts off, A the status of the pass in S_PASS: the number of cases that differed, or
-; FFh for a pass skipped. Stores it in S_PSTAT. Destroys AF, DE and HL.
+; Contract: A is the status of the pass in S_PASS: the number of cases that differed, or FFh for a pass
+; skipped. Stores it in S_PSTAT. Interrupts as the caller has them. Destroys AF, C, DE and HL.
 store_pstat:
 	ld c,a
 	ld a,(S_PASS)
