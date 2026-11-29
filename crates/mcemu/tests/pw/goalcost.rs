@@ -237,3 +237,37 @@ pub const STORED_WORST: u32 = 30_530;
 pub const SLICE_WORST: u32 = 108_687;
 pub const VIEW_MEDIAN: u32 = 60_174;
 pub const VIEW_WORST: u32 = 4_694_301;
+
+fn percentile(sorted: &[u64], per: usize) -> u64 {
+    sorted[(sorted.len() - 1) * per / 100]
+}
+
+/// The distribution over every view of a library: the goals' part alone, and the walk, a find
+/// (bounded by ring's dearest on the stub) and the goals.
+#[test]
+#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn the_views_of_each_library_cost_this_much_on_the_stub() {
+    const FIND_BOUND: u64 = 46_000;
+    for name in ["prop", "pred", "ring"] {
+        let c = costs(&crate::libs::shipped(name), usize::MAX, &[]);
+        for (what, extra) in [("goals only", false), ("walk, find and goals", true)] {
+            let mut v: Vec<u64> = c
+                .views
+                .iter()
+                .map(|&(g, w)| u64::from(g) + if extra { u64::from(w) + FIND_BOUND } else { 0 })
+                .collect();
+            v.sort_unstable();
+            let over = |limit: u64| v.iter().filter(|&&x| x > limit).count();
+            println!(
+                "{name} {what}: {} views, median {}, p90 {}, p99 {}, worst {}, over 1.8M {}, over 6M {}",
+                v.len(),
+                percentile(&v, 50),
+                percentile(&v, 90),
+                percentile(&v, 99),
+                v[v.len() - 1],
+                over(1_800_000),
+                over(6_000_000)
+            );
+        }
+    }
+}

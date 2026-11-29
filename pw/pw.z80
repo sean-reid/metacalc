@@ -196,6 +196,12 @@
 ; passes, a start costs at most 104,909 and a continue 105,998. A budget of 0 is no cut: the call
 ; and its interrupts-off window last for the whole walk, 1,272,861 T-states for the worst theorem
 ; of ring.
+; A goal build's calls keep interrupts off from pw_iff to the return. At 6 MHz over every goal of ring
+; on the reference OS, through the far entries: a start or a continue at PW_GOAL_BUDGET, 1, costs at
+; most 108,932 T-states (30,641 for the dearest start, a unit being the dearest one of the call: a
+; step that applies an assertion with the entry and exit of its call); a budget of 2 costs 115,571
+; on the stub. A budget of 0 is no cut: the call holds interrupts off for the whole goal, 1,677,083
+; T-states for the worst, ringrng's goal 12 of 265 units. A unit costs 6,334 T-states all over all.
 
 ; Bounds. lib_proof checks that the theorem's record, reference list and proof lie in one 16 KB
 ; chunk and inside the library, and the walk reads them from the one page that shows it. The head of
@@ -262,7 +268,10 @@
 ; and symbols. The tree is read from flash by a reader of its own: the trees section's row of the
 ; assertion, then the trees of its essential hypotheses skipped by their lengths, then the
 ; conclusion's, each pointer checked against its page and the library's end (status 3), as the walk
-; reads a record's head.
+; reads a record's head. A syntax index in a stored tree is only copied and counted: nothing is read
+; through it, and fm refuses one past the syntax table when it builds the node table. The goal's own
+; step address and the second byte of a number are checked against the proof's bounds (PW_ERR_STEP),
+; and the end of the theorem's hypotheses a float's number skips to against its record's page.
 ; Units: a proof step run, a save marker passed, or the one statement copied; the finishing of a
 ; goal is not one, so a goal of U units ends in the slice of its last unit and one of none ends in
 ; the first call.
