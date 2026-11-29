@@ -185,6 +185,26 @@ fn a_power_down_on_the_libraries_screen_refreshes_it_on_the_next_key() {
 }
 
 #[test]
+fn a_key_that_leaves_after_a_power_down_leaves_instead_of_drawing() {
+    for built in [plain(), with_library()] {
+        let mut shell = booted(built, Enter::Real);
+        let (enters, blits) = (shell.enters(KIND_LIBRARIES), shell.blits());
+        shell.power_down();
+        let (sentinel, frame) = shell.sentinel();
+        let (s, f) = (shell.peek(sentinel, 1)[0], shell.peek(frame, 1)[0]);
+        assert_ne!(s, !f, "the power down broke the sentinel");
+        shell.leave(CLEAR);
+        assert_eq!(
+            shell.enters(KIND_LIBRARIES),
+            enters + 1,
+            "the refresh ran before the key"
+        );
+        assert_eq!(shell.blits(), blits, "the leaving key drew nothing");
+        shell.assert_regions_put_away();
+    }
+}
+
+#[test]
 fn a_power_down_destroys_the_error_notices_line_and_the_next_key_builds_it_again() {
     for status in [0x5A, 0xC3] {
         let mut shell = booted(plain(), Enter::FailNotices(status));
