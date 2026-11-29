@@ -33,10 +33,15 @@ nodes_have:
 	xor a
 	jp nb_exit
 nb_build:
+	xor a
+	ld (fv_walk),a
 	ld hl,(fv_hdr)
 	ld de,6
 	add hl,de
 	ld b,(hl)
+	ld a,b
+	cp FM_PUT_TREE
+	jp z,nb_put
 	ld hl,(fv_cn)
 	ld de,FM_SCRATCH
 	call lib_tree
@@ -60,6 +65,32 @@ nb_flat:
 	ld (hl),0
 	ld a,1
 	jp nb_done
+nb_put:
+	ld a,(fv_hdr)
+	rrca
+	rrca
+	rrca
+	call fm_tree_at
+	ld c,(hl)
+	inc hl
+	ld b,(hl)
+	inc hl
+	push hl
+	push bc
+	ld a,b
+	or c
+	jr z,np_go
+	ld a,b
+	or a
+	jr z,np_copy
+	ld bc,255
+np_copy:
+	ld de,FM_SCRATCH
+	ldir
+np_go:
+	pop bc
+	pop hl
+	ld e,FM_RAM_TREE
 nb_tree:
 	ld (fv_tl),bc
 	ld (fv_tleft),bc

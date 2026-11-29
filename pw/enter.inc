@@ -111,6 +111,17 @@ pw_peek:
 	ld a,KERNEL_RAM_PAGE
 pwk_window:
 	out (5),a
+	ld hl,(kv_ready)
+	ld a,h
+	or l
+	jr z,pwk_ready
+	ld a,h
+	cp FM_WALKED >> 8
+	jr nz,pwk_bad
+	ld a,l
+	cp FM_WALKED & $FF
+	jr nz,pwk_bad
+pwk_ready:
 	ld a,(pv_mark)
 	cp e
 	jr nz,pwk_bad
@@ -185,7 +196,19 @@ pws_window:
 	ld a,e
 	or a
 	jr nz,pws_vars
+	ld hl,(kv_ready)
+	ld a,h
+	cp FM_OWNED >> 8
+	jr nz,pws_free
+	ld a,l
+	sub FM_OWNED & $FF
+	cp 2
+	jr nc,pws_free
+	ld hl,FM_WALKED
+	jr pws_mark
+pws_free:
 	ld hl,0
+pws_mark:
 	ld (kv_ready),hl
 pws_vars:
 	ld a,b

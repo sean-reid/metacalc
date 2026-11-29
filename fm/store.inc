@@ -119,6 +119,10 @@ select_body:
 	ld hl,fv_nhyps
 	cp (hl)
 	jr nc,sl_index
+	ld hl,fv_last
+	cp (hl)
+	jr c,sl_go
+	inc a
 	jr sl_go
 sl_conclusion:
 	ld a,(fv_last)

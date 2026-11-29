@@ -6,7 +6,7 @@
 #endif
 
 #ifndef FM_VARS_SIZE
-FM_VARS_SIZE        .equ $E2
+FM_VARS_SIZE        .equ $E3
 #endif
 #if FM_VARS_SIZE > $100
  .error "FM_VARS_SIZE must leave the stack at FM_RAM + $100 alone"
@@ -192,12 +192,16 @@ FM_VAR(fv_kb, $D5, 2)
 FM_VAR(fv_nohdr, $D7, 8)
 FM_VAR(fv_tre, $DF, 2)
 FM_VAR(fv_walk, $E1, 1)
+FM_VAR(fv_fall, $E2, 1)
 
 FM_OPEN_MAGIC       .equ $464D
 FM_OWNED            .equ $4F46
-#if (FM_OWNED == READY_MAGIC) || (FM_OWNED == 0)
- .error "FM_OWNED must differ from the kernel's ready magic and from 0"
+FM_WALKED           .equ FM_OWNED + 1
+#if (FM_OWNED == READY_MAGIC) || (FM_OWNED == 0) || (FM_WALKED == READY_MAGIC) || (FM_WALKED == 0)
+ .error "FM_OWNED and FM_WALKED must differ from the kernel's ready magic and from 0"
 #endif
+FM_PUT_TREE         .equ $FE
+FM_RAM_TREE         .equ $FF
 FM_SPACE            .equ 2
 FM_ELLIPSIS         .equ 7
 FM_COUNTED          .equ 1
