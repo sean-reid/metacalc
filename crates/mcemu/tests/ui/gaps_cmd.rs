@@ -32,6 +32,9 @@ const SAME: [[u32; 3]; 4] = [[31, 31, 37], [31, 31, 37], [28, 28, 34], [28, 28, 
 /// operand sits between the poll and the write, where the full frame has a 7 T-state one.
 const ROW: [u32; 4] = [28, 28, 25, 25];
 
+/// Last poll to write of the full frame's row command, which loads its operand in 7 T-states.
+const ROW_FULL: [u32; 4] = [31, 31, 28, 28];
+
 /// The command writes the sweep checks: 4 settings, 2 windows, 14 masks.
 const CHECKED: usize = 3680;
 
@@ -68,7 +71,7 @@ fn the_full_frame_gives_the_commands_the_gaps_the_partial_path_must_match() {
             }
             assert_eq!(
                 befores(&sent, Kind::Row),
-                BTreeSet::from([ROW[n] + 3]),
+                BTreeSet::from([ROW_FULL[n]]),
                 "{at}: row"
             );
         }
