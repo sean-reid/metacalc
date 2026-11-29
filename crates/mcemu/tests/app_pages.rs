@@ -67,6 +67,8 @@ mod dist_corrupt;
 mod dist_depth;
 #[path = "app_pages/dist_errors.rs"]
 mod dist_errors;
+#[path = "app_pages/dist_every_key.rs"]
+mod dist_every_key;
 #[path = "app_pages/dist_far.rs"]
 mod dist_far;
 #[path = "app_pages/dist_forced.rs"]
