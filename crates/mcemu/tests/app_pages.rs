@@ -282,6 +282,8 @@ mod sections_land;
 mod sections_land_paths;
 #[path = "app_pages/sections_owner.rs"]
 mod sections_owner;
+#[path = "app_pages/sections_partial.rs"]
+mod sections_partial;
 #[path = "app_pages/sections_power.rs"]
 mod sections_power;
 #[path = "app_pages/sections_push_fail.rs"]

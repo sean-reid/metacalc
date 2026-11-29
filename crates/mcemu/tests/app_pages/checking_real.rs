@@ -30,6 +30,7 @@ pub fn launched(built: &'static Built, row: usize, patch: &[(u16, &[u8])]) -> Ru
             app: App::on_real_os_in(os.m, built),
             patience: 1,
             checked: None,
+            notes: Default::default(),
         },
         built,
     );

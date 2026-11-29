@@ -259,6 +259,7 @@ fn the_second_pass_runs_for_the_rows_whose_first_24_characters_fit_and_for_no_ot
     assert_eq!(n, cases.len());
     for step in 0..n - 1 {
         let got = passes_written(list, |l| {
+            l.run.shell.power_down();
             assert!(l.sections_key(DOWN, Key::Down), "row {step}");
         });
         check_frame(list, &cases, &got, &format!("down {step}"));
@@ -308,6 +309,7 @@ fn a_row_with_a_second_pass_costs_this_many_t_states_on_the_stub() {
         list.goto_title(title);
         list.run.m().take_writes();
         list.run.m().watch_writes(row, 3);
+        list.run.shell.power_down();
         assert!(list.sections_key(UP, Key::Up) || list.sections_key(DOWN, Key::Down));
         let writes = list.run.m().take_writes();
         list.run.m().unwatch_writes();

@@ -87,7 +87,12 @@ SX_PAD		.equ APP_TEXT + 12
 SX_RIGHT	.equ APP_TEXT + 13
 SX_NAME		.equ SX_RIGHT + 12
 SX_TEXT		.equ SX_NAME + LIST_NAME_SIZE
-SX_END		.equ SX_TEXT + SX_TEXT_SIZE
+SX_OLD		.equ SX_TEXT + SX_TEXT_SIZE
+SX_CASE		.equ SX_OLD + 1
+SX_END		.equ SX_CASE + 1
+SX_VIEW		.equ 0
+SX_DOWN		.equ 1
+SX_UP		.equ 2
 #if SX_END > (APP_TEXT + APP_TEXT_SIZE)
  .error "the sections screen's variables are longer than APP_TEXT"
 #endif
@@ -172,9 +177,9 @@ sections_key:
 	cp KEY_RIGHT
 	jr z, sxk_right
 	cp KEY_ENTER
-	jr z, sxk_go
+	jp z, sxk_go
 	cp KEY_F1
-	jr z, sxk_go
+	jp z, sxk_go
 	cp KEY_CLEAR
 	ld a, SCR_POP
 	ret z
@@ -223,6 +228,9 @@ sxk_moved:
 	cp h
 	jr z, sxk_stay
 sxk_set:
+	ld a, (ix + 2)
+	sub (ix + 4)
+	ld (SX_OLD), a
 	ld (ix + 2), l
 	ld (ix + 3), h
 	ld e, (ix + 4)
@@ -240,13 +248,25 @@ sxk_below:
 	add hl, de
 	ld de, 1 - SX_ROWS
 	add hl, de
+	ld b, SX_DOWN
 	jr sxk_top
 sxk_above:
 	add hl, de
+	ld b, SX_UP
 sxk_top:
 	ld (ix + 4), l
 	ld (ix + 5), h
+	jr sxk_note
 sxk_redraw:
+	ld b, SX_VIEW
+sxk_note:
+	dec c
+	jr nz, sxk_drawn
+	ld a, b
+	ld (SX_CASE), a
+	ld a, 1
+	ld (scr_patch), a
+sxk_drawn:
 	ld a, SCR_REDRAW
 	ret
 sxk_go:
@@ -265,170 +285,6 @@ sxk_fail:
 	ld a, KIND_NOTICE
 	jp screen_push_param
 
-; In: HL = the frame.
-sections_draw:
-	inc hl
-	ld a, (hl)
-	ld (SX_STAGE), a
-	inc hl
-	ld e, (hl)
-	inc hl
-	ld d, (hl)
-	ld (SX_CUR), de
-	inc hl
-	ld e, (hl)
-	inc hl
-	ld d, (hl)
-	ld (SX_TOP), de
-	ld (SX_I), de
-	call far_ui_clear
-	ld hl, sections_block
-	ld bc, SECTIONS_BLOCK_SIZE
-	call app_stage_block
-	call sections_title
-	xor a
-	ld (SX_ROW), a
-sd_row:
-	ld hl, (SX_I)
-	ld de, (SX_N)
-	or a
-	sbc hl, de
-	jr nc, sd_keys
-	call sections_row
-	ld hl, (SX_I)
-	inc hl
-	ld (SX_I), hl
-	ld hl, SX_ROW
-	inc (hl)
-	ld a, (hl)
-	cp SX_ROWS
-	jr c, sd_row
-sd_keys:
-	ld hl, STG_SX_KEYS
-	jp far_ui_soft_keys
-
-; Draws the title bar: the stage's name cut to the room "cursor/count" leaves.
-sections_title:
-	ld hl, (SX_CUR)
-	inc hl
-	ld de, SX_RIGHT
-	call app_dec16
-	ld a, UI_FONT_CH_2F
-	ld (de), a
-	inc de
-	ld hl, (SX_N)
-	call app_dec16
-	xor a
-	ld (de), a
-	ld a, (SX_STAGE)
-	call stage_strings
-	ld de, SX_NAME
-	call app_strcpy
-	ld hl, SX_RIGHT
-	call list_room
-	ld hl, SX_NAME
-	ld d, h
-	ld e, l
-	ld b, LIST_NAME_SIZE
-	call far_ui_truncate
-	ld hl, SX_NAME
-	ld de, SX_RIGHT
-	jp far_ui_title
-
-; Draws the row SX_ROW + 1 for the title SX_I: its depth less one in spaces, at most SX_INDENT_MAX, then
-; its first SX_TEXT_MAX characters, cut to the row; empty when the reader refuses the title.
-sections_row:
-	ld hl, (SX_I)
-	ld de, FM_SCRATCH
-	call far_lib_title
-	ld de, SX_TEXT
-	or a
-	jr nz, sr_blank
-	ld a, c
-	sub 1
-	jr nc, sr_depth
-	xor a
-sr_depth:
-	cp SX_INDENT_MAX + 1
-	jr c, sr_indent
-	ld a, SX_INDENT_MAX
-sr_indent:
-	ld c, a
-	ld a, b
-	cp SX_TEXT_MAX + 1
-	jr c, sr_pad
-	ld a, SX_TEXT_MAX
-sr_pad:
-	ld (SX_LEN), a
-	ld a, c
-	ld (SX_PAD), a
-	ld a, (SX_LEN)
-	cp SX_WINDOW + 1
-	jr c, sr_build
-	ld a, SX_WINDOW
-sr_build:
-	ld b, a
-	ld (SX_USED), a
-	ld de, SX_TEXT
-	ld a, (SX_PAD)
-	ld c, a
-	or a
-	jr z, sr_text
-sr_space:
-	ld a, UI_FONT_CH_20
-	ld (de), a
-	inc de
-	dec c
-	jr nz, sr_space
-sr_text:
-	ld hl, FM_SCRATCH
-	call ll_glyph
-	call sr_cut
-	ld a, (SX_USED)
-	ld b, a
-	ld a, (SX_LEN)
-	cp b
-	jr z, sr_row
-	ld hl, SX_TEXT
-sr_end:
-	ld a, (hl)
-	inc hl
-	or a
-	jr nz, sr_end
-	dec hl
-	dec hl
-	ld a, (hl)
-	cp UI_FONT_CH_2026
-	jr z, sr_row
-	ld a, (SX_LEN)
-	jr sr_build
-sr_blank:
-	xor a
-	ld (de), a
-	call sr_cut
-sr_row:
-	ld hl, (SX_I)
-	ld de, (SX_CUR)
-	or a
-	sbc hl, de
-	ld c, 0
-	jr nz, sr_draw
-	inc c
-sr_draw:
-	ld a, (SX_ROW)
-	inc a
-	ld b, a
-	ld hl, SX_TEXT
-	ld de, STG_SX_NONE
-	jp far_ui_list_row
-
-sr_cut:
-	ld hl, SX_TEXT
-	ld d, h
-	ld e, l
-	ld b, SX_TEXT_SIZE
-	ld c, SX_ROW_WIDTH
-	jp far_ui_truncate
 #else
 sections_enter:
 sections_draw:

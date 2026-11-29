@@ -28,7 +28,19 @@ pub enum Mask {
 
 thread_local! {
     static MASKS: RefCell<BTreeMap<u8, usize>> = const { RefCell::new(BTreeMap::new()) };
-    static BEFORE: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
+}
+
+/// What a shell remembers between the frames it is checked on.
+#[derive(Default)]
+pub struct Notes {
+    /// The frame the last check passed: the frame before the key that drew the next one.
+    before: Option<Vec<u8>>,
+    /// The mask the next frame's blit must have sent, when it is not the screen's usual.
+    mask: Option<Mask>,
+    /// The model's frame before the key and after it, when the walk has them.
+    model: Option<(Vec<u8>, Vec<u8>)>,
+    full_next: bool,
+    injected: bool,
 }
 
 /// Frames checked on this thread since the last `reset_mask_counts`, by the mask the blit sent.
@@ -53,9 +65,46 @@ pub fn rows_differing(a: &[u8], b: &[u8]) -> u8 {
 pub struct Found(pub String);
 
 impl Shell {
+    /// The next frame is the one a refresh after an auto power down draws: every row is sent whatever
+    /// the key was.
+    pub fn expect_refresh(&mut self) {
+        self.notes.full_next = true;
+    }
+
+    /// Reads of the library are made to fail inside the draws from now on, so a frame is not a function
+    /// of the screen's state and a forced full draw is not compared with it.
+    pub fn refusals_injected(&mut self) {
+        self.notes.injected = true;
+    }
+
+    /// Reads of the library no longer fail inside the draws.
+    pub fn clear_refusals(&mut self) {
+        self.notes.injected = false;
+    }
+
+    /// The model's frame before the key that draws the next frame checked and after it.
+    pub fn expect_model(&mut self, before: Vec<u8>, after: Vec<u8>) {
+        self.notes.model = Some((before, after));
+    }
+
+    /// The next frame checked must have sent exactly `mask`.
+    pub fn expect_mask(&mut self, mask: Mask) {
+        self.notes.mask = Some(mask);
+    }
+
     /// Whether this shell runs on the reference OS.
     fn on_real_os(&self) -> bool {
         self.app.driver != DRIVER
+    }
+
+    /// The mask a frame of the top screen sends unless told otherwise: every row, except the checking
+    /// screen's own frames, which send the rows they wrote.
+    fn usual_mask(&mut self) -> Mask {
+        if self.top_kind() == KIND_CHECKING {
+            Mask::Idle
+        } else {
+            Mask::Full
+        }
     }
 
     /// Runs on until the frame the app has begun is done: the blit has returned and the shell has reached
@@ -83,10 +132,10 @@ impl Shell {
         }
     }
 
-    /// The checks after a frame: the machine runs out of the blit; the frame is `model` when given; the
-    /// controller's memory is the frame; ui_dirty is 0; the mask sent is `mask`; every row where the
-    /// last frame this thread checked and this one differ is in the mask; and a forced full draw leaves
-    /// the frame as it is. The machine is where the checks found it, but at the end of the frame.
+    /// The checks after a frame whose blit is done, at a point where the machine may be run: the frame is
+    /// `model` when given, the controller's memory is the frame, the mask sent is `mask`, every row the
+    /// model changed is in it, and a forced full draw leaves the frame as it is. The machine ends at
+    /// app_arm if a frame was under way, and as it was otherwise.
     #[track_caller]
     pub fn check_frame(&mut self, what: &str, model: Option<&[u8]>, mask: Mask) {
         if let Err(Found(why)) = self.try_check_frame(what, model, mask) {
@@ -94,14 +143,79 @@ impl Shell {
         }
     }
 
-    /// `check_frame` that returns what it found instead of panicking, for a test that makes a check fail.
+    /// `check_frame` that returns what it found instead of panicking.
     pub fn try_check_frame(
         &mut self,
         what: &str,
         model: Option<&[u8]>,
         mask: Mask,
     ) -> Result<(), Found> {
+        self.notes.full_next = false;
         self.finish_frame();
+        self.try_check_done(what, model, mask)?;
+        self.try_forced_draw(what)
+    }
+
+    /// `try_check_frame` for the frame a blit is about to send, with the machine at the blit stub's first
+    /// instruction: the blit is run to its end and the machine put back at the stub.
+    pub fn try_check_at_blit(&mut self, what: &str) -> Result<(), Found> {
+        let at_stub = self.app.m.snapshot();
+        let forced = self.try_forced_draw(what);
+        let mask = self.frame_mask();
+        let done = forced.and_then(|()| {
+            self.finish_blit_from_stub();
+            let model = self.notes.model.take();
+            self.try_check_done_with(what, None, mask, model)
+        });
+        self.app.m.restore(&at_stub);
+        done
+    }
+
+    /// The mask the frame about to be checked must have sent.
+    fn frame_mask(&mut self) -> Mask {
+        let told = self.notes.mask.take();
+        if std::mem::take(&mut self.notes.full_next) {
+            return Mask::Full;
+        }
+        told.unwrap_or_else(|| self.usual_mask())
+    }
+
+    /// Runs the machine from the blit stub to app_arm.
+    fn finish_blit_from_stub(&mut self) {
+        self.at_rest();
+        let arm = self.app.label("app_arm");
+        let m = &mut self.app.m;
+        let start = m.clock();
+        loop {
+            match m.run_to(BASE, arm, FINISH) {
+                Reached::Target => break,
+                Reached::Vector38 => {}
+                Reached::Limit => panic!("the blit never ended"),
+            }
+            assert!(
+                m.clock().wrapping_sub(start) < FINISH,
+                "the blit never ended"
+            );
+        }
+    }
+
+    fn try_check_done(
+        &mut self,
+        what: &str,
+        model: Option<&[u8]>,
+        mask: Mask,
+    ) -> Result<(), Found> {
+        let notes = self.notes.model.take();
+        self.try_check_done_with(what, model, mask, notes)
+    }
+
+    fn try_check_done_with(
+        &mut self,
+        what: &str,
+        model: Option<&[u8]>,
+        mask: Mask,
+        pair: Option<(Vec<u8>, Vec<u8>)>,
+    ) -> Result<(), Found> {
         let frame = self.frame();
         if let Some(model) = model {
             same_frame(what, &frame, model);
@@ -120,8 +234,12 @@ impl Shell {
             }
             _ => {}
         }
-        if let Some(before) = BEFORE.with(|b| b.borrow().clone()) {
-            let changed = rows_differing(&before, &frame);
+        let (old, new) = match pair {
+            Some((old, new)) => (Some(old), new),
+            None => (self.notes.before.clone(), frame.clone()),
+        };
+        if let Some(old) = old {
+            let changed = rows_differing(&old, &new);
             if changed & !sent != 0 {
                 return fail(format!(
                     "rows {changed:02X} changed and the blit sent {sent:02X}"
@@ -145,32 +263,35 @@ impl Shell {
             crate::shellrig::count_lcd_check(kind);
             MASKS.with(|c| *c.borrow_mut().entry(sent).or_default() += 1);
         }
-        if let Some(y) = self.forced_draw_differs(&frame) {
-            return fail(format!(
-                "a forced full draw makes another frame: they differ in text row {}, pixel row {y}",
-                y / 8
-            ));
-        }
-        BEFORE.with(|b| *b.borrow_mut() = Some(frame));
+        self.notes.before = Some(frame);
         Ok(())
     }
 
-    /// The first pixel row where the frame a full draw of the top screen makes, with scr_patch 0, is not
-    /// `frame`; the machine is put back exactly as it was.
-    fn forced_draw_differs(&mut self, frame: &[u8]) -> Option<usize> {
+    /// Whether the frame a full draw of the top screen makes, with scr_patch 0, is the frame in the
+    /// buffer; the machine is put back exactly as it was.
+    fn try_forced_draw(&mut self, what: &str) -> Result<(), Found> {
+        if self.notes.injected {
+            return Ok(());
+        }
         self.at_rest();
+        let frame = self.app.m.read_ram(UI_FRAME, FRAME_LEN);
         let snapshot = self.app.m.snapshot();
         let patch = self.app.label("scr_patch");
         self.app.poke(patch, &[0]);
         let draw = self.app.label("scr_draw");
-        let input = In::default();
         if self.on_real_os() {
-            self.app.timed(BASE, draw, input);
+            self.app.timed(BASE, draw, In::default());
         } else {
-            self.app.call(BASE, draw, input);
+            self.app.call(BASE, draw, In::default());
         }
         let forced = self.app.m.read_ram(UI_FRAME, FRAME_LEN);
         self.app.m.restore(&snapshot);
-        (0..64).find(|&y| forced[y * 12..(y + 1) * 12] != frame[y * 12..(y + 1) * 12])
+        match (0..64).find(|&y| forced[y * 12..(y + 1) * 12] != frame[y * 12..(y + 1) * 12]) {
+            None => Ok(()),
+            Some(y) => Err(Found(format!(
+                "{what}: a forced full draw makes another frame: they differ in text row {}, pixel row {y}",
+                y / 8
+            ))),
+        }
     }
 }

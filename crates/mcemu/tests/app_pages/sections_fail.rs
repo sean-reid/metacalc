@@ -100,6 +100,7 @@ fn a_title_the_reader_refuses_is_an_empty_row_and_the_rest_of_the_screen_is_the_
         let list = &mut walker.list;
         list.open_sections();
         list.fail_at(0, "far_lib_title", refused as u8, 0x42);
+        list.run.shell.power_down();
         list.tap(DOWN);
         list.ui.press(Key::Down);
         list.log.push(Key::Down);
@@ -127,6 +128,7 @@ fn a_title_the_reader_refuses_on_the_cursors_own_row_is_an_inverted_empty_row() 
     let list = &mut walker.list;
     list.open_sections();
     list.fail_at(0, "far_lib_title", 2, 0x42);
+    list.run.shell.power_down();
     list.tap(DOWN);
     list.ui.press(Key::Down);
     list.log.push(Key::Down);

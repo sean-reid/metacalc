@@ -74,7 +74,7 @@
 ;                 subexpression and folds on ENTER and F1; F2 pushes the Dist screen, F3 and F4 a
 ;                 notice, CLEAR goes back (screen_theorem.inc)
 ;   8 sections    the section titles of a stage, six rows from the first shown, indented by depth; Go and
-;                 ENTER jump the list to the cursor's section, CLEAR goes back (screen_sections.inc)
+;                 ENTER jump the list to the cursor's section, CLEAR goes back (screen_sections.inc, screen_sections_draw.inc)
 ;   9 dist        an assertion's distinct-variable pairs wrapped over six rows from the first shown;
 ;                 UP and DOWN scroll a row, CLEAR goes back (screen_dist.inc)
 ; Stages. With LIBRARY the build's stage table (stages.inc, from app/Makefile) says what the rows
@@ -370,6 +370,7 @@ STAGE_COUNT .equ 0
 #include "screen_theorem_key.inc"
 #include "screen_theorem_draw.inc"
 #include "screen_sections.inc"
+#include "screen_sections_draw.inc"
 #include "screen_dist.inc"
 #ifdef LIBRARY
 #include "store.inc"

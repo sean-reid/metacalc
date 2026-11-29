@@ -253,6 +253,8 @@ pub struct Shell {
     pub patience: u32,
     /// The count of blits when the LCD was last checked against the frame.
     pub checked: Option<u16>,
+    /// What the frame checks remember between frames.
+    pub notes: crate::frame_rig::Notes,
 }
 
 pub fn patch_slot(m: &mut Machine, built: &Built, kind: u8, slot: usize, to: u16) {
@@ -338,6 +340,7 @@ impl Shell {
             app,
             patience: 1,
             checked: None,
+            notes: Default::default(),
         }
     }
 
@@ -560,6 +563,7 @@ impl Shell {
     /// What an auto power down does to the app's RAM: the screen's pixels land over saveSScreen.
     pub fn power_down(&mut self) {
         let pixels = self.lcd_bytes();
+        self.expect_refresh();
         self.at_rest();
         self.app.poke(SAVE_SCREEN, &pixels);
     }
