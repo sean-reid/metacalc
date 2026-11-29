@@ -16,6 +16,8 @@ mod font;
 mod frames;
 #[path = "ui/gaps.rs"]
 mod gaps;
+#[path = "ui/gaps_cmd.rs"]
+mod gaps_cmd;
 #[path = "ui/marks.rs"]
 mod marks;
 #[path = "ui/mask_handler.rs"]
