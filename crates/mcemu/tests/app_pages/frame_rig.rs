@@ -30,13 +30,14 @@ pub enum Mask {
 
 thread_local! {
     static FORCED: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    static BOUNDS: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
     static MASKS: RefCell<BTreeMap<u8, usize>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 /// What a shell remembers between the frames it is checked on.
 #[derive(Default)]
 pub struct Notes {
-    /// The frame the last check passed: the frame before the key that drew the next one.
+    /// The model's frame the last check passed, the one before the key that drew the next frame.
     before: Option<Vec<u8>>,
     /// The mask the next frame's blit must have sent, when it is not the screen's usual.
     mask: Option<Mask>,
@@ -56,7 +57,14 @@ pub fn set_forced_draw(on: bool) {
     FORCED.with(|f| f.set(on));
 }
 
+/// Frames checked on this thread whose rows the blit sent were compared with the rows the model's frames
+/// before and after the key differ in, and frames that had no model frame to compare.
+pub fn bound_counts() -> (usize, usize) {
+    BOUNDS.with(|c| *c.borrow())
+}
+
 pub fn reset_mask_counts() {
+    BOUNDS.with(|c| *c.borrow_mut() = (0, 0));
     MASKS.with(|c| c.borrow_mut().clear());
 }
 
@@ -250,17 +258,26 @@ impl Shell {
             }
             _ => {}
         }
-        let (old, new) = match pair {
-            Some((old, new)) => (Some(old), new),
-            None => (self.notes.before.clone(), frame.clone()),
+        let after = pair
+            .as_ref()
+            .map(|(_, new)| new.clone())
+            .or_else(|| model.map(<[u8]>::to_vec));
+        let bound = match (pair, &after) {
+            (Some(pair), _) => Some(pair),
+            (None, Some(new)) => self.notes.before.clone().map(|old| (old, new.clone())),
+            (None, None) => None,
         };
-        if let Some(old) = old {
-            let changed = rows_differing(&old, &new);
-            if changed & !sent != 0 {
-                return fail(format!(
-                    "rows {changed:02X} changed and the blit sent {sent:02X}"
-                ));
+        match &bound {
+            Some((old, new)) => {
+                let changed = rows_differing(old, new);
+                if changed & !sent != 0 {
+                    return fail(format!(
+                        "rows {changed:02X} changed and the blit sent {sent:02X}"
+                    ));
+                }
+                BOUNDS.with(|c| c.borrow_mut().0 += 1);
             }
+            None => BOUNDS.with(|c| c.borrow_mut().1 += 1),
         }
         let lcd = self.app.m.lcd_ram();
         let row = (0..64).find(|&y| {
@@ -279,7 +296,7 @@ impl Shell {
             crate::shellrig::count_lcd_check(kind);
             MASKS.with(|c| *c.borrow_mut().entry(sent).or_default() += 1);
         }
-        self.notes.before = Some(frame);
+        self.notes.before = after;
         Ok(())
     }
 
