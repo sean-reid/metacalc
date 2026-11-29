@@ -111,13 +111,30 @@ fn put(m: &mut Machine, at: u16, limit: u16, code: &[u8]) {
 /// The bytes scr_key and scr_idle start with: `ld c,id`, `ld hl,scr_patch`, `ld (hl),0`, `call scr_on_top`.
 pub const ENTRY_LEN: u16 = 10;
 
-/// The first `ENTRY_LEN` bytes of the routine at `at`, which must be what the framework's source
+/// What a framework without scr_patch starts those routines with: `ld c,id`, `call scr_on_top`.
+const BARE_ENTRY_LEN: u16 = 5;
+
+/// How many bytes `built`'s scr_key and scr_idle start with before the call to scr_on_top.
+pub fn entry_len(built: &Built) -> u16 {
+    if built.try_label("scr_patch").is_some() {
+        ENTRY_LEN
+    } else {
+        BARE_ENTRY_LEN
+    }
+}
+
+/// The first `entry_len` bytes of the routine at `at`, which must be what the framework's source
 /// starts with: a hook that runs them again would otherwise go on running a routine that changed.
 fn entry_of(m: &mut Machine, built: &Built, at: u16, id: u8) -> Vec<u8> {
-    let [p0, p1] = built.label("scr_patch").to_le_bytes();
     let [o0, o1] = built.label("scr_on_top").to_le_bytes();
-    let want = vec![0x0E, id, 0x21, p0, p1, 0x36, 0x00, 0xCD, o0, o1];
-    let got = m.read_flash(BASE, usize::from(at - 0x4000), usize::from(ENTRY_LEN));
+    let want = match built.try_label("scr_patch") {
+        Some(patch) => {
+            let [p0, p1] = patch.to_le_bytes();
+            vec![0x0E, id, 0x21, p0, p1, 0x36, 0x00, 0xCD, o0, o1]
+        }
+        None => vec![0x0E, id, 0xCD, o0, o1],
+    };
+    let got = m.read_flash(BASE, usize::from(at - 0x4000), want.len());
     assert_eq!(
         got, want,
         "the routine at {at:04X} no longer starts as its rig hook assumes"
@@ -198,7 +215,7 @@ pub fn install_hooks(m: &mut Machine, built: &Built, enter: Enter) {
     // hook runs itself, after it has checked that the routine starts that way.
     let key = built.label("scr_key");
     let [c0, c1] = SCR_KEYS.to_le_bytes();
-    let [r0, r1] = (key + ENTRY_LEN).to_le_bytes();
+    let [r0, r1] = (key + entry_len(built)).to_le_bytes();
     let mut hook = vec![0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0xE1];
     hook.extend(entry_of(m, built, key, 0x04));
     hook.extend([0xC3, r0, r1]);
@@ -306,7 +323,7 @@ fn count_idle_point(m: &mut Machine, built: &Built) {
     put(m, WAITING_HOOK, IDLE_HOOK, &hook);
     jump(m, WAITING_HOOK, waiting);
     let idle = built.label("scr_idle");
-    let [r0, r1] = (idle + ENTRY_LEN).to_le_bytes();
+    let [r0, r1] = (idle + entry_len(built)).to_le_bytes();
     let mut hook = counting_hook(IDLES, 0);
     hook.truncate(9);
     hook.extend(entry_of(m, built, idle, 0x08));
