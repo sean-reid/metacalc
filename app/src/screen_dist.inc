@@ -34,7 +34,11 @@
 ; entry more, entry [rows], the pair count, so that entry r + 1 less entry r is the pairs of row r for every row r under 23.
 ; The draw starts at the first pair of the first row it draws, from the table when that row is in it: DV_PTR is the list's start
 ; plus two bytes a pair before it, and no pair above it is read. A row past the table is reached by walking on from the first
-; pair of row 23 placing pairs with nothing drawn, which costs 13,869 T-states a pair with its reads. No shipped assertion has more than six rows. The pointer to the next pair
+; pair of row 23 placing pairs with nothing drawn, at 13,869 T-states a pair with its reads on frrlem1 and 13,610 on a library of
+; 47 rows of 5 or 6 pairs (81,663 more for the scroll into row 24 than into row 23, the 6 pairs of row 23 placed). A scroll into
+; row 24 of that library takes 281,311 and into row 25 349,248, over the budget of 300,000 from row 25, and each row further
+; adds the pairs walked at about those 13,600 a pair: 3,929,710 into row 275 of 276 rows of one pair of wide tokens. No shipped
+; assertion has more than six rows. The pointer to the next pair
 ; is 24 bits, and dist_next carries into its high byte. A packed library never crosses there: mcpack keeps every record, at most
 ; CHUNK, 16,384 bytes, between two consecutive multiples of 4000h, and 10000h is one, so no pair list straddles it;
 ; dist_straddle.rs moves a record by hand to test the carry.
@@ -123,7 +127,10 @@
 ; reference OS at both speeds and on the stub at speed 0 the shell's timer is not pending at the draw's deepest instructions, so
 ; the 36 and the 30 there are bounds the shell does not produce, while on the stub at speed 1 it is produced and the enter's 32
 ; and 26 need no wait at either speed. The tests accept the masked figure up to the forced one for the enter and the draw, and a
-; run that takes no interrupt there falls between. The partial draw's forced figure is not measured.
+; run that takes no interrupt there falls between. The partial draw's deepest instructions are the enter's seven of lr_cmp24, and
+; dist_forced_scroll.rs takes the interrupt after each of them, down and up, at both speeds: 26 on the stub OS, whose handler
+; writes 4 there, and 26 on the reference OS, where the handler writes 4 as well, lowest at pc 0237 and not at the keypad scan,
+; so its 32 is a bound the tests do not reach.
 ; Calls: far_lib_record, far_lib_read, far_lib_glyph and far_lib_label through list_label_text, far_ui_text_width, far_ui_text,
 ; far_ui_clear, far_ui_shift_rows, far_ui_truncate, far_ui_title, far_ui_text_centered, far_ui_soft_keys, and app_stage_block,
 ; app_strcpy, app_dec16 and list_room on this page.

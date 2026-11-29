@@ -122,7 +122,7 @@ const KEY_UP: u8 = 1;
 const KEY_DOWN: u8 = 2;
 
 /// The scroll that enters the row of 10 pairs of 1 column tokens, DOWN and UP, on the reference ROM: its
-/// cost, which is over the budget a row of six pairs keeps.
+/// cost, more than the 186,062 to 189,085 a row of six pairs takes and under the 300,000 budget.
 const TEN_DOWN_COST: u32 = 256_866;
 const TEN_UP_COST: u32 = 256_804;
 const SCROLL_CEILING: u32 = 300_000;
