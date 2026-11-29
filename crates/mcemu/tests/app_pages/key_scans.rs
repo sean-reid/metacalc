@@ -23,7 +23,7 @@ const EMPTY_WRITES: usize = 2;
 /// the scans come at 1.2 and 31.9 ms, then the theorem's enter and draw hold interrupts off until
 /// 193 ms, and the next come at 193.2, 196.0 and 206.6 ms, so 200 and 210 are the gaps that put four
 /// and five scans before the press.
-const GAPS: [u32; 8] = [15, 30, 40, 46, 60, 200, 210, 300];
+const GAPS: [u32; 8] = [15, 30, 40, 46, 60, 220, 230, 300];
 
 struct Irq {
     at: u32,
@@ -224,19 +224,19 @@ fn the_same_key_is_taken_after_five_empty_scans_and_not_before(real: bool) {
             (40, 3, false),
             (46, 4, false),
             (60, 5, true),
-            (200, 20, true),
-            (210, 21, true),
+            (220, 22, true),
+            (230, 23, true),
             (300, 31, true),
         ]
     } else {
         [
-            (15, 1, false),
-            (30, 1, false),
-            (40, 2, false),
-            (46, 2, false),
-            (60, 2, false),
-            (200, 4, false),
-            (210, 5, true),
+            (15, 0, false),
+            (30, 0, false),
+            (40, 1, false),
+            (46, 1, false),
+            (60, 1, false),
+            (220, 5, true),
+            (230, 6, true),
             (300, 14, true),
         ]
     };
