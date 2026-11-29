@@ -75,3 +75,59 @@ fn the_rig_hook_on_scr_key_follows_the_routine_and_the_framework_clears_the_flag
         "the key left scr_patch as the framework clears it"
     );
 }
+
+/// The key of the Libraries screen stores `SET` in scr_patch and answers SCR_STAY, SCR_RES_IDLE being 0:
+/// the kind asks for a partial draw and then no draw.
+fn booted_with_staying_libraries() -> Shell {
+    let mut shell = booted_with_patching_libraries();
+    let [p0, p1] = shell.app.label("scr_patch").to_le_bytes();
+    let key = [0x3E, SET, 0x32, p0, p1, 0xAF, 0xC9];
+    shell.app.m.load_ram(KEY_AT, &key);
+    shell
+}
+
+#[test]
+fn a_key_that_stays_after_an_auto_power_down_still_has_the_refresh_drawn_with_scr_patch_clear() {
+    let mut shell = booted_with_staying_libraries();
+    let patch = shell.app.label("scr_patch");
+    let (blits, keys) = (shell.blits(), shell.scr_keys());
+    shell.tap(DOWN);
+    assert_eq!(shell.blits(), blits, "a key that stays draws no frame");
+    assert_eq!(seen(&mut shell), EMPTY, "no draw ran");
+
+    shell.power_down();
+    shell.tap(DOWN);
+    assert_eq!(shell.scr_keys(), keys + 2, "both keys reached scr_key");
+    assert_eq!(
+        shell.blits(),
+        blits + 1,
+        "the refresh drew the screen though the key stayed"
+    );
+    assert_eq!(
+        seen(&mut shell),
+        0,
+        "the frame the refresh forces is drawn with scr_patch 0"
+    );
+    assert_eq!(shell.app.peek(patch, 1), [0]);
+}
+
+#[test]
+fn the_rig_hook_on_scr_idle_follows_the_routine_and_the_framework_clears_the_flag_through_it() {
+    let mut shell = booted_with_staying_libraries();
+    let patch = shell.app.label("scr_patch");
+    shell.at_rest();
+    let (keys, idles) = (shell.scr_keys(), shell.idle_calls());
+    shell.app.poke(patch, &[0xEE]);
+    shell.tap(DOWN);
+    assert_eq!(shell.scr_keys(), keys + 1, "the hook counted the key");
+    assert_eq!(
+        shell.idle_calls(),
+        idles + 1,
+        "the hook counted the call of scr_idle that followed the key"
+    );
+    assert_eq!(
+        shell.app.peek(patch, 1),
+        [0],
+        "the key set the flag and scr_idle cleared it through the hook"
+    );
+}
