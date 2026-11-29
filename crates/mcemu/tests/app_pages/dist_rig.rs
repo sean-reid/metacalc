@@ -2,6 +2,7 @@
 //! model: the pairs the model shows, how mcglyph's place wraps them, and the app's own rows.
 
 use crate::app::*;
+use crate::frame_rig::Mask;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use mcglyph::{Font, Item, Pad, place};
@@ -102,6 +103,26 @@ pub fn model_top(walker: &Walker) -> usize {
     }
 }
 
+/// The model's first row when it is on the Dist screen.
+pub fn top_of(state: &State) -> Option<usize> {
+    match state {
+        State::Dist { top, .. } => Some(*top),
+        _ => None,
+    }
+}
+
+/// The mask the blit of a key's frame sends on the Dist screen, from the model's first row before and
+/// after it: UP and DOWN that move it by one send text rows 1 to 6, as the screen's own frame is
+/// drawn partly; every other frame is a full one. A refresh after an auto power down sends everything
+/// whatever the key was, which `Shell::expect_refresh` declares.
+pub fn mask_of(scan: u8, was: usize, now: usize) -> Mask {
+    if (scan != UP && scan != DOWN) || was == now {
+        return Mask::Full;
+    }
+    assert_eq!(was.abs_diff(now), 1, "a step moves the first row by one");
+    Mask::Exact(0x7E)
+}
+
 /// The rows the app counted when it entered the screen.
 pub fn app_rows(walker: &mut Walker) -> usize {
     walker.var16("DV_ROWS")
@@ -133,13 +154,21 @@ pub fn scratch(walker: &mut Walker) -> Vec<u8> {
     walker.list.run.peek(at, size)
 }
 
-/// A key on the Dist screen: the model's frame is the app's, and the answer is the model's.
+/// A key on the Dist screen: the model's frame is the app's, the answer is the model's and the blit sent the
+/// mask `mask_of` gives. A key that stays sends nothing, so ui_sent is as the last frame left it.
 /// Returns whether the screen was redrawn.
 pub fn press(walker: &mut Walker, scan: u8, key: Key) -> bool {
     let before = walker.list.run.frames();
     let kept = scratch(walker);
     let picture = walker.list.run.frame();
+    let was = top_of(&walker.list.ui.state());
+    let sent = ui_sent(walker);
     let drew = walker.key(scan, key);
+    let mask = match (drew, was, top_of(&walker.list.ui.state())) {
+        (true, Some(was), Some(now)) => mask_of(scan, was, now),
+        (true, ..) => Mask::Full,
+        (false, ..) => Mask::Exact(sent),
+    };
     if !drew {
         assert_eq!(walker.list.run.frames(), before, "{scan:02X}: the frames");
         assert_eq!(scratch(walker), kept, "{scan:02X}: the scratch");
@@ -149,6 +178,13 @@ pub fn press(walker: &mut Walker, scan: u8, key: Key) -> bool {
         .list
         .run
         .shell
-        .assert_lcd_holds_the_frame(&format!("dist after {scan:02X}"));
+        .check_frame(&format!("dist after {scan:02X}"), None, mask);
     drew
+}
+
+/// The rows the last blit sent, from the canvas's variable.
+pub fn ui_sent(walker: &mut Walker) -> u8 {
+    let app = &mut walker.list.run.shell.app;
+    let at = app.label("ui_sent");
+    app.peek(at, 1)[0]
 }
