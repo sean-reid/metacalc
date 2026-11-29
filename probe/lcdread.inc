@@ -1,12 +1,14 @@
-; The pattern, the LCD read-back and the comparisons of lcdcheck.
+; The pattern, the LCD read-back and the helpers for a result slot, for lcdcheck and blitcheck.
 ; Byte i of a 96 by 64 frame, row-major, 12 bytes a row, is pat(i): 5Ch + 37 * (i mod 256) mod 256,
 ; with 00h taken as 5Ah and FFh as A5h so that a cleared or filled screen never matches by chance.
-; A result slot is four bytes: the count of differing bytes (word), then the row and the byte
-; column of the first one, FFh and FFh when there is none. The row is a pixel row, 0 to 63, the
-; column a byte of 8 pixels, 0 to 11.
+; A result slot starts with four bytes: the count of differing bytes (word), then the row and the
+; byte column of the first one, FFh and FFh when there is none. The row is a pixel row, 0 to 63,
+; the column a byte of 8 pixels, 0 to 11. slot_clear and note_diff touch those four only; a slot
+; may be longer and the includer owns the rest (lcdcheck's is four bytes, blitcheck's nine).
 
-; The including file defines LCD_BUF and the scratch bytes LCD_I, LCD_IFF, LCD_PTR, LCD_COL, LCD_R and LCD_C.
-; lcdcmp.inc adds the comparisons of lcdcheck.
+; The including file defines LCD_BUF and the scratch bytes LCD_I, LCD_IFF, LCD_PTR, LCD_COL, LCD_R and
+; LCD_C, and, when it #defines TRACK_STUCK before including this file, LCD_STUCK, a byte that lcd_wait sets
+; to 1 when a wait runs out of polls (nothing here clears it). lcdcmp.inc adds lcdcheck's comparisons.
 
 ; Contract: A is i mod 256. Returns pat(i) in A; destroys B and C and the flags.
 pat:
@@ -50,7 +52,8 @@ fp_loop:
 	jr nz,fp_loop
 	ret
 
-; Contract: waits for the busy flag to clear, giving up after UI_BUSY_LIMIT reads. Destroys AF and B.
+; Contract: waits for the busy flag to clear, giving up after UI_BUSY_LIMIT reads and then setting
+; LCD_STUCK when TRACK_STUCK is defined. Destroys AF and B.
 lcd_wait:
 	ld b,UI_BUSY_LIMIT
 lw_loop:
@@ -58,6 +61,10 @@ lw_loop:
 	rlca
 	ret nc
 	djnz lw_loop
+#ifdef TRACK_STUCK
+	ld a,1
+	ld (LCD_STUCK),a
+#endif
 	ret
 
 ; Contract: A is a command byte. Waits, then writes it. Destroys AF and B.

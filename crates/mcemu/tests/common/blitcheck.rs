@@ -13,12 +13,15 @@ pub const PAGE: usize = 8;
 pub const RES_LEN: usize = 9;
 pub const LCD_ROWS: usize = 64;
 
-/// The masks of the cases, in order, and what each is: rows 0, 3 and 7; rows 1 and 2; rows 0 and
-/// 7; every other row; all but one; the full mask; the empty mask; a highlight moving from row 2
-/// to row 3; a scroll by one, which is rows 0 to 6 again.
+/// The masks of the cases, in order: the controls FFh and 00h; rows 0, 3 and 7; rows 1 and 2;
+/// rows 0 and 7; every other row; all but row 7 (a scroll by one); all but row 0; a highlight
+/// moving from row 2 to row 3; a cursor across rows 2 and 5.
 pub const MASKS: [u8; CASES] = [
-    0x01, 0x08, 0x80, 0x06, 0x81, 0x55, 0xAA, 0x7F, 0xFE, 0xFF, 0x00, 0x0C, 0x7F,
+    0xFF, 0x00, 0x01, 0x08, 0x80, 0x06, 0x81, 0x55, 0xAA, 0x7F, 0xFE, 0x0C, 0x24,
 ];
+
+/// The most differing cases one screen of the differences lists.
+pub const DIFF_LINES: usize = 7;
 
 /// What the probe keeps for one case.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -290,12 +293,13 @@ pub struct At {
     pub poke: Poke,
 }
 
-/// Runs both passes with the pokes, pressing a key at each wait but the last, and returns the
-/// result slots of each pass as the probe held them at its first screen. The probe is left at its
-/// fourth wait. The key that ends the first pass's screens is let go at the start of the second
-/// pass's first case, so no time runs between.
+/// Runs both passes with the pokes, pressing a key at each wait but the last of the first pass,
+/// and returns the result slots of each pass as the probe held them at its first screen. The
+/// probe is left at its last wait, the final screen. The key that ends the first pass's screens
+/// is let go at the start of the second pass's first case, so no time runs between.
 pub fn run_with(s: &mut Stub, pokes: &[At]) -> [Vec<Res>; 2] {
     let mut out = [Vec::new(), Vec::new()];
+    let mut waits = 0u8;
     for (pass, slot) in out.iter_mut().enumerate() {
         for case in 0..CASES {
             let here = |p: &&At| p.pass == pass && p.case == case;
@@ -319,15 +323,22 @@ pub fn run_with(s: &mut Stub, pokes: &[At]) -> [Vec<Res>; 2] {
                 }
             }
         }
-        s.until_wait(2 * pass as u8 + 1);
+        s.until_wait(waits + 1);
         *slot = results(s);
-        s.run_ms(300);
-        s.tap(kit::SCAN_5);
-        s.until_wait(2 * pass as u8 + 2);
-        if pass == 0 {
-            s.m.press_key(kit::SCAN_5);
+        let differing = slot.iter().filter(|r| r.total > 0).count();
+        let here = 2 + differing.div_ceil(DIFF_LINES) as u8;
+        for k in 1..=here {
+            s.until_wait(waits + k);
+            if pass == 0 && k == here {
+                s.m.press_key(kit::SCAN_5);
+            } else {
+                s.run_ms(300);
+                s.tap(kit::SCAN_5);
+            }
         }
+        waits += here;
     }
+    s.until_wait(waits + 1);
     out
 }
 

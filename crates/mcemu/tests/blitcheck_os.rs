@@ -56,8 +56,21 @@ fn the_screens_show_no_difference_at_both_speeds_on_the_reference_os() {
     assert_screen(&mut os, "blitcheck", "F first", &refs(&page('F', 0, 8)));
     os.tap(SCAN_5, 150, 300);
     os.run_ms(500);
-    let last = page2('F', 8, &zero, "all 000 any key");
+    let last = page2('F', 8, &zero, "any key");
     assert_screen(&mut os, "blitcheck", "F second", &refs(&last));
+    os.tap(SCAN_5, 150, 300);
+    os.run_ms(500);
+    let rows = [
+        "blitchck v1",
+        "6MHz bad 000",
+        "15MHz bad 000",
+        "",
+        "",
+        "",
+        "",
+        "all 000 any key",
+    ];
+    assert_screen(&mut os, "blitcheck", "final", &rows);
     assert_eq!(os.m.in_port(0x20), 0, "the speed found is back");
     os.tap(SCAN_5, 150, 300);
     os.run_ms(1500);

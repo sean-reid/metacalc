@@ -40,6 +40,7 @@
 ; stay zero; the emulator tests trace both builds.
 
 VERSION      = 1
+#include "lcdram.inc"
 PAT_LCD_ROWS = 56
 PAT_LCD_BYTES = PAT_LCD_ROWS * UI_STRIDE
 SNAP_BYTES   = (UI_HEIGHT - PAT_LCD_ROWS) * UI_STRIDE
@@ -77,7 +78,7 @@ S_COUNTERS   = LCD_HIST_DATA
 COUNTERS_LEN = LCD_TOTAL_CMD + 2 - LCD_HIST_DATA
 CASES        = 3
 A_END        = appData + APP_DATA_SIZE
-B_END        = appBackUpScreen + UI_FRAME_SIZE
+B_END        = appBackUpScreen + APP_BACKUP_SIZE
 
 #if (SNAP_LCD < (S_SLOTP + 2)) || (SNAP_LCD > (S_SLOTP + 2))
  .error "the snapshot must follow the last scratch variable"

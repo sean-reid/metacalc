@@ -27,6 +27,22 @@ case_slot:
 	add hl,de
 	ret
 
+; Contract: interrupts off. Fills the frame with pattern A, sends it whole, reads the LCD back and
+; compares it with A in every row, in the result slot S_RES. Destroys AF BC DE HL and IX.
+self_check:
+	call fill_pattern
+	ld a,0FFh
+	ld (ui_dirty),a
+	call ui_blit
+check_blit_done:
+	xor a
+	ld (S_MASK),a
+	ld de,LCD_BUF
+	call read_lcd
+check_read_done:
+	ld ix,S_RES
+	jp cmp_mask
+
 ; Writes the complement of pat(i) over the frame at UI_FRAME, which differs from pat(i) in every
 ; byte. Destroys AF BC DE HL.
 fill_other:
@@ -46,8 +62,8 @@ fo_loop:
 
 ; Contract: interrupts off, S_CASE is a case. Fills the frame with pattern A and sends it whole, fills
 ; it with pattern B, sends the case's mask, reads the LCD back and compares it with B in the text rows
-; of the mask and A in the others. Fills the case's result slot and counts the case in S_BAD when it
-; differs. Destroys AF BC DE HL and IX.
+; of the mask and A in the others. Fills the case's result slot and counts the case in S_BAD and S_PBAD
+; when it differs. Destroys AF BC DE HL and IX.
 run_case:
 	ld a,(S_CASE)
 	call case_mask
@@ -77,6 +93,8 @@ read_done:
 	or (ix+1)
 	ret z
 	ld hl,S_BAD
+	inc (hl)
+	ld hl,S_PBAD
 	inc (hl)
 	ret
 
@@ -144,4 +162,4 @@ cn_sent:
 	ret
 
 masks:
-	.db 01h, 08h, 80h, 06h, 81h, 55h, 0AAh, 7Fh, 0FEh, 0FFh, 00h, 0Ch, 7Fh
+	.db 0FFh, 00h, 01h, 08h, 80h, 06h, 81h, 55h, 0AAh, 7Fh, 0FEh, 0Ch, 24h

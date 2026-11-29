@@ -75,6 +75,8 @@ fn reads(trace: &[LcdAccess], port: u8) -> usize {
 /// For each mask of the cases: the row commands, those with an operand other than 80h, those after
 /// data in a column, and the column commands after a column shorter than 64 rows.
 const KINDS: [(u8, usize, usize, usize, usize); CASES] = [
+    (0xFF, 12, 0, 0, 0),
+    (0x00, 0, 0, 0, 0),
     (0x01, 12, 0, 0, 11),
     (0x08, 12, 12, 0, 11),
     (0x80, 12, 12, 0, 11),
@@ -84,10 +86,8 @@ const KINDS: [(u8, usize, usize, usize, usize); CASES] = [
     (0xAA, 48, 48, 36, 11),
     (0x7F, 12, 0, 0, 11),
     (0xFE, 12, 12, 0, 11),
-    (0xFF, 12, 0, 0, 0),
-    (0x00, 0, 0, 0, 0),
     (0x0C, 12, 12, 0, 11),
-    (0x7F, 12, 0, 0, 11),
+    (0x24, 24, 24, 12, 11),
 ];
 
 #[test]
@@ -140,7 +140,7 @@ fn the_case_list_exercises_each_of_the_new_accesses_in_each_pass() {
             println!(
                 "{start:?} pass {pass}: row commands {row_cmds}, not 80h {not80}, after data {after}, after a short column {short}"
             );
-            assert_eq!((row_cmds, not80, after, short), (228, 156, 84, 121));
+            assert_eq!((row_cmds, not80, after, short), (240, 180, 96, 121));
             assert!(not80 > 0 && after > 0 && short > 0);
             let partial = ks.iter().filter(|k| k.rows > 0 && k.column_after_short > 0);
             assert_eq!(partial.count(), 11, "the cases that take the run list");
@@ -186,7 +186,7 @@ fn a_partial_blits_row_commands_follow_their_last_poll_three_clocks_sooner_than_
             partial.first()
         );
         assert_eq!(full.len(), 12, "the full blit's row commands");
-        assert_eq!(partial.len(), 216, "the partial blits' row commands");
+        assert_eq!(partial.len(), 228, "the partial blits' row commands");
         assert!(full.iter().all(|&g| g == 31), "{full:?}");
         assert!(partial.iter().all(|&g| g == 28), "{partial:?}");
     }
@@ -200,7 +200,7 @@ fn with_a_controller_that_never_clears_each_wait_ends_at_its_limit_and_every_wri
         .enumerate()
         .filter(|(_, m)| m.count_ones() <= 2)
         .collect();
-    assert_eq!(small.len(), 7, "the masks of at most two rows");
+    assert_eq!(small.len(), 8, "the masks of at most two rows");
     for (case, &mask) in small {
         let mut s = Stub::new(PROBE, Speed::Mhz6, 0, false);
         for _ in 0..=case {

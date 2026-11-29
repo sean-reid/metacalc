@@ -110,36 +110,36 @@ fn only(pass: usize, case: usize, res: Res) -> [Vec<Res>; 2] {
 #[test]
 fn a_row_ui_blit_is_made_to_skip_is_counted_as_one_that_should_have_been_sent() {
     let skip_row_2 = 0x55 & !0x04;
-    let (got, bad) = run(&[at(0, 5, Poke::Dirty(skip_row_2))]);
-    assert_eq!(got, only(0, 5, Res::bad(0x55, 96, 16, 0, 96, 0)));
+    let (got, bad) = run(&[at(0, 7, Poke::Dirty(skip_row_2))]);
+    assert_eq!(got, only(0, 7, Res::bad(0x55, 96, 16, 0, 96, 0)));
     assert_eq!(bad, 1);
-    let (got, bad) = run(&[at(1, 8, Poke::Dirty(0xFE & !0x80))]);
-    assert_eq!(got, only(1, 8, Res::bad(0xFE, 96, 56, 0, 96, 0)));
+    let (got, bad) = run(&[at(1, 10, Poke::Dirty(0xFE & !0x80))]);
+    assert_eq!(got, only(1, 10, Res::bad(0xFE, 96, 56, 0, 96, 0)));
     assert_eq!(bad, 1);
 }
 
 #[test]
 fn a_row_ui_blit_is_made_to_send_is_counted_as_one_that_should_have_been_left() {
-    let (got, bad) = run(&[at(0, 5, Poke::Dirty(0x55 | 0x02))]);
-    assert_eq!(got, only(0, 5, Res::bad(0x55, 96, 8, 0, 0, 96)));
+    let (got, bad) = run(&[at(0, 7, Poke::Dirty(0x55 | 0x02))]);
+    assert_eq!(got, only(0, 7, Res::bad(0x55, 96, 8, 0, 0, 96)));
     assert_eq!(bad, 1);
-    let (got, _) = run(&[at(1, 10, Poke::Dirty(0x01))]);
-    assert_eq!(got, only(1, 10, Res::bad(0x00, 96, 0, 0, 0, 96)));
+    let (got, _) = run(&[at(1, 1, Poke::Dirty(0x01))]);
+    assert_eq!(got, only(1, 1, Res::bad(0x00, 96, 0, 0, 0, 96)));
 }
 
 #[test]
 fn a_row_sent_with_the_bytes_of_the_row_below_is_counted_and_located() {
     let pokes: Vec<At> = (0..12)
-        .map(|c| at(0, 5, Poke::Frame(17 * 12 + c, other(18 * 12 + c))))
+        .map(|c| at(0, 7, Poke::Frame(17 * 12 + c, other(18 * 12 + c))))
         .collect();
     let (got, _) = run(&pokes);
-    assert_eq!(got, only(0, 5, Res::bad(0x55, 12, 17, 0, 12, 0)));
+    assert_eq!(got, only(0, 7, Res::bad(0x55, 12, 17, 0, 12, 0)));
 }
 
 #[test]
 fn bytes_changed_in_a_frame_row_that_is_not_sent_are_not_a_difference() {
     let pokes: Vec<At> = (0..12)
-        .map(|c| at(0, 5, Poke::Frame(9 * 12 + c, pat(9 * 12 + c))))
+        .map(|c| at(0, 7, Poke::Frame(9 * 12 + c, pat(9 * 12 + c))))
         .collect();
     let (got, bad) = run(&pokes);
     assert_eq!(got, [clean(), clean()]);
@@ -150,13 +150,13 @@ fn bytes_changed_in_a_frame_row_that_is_not_sent_are_not_a_difference() {
 fn the_first_difference_is_the_first_in_row_major_order_and_each_case_has_its_own_slot() {
     let wrong = |row: usize, col: usize| Poke::Frame(row * 12 + col, pat(row * 12 + col));
     let (got, bad) = run(&[
-        at(1, 9, wrong(30, 2)),
-        at(1, 9, wrong(10, 9)),
-        at(0, 0, Poke::Expect(0x03)),
+        at(1, 0, wrong(30, 2)),
+        at(1, 0, wrong(10, 9)),
+        at(0, 2, Poke::Expect(0x03)),
     ]);
     let mut want = [clean(), clean()];
-    want[1][9] = Res::bad(0xFF, 2, 10, 9, 2, 0);
-    want[0][0] = Res::bad(0x03, 96, 8, 0, 96, 0);
+    want[1][0] = Res::bad(0xFF, 2, 10, 9, 2, 0);
+    want[0][2] = Res::bad(0x03, 96, 8, 0, 96, 0);
     assert_eq!(got, want);
     assert_eq!(bad, 2);
 }
@@ -169,17 +169,17 @@ fn a_mask_the_probe_expects_that_differs_from_the_one_sent_is_counted_by_the_exp
         (Poke::Expect(0x51), Res::bad(0x51, 96, 16, 0, 0, 96)),
     ];
     for (poke, res) in cases {
-        let (got, _) = run(&[at(0, 5, poke)]);
-        assert_eq!(got, only(0, 5, res));
+        let (got, _) = run(&[at(0, 7, poke)]);
+        assert_eq!(got, only(0, 7, res));
     }
 }
 
 #[test]
 fn counts_above_255_carry_into_the_high_byte() {
-    let (got, _) = run(&[at(0, 10, Poke::Expect(0xFF)), at(1, 9, Poke::Expect(0x00))]);
+    let (got, _) = run(&[at(0, 1, Poke::Expect(0xFF)), at(1, 0, Poke::Expect(0x00))]);
     let mut want = [clean(), clean()];
-    want[0][10] = Res::bad(0xFF, 768, 0, 0, 768, 0);
-    want[1][9] = Res::bad(0x00, 768, 0, 0, 0, 768);
+    want[0][1] = Res::bad(0xFF, 768, 0, 0, 768, 0);
+    want[1][0] = Res::bad(0x00, 768, 0, 0, 0, 768);
     assert_eq!(got, want);
 }
 
@@ -235,14 +235,114 @@ fn the_screens_print_a_line_a_case_with_the_mask_and_the_three_counts() {
     s.m.press_key(SCAN_5);
     s.run_to_label("SHOW_PASS");
     s.m.release_key(SCAN_5);
-    seed(&mut s, 14);
+    seed(&mut s, 0);
     assert_eq!(s.printed_until_wait(3), lines('F', 0, 8, &TABLE));
     s.run_ms(300);
     s.m.press_key(SCAN_5);
+    assert_eq!(s.printed_until_wait(4), page2('F', 8, &TABLE, "any key"));
+}
+
+/// The rows of a screen of differences for the cases of `TABLE` that differ, from `first` on, as
+/// the seed writes row 5 and column 7 into every slot.
+fn diff_lines(speed: char, cases: &[usize]) -> Vec<String> {
+    let mut rows: Vec<String> = cases
+        .iter()
+        .map(|&k| format!("{speed} {:02X} r005 c007", MASKS[k]))
+        .collect();
+    rows.resize(7, String::new());
+    rows.push("any key".into());
+    rows
+}
+
+#[test]
+fn a_pass_with_a_difference_lists_the_cases_that_differ_seven_to_a_screen() {
+    let differing: Vec<usize> = (0..CASES).filter(|&k| TABLE[k].0 > 0).collect();
+    assert_eq!(differing.len(), 10, "the table has ten differing cases");
+    let mut s = Stub::new(PROBE, Speed::Mhz6, 0, false);
+    s.run_to_label("SHOW_PASS");
+    seed(&mut s, 0);
+    s.m.load_ram(s.label("S_PBAD"), &[10]);
+    s.printed_until_wait(1);
+    s.m.press_key(SCAN_5);
+    s.printed_until_wait(2);
+    s.m.release_key(SCAN_5);
+    s.run_ms(300);
+    s.m.press_key(SCAN_5);
+    assert_eq!(s.printed_until_wait(3), diff_lines('6', &differing[..7]));
+    s.m.release_key(SCAN_5);
+    s.run_ms(300);
+    s.m.press_key(SCAN_5);
+    assert_eq!(s.printed_until_wait(4), diff_lines('6', &differing[7..]));
+}
+
+#[test]
+fn a_pass_with_exactly_seven_differences_lists_them_on_one_screen() {
+    let mut s = Stub::new(PROBE, Speed::Mhz6, 0, false);
+    s.run_to_label("SHOW_PASS");
+    seed(&mut s, 0);
+    let at = s.label("S_RES");
+    let keep = [1usize, 2, 3, 4, 5, 6, 7];
+    for k in (0..CASES).filter(|k| !keep.contains(k)) {
+        s.m.load_ram(at + (k * RES_LEN) as u16, &[0, 0]);
+    }
+    s.m.load_ram(s.label("S_PBAD"), &[7]);
+    s.printed_until_wait(1);
+    s.m.press_key(SCAN_5);
+    s.printed_until_wait(2);
+    s.m.release_key(SCAN_5);
+    s.run_ms(300);
+    s.m.press_key(SCAN_5);
+    assert_eq!(s.printed_until_wait(3), diff_lines('6', &keep));
+    s.m.release_key(SCAN_5);
+    s.run_ms(300);
+    s.m.press_key(SCAN_5);
+    s.run_to_label("PASS_START");
     assert_eq!(
-        s.printed_until_wait(4),
-        page2('F', 8, &TABLE, "diff 014 any key")
+        s.byte("S_PASS"),
+        1,
+        "the next pass follows, with no screen between"
     );
+}
+
+/// What the final screen prints when the first pass is `first` (status, skips) and the second ran.
+fn final_screen(first: &str, last: &str) -> Vec<String> {
+    let mut rows: Vec<String> = vec![
+        "blitchck v1".into(),
+        format!("6MHz {first}"),
+        "15MHz bad 000".into(),
+    ];
+    rows.resize(7, String::new());
+    rows.push(last.into());
+    rows
+}
+
+#[test]
+fn the_last_screen_gives_each_pass_and_the_total() {
+    for (pstat, bad, skips, first, last) in [
+        (0u8, 0u8, 0u8, "bad 000", "all 000 any key"),
+        (3, 3, 0, "bad 003", "diff 003 any key"),
+        (0xFF, 0, 1, "skipped", "skip 001 any key"),
+        (0xFF, 4, 1, "skipped", "skip 001 any key"),
+    ] {
+        let mut s = Stub::new(PROBE, Speed::Mhz6, 0, false);
+        s.run_to_label("PASS_LOOP");
+        let base = s.label("S_PSTAT");
+        s.m.load_ram(base, &[pstat]);
+        s.m.load_ram(s.label("S_PASS"), &[1]);
+        s.m.load_ram(s.label("S_BAD"), &[bad]);
+        s.m.load_ram(s.label("S_SKIPS"), &[skips]);
+        s.until_wait(1);
+        s.run_ms(300);
+        s.tap(SCAN_5);
+        s.until_wait(2);
+        s.run_ms(300);
+        s.m.press_key(SCAN_5);
+        assert_eq!(
+            s.printed_until_wait(3),
+            final_screen(first, last),
+            "{pstat} {bad} {skips}"
+        );
+    }
 }
 
 #[test]
@@ -252,13 +352,7 @@ fn a_clean_run_ends_on_all_000() {
     let clean_lines = |speed, from, to| lines(speed, from, to, &zero);
     assert_eq!(s.printed_until_wait(1), clean_lines('6', 0, 8));
     s.m.press_key(SCAN_5);
-    let mut want = clean_lines('6', 8, CASES);
-    want.extend([
-        "S mk tot snt lft".into(),
-        "F is 15MHz".into(),
-        "any key".into(),
-    ]);
-    assert_eq!(s.printed_until_wait(2), want);
+    assert_eq!(s.printed_until_wait(2), page2('6', 8, &zero, "any key"));
     s.m.release_key(SCAN_5);
     s.run_ms(300);
     s.m.press_key(SCAN_5);
@@ -266,11 +360,10 @@ fn a_clean_run_ends_on_all_000() {
     s.m.release_key(SCAN_5);
     s.run_ms(300);
     s.m.press_key(SCAN_5);
-    let mut want = clean_lines('F', 8, CASES);
-    want.extend([
-        "S mk tot snt lft".into(),
-        "F is 15MHz".into(),
-        "all 000 any key".into(),
-    ]);
-    assert_eq!(s.printed_until_wait(4), want);
+    assert_eq!(s.printed_until_wait(4), page2('F', 8, &zero, "any key"));
+    s.m.release_key(SCAN_5);
+    s.run_ms(300);
+    s.m.press_key(SCAN_5);
+    let want = final_screen("bad 000", "all 000 any key");
+    assert_eq!(s.printed_until_wait(5), want);
 }
