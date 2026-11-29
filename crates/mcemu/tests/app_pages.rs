@@ -246,6 +246,8 @@ mod oracle;
 mod power;
 #[path = "app_pages/proof_calls.rs"]
 mod proof_calls;
+#[path = "app_pages/proof_caps.rs"]
+mod proof_caps;
 #[path = "app_pages/proof_order.rs"]
 mod proof_order;
 #[path = "app_pages/proof_view.rs"]
