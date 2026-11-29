@@ -173,7 +173,7 @@ fn scrolled_watched(label: &str, down: bool) -> Drawn {
     };
     walker.list.run.press(scan);
     raw_writes(&mut walker, "dist_key");
-    let (writes, _) = raw_writes(&mut walker, "dist_draw");
+    let (writes, ..) = raw_writes(&mut walker, "dist_draw");
     walker.list.run.release(scan);
     walker.list.run.run(3_000_000);
     walker.list.ui.press(key);
@@ -199,7 +199,7 @@ fn refreshed_watched(label: &str, top: usize) -> Drawn {
     walker.list.run.shell.power_down();
     arm_glyph_counter(&mut walker);
     walker.list.run.press(LETTER);
-    let (writes, _) = raw_writes(&mut walker, "dist_draw");
+    let (writes, ..) = raw_writes(&mut walker, "dist_draw");
     walker.list.run.release(LETTER);
     walker.list.run.run(3_000_000);
     walker.list.ui.press(Key::Letter('A'));

@@ -73,6 +73,8 @@ mod dist_every_key;
 mod dist_far;
 #[path = "app_pages/dist_forced.rs"]
 mod dist_forced;
+#[path = "app_pages/dist_forced_scroll.rs"]
+mod dist_forced_scroll;
 #[path = "app_pages/dist_frames.rs"]
 mod dist_frames;
 #[path = "app_pages/dist_handler.rs"]

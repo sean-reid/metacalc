@@ -4,6 +4,7 @@
 
 use crate::app::*;
 use crate::checkrig::WAIT;
+use crate::dist_depth::{SCR_POP, SCR_REDRAW, SCR_STAY};
 use crate::dist_lib::{self, SEVEN};
 use crate::dist_rig::*;
 use crate::realos::BASE;
@@ -67,19 +68,25 @@ fn region(app: &App, addr: u16, sp: u16) -> String {
 /// returns every write it and what it called made, each as the name of its region and, for a write the
 /// screen's own code made, whether it was.
 pub fn watched(walker: &mut Walker, label: &str) -> Vec<(String, u16, bool)> {
-    let (writes, sp) = raw_writes(walker, label);
+    watched_answer(walker, label).0
+}
+
+/// `watched` and the answer in A as the routine returned: the key's action, the enter's status.
+pub fn watched_answer(walker: &mut Walker, label: &str) -> (Vec<(String, u16, bool)>, u8) {
+    let (writes, sp, answer) = raw_writes(walker, label);
     let app = &walker.list.run.shell.app;
     let (start, end) = (app.label("dist_enter"), app.label("dist_end"));
     let own = |w: &Write| (w.pc_physical >> 14) == u32::from(BASE) && (start..end).contains(&w.pc);
-    writes
+    let writes = writes
         .iter()
         .map(|w| (region(app, w.addr, sp), w.addr, own(w)))
-        .collect()
+        .collect();
+    (writes, answer)
 }
 
 /// `watched` with every write as the emulator saw it, the writing instruction's address included, and the
-/// stack pointer at the routine's entry.
-pub fn raw_writes(walker: &mut Walker, label: &str) -> (Vec<Write>, u16) {
+/// stack pointer at the routine's entry and the answer in A at its return.
+pub fn raw_writes(walker: &mut Walker, label: &str) -> (Vec<Write>, u16, u8) {
     let run = &mut walker.list.run;
     let at = run.shell.app.label(label);
     run.run_to_addr(label, at, WAIT);
@@ -106,10 +113,11 @@ pub fn raw_writes(walker: &mut Walker, label: &str) -> (Vec<Write>, u16) {
     let writes = run.m().take_writes();
     run.m().unwatch_writes();
     let mut regs = run.m().regs();
+    let answer = (regs.af >> 8) as u8;
     regs.iff1 = 1;
     regs.iff2 = 1;
     run.m().set_regs(&regs);
-    (writes, sp)
+    (writes, sp, answer)
 }
 
 pub fn names(writes: &[(String, u16, bool)]) -> BTreeSet<String> {
@@ -129,7 +137,8 @@ fn each_routine_writes_only_the_regions_and_variables_the_header_names() {
     walker.list.run.press(F2);
     let key = watched(&mut walker, "theorem_key");
     assert_eq!(names(&key), set(&["SCR_VARS"]), "the push's key");
-    let enter = watched(&mut walker, "dist_enter");
+    let (enter, status) = watched_answer(&mut walker, "dist_enter");
+    assert_eq!(status, 0, "the enter's status");
     let draw = watched(&mut walker, "dist_draw");
     let patch = walker.list.run.shell.app.label("scr_patch");
     assert_eq!(
@@ -256,7 +265,13 @@ fn each_routine_writes_only_the_regions_and_variables_the_header_names() {
         (CLEAR, Key::Clear, false),
     ] {
         walker.list.run.press(scan);
-        let writes = watched(&mut walker, "dist_key");
+        let (writes, answer) = watched_answer(&mut walker, "dist_key");
+        let action = match (scan, moves) {
+            (CLEAR, _) => SCR_POP,
+            (_, true) => SCR_REDRAW,
+            _ => SCR_STAY,
+        };
+        assert_eq!(answer, action, "{scan:02X}: the key's answer");
         if moves {
             let part = watched(&mut walker, "dist_draw");
             partial.push(part);

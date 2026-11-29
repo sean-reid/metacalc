@@ -197,6 +197,12 @@ pub fn figures_on(
     put("draw with no pair", walker.trace("dist_draw", mask, speed));
     walker.list.run.release(F2);
     walker.list.run.run(3_000_000);
+    walker.list.ui.press(Key::F2);
+    walker.list.log.push(Key::F2);
+    put(
+        "key down, fewer rows than the window",
+        traced(&mut walker, "dist_key", DOWN, Key::Down, (speed, mask)),
+    );
     let cold = |run: &mut crate::checkrig::Run| {
         let at = run.shell.app.label("lr_dn");
         run.m().load_ram(at, &[0xFF, 0xFF]);
@@ -289,6 +295,7 @@ pub fn expected() -> BTreeMap<String, (u16, u8)> {
         ("draw refused at a pair count the reader refuses", (26, 0)),
         ("key down, a move", (2, SCR_REDRAW)),
         ("key down, at the end", (2, SCR_STAY)),
+        ("key down, fewer rows than the window", (2, SCR_STAY)),
         ("key up, a move", (2, SCR_REDRAW)),
         ("key up, at the start", (2, SCR_STAY)),
         ("key f1", (2, SCR_STAY)),
