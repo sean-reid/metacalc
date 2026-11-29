@@ -5,17 +5,13 @@
 use crate::app::*;
 use crate::list_real::RING;
 use crate::list_rig::Lister;
+use crate::proof_calls::{drop_walk, find, open};
 use crate::pw_rom::*;
 use crate::support::SPARE_PAGE;
 
 /// PW_GOAL_BUDGET and the tick's worth of T-states a slice may take: a tenth of 100,000.
 const SLICE_CEILING: u32 = 110_000;
 const VIEW_LIMITS: [u64; 2] = [1_800_000, 6_000_000];
-
-fn put(app: &mut App, label: &str, bytes: &[u8]) {
-    let at = usize::from(app.label(label) - 0xC000);
-    app.m.ram_page(SPARE_PAGE)[at..at + bytes.len()].copy_from_slice(bytes);
-}
 
 fn get(app: &mut App, label: &str, len: usize) -> Vec<u8> {
     let at = usize::from(app.label(label) - 0xC000);
@@ -25,21 +21,6 @@ fn get(app: &mut App, label: &str, len: usize) -> Vec<u8> {
 fn word(app: &mut App, label: &str) -> usize {
     let b = get(app, label, 2);
     usize::from(b[0]) | usize::from(b[1]) << 8
-}
-
-/// Sets the bytes fm will set: the kernel's ready word, fm's open mark, a walk fm took over, the end
-/// of fm's loaded tokens and the free end of the tree store.
-fn order(app: &mut App) {
-    for (var, value) in [
-        ("kv_ready", "FM_OWNED"),
-        ("fv_open", "FM_OPEN_MAGIC"),
-        ("fv_tokp", "FM_TOKENS"),
-        ("fv_tre", "FM_TREES"),
-    ] {
-        let value = app.label(value);
-        put(app, var, &value.to_le_bytes());
-    }
-    put(app, "fv_walk", &[1]);
 }
 
 fn goal(app: &mut App, g: u8, budget: u16) -> Done {
@@ -89,12 +70,14 @@ fn survey(stage: usize, every: usize) -> Survey {
     let app = &mut list.run.shell.app;
     let mut s = Survey::default();
     for &n in &ring.theorems {
+        open(app);
         let walk = shape(app, tc, n as u16, 0);
         if walk.status() == SYNTAX {
             continue;
         }
         assert_eq!(walk.status(), 0, "{}", ring.labels[n]);
-        order(app);
+        assert_eq!(find(app).status(), 0, "{}: find", ring.labels[n]);
+        assert_eq!(drop_walk(app).status(), 0, "{}: fm_drop", ring.labels[n]);
         let goals = get(app, "pv_goals", 1)[0] as usize;
         let links = word(app, "pv_links");
         let starts: Vec<usize> = get(app, "pw_lstart", 2 * goals)

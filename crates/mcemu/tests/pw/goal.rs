@@ -98,8 +98,7 @@ pub fn spare_get(rig: &mut Rig, at: u16, len: usize) -> Vec<u8> {
     rig.m.ram_page(SPARE_PAGE)[usize::from(at - 0xC000)..][..len].to_vec()
 }
 
-/// Sets the bytes fm will set, by hand: the kernel's ready word, fm's open mark, a walk fm took
-/// over, the end of fm's loaded tokens and the free end of the tree store.
+/// Sets the bytes fm_open and fm_drop leave, by hand, since this image has no fm; app_pages makes the calls.
 pub fn order(rig: &mut Rig) {
     let (ready, open, owned, magic) = (
         rig.label("KV_READY"),
