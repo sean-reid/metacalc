@@ -1,17 +1,6 @@
-; The screens of lcdcheck. putchar, here, is the one call of _PutC. Contract: the including file
-; defines P_TMP, P_TMP2 and P_STR (printnum.inc), S_T2 and S_SLOTP.
+; The screens of lcdcheck. Contract: the including file defines P_TMP, P_TMP2 and P_STR (printnum.inc), S_T2 and S_SLOTP.
 
-; Contract: A is one character.
-putchar:
-	bcall(_PutC)
-	ret
-
-; Contract: A is the row; the cursor goes to its first column.
-at_row:
-	ld (curRow),a
-	xor a
-	ld (curCol),a
-	ret
+#include "lcdtext.inc"
 
 ; Returns HL at the prompt of the case in S_CASE.
 prompt_ptr:
@@ -36,14 +25,6 @@ put_label_word:
 	pop hl
 	call load_word
 	jp putdec
-
-; Contract: HL is a counter word's address. Returns the word in HL.
-load_word:
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	ex de,hl
-	ret
 
 ; Contract: HL is the first of two counter words and DE a label. Prints the label, the first word,
 ; a space and the second word, each as five digits.
