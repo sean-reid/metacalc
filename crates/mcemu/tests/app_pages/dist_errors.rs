@@ -83,7 +83,8 @@ fn a_refusal_in_the_enter_pushes_the_error_notice_over_the_theorem_screen() {
         assert_eq!(walker.list.run.depth(), 3);
     }
     assert_eq!(refused, 6);
-    crate::dist_more::assert_refused("a refused enter", refused, 0, 0);
+    // Two frames a case have no model pair: the error notice and the theorem screen after its CLEAR.
+    crate::dist_more::assert_refused("a refused enter", (refused, 2 * refused), 0, 0);
 }
 
 /// The pairs a full draw at first row 1 walks: those of rows 1 to 6 and the first of the row after them.
@@ -129,13 +130,17 @@ fn a_refusal_in_the_scroll_draws_everything_again_and_the_frame_is_the_models() 
         assert_eq!(model_top(&walker), 1);
         same_frame(stub, &frame, &walker.list.shown());
         assert_eq!(walker.list.run.top_kind(), KIND_DIST, "{stub}");
-        seen.push(full);
+        seen.push(ui_sent(&mut walker) == 0xFF);
     }
-    assert_eq!(seen, [true, false, true, true, true]);
+    assert_eq!(
+        seen,
+        [true, false, true, true, true],
+        "the blits sent every row but for the label's, which a partial draw never reaches"
+    );
     let fell_back = seen.iter().filter(|&&full| full).count();
     crate::dist_more::assert_refused(
         "a refused scroll",
-        seen.len(),
+        (seen.len(), seen.len()),
         seen.len() - fell_back,
         seen.len() + fell_back,
     );

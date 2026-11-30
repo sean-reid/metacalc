@@ -150,7 +150,7 @@ fn the_key_straight_after_a_refresh_is_full_even_when_it_scrolls_and_leaves_no_f
 fn the_first_frame_after_a_notice_is_popped_over_the_screen_is_full_and_the_scroll_after_it_partial()
  {
     reset_mask_counts();
-    let (mut partial, mut full, mut refused) = (0, 0, 0);
+    let (mut partial, mut full, mut refused, mut undeclared) = (0, 0, 0, 0);
     for (top, down) in [(3, true), (3, false), (0, true)] {
         let mut walker = scrolled_to(dist_lib::built(), SCROLL, top);
         let depth = walker.list.run.depth();
@@ -162,6 +162,7 @@ fn the_first_frame_after_a_notice_is_popped_over_the_screen_is_full_and_the_scro
         walker.list.run.release(LETTER);
         walker.list.run.run(300_000);
         same_frame("the notice", &drawn, &model::error(STATUS));
+        undeclared += 1;
         assert_eq!(
             walker.list.run.depth(),
             depth + 1,
@@ -176,6 +177,7 @@ fn the_first_frame_after_a_notice_is_popped_over_the_screen_is_full_and_the_scro
         walker.list.run.run(2_000);
         assert_eq!(walker.list.run.depth(), depth, "the notice closed");
         same_frame("the screen after the notice", &frame, &walker.list.shown());
+        undeclared += 1;
         assert_eq!(
             ui_sent(&mut walker),
             0xFF,
@@ -206,8 +208,8 @@ fn the_first_frame_after_a_notice_is_popped_over_the_screen_is_full_and_the_scro
     );
     assert_eq!(
         all.frames - all.bounded,
-        2 * refused,
-        "and no model pair is declared for the notice or for the screen after it"
+        undeclared,
+        "and no model pair is declared for the notice or for the screen after it: two frames a case"
     );
     assert_eq!(
         crate::frame_rig::mask_counts_of(KIND_DIST),

@@ -1,6 +1,6 @@
 //! A refusal inside the draw's walk: the frame is the model's pairs up to the one the reader refused,
-//! built here from the header's rule (the pairs before it whole, then its first token and its comma,
-//! or nothing of it), not from the Z80's own output.
+//! built here from the header's rule (the pairs before it whole and nothing of it), not from the Z80's
+//! own output.
 
 use crate::checkrig::WAIT;
 use crate::dist_lib::{self, SCROLL};
@@ -158,7 +158,7 @@ fn a_refused_token_in_the_middle_of_a_row_stops_the_walk_with_the_pairs_before_i
         checked += 1;
     }
     assert_eq!(checked, 2);
-    crate::dist_more::assert_refused("a refused token", checked, checked, 2 * checked);
+    crate::dist_more::assert_refused("a refused token", (checked, checked), checked, 2 * checked);
     assert_ne!(
         want,
         stopped_at(&lib, n, top, q + 1),
@@ -189,7 +189,7 @@ fn a_refused_second_read_stops_the_walk_sixteen_pairs_after_the_first_row_shown(
     let got = refused_draw("far_lib_read", 2, top);
     let want = stopped_at(&lib, n, top, first + 16);
     same_frame("the second read", &got, &want);
-    crate::dist_more::assert_refused("a refused read", 1, 1, 2);
+    crate::dist_more::assert_refused("a refused read", (1, 1), 1, 2);
     assert_ne!(
         want,
         stopped_at(&lib, n, top, first + 32),

@@ -216,8 +216,8 @@ fn refreshed_watched(label: &str, top: usize) -> Drawn {
     }
 }
 
-/// The pairs a draw walks and the glyph codes of each pair's tokens: the model's pairs from the first pair of
-/// row `first` to the first pair of the row after the last row drawn, `rows` rows from it, or `only` pairs.
+/// The glyph codes of each pair's two tokens, by the model, for `count` pairs from the first pair of row
+/// `first`.
 fn walked(label: &str, first: usize, count: usize) -> Vec<(usize, usize)> {
     let (lib, rows) = layout_of(label);
     let n = index_of(&lib, label);
@@ -226,6 +226,13 @@ fn walked(label: &str, first: usize, count: usize) -> Vec<(usize, usize)> {
         .iter()
         .map(|(a, b)| (codes(a), codes(b)))
         .collect()
+}
+
+/// The pairs of the assertion `label` by the model: every one is read by the enter and, but for the long
+/// pair's, two glyphs each.
+fn pairs_of(label: &str) -> usize {
+    let (lib, _) = layout_of(label);
+    lib.dist(index_of(&lib, label)).len()
 }
 
 struct Fm {
@@ -306,7 +313,7 @@ fn the_copy_of_a_first_token_of_127_codes_runs_through_plus_255_and_no_further()
     assert_eq!(copy.iter().max(), Some(&(labels().base + 255)));
     assert_eq!(
         d.glyphs as usize,
-        2 * 13 + 2 * pairs.len(),
+        2 * pairs_of(LONG_FIRST_127) + 2 * pairs.len(),
         "the enter's and the draw's"
     );
 }
@@ -341,7 +348,7 @@ fn a_first_token_of_128_codes_is_not_copied_and_both_tokens_are_fetched_twice() 
     check_copy(LONG_FIRST_128, "full draw", &d, &pairs);
     assert_eq!(
         d.glyphs as usize,
-        2 * 13 + 2 * pairs.len() + 2,
+        2 * pairs_of(LONG_FIRST_128) + 2 * pairs.len() + 2,
         "the long pair is read twice"
     );
 }
@@ -404,5 +411,13 @@ fn a_second_token_of_127_codes_leaves_the_copy_alone_and_one_of_128_clobbers_it_
             }
             assert_eq!(d.glyphs, glyphs, "{label} down {down}");
         }
+        let d = refreshed_watched(label, 1);
+        let pairs = walked(label, 1, 7);
+        check_copy(label, "full draw", &d, &pairs);
+        assert_eq!(
+            d.glyphs as usize,
+            2 * pairs_of(label) + 2 * pairs.len() + if codes_b == 128 { 2 } else { 0 },
+            "{label}: the enter's, the draw's and the long pair read again"
+        );
     }
 }

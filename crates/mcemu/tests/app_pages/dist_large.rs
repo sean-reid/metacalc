@@ -95,5 +95,11 @@ fn f2_on_a_too_large_screen_with_pairs_shows_the_models_rows_and_clear_comes_bac
         "the Dist frames by mask: an open each and the scroll down and up of the 7 rows"
     );
     let all = crate::frame_rig::thread_counts();
+    println!("too large screens: {all:?}");
     assert_eq!(all.forced, all.frames, "every frame had a forced draw");
+    assert_eq!(
+        all.frames - all.bounded,
+        2 * shown,
+        "no model pair for the notice an F4 pushes or for the theorem screen after its CLEAR: two a screen"
+    );
 }

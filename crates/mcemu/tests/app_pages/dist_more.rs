@@ -220,10 +220,10 @@ pub fn layout_of(label: &str) -> (mcui::data::Lib, Vec<Vec<usize>>) {
 }
 
 /// The thread's counts after walks that armed `armed` refusals, each reached before its frame was checked,
-/// so that the forced draw is off for that one frame and no other: the Dist screen's frames were `partial` of
-/// 7Eh and `full` of FFh.
+/// so that the forced draw is off for that one frame and no other, and `unpaired` frames the test declared
+/// no model pair for: the Dist screen's frames were `partial` of 7Eh and `full` of FFh.
 #[track_caller]
-pub fn assert_refused(what: &str, armed: usize, partial: usize, full: usize) {
+pub fn assert_refused(what: &str, (armed, unpaired): (usize, usize), partial: usize, full: usize) {
     assert_eq!(
         crate::frame_rig::mask_counts_of(KIND_DIST),
         dist_masks(partial, full),
@@ -235,5 +235,10 @@ pub fn assert_refused(what: &str, armed: usize, partial: usize, full: usize) {
         all.frames - all.forced,
         armed,
         "{what}: the forced draw is off for the frame each refusal decided and no other"
+    );
+    assert_eq!(
+        all.frames - all.bounded,
+        unpaired,
+        "{what}: the model pair is missing for the frames the test declared none for"
     );
 }

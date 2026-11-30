@@ -107,4 +107,5 @@ fn on_the_reference_os_the_widest_dist_screen_of_pred_and_of_ring_is_the_models_
     let all = crate::frame_rig::thread_counts();
     println!("ROM shell, the widest Dist screens: {all:?}");
     assert_eq!(all.forced, all.frames, "every frame had a forced full draw");
+    assert_eq!(all.bounded, all.frames, "and a model pair");
 }

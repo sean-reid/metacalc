@@ -192,12 +192,14 @@ fn on_the_reference_os_opening_frrlem1_and_pressing_down_cost_what_the_header_sa
         dist.rom.list.run.shell.app.label("DV_NPAIRS"),
         dist.rom.list.run.shell.app.label("DV_ROWS"),
     );
-    let app = &mut dist.rom.list.run.shell.app;
     let read = |app: &mut App, at: u16| {
         let b = app.peek(at, 2);
         usize::from(u16::from_le_bytes([b[0], b[1]]))
     };
-    assert_eq!((read(app, pairs), read(app, rows)), (33, 6), "frrlem1");
+    let model = (dist.lib().dist(n).len(), rows_of(dist.lib(), n).len());
+    assert_eq!(model, (33, 6), "the model's pairs and rows of frrlem1");
+    let app = &mut dist.rom.list.run.shell.app;
+    assert_eq!((read(app, pairs), read(app, rows)), model, "frrlem1");
     println!(
         "ROM, opening frrlem1: the key {}, the enter {}, the draw {} and the blit {}: {} T-states ({:.1} ms)",
         cost.key,
@@ -256,15 +258,17 @@ fn on_the_reference_os_opening_frrlem1_and_pressing_down_cost_what_the_header_sa
         );
         call(&mut dist.rom, "dist_walk", In::default()).tstates
     };
-    let placed = placed_open / 33;
+    let placed = placed_open / model.0 as u32;
     println!(
-        "ROM, the 33 pairs of frrlem1 placed with nothing drawn, as a walk past the table does: {placed_open}, {placed} a pair with its reads"
+        "ROM, the {} pairs of frrlem1 placed with nothing drawn, as a walk past the table does: {placed_open}, {placed} a pair with its reads",
+        model.0
     );
     within("a pair placed", placed, PLACED_COST);
-    let pair = pairs_open / 33;
+    let pair = pairs_open / model.0 as u32;
     println!(
-        "ROM, one token (far_lib_glyph and far_ui_text_width): {token} T-states, so {} to place a pair; the 33 pairs of frrlem1 placed and drawn as the walk goes: {pairs_open}, {pair} a pair with its reads",
-        2 * token
+        "ROM, one token (far_lib_glyph and far_ui_text_width): {token} T-states, so {} to place a pair; the {} pairs of frrlem1 placed and drawn as the walk goes: {pairs_open}, {pair} a pair with its reads",
+        2 * token,
+        model.0
     );
     within("one token", token, TOKEN_COST);
     within("a pair placed and drawn", pair, PAIR_COST);
@@ -438,6 +442,19 @@ fn on_the_reference_os_every_routine_of_the_dist_screen_keeps_interrupts_and_spe
         walker.open();
         walker
     };
+    let more = crate::dist_more::built();
+    let more_lib = lib_of(more);
+    let on_five = |label: &str| {
+        let mut list = Lister::on_rom_of(more, 0);
+        list.open_on_rom();
+        let mut walker = Walker::new(list, 0, more);
+        walker.gap = 600_000;
+        walker.mirrored = false;
+        walker.goto(index_of(&more_lib, label));
+        walker.hold_preview();
+        walker.open();
+        walker
+    };
     let large = crate::dist_large::built();
     let large_lib = lib_of(large);
     let on_large = || {
@@ -454,8 +471,13 @@ fn on_the_reference_os_every_routine_of_the_dist_screen_keeps_interrupts_and_spe
     let mut seen = Vec::new();
     for mask in [true, false] {
         for speed in [0, 1] {
-            let got =
-                crate::dist_depth::figures_on(&on_theorem, &on_large, dist_lib::SEVEN, speed, mask);
+            let got = crate::dist_depth::figures_on(
+                (&on_theorem, &on_five),
+                &on_large,
+                dist_lib::SEVEN,
+                speed,
+                mask,
+            );
             println!("ROM, speed {speed}, masked {mask}: {got:?}");
             seen.push((mask, speed, got));
         }

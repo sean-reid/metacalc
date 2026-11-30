@@ -79,9 +79,10 @@ pub fn traced_draw(
 
 /// What each routine of the screen did on each path, at `speed`, with the interrupts masked for each call
 /// or on at it: `on_theorem` gives the theorem screen of an assertion by label, `label` being the
-/// assertion of 7 rows, and `on_large` the too large screen of an assertion that has pairs.
+/// assertion of 7 rows, `on_five` the one of dist_more's library, which has FIVE, and `on_large` the too
+/// large screen of an assertion that has pairs.
 pub fn figures_on(
-    on_theorem: &dyn Fn(&str) -> Walker,
+    (on_theorem, on_five): (&dyn Fn(&str) -> Walker, &dyn Fn(&str) -> Walker),
     on_large: &dyn Fn() -> Walker,
     label: &str,
     speed: u8,
@@ -200,9 +201,27 @@ pub fn figures_on(
     walker.list.ui.press(Key::F2);
     walker.list.log.push(Key::F2);
     put(
-        "key down, fewer rows than the window",
+        "key down, fewer rows than the window, 0 rows",
         traced(&mut walker, "dist_key", DOWN, Key::Down, (speed, mask)),
     );
+    for (name, open, label) in [
+        ("5 rows", on_five, crate::dist_more::FIVE),
+        ("6 rows", on_theorem, crate::dist_lib::SIX),
+    ] {
+        let mut walker = open(label);
+        walker.list.run.press(F2);
+        walker.trace("theorem_key", mask, speed);
+        walker.trace("dist_enter", mask, speed);
+        walker.trace("dist_draw", mask, speed);
+        walker.list.run.release(F2);
+        walker.list.run.run(3_000_000);
+        walker.list.ui.press(Key::F2);
+        walker.list.log.push(Key::F2);
+        put(
+            &format!("key down, fewer rows than the window, {name}"),
+            traced(&mut walker, "dist_key", DOWN, Key::Down, (speed, mask)),
+        );
+    }
     let cold = |run: &mut crate::checkrig::Run| {
         let at = run.shell.app.label("lr_dn");
         run.m().load_ram(at, &[0xFF, 0xFF]);
@@ -295,7 +314,18 @@ pub fn expected() -> BTreeMap<String, (u16, u8)> {
         ("draw refused at a pair count the reader refuses", (26, 0)),
         ("key down, a move", (2, SCR_REDRAW)),
         ("key down, at the end", (2, SCR_STAY)),
-        ("key down, fewer rows than the window", (2, SCR_STAY)),
+        (
+            "key down, fewer rows than the window, 0 rows",
+            (2, SCR_STAY),
+        ),
+        (
+            "key down, fewer rows than the window, 5 rows",
+            (2, SCR_STAY),
+        ),
+        (
+            "key down, fewer rows than the window, 6 rows",
+            (2, SCR_STAY),
+        ),
         ("key up, a move", (2, SCR_REDRAW)),
         ("key up, at the start", (2, SCR_STAY)),
         ("key f1", (2, SCR_STAY)),
@@ -352,6 +382,14 @@ pub fn same_figures(got: &BTreeMap<String, (u16, u8)>, mask: bool, real: bool, w
     }
 }
 
+fn on_five_stub(label: &str) -> Walker {
+    let built = crate::dist_more::built();
+    let n = index_of(&lib_of(built), label);
+    let mut walker = Walker::at(built, None, 0, n);
+    walker.mirrored = false;
+    walker
+}
+
 fn on_large_stub() -> Walker {
     let built = crate::dist_large::built();
     let n = index_of(&lib_of(built), crate::dist_large::LARGE_SEVEN);
@@ -360,13 +398,42 @@ fn on_large_stub() -> Walker {
     walker
 }
 
+/// The frames the rig checks while one walker is opened by `open`: the theorem screen's.
+fn opening_frames(open: &dyn Fn() -> Walker) -> usize {
+    crate::frame_rig::reset_mask_counts();
+    let _walker = open();
+    crate::frame_rig::thread_counts().frames
+}
+
+/// The walkers a call of `figures_on` opens on the theorem screen of SEVEN: the F2 and the keys, the three
+/// refused enters, the four refused draws, the cold descriptor, the record past the count, the library's and
+/// the four patched ones. It opens one more of each of EMPTY, SIX, FIVE and the too large screen.
+const SEVEN_OPENINGS: usize = 1 + 3 + 4 + 1 + 1 + 1 + 4;
+/// The calls of `figures_on` in the test below: masked and not, at both speeds.
+const CALLS: usize = 4;
+
 #[test]
 fn the_routines_return_with_interrupts_and_speed_as_they_were_and_the_stack_balanced() {
+    let seven = opening_frames(&|| on_theorem_stub(SEVEN));
+    let others: usize = [crate::dist_lib::EMPTY, crate::dist_lib::SIX]
+        .iter()
+        .map(|label| opening_frames(&|| on_theorem_stub(label)))
+        .sum::<usize>()
+        + opening_frames(&|| on_five_stub(crate::dist_more::FIVE))
+        + opening_frames(&on_large_stub);
+    let derived = CALLS * (SEVEN_OPENINGS * seven + others);
+    println!("an opening of SEVEN: {seven} frames, the other four: {others}, so {derived}");
     crate::frame_rig::reset_mask_counts();
     for mask in [true, false] {
         let mut seen = BTreeMap::new();
         for speed in [0, 1] {
-            let got = figures_on(&on_theorem_stub, &on_large_stub, SEVEN, speed, mask);
+            let got = figures_on(
+                (&on_theorem_stub, &on_five_stub),
+                &on_large_stub,
+                SEVEN,
+                speed,
+                mask,
+            );
             println!("stub, speed {speed}, masked {mask}: {got:?}");
             seen.insert(speed, got);
         }
@@ -389,9 +456,12 @@ fn the_routines_return_with_interrupts_and_speed_as_they_were_and_the_stack_bala
         all.bounded, all.frames,
         "and a model pair: no refusal is armed at a frame that is checked"
     );
-    assert_eq!(all.frames, DEPTH_FRAMES, "the frames the walks check");
+    assert_eq!(
+        all.frames, derived,
+        "the frames the walks check are the openings' and no more"
+    );
+    assert!(
+        crate::frame_rig::mask_counts_of(KIND_DIST).is_empty(),
+        "no frame of the Dist screen went through the rig: the keys are traced by hand"
+    );
 }
-
-/// The frames the four walks above check, all of them the theorem screen's: no frame of the Dist screen goes
-/// through the rig's checks here, the keys are traced by hand.
-const DEPTH_FRAMES: usize = 348;
