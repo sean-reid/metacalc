@@ -193,9 +193,8 @@ fn libraries(names: &[&str]) {
             median(r.samples.iter().map(|s| s.terms.metas).collect()),
             median(r.samples.iter().map(|s| s.goals).collect()),
         );
-        let bytes = median(r.saved.clone());
         println!(
-            "{name}: verified {} of {want} rebuilt {} failures {} skipped {} ops {} assigns {} refines {} with dummies {} with dv {} nodes (median, p99, max) {:?} metas {:?} goals {:?} saved bytes {:?} peak {:?} at {} in {:?} (rebuild {:?}, verify {:?})",
+            "{name}: verified {} of {want} rebuilt {} failures {} skipped {} ops {} assigns {} refines {} with dummies {} with dv {} nodes (median, p99, max) {:?} metas {:?} goals {:?} peak {:?} at {} in {:?} (rebuild {:?}, verify {:?})",
             r.verified,
             r.rebuilt,
             r.failures.len(),
@@ -208,7 +207,6 @@ fn libraries(names: &[&str]) {
             nodes,
             metas,
             goals,
-            bytes,
             r.peak,
             r.peak_theorem,
             started.elapsed(),

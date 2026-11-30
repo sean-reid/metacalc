@@ -2,7 +2,6 @@
 //! unification, with the disjoint-variable rules that make a finished tree a proof.
 
 mod catalog;
-mod codec;
 mod dv;
 mod error;
 mod export;

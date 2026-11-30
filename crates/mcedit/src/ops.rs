@@ -6,21 +6,6 @@ use mcpack::mm::{Kind, Parsed, StmtId, Sym};
 use std::rc::Rc;
 
 impl Session<'_> {
-    /// Runs one recorded operation.
-    pub fn run(&mut self, op: Op) -> Result<Outcome, Error> {
-        match op {
-            Op::Apply { goal, assertion } => self.apply(goal, assertion),
-            Op::Close { goal, hyp } => self.close(goal, hyp),
-            Op::Assign { meta, var } => self.assign(meta, var),
-            Op::Refine { meta, syntax } => self.refine(meta, syntax),
-        }
-    }
-
-    /// Runs operations in order and stops at the first that fails, leaving the earlier ones in force.
-    pub fn play(&mut self, ops: &[Op]) -> Result<(), Error> {
-        ops.iter().try_for_each(|&op| self.run(op).map(drop))
-    }
-
     pub(crate) fn open_goal(&self, goal: GoalId) -> Result<(), Error> {
         match self.goals.get(goal as usize).map(|g| g.state) {
             None => Err(Error::NoSuchGoal),

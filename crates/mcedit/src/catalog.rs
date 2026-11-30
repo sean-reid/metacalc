@@ -15,8 +15,8 @@ pub struct Catalog<'a> {
 }
 
 impl<'a> Catalog<'a> {
-    /// `library` identifies the library the database was read from; a saved session carries it
-    /// and only restores against the same value.
+    /// `library` identifies the library the database was read from; a saved log carries it and
+    /// only opens against the same value.
     pub fn new(db: &'a Database, grammar: &'a Grammar<'a>, library: u32) -> Rc<Self> {
         Rc::new(Catalog {
             db,

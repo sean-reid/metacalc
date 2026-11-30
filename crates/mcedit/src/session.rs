@@ -5,7 +5,6 @@ use crate::term::{Head, Mark, MetaId, Peak, Store, TermId};
 use crate::vars::Vars;
 use mcpack::mm::{Database, Kind, ProofError, StmtId, Sym, Tree};
 use std::cell::Cell;
-use std::collections::HashSet;
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -102,8 +101,6 @@ pub struct Session<'a> {
     pub(crate) scope_dv: Vec<(Sym, Sym)>,
     pub(crate) ops: Vec<Op>,
     pub(crate) peak: Sizes,
-    pub(crate) auto_nodes: usize,
-    pub(crate) skip: HashSet<StmtId>,
     pub(crate) walks: Cell<usize>,
     pub(crate) visits: Cell<usize>,
     pub(crate) work: Cell<usize>,
@@ -141,8 +138,6 @@ impl<'a> Session<'a> {
             scope_dv: stmt.scope_dv.clone(),
             ops: Vec::new(),
             peak: Sizes::default(),
-            auto_nodes: 0,
-            skip: HashSet::new(),
             walks: Cell::new(0),
             visits: Cell::new(0),
             work: Cell::new(0),
@@ -203,7 +198,7 @@ impl<'a> Session<'a> {
     }
 
     /// The goals an applied goal produced, none for a goal that is not applied or does not exist.
-    /// Goal ids are invalidated by `undo`.
+    /// Goal ids are invalidated by `rollback`.
     pub fn children(&self, goal: GoalId) -> Range<GoalId> {
         match self.goals.get(goal as usize).map(|g| g.state) {
             Some(GoalState::Applied {
@@ -348,24 +343,6 @@ impl<'a> Session<'a> {
         self.store.rollback(checkpoint.mark);
         self.goals.truncate(checkpoint.goals as usize);
         self.dvs.truncate(checkpoint.conditions as usize);
-    }
-
-    /// Back to the state before the last operation: the session starts again and replays the
-    /// operations before it.
-    pub fn undo(&mut self) -> Result<Op, Error> {
-        let mut ops = self.ops.clone();
-        let op = ops.pop().ok_or(Error::NothingToUndo)?;
-        let mut fresh = Session::start_in(self.cat.clone(), self.theorem)?;
-        fresh.open_dv = self.open_dv;
-        fresh.skip.clone_from(&self.skip);
-        fresh.play(&ops).map_err(|_| Error::Corrupt)?;
-        fresh.peak = self.peak;
-        fresh.store.keep_peak(self.store.peak());
-        fresh.walks = self.walks.clone();
-        fresh.visits = self.visits.clone();
-        fresh.work = self.work.clone();
-        *self = fresh;
-        Ok(op)
     }
 
     /// The goals in tree order with their depth.

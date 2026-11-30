@@ -155,3 +155,28 @@ fn the_hook_is_asked_before_each_attempt_and_can_stop_the_search() {
     );
     assert_eq!(snapshot(&t), before);
 }
+
+#[test]
+fn candidates_and_auto_leave_the_trial_as_it_was() {
+    let cat = catalog(SRC);
+    let mut t = start(&cat, "au1");
+    t.apply(0, id(&cat, "a1")).unwrap_err();
+    let before = snapshot(&t);
+    assert!(matches!(t.candidates(0, 50), Ok(Candidates::List(_))));
+    assert_eq!(snapshot(&t), before);
+    let run = t.auto(0, || false).unwrap();
+    assert!(matches!(run.outcome, mcedit::AutoOutcome::Found(_)));
+    assert_eq!(snapshot(&t), before);
+}
+
+#[test]
+fn a_goal_that_does_not_exist_or_is_closed_has_no_candidates() {
+    let cat = catalog(SRC);
+    let mut t = start(&cat, "th");
+    for goal in [1, 99, u32::MAX] {
+        assert_eq!(t.candidates(goal, 9), Err(Error::NoSuchGoal), "{goal}");
+    }
+    t.close(0, id(&cat, "th.1")).unwrap_err();
+    t.apply(0, id(&cat, "c1")).unwrap();
+    assert_eq!(t.candidates(0, 9), Err(Error::GoalNotOpen));
+}

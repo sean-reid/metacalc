@@ -128,13 +128,6 @@ impl<'a> Store<'a> {
         self.peak
     }
 
-    /// Raises the high-water marks to at least `peak`.
-    pub(crate) fn keep_peak(&mut self, peak: Peak) {
-        self.peak.nodes = self.peak.nodes.max(peak.nodes);
-        self.peak.args = self.peak.args.max(peak.args);
-        self.peak.metas = self.peak.metas.max(peak.metas);
-    }
-
     /// Whether two terms are the same once bound metavariables are followed; an unbound
     /// metavariable is the same only as itself.
     pub fn same(&self, a: TermId, b: TermId) -> bool {

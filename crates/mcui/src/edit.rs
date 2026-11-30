@@ -140,7 +140,7 @@ impl Editor {
         let id = lib.stmt_of(theorem).ok_or("the library does not export")?;
         let (mut trial, screen) = match saved {
             Some(saved) => Trial::open(catalog, &saved.bytes).map_err(|e| match e {
-                Error::Saved(Saved::Library) | Error::WrongLibrary => "the library has changed",
+                Error::Saved(Saved::Library) => "the library has changed",
                 Error::Cap(_) | Error::TooLarge => "its statement is too large",
                 _ => "the saved proof is damaged",
             })?,

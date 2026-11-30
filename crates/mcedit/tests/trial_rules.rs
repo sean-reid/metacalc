@@ -314,15 +314,4 @@ fn rolling_a_session_back_to_a_checkpoint_reopens_what_the_steps_closed() {
     };
     assert_eq!(show(&s), show(&expected));
     assert_eq!(s.status().open, [1, 2]);
-    // undo replays the operations before the last
-    let op = s.undo().unwrap();
-    assert_eq!(
-        op,
-        mcedit::Op::Apply {
-            goal: 0,
-            assertion: id(&cat, "ax-mp")
-        }
-    );
-    assert_eq!(s.goal_count(), 1);
-    assert_eq!(s.undo(), Err(Error::NothingToUndo));
 }

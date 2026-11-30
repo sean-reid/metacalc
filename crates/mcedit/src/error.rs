@@ -44,9 +44,7 @@ pub enum Error {
     Barred,
     /// Saved log bytes that cannot be opened.
     Saved(Saved),
-    /// Saved bytes from a session on another library.
-    WrongLibrary,
-    /// Saved bytes that are not a session of this version, or session state that breaks an invariant.
+    /// Session state that breaks an invariant.
     Corrupt,
 }
 
