@@ -111,6 +111,12 @@ impl<'a> Trial<'a> {
             && self.session.status().clean()
     }
 
+    /// Points the first goal's unknowns outside the store, as damaged state would.
+    #[doc(hidden)]
+    pub fn corrupt_metas(&mut self) {
+        self.session.corrupt_metas();
+    }
+
     pub fn export(&self) -> Result<Finished, Error> {
         self.session.export()
     }

@@ -15,6 +15,9 @@ pub(crate) const GO: &str = "Go";
 pub(crate) const KEYS: [&str; 5] = ["Aply", "Hyp", "Auto", "Undo", "Tree"];
 pub(crate) const HYPS_KEYS: [&str; 5] = ["Use", "Hyp", "Auto", "Undo", "Tree"];
 
+/// The notice for a proof that would be the 17th kept.
+const FULL: &str = "Sixteen proofs are kept, delete one to start another";
+
 /// Rows the current goal may take before it is folded.
 const GOAL_ROWS: usize = 2;
 /// Rows the finished proof's statement may take.
@@ -73,11 +76,14 @@ impl Proving {
     pub fn open(ctx: &Ctx, library: usize, index: usize) -> Screen {
         let held = ctx.proofs.find(library, index);
         let lib = &ctx.libs[library];
-        let mut editor = match Editor::start(lib, index, held) {
-            Ok(editor) => editor,
+        let (mut editor, screen) = match Editor::start(lib, index, held) {
+            Ok(started) => started,
             Err(why) => return Notice::screen("Prove", &[why]),
         };
-        let snap = editor.snap(held.and_then(|s| s.goal), None);
+        if !ctx.proofs.admits(library, index) {
+            return Notice::screen("Prove", &[FULL]);
+        }
+        let snap = editor.snap(screen, None);
         let hyp_list = editor.hyps();
         let indent = text_width(&number(hyp_list.len())) + 2;
         let hyps = hyp_list
@@ -91,11 +97,7 @@ impl Proving {
         );
         let saved = SavedProof {
             library,
-            theorem: index,
-            session: editor.save(),
-            goal: snap.goal,
-            steps: editor.steps(),
-            groups: editor.groups().to_vec(),
+            bytes: editor.save(snap.goal),
         };
         let mut proving = Proving {
             library,
@@ -163,10 +165,7 @@ impl Proving {
             Err(why) => return Nav::push(Notice::screen(title, &[why])),
         };
         self.snap = self.editor.snap(goal, after);
-        self.saved.session = self.editor.save();
-        self.saved.goal = self.snap.goal;
-        self.saved.steps = self.editor.steps();
-        self.saved.groups = self.editor.groups().to_vec();
+        self.saved.bytes = self.editor.save(self.snap.goal);
         self.picks = Cursor::default();
         self.hyp = Cursor::default();
         if self.view == View::Hyps {
@@ -355,10 +354,14 @@ impl Proving {
                     for row in 0..shown {
                         let at = self.picks.top + row;
                         let pick = &list[at];
+                        let goals = match pick.mark {
+                            Some(mark) => format!("{} +{}", mark.glyph(), pick.new_goals),
+                            None => format!("+{}", pick.new_goals),
+                        };
                         canvas.list_row(
                             hyps_row + 1 + row,
                             &pick.label,
-                            &format!("+{}", pick.new_goals),
+                            &goals,
                             at == self.picks.at,
                         );
                     }
@@ -406,8 +409,9 @@ impl Proving {
                 }
                 _ => None,
             },
-            steps: self.saved.steps,
+            steps: self.editor.steps(),
             replayed: self.editor.replayed(),
+            undone: self.editor.undone(),
         }
     }
 }

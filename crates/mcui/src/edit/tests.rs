@@ -1,5 +1,5 @@
 use super::*;
-use mcedit::Catalog;
+use mcedit::{Catalog, Trial};
 use mcpack::mm::{self, Grammar};
 
 const SRC: &str = "
@@ -29,29 +29,29 @@ fn editor() -> Editor {
     let grammar: &'static Grammar<'static> =
         Box::leak(Box::new(Grammar::new(db, &[("|-", "wff")]).unwrap()));
     let catalog = Catalog::new(db, grammar, 1);
-    let session = Session::start_in(catalog, db.find("t").unwrap()).unwrap();
+    let trial = Trial::start(catalog, db.find("t").unwrap()).unwrap();
     Editor {
-        session,
+        trial,
         lead: vec![PROVABLE.to_string()],
-        groups: Vec::new(),
         replayed: 0,
-        barred: Vec::new(),
+        undone: 0,
+        barred: HashMap::new(),
     }
 }
 
 #[test]
 fn a_proof_that_cannot_be_checked_is_not_finished() {
     let mut editor = editor();
-    let db = editor.session.db();
+    let db = editor.trial.session().db();
     let (ax_mp, min, maj) = (
         db.find("ax-mp").unwrap(),
         db.find("t.1").unwrap(),
         db.find("t.2").unwrap(),
     );
-    editor.session.apply(0, ax_mp).unwrap();
-    editor.session.close(1, min).unwrap();
-    editor.session.close(2, maj).unwrap();
+    editor.apply(0, ax_mp).unwrap();
+    editor.close(1, min).unwrap();
+    editor.close(2, maj).unwrap();
     assert!(editor.snap(None, None).finished);
-    editor.session.corrupt_metas();
+    editor.trial.corrupt_metas();
     assert!(!editor.snap(None, None).finished);
 }

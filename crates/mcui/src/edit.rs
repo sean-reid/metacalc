@@ -1,11 +1,13 @@
-//! The proof editor behind the proving screen: a session restored from its saved bytes, one
-//! operation at a time, and what the screen shows of it afterwards.
+//! The proof editor behind the proving screen: a logged trial opened from its saved bytes, one
+//! step at a time, and what the screen shows of it afterwards.
 
 use crate::data::{Lib, PROVABLE};
 use crate::expr::{Expr, Shape};
 use crate::proofs::SavedProof;
-use mcedit::{AUTO_BUDGET, AUTO_DEPTH, Candidates, Error, GoalId, Head, Op, Session, TermId};
-use mcpack::mm::{Kind, StmtId};
+use crate::status::Mark;
+use mcedit::{Act, AutoOutcome, Candidates, Error, GoalId, Head, Saved, TermId, Trial};
+use mcpack::mm::StmtId;
+use std::collections::{HashMap, HashSet};
 
 /// Candidates listed for one goal.
 const CANDIDATES: usize = 200;
@@ -13,8 +15,10 @@ const CANDIDATES: usize = 200;
 pub struct Pick {
     pub assertion: StmtId,
     pub label: String,
-    /// The goals applying it would leave.
+    /// The goals applying it would leave once those equal to a hypothesis are closed.
     pub new_goals: usize,
+    /// The mark of an assertion no step may use, none for one that may be applied.
+    pub mark: Option<Mark>,
 }
 
 pub enum Picks {
@@ -58,50 +62,64 @@ pub struct Snap {
     pub picks: Picks,
 }
 
-/// A live session on one theorem and the groups its operations were made in: each key press that
-/// changes the session is one group, and undo takes back a whole group.
+/// A live trial on one theorem: the steps its log holds, each key press that changes it one
+/// group, and what the screen needs of it.
 pub struct Editor {
-    session: Session<'static>,
+    trial: Trial<'static>,
     lead: Vec<String>,
-    groups: Vec<usize>,
-    /// Operations replayed to rebuild the session when it was opened.
+    /// Steps replayed to rebuild the trial when it was opened.
     replayed: usize,
-    /// The theorems the kernel rejects, which no step may rest on.
-    barred: Vec<StmtId>,
+    /// Steps Undo has replayed since.
+    undone: usize,
+    /// The assertions no step may use, with the mark the list shows beside each.
+    barred: HashMap<StmtId, Mark>,
 }
 
-/// The statements of the theorems the kernel rejects, which no step may rest on.
-fn barred(lib: &Lib) -> Vec<StmtId> {
+const TOO_LARGE: &str = "Its proof is too large";
+const DISTINCT: &str = "It breaks a distinct variable rule";
+const UNCHECKED: &str = "It has not been checked";
+const FAILED: &str = "It failed its check";
+
+/// The assertions no step may use: every theorem whose mark is unchecked or failed, and every
+/// theorem the kernel rejects. An axiom is never barred.
+fn barred(lib: &Lib) -> HashMap<StmtId, Mark> {
+    (0..lib.len())
+        .filter(|&i| lib.is_theorem(i))
+        .filter_map(|i| {
+            let mark = match lib.mark(i) {
+                m @ (Mark::Unchecked | Mark::Failed) => m,
+                _ if lib.unproved(i) => Mark::Failed,
+                _ => return None,
+            };
+            Some((lib.stmt_of(i)?, mark))
+        })
+        .collect()
+}
+
+/// The theorems the kernel rejects.
+fn rejected(lib: &Lib) -> HashSet<StmtId> {
     (0..lib.len())
         .filter(|&i| lib.unproved(i))
         .filter_map(|i| lib.stmt_of(i))
         .collect()
 }
 
-/// Whether some operation of `session` cites a theorem of `barred`.
-fn rests_on(session: &Session<'_>, barred: &[StmtId]) -> bool {
-    session.ops().iter().any(|op| match op {
-        Op::Apply { assertion, .. } => barred.contains(assertion),
-        Op::Refine { syntax, .. } => barred.contains(syntax),
-        _ => false,
-    })
-}
-
-fn refusal(error: &Error) -> &'static str {
-    match error {
-        Error::Unify(_) => "No match",
-        Error::GoalNotOpen | Error::NoSuchGoal => "That goal is not open",
-        _ => "Refused",
-    }
+/// Whether some step of `trial` applies an assertion of `rejected`.
+fn rests_on(trial: &Trial<'_>, rejected: &HashSet<StmtId>) -> bool {
+    trial
+        .log()
+        .iter()
+        .any(|l| matches!(l.step.act, Act::Apply(a) if rejected.contains(&a)))
 }
 
 impl Editor {
-    /// A session on theorem `theorem` of `lib`: a new one, or the one `saved` holds.
+    /// A trial on theorem `theorem` of `lib`: a new one, or the one `saved` holds. Also gives the
+    /// goal that was on screen when it was saved.
     pub fn start(
         lib: &Lib,
         theorem: usize,
         saved: Option<&SavedProof>,
-    ) -> Result<Editor, &'static str> {
+    ) -> Result<(Editor, Option<GoalId>), &'static str> {
         if !lib.is_theorem(theorem) {
             return Err("an axiom has no proof");
         }
@@ -120,66 +138,61 @@ impl Editor {
             return Err("it proves a syntax statement");
         }
         let id = lib.stmt_of(theorem).ok_or("the library does not export")?;
-        let barred = barred(lib);
-        let (mut session, groups) = match saved {
-            Some(saved) => {
-                let session = Session::restore(catalog, &saved.session).map_err(|e| match e {
-                    Error::WrongLibrary => "the library has changed",
-                    _ => "the saved proof is damaged",
-                })?;
-                let total = saved.groups.iter().try_fold(0usize, |sum, &g| {
-                    (g > 0).then(|| sum.checked_add(g)).flatten()
-                });
-                if total != Some(session.ops().len()) {
-                    return Err("the saved proof is damaged");
-                }
-                if rests_on(&session, &barred) {
-                    return Err("the saved proof uses a theorem that failed its check");
-                }
-                (session, saved.groups.clone())
-            }
+        let (mut trial, screen) = match saved {
+            Some(saved) => Trial::open(catalog, &saved.bytes).map_err(|e| match e {
+                Error::Saved(Saved::Library) | Error::WrongLibrary => "the library has changed",
+                Error::Cap(_) | Error::TooLarge => "its statement is too large",
+                _ => "the saved proof is damaged",
+            })?,
             None => (
-                Session::start_in(catalog, id).map_err(|e| match e {
-                    Error::TooLarge => "its statement is too large",
+                Trial::start(catalog, id).map_err(|e| match e {
+                    Error::Cap(_) | Error::TooLarge => "its statement is too large",
                     _ => "it proves a syntax statement",
                 })?,
-                Vec::new(),
+                None,
             ),
         };
-        if session.theorem() != id {
+        if trial.session().theorem() != id {
             return Err("the saved proof is for another theorem");
         }
-        let lead = lib.statement(theorem).conclusion.lead.clone();
-        let replayed = session.ops().len();
-        session.skip(barred.iter().copied());
-        Ok(Editor {
-            session,
-            lead,
-            groups,
-            replayed,
+        if rests_on(&trial, &rejected(lib)) {
+            return Err("the saved proof uses a theorem that failed its check");
+        }
+        let barred = barred(lib);
+        trial.bar(barred.keys().copied());
+        let editor = Editor {
+            replayed: trial.log().len(),
+            trial,
+            lead: lib.statement(theorem).conclusion.lead.clone(),
+            undone: 0,
             barred,
-        })
+        };
+        Ok((editor, screen))
     }
 
-    /// Operations in force.
+    /// Steps in force.
     pub fn steps(&self) -> usize {
-        self.session.ops().len()
+        self.trial.log().len()
     }
 
+    /// Steps replayed to open the screen.
     pub fn replayed(&self) -> usize {
         self.replayed
     }
 
-    pub fn groups(&self) -> &[usize] {
-        &self.groups
+    /// Steps replayed by every Undo since the screen opened.
+    pub fn undone(&self) -> usize {
+        self.undone
     }
 
-    pub fn save(&self) -> Vec<u8> {
-        self.session.save()
+    /// The saved form, with `on_screen` as the goal to come back to.
+    pub fn save(&self, on_screen: Option<GoalId>) -> Vec<u8> {
+        self.trial.save(on_screen)
     }
 
     pub fn hyps(&self) -> Vec<Hyp> {
-        self.session
+        self.trial
+            .session()
             .hypotheses()
             .iter()
             .map(|&(id, term)| Hyp {
@@ -194,7 +207,8 @@ impl Editor {
     }
 
     fn shape(&self, term: TermId) -> Shape {
-        let (store, db) = (self.session.store(), self.session.db());
+        let session = self.trial.session();
+        let (store, db) = (session.store(), session.db());
         match store.head(term) {
             Some(Head::Var(var)) => Shape::leaf(&db.syms[var as usize].name),
             Some(Head::Meta(meta)) => Shape::leaf(&format!("?{meta}")),
@@ -225,152 +239,81 @@ impl Editor {
         }
     }
 
-    /// Runs `step` as one group: whatever it records, and the unknowns it leaves once the last
-    /// goal is closed, undo together. A refused step leaves nothing behind.
-    fn grouped(
-        &mut self,
-        step: impl FnOnce(&mut Self) -> Result<(), &'static str>,
-    ) -> Result<(), &'static str> {
-        let before = self.session.ops().len();
-        let done = step(self);
-        if done.is_ok() {
-            self.bind_unknowns();
-        }
-        if done.is_err() {
-            while self.session.ops().len() > before {
-                let _ = self.session.undo();
-            }
-            return done;
-        }
-        let made = self.session.ops().len() - before;
-        if made > 0 {
-            self.groups.push(made);
-        }
-        Ok(())
-    }
-
-    /// With no goal open, binds each unknown left to a variable: the theorem's own of its
-    /// typecode in statement order, then the others in declaration order, the first one mcedit
-    /// takes without breaking a distinct variable rule.
-    fn bind_unknowns(&mut self) {
-        if (0..self.session.goal_count() as GoalId).any(|g| self.session.is_open(g)) {
-            return;
-        }
-        let db = self.session.db();
-        let own: Vec<_> = db
-            .stmt(self.session.theorem())
-            .frame
-            .hyps
-            .iter()
-            .map(|&h| db.stmt(h))
-            .filter(|h| h.kind == Kind::Float)
-            .map(|h| (h.expr[0], h.expr[1]))
-            .collect();
-        let unknowns: Vec<_> = self.session.store().unbound().collect();
-        for meta in unknowns {
-            let Some(typecode) = self.session.store().meta_typecode(meta) else {
-                continue;
-            };
-            let mut vars: Vec<_> = own
-                .iter()
-                .filter(|p| p.0 == typecode)
-                .map(|p| p.1)
-                .collect();
-            let others: Vec<_> = self.session.vars().of_typecode(typecode).collect();
-            for var in others {
-                if !vars.contains(&var) {
-                    vars.push(var);
-                }
-            }
-            for var in vars {
-                match self.session.assign(meta, var) {
-                    Ok(outcome) if outcome.violations.is_empty() => break,
-                    Ok(_) => {
-                        let _ = self.session.undo();
-                    }
-                    Err(_) => {}
-                }
-            }
+    /// Why a step on `assertion` was refused, as the notice says it.
+    fn refusal(&self, error: &Error, assertion: Option<StmtId>) -> &'static str {
+        match error {
+            Error::Unify(_) => "No match",
+            Error::GoalNotOpen | Error::NoSuchGoal => "That goal is not open",
+            Error::Cap(_) | Error::TooLarge => TOO_LARGE,
+            Error::Distinct(_) => DISTINCT,
+            Error::BareUnknown if assertion.is_some() => "Not known yet",
+            Error::BareUnknown => "The goal is not known yet",
+            Error::HasUnknowns => "The goal has unknowns",
+            Error::NothingToUndo => "Nothing to undo",
+            Error::Barred => match assertion.and_then(|a| self.barred.get(&a)) {
+                Some(Mark::Unchecked) => UNCHECKED,
+                _ => FAILED,
+            },
+            _ => "Refused",
         }
     }
 
     pub fn apply(&mut self, goal: GoalId, assertion: StmtId) -> Result<(), &'static str> {
-        if self.barred.contains(&assertion) {
-            return Err("Refused");
-        }
-        self.grouped(|me| {
-            let outcome = me.session.apply(goal, assertion).map_err(|e| refusal(&e))?;
-            me.reject_violations(outcome.violations.is_empty())
-        })
+        let done = self.trial.apply(goal, assertion);
+        done.map(drop)
+            .map_err(|e| self.refusal(&e, Some(assertion)))
     }
 
     pub fn close(&mut self, goal: GoalId, hyp: StmtId) -> Result<(), &'static str> {
-        self.grouped(|me| {
-            let outcome = me.session.close(goal, hyp).map_err(|e| refusal(&e))?;
-            me.reject_violations(outcome.violations.is_empty())
-        })
+        let done = self.trial.close(goal, hyp);
+        done.map_err(|e| self.refusal(&e, None))
     }
 
-    fn reject_violations(&mut self, clean: bool) -> Result<(), &'static str> {
-        if clean {
-            return Ok(());
-        }
-        let _ = self.session.undo();
-        Err("It breaks a distinct variable rule")
-    }
-
+    /// Runs Auto on `goal` to its end: the host has no key during it, so nothing stops it before
+    /// its budget does.
     pub fn auto(&mut self, goal: GoalId) -> Result<(), &'static str> {
-        self.grouped(|me| {
-            let term = me.session.goal(goal).ok_or("That goal is not open")?.term;
-            if !me.session.store().is_ground(term) {
-                return Err("The goal has unknowns");
+        let run = self
+            .trial
+            .auto(goal, || false)
+            .map_err(|e| self.refusal(&e, None))?;
+        match run.outcome {
+            AutoOutcome::Found(steps) => {
+                self.trial.group(&steps).map_err(|e| self.refusal(&e, None))
             }
-            let ops = me
-                .session
-                .auto(goal, AUTO_DEPTH, AUTO_BUDGET)
-                .ok_or("Auto found nothing")?;
-            me.session.play(&ops).map_err(|_| "Auto found nothing")
-        })
+            AutoOutcome::Nothing => Err("Auto found nothing"),
+            AutoOutcome::Stopped => Err("Auto stopped"),
+        }
     }
 
     /// Takes back the last group and returns the goal it started on.
     pub fn undo(&mut self) -> Result<Option<GoalId>, &'static str> {
-        let size = self.groups.pop().ok_or("Nothing to undo")?;
-        let at = self
-            .session
-            .ops()
-            .len()
-            .checked_sub(size)
-            .filter(|_| size > 0);
-        let first = *at
-            .and_then(|at| self.session.ops().get(at))
-            .ok_or("the saved proof is damaged")?;
-        for _ in 0..size {
-            let _ = self.session.undo();
-        }
-        Ok(match first {
-            Op::Apply { goal, .. } | Op::Close { goal, .. } => Some(goal),
-            _ => None,
-        })
+        let goal = self.trial.undo().map_err(|e| self.refusal(&e, None))?;
+        self.undone += self.trial.log().len();
+        Ok(Some(goal))
     }
 
     /// The goal on screen and what depends on it: `goal` when it is open, else the one after
     /// `after`, else the first open goal.
     pub fn snap(&mut self, goal: Option<GoalId>, after: Option<GoalId>) -> Snap {
-        let order = self.session.tree_order();
-        let open = order.iter().filter(|o| self.session.is_open(o.0)).count();
+        let session = self.trial.session();
+        let open = session
+            .tree_order()
+            .iter()
+            .filter(|o| session.is_open(o.0))
+            .count();
         let goal = goal
-            .filter(|&g| self.session.is_open(g))
-            .or_else(|| self.session.following(after));
+            .filter(|&g| session.is_open(g))
+            .or_else(|| self.trial.following(after));
         let picks = match goal {
-            Some(g) => match self.session.candidates(g, CANDIDATES) {
+            Some(g) => match self.trial.candidates(g, CANDIDATES) {
                 Ok(Candidates::List(found)) => Picks::List(
                     found
                         .iter()
                         .map(|c| Pick {
                             assertion: c.assertion,
-                            label: self.session.db().stmt(c.assertion).label.clone(),
+                            label: self.trial.session().db().stmt(c.assertion).label.clone(),
                             new_goals: c.new_goals,
+                            mark: self.barred.get(&c.assertion).copied(),
                         })
                         .collect(),
                 ),
@@ -381,33 +324,33 @@ impl Editor {
         Snap {
             goal,
             open,
-            finished: open == 0
-                && self.session.store().unbound().next().is_none()
-                && self.session.status().clean(),
-            goal_expr: goal.map(|g| self.expr(self.session.goal(g).expect("open goal").term)),
+            finished: self.trial.finished(),
+            goal_expr: goal
+                .map(|g| self.expr(self.trial.session().goal(g).expect("open goal").term)),
             picks,
         }
     }
 
     /// The whole goal tree in order.
     pub fn tree(&self) -> Vec<Node> {
-        let order = self.session.tree_order();
-        let mut has_open = vec![false; self.session.goal_count()];
+        let session = self.trial.session();
+        let order = session.tree_order();
+        let mut has_open = vec![false; session.goal_count()];
         for &(g, _) in order.iter().rev() {
             has_open[g as usize] =
-                self.session.is_open(g) || self.session.children(g).any(|k| has_open[k as usize]);
+                session.is_open(g) || session.children(g).any(|k| has_open[k as usize]);
         }
         order
             .iter()
             .map(|&(g, depth)| Node {
                 goal: g,
                 depth,
-                standing: match (self.session.is_open(g), has_open[g as usize]) {
+                standing: match (session.is_open(g), has_open[g as usize]) {
                     (true, _) => Standing::Open,
                     (false, true) => Standing::Partial,
                     (false, false) => Standing::Done,
                 },
-                expr: self.expr(self.session.goal(g).expect("goals in the tree exist").term),
+                expr: self.expr(session.goal(g).expect("goals in the tree exist").term),
             })
             .collect()
     }
