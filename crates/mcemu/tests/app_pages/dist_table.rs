@@ -117,6 +117,10 @@ fn the_table_after_the_enter_is_the_models_row_starts_and_one_entry_past_the_las
             more_rows += 1;
             assert_eq!(table[..], model[..ENTRIES], "{label}: the 24 entries");
         }
+        assert!(
+            table[..held.min(ENTRIES)].iter().all(|&e| e <= 230),
+            "{label}: 23 rows of at most 10 pairs come before an entry: {table:?}"
+        );
         let mut seen: Vec<u16> = enter
             .iter()
             .filter(|w| (first..end).contains(&w.1))
