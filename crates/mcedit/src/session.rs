@@ -93,6 +93,7 @@ pub struct Session<'a> {
     pub(crate) theorem: StmtId,
     pub(crate) provable: Sym,
     pub(crate) open_dv: bool,
+    pub(crate) check_bounds: bool,
     pub(crate) vars: Vars,
     pub(crate) store: Store<'a>,
     pub(crate) hyps: Vec<(StmtId, TermId)>,
@@ -112,6 +113,16 @@ impl<'a> Session<'a> {
     /// A theorem without a usable proof may get the pairs a dummy variable needs added; any other
     /// theorem keeps to the pairs it declares.
     pub fn start_in(catalog: Rc<Catalog<'a>>, theorem: StmtId) -> Result<Self, Error> {
+        Self::start_with(catalog, theorem, true)
+    }
+
+    /// As `start_in`; with `check_bounds` false the term bounds of `in_bounds` are not checked,
+    /// here or at any later operation, and the caller meters the store instead.
+    pub(crate) fn start_with(
+        catalog: Rc<Catalog<'a>>,
+        theorem: StmtId,
+        check_bounds: bool,
+    ) -> Result<Self, Error> {
         let db = catalog.db;
         let stmt = db.stmts.get(theorem as usize).ok_or(Error::NotATheorem)?;
         if stmt.kind != Kind::Theorem {
@@ -130,6 +141,7 @@ impl<'a> Session<'a> {
             theorem,
             provable: stmt.expr[0],
             open_dv,
+            check_bounds,
             vars,
             store,
             hyps: Vec::new(),
@@ -156,7 +168,9 @@ impl<'a> Session<'a> {
             term,
             state: GoalState::Open,
         });
-        if !session.in_bounds() || !session.hyps.iter().all(|h| session.store.in_bounds(h.1)) {
+        if check_bounds
+            && (!session.in_bounds() || !session.hyps.iter().all(|h| session.store.in_bounds(h.1)))
+        {
             return Err(Error::TooLarge);
         }
         session.note_peak();

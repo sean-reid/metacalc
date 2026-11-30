@@ -15,7 +15,7 @@ use std::collections::HashSet;
 use std::ops::Range;
 use std::rc::Rc;
 
-pub use caps::{Cap, Counts, MAX_ASSIGNS, MAX_GOALS, MAX_HEAP, MAX_UNKNOWNS};
+pub use caps::{Cap, Counts, MAX_ASSIGNS, MAX_CONDITIONS, MAX_GOALS, MAX_HEAP, MAX_UNKNOWNS};
 pub use find::{AutoOrder, AutoOutcome, AutoRun};
 pub use finish::Finish;
 pub use log::Saved;
@@ -60,6 +60,9 @@ pub struct Trial<'a> {
     counts: Counts,
     finish: Finish,
     finish_cap: usize,
+    finish_on: bool,
+    work: usize,
+    frames: usize,
     barred: HashSet<StmtId>,
 }
 
@@ -74,13 +77,16 @@ impl<'a> Trial<'a> {
         let counts = Counts::default()
             .charge(Counts::start(&parsed))
             .map_err(Error::Cap)?;
-        let session = Session::start_in(catalog, theorem)?;
+        let session = Session::start_with(catalog, theorem, false)?;
         Ok(Trial {
             session,
             log: Vec::new(),
             counts,
             finish: Finish::default(),
             finish_cap: MAX_ASSIGNS,
+            finish_on: true,
+            work: 0,
+            frames: 0,
             barred: HashSet::new(),
         })
     }
@@ -104,6 +110,17 @@ impl<'a> Trial<'a> {
 
     pub fn counts(&self) -> Counts {
         self.counts
+    }
+
+    /// The visits the last step made before its finish, counted as `MAX_VISITS` defines them. A
+    /// refused step leaves the count it had when it was refused.
+    pub fn work(&self) -> usize {
+        self.work
+    }
+
+    /// The most term frames the last step held at once, counted as `MAX_FRAMES` defines them.
+    pub fn frames(&self) -> usize {
+        self.frames
     }
 
     /// The goal after `after` that the screen moves to.
@@ -147,6 +164,13 @@ impl<'a> Trial<'a> {
 
     fn no_goal_open(&self) -> bool {
         (0..self.session.goal_count() as GoalId).all(|g| !self.session.is_open(g))
+    }
+
+    /// Whether a step ends in the finish, which gives the unknowns left a variable when no goal
+    /// is open. On by default.
+    #[doc(hidden)]
+    pub fn set_finish(&mut self, on: bool) {
+        self.finish_on = on;
     }
 
     /// Applies `assertion` to `goal` as a group of one step and gives the goals it made. The order
@@ -196,6 +220,7 @@ impl<'a> Trial<'a> {
         let mut fresh = Trial::start(self.session.cat.clone(), self.session.theorem())?;
         fresh.barred.clone_from(&self.barred);
         fresh.finish_cap = self.finish_cap;
+        fresh.finish_on = self.finish_on;
         fresh.replay(&self.log[..at]).map_err(|(_, e)| e)?;
         *self = fresh;
         Ok(goal)
@@ -237,10 +262,28 @@ impl<'a> Trial<'a> {
     /// here; a replay does not), a goal that does not exist, a goal that is not open, an
     /// assertion that is not usable here (not an assertion of the provable typecode, not before
     /// the theorem, its syntax unread), a number past 3FFFh, a goal that is a bare unknown, the
-    /// caps (goals, then unknowns, then heap), unification with the goal, a distinct variable
-    /// rule, and last, when no goal is left open, the finish passing its cap of assigns. Closing a goal is checked as goal, hypothesis, unification, distinct variable rule:
-    /// it has no caps and may close a bare unknown.
+    /// caps (goals, then unknowns, then heap, then stored conditions), unification with the
+    /// goal, a distinct variable rule, and last, when no goal is left open, the finish passing
+    /// its cap of assigns. The two work caps, 32 frames and `MAX_VISITS` visits, are met in
+    /// whichever of unification, the condition check or the closing of goals equal to a
+    /// hypothesis reaches them first, and refuse with `TooLarge`. Closing a goal is checked as
+    /// goal, hypothesis, unification, distinct variable rule: it has no caps and may close a bare
+    /// unknown.
     fn attempt(&mut self, step: Step) -> Result<Range<GoalId>, Error> {
+        self.session.store.meter();
+        let made = self.decide(step);
+        self.session.store.unmeter();
+        self.work = self.session.store.visits();
+        self.frames = self.session.store.frames();
+        let made = made?;
+        self.finish = Finish::default();
+        if self.finish_on && self.no_goal_open() {
+            self.bind_unknowns()?;
+        }
+        Ok(made)
+    }
+
+    fn decide(&mut self, step: Step) -> Result<Range<GoalId>, Error> {
         let Step { goal, act } = step;
         self.session.open_goal(goal)?;
         let made = match act {
@@ -264,6 +307,9 @@ impl<'a> Trial<'a> {
                     return Err(Error::Distinct(outcome.violations));
                 }
                 self.close_equal(outcome.goals.clone());
+                if self.session.store.over() {
+                    return Err(Error::TooLarge);
+                }
                 self.counts = counts;
                 outcome.goals
             }
@@ -275,10 +321,6 @@ impl<'a> Trial<'a> {
                 0..0
             }
         };
-        self.finish = Finish::default();
-        if self.no_goal_open() {
-            self.bind_unknowns()?;
-        }
         Ok(made)
     }
 

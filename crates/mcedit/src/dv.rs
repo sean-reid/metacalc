@@ -239,6 +239,89 @@ impl Session<'_> {
         Ok(found)
     }
 
+    /// The visits a calculator makes checking every stored condition, counted on the metered
+    /// store; nothing when it is not metered. Conditions go in stored order and the scan stops
+    /// at the first broken one, which `newly_broken` then reports. For one condition: a visit for
+    /// each node of the first term in preorder, stopping at the first unbound unknown, and the
+    /// same for the second when the first is ground; when both are ground, a visit for each node
+    /// of the first term and then of the second, and a visit for each pair of one variable of each
+    /// term, the first term's variables ascending outermost, stopping at the first pair the theorem
+    /// does not declare disjoint. The two terms having a variable in common is decided before
+    /// the pairs. Frames are counted as for `unify`. The cap refuses with `TooLarge`.
+    pub(crate) fn scan_conditions(&self) -> Result<(), Error> {
+        if !self.store.metered() {
+            return Ok(());
+        }
+        for cond in &self.dvs {
+            if self.scan_condition(cond)? {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn scan_condition(&self, cond: &DvCond) -> Result<bool, Error> {
+        let (mut xs, mut ys) = (Vec::new(), Vec::new());
+        if !self.scan(cond.a, 0, None)? || !self.scan(cond.b, 0, None)? {
+            return Ok(false);
+        }
+        self.scan(cond.a, 0, Some(&mut xs))?;
+        self.scan(cond.b, 0, Some(&mut ys))?;
+        xs.sort_unstable();
+        xs.dedup();
+        ys.sort_unstable();
+        ys.dedup();
+        if xs.iter().any(|x| ys.contains(x)) {
+            return Ok(true);
+        }
+        for &x in &xs {
+            for &y in &ys {
+                if !self.store.visit(0) {
+                    return Err(Error::TooLarge);
+                }
+                if self.scope_dv.binary_search(&pair(x, y)).is_err() {
+                    let dummy = !self.vars.is_mandatory(x) || !self.vars.is_mandatory(y);
+                    if !(self.open_dv && dummy) {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// One scan of a term; whether it holds no unbound unknown, adding its variables to `vars`
+    /// when given.
+    fn scan(
+        &self,
+        term: TermId,
+        frames: usize,
+        mut vars: Option<&mut Vec<Sym>>,
+    ) -> Result<bool, Error> {
+        let walked = self.store.walk(term);
+        let frames = frames + usize::from(walked != term);
+        if !self.store.visit(frames) {
+            return Err(Error::TooLarge);
+        }
+        match self.store.head(walked) {
+            Some(Head::Var(v)) => {
+                if let Some(out) = vars {
+                    out.push(v);
+                }
+                Ok(true)
+            }
+            Some(Head::App(_)) => {
+                for &kid in self.store.children(walked) {
+                    if !self.scan(kid, frames, vars.as_deref_mut())? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
+    }
+
     fn check_condition(&self, cond: &DvCond, cache: &mut Cache, report: &mut Report) {
         let (xs, ys) = (self.info(cond.a, cache), self.info(cond.b, cache));
         if !xs.ground || !ys.ground {

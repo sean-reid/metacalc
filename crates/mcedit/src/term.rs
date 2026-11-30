@@ -1,4 +1,5 @@
 use mcpack::mm::{Database, StmtId, Sym};
+use std::cell::Cell;
 use std::collections::HashMap;
 
 pub type TermId = u32;
@@ -35,6 +36,8 @@ pub enum Clash {
     Typecode,
     /// A term or metavariable id the store does not hold.
     Unknown,
+    /// The step passed the frames or visits cap of a metered store.
+    Limit,
 }
 
 /// A point to roll the store back to: terms, metavariables and bindings made after it are dropped.
@@ -61,6 +64,16 @@ pub struct Peak {
     pub metas: usize,
 }
 
+/// Most term frames a step may hold at once. A frame is one side of a call of `unify`, `occurs`,
+/// `same` or a condition scan that reached its term through a bound metavariable, counted along
+/// the recursion until that term's last node is done.
+pub const MAX_FRAMES: usize = 32;
+/// Most visits a step may make. A visit is one call of `unify` on a pair of terms, one call of
+/// `occurs` on a term, one call of `same` on a pair of terms, and one condition scan visit; the
+/// scan's own definition is on `Session::scan_conditions`. Each counts after the metavariable
+/// chains of its terms are followed and before anything is decided about them.
+pub const MAX_VISITS: usize = 2048;
+
 /// The most nodes a term may expand to, counting every occurrence of a shared subterm.
 pub const MAX_TERM_NODES: usize = 4096;
 /// The most levels a term may nest.
@@ -75,6 +88,15 @@ pub struct Store<'a> {
     metas: Vec<Meta>,
     trail: Vec<MetaId>,
     peak: Peak,
+    meter: Cell<Meter>,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Meter {
+    on: bool,
+    visits: usize,
+    frames: usize,
+    over: bool,
 }
 
 impl<'a> Store<'a> {
@@ -87,7 +109,61 @@ impl<'a> Store<'a> {
             metas: Vec::new(),
             trail: Vec::new(),
             peak: Peak::default(),
+            meter: Cell::new(Meter::default()),
         }
+    }
+
+    /// Starts counting visits and frames from zero; `unify`, `occurs`, `same` and `visit` refuse
+    /// past the caps until `unmeter`.
+    pub fn meter(&self) {
+        self.meter.set(Meter {
+            on: true,
+            ..Meter::default()
+        });
+    }
+
+    /// Stops counting. The visits made stay readable.
+    pub fn unmeter(&self) {
+        let mut m = self.meter.get();
+        m.on = false;
+        self.meter.set(m);
+    }
+
+    /// Whether the store is counting.
+    pub fn metered(&self) -> bool {
+        self.meter.get().on
+    }
+
+    /// The visits counted since `meter`.
+    pub fn visits(&self) -> usize {
+        self.meter.get().visits
+    }
+
+    /// The most frames held at once since `meter`.
+    pub fn frames(&self) -> usize {
+        self.meter.get().frames
+    }
+
+    /// Whether a count passed a cap since `meter`.
+    pub fn over(&self) -> bool {
+        self.meter.get().over
+    }
+
+    /// Counts one visit made with `frames` frames held. False when a cap is passed, now or
+    /// before.
+    pub fn visit(&self, frames: usize) -> bool {
+        let mut m = self.meter.get();
+        if !m.on {
+            return true;
+        }
+        if m.over {
+            return false;
+        }
+        m.visits += 1;
+        m.frames = m.frames.max(frames);
+        m.over = m.visits > MAX_VISITS || frames > MAX_FRAMES;
+        self.meter.set(m);
+        !m.over
     }
 
     fn push(&mut self, head: Head, kids: &[TermId]) -> TermId {
@@ -131,7 +207,16 @@ impl<'a> Store<'a> {
     /// Whether two terms are the same once bound metavariables are followed; an unbound
     /// metavariable is the same only as itself.
     pub fn same(&self, a: TermId, b: TermId) -> bool {
-        let (a, b) = (self.walk(a), self.walk(b));
+        self.same_at(a, b, 0)
+    }
+
+    fn same_at(&self, a: TermId, b: TermId, frames: usize) -> bool {
+        let (wa, wb) = (self.walk(a), self.walk(b));
+        let frames = frames + usize::from(wa != a) + usize::from(wb != b);
+        if !self.visit(frames) {
+            return false;
+        }
+        let (a, b) = (wa, wb);
         if a == b {
             return self.head(a).is_some();
         }
@@ -141,7 +226,7 @@ impl<'a> Store<'a> {
                 .children(a)
                 .iter()
                 .zip(self.children(b))
-                .all(|(&p, &q)| self.same(p, q)),
+                .all(|(&p, &q)| self.same_at(p, q, frames)),
             _ => false,
         }
     }
@@ -233,23 +318,38 @@ impl<'a> Store<'a> {
         })
     }
 
-    fn occurs(&self, meta: MetaId, term: TermId) -> bool {
-        let term = self.walk(term);
-        match self.head(term) {
-            Some(Head::Meta(m)) => m == meta,
-            Some(Head::App(_)) => self.children(term).iter().any(|&k| self.occurs(meta, k)),
-            _ => false,
+    fn occurs(&self, meta: MetaId, term: TermId, frames: usize) -> Result<bool, Clash> {
+        let walked = self.walk(term);
+        let frames = frames + usize::from(walked != term);
+        if !self.visit(frames) {
+            return Err(Clash::Limit);
+        }
+        match self.head(walked) {
+            Some(Head::Meta(m)) => Ok(m == meta),
+            Some(Head::App(_)) => {
+                for &k in self.children(walked) {
+                    if self.occurs(meta, k, frames)? {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
+            }
+            _ => Ok(false),
         }
     }
 
     pub fn bind(&mut self, meta: MetaId, term: TermId) -> Result<(), Clash> {
+        self.bind_at(meta, term, 0)
+    }
+
+    fn bind_at(&mut self, meta: MetaId, term: TermId, frames: usize) -> Result<(), Clash> {
         let wanted = self.meta_typecode(meta).ok_or(Clash::Unknown)?;
         match self.typecode(term) {
             None => return Err(Clash::Unknown),
             Some(t) if t != wanted => return Err(Clash::Typecode),
             Some(_) => {}
         }
-        if self.occurs(meta, term) {
+        if self.occurs(meta, term, frames)? {
             return Err(Clash::Occurs);
         }
         self.metas[meta as usize].bound = Some(term);
@@ -259,23 +359,32 @@ impl<'a> Store<'a> {
 
     /// First-order unification. On failure the bindings made so far stay; roll back to a mark.
     pub fn unify(&mut self, a: TermId, b: TermId) -> Result<(), Clash> {
-        let (a, b) = (self.walk(a), self.walk(b));
+        self.unify_at(a, b, 0)
+    }
+
+    fn unify_at(&mut self, a: TermId, b: TermId, frames: usize) -> Result<(), Clash> {
+        let (wa, wb) = (self.walk(a), self.walk(b));
+        let frames = frames + usize::from(wa != a) + usize::from(wb != b);
+        let (a, b) = (wa, wb);
         let (Some(&na), Some(&nb)) = (self.nodes.get(a as usize), self.nodes.get(b as usize))
         else {
             return Err(Clash::Unknown);
         };
+        if !self.visit(frames) {
+            return Err(Clash::Limit);
+        }
         if a == b {
             return Ok(());
         }
         match (na.head, nb.head) {
-            (Head::Meta(m), _) => self.bind(m, b),
-            (_, Head::Meta(m)) => self.bind(m, a),
+            (Head::Meta(m), _) => self.bind_at(m, b, frames),
+            (_, Head::Meta(m)) => self.bind_at(m, a, frames),
             (Head::Var(x), Head::Var(y)) if x == y => Ok(()),
             (Head::App(x), Head::App(y)) if x == y => {
                 for i in 0..na.len {
                     let ka = self.args[(na.start + i) as usize];
                     let kb = self.args[(nb.start + i) as usize];
-                    self.unify(ka, kb)?;
+                    self.unify_at(ka, kb, frames)?;
                 }
                 Ok(())
             }
