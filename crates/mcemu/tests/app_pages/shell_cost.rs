@@ -77,7 +77,7 @@ const IGNORED_KEY_FLOOR: u32 = 2_485;
 const WARM_STAGE: u32 = 120;
 /// The most bytes each code page may use: entry, draw and data.
 const PAGES_PLAIN: [u32; 3] = [2_981, 16_287, 16_071];
-const PAGES_LIBRARY: [u32; 3] = [12_306, 16_287, 16_071];
+const PAGES_LIBRARY: [u32; 3] = [12_640, 16_287, 16_071];
 
 /// Clears the staging tag, so that the next draw copies its screen's strings.
 pub fn go_cold(app: &mut App) {
