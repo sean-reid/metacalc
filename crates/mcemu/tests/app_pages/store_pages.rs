@@ -119,7 +119,20 @@ fn the_four_page_app_shows_the_marks_the_three_page_table_holds() {
             "no stage shows {mark}: {texts:?}"
         );
     }
-    let mut shell = booted(built, Some(THREE_PAGE_TABLE));
+    let mut shell = Shell::boot_with(built, Enter::Real, |m| {
+        m.create_var("MCOTHER", &[1, 2, 3]).unwrap();
+        m.create_typed(0x01, "L1", &[4, 5]).unwrap();
+        crate::table::install(m, THREE_PAGE_TABLE);
+        m.create_var("MCOLD", &[9; 40]).unwrap();
+        m.archive_var("MCOLD");
+    });
+    let before = shell.app.m.var_list();
+    let names: Vec<&str> = before.iter().map(|v| v.1.as_str()).collect();
+    assert_eq!(
+        names,
+        ["MCOTHER", "L1", "MCSTAT", "MCOLD"],
+        "the neighbours and the table are listed"
+    );
     shell.shows("the Libraries screen", &model::frame(&ui));
     for row in 0..built.stages.len() {
         let at = format!("stage {row}");
@@ -133,6 +146,11 @@ fn the_four_page_app_shows_the_marks_the_three_page_table_holds() {
     let var = shell.app.m.read_var(VAR).expect("the table is still there");
     assert_eq!(var.data, THREE_PAGE_TABLE, "the table's bytes");
     assert!(!var.archived, "the table stays in RAM");
+    assert_eq!(
+        shell.app.m.var_list(),
+        before,
+        "every variable, name, size and byte"
+    );
 }
 
 #[test]
