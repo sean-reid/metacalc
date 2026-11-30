@@ -4,6 +4,11 @@
 ; the stubs of the nine routines fm calls and no more. Included at the app's page 1 by metacalc.z80;
 ; see pages.inc.
 	APP_PAGE(PAGE_DRAW)
+#define FM_AT_PAGE_HEAD
+#include "fm/step_body.inc"
+#if $ > FAR_CALL
+ .error "the code at the head of the draw page outgrew its 131 bytes"
+#endif
 #include "farcall.inc"
 #if $ != far_table
  .error "the far entries are not at the same address on every page"
@@ -33,4 +38,5 @@
 #include "far_reader.inc"
 #undef FAR_UNALIASES
 #undef FAR_ON_DRAW
+#undef FM_AT_PAGE_HEAD
 	APP_PAGE_FILL(PAGE_DRAW)

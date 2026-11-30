@@ -425,6 +425,9 @@
 #include "fm/fit.inc"
 #include "fm/clip.inc"
 #include "fm/cursor.inc"
+#ifndef FM_AT_PAGE_HEAD
+#include "fm/step_body.inc"
+#endif
 #include "fm/step.inc"
 #include "fm/nodes.inc"
 #include "fm/tree.inc"
