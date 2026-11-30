@@ -202,7 +202,9 @@ pub fn take_from(
                 steps += 1;
                 assert!(steps < 100_000, "{label}: the handler returned");
             }
-            run.m().out_port(3, mask);
+            if timer2_off {
+                run.m().out_port(3, mask);
+            }
             let mut back = run.m().regs();
             back.iff1 = 0;
             back.iff2 = u8::from(seen_on);
