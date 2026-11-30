@@ -84,7 +84,8 @@ fn forced(
         let mut got = None;
         for idle in [false, true] {
             let mut run = at_entry(replay, k);
-            let Some(f) = take_from(&mut run, "scr_idle", speed, d, target, idle, true) else {
+            let Some(f) = take_from(&mut run, "scr_idle", speed, d, target, idle, (true, false))
+            else {
                 continue;
             };
             run.m().out_port(0x20, speed);

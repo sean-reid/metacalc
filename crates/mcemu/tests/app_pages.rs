@@ -94,6 +94,8 @@ mod dist_lib;
 mod dist_long;
 #[path = "app_pages/dist_more.rs"]
 mod dist_more;
+#[path = "app_pages/dist_past.rs"]
+mod dist_past;
 #[path = "app_pages/dist_power.rs"]
 mod dist_power;
 #[path = "app_pages/dist_real.rs"]

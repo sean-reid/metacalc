@@ -32,7 +32,7 @@ fn on_theorem_stub(label: &str) -> Walker {
 }
 
 /// The Dist screen of `label` scrolled to first row `top` by keys, every frame checked.
-fn at_top(on_theorem: &dyn Fn(&str) -> Walker, label: &str, top: usize) -> Walker {
+pub fn at_top(on_theorem: &dyn Fn(&str) -> Walker, label: &str, top: usize) -> Walker {
     let mut walker = on_theorem(label);
     open_dist(&mut walker);
     for step in 1..=top {
