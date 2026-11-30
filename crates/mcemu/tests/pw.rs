@@ -16,6 +16,8 @@ mod fmwalk;
 mod goal;
 #[path = "pw/goalcost.rs"]
 mod goalcost;
+#[path = "pw/goalentry.rs"]
+mod goalentry;
 #[path = "pw/goalfaults.rs"]
 mod goalfaults;
 #[path = "pw/goalnull.rs"]
@@ -80,5 +82,7 @@ mod statement;
 #[allow(dead_code)]
 #[path = "reader/support.rs"]
 mod support;
+#[path = "pw/walkmark.rs"]
+mod walkmark;
 #[path = "pw/watch.rs"]
 mod watch;
