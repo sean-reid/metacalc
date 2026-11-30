@@ -1,3 +1,5 @@
+#[path = "eg/bind.rs"]
+mod bind;
 #[path = "eg/cost.rs"]
 mod cost;
 #[path = "eg/exits.rs"]

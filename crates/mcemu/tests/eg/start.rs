@@ -36,6 +36,11 @@ ${
   t1.2 $e |- ( ph -> ps ) $.
   t1 $p |- ps $= wph wps t1.1 t1.2 ax-mp $.
 $}
+ax-k $a |- ( ph -> ( ps -> ps ) ) $.
+${
+  bk.1 $e |- ph $.
+  bk $p |- ( ps -> ps ) $= wph wps wps wi bk.1 wph wps ax-k ax-mp $.
+$}
 ";
 
 #[test]
