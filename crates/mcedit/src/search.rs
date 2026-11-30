@@ -19,7 +19,7 @@ pub struct Candidate {
 pub enum Candidates {
     /// The goal is a bare metavariable and every assertion fits it.
     Unconstrained,
-    /// Assertions before the theorem, in database order, whose conclusion unifies with the goal.
+    /// Assertions before the theorem whose conclusion unifies with the goal.
     List(Vec<Candidate>),
 }
 

@@ -284,3 +284,25 @@ fn a_refused_group_leaves_the_log_as_it_was() {
     assert_eq!(snapshot(&t), before);
     assert_eq!(t.log().len(), 1);
 }
+
+#[test]
+fn export_from_opened_bytes_writes_what_the_direct_session_writes() {
+    let cat = catalog(SRC);
+    let (opened, _) = open(&BYTES).unwrap();
+    let from_bytes = opened.export().unwrap();
+    let mut direct = mcedit::Session::start_in(cat.clone(), id(&cat, "a1i")).unwrap();
+    direct.apply(0, id(&cat, "ax-mp")).unwrap();
+    direct.apply(2, id(&cat, "ax-1")).unwrap();
+    direct.close(1, id(&cat, "a1i.1")).unwrap();
+    let written = direct.export().unwrap();
+    assert_eq!(from_bytes.text(cat.db), written.text(cat.db));
+    assert!(
+        from_bytes
+            .text(cat.db)
+            .contains("a1i $p |- ( ps -> ph ) $=")
+    );
+    assert_eq!(
+        mcedit::oracle::verify_spliced(SRC, cat.db, &from_bytes),
+        Ok(())
+    );
+}
