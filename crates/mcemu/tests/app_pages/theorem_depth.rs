@@ -193,10 +193,8 @@ pub fn figures_of(
         walker.press(DOWN, Key::Down);
         let quiet = matches!(name, "f5" | "letter");
         let mut label = format!("key {name}");
-        if quiet {
-            if reach_byte_8_clear(&mut walker) {
-                label.push_str(" while byte 8 is 0");
-            }
+        if quiet && reach_byte_8_clear(&mut walker) {
+            label.push_str(" while byte 8 is 0");
         }
         walker.list.run.m().press_key(scan);
         let t = walker.trace("theorem_key", mask, speed);

@@ -423,7 +423,7 @@ fn a_table_that_leads_the_pass_astray_is_refused_with_the_status_of_the_fault() 
                 2 => GOAL_IN_FLOAT,
                 _ => EMPTY,
             };
-            for fault in 0..5 {
+            for (fault, same) in unchanged.into_iter().enumerate() {
                 let (out, kept) = tampered(&bytes, n, g, |rig, begin, fend| match fault {
                     0 => spare_put(rig, fend, &(end + 1).to_le_bytes()),
                     1 => spare_put(rig, begin, &proof.to_le_bytes()),
@@ -431,7 +431,7 @@ fn a_table_that_leads_the_pass_astray_is_refused_with_the_status_of_the_fault() 
                     3 => spare_put(rig, fend, &row.begin.to_le_bytes()),
                     _ => spare_put(rig, begin, &(row.step + 1).to_le_bytes()),
                 });
-                let want = unchanged[fault].unwrap_or_else(|| astray(fault));
+                let want = same.unwrap_or_else(|| astray(fault));
                 assert_eq!(out.status(), want, "fault {fault} on goal {g} of {n}");
                 assert_eq!(kept, out.status() != 0, "the buffer");
                 *seen.entry((fault, out.status())).or_insert(0usize) += 1;

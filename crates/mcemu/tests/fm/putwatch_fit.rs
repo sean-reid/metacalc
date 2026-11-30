@@ -211,10 +211,11 @@ fn a_fit_of_each_refused_for_a_closed_fm_a_walk_or_an_empty_store_writes_only_th
         assert_eq!(empty.open().status(), 0);
         assert_eq!(empty.drop_all().status(), 0);
         let w = watch(&mut empty, c, "FM_FIT_EACH", regs());
-        println!(
-            "empty store: status {}, {:X?}",
-            w.out.status(),
-            w.stray(&session(&empty))
+        the_callers_own(&w, &empty, c, INDEX, "an empty store");
+        assert_no_stray(&w, &empty, &fit_regions(&empty), "an empty store");
+        assert!(
+            !w.wrote(&var(&empty, "FM_TREES", 0x300)),
+            "an empty store: trees"
         );
     }
 }
