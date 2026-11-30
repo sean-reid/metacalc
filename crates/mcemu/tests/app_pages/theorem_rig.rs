@@ -178,8 +178,14 @@ impl Walker {
         let list = &mut self.list;
         let blits = list.run.blits();
         let (before, depth) = (list.shown(), list.ui.depth());
+        let was = crate::dist_rig::top_of(&list.ui.state());
         tap(list, scan);
         list.ui.press(key);
+        if let (Some(was), Some(now)) = (was, crate::dist_rig::top_of(&list.ui.state())) {
+            list.run
+                .shell
+                .expect_mask(crate::dist_rig::mask_of(scan, was, now));
+        }
         list.log.push(key);
         let want = list.shown();
         let drew = want != before || list.ui.depth() != depth;
@@ -315,8 +321,14 @@ impl Walker {
         };
         let blits = list.run.blits();
         let (before, depth) = (list.shown(), list.ui.depth());
+        let was = crate::dist_rig::top_of(&list.ui.state());
         tap(list, scan);
         list.ui.press(key);
+        if let (Some(was), Some(now)) = (was, crate::dist_rig::top_of(&list.ui.state())) {
+            list.run
+                .shell
+                .expect_mask(crate::dist_rig::mask_of(scan, was, now));
+        }
         list.log.push(key);
         let want = list.shown();
         let drew = want != before || list.ui.depth() != depth;

@@ -338,6 +338,15 @@ impl Lister {
         hook_stub(m, built, stub, at);
     }
 
+    /// Makes the hook of `fail_at` in `slot` count its calls and refuse none: its counter is a word but
+    /// its comparison a byte, so a hook left armed refuses the call 256 after the one it was set for.
+    pub fn disarm(&mut self, slot: usize) {
+        assert!(slot < 4);
+        self.run
+            .m()
+            .load_ram(FAIL_HOOKS + 0x20 * slot as u16 + 12, &[0, 0]);
+    }
+
     /// How many calls the entry hooked by `fail_at` in `slot` has had since.
     pub fn fail_calls(&mut self, slot: usize) -> u16 {
         let b = self.run.peek(FAIL_COUNTERS + 2 * slot as u16, 2);

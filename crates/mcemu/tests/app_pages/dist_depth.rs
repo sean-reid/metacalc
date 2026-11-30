@@ -49,11 +49,43 @@ pub fn traced(
     t
 }
 
+/// A key traced on `dist_key`, and the draw that follows it traced on `dist_draw` with the reader's `refusal`
+/// armed when there is one, then let finish and the model told: the frame the app shows is the model's.
+pub fn traced_draw(
+    walker: &mut Walker,
+    scan: u8,
+    key: Key,
+    (speed, mask): (u8, bool),
+    refusal: Option<(&str, u8)>,
+) -> (Trace, Trace) {
+    walker.list.run.press(scan);
+    let moved = walker.trace("dist_key", mask, speed);
+    assert_eq!(moved.action, SCR_REDRAW, "{scan:02X}: the key moves");
+    if let Some((stub, call)) = refusal {
+        walker.list.fail_at(0, stub, call, 0x6A);
+    }
+    let drawn = walker.trace("dist_draw", mask, speed);
+    walker.list.run.release(scan);
+    walker.list.run.run(3_000_000);
+    walker.list.ui.press(key);
+    walker.list.log.push(key);
+    same_frame(
+        &format!("after the traced {scan:02X}"),
+        &walker.list.run.frame(),
+        &walker.list.shown(),
+    );
+    (moved, drawn)
+}
+
+/// Opens the theorem screen of an assertion by label.
+pub type Source<'a> = &'a dyn Fn(&str) -> Walker;
+
 /// What each routine of the screen did on each path, at `speed`, with the interrupts masked for each call
 /// or on at it: `on_theorem` gives the theorem screen of an assertion by label, `label` being the
-/// assertion of 7 rows, and `on_large` the too large screen of an assertion that has pairs.
+/// assertion of 7 rows, `on_five` the one of dist_more's library, which has FIVE, and `on_large` the too
+/// large screen of an assertion that has pairs.
 pub fn figures_on(
-    on_theorem: &dyn Fn(&str) -> Walker,
+    (on_theorem, on_five): (Source, Source),
     on_large: &dyn Fn() -> Walker,
     label: &str,
     speed: u8,
@@ -96,19 +128,37 @@ pub fn figures_on(
         &walker.list.shown(),
     );
     assert_eq!(walker.list.run.top_kind(), KIND_DIST);
+    for (name, stub) in [
+        (
+            "draw, a partial scroll refused at the record",
+            "far_lib_record",
+        ),
+        ("draw, a partial scroll refused at a read", "far_lib_read"),
+        ("draw, a partial scroll refused at a glyph", "far_lib_glyph"),
+    ] {
+        let both = (speed, mask);
+        let (_, drawn) = traced_draw(&mut walker, DOWN, Key::Down, both, Some((stub, 1)));
+        put(name, drawn);
+        traced_draw(&mut walker, UP, Key::Up, both, None);
+    }
+    let both = (speed, mask);
+    let (moved, drawn) = traced_draw(&mut walker, DOWN, Key::Down, both, None);
+    put("key down, a move", moved);
+    put("draw, a partial scroll down", drawn);
+    put(
+        "key down, at the end",
+        traced(&mut walker, "dist_key", DOWN, Key::Down, both),
+    );
+    let (moved, drawn) = traced_draw(&mut walker, UP, Key::Up, both, None);
+    put("key up, a move", moved);
+    put("draw, a partial scroll up", drawn);
     for (name, scan, key) in [
-        ("key down, a move", DOWN, Key::Down),
-        ("key down, at the end", DOWN, Key::Down),
-        ("key up, a move", UP, Key::Up),
         ("key up, at the start", UP, Key::Up),
         ("key f1", F1, Key::F1),
         ("key letter", LETTER, Key::Letter('A')),
         ("key clear", CLEAR, Key::Clear),
     ] {
-        put(
-            name,
-            traced(&mut walker, "dist_key", scan, key, (speed, mask)),
-        );
+        put(name, traced(&mut walker, "dist_key", scan, key, both));
     }
     for (name, stub, call) in [
         ("enter refused at the record", "far_lib_record", 1),
@@ -151,6 +201,30 @@ pub fn figures_on(
     put("draw with no pair", walker.trace("dist_draw", mask, speed));
     walker.list.run.release(F2);
     walker.list.run.run(3_000_000);
+    walker.list.ui.press(Key::F2);
+    walker.list.log.push(Key::F2);
+    put(
+        "key down, fewer rows than the window, 0 rows",
+        traced(&mut walker, "dist_key", DOWN, Key::Down, (speed, mask)),
+    );
+    for (name, open, label) in [
+        ("5 rows", on_five, crate::dist_more::FIVE),
+        ("6 rows", on_theorem, crate::dist_lib::SIX),
+    ] {
+        let mut walker = open(label);
+        walker.list.run.press(F2);
+        walker.trace("theorem_key", mask, speed);
+        walker.trace("dist_enter", mask, speed);
+        walker.trace("dist_draw", mask, speed);
+        walker.list.run.release(F2);
+        walker.list.run.run(3_000_000);
+        walker.list.ui.press(Key::F2);
+        walker.list.log.push(Key::F2);
+        put(
+            &format!("key down, fewer rows than the window, {name}"),
+            traced(&mut walker, "dist_key", DOWN, Key::Down, (speed, mask)),
+        );
+    }
     let cold = |run: &mut crate::checkrig::Run| {
         let at = run.shell.app.label("lr_dn");
         run.m().load_ram(at, &[0xFF, 0xFF]);
@@ -231,6 +305,11 @@ pub fn expected() -> BTreeMap<String, (u16, u8)> {
         ("draw", (26, 0)),
         ("enter with a cold descriptor", (22, 0)),
         ("draw with a cold descriptor", (26, 0)),
+        ("draw, a partial scroll down", (22, 0)),
+        ("draw, a partial scroll up", (22, 0)),
+        ("draw, a partial scroll refused at the record", (26, 0)),
+        ("draw, a partial scroll refused at a read", (26, 0)),
+        ("draw, a partial scroll refused at a glyph", (26, 0)),
         ("enter refused at a record the reader refuses", (12, 5)),
         ("enter refused at a pair id the reader refuses", (22, 5)),
         ("draw refused at a pair id the reader refuses", (26, 0)),
@@ -238,6 +317,18 @@ pub fn expected() -> BTreeMap<String, (u16, u8)> {
         ("draw refused at a pair count the reader refuses", (26, 0)),
         ("key down, a move", (2, SCR_REDRAW)),
         ("key down, at the end", (2, SCR_STAY)),
+        (
+            "key down, fewer rows than the window, 0 rows",
+            (2, SCR_STAY),
+        ),
+        (
+            "key down, fewer rows than the window, 5 rows",
+            (2, SCR_STAY),
+        ),
+        (
+            "key down, fewer rows than the window, 6 rows",
+            (2, SCR_STAY),
+        ),
         ("key up, a move", (2, SCR_REDRAW)),
         ("key up, at the start", (2, SCR_STAY)),
         ("key f1", (2, SCR_STAY)),
@@ -263,6 +354,13 @@ pub fn expected() -> BTreeMap<String, (u16, u8)> {
 /// exactly this.
 pub const fn handler(real: bool) -> u16 {
     if real { 10 } else { 4 }
+}
+
+/// The most bytes an interrupt handler adds to a draw run with an arrow held: 4 on the stub OS, 16 on the
+/// reference OS, where the first timer's handler goes on through the OS's page call at 2B62 when the second
+/// timer is not served first (dist_forced_scroll.rs forces each figure for the partial and the full draw).
+pub const fn handler_held(real: bool) -> u16 {
+    if real { 16 } else { 4 }
 }
 
 /// `got` against the header's figures. Masked, every depth is exact. With interrupts on at the call the
@@ -294,6 +392,14 @@ pub fn same_figures(got: &BTreeMap<String, (u16, u8)>, mask: bool, real: bool, w
     }
 }
 
+fn on_five_stub(label: &str) -> Walker {
+    let built = crate::dist_more::built();
+    let n = index_of(&lib_of(built), label);
+    let mut walker = Walker::at(built, None, 0, n);
+    walker.mirrored = false;
+    walker
+}
+
 fn on_large_stub() -> Walker {
     let built = crate::dist_large::built();
     let n = index_of(&lib_of(built), crate::dist_large::LARGE_SEVEN);
@@ -302,13 +408,42 @@ fn on_large_stub() -> Walker {
     walker
 }
 
+/// The frames the rig checks while one walker is opened by `open`: the theorem screen's.
+fn opening_frames(open: &dyn Fn() -> Walker) -> usize {
+    crate::frame_rig::reset_mask_counts();
+    let _walker = open();
+    crate::frame_rig::thread_counts().frames
+}
+
+/// The walkers a call of `figures_on` opens on the theorem screen of SEVEN: the F2 and the keys, the three
+/// refused enters, the four refused draws, the cold descriptor, the record past the count, the library's and
+/// the four patched ones. It opens one more of each of EMPTY, SIX, FIVE and the too large screen.
+const SEVEN_OPENINGS: usize = 1 + 3 + 4 + 1 + 1 + 1 + 4;
+/// The calls of `figures_on` in the test below: masked and not, at both speeds.
+const CALLS: usize = 4;
+
 #[test]
 fn the_routines_return_with_interrupts_and_speed_as_they_were_and_the_stack_balanced() {
-    let _forced = crate::frame_rig::expect_forced_at_least(126);
+    let seven = opening_frames(&|| on_theorem_stub(SEVEN));
+    let others: usize = [crate::dist_lib::EMPTY, crate::dist_lib::SIX]
+        .iter()
+        .map(|label| opening_frames(&|| on_theorem_stub(label)))
+        .sum::<usize>()
+        + opening_frames(&|| on_five_stub(crate::dist_more::FIVE))
+        + opening_frames(&on_large_stub);
+    let derived = CALLS * (SEVEN_OPENINGS * seven + others);
+    println!("an opening of SEVEN: {seven} frames, the other four: {others}, so {derived}");
+    crate::frame_rig::reset_mask_counts();
     for mask in [true, false] {
         let mut seen = BTreeMap::new();
         for speed in [0, 1] {
-            let got = figures_on(&on_theorem_stub, &on_large_stub, SEVEN, speed, mask);
+            let got = figures_on(
+                (&on_theorem_stub, &on_five_stub),
+                &on_large_stub,
+                SEVEN,
+                speed,
+                mask,
+            );
             println!("stub, speed {speed}, masked {mask}: {got:?}");
             seen.insert(speed, got);
         }
@@ -321,4 +456,22 @@ fn the_routines_return_with_interrupts_and_speed_as_they_were_and_the_stack_bala
             );
         }
     }
+    let all = crate::frame_rig::thread_counts();
+    println!("the depth walks: {all:?}");
+    assert_eq!(
+        all.forced, all.frames,
+        "every frame the walks checked had a forced draw"
+    );
+    assert_eq!(
+        all.bounded, all.frames,
+        "and a model pair: no refusal is armed at a frame that is checked"
+    );
+    assert_eq!(
+        all.frames, derived,
+        "the frames the walks check are the openings' and no more"
+    );
+    assert!(
+        crate::frame_rig::mask_counts_of(KIND_DIST).is_empty(),
+        "no frame of the Dist screen went through the rig: the keys are traced by hand"
+    );
 }

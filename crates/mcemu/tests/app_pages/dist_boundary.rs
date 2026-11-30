@@ -85,6 +85,13 @@ fn the_titles_count_at_9_10_and_past_255_is_the_models() {
     }
 }
 
+/// The frames of the scroll's walk that are full, by screen: the Libraries list's 7, which bring the walker to
+/// the assertion, the theorem screen's 2, its open and the way back, and the Dist screen's 1, F2's.
+const LIST_FRAMES: usize = 7;
+const THEOREM_FRAMES: usize = 2;
+const DIST_FULL: usize = 1;
+const FULL_FRAMES: usize = LIST_FRAMES + THEOREM_FRAMES + DIST_FULL;
+
 #[test]
 fn the_scroll_runs_to_the_last_row_and_back_with_every_frame_the_models() {
     let built = dist_lib::built();
@@ -117,7 +124,25 @@ fn the_scroll_runs_to_the_last_row_and_back_with_every_frame_the_models() {
         assert!(!press(&mut walker, UP, Key::Up), "Up past the start");
     }
     leave(&mut walker);
-    crate::frame_rig::thread_counts().assert_forced_at_least("the Dist scroll", 88);
+    assert_eq!(
+        crate::frame_rig::mask_counts_of(KIND_DIST),
+        std::collections::BTreeMap::from([(0x7E, 2 * last), (0xFF, 1)]),
+        "frames of the scroll by mask: a move by one from the screen's own frame is partial, the first is full"
+    );
+    for (kind, frames) in [(KIND_LIST, LIST_FRAMES), (KIND_THEOREM, THEOREM_FRAMES)] {
+        assert_eq!(
+            crate::frame_rig::mask_counts_of(kind),
+            std::collections::BTreeMap::from([(0xFF, frames)]),
+            "frames of screen kind {kind} by mask"
+        );
+    }
+    assert_eq!(
+        crate::frame_rig::mask_counts_of(KIND_DIST)[&0xFF],
+        DIST_FULL,
+        "the Dist screen's full frames"
+    );
+    crate::frame_rig::thread_counts()
+        .assert_every_frame_checked_both_ways("the Dist scroll", 2 * last + FULL_FRAMES);
     assert_lcd_checks("the Dist scroll", [KIND_DIST, KIND_THEOREM], |kind| {
         if kind == KIND_DIST { 81 } else { 1 }
     });
