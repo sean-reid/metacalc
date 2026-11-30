@@ -1,7 +1,6 @@
 use crate::mirror::Mirror;
 use crate::oracle::Both;
 use crate::rig::*;
-use crate::support::*;
 use mcedit::Catalog;
 use mcedit::oracle::{Failure, drive_with};
 use mcpack::mm::{self, Grammar};

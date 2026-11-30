@@ -40,8 +40,9 @@
 ;                      trees; puts its hypotheses and then its conclusion on the heap, with the
 ;                      variables kept as variables; goal 0 open. EG_LIBRARY for more than 127
 ;                      variables, 127 syntax axioms or 16,384 assertions, a tree of more than 192
-;                      bytes or one that is not whole; EG_THEOREM for a number that is not a
-;                      theorem with trees, more than 32 essential hypotheses or 40 disjoint pairs;
+;                      bytes or one that is not whole; EG_THEOREM for an axiom, a theorem with no
+;                      tree, more than 32 essential hypotheses or 40 disjoint pairs; the reader's
+;                      status 5 for a number past the library;
 ;                      EG_CAP_HEAP when the statement passes 1,400 bytes. A start that is refused
 ;                      leaves no session (EG_NO_SESSION from the entries below).
 ;   eg_apply      in:  A = a goal, HL = an assertion number, DE = 0 or a hook

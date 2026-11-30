@@ -72,16 +72,6 @@ impl Mirror<'_> {
             .unwrap()
     }
 
-    /// The arity of syntax index `index`: its floating hypotheses.
-    pub fn arity(&self, index: usize) -> u8 {
-        let stmt = self.db.stmt(self.syntax[index]);
-        stmt.frame
-            .hyps
-            .iter()
-            .filter(|&&h| self.db.stmt(h).kind == Kind::Float)
-            .count() as u8
-    }
-
     /// The model's term with every bound unknown followed, in the engine's encoding: an unbound
     /// unknown is FFh and its id.
     pub fn resolved(&self, store: &Store, term: TermId, out: &mut Vec<u8>) {

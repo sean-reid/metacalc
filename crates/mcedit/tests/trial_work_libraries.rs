@@ -23,9 +23,8 @@ fn peaks(name: &str) -> Peaks {
     let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
     let cat = Catalog::new(&db, &grammar, library::crc32(src.as_bytes()));
     let mut peaks = Peaks::default();
-    assert_eq!(
+    assert!(
         db.syms.iter().filter(|y| y.is_var).count() <= 127,
-        true,
         "{name}: the engine takes at most 127 variables"
     );
     let syntax: Vec<_> = (0..db.stmts.len() as u32)
