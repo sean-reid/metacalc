@@ -332,31 +332,11 @@ fn rolling_a_session_back_to_a_checkpoint_reopens_what_the_steps_closed() {
     assert_eq!(s.status().open, [1, 2]);
 }
 
-/// Saved bytes for `theorem` with `steps`, each a goal byte and a word, the sum written.
-fn forge(cat: &mcedit::Catalog, theorem: &str, steps: &[(u8, u16)]) -> Vec<u8> {
-    let mut bytes = b"MCTP\x01".to_vec();
-    bytes.extend(support::LIBRARY.to_le_bytes());
-    bytes.extend((cat.number(id(cat, theorem)).unwrap() as u16).to_le_bytes());
-    bytes.push(0xff);
-    bytes.extend((steps.len() as u16).to_le_bytes());
-    bytes.extend([0, 0]);
-    for &(goal, word) in steps {
-        bytes.push(goal);
-        bytes.extend(word.to_le_bytes());
-    }
-    let sum = bytes[..14]
-        .iter()
-        .chain(&bytes[16..])
-        .fold(0u16, |a, &b| a.wrapping_add(u16::from(b)));
-    bytes[14..16].copy_from_slice(&sum.to_le_bytes());
-    bytes
-}
-
 #[test]
 fn opened_bytes_close_a_new_goal_that_equals_a_hypothesis_and_undo_keeps_it_closed() {
     let cat = catalog(SRC);
-    let number = |l: &str| cat.number(id(&cat, l)).unwrap() as u16;
-    let bytes = forge(
+    let number = |l: &str| support::number(&cat, l);
+    let bytes = support::forge(
         &cat,
         "rt",
         &[
