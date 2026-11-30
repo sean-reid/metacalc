@@ -410,8 +410,10 @@
 .org $4000
 #endif
 
-; fm/drop.inc is not included here: ui/jumpblocks.inc places it whole in the padding of one of the
-; canvas's aligned blocks when FM_EMBEDDED is defined. fm/put.inc ends the file then.
+; Some routines of fm sit in the padding of the canvas's aligned blocks, not in the files below:
+; ui/jumpblocks.inc and ui/tables.inc include each whole from a file of fm/ that holds routines
+; and nothing else (fm/drop.inc, fm/fm_clear.inc and the like), and each file says which block it sits
+; in. fm/put.inc ends the file.
 #include "fm/ram.inc"
 #include "fm/session.inc"
 #include "fm/open.inc"

@@ -72,6 +72,9 @@ ui_tblk:
 ui_tblk_tail:
 #include "clear.inc"
 #include "range.inc"
+#ifdef FM_EMBEDDED
+#include "fm/ft_fits.inc"
+#endif
 #if ($-ui_tblk_tail) > 160
  .error "the code in the tail of the ui_tblk page outgrew its 160 bytes"
 #endif
@@ -91,6 +94,9 @@ ui_tcol:
 	BYTES8(11)
 ui_tcol_tail:
 #include "rangeh.inc"
+#ifdef FM_EMBEDDED
+#include "fm/fy_window.inc"
+#endif
 #if ($-ui_tcol_tail) > 160
  .error "the code in the tail of the ui_tcol page outgrew its 160 bytes"
 #endif
