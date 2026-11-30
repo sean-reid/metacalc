@@ -289,7 +289,7 @@ fn same_past(
         if mask {
             assert_eq!(depth, masked, "{what}: {name}");
         } else {
-            let top = masked + crate::dist_depth::handler(real);
+            let top = masked + crate::dist_depth::handler_held(real);
             assert!((masked..=top).contains(&depth), "{what}: {name}: {depth}");
         }
     }

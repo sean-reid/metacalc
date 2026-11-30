@@ -146,7 +146,7 @@ pub fn same_long(got: &BTreeMap<String, (u16, u8)>, mask: bool, real: bool, what
             assert_eq!(depth, masked, "{what}: {name}");
         } else {
             assert!(
-                (masked..=masked + crate::dist_depth::handler(real)).contains(&depth),
+                (masked..=masked + crate::dist_depth::handler_held(real)).contains(&depth),
                 "{what}: {name}: {depth} is not {masked} to {masked} and a handler"
             );
         }

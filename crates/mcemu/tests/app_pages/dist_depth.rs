@@ -356,6 +356,13 @@ pub const fn handler(real: bool) -> u16 {
     if real { 10 } else { 4 }
 }
 
+/// The most bytes an interrupt handler adds to a draw run with an arrow held: 4 on the stub OS, 16 on the
+/// reference OS, where the first timer's handler goes on through the OS's page call at 2B62 when the second
+/// timer is not served first (dist_forced_scroll.rs forces each figure for the partial and the full draw).
+pub const fn handler_held(real: bool) -> u16 {
+    if real { 16 } else { 4 }
+}
+
 /// `got` against the header's figures. Masked, every depth is exact. With interrupts on at the call the
 /// keys and the F2 that pushes a screen are as short as masked, which is exact. Every other path lies from
 /// its masked figure to it plus the handler's most: a handler that lands at a point shallower than the
