@@ -143,6 +143,13 @@ tr_held:
 	ld de,FM_SCRATCH
 	ld hl,(fv_src)
 	ld a,(fv_src+2)
+	inc a
+	jr nz,tr_flash
+	ldir
+	xor a
+	ret
+tr_flash:
+	dec a
 	call lib_read
 	ret z
 	call fm_reader_status

@@ -379,5 +379,5 @@ fn what_a_statement_outside_the_window_costs_fm_to_select_and_draw() {
         );
         got.push((select, out.tstates - base, inside));
     }
-    assert_eq!(got, [(823, 1344, 82_739), (823, 1344, 149_036)]);
+    assert_eq!(got, [(818, 1339, 82_734), (818, 1339, 149_031)]);
 }

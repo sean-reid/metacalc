@@ -2,7 +2,9 @@ use super::{Ctx, Nav, Screen, State, reveal, step, theorem::Theorem};
 use crate::canvas::{
     CONTENT_ROWS, Canvas, GUTTER, MARGIN, STATEMENT_WIDTH, TEXT_WIDTH, text_width,
 };
+use crate::caps::subgoals_within;
 use crate::data::{By, Goals, Lib};
+use crate::expr::Expr;
 use crate::fold::{Folds, Layout, fit_one, fitted, layout};
 use crate::key::Key;
 use crate::status::Mark;
@@ -32,6 +34,35 @@ pub struct Proof {
 
 fn number(n: usize) -> String {
     format!("{n}.")
+}
+
+/// The goal's rows: fitted to `GOAL_ROWS` and clipped, or every row when `full`.
+pub fn goal_layout(goal: &Expr, full: bool) -> Layout {
+    if full {
+        return layout(goal, &Folds::none(goal), STATEMENT_WIDTH);
+    }
+    let folds = fit_one(goal, STATEMENT_WIDTH, GOAL_ROWS);
+    layout(goal, &folds, STATEMENT_WIDTH).clipped(STATEMENT_WIDTH, GOAL_ROWS)
+}
+
+/// The subgoals' rows with the indent that follows their numbers: the ones the caps take fitted to
+/// one line, the others as an ellipsis alone, still entered like the rest.
+pub fn subgoal_layouts(goal: &Expr, subgoals: &[Expr]) -> Vec<(Layout, usize)> {
+    let indent = text_width(&number(subgoals.len())) + 2;
+    let width = TEXT_WIDTH - indent;
+    let taken = subgoals_within(goal, subgoals);
+    subgoals
+        .iter()
+        .enumerate()
+        .map(|(k, expr)| {
+            let layout = if k < taken {
+                fitted(expr, width, 1)
+            } else {
+                layout(expr, &Folds::none(expr), width).clipped(width, 0)
+            };
+            (layout, indent)
+        })
+        .collect()
 }
 
 impl Proof {
@@ -85,23 +116,8 @@ impl Proof {
         let node = self.goals.node(&self.path);
         let view = self.lib(ctx).view(&self.goals, &node);
         self.by = view.by;
-        let folds = if self.full {
-            Folds::none(&view.goal)
-        } else {
-            fit_one(&view.goal, STATEMENT_WIDTH, GOAL_ROWS)
-        };
-        let goal = layout(&view.goal, &folds, STATEMENT_WIDTH);
-        self.goal = if self.full {
-            goal
-        } else {
-            goal.clipped(STATEMENT_WIDTH, GOAL_ROWS)
-        };
-        let indent = text_width(&number(view.subgoals.len())) + 2;
-        self.subgoals = view
-            .subgoals
-            .iter()
-            .map(|expr| (fitted(expr, TEXT_WIDTH - indent, 1), indent))
-            .collect();
+        self.goal = goal_layout(&view.goal, self.full);
+        self.subgoals = subgoal_layouts(&view.goal, &view.subgoals);
     }
 
     pub fn press(&mut self, ctx: &Ctx, key: Key) -> Nav {
@@ -216,7 +232,8 @@ fn capped(n: u64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::capped;
+    use super::*;
+    use crate::expr::Shape;
 
     #[test]
     fn counts_show_whole_up_to_five_digits() {
@@ -224,5 +241,81 @@ mod tests {
         assert_eq!(capped(99_999), "99999");
         assert_eq!(capped(100_000), "99999+");
         assert_eq!(capped(u64::MAX), "99999+");
+    }
+
+    /// A statement of `tokens` tokens with its typecode and `nodes` subexpressions.
+    fn stmt(tokens: usize, nodes: usize) -> Expr {
+        let mut parts: Vec<Shape> = (1..nodes).map(|_| Shape::leaf("x")).collect();
+        parts.extend((0..tokens - nodes).map(|_| Shape::tok("c")));
+        let expr = Expr::build(vec!["|-".to_string()], &Shape::node(parts));
+        assert_eq!((expr.tokens().len(), expr.len()), (tokens, nodes));
+        expr
+    }
+
+    /// How many of the subgoals the view takes, and that each one left out is an ellipsis alone on
+    /// one row and each one taken is what `fitted` gives.
+    fn taken(goal: &Expr, subgoals: &[Expr]) -> usize {
+        let layouts = subgoal_layouts(goal, subgoals);
+        assert_eq!(layouts.len(), subgoals.len());
+        let taken = layouts
+            .iter()
+            .zip(subgoals)
+            .take_while(|((layout, indent), expr)| {
+                *layout == fitted(expr, TEXT_WIDTH - indent, 1) && layout.rows() == 1
+            })
+            .count();
+        let count = subgoals_within(goal, subgoals);
+        for ((layout, indent), expr) in layouts.iter().zip(subgoals).skip(count) {
+            let width = TEXT_WIDTH - indent;
+            let alone = layout_of(expr, width).clipped(width, 0);
+            assert_eq!(*layout, alone);
+            assert_eq!(layout.rows(), 1);
+        }
+        assert!(taken >= count, "a taken subgoal is fitted");
+        count
+    }
+
+    fn layout_of(expr: &Expr, width: usize) -> Layout {
+        layout(expr, &Folds::none(expr), width)
+    }
+
+    #[test]
+    fn a_view_at_the_node_cap_takes_every_subgoal_and_one_node_over_leaves_the_last_out() {
+        let goal = stmt(130, 128);
+        assert_eq!(taken(&goal, &[stmt(130, 128), stmt(130, 128)]), 2);
+        assert_eq!(taken(&goal, &[stmt(130, 128), stmt(131, 129)]), 1);
+    }
+
+    #[test]
+    fn a_view_at_768_tokens_takes_every_subgoal_and_one_token_over_leaves_the_last_out() {
+        let goal = stmt(255, 3);
+        let big = || stmt(255, 3);
+        assert_eq!(taken(&goal, &[big(), big(), stmt(3, 1)]), 3);
+        assert_eq!(taken(&goal, &[big(), big(), stmt(4, 1)]), 2);
+    }
+
+    #[test]
+    fn the_goal_and_thirty_one_subgoals_are_thirty_two_statements_and_a_thirty_second_subgoal_is_left_out()
+     {
+        let goal = stmt(2, 1);
+        let subs = |n: usize| -> Vec<Expr> { (0..n).map(|_| stmt(2, 1)).collect() };
+        assert_eq!(taken(&goal, &subs(31)), 31);
+        assert_eq!(taken(&goal, &subs(32)), 31);
+    }
+
+    #[test]
+    fn a_later_smaller_subgoal_that_would_have_fit_is_left_out_with_the_one_before_it() {
+        let goal = stmt(130, 128);
+        let small = stmt(2, 1);
+        let alone = [&goal, &small];
+        assert!(crate::caps::within(&alone));
+        let subs = [stmt(130, 128), stmt(131, 129), small];
+        assert_eq!(taken(&goal, &subs), 1);
+    }
+
+    #[test]
+    fn the_goal_is_taken_when_it_is_over_a_cap_alone_and_no_subgoal_is() {
+        let goal = stmt(256, 3);
+        assert_eq!(taken(&goal, &[stmt(2, 1)]), 0);
     }
 }

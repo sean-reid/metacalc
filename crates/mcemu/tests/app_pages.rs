@@ -286,6 +286,24 @@ mod patch_cost;
 mod patch_flag;
 #[path = "app_pages/power.rs"]
 mod power;
+#[path = "app_pages/proof_calls.rs"]
+mod proof_calls;
+#[path = "app_pages/proof_caps.rs"]
+mod proof_caps;
+#[path = "app_pages/proof_gen.rs"]
+mod proof_gen;
+#[path = "app_pages/proof_order.rs"]
+mod proof_order;
+#[path = "app_pages/proof_pins.rs"]
+mod proof_pins;
+#[path = "app_pages/proof_view.rs"]
+mod proof_view;
+#[path = "app_pages/proof_view_rom.rs"]
+mod proof_view_rom;
+#[path = "app_pages/proof_widths.rs"]
+mod proof_widths;
+#[path = "app_pages/pw_goal_rom.rs"]
+mod pw_goal_rom;
 #[path = "app_pages/pw_rom.rs"]
 mod pw_rom;
 #[path = "app_pages/real.rs"]

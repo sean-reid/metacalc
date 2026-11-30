@@ -24,7 +24,7 @@ pub struct Ceilings {
 pub const FIXTURE: Ceilings = Ceilings {
     set: 730,
     frame_worst: 301_400,
-    over_budget: Some(300_732),
+    over_budget: Some(300_722),
     apply_one: 128_500,
     apply_all: 81_500,
     apply_depth: 128_500,

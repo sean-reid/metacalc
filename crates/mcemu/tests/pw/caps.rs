@@ -3,14 +3,76 @@ use crate::host::*;
 use crate::limits::chain;
 use crate::proofs::*;
 use crate::rig::*;
+use crate::state::PRIVATE_DEPTH;
 use crate::support::*;
 use mcpack::library::decode;
 
-/// The regions around the walk's bytes on the spare page, which no call may write.
+/// Every table of the walk with its first address and the bytes of it a walk at the caps writes,
+/// by the labels the build gives: the variables are the used ones only.
+pub fn tables(rig: &Rig) -> Vec<(&'static str, u16, u16)> {
+    let l = |name: &str| rig.label(name);
+    vec![
+        ("variables", l("PW_VARS"), l("PW_USED")),
+        ("steps", l("PW_STEP"), l("PW_STEP_SIZE")),
+        ("begins", l("PW_BEGIN"), l("PW_BEGIN_SIZE")),
+        ("hypothesis ranks", l("PW_HYPK"), l("PW_HYPK_SIZE")),
+        ("applied", l("PW_BY"), l("PW_BY_SIZE")),
+        ("save columns", l("PW_SAVEB"), l("PW_SAVEB_SIZE")),
+        ("float ends", l("PW_FEND"), l("PW_FEND_SIZE")),
+        ("entries", l("PW_ENTRIES"), l("PW_ENTRIES_SIZE")),
+        ("starts", l("PW_STARTS"), l("PW_STARTS_SIZE")),
+        ("saved", l("PW_SAVED"), l("PW_SAVED_SIZE")),
+        ("references", l("PW_MEMO"), l("PW_MEMO_SIZE")),
+        ("reference bits", l("PW_MEMO_BITS"), l("PW_MEMO_BITS_SIZE")),
+        ("sizes", l("PW_SIZES"), l("PW_SIZES_SIZE")),
+        ("link starts", l("PW_LSTART"), l("PW_LSTART_SIZE")),
+        ("links", l("PW_LINKS"), l("PW_LINKS_SIZE")),
+    ]
+}
+
+/// The stack's room, which a call writes down from its top.
+pub fn stack_room(rig: &Rig) -> (u16, u16) {
+    let room = rig.label("PW_STACK_ROOM");
+    (rig.label("PW_STACK_TOP") - room, room)
+}
+
+/// The bytes of `from` to `from + len` that no `taken` region covers, as regions.
+fn gaps(
+    name: &'static str,
+    from: u16,
+    len: u16,
+    taken: &[(&'static str, u16, u16)],
+) -> Vec<(&'static str, u16, u16)> {
+    let mut sorted: Vec<(u16, u16)> = taken
+        .iter()
+        .map(|&(_, at, n)| (at, at + n))
+        .filter(|&(at, end)| at < from + len && end > from)
+        .collect();
+    sorted.sort_unstable();
+    let (mut out, mut at) = (Vec::new(), from);
+    for (start, end) in sorted {
+        assert!(start >= at, "{name}: regions overlap at {start:#x}");
+        if start > at {
+            out.push((name, at, start - at));
+        }
+        at = end;
+    }
+    if at < from + len {
+        out.push((name, at, from + len - at));
+    }
+    out
+}
+
+/// The regions around the walk's bytes on the spare page, which no call may write: every byte of
+/// FM_LOW and of FM_TOKENS that is in no table and not in the stack's room, the kernel's first
+/// page but for the ready mark, and fm's variables, stack, glyphs and what lies past the tokens.
 pub fn neighbours(rig: &Rig) -> Vec<(&'static str, u16, u16)> {
     let l = |name: &str| rig.label(name);
-    let low_end = l("FM_LOW") + 0x1100;
-    vec![
+    let low = l("FM_LOW");
+    let mut taken = tables(rig);
+    let (room, size) = stack_room(rig);
+    taken.push(("stack", room, size));
+    let mut out = vec![
         (
             "kernel's first page below the ready mark",
             l("KERNEL_RAM_LOW"),
@@ -21,17 +83,20 @@ pub fn neighbours(rig: &Rig) -> Vec<(&'static str, u16, u16)> {
             l("KV_READY") + 2,
             l("KERNEL_RAM_LOW") + 0x100 - l("KV_READY") - 2,
         ),
-        ("fm's headers", l("FM_LOW"), 0x100),
-        (
-            "links' room",
-            l("PW_LINKS") + l("PW_MAX_LINKS"),
-            l("PW_STACK_TOP") - l("PW_STACK_ROOM") - l("PW_LINKS") - l("PW_MAX_LINKS"),
-        ),
-        (
-            "FM_LOW past the walk's",
-            l("PW_STACK_TOP"),
-            low_end - l("PW_STACK_TOP"),
-        ),
+    ];
+    out.extend(gaps(
+        "FM_LOW between the tables",
+        low,
+        l("FM_LOW_SIZE"),
+        &taken,
+    ));
+    out.extend(gaps(
+        "FM_TOKENS between the tables",
+        l("FM_TOKENS"),
+        l("FM_TOKENS_SIZE"),
+        &taken,
+    ));
+    out.extend([
         ("fm's variables", l("FM_RAM"), 0x100),
         ("fm's stack", l("FM_STACK"), 0x100),
         (
@@ -44,7 +109,22 @@ pub fn neighbours(rig: &Rig) -> Vec<(&'static str, u16, u16)> {
             l("FM_TOKENS") + l("FM_TOKENS_SIZE"),
             l("LIB_BOUNCE") - l("FM_TOKENS") - l("FM_TOKENS_SIZE"),
         ),
-    ]
+    ]);
+    out
+}
+
+/// The places on the spare page a call may write: every table, and the top of the walk's stack.
+pub fn writable(rig: &Rig) -> Vec<(u8, u16, usize)> {
+    let mut out: Vec<(u8, u16, usize)> = tables(rig)
+        .into_iter()
+        .map(|(_, at, len)| (SPARE_PAGE, at, usize::from(len)))
+        .collect();
+    out.push((
+        SPARE_PAGE,
+        rig.label("PW_STACK_TOP") - PRIVATE_DEPTH as u16,
+        PRIVATE_DEPTH,
+    ));
+    out
 }
 
 pub fn snapshot(rig: &mut Rig, regions: &[(&'static str, u16, u16)]) -> Vec<Vec<u8>> {
@@ -63,6 +143,11 @@ pub struct Case {
 /// Walks the case on a primed machine: the status, the table or nothing, the block seeded, the
 /// neighbours the same before and after.
 pub fn at_the_boundary(case: &Case, status: u8) -> Option<Table> {
+    boundary(case, status).0
+}
+
+/// [`at_the_boundary`] with the machine, to look at the tables the walk left.
+pub fn boundary(case: &Case, status: u8) -> (Option<Table>, Rig) {
     let mut rig = Rig::with_image(PW);
     prime(&mut rig);
     rig.load(&case.bytes);
@@ -84,10 +169,10 @@ pub fn at_the_boundary(case: &Case, status: u8) -> Option<Table> {
             Some(z.clone()),
             mirror(&library, &case.bytes, usize::from(case.n))
         );
-        Some(z)
+        (Some(z), rig)
     } else {
         assert_eq!(rig.result_bytes(), [MARK; 8], "the block");
-        None
+        (None, rig)
     }
 }
 
@@ -155,7 +240,7 @@ fn a_goal_with_31_subgoals_is_read_and_one_with_32_is_refused() {
 fn the_links_table_holds_its_cap_and_refuses_one_more() {
     let rig = Rig::with_image(PW);
     let cap = usize::from(rig.label("PW_MAX_LINKS"));
-    assert!(cap >= 765, "{cap}");
+    assert_eq!(cap, 360);
     let full = cap / 31;
     let rest = cap - 31 * full;
     let mut arities = vec![31; full];

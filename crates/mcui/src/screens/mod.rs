@@ -17,6 +17,7 @@ use crate::key::Key;
 use crate::proofs::Proofs;
 
 pub use list::Kind;
+pub use proof::{goal_layout, subgoal_layouts};
 
 /// The frame of a notice with a title and lines, for tests that compare another implementation's
 /// notice with the model's.

@@ -432,6 +432,13 @@ us_next:
 	ROW1(s)
 	TALL_OUT
 #endmacro
+#ifdef FM_EMBEDDED
+fm_hole_trim:
+#include "fm/trim.inc"
+#if (($-1)>>8) != (fm_hole_trim>>8)
+ .error "fm/trim.inc outgrew the hole before ui_vblk"
+#endif
+#endif
 	.fill (256-($&255))&255,0
 ui_vblk:
 #if (ui_vblk&255) != 0
@@ -473,6 +480,12 @@ ui_w1:	TAIL1(1)
 	.fill (256-($&255))&255,0
 ui_tw2:	HEAD1(2)
 	jr ui_w2
+#ifdef FM_EMBEDDED
+#include "fm/drop.inc"
+#if ($-ui_tw2) > 128
+ .error "fm/drop.inc outgrew the head of the third one byte form block"
+#endif
+#endif
 	.fill (128-($&127))&127,0
 ui_w2:	TAIL1(2)
 #if (ui_w2&255) != $80

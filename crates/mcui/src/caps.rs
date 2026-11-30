@@ -17,15 +17,17 @@ pub const MAX_GOALS: usize = 255;
 /// Subgoals of one goal.
 pub const MAX_SUBGOALS: usize = 31;
 /// Subgoals of all the distinct goals together.
-pub const MAX_LINKS: usize = 857;
+pub const MAX_LINKS: usize = 360;
 /// Nodes of a proof tree, a goal counting once for each use.
 pub const MAX_PROOF_NODES: u64 = 16_777_215;
 /// Entries of a stored proof's reference list, dummy variables included.
-pub const MAX_REFS: usize = 512;
+pub const MAX_REFS: usize = 192;
 /// Entries on the stack of a stored proof at once.
 pub const MAX_STACK_ENTRIES: usize = 256;
-/// Save markers of a stored proof.
-pub const MAX_SAVED_STEPS: usize = 512;
+/// Save markers of a stored proof the goal walk reads; the kernel checks up to 512.
+pub const MAX_SAVED_STEPS: usize = 256;
+/// Hypotheses of a theorem whose proof the goal walk reads, floats included.
+pub const MAX_THEOREM_HYPOTHESES: usize = 112;
 
 /// Whether one statement is inside the per-statement caps.
 pub fn statement_within(expr: &Expr) -> bool {
@@ -41,6 +43,20 @@ pub fn within(statements: &[&Expr]) -> bool {
         && tokens <= MAX_TOKENS
         && nodes <= MAX_NODES
         && statements.iter().all(|e| statement_within(e))
+}
+
+/// How many of `subgoals`, in order, a view of `goal` takes: the goal is always taken, and a
+/// subgoal is while the goal and the subgoals taken before it are inside every cap. The first one
+/// that is not, and every one after it, is left out, whatever its own size.
+pub fn subgoals_within(goal: &Expr, subgoals: &[Expr]) -> usize {
+    let mut taken = vec![goal];
+    for subgoal in subgoals {
+        taken.push(subgoal);
+        if !within(&taken) {
+            return taken.len() - 2;
+        }
+    }
+    subgoals.len()
 }
 
 #[cfg(test)]

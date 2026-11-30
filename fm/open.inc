@@ -5,6 +5,7 @@ open_body:
 	xor a
 	ld (fv_open),a
 	ld (fv_open+1),a
+	ld (fv_walk),a
 	call fm_clear
 	ld a,UI_FONT_CH_2026
 	ld (fv_ell),a

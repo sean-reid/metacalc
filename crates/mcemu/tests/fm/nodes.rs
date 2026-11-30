@@ -31,6 +31,11 @@ impl Model {
         mcui::caps::within(&self.lib.statement(usize::from(n)).all())
     }
 
+    /// The essential hypotheses of assertion `n`.
+    pub fn hyps(&self, n: u16) -> usize {
+        self.lib.statement(usize::from(n)).hyps.len()
+    }
+
     /// The model's `Expr` of statement `k` of assertion `n`.
     pub fn expr(&self, n: u16, k: u8) -> Expr {
         let statement = self.lib.statement(usize::from(n));

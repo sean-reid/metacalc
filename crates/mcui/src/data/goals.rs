@@ -66,12 +66,12 @@ pub(super) fn within_caps(root: &Rc<Node>, sizes: &HashMap<*const Node, u64>) ->
 }
 
 /// Whether the stored proof of assertion `i` is inside the caps of the walk that reads it: the
-/// reference list, the entries on the stack at once and the save markers. A hypothesis, a dummy
-/// variable and a saved step push one entry, a reference takes as many entries as the assertion it
-/// names has hypotheses and pushes one.
+/// theorem's hypotheses, the reference list, the entries on the stack at once and the save
+/// markers. A hypothesis, a dummy variable and a saved step push one entry, a reference takes as
+/// many entries as the assertion it names has hypotheses and pushes one.
 pub(super) fn stored_within_caps(assertions: &[Assertion], i: usize) -> bool {
     let a = &assertions[i];
-    if a.references.len() > caps::MAX_REFS {
+    if a.references.len() > caps::MAX_REFS || a.hypotheses.len() > caps::MAX_THEOREM_HYPOTHESES {
         return false;
     }
     let hyps = a.hypotheses.len();
@@ -219,9 +219,9 @@ mod tests {
     }
 
     #[test]
-    fn a_tree_of_857_links_is_inside_the_caps_and_one_of_858_is_not() {
-        assert!(allowed(&links(27, 20)));
-        assert!(!allowed(&links(27, 21)));
+    fn a_tree_of_360_links_is_inside_the_caps_and_one_of_361_is_not() {
+        assert!(allowed(&links(11, 19)));
+        assert!(!allowed(&links(11, 20)));
     }
 
     /// `levels` goals that each take the one below twice, over a leaf, and a root that takes the
@@ -274,17 +274,23 @@ mod tests {
     }
 
     #[test]
-    fn a_reference_list_of_512_is_inside_the_caps_and_one_of_513_is_not() {
+    fn a_reference_list_of_192_is_inside_the_caps_and_one_of_193_is_not() {
         let list = |n: usize| (0..n).map(|_| Reference::Invalid(0)).collect();
-        assert!(inside(stored(0, list(512), Vec::new())));
-        assert!(!inside(stored(0, list(513), Vec::new())));
+        assert!(inside(stored(0, list(192), Vec::new())));
+        assert!(!inside(stored(0, list(193), Vec::new())));
+    }
+
+    #[test]
+    fn a_theorem_of_112_hypotheses_is_inside_the_caps_and_one_of_113_is_not() {
+        assert!(inside(stored(112, Vec::new(), vec![Step::Number(0)])));
+        assert!(!inside(stored(113, Vec::new(), vec![Step::Number(0)])));
     }
 
     #[test]
     fn a_stack_of_256_entries_is_inside_the_caps_and_one_of_257_is_not() {
-        let push = |hyps: usize| (0..hyps).map(Step::Number).collect::<Vec<_>>();
-        assert!(inside(stored(256, Vec::new(), push(256))));
-        assert!(!inside(stored(257, Vec::new(), push(257))));
+        let push = |entries: usize| vec![Step::Number(0); entries];
+        assert!(inside(stored(1, Vec::new(), push(256))));
+        assert!(!inside(stored(1, Vec::new(), push(257))));
     }
 
     #[test]
@@ -307,13 +313,13 @@ mod tests {
     }
 
     #[test]
-    fn a_proof_with_512_save_markers_is_inside_the_caps_and_one_with_513_is_not() {
+    fn a_proof_with_256_save_markers_is_inside_the_caps_and_one_with_257_is_not() {
         let saves = |n: usize| {
             let mut proof = vec![Step::Number(0)];
             proof.extend(vec![Step::Save; n]);
             stored(1, Vec::new(), proof)
         };
-        assert!(inside(saves(512)));
-        assert!(!inside(saves(513)));
+        assert!(inside(saves(256)));
+        assert!(!inside(saves(257)));
     }
 }

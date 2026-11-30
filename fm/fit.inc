@@ -7,9 +7,18 @@
 ; works on, fv_ftgt the lines they must fit and fv_fs the one it is at.
 
 ; in: B = the lines to fit, D = the width of a hypothesis, E = the width of the conclusion
+fit_each_body:
+	call fm_need
+	jp nz,fm_fail
+	ld a,1
+	jr ft_start
+
 fit_body:
 	call fm_need
 	jp nz,fm_fail
+	xor a
+ft_start:
+	ld (fv_fall),a
 	ld a,$FF
 	ld (fv_curn),a
 	ld a,b
@@ -52,6 +61,9 @@ ft_init:
 	ld (fv_f0),a
 	ld a,(fv_frows)
 	ld (fv_ftgt),a
+	ld hl,fv_fall
+	bit 0,(hl)
+	jr nz,ft_alone
 	ld hl,fv_nw
 	cp (hl)
 	jr c,ft_alone

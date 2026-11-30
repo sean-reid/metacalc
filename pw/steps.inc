@@ -42,7 +42,8 @@ pwn_stack_full:
 	ld (hl),d
 #endmacro
 
-; in: pv_acc = the sizes of the new goal's subgoals added up, pv_step, pv_begin, pv_by and pv_ls.
+; in: pv_acc = the sizes of the new goal's subgoals added up, pv_step, pv_begin, pv_by, pv_ls and
+; pv_fend.
 ; out: A = the new goal's number, its size, one more than pv_acc, and its row of the table stored.
 ; Leaves with PW_ERR_GOALS when 255 goals exist and with PW_ERR_TOTAL when the size passes 24 bits.
 pw_mkgoal:
@@ -72,6 +73,7 @@ pw_mkgoal:
 	PW_STORE2(PW_BEGIN, pv_begin)
 	PW_STORE2(PW_BY, pv_by)
 	PW_STORE2(PW_LSTART, pv_ls)
+	PW_STORE2(PW_FEND, pv_fend)
 	ld a,(pv_goals)
 	ld hl,pv_goals
 	inc (hl)
@@ -226,6 +228,7 @@ pwp_hyp:
 	ld (pv_by),bc
 	ld hl,(pv_step)
 	ld (pv_begin),hl
+	ld (pv_fend),hl
 	ld hl,(pv_links)
 	ld (pv_ls),hl
 	xor a
@@ -259,7 +262,28 @@ pwp_by:
 	add hl,de
 	ld b,(hl)
 	inc hl
-	ld c,(hl)
+	ld a,(hl)
+	ld (pv_fl),a
+	ld a,e
+	and 7
+	ld hl,pw_bit_masks
+	add a,l
+	ld l,a
+	adc a,h
+	sub l
+	ld h,a
+	ld d,(hl)
+	ld a,e
+	rrca
+	rrca
+	rrca
+	and $1F
+	add a,PW_MEMO_BITS & $FF
+	ld l,a
+	ld h,PW_MEMO_BITS >> 8
+	ld a,(hl)
+	and d
+	ld c,a
 	ld hl,(pv_nstack)
 	ld e,b
 	ld d,0
@@ -295,6 +319,23 @@ pwp_begun:
 	ld (pv_nc),a
 	ld hl,(pv_links)
 	ld (pv_ls),hl
+	ld a,(pv_fl)
+	cp b
+	ld hl,(pv_step)
+	jr nc,pwp_fend
+	ld e,a
+	ld d,0
+	ld hl,(pv_t1)
+	add hl,de
+	add hl,hl
+	ld de,PW_STARTS
+	add hl,de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	ex de,hl
+pwp_fend:
+	ld (pv_fend),hl
 	ld hl,(pv_t1)
 	ld (pv_t2),hl
 pwp_child:
@@ -346,14 +387,36 @@ pwp_saving:
 	jp pw_leave
 pwp_room:
 	dec hl
+	push hl
 	ld bc,PW_ENTRIES
 	add hl,bc
 	ld a,(hl)
 	ld hl,PW_SAVED
 	add hl,de
 	ld (hl),a
-	inc de
-	ld (pv_nsaved),de
+	pop hl
+	add hl,hl
+	ld bc,PW_STARTS
+	add hl,bc
+	ld c,(hl)
+	inc hl
+	ld b,(hl)
+	ex de,hl
+	add hl,hl
+	add hl,hl
+	ld de,PW_SAVEB
+	add hl,de
+	ld (hl),c
+	inc hl
+	ld (hl),b
+	inc hl
+	ld bc,(pv_step)
+	ld (hl),c
+	inc hl
+	ld (hl),b
+	ld hl,(pv_nsaved)
+	inc hl
+	ld (pv_nsaved),hl
 	jp pwp_loop
 
 pwp_end:

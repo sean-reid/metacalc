@@ -157,6 +157,7 @@ call_iff_off:
 #include "kernel.z80"
 #endif
 #ifdef WITH_FM
+#define FM_EMBEDDED
 #define UI_EMBEDDED
 #include "ui/ui.z80"
 #else
@@ -166,7 +167,6 @@ call_iff_off:
 #endif
 #include "lib/lib.z80"
 #ifdef WITH_FM
-#define FM_EMBEDDED
 #include "fm/fm.z80"
 #endif
 #ifdef FONT_AFTER_LIB

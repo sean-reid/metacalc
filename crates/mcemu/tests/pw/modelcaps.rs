@@ -3,7 +3,7 @@
 //! on the boundary.
 
 use crate::caps::{Case, at_the_boundary, doubling, fanout};
-use crate::limits::{chain, one, peak_entries};
+use crate::limits::{chain, hypotheses, one, peak_entries};
 use crate::proofs::*;
 use crate::rig::*;
 use crate::shape::model_of;
@@ -64,6 +64,10 @@ fn the_models_caps_are_the_walks() {
         usize::from(rig.label("PW_MAX_SAVED")),
         caps::MAX_SAVED_STEPS
     );
+    assert_eq!(
+        usize::from(rig.label("PW_MAX_HYPS")),
+        caps::MAX_THEOREM_HYPOTHESES
+    );
     assert_eq!(caps::MAX_PROOF_NODES, (1 << 24) - 1);
 }
 
@@ -94,7 +98,7 @@ fn a_tree_of_255_distinct_goals_is_read_by_both_and_one_of_256_by_neither() {
 }
 
 #[test]
-fn a_tree_of_857_links_is_read_by_both_and_one_of_858_by_neither() {
+fn a_tree_of_360_links_is_read_by_both_and_one_of_361_by_neither() {
     let links = |total: usize| {
         let full = total / caps::MAX_SUBGOALS;
         let mut arities = vec![caps::MAX_SUBGOALS; full];
@@ -174,7 +178,7 @@ fn stored_refs(case: &Case) -> usize {
 }
 
 #[test]
-fn a_reference_list_of_512_is_read_by_both_and_one_of_513_by_neither() {
+fn a_reference_list_of_192_is_read_by_both_and_one_of_193_by_neither() {
     let at = references(caps::MAX_REFS - 3);
     assert_eq!(stored_refs(&at), caps::MAX_REFS, "the precondition");
     compare(&at, None);
@@ -233,11 +237,39 @@ fn save_markers(case: &Case) -> usize {
 }
 
 #[test]
-fn a_proof_of_512_save_markers_is_read_by_both_and_one_of_513_by_neither() {
+fn a_proof_of_256_save_markers_is_read_by_both_and_one_of_257_by_neither() {
     let at = saves(caps::MAX_SAVED_STEPS);
-    assert_eq!(save_markers(&at), 512, "the precondition");
+    assert_eq!(save_markers(&at), 256, "the precondition");
     compare(&at, None);
     let past = saves(caps::MAX_SAVED_STEPS + 1);
-    assert_eq!(save_markers(&past), 513, "the precondition");
+    assert_eq!(save_markers(&past), 257, "the precondition");
     compare(&past, Some(SAVED));
+}
+
+fn stored_hyps(case: &Case) -> usize {
+    decode(&case.bytes).unwrap().assertions[usize::from(case.n)]
+        .hypotheses
+        .len()
+}
+
+#[test]
+fn a_theorem_of_112_hypotheses_is_read_by_both_and_one_of_113_by_neither() {
+    let case = |floats: usize| {
+        let (bytes, n) = hypotheses(floats);
+        Case { bytes, n }
+    };
+    let at = case(caps::MAX_THEOREM_HYPOTHESES - 28);
+    assert_eq!(
+        stored_hyps(&at),
+        caps::MAX_THEOREM_HYPOTHESES,
+        "the precondition"
+    );
+    compare(&at, None);
+    let past = case(caps::MAX_THEOREM_HYPOTHESES - 27);
+    assert_eq!(
+        stored_hyps(&past),
+        caps::MAX_THEOREM_HYPOTHESES + 1,
+        "the precondition"
+    );
+    compare(&past, Some(HYPS));
 }

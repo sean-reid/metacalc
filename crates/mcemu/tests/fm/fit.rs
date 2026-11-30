@@ -392,7 +392,7 @@ fn the_cases_library_through_the_z80_reaches_every_branch_of_the_rule() {
         total.skip_mattered,
         started.elapsed()
     );
-    assert_eq!((total.assertions, total.too_large), (640, 20), "{total:?}");
+    assert_eq!((total.assertions, total.too_large), (620, 20), "{total:?}");
     assert!(
         total.refit >= FLOOR_REFIT && total.alone >= FLOOR_ALONE,
         "{total:?}"

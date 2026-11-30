@@ -1399,7 +1399,10 @@ fn assemble_reader(out: &Path) {
             &["LIB_BOUNCE=$FE80", "LIB_BOUNCE_ANYWHERE"][..],
         ),
         ("pw_test", &["WITH_PW"][..]),
-        ("pw_kernel_test", &["WITH_PW", "WITH_KERNEL"][..]),
+        (
+            "pw_kernel_test",
+            &["WITH_PW", "WITH_KERNEL", "IMAGE_ORG=$3000"][..],
+        ),
     ] {
         spasm(src, &out.join(format!("{name}.bin")), defines, &args);
     }
@@ -1417,7 +1420,7 @@ fn assemble_reader(out: &Path) {
     spasm(
         src,
         &out.join("fm_pw_test.bin"),
-        &["WITH_FM", "WITH_PW", "IMAGE_ORG=$0E00"],
+        &["WITH_FM", "WITH_PW", "PW_NO_GOAL", "IMAGE_ORG=$0900"],
         &fm_args,
     );
     spasm(
@@ -1432,21 +1435,26 @@ fn assemble_reader(out: &Path) {
         (&["FM_RUN_MAX=0"][..], Some("FM_RUN_MAX must be 1 to 128")),
         (&["FM_RUN_MAX=129"][..], Some("FM_RUN_MAX must be 1 to 128")),
         (
-            &["FM_LOW=$C700", "FM_LOW_SIZE=$E00", "FM_LOW_FREE=0"][..],
-            None,
+            &["FM_LOW=$C500", "FM_LOW_SIZE=$1100"][..],
+            Some("FM_LOW must not start below KERNEL_RAM_LOW + $100"),
+        ),
+        (&["FM_LOW=$C600", "FM_LOW_SIZE=$1100"][..], None),
+        (
+            &["FM_LOW=$C700", "FM_LOW_SIZE=$1100"][..],
+            Some("FM_LOW runs outside the kernel's low region"),
         ),
         (
-            &["FM_LOW=$C800", "FM_LOW_SIZE=$E00", "FM_LOW_FREE=0"][..],
+            &["FM_LOW=$C800", "FM_LOW_SIZE=$1100"][..],
             Some("the statement headers must stay off the kernel's stack page"),
         ),
         (&["FM_RAM_SIZE=$1E00"][..], None),
         (&["FM_VARS_SIZE=$100"][..], None),
         (&["FM_RAM_SIZE=$1F00"][..], None),
         (&["FM_RAM=$E000"][..], None),
-        (&["FM_LOW_SIZE=$1080"][..], None),
+        (&["FM_LOW_SIZE=$1100"][..], None),
         (
-            &["FM_LOW_SIZE=$107F"][..],
-            Some("fm must leave $280 bytes of FM_LOW unused"),
+            &["FM_LOW_SIZE=$10FF"][..],
+            Some("FM_LOW_SIZE in ram_map.inc is smaller than what fm lays out"),
         ),
         (
             &["FM_LOW=$C800", "FM_LOW_SIZE=$F00"][..],
@@ -1863,8 +1871,8 @@ fn assemble_layout_probes(out: &Path) {
             "FM",
             "#include \"fm/ram.inc\"\n".to_string(),
             &ui_args[..],
-            "FM_VARS_SIZE=$E2",
-            0xDF,
+            "FM_VARS_SIZE=$E8",
+            0xE4,
             "the fm variables overlap, leave a gap, or run past FM_VARS_SIZE",
         ),
         (

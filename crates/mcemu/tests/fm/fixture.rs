@@ -11,7 +11,7 @@ const HEAD: &str = "$c ( ) -> -. <-> /\\ \\/ A. E. = e. { } | , wff |- setvar cl
     wn $a wff -. ph $.\nwi $a wff ( ph -> ps ) $.\nwb $a wff ( ph <-> ps ) $.\n\
     wa $a wff ( ph /\\ ps ) $.\nwo $a wff ( ph \\/ ps ) $.\n\
     wal $a wff A. x ph $.\nwex $a wff E. x ph $.\n\
-    weq $a wff x = y $.\nwceq $a wff A = B $.\nwcel $a wff A e. B $.\n\
+    wceq $a wff A = B $.\nwcel $a wff A e. B $.\n\
     cv $a class x $.\ncab $a class { x | ph } $.\n";
 
 const AXIOMS: &str = "ax-1 $a |- ( ph -> ( ps -> ph ) ) $.\n\
@@ -27,7 +27,7 @@ const AXIOMS: &str = "ax-1 $a |- ( ph -> ( ps -> ph ) ) $.\n\
     df-clab $a |- ( y e. { x | ph } <-> ( ph /\\ ( ph -> ph ) ) ) $.\n\
     ${\nh10 $e |- ( ( ( ph -> ps ) -> ( ch -> th ) ) -> ( ( ta -> ph ) -> ( ps -> ch ) ) ) $.\n\
     h11 $e |- ( ph <-> ps ) $.\nh12 $e |- A = B $.\nh13 $e |- ( ph -> ( ps -> ( ch -> ( th -> ta ) ) ) ) $.\n\
-    h14 $e |- ph $.\nh15 $e |- ( A. x ph /\\ E. y ps ) $.\nh16 $e |- ( x = y -> ( ph <-> ps ) ) $.\n\
+    h14 $e |- ph $.\nh15 $e |- ( A. x ph /\\ E. y ps ) $.\nh16 $e |- ( x = y -> ( ph <-> ps ) wff ) $.\n\
     h17 $e |- A e. { x | ph } $.\nh18 $e |- ( ph \\/ ps ) $.\nh19 $e |- ( ph /\\ ps ) $.\n\
     many $a |- ( ( ph /\\ ps ) -> ( ( ch \\/ th ) <-> ( ta /\\ ph ) ) ) $.\n$}\n\
     wide $a |- ( setvar class wff x A e. B ) $.\n\
@@ -53,8 +53,12 @@ pub fn custom(extra: &str) -> Vec<u8> {
 /// Statements of set.mm's shapes: short and long, many hypotheses, a token wider than a narrow
 /// line, and one of 255 symbols.
 pub fn source() -> String {
-    format!("{HEAD}{AXIOMS}{}", longest())
+    format!("{HEAD}{AXIOMS}{}{EQ_SHAPE}", longest())
 }
+
+/// The conclusion of set.mm's weq: wceq directly over two cv nodes, a tree in which a node's only
+/// part is its child.
+pub const EQ_SHAPE: &str = "eqshape $a |- x = y $.\n";
 
 /// Constants that are each a syntax axiom of their own, so that a later syntax axiom has an index
 /// of 127 or more and its nodes take two bytes in a tree.
@@ -116,7 +120,12 @@ pub fn nodes_library() -> Vec<u8> {
 /// A closed subset of the propositional and predicate libraries with its real proofs: theorems with
 /// hypotheses, disjoint variables and saved steps, and one theorem whose proof is wrong.
 pub fn proofs() -> Vec<u8> {
-    pack_all(&parse(include_str!("proofs.mm")))
+    pack_all(&parse(&proofs_source()))
+}
+
+/// The source of `proofs`.
+pub fn proofs_source() -> String {
+    include_str!("proofs.mm").to_string()
 }
 
 pub fn library() -> Vec<u8> {

@@ -145,6 +145,10 @@ pub fn random_keys(seed: u64, n: usize) -> Vec<(u8, Key)> {
         .collect()
 }
 
+/// One seed for each assertion chosen, so that a change of the fixture that moves assertion numbers
+/// does not draw another walk.
+const SEEDS: [u64; 5] = [0x5EED, 0x5EFC, 0x5F03, 0x5F07, 0x5F03];
+
 #[test]
 fn the_keys_one_at_a_time_on_assertions_chosen_for_each() {
     let built = with_library();
@@ -157,13 +161,16 @@ fn the_keys_one_at_a_time_on_assertions_chosen_for_each() {
     let many = find(&lib, |f| f.hyps >= 6 && !f.large);
     let folded = find(&lib, |f| f.folded && f.hyps == 0);
     let scroll = find(&lib, |f| f.rows > 6 && !f.large);
-    for (name, (n, f)) in [
+    for (case, (name, (n, f))) in [
         ("no hypotheses", plain),
         ("hypotheses", hyps),
         ("more than six statements", many),
         ("opens folded", folded),
         ("scrolls", scroll),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         println!("{name}: assertion {n} ({}), {f:?}", lib.label(n));
         let mut walker = Walker::at(built, None, 0, n);
         let mut keys = Vec::new();
@@ -176,7 +183,7 @@ fn the_keys_one_at_a_time_on_assertions_chosen_for_each() {
         keys.extend(down(2));
         keys.extend([(F1, Key::F1), (LEFT, Key::Left), (RIGHT, Key::Right)]);
         keys.extend(up(8));
-        keys.extend(random_keys(0x5EED + n as u64, 40));
+        keys.extend(random_keys(SEEDS[case], 40));
         run(&mut walker, &keys, &mut changed);
     }
     println!("{changed:?}");
@@ -469,5 +476,5 @@ fn the_largest_total_of_rows_of_the_fixture() {
     let lib = lib_of(with_library());
     let rows = (0..lib.len()).map(|i| facts(&lib, i).rows).max().unwrap();
     println!("the largest total of rows in the fixture: {rows}");
-    assert_eq!(rows, 12);
+    assert_eq!(rows, 13);
 }

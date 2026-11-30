@@ -11,6 +11,9 @@ pub struct Row {
     pub step: u16,
     /// The address of the first step of the first entry that step takes, else its own.
     pub begin: u16,
+    /// Where its float arguments end: the address of the first step of the first entry after
+    /// the floats among those its step takes, else its own address.
+    pub fend: u16,
     /// 8000h + the hypothesis's number among the essential ones, or the assertion's number.
     pub by: u16,
     pub subgoals: Vec<u8>,
@@ -20,6 +23,9 @@ pub struct Row {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Table {
     pub rows: Vec<Row>,
+    /// For each save marker in order: the address of the first step of the entry it saves and
+    /// the address of the marker.
+    pub saved: Vec<(u16, u16)>,
     pub steps: u16,
     pub links: u16,
     pub total: u32,
@@ -55,12 +61,15 @@ pub fn mirror(library: &Library, bytes: &[u8], n: usize) -> Option<Table> {
     let mut rows: Vec<Row> = Vec::new();
     let mut stack: Vec<Entry> = Vec::new();
     let mut saved: Vec<Option<usize>> = Vec::new();
+    let mut columns: Vec<(u16, u16)> = Vec::new();
     let mut steps = 0u16;
     for step in &a.proof {
         let here = at;
         match *step {
             Step::Save => {
-                saved.push(stack.last().expect("a save has an entry").goal);
+                let top = stack.last().expect("a save has an entry");
+                columns.push((top.start, here));
+                saved.push(top.goal);
                 at += 1;
             }
             Step::Number(k) => {
@@ -78,6 +87,7 @@ pub fn mirror(library: &Library, bytes: &[u8], n: usize) -> Option<Table> {
                         rows.push(Row {
                             step: here,
                             begin: here,
+                            fend: here,
                             by: 0x8000 | rank,
                             subgoals: vec![],
                             size: 1,
@@ -86,12 +96,22 @@ pub fn mirror(library: &Library, bytes: &[u8], n: usize) -> Option<Table> {
                     }
                     stack.push(entry);
                 } else if k < hyps + refs {
-                    let (take, goal, by) = match &a.references[k - hyps] {
+                    let (take, floats, goal, by) = match &a.references[k - hyps] {
                         Reference::Assertion(i) => {
                             let r = &library.assertions[*i];
-                            (r.hypotheses.len(), provable(&r.conclusion[0]), *i as u16)
+                            let floats = r
+                                .hypotheses
+                                .iter()
+                                .take_while(|h| matches!(h, Hypothesis::Float { .. }))
+                                .count();
+                            (
+                                r.hypotheses.len(),
+                                floats,
+                                provable(&r.conclusion[0]),
+                                *i as u16,
+                            )
                         }
-                        Reference::Dummy(_) => (0, false, 0x8000),
+                        Reference::Dummy(_) => (0, 0, false, 0x8000),
                         Reference::Invalid(_) => panic!("an invalid dummy entry"),
                     };
                     let from = stack.len() - take;
@@ -110,9 +130,11 @@ pub fn mirror(library: &Library, bytes: &[u8], n: usize) -> Option<Table> {
                             .iter()
                             .map(|&g| rows[usize::from(g)].size)
                             .sum::<u32>();
+                        let fend = taken.get(floats).map_or(here, |e| e.start);
                         rows.push(Row {
                             step: here,
                             begin,
+                            fend,
                             by,
                             subgoals,
                             size,
@@ -134,6 +156,7 @@ pub fn mirror(library: &Library, bytes: &[u8], n: usize) -> Option<Table> {
     let root = &rows[rows.len() - 1];
     assert_eq!(stack[0].goal, Some(rows.len() - 1));
     Some(Table {
+        saved: columns,
         steps,
         links: rows.iter().map(|r| r.subgoals.len() as u16).sum(),
         total: root.size,
@@ -175,6 +198,12 @@ pub fn read_table(rig: &mut Rig) -> Table {
     let starts: Vec<u16> = (0..goals)
         .map(|g| s.u16(l("PW_LSTART") + 2 * g as u16))
         .collect();
+    let saved = (0..usize::from(s.u16(l("PV_NSAVED"))))
+        .map(|i| {
+            let at = l("PW_SAVEB") + 4 * i as u16;
+            (s.u16(at), s.u16(at + 2))
+        })
+        .collect();
     let rows = (0..goals)
         .map(|g| {
             let from = usize::from(starts[g]);
@@ -187,6 +216,7 @@ pub fn read_table(rig: &mut Rig) -> Table {
             Row {
                 step: s.u16(l("PW_STEP") + 2 * g as u16),
                 begin: s.u16(l("PW_BEGIN") + 2 * g as u16),
+                fend: s.u16(l("PW_FEND") + 2 * g as u16),
                 by: s.u16(l("PW_BY") + 2 * g as u16),
                 subgoals: (from..to).map(|i| s.u8(at + i as u16)).collect(),
                 size: s.u24(l("PW_SIZES") + 3 * g as u16),
@@ -195,6 +225,7 @@ pub fn read_table(rig: &mut Rig) -> Table {
         .collect();
     Table {
         rows,
+        saved,
         steps: s.u16(l("PV_STEPS")),
         links,
         total: s.u24(l("PV_TOTAL")),
