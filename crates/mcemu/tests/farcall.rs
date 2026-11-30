@@ -231,7 +231,11 @@ impl Nest {
 
     fn setup(&self) -> (Machine, u16) {
         let mut m = machine(self.from);
-        let halt = driver(&mut m, label(&format!("p{}_nest", self.via)), entry(self.via));
+        let halt = driver(
+            &mut m,
+            label(&format!("p{}_nest", self.via)),
+            entry(self.via),
+        );
         let bc = u16::from(self.b) << 8 | u16::from(self.c);
         m.set_regs(&regs(0x00D7, bc, 0x7777, 0x8888, 0));
         (m, halt)
@@ -330,9 +334,9 @@ fn a_call_nests_three_and_four_deep_and_returns_through_every_page() {
 fn a_call_to_each_page_from_each_page_runs_that_pages_own_routine() {
     const SEED_A: u8 = 0xA5;
     for from in 0..PAGES {
-        for k in 0..PAGES {
+        for (k, page_k) in K.into_iter().enumerate() {
             let (b, c) = (0x07u8, 0x10 + from as u8);
-            let want = K[k] + b + c;
+            let want = page_k + b + c;
             assert_ne!(want, SEED_A, "a bare return would not be told apart");
             let mut m = machine(from);
             let halt = driver(&mut m, label("leaf"), entry(k));

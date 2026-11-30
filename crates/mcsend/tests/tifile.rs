@@ -59,7 +59,11 @@ fn the_four_page_app_the_repo_builds_reads_as_check_8xk_sees_it() {
     assert_eq!(&image[..2], [0x80, 0x0F], "the header's length field");
     let call = 0x83..0x83 + FAR_CALL_LEN;
     for page in 1..CODE_PAGES {
-        assert_eq!(image[call.clone()], image[page * PAGE..][call.clone()], "page {page}");
+        assert_eq!(
+            image[call.clone()],
+            image[page * PAGE..][call.clone()],
+            "page {page}"
+        );
     }
 }
 

@@ -47,10 +47,15 @@ fn run_to_all_checked(built: &'static Built) -> Vec<u8> {
 }
 
 #[test]
-#[ignore = "needs MC_THREE_PAGE_TREE and MC_TABLE_OUT, see THREE_PAGE_TABLE"]
+#[ignore = "writes a fixture from MC_THREE_PAGE_TREE to MC_TABLE_OUT, see THREE_PAGE_TABLE"]
 fn capture_the_table_of_a_tree() {
-    let tree = std::env::var("MC_THREE_PAGE_TREE").expect("MC_THREE_PAGE_TREE");
-    let out = std::env::var("MC_TABLE_OUT").expect("MC_TABLE_OUT");
+    let (Ok(tree), Ok(out)) = (
+        std::env::var("MC_THREE_PAGE_TREE"),
+        std::env::var("MC_TABLE_OUT"),
+    ) else {
+        println!("MC_THREE_PAGE_TREE and MC_TABLE_OUT are not set: nothing captured");
+        return;
+    };
     let library = crate::fixture::proofs();
     let count = usize::from(table::header_of(&library).1);
     let built = staged_from(
@@ -71,15 +76,15 @@ fn the_captured_table_is_the_proofs_librarys_with_the_hosts_verdicts() {
     assert_eq!(THREE_PAGE_TABLE[..2], [0x4D, 0x01]);
     assert_eq!(THREE_PAGE_TABLE[CRC], crc, "the library's CRC-32");
     assert_eq!(THREE_PAGE_TABLE[COUNT], count.to_le_bytes(), "its count");
-    assert_eq!(THREE_PAGE_TABLE[NEXT], count.to_le_bytes(), "every one done");
+    assert_eq!(
+        THREE_PAGE_TABLE[NEXT],
+        count.to_le_bytes(),
+        "every one done"
+    );
     let values = values_of(THREE_PAGE_TABLE);
     assert_eq!(
         values,
-        expected_values(
-            built,
-            &host_verdicts(library),
-            usize::from(count)
-        ),
+        expected_values(built, &host_verdicts(library), usize::from(count)),
         "the host model's verdicts"
     );
     for kind in [1u8, 2] {

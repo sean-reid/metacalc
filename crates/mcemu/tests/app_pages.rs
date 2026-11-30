@@ -49,6 +49,8 @@ mod checking_real_forced;
 mod checking_returns;
 #[path = "app_pages/checking_rows.rs"]
 mod checking_rows;
+#[path = "app_pages/checking_whole.rs"]
+mod checking_whole;
 #[path = "app_pages/checkrig.rs"]
 mod checkrig;
 #[path = "app_pages/checkrig_wait.rs"]
@@ -380,10 +382,10 @@ mod shellrig;
 mod speed;
 #[path = "app_pages/stage.rs"]
 mod stage;
-#[path = "app_pages/store_rule.rs"]
-mod store_rule;
 #[path = "app_pages/store_pages.rs"]
 mod store_pages;
+#[path = "app_pages/store_rule.rs"]
+mod store_rule;
 #[path = "app_pages/stubs.rs"]
 mod stubs;
 #[path = "app_pages/table.rs"]
