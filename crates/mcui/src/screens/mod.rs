@@ -147,6 +147,10 @@ pub enum State {
         selected: usize,
         /// The label of the highlighted candidate while candidates are listed.
         candidate: Option<String>,
+        /// The goals the highlighted candidate would leave.
+        new_goals: Option<usize>,
+        /// The mark beside the highlighted candidate, none when it may be applied.
+        mark: Option<char>,
         /// Steps in force.
         steps: usize,
         /// Steps replayed to open the screen.

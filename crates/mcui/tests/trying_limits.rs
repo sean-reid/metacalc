@@ -1,0 +1,240 @@
+//! Where the proving screen stops a step or a search: the goals cap, the attempt budget, a refused
+//! step that must leave everything as it was, and the 16 proofs kept.
+
+mod support;
+
+use mcui::Key::*;
+use mcui::{Statuses, Ui};
+use support::kit::{
+    CAP, aply, at, junk, kept, marked, notice, pack, refused, says, select, try_open,
+};
+use support::{LOGIC, check_frame, open, press, ui_over};
+
+/// A trial of `tcap` with 31 applications of a three-hypothesis assertion and one of a
+/// two-hypothesis assertion made: 96 goals, the most the calculator's table holds.
+fn at_the_goals_cap() -> Ui {
+    let mut ui = ui_over(pack(&format!("{LOGIC}{CAP}")), &[], &[]);
+    try_open(&mut ui, "tcap");
+    for _ in 0..31 {
+        aply(&mut ui, "axk");
+    }
+    aply(&mut ui, "axj");
+    let now = at(&ui);
+    assert_eq!((now.steps, now.open), (32, 64));
+    ui
+}
+
+#[test]
+fn a_step_past_the_goals_cap_says_so_and_undo_still_works() {
+    let mut ui = at_the_goals_cap();
+    press(&mut ui, &[Up; 40]);
+    select(&mut ui, "axi");
+    refused(&mut ui, &[F1], "Apply", "Its proof is too large", None);
+    press(&mut ui, &[Up; 40]);
+    select(&mut ui, "axk");
+    refused(
+        &mut ui,
+        &[F1],
+        "Apply",
+        "Its proof is too large",
+        Some("proving-notice-cap"),
+    );
+    assert_eq!(at(&ui).steps, 32);
+    press(&mut ui, &[F4]);
+    assert_eq!((at(&ui).steps, at(&ui).open), (31, 63));
+    aply(&mut ui, "axi");
+    assert_eq!((at(&ui).steps, at(&ui).open), (32, 63));
+    let saved = kept(&ui).remove(0);
+    let mut fresh = ui_over(pack(&format!("{LOGIC}{CAP}")), &[], &[]);
+    assert_eq!(fresh.restore_proof(saved), Ok(()));
+    try_open(&mut fresh, "tcap");
+    assert_eq!((at(&fresh).steps, at(&fresh).open), (32, 63));
+}
+
+#[test]
+fn auto_stops_at_the_501st_attempt_and_finds_what_the_500th_gives() {
+    // ax-1 fits the top symbol, is larger and so comes first: the solving assertion is attempt
+    // 500 behind 498 junk axioms and attempt 501 behind 499.
+    let mut ui = ui_over(junk(499), &[], &[]);
+    try_open(&mut ui, "tj");
+    refused(
+        &mut ui,
+        &[F3],
+        "Auto",
+        "Auto stopped",
+        Some("proving-notice-auto-stopped"),
+    );
+    assert_eq!(at(&ui).steps, 0);
+
+    let mut ui = ui_over(junk(498), &[], &[]);
+    try_open(&mut ui, "tj");
+    press(&mut ui, &[F3]);
+    let now = at(&ui);
+    assert_eq!((now.steps, now.open, now.finished), (1, 0, true));
+}
+
+#[test]
+fn each_refusal_leaves_the_screen_and_the_kept_proof_as_they_were() {
+    let mut ui = ui_over(support::proving_bytes(), &[], &[]);
+    try_open(&mut ui, "a1i");
+    select(&mut ui, "ax-mp");
+    ui.press_settled(F1);
+    assert_eq!(kept(&ui).len(), 1);
+    press(&mut ui, &[F5, Up, Up, Down, Enter]);
+    assert_eq!(at(&ui).goal, Some(1));
+    refused(
+        &mut ui,
+        &[F1],
+        "Apply",
+        "Not known yet",
+        Some("proving-notice-unknown"),
+    );
+    refused(
+        &mut ui,
+        &[F3],
+        "Auto",
+        "The goal is not known yet",
+        Some("proving-notice-auto-unknown"),
+    );
+
+    let mut ui = marked();
+    try_open(&mut ui, "tg2");
+    aply(&mut ui, "a1k");
+    press(&mut ui, &[F2]);
+    refused(
+        &mut ui,
+        &[F1],
+        "Use",
+        "No match",
+        Some("proving-notice-no-match"),
+    );
+    assert_eq!(at(&ui).view, mcui::View::Hyps);
+
+    let mut ui = ui_over(support::proving_bytes(), &[], &[]);
+    try_open(&mut ui, "tq");
+    select(&mut ui, "ax-5");
+    refused(
+        &mut ui,
+        &[F1],
+        "Apply",
+        "It breaks a distinct variable rule",
+        Some("proving-notice-distinct"),
+    );
+}
+
+/// A library of 17 theorems, each proved by one application of `a1i`.
+fn seventeen() -> Vec<u8> {
+    let theorems: String = (1..=17)
+        .map(|n| {
+            format!(
+                "${{ tp{n}.1 $e |- ph $. tp{n} $p |- ( ps -> ph ) $= wph wps tp{n}.1 a1i $. $}}\n"
+            )
+        })
+        .collect();
+    pack(&format!("{LOGIC}{theorems}"))
+}
+
+/// An interface over `bytes` whose status table already counts `known` proofs.
+fn counting(bytes: &[u8], known: usize) -> Ui {
+    let table = support::statuses(bytes, &[], &[]);
+    Ui::new(
+        vec![mcui::Installed {
+            name: "logic".into(),
+            bytes: bytes.to_vec(),
+        }],
+        Statuses {
+            libraries: vec![table],
+            my_proofs: known,
+        },
+    )
+    .unwrap()
+}
+
+/// Begins the proof of `label` with one step.
+fn begin(ui: &mut Ui, label: &str) {
+    try_open(ui, label);
+    assert_eq!(at(ui).steps, 0, "{label}");
+    aply(ui, "a1i");
+    assert_eq!(at(ui).steps, 1, "{label}");
+    while ui.depth() > 1 {
+        ui.press_settled(Clear);
+    }
+}
+
+const FULL: &str = "Sixteen proofs are kept, delete one to start another";
+
+#[test]
+fn the_17th_theorem_is_refused_each_of_the_16_opens_and_a_kept_one_is_not_counted_twice() {
+    let bytes = seventeen();
+    let mut ui = counting(&bytes, 0);
+    for n in 1..=16 {
+        begin(&mut ui, &format!("tp{n}"));
+    }
+    assert_eq!(kept(&ui).len(), 16);
+    let before = kept(&ui);
+    open(&mut ui, "tp17");
+    ui.press_settled(F4);
+    assert_eq!(notice(&ui), "Prove");
+    assert!(says(&ui.frame(), FULL));
+    check_frame(&ui.frame(), "proving-notice-full");
+    while ui.depth() > 1 {
+        ui.press_settled(Clear);
+    }
+    assert_eq!(kept(&ui), before);
+    for n in 1..=16 {
+        try_open(&mut ui, &format!("tp{n}"));
+        let now = at(&ui);
+        assert_eq!((now.steps, now.finished), (1, true), "tp{n}");
+        press(&mut ui, &[F4]);
+        assert_eq!(at(&ui).steps, 0, "tp{n}");
+        aply(&mut ui, "a1i");
+        while ui.depth() > 1 {
+            ui.press_settled(Clear);
+        }
+    }
+    assert_eq!(
+        kept(&ui),
+        before,
+        "opening and redoing a kept proof keeps 16"
+    );
+    typed_open_refused(&mut ui, "tp17");
+    try_open(&mut ui, "tp3");
+    press(&mut ui, &[F4]);
+    assert_eq!(at(&ui).steps, 0);
+    assert_eq!(kept(&ui).len(), 15, "a proof undone to nothing is not kept");
+    while ui.depth() > 1 {
+        ui.press_settled(Clear);
+    }
+    begin(&mut ui, "tp17");
+    assert_eq!(kept(&ui).len(), 16);
+}
+
+fn typed_open_refused(ui: &mut Ui, label: &str) {
+    open(ui, label);
+    ui.press_settled(F4);
+    assert_eq!(notice(ui), "Prove");
+    while ui.depth() > 1 {
+        ui.press_settled(Clear);
+    }
+}
+
+#[test]
+fn the_proofs_the_status_table_counts_are_kept_too() {
+    let bytes = seventeen();
+    let mut ui = counting(&bytes, 2);
+    for n in 1..=14 {
+        begin(&mut ui, &format!("tp{n}"));
+    }
+    assert_eq!(kept(&ui).len(), 14);
+    typed_open_refused(&mut ui, "tp15");
+
+    let mut donor = counting(&bytes, 0);
+    begin(&mut donor, "tp1");
+    let saved = kept(&donor).remove(0);
+    let mut full = counting(&bytes, 16);
+    typed_open_refused(&mut full, "tp1");
+    assert_eq!(full.restore_proof(saved), Ok(()));
+    try_open(&mut full, "tp1");
+    let now = at(&full);
+    assert_eq!((now.steps, now.finished), (1, true));
+}

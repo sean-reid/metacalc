@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod kit;
+
 use mcpack::library::{self, pack, pack_kernel};
 use mcpack::mm::{self, Database, Grammar, StmtId};
 use mcui::{Installed, Key, Status, Statuses, Ui};
@@ -323,20 +325,6 @@ pub fn open(ui: &mut Ui, label: &str) {
         ui.press_settled(Key::Down);
     }
     ui.press_settled(Key::Enter);
-}
-
-/// `saved` with `change` applied to its bytes and the header's sum written again, so the reader
-/// meets the change and not a wrong sum.
-pub fn forged(saved: &mcui::SavedProof, change: impl FnOnce(&mut Vec<u8>)) -> mcui::SavedProof {
-    let mut bytes = saved.bytes.clone();
-    change(&mut bytes);
-    let sum = |part: &[u8]| part.iter().fold(0u16, |a, &b| a.wrapping_add(u16::from(b)));
-    let check = sum(&bytes[..14]).wrapping_add(sum(&bytes[16..]));
-    bytes[14..16].copy_from_slice(&check.to_le_bytes());
-    mcui::SavedProof {
-        library: saved.library,
-        bytes,
-    }
 }
 
 /// Compares `frame` with the checked-in text art. With MCUI_BLESS set the art is rewritten first

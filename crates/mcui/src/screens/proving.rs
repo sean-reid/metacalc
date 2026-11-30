@@ -6,6 +6,7 @@ use crate::edit::{Editor, Hyp, Node, Picks, Snap, Standing};
 use crate::fold::{Layout, fitted};
 use crate::key::Key;
 use crate::proofs::SavedProof;
+use crate::status::Mark;
 use mcedit::GoalId;
 
 /// The word on the first key of the outline when the highlighted goal can be jumped to.
@@ -392,6 +393,10 @@ impl Proving {
     }
 
     pub fn state(&self, ctx: &Ctx) -> State {
+        let highlighted = match (&self.snap.picks, self.view) {
+            (Picks::List(list), View::Candidates) => list.get(self.picks.at),
+            _ => None,
+        };
         State::Proving {
             label: ctx.libs[self.library].label(self.theorem).to_string(),
             open: self.snap.open,
@@ -403,12 +408,9 @@ impl Proving {
                 View::Hyps => self.hyp.at,
                 View::Tree => self.tree.at,
             },
-            candidate: match (&self.snap.picks, self.view) {
-                (Picks::List(list), View::Candidates) => {
-                    list.get(self.picks.at).map(|p| p.label.clone())
-                }
-                _ => None,
-            },
+            candidate: highlighted.map(|p| p.label.clone()),
+            new_goals: highlighted.map(|p| p.new_goals),
+            mark: highlighted.and_then(|p| p.mark).map(Mark::glyph),
             steps: self.editor.steps(),
             replayed: self.editor.replayed(),
             undone: self.editor.undone(),

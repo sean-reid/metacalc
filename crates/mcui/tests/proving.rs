@@ -8,6 +8,7 @@ use mcpack::library;
 use mcpack::mm::{self, Grammar};
 use mcui::Key::{self, *};
 use mcui::{SavedProof, State, Ui, View};
+use support::kit::{at, forged, notice, offered, prove, replayed, select, undone};
 use support::{bare_bytes, check_frame, index_of, open, press, proving_bytes, ui_over};
 
 /// The checksum in a library's header.
@@ -17,77 +18,6 @@ fn library_crc(bytes: &[u8]) -> u32 {
 
 fn check(ui: &Ui, name: &str) {
     check_frame(&ui.frame(), name);
-}
-
-struct Where {
-    open: usize,
-    finished: bool,
-    view: View,
-    steps: usize,
-    candidate: Option<String>,
-    goal: Option<u32>,
-}
-
-fn at(ui: &Ui) -> Where {
-    match ui.state() {
-        State::Proving {
-            open,
-            finished,
-            view,
-            steps,
-            candidate,
-            goal,
-            ..
-        } => Where {
-            open,
-            finished,
-            view,
-            steps,
-            candidate,
-            goal,
-        },
-        other => panic!("not the proving screen: {other:?}"),
-    }
-}
-
-fn replayed(ui: &Ui) -> usize {
-    match ui.state() {
-        State::Proving { replayed, .. } => replayed,
-        other => panic!("not the proving screen: {other:?}"),
-    }
-}
-
-fn undone(ui: &Ui) -> usize {
-    match ui.state() {
-        State::Proving { undone, .. } => undone,
-        other => panic!("not the proving screen: {other:?}"),
-    }
-}
-
-fn notice(ui: &Ui) -> String {
-    match ui.state() {
-        State::Notice { title } => title,
-        other => panic!("not a notice: {other:?}"),
-    }
-}
-
-/// Opens theorem `label` of `bytes` and presses Try.
-fn prove(bytes: &[u8], label: &str) -> Ui {
-    let mut ui = ui_over(bytes.to_vec(), &[], &[]);
-    open(&mut ui, label);
-    ui.press_settled(F4);
-    ui
-}
-
-/// Moves the highlight to candidate `label`.
-fn select(ui: &mut Ui, label: &str) {
-    for _ in 0..300 {
-        if at(ui).candidate.as_deref() == Some(label) {
-            return;
-        }
-        ui.press_settled(Down);
-    }
-    panic!("no candidate {label}");
 }
 
 /// A proof in progress. After every operation, while the candidates are showing and their
@@ -562,7 +492,7 @@ fn a_saved_form_that_does_not_fit_is_refused() {
     p.aply("ax-mp");
     let saved = p.saved();
     let mut ui = ui_over(bytes.clone(), &[], &[]);
-    let wrong = |f: &dyn Fn(&mut Vec<u8>)| support::forged(&saved, f);
+    let wrong = |f: &dyn Fn(&mut Vec<u8>)| forged(&saved, f);
     let number = |label: &str| (index_of(&bytes, label) as u16).to_le_bytes();
     use mcui::RestoreError::*;
     let mut elsewhere = saved.clone();
@@ -661,7 +591,7 @@ fn groups_that_do_not_describe_the_steps_are_refused() {
     for (name, change) in cases {
         let mut ui = ui_over(bytes.clone(), &[], &[]);
         assert_eq!(
-            ui.restore_proof(support::forged(&saved, change)),
+            ui.restore_proof(forged(&saved, change)),
             Err(mcui::RestoreError::Unreadable("the saved proof is damaged")),
             "{name}"
         );
@@ -677,7 +607,7 @@ fn a_saved_proof_with_a_broken_distinct_variable_rule_is_refused() {
     let bytes = proving_bytes();
     let saved = crafted(&bytes, "tq", &["axq"]);
     let ax5 = (index_of(&bytes, "ax-5") as u16).to_le_bytes();
-    let bad = support::forged(&saved, |b| b[17..19].copy_from_slice(&ax5));
+    let bad = forged(&saved, |b| b[17..19].copy_from_slice(&ax5));
     let mut ui = ui_over(bytes.clone(), &[], &[]);
     assert_eq!(
         ui.restore_proof(bad),
@@ -691,7 +621,7 @@ fn a_goal_that_no_longer_exists_falls_back_to_the_first_open_goal() {
     let mut p = Prover::new(proving_bytes(), "a1i");
     p.aply("ax-mp");
     for goal in [200u8, 0, 0xff] {
-        let saved = support::forged(&p.saved(), |b| b[11] = goal);
+        let saved = forged(&p.saved(), |b| b[11] = goal);
         let mut fresh = ui_over(p.bytes.clone(), &[], &[]);
         fresh.restore_proof(saved).unwrap();
         open(&mut fresh, "a1i");
@@ -712,7 +642,7 @@ fn a_saved_proof_from_another_version_of_the_library_is_refused() {
     );
     let mut same = ui_over(proving_bytes(), &[], &[]);
     assert_eq!(same.restore_proof(saved.clone()), Ok(()));
-    let damaged = support::forged(&saved, |b| b[12] = 5);
+    let damaged = forged(&saved, |b| b[12] = 5);
     assert!(matches!(
         same.restore_proof(damaged),
         Err(mcui::RestoreError::Unreadable("the saved proof is damaged"))
@@ -754,7 +684,7 @@ fn a_save_of_another_version_is_refused_as_damaged() {
     let mut same = ui_over(proving_bytes(), &[], &[]);
     for version in [0, 2] {
         assert_eq!(
-            same.restore_proof(support::forged(&saved, |b| b[4] = version)),
+            same.restore_proof(forged(&saved, |b| b[4] = version)),
             Err(mcui::RestoreError::Unreadable("the saved proof is damaged"))
         );
     }
@@ -881,19 +811,6 @@ fn no_key_press_replays_the_steps_before_it_but_undo() {
         "{} keys: total {total:.1} ms, worst {max:.1} ms, first ten {first:.1} ms, last ten {last:.1} ms",
         times.len()
     );
-}
-
-/// The labels of the candidates the screen lists for its open goal, top to bottom.
-fn offered(ui: &mut Ui) -> Vec<String> {
-    let mut seen: Vec<String> = Vec::new();
-    for _ in 0..400 {
-        match at(ui).candidate {
-            Some(label) if !seen.contains(&label) => seen.push(label),
-            _ => break,
-        }
-        ui.press_settled(Down);
-    }
-    seen
 }
 
 #[test]
