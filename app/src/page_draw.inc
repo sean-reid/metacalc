@@ -14,6 +14,7 @@
 #if $ != far_table_end
  .error "the far entries are not the same size on every page"
 #endif
+#define FM_EMBEDDED
 #define UI_EMBEDDED
 #include "ui.z80"
 #if (UI_FONT_CH_39 - UI_FONT_CH_30) != 9
@@ -22,7 +23,6 @@
 #define FAR_ALIASES
 #include "far_reader.inc"
 #undef FAR_ALIASES
-#define FM_EMBEDDED
 #include "fm/fm.z80"
 #define FAR_UNALIASES
 #include "far_reader.inc"

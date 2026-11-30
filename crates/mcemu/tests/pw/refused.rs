@@ -45,12 +45,14 @@ fn with_ports(bytes: &[u8], (port5, port7, ei, speed): (u8, u8, bool, u8)) -> Ri
 }
 
 #[test]
-fn a_start_that_reaches_the_tables_clears_the_ready_mark_whatever_it_holds() {
+fn a_start_that_reaches_the_tables_sets_fm_walked_over_fms_mark_and_its_own_over_any_other() {
     let all = exits();
     let magic = constant_of(PW.labels, "READY_MAGIC") as u16;
     let owned = constant_of(PW.labels, "FM_OWNED") as u16;
+    let walked = constant_of(PW.labels, "FM_WALKED") as u16;
+    let own = constant_of(PW.labels, "PW_MARK_OWN") as u16;
     let mut cleared = 0;
-    for name in ["ok", "underflow", "forward reference", "858 links"] {
+    for name in ["ok", "underflow", "forward reference", "361 links"] {
         let e = all.iter().find(|e| e.name == name).unwrap();
         for (what, value) in [
             ("a stale value", 0x1234),
@@ -65,13 +67,14 @@ fn a_start_that_reaches_the_tables_clears_the_ready_mark_whatever_it_holds() {
                 regs.bc = budget;
                 let mut out = rig.call(SHAPE, regs);
                 let at = format!("{name} from {what} at budget {budget}");
-                assert_eq!(mark(&mut rig), 0, "{at}: after the start");
+                let left = if value == owned { walked } else { own };
+                assert_eq!(mark(&mut rig), left, "{at}: after the start");
                 cleared += 1;
                 while out.status() == MORE {
                     out = rig.more(budget);
                 }
                 assert_eq!(out.status(), e.status, "{at}");
-                assert_eq!(mark(&mut rig), 0, "{at}: after the walk");
+                assert_eq!(mark(&mut rig), left, "{at}: after the walk");
             }
         }
     }
@@ -83,9 +86,9 @@ fn a_continue_and_a_find_leave_the_ready_mark_as_it_is() {
     let bytes = fixture();
     let tc = provable(&bytes).unwrap();
     let n = number_of(&bytes, WALKED);
-    let magic = constant_of(PW.labels, "READY_MAGIC") as u16;
-    let owned = constant_of(PW.labels, "FM_OWNED") as u16;
-    for value in [magic, owned, 0x1234] {
+    let walked = constant_of(PW.labels, "FM_WALKED") as u16;
+    let own = constant_of(PW.labels, "PW_MARK_OWN") as u16;
+    for value in [walked, own] {
         let mut rig = opened(&bytes);
         assert_eq!(rig.call(SHAPE, regs_with(n, tc, 4)).status(), MORE);
         set_mark(&mut rig, value);
@@ -115,6 +118,43 @@ fn a_continue_and_a_find_leave_the_ready_mark_as_it_is() {
 }
 
 #[test]
+fn a_continue_and_a_find_refuse_a_mark_that_is_neither_of_the_walks_and_change_nothing() {
+    let bytes = fixture();
+    let tc = provable(&bytes).unwrap();
+    let n = number_of(&bytes, WALKED);
+    let magic = constant_of(PW.labels, "READY_MAGIC") as u16;
+    let owned = constant_of(PW.labels, "FM_OWNED") as u16;
+    let walked = constant_of(PW.labels, "FM_WALKED") as u16;
+    for value in [magic, owned, walked + 1, 0x1234, 0] {
+        let mut rig = opened(&bytes);
+        assert_eq!(rig.call(SHAPE, regs_with(n, tc, 4)).status(), MORE);
+        set_mark(&mut rig, value);
+        let page = rig.m.ram_page(SPARE_PAGE).to_vec();
+        rig.seed_result();
+        let block = rig.peek(BUF, 0x200);
+        assert_eq!(rig.more(4).status(), NO_WALK, "a continue at {value:X}");
+        assert_eq!(rig.find(1).status(), NO_TABLE, "a find at {value:X}");
+        assert_eq!(mark(&mut rig), value);
+        assert_eq!(
+            rig.m.ram_page(SPARE_PAGE).to_vec(),
+            page,
+            "{value:X}: the spare page"
+        );
+        assert_eq!(rig.peek(BUF, 0x200), block, "{value:X}: the block");
+        set_mark(&mut rig, walked);
+        let mut out = rig.more(4);
+        while out.status() == MORE {
+            out = rig.more(4);
+        }
+        assert_eq!(
+            out.status(),
+            ST_OK,
+            "the walk goes on once the mark is the walk's"
+        );
+    }
+}
+
+#[test]
 fn kernel_init_then_a_walk_then_kernel_verify_is_refused_by_the_kernel() {
     let bytes = fixture();
     let tc = provable(&bytes).unwrap();
@@ -139,7 +179,8 @@ fn kernel_init_then_a_walk_then_kernel_verify_is_refused_by_the_kernel() {
     rig.seed_result();
     let (status, mores) = rig.sliced(n, tc, 4);
     assert_eq!((status, mores > 0), (ST_OK, true));
-    assert_eq!(mark(&mut rig), 0);
+    let own = constant_of(PW_KERNEL.labels, "PW_MARK_OWN") as u16;
+    assert_eq!(mark(&mut rig), own);
     assert_eq!(rig.kernel_verify(usize::from(n)), malformed, "after a walk");
     for (regs, want) in [
         (
@@ -186,7 +227,7 @@ fn a_start_refused_before_its_first_write_leaves_the_spare_page_the_block_and_th
         [2, 3, 4, 5, 9, 42, 44]
     );
     for e in &early {
-        for value in ["READY_MAGIC", "FM_OWNED"] {
+        for value in ["FM_WALKED", "PW_MARK_OWN"] {
             let mut rig = Rig::with_image(PW);
             prime(&mut rig);
             rig.load(&walked);

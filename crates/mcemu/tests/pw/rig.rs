@@ -12,7 +12,7 @@ pub const PW: Image = Image {
 pub const PW_KERNEL: Image = Image {
     code: include_bytes!(concat!(env!("OUT_DIR"), "/pw_kernel_test.bin")),
     labels: include_str!(concat!(env!("OUT_DIR"), "/pw_kernel_test.lab")),
-    org: 0x4000,
+    org: 0x3000,
 };
 
 pub const SHAPE: &str = "PW_SHAPE";
@@ -41,6 +41,7 @@ pub const PLACE: u8 = 47;
 pub const NO_TABLE: u8 = 48;
 pub const LINKS: u8 = 49;
 pub const SUBGOALS: u8 = 50;
+pub const HYPS: u8 = 51;
 pub const NONE: u8 = 9;
 
 pub const MORE_ENTRY: &str = "PW_MORE";

@@ -44,6 +44,22 @@
 ;                                floats included, or its own address when it takes none
 ;                        +16  n  its subgoals' numbers in order, a shared goal once for each use
 ;                      and on any other status the block is not written.
+;   pw_goal       in:  A = the number of a goal of the table a walk made, from 0, the root last; BC = the
+;                      budget, in units of work, 0 meaning no cut; DE = a buffer of 255 bytes in bank B,
+;                      clear of the reader's state. Starts the build of that goal's statement and
+;                      abandons any other.
+;   pw_goal_more  in:  BC = the budget; DE = the same buffer. Goes on with a build a start left.
+;   Both end in PW_ST_MORE, 45, when the budget is spent with work left. On status 0: B = the
+;                      token count, the typecode included; the buffer holds the tokens, a symbol id a
+;                      byte, the typecode first; HL = the length in bytes of the tree, which lies
+;                      with its length word (2 bytes) at fv_tre in the tree store FM_TREES, not yet
+;                      part of the store: the call does not move fv_tre; C = 0 for a goal built by
+;                      replacement, 1 for a hypothesis of the theorem, with E = its number among the
+;                      essential ones, from 0, as fm_statement numbers them, 2 for the theorem's
+;                      conclusion (E = 0 then and for C = 0). A hypothesis goal that is also the
+;                      root gives C = 1. On any other status the buffer is not written and nothing of
+;                      the tree store below fv_tre is. Registers other than IX, IY are destroyed,
+;                      and A = the status with the zero flag set exactly when it is 0.
 ;
 ; Method. lib_proof says where the theorem's record, reference list and proof lie. The walk maps the
 ; flash page that holds them in bank B through port 7 and reads them in place, and reads the head of
@@ -56,7 +72,10 @@
 ; takes nothing and is a syntax statement; any other is an assertion, which takes as many entries as it has hypotheses and is a goal when its
 ; conclusion's first symbol is the provable typecode. The numbers after the references name the
 ; saved steps, each a copy of an entry, whose address is that of the step that reuses it; FFh saves
-; the top entry. A goal's subgoals are the goal entries among those its step takes, in order, and
+; the top entry; at each marker the walk keeps where the entry it saves began and where the marker is
+; (PW_SAVEB). A goal's step applies a record whose float hypotheses come first, and the walk keeps in
+; PW_FEND the address of the first step of the first entry after that many among those the step
+; takes. A goal's subgoals are the goal entries among those its step takes, in order, and
 ; its size is one more than their sizes. A number of F0h to FEh takes the next byte, as the kernel
 ; decodes it. A conclusion that starts with another typecode, and a proof whose one entry is a
 ; syntax statement, give PW_ERR_SYNTAX, the host model's "it proves a syntax statement". A variable step is never a goal.
@@ -72,54 +91,75 @@
 ; record head read or a step that makes a goal.
 ;
 ; Memory. The session writes the spare page, KERNEL_RAM_PAGE in bank C through port 5, only in the
-; bytes below and in the kernel's ready mark, and the walk's own stack is among them. The bytes are
-; fm's statement store and, in FM_LOW, its symbol width cache FM_SYMW and FM_SYMF, so a start
-; leaves fm closed, its statements and its cache gone. In FM_TOKENS ($F100, all $C00 bytes):
-;   PW_ENTRIES $F100 256  the stack's goal numbers, FFh a syntax statement
-;   PW_STARTS  $F200 512  the address of the first step of each stack entry, 2 bytes
-;   PW_SAVED   $F400 512  the saved entries' goal numbers
-;   PW_SIZES   $F600 768  the subtree size of each goal, 3 bytes, 765 used
-;   PW_MEMO    $F900 1024 for each reference, the hypothesis count of the assertion it names and 1
-;                         when its conclusion starts with the provable typecode; a dummy gives 0 and 0
-; and in FM_LOW from +$100 for $D00 bytes, $C700 to $D3FF:
+; bytes below and in the kernel's ready mark, and the walk's own stack is among them. They are fm's
+; statement store, FM_TOKENS, and parts of FM_LOW (fm/ram.inc). A load of fm writes FM_HDR, FM_TOKENS
+; from its start upward, FM_SYMW and FM_SYMF, and leaves FM_KEEP_LOW and FM_KEEP_HIGH alone until
+; fm_nodes builds a node table. What a goal's statement pass reads after other loads lies in those
+; two ranges; what only the walk and pw_find read lies in the bytes a load writes.
+; In FM_KEEP_LOW, $C700 to $CBFF ($500 bytes, 1,260 used and the stack's room):
 ;   PW_VARS    $C700 $80  the variables; the mark at +0, the persistent ones from +1 to +$2F, their
 ;                         sum at +$30, then the ones of one call
 ;   PW_STEP    $C780 510  the goal table, a column for each field and two bytes a goal: the address
-;   PW_BEGIN   $C97E 510  of the step that proves it, of the first step it takes, what it applies as
-;   PW_BY      $CB7C 510  pw_find gives it (bit 15 set for a hypothesis), and where its subgoals begin
-;   PW_LSTART  $CD7A 510  in the links; a goal's subgoal count is the next goal's start, the last
-;                         one's the links, less its own
-;   PW_HYPK    $CF78 255  for each hypothesis of the theorem, 0 for a syntax statement, else its rank
-;                         among the essential ones
-;   PW_LINKS   $D077 857  the subgoals of the goals one after the other, a goal's number a byte
-;   the stack   down from PW_STACK_TOP $D400: 6 bytes at most, with $10 bytes reserved under the links
+;   PW_BEGIN   $C97E 510  of the step that proves it and of the first step it takes
+;   PW_HYPK    $CB7C 112  for each hypothesis of the theorem, 0 for a syntax statement, else its
+;                         rank among the essential ones
+;   the stack  down from PW_STACK_TOP $CC00: 6 bytes at most, with $10 bytes reserved under it
+; In FM_KEEP_HIGH, $CE00 to $D3FF (1,534 of 1,536 bytes):
+;   PW_SAVEB   $CE00 1024 for each save marker in order, 4 bytes: the address of the first step of
+;                         the entry it saves and the address of the marker
+;   PW_FEND    $D200 510  for each goal, 2 bytes: the address where its float arguments end, that
+;                         of the first step of the first entry after the floats among those its step
+;                         takes, or its own step's address when it takes none, and for a goal that is
+;                         a hypothesis of the theorem, its own step's address
+; Over FM_SYMW and FM_SYMF, $CC00 to $CDFF:
+;   PW_BY      $CC00 510  what each goal applies as pw_find gives it (bit 15 set for a hypothesis)
+; In FM_TOKENS ($F100, all $C00 bytes, 3,067 used):
+;   PW_ENTRIES $F100 256  the stack's goal numbers, FFh a syntax statement
+;   PW_STARTS  $F200 512  the address of the first step of each stack entry, 2 bytes
+;   PW_SAVED   $F400 256  the saved entries' goal numbers
+;   PW_MEMO    $F500 384  for each reference, the hypothesis count of the assertion it names and its
+;                         float count, the floats being the first hypotheses; a dummy gives 0 and 0
+;   PW_MEMO_BITS $F680 24 one bit for each reference, set when its conclusion starts with the
+;                         provable typecode; a start clears the bytes the list uses and no others
+;   PW_SIZES   $F698 765  the subtree size of each goal, 3 bytes
+;   PW_LSTART  $F995 510  where each goal's subgoals begin in the links; a goal's subgoal count is
+;                         the next goal's start, the last one's the links, less its own
+;   PW_LINKS   $FB93 360  the subgoals of the goals one after the other, a goal's number a byte
 ; and one more word of the kernel's first page, the ready mark kv_ready (KERNEL_RAM_LOW + $A0, 2
-; bytes), which a start clears: see the kernel's mark below. The walk writes
-; nothing else on the spare page but the reader's bounce buffer, and in bank B only the reader's
-; state: what lib_proof and the record reads write, and lr_bufp, lr_scratch, lr_tr, lr_k and lr_cn
-; for the entries' arguments; and the caller's block. It never writes the rest of the kernel's
-; first page, fm's variables, the open mark or FM_STACK, the first $100 bytes of FM_LOW or its
-; bytes from +$E00. PW_BY, PW_LSTART and PW_HYPK lie over FM_SYMW (FM_LOW + $600) and FM_SYMF
-; (FM_LOW + $700). The bytes of FM_TOKENS and FM_LOW above belong to the walk from the first write
-; of a start until fm is opened again or the kernel runs.
+; bytes), which a start sets to FM_WALKED or PW_MARK_OWN: see the kernel's mark below. The walk writes nothing else on the
+; spare page but the reader's bounce buffer, and in bank B only the reader's state: what lib_proof
+; and the record reads write, and lr_bufp, lr_scratch, lr_tr, lr_k and lr_cn for the entries'
+; arguments; and the caller's block. It never writes the rest of the kernel's first page, fm's
+; variables, the open mark or FM_STACK, the first $100 bytes of FM_LOW, the bytes of FM_KEEP_LOW and
+; FM_KEEP_HIGH that no table above names, or FM_LOW from +$E00. The bytes of FM_TOKENS and FM_LOW
+; above belong to the walk from the first write of a start until fm is opened again or the kernel
+; runs; the tables of FM_KEEP_LOW and FM_KEEP_HIGH survive the loads of fm and the others do not.
+; The save and float end columns are written as the walk passes each marker and makes each goal, so
+; a cut walk leaves them as an uncut one does.
 ;
 ; The kernel's mark. The borrowed bytes of FM_LOW hold the kernel's floats, stack, cache of sound
 ; records, saved starts and the first plane of its CRC table, and kernel_verify trusts the cache
 ; whenever kv_ready holds READY_MAGIC. A start that reaches the tables reads kv_ready before its
-; first write to the borrowed bytes, whatever it holds, writes 0 there: the kernel refuses until
-; kernel_init has run, and fm's next session finds a mark that is not its own and closes as it does
-; after any kernel entry, its statements and its symbol width cache lost. A caller that draws after
-; a walk calls fm_open again, which rebuilds the cache and the statement store. The walk never
-; writes FM_OWNED or READY_MAGIC. A continue and a find do not touch the mark, and a start that
-; returns before its first write leaves it.
+; first write to the borrowed bytes, writes FM_WALKED there when it held FM_OWNED or FM_WALKED and
+; PW_MARK_OWN otherwise, a word that is none of 0, READY_MAGIC, FM_OWNED and FM_WALKED, so that a
+; failed or refused kernel_init, which leaves 0 after it may have cleared the caches that lie over
+; the tables, is not taken for a walk: the kernel refuses until kernel_init has run, and fm's next session but fm_drop finds a
+; mark that is not its own and closes as it does after any kernel entry, its statements and its
+; symbol width cache lost. A caller that draws after a walk calls fm_open again, which rebuilds the
+; cache and the statement store, or fm_drop, which takes the walk over (fm/fm.z80 gives the whole
+; order). The walk never writes FM_OWNED or READY_MAGIC. A continue and a find do not write the
+; mark, and a start that returns before its first write leaves it. A continue and a find refuse
+; with 48 unless the mark is FM_WALKED or PW_MARK_OWN, so a kernel call, an fm session or a load since the
+; walk made it something else.
 ;
 ; Fm's statements. A start that returns anything but a refusal before its first write destroys the
 ; statements fm has loaded and its symbol width cache and closes fm through the mark: the caller
-; calls fm_open, then loads the statements again with fm_assertion or fm_statement. A start that returns 4, 2 or 5, or 3 or 9 from the reader's lookup, or 3 for a
-; conclusion it cannot read, 42 for a conclusion of another typecode or 44 for more than 512
-; references, writes nothing in the borrowed bytes or in the kernel's mark and leaves a table and a
-; walk as they were. What it does write: the reader's scratch in bank B, and, for the returns 3, 9,
-; 42 and 44, which have read the library, LIB_BOUNCE on the spare page through lr_read. A continue
+; calls fm_open, then loads the statements again with fm_assertion or fm_statement. A start that
+; returns 4, 2 or 5, or 3 or 9 from the reader's lookup, or 3 for a conclusion it cannot read, 42 for
+; a conclusion of another typecode, 44 for more than 192 references or 51 for a theorem of more than
+; 112 hypotheses, writes nothing in the borrowed bytes or in the kernel's mark and leaves a table and
+; a walk as they were. What it does write: the reader's scratch in bank B, and, for the returns 3, 9,
+; 42, 44 and 51, which have read the library, LIB_BOUNCE on the spare page through lr_read. A continue
 ; and a find write lr_bufp and lr_scratch or lr_tr before they check their block and the mark.
 ; A continue that returns 46 or 2 and a find that returns 2 write nothing else. A find that
 ; returns 48 has two exits: the check of the mark and the sum, before the session, writes nothing
@@ -155,12 +195,19 @@
 ; How long interrupts stay off. A unit is the most the walk does between two looks at the budget,
 ; so a slice is its setup, at most its budget of units and its exit. The figures here are the cost
 ; of the whole call, an upper bound of the time with interrupts off, which a start's lookups
-; shorten. At 6 MHz, over every theorem of ring, on the stub OS: a start costs at most 48,644
-; T-states and a continue at most 18,155 with a budget of 1, and the continue is the worst unit
-; with the entry and exit of its call; with a budget of 26, PW_IDLE_BUDGET, which an idle hook
-; passes, a start costs at most 107,369 and a continue 103,999. A budget of 0 is no cut: the call
-; and its interrupts-off window last for the whole walk, 1,175,223 T-states for the worst theorem
+; shorten. At 6 MHz, over every theorem of ring, on the stub OS: a start costs at most 48,857
+; T-states and a continue at most 18,549 with a budget of 1, and the continue is the worst unit
+; with the entry and exit of its call; with a budget of 24, PW_IDLE_BUDGET, which an idle hook
+; passes, a start costs at most 104,909 and a continue 105,998. A budget of 0 is no cut: the call
+; and its interrupts-off window last for the whole walk, 1,272,861 T-states for the worst theorem
 ; of ring.
+; A goal build's calls keep interrupts off from pw_iff to the return. At 6 MHz over every goal of ring
+; on the reference OS, through the far entries: a start or a continue at PW_GOAL_BUDGET, 1, costs at
+; most 110,470 T-states (30,880 for the dearest start, a unit being the dearest one of the call: a
+; step that applies an assertion with the entry and exit of its call). A budget of 0 is no cut: the
+; call holds interrupts off for the whole goal, 1,685,218 T-states for the worst, ringrng's goal 12
+; of 265 units. A unit costs 6,369 T-states all over all. On the stub OS the same figures are 110,225,
+; 30,635, 1,684,973 and 6,355, and a budget of 2 costs at most 117,109.
 
 ; Bounds. lib_proof checks that the theorem's record, reference list and proof lie in one 16 KB
 ; chunk and inside the library, and the walk reads them from the one page that shows it. The head of
@@ -168,8 +215,10 @@
 ; in and the end of the library: a directory entry or a record the format forbids, or that leaves
 ; its chunk, gives 3.
 ;
-; Stack. On the caller's stack a start goes at most 10 bytes below the return address, 2 for the
-; call of lib_proof and its 8. A continue and a find go at most 4 on every exit, a refusal 2
+; Stack. On the caller's stack a start goes at most 12 bytes below the return address, 2 for the
+; call of lib_proof and its 10: when a record's hypotheses run past the reader's 32 byte window,
+; lib_record refills it through lr_record, lw_need, lr_rd and lr_read, 2 bytes a call; a record whose
+; hypotheses fit the window, and lib_proof's own refills, go 10 or less. A continue and a find go at most 4 on every exit, a refusal 2
 ; included: lr_chkbuf's call, 2, and the push of DE in lr_overlap, which runs when the block
 ; starts below the end of the reader's state; the check of the mark pushes 2 once. On the private
 ; stack a start and a continue go 6 bytes below its top and a find 4.
@@ -179,7 +228,8 @@
 ; count, 3 for a record or proof it refuses, 9 for an axiom; 3 for a conclusion with no symbol or
 ; one that cannot be read. The walk's own are 32 and up, so that none is a reader's 1 to 10:
 ;   PW_ERR_SYNTAX         42  the conclusion starts with another typecode than A
-;   PW_ERR_REFS           44  more than 512 references
+;   PW_ERR_REFS           44  more than 192 references
+;   PW_ERR_HYPS           51  more than 112 hypotheses, floats included
 ; then, as the reference list is read in order, before the first step, 3 for a referenced assertion's directory entry or record
 ; the format forbids or that leaves the library, and
 ;   PW_ERR_FORWARD        34  a reference to an assertion at or after the theorem, used or not
@@ -188,10 +238,10 @@
 ;   PW_ERR_BAD_REF        33  a number past the references and the saved steps made so far
 ;   PW_ERR_UNDERFLOW      32  a reference takes more entries than the stack holds
 ;   PW_ERR_SAVE_EMPTY     35  a save marker with an empty stack
-;   PW_ERR_SAVED          40  a 513th save marker
+;   PW_ERR_SAVED          40  a 257th save marker
 ; and in a step that makes a goal, after the underflow check, for each subgoal in order
 ;   PW_ERR_SUBGOALS       50  a 32nd subgoal of one goal
-;   PW_ERR_LINKS          49  a subgoal past the 857th link of the table
+;   PW_ERR_LINKS          49  a subgoal past the 360th link of the table
 ;   PW_ERR_TOTAL          43  the sum of the subgoals' sizes past 16,777,215
 ; and then for the goal
 ;   PW_ERR_GOALS          38  a 256th distinct goal, checked before its size is made
@@ -207,9 +257,72 @@
 ;   PW_ERR_NO_TABLE       48  pw_find with no walk that returned 0, or one whose table is not one
 ;                             the walk makes
 ; pw_more and pw_find give 2 for a block that is not wholly in bank B or touches the state block.
-; The caps on the entries and the saved steps, PW_MAX_ENTRIES and PW_MAX_SAVED, are the kernel's
-; CAP_STACK_ENTRIES and CAP_SAVED_ENTRIES (kernel/ram.inc); the other numbers are PW_MAX_GOALS,
-; PW_MAX_SUBGOALS, PW_MAX_LINKS and PW_MAX_REFS, all in pw/ram.inc.
+; The cap on the entries, PW_MAX_ENTRIES, is the kernel's CAP_STACK_ENTRIES (kernel/ram.inc); the
+; cap on save markers, PW_MAX_SAVED, 256, is not the kernel's CAP_SAVED_ENTRIES, 512, on purpose: a
+; proof past the walk's cap checks and cannot be shown. The other numbers are PW_MAX_GOALS,
+; PW_MAX_SUBGOALS, PW_MAX_LINKS, PW_MAX_REFS and PW_MAX_HYPS, all in pw/ram.inc.
+
+; Goal builds. A goal that applies an assertion is the stored tree of that assertion's conclusion with
+; each variable replaced by the tree of the matching float's argument, and its conclusion's symbols
+; likewise. The arguments are built by running the proof's steps from the goal's first step
+; (PW_BEGIN) to the end of its float arguments (PW_FEND) on a stack of entries on the scratch, each
+; step that applies an assertion built the same way from that assertion's own record and stored
+; tree, a syntax axiom or a syntax theorem alike, a float of the theorem or a dummy variable the
+; variable alone. A saved step used again runs the steps of the entry from PW_SAVEB's first step to
+; its marker above the entries held, under a frame of 6 bytes, and must leave one entry; a saved
+; goal is refused. A goal that is a hypothesis of the theorem or the root copies its stored tree
+; and symbols. The tree is read from flash by a reader of its own: the trees section's row of the
+; assertion, then the trees of its essential hypotheses skipped by their lengths, then the
+; conclusion's, each pointer checked against its page and the library's end (status 3), as the walk
+; reads a record's head. A syntax index in a stored tree is only copied and counted: nothing is read
+; through it, and fm refuses one past the syntax table when it builds the node table. The goal's own
+; step address and the second byte of a number are checked against the proof's bounds (PW_ERR_STEP),
+; and the end of the theorem's hypotheses a float's number skips to against its record's page.
+; Units: a proof step run, a save marker passed, or the one statement copied; the finishing of a
+; goal is not one, so a goal of U units ends in the slice of its last unit and one of none ends in
+; the first call.
+; Memory. A goal build reads PW_VARS' persistent bytes, PW_STEP, PW_BEGIN, PW_HYPK, PW_SAVEB and
+; PW_FEND, and from flash the records, trees and proof; not PW_BY, PW_LSTART, PW_LINKS, PW_SIZES,
+; PW_SAVED or PW_MEMO. Its scratch is the spare page from fv_tokp, read at a start and kept, to $FDFF,
+; and nothing else outside PW_VARS, the tree store from fv_tre and the buffer is written:
+;   entries    grow up from fv_tokp: the address of the entry below (2), its tree's bytes (2), its
+;              nodes (2), its tokens (2), the tree, the tokens
+;   frames     grow down from $FE00, 6 bytes each: the step, the end and the base entry of the run
+;              under it
+;   floats     3 bytes each below the frames while a step is built: the variable's number, its entry
+; A step's entry is built above the entries, then moved down over those the step took.
+; PW_VARS keeps from $6C, as the walk's mark and sum do: a mark and the sum of the bytes after it,
+; the goal's number, fv_tokp, the top entry, the free end, the lowest frame, and the step, end and
+; base entry of the run in hand, and fm's generation byte fv_gen at the start ($6C to $7D). pw_shape and pw_find clear the mark, so a continue
+; after either is refused. The rest of one call's bytes, from $3E, are the call's.
+; Order checks, before any write and in the same window as the walk's: the walk's mark and sum as
+; a find needs them, kv_ready = PW_NEED_READY, fv_open = PW_NEED_OPEN and fv_walk nonzero; else
+; PW_ERR_NO_TABLE. A continue also needs its own mark and sum, else the same status, found in
+; the session before any write but the call's variables, and fv_gen as the start read it: every
+; fm_put, also a refused one, every fm_trim, fm_statement, fm_assertion, fm_drop and fm_open
+; changes it, so a continue after any of them is refused, whatever counts the store is back at.
+; Each of those calls raises the byte by exactly one; 256 of them between a start and its continue is the one case not seen.
+; Statuses of a goal build in the order found: the reader's 4 (closed) and 2 (the buffer), 48,
+; then PW_ERR_GOAL for a number at or past the table's goals, PW_ERR_SCRATCH for fv_tokp outside
+; fm's token store or past $FDFF, PW_ERR_STEP for a goal whose step is no hypothesis with a rank or
+; assertion, or whose float arguments' steps are not between the proof's first byte and its end.
+; Then as the pass meets them: 3 for a pointer off its page or the library; PW_ERR_GOALARG for a
+; step in a float argument that makes a goal (an essential hypothesis, an assertion of the provable
+; typecode, a saved goal); PW_ERR_SAVEDNO for a saved number past the markers; PW_ERR_SAVEDONE for
+; a saved entry that leaves no entry or more than one; PW_ERR_EMPTY for a step that takes more
+; entries than its run holds; PW_ERR_SCRATCH for entries, bytes or frames past the scratch;
+; PW_ERR_VAR for a variable that is no float of its record; PW_ERR_NOTREE for an assertion with no
+; stored tree; PW_ERR_TREE for a tree whose escape byte ends it, an argument entry with no token after its
+; typecode, which a packed library does not hold (a tree of no byte is the status of no tree); PW_ERR_FLOATS for float arguments
+; that leave other than the record's floats; then PW_ST_BIG for a goal of more than 255 nodes or
+; 255 tokens with its typecode and PW_ST_FULL for a tree that does not fit the store's free end.
+; Both are for the caller to draw as a number and an ellipsis.
+; Ports and interrupts as a continue's: ports 5 and 7 and the speed are the caller's again at every
+; exit, more and each refusal included, and interrupts stay off from pw_iff, which comes after the
+; checks of the buffer and of the reader, until the return. The goal builds' exit with status 0
+; leaves by pgo_window. Stack: at most 4 bytes below the return address on the caller's stack
+; (lr_chkbuf's call and the push in lr_overlap, then the push of the ports in pg_peek) and 8 on the
+; private one.
 
 #include "pw/ram.inc"
 #include "pw/head.inc"
@@ -217,3 +330,11 @@
 #include "pw/enter.inc"
 #include "pw/tables.inc"
 #include "pw/find.inc"
+#ifndef PW_NO_GOAL
+#include "pw/goal.inc"
+#include "pw/run.inc"
+#include "pw/apply.inc"
+#include "pw/build.inc"
+#else
+pg_run .equ pw_find_run
+#endif

@@ -6,7 +6,7 @@
 #endif
 
 #ifndef FM_VARS_SIZE
-FM_VARS_SIZE        .equ $DF
+FM_VARS_SIZE        .equ $E4
 #endif
 #if FM_VARS_SIZE > $100
  .error "FM_VARS_SIZE must leave the stack at FM_RAM + $100 alone"
@@ -54,16 +54,22 @@ FM_LAST             .equ FM_FIRST + FM_PLANE
 FM_DEPTH            .equ FM_LAST + FM_PLANE
 FM_FOLDS             .equ FM_DEPTH + FM_PLANE
 FM_LOW_USED         .equ FM_FOLDS + FM_PLANE - FM_LOW
-#ifndef FM_LOW_FREE
-FM_LOW_FREE         .equ $280
-#endif
+FM_TREES            .equ FM_LOW + FM_LOW_USED
+FM_TREES_SIZE       .equ $300
 RAM_DISJOINT(FM_HDR, FM_HDR_SIZE, KSTACK, KSTACK_TOP - KSTACK, "the statement headers must stay off the kernel's stack page, which a refused kernel call writes")
-#if FM_LOW_USED > FM_LOW_SIZE
+#if (FM_LOW_USED + FM_TREES_SIZE) > FM_LOW_SIZE
  .error "FM_LOW_SIZE in ram_map.inc is smaller than what fm lays out"
 #endif
-#if (FM_LOW_USED + FM_LOW_FREE) > FM_LOW_SIZE
- .error "fm must leave $280 bytes of FM_LOW unused"
-#endif
+
+; What a load leaves alone in FM_LOW: a load writes FM_HDR, FM_TOKENS from its start, FM_SYMW and
+; FM_SYMF, and nothing else in FM_LOW until fm_nodes builds a node table. These two ranges keep
+; their bytes across every load.
+FM_KEEP_LOW         .equ FM_TLEN
+FM_KEEP_LOW_SIZE    .equ FM_SYMW - FM_TLEN
+FM_SYMS             .equ FM_SYMW
+FM_SYMS_SIZE        .equ FM_FIRST - FM_SYMW
+FM_KEEP_HIGH        .equ FM_FIRST
+FM_KEEP_HIGH_SIZE   .equ FM_LOW + FM_LOW_USED - FM_FIRST
 
 #define FM_NEXT 0
 #macro FM_VAR(name, offset, size)
@@ -184,12 +190,19 @@ FM_VAR(fv_kp, $D3, 1)
 FM_VAR(fv_kn, $D4, 1)
 FM_VAR(fv_kb, $D5, 2)
 FM_VAR(fv_nohdr, $D7, 8)
+FM_VAR(fv_tre, $DF, 2)
+FM_VAR(fv_walk, $E1, 1)
+FM_VAR(fv_fall, $E2, 1)
+FM_VAR(fv_gen, $E3, 1)
 
 FM_OPEN_MAGIC       .equ $464D
 FM_OWNED            .equ $4F46
-#if (FM_OWNED == READY_MAGIC) || (FM_OWNED == 0)
- .error "FM_OWNED must differ from the kernel's ready magic and from 0"
+FM_WALKED           .equ FM_OWNED + 1
+#if (FM_OWNED == READY_MAGIC) || (FM_OWNED == 0) || (FM_WALKED == READY_MAGIC) || (FM_WALKED == 0)
+ .error "FM_OWNED and FM_WALKED must differ from the kernel's ready magic and from 0"
 #endif
+FM_PUT_TREE         .equ $FE
+FM_RAM_TREE         .equ $FF
 FM_SPACE            .equ 2
 FM_ELLIPSIS         .equ 7
 FM_COUNTED          .equ 1

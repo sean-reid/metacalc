@@ -133,6 +133,8 @@ statement_body:
 	call fm_same_library
 	jp nz,fm_fail
 	ld a,(fv_k)
+	cp FM_PUT_TREE
+	jr z,sb_index
 	inc a
 	jr z,sb_conclusion
 	xor a
@@ -160,6 +162,7 @@ sb_skip:
 	ld hl,fv_j
 	inc (hl)
 	jr nz,sb_next
+sb_index:
 	ld a,FM_ERR_INDEX
 	jp fm_fail
 sb_conclusion:

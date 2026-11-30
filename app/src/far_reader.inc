@@ -34,6 +34,8 @@ FAR_DATA_ENTRY(lib_proof, far_lib_proof)
 FAR_DATA_ENTRY(pw_shape, far_pw_shape)
 FAR_DATA_ENTRY(pw_more, far_pw_more)
 FAR_DATA_ENTRY(pw_find, far_pw_find)
+FAR_DATA_ENTRY(pw_goal, far_pw_goal)
+FAR_DATA_ENTRY(pw_goal_more, far_pw_goal_more)
 #endif
 #ifdef FAR_ALIASES
 #define lib_read far_lib_read
@@ -67,6 +69,8 @@ FAR_DATA_ENTRY(pw_find, far_pw_find)
 #define pw_shape far_pw_shape
 #define pw_more far_pw_more
 #define pw_find far_pw_find
+#define pw_goal far_pw_goal
+#define pw_goal_more far_pw_goal_more
 #endif
 #ifdef FAR_UNALIASES
 #undef lib_read
@@ -100,4 +104,6 @@ FAR_DATA_ENTRY(pw_find, far_pw_find)
 #undef pw_shape
 #undef pw_more
 #undef pw_find
+#undef pw_goal
+#undef pw_goal_more
 #endif

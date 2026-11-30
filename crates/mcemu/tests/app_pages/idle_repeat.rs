@@ -14,27 +14,26 @@ const GAP: f64 = 92.5;
 /// One interrupt period and one step of the rig, in milliseconds.
 const TOLERANCE: f64 = 1.953 + 0.5;
 
-fn ms(us: u32) -> f64 {
-    f64::from(us) / 1000.0
-}
-
 /// Holds Down for `hold` ms and returns when scr_key was called and when idle slices began, from
-/// the press, then lets go and settles.
+/// the press, then lets go and settles. Times come from the machine's clock at 6 MHz, sampled after
+/// each 0.5 ms step: a step of the rig can run past its time, by more where the code runs with
+/// interrupts off, so the rig's own count of steps is not the time the OS saw.
 fn held_down(rig: &mut Rig, hold: u32) -> (Vec<f64>, Vec<f64>) {
     let mut keys_seen = rig.shell.scr_keys();
     let mut slices_seen = rig.state().logged;
-    let start = rig.t;
+    let start = rig.m().clock();
     rig.m().press_key(DOWN);
     let (mut keys, mut slices) = (Vec::new(), Vec::new());
     rig.watch(hold * 1000, |r| {
+        let since = f64::from(r.m().clock().wrapping_sub(start)) / 6_000.0;
         let now = r.shell.scr_keys();
         while keys_seen < now {
-            keys.push(ms(r.t - start));
+            keys.push(since);
             keys_seen += 1;
         }
         let logged = r.state().logged;
         while slices_seen < logged {
-            slices.push(ms(r.t - start));
+            slices.push(since);
             slices_seen += 1;
         }
     });

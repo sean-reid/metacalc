@@ -136,6 +136,19 @@ pub fn figures(speed: u8, mask: bool) -> BTreeMap<String, u16> {
 /// `figures` for a library: `before(n)` gives both on the list with the cursor on assertion `n`, `n`
 /// being an assertion with several statements and `plain` one with none but the conclusion. The keys that
 /// move the cursor are traced by path in theorem_paths.rs.
+/// Moves the cursor about for up to 60 keys until byte 8 of the frame is 0; whether it got there.
+pub fn reach_byte_8_clear(walker: &mut Walker) -> bool {
+    let moves = [(UP, Key::Up), (LEFT, Key::Left), (DOWN, Key::Down)];
+    for step in 0..60 {
+        if walker.frame()[8] == 0 {
+            break;
+        }
+        let (scan, key) = moves[step % 3];
+        walker.press(scan, key);
+    }
+    walker.frame()[8] == 0
+}
+
 pub fn figures_of(
     before: &dyn Fn(usize) -> Walker,
     (n, plain): (usize, usize),
@@ -178,10 +191,23 @@ pub fn figures_of(
             walker.press(LEFT, Key::Left);
         }
         walker.press(DOWN, Key::Down);
+        let quiet = matches!(name, "f5" | "letter");
+        let mut label = format!("key {name}");
+        if quiet && reach_byte_8_clear(&mut walker) {
+            label.push_str(" while byte 8 is 0");
+        }
         walker.list.run.m().press_key(scan);
         let t = walker.trace("theorem_key", mask, speed);
         walker.list.run.m().release_key(scan);
-        put(&format!("key {name}"), &[t]);
+        put(&label, &[t]);
+        if quiet {
+            let mut walker = at(n);
+            assert_eq!(walker.frame()[8], 1, "{name}: an opened screen follows");
+            walker.list.run.m().press_key(scan);
+            let t = walker.trace("theorem_key", mask, speed);
+            walker.list.run.m().release_key(scan);
+            put(&format!("key {name}"), &[t]);
+        }
     }
     let mut walker = at(n);
     walker.tap(F3);
@@ -231,7 +257,9 @@ pub fn depths(enter: u16, draw: u16) -> BTreeMap<String, u16> {
         ("key f3", 6),
         ("key f4", 6),
         ("key f5", 4),
+        ("key f5 while byte 8 is 0", 12),
         ("key letter", 4),
+        ("key letter while byte 8 is 0", 12),
     ]
     .map(|(name, depth)| (name.to_string(), depth))
     .into()

@@ -1,4 +1,4 @@
-use crate::caps::fanout;
+use crate::caps::{fanout, writable};
 use crate::guard::{Allowed, pattern, prime, stray};
 use crate::limits::*;
 use crate::proofs::*;
@@ -83,21 +83,21 @@ pub fn exits() -> Vec<Exit> {
     out.push(exit("256 distinct goals", chain(128, true), GOALS));
     out.push(exit("257 stack entries", deep(257), STACK));
     out.push(exit(
-        "513 saved steps",
+        "257 saved steps",
         {
             let mut proof = vec![Num(1)];
-            proof.extend(vec![Save; 513]);
+            proof.extend(vec![Save; 257]);
             one(&[], &proof)
         },
         SAVED,
     ));
     out.push(exit("a tree past 24 bits", doubling(24), TOTAL));
-    out.push(exit("513 references", references(513), REFS));
+    out.push(exit("193 references", references(193), REFS));
     let cap = usize::from(Rig::with_image(PW).label("PW_MAX_LINKS"));
     let mut arities = vec![31; cap / 31];
     arities.insert(0, cap % 31 + 1);
     let links = fanout(&arities);
-    out.push(exit("858 links", (links.bytes, links.n), LINKS));
+    out.push(exit("361 links", (links.bytes, links.n), LINKS));
     let wide = fanout(&[32]);
     out.push(exit("32 subgoals", (wide.bytes, wide.n), SUBGOALS));
     let (good, n) = one(&[], &[Num(1)]);
@@ -296,14 +296,14 @@ pub fn reaches_session(name: &str) -> bool {
             | "two entries"
             | "256 distinct goals"
             | "257 stack entries"
-            | "513 saved steps"
+            | "257 saved steps"
             | "a tree past 24 bits"
             | "no entry"
             | "cut number"
             | "forward reference"
             | "a referenced record past the library"
             | "a referenced directory entry past 24 bits"
-            | "858 links"
+            | "361 links"
             | "32 subgoals"
             | "a referenced hypothesis of a kind that is no kind"
             | "a referenced conclusion of length 0"
@@ -373,20 +373,8 @@ fn the_walk_writes_only_the_bytes_its_header_names() {
         let mut allowed = Allowed::of(PW);
         let vars = rig.label("PW_VARS");
         let used = rig.label("PW_USED");
-        let top = rig.label("PW_STACK_TOP");
-        let tokens = rig.label("FM_TOKENS");
-        let tokens_used = rig.label("PW_TOKENS_USED");
-        let low_end = top - rig.label("PW_STACK_ROOM");
-        allowed
-            .extra
-            .push((SPARE_PAGE, vars, usize::from(low_end - vars)));
-        allowed
-            .extra
-            .push((SPARE_PAGE, top - PRIVATE_DEPTH as u16, PRIVATE_DEPTH));
+        allowed.extra.extend(writable(&rig));
         allowed.extra.push((SPARE_PAGE, rig.label("KV_READY"), 2));
-        allowed
-            .extra
-            .push((SPARE_PAGE, tokens, usize::from(tokens_used)));
         if e.block < 0xC000 {
             allowed.extra.push((APP_PAGE, e.block, 8));
         }
@@ -407,6 +395,9 @@ fn the_walk_writes_only_the_bytes_its_header_names() {
             ("sizes", rig.label("PW_SIZES"), 3),
             ("hypothesis ranks", rig.label("PW_HYPK"), 1),
             ("references", rig.label("PW_MEMO"), 2),
+            ("reference bits", rig.label("PW_MEMO_BITS"), 1),
+            ("save columns", rig.label("PW_SAVEB"), 4),
+            ("float ends", rig.label("PW_FEND"), 2),
             ("steps", rig.label("PW_STEP"), 2),
             ("begins", rig.label("PW_BEGIN"), 2),
             ("applied", rig.label("PW_BY"), 2),
@@ -425,10 +416,13 @@ fn the_walk_writes_only_the_bytes_its_header_names() {
             "applied",
             "begins",
             "entries",
+            "float ends",
             "hypothesis ranks",
             "link starts",
             "links",
+            "reference bits",
             "references",
+            "save columns",
             "saved",
             "sizes",
             "starts",
@@ -502,18 +496,17 @@ fn an_interrupt_at_any_point_changes_nothing() {
             after += 997;
         }
         let page = rig.m.ram_page(SPARE_PAGE).to_vec();
-        let vars = usize::from(rig.label("PW_VARS") - 0xC000);
-        let top = usize::from(rig.label("PW_STACK_TOP") - 0xC000);
-        let tokens = usize::from(rig.label("FM_TOKENS") - 0xC000);
-        let used = usize::from(rig.label("PW_TOKENS_USED"));
         let ready = usize::from(rig.label("KV_READY") - 0xC000);
+        let kept: Vec<std::ops::Range<usize>> = writable(&rig)
+            .iter()
+            .map(|&(_, at, len)| usize::from(at - 0xC000)..usize::from(at - 0xC000) + len)
+            .collect();
         let stray: Vec<usize> = (0..page.len())
             .filter(|&at| {
                 page[at] != pattern(SPARE_PAGE, at)
                     && !(ready..ready + 2).contains(&at)
                     && !(bounce..bounce + 256).contains(&at)
-                    && !(vars..top).contains(&at)
-                    && !(tokens..tokens + used).contains(&at)
+                    && !kept.iter().any(|r| r.contains(&at))
             })
             .collect();
         assert!(stray.is_empty(), "{name}: {stray:x?}");

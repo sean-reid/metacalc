@@ -269,7 +269,7 @@ fn a_press_the_os_has_not_scanned_is_taken_before_the_next_slice(real: bool) {
     );
     assert_eq!(
         (port_only, scanned, in_slice),
-        if real { (10, 1, 1) } else { (10, 2, 0) },
+        if real { (10, 1, 1) } else { (11, 1, 0) },
         "presses seen only on the port, presses already scanned, presses taken in the running slice"
     );
 }

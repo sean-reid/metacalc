@@ -52,6 +52,13 @@ pws_provable:
 	or a
 	ret
 pws_refs_fit:
+	ld a,(lr_dnhyps)
+	cp PW_MAX_HYPS + 1
+	jr c,pws_hyps_fit
+	ld a,PW_ERR_HYPS
+	or a
+	ret
+pws_hyps_fit:
 	call pw_iff
 	ld e,0
 	jp pw_session
@@ -104,6 +111,21 @@ pw_peek:
 	ld a,KERNEL_RAM_PAGE
 pwk_window:
 	out (5),a
+	ld hl,(kv_ready)
+	ld a,h
+	cp FM_WALKED >> 8
+	jr z,pwk_hi
+	cp PW_MARK_OWN >> 8
+	jr nz,pwk_bad
+	ld a,l
+	cp PW_MARK_OWN & $FF
+	jr nz,pwk_bad
+	jr pwk_ready
+pwk_hi:
+	ld a,l
+	cp FM_WALKED & $FF
+	jr nz,pwk_bad
+pwk_ready:
 	ld a,(pv_mark)
 	cp e
 	jr nz,pwk_bad
@@ -164,8 +186,8 @@ pwk_off:
 ; in: B = the interrupt flag, E = 0 for a start, 1 for a continue, 2 for a find, interrupts off.
 ; pws_have takes C = port 5 and D = port 7 as the caller left them. The caller's ports and stack
 ; pointer are kept in the spare page and the walk goes on the private stack. No instruction between
-; the two stack changes touches the stack. A start clears kv_ready before it
-; writes anything else.
+; the two stack changes touches the stack. A start writes FM_WALKED or PW_MARK_OWN to
+; kv_ready before it writes anything else.
 pw_session:
 	in a,(7)
 	ld d,a
@@ -178,7 +200,19 @@ pws_window:
 	ld a,e
 	or a
 	jr nz,pws_vars
-	ld hl,0
+	ld hl,(kv_ready)
+	ld a,h
+	cp FM_OWNED >> 8
+	jr nz,pws_free
+	ld a,l
+	sub FM_OWNED & $FF
+	cp 2
+	jr nc,pws_free
+	ld hl,FM_WALKED
+	jr pws_mark
+pws_free:
+	ld hl,PW_MARK_OWN
+pws_mark:
 	ld (kv_ready),hl
 pws_vars:
 	ld a,b
@@ -207,11 +241,14 @@ pws_uncut:
 	jr z,pw_start
 	dec a
 	jp z,pw_resume
+	dec a
+	jp nz,pg_run
 	jp pw_find_run
 
 pw_start:
 	xor a
 	ld (pv_mark),a
+	ld (pg_mark),a
 	ld a,(lr_k)
 	ld (pv_tc),a
 	ld a,(lr_page)
@@ -246,6 +283,22 @@ pw_start:
 	ld (pv_pend),hl
 	ld hl,PW_MEMO
 	ld (pv_mp),hl
+	ld a,(pv_nrefs)
+	add a,7
+	rrca
+	rrca
+	rrca
+	and $1F
+	jr z,pw_nobits
+	ld hl,PW_MEMO_BITS
+	ld (hl),0
+	dec a
+	jr z,pw_nobits
+	ld c,a
+	ld b,0
+	ld de,PW_MEMO_BITS+1
+	ldir
+pw_nobits:
 	ld hl,PW_HYPK
 	ld (pv_hk),hl
 	xor a
@@ -256,7 +309,7 @@ pw_start:
 	ld bc,PW_CLEAR_SIZE-1
 	ld (hl),a
 	ldir
-	jr pw_run
+	jp pw_run
 
 pw_resume:
 	xor a

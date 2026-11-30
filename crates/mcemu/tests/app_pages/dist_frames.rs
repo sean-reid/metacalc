@@ -12,9 +12,9 @@ use mcui::data::Lib;
 use std::collections::BTreeMap;
 
 const FIXTURE_ASSERTIONS: usize = 27;
-const CAPS_ASSERTIONS: usize = 27;
-const DIST_ASSERTIONS: usize = 22;
-const FAR_ASSERTIONS: usize = 284;
+const CAPS_ASSERTIONS: usize = 26;
+const DIST_ASSERTIONS: usize = 21;
+const FAR_ASSERTIONS: usize = 283;
 
 /// What a sweep of one library's first frames found, from the model.
 #[derive(Debug, Default, PartialEq, Eq)]

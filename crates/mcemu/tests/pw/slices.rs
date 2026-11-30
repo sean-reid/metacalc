@@ -1,3 +1,4 @@
+use crate::caps::tables;
 use crate::host::*;
 use crate::proofs::*;
 use crate::rig::*;
@@ -12,7 +13,7 @@ pub fn recommended() -> u16 {
 
 #[test]
 fn the_idle_budget_is_the_one_the_pinned_costs_were_measured_at() {
-    assert_eq!(recommended(), 26);
+    assert_eq!(recommended(), 24);
 }
 
 /// Units of work the header counts for theorem `n`: a hypothesis, a reference and each number or
@@ -22,30 +23,38 @@ pub fn units(library: &Library, n: usize) -> usize {
     a.hypotheses.len() + a.references.len() + a.proof.len()
 }
 
-/// The bytes a finished walk defines: the mark and the persistent variables, the table, the
-/// stack's tables and the memo.
+/// The bytes a finished walk defines: the mark and the persistent variables, and every table at
+/// the size of its caps, the two columns of the cursor included.
 pub fn defined(rig: &mut Rig) -> Vec<(&'static str, Vec<u8>)> {
     let s = Spare::of(rig);
     let l = |name: &str| rig.label(name);
     let take = |from: u16, len: u16| s.0[s.at(from)..s.at(from) + usize::from(len)].to_vec();
-    let low_end = l("PW_STACK_TOP") - l("PW_STACK_ROOM");
-    vec![
-        ("variables", take(l("PW_VARS"), l("PV_SP") - l("PW_VARS"))),
-        ("table", take(l("PW_STEP"), low_end - l("PW_STEP"))),
-        ("tokens", take(l("FM_TOKENS"), l("PW_TOKENS_USED"))),
-    ]
+    let mut out = vec![("variables", take(l("PW_VARS"), l("PV_SP") - l("PW_VARS")))];
+    out.extend(
+        tables(rig)
+            .into_iter()
+            .filter(|&(name, _, _)| name != "variables")
+            .map(|(name, at, len)| (name, take(at, len))),
+    );
+    out
 }
 
 /// Fills the bytes the walk borrows, its tables and its variables, with a marker, so a slice that
 /// writes nothing leaves the marker and not an earlier walk's table.
 pub fn mark_borrowed(rig: &mut Rig) {
-    let tokens = usize::from(rig.label("FM_TOKENS") - 0xC000);
-    let used = usize::from(rig.label("PW_TOKENS_USED"));
-    let low = usize::from(rig.label("PW_LOW") - 0xC000);
-    let size = usize::from(rig.label("PW_LOW_SIZE"));
+    let regions: Vec<(u16, u16)> = tables(rig)
+        .into_iter()
+        .map(|(_, at, len)| (at, len))
+        .collect();
+    let vars = rig.label("PW_VARS");
+    let vars_size = usize::from(rig.label("PW_VARS_SIZE"));
     let page = rig.m.ram_page(SPARE_PAGE);
-    page[tokens..tokens + used].fill(MARK);
-    page[low..low + size].fill(MARK);
+    for (at, len) in regions {
+        let from = usize::from(at - 0xC000);
+        page[from..from + usize::from(len)].fill(MARK);
+    }
+    let from = usize::from(vars - 0xC000);
+    page[from..from + vars_size].fill(MARK);
 }
 
 pub fn expected_mores(units: usize, budget: u16) -> usize {

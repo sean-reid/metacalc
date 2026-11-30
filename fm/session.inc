@@ -50,6 +50,22 @@ fm_span:
 	ld ix,span_body
 	jr fm_enter
 
+fm_drop:
+	ld ix,drop_body
+	jr fm_enter
+
+fm_put:
+	ld ix,put_body
+	jr fm_enter
+
+fm_trim:
+	ld ix,trim_body
+	jr fm_enter
+
+fm_fit_each:
+	ld ix,fit_each_body
+	jr fm_enter
+
 ; fm_cursor takes the node in A, which fm_enter's interrupt reads destroy: the stub moves it to E,
 ; which an interrupt leaves alone, as it leaves the other routines' arguments.
 fm_cursor:
@@ -97,14 +113,29 @@ fe_window_end:
 	ld de,FM_OWNED
 	or a
 	sbc hl,de
-	jr z,fe_own
-	ld hl,0
-	ld (fv_open),hl
+	jr nz,fe_other
 fe_own:
 	ld (kv_ready),de
+fe_go:
 	pop de
 	pop hl
 	jp (ix)
+fe_other:
+	ld de,FM_WALKED-FM_OWNED
+	or a
+	sbc hl,de
+	jr nz,fe_close
+	push ix
+	pop hl
+	ld de,drop_body
+	or a
+	sbc hl,de
+	jr z,fe_go
+fe_close:
+	ld hl,0
+	ld (fv_open),hl
+	ld de,FM_OWNED
+	jr fe_own
 
 ; in: A = status, B and C = results. Restores port 5, SP and the interrupt state, and sets the zero flag
 ; exactly when A is 0. Destroys DE.

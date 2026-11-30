@@ -20,7 +20,7 @@ const FIXTURE_FRAME: u32 = 278_674;
 const RING_FRAME: u32 = 271_762;
 /// The same frames with the cursor on the node that makes fm_draw dearest. The fixture's is over the
 /// budget, so it is pinned at its figure.
-const FIXTURE_CURSOR_FRAME_OVER_THE_BUDGET: u32 = 302_160;
+const FIXTURE_CURSOR_FRAME_OVER_THE_BUDGET: u32 = 302_150;
 const RING_CURSOR_FRAME: u32 = 297_724;
 
 /// What the frame with the cursor may cost: under a ceiling that is under the budget, or exactly the

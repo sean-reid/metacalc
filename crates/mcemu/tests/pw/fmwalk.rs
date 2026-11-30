@@ -1,7 +1,7 @@
 //! What fm is after a walk: closed, and rebuilt by fm_open to what a machine that never ran a walk
-//! has. The walk is linked into the image that holds fm, in page 0 from $0E00,
-//! the stub OS ending at $08DB: the kernel, the reader, the canvas, fm and the walk are 847 bytes
-//! longer than from $1400 leaves room for.
+//! has. The walk is linked into the image that holds fm, without the goal builds, which would
+//! not fit bank A, in page 0 from $0900, the stub OS ending at $08DB: the kernel, the reader, the
+//! canvas, fm and the walk are 847 bytes longer than from $1400 leaves room for.
 
 use crate::limits::chain;
 use crate::proofs::*;
@@ -12,7 +12,7 @@ use mcui::canvas::GUTTER;
 const FM_PW: Image = Image {
     code: include_bytes!(concat!(env!("OUT_DIR"), "/fm_pw_test.bin")),
     labels: include_str!(concat!(env!("OUT_DIR"), "/fm_pw_test.lab")),
-    org: 0x0E00,
+    org: 0x0900,
 };
 
 const NOT_OPEN: u8 = 1;
@@ -78,8 +78,9 @@ fn drawn(rig: &mut Rig) -> Vec<u8> {
 
 /// fm opened and loaded with theorem `n`, a walk of it, then the calls that need a session: they
 /// answer NOT_OPEN, and after fm_open the statement loads with the widths and the frame of a
-/// machine that never ran a walk. `clobbers` says whether the walk's goals reach the cache.
-fn closed_then_reopened(bytes: &[u8], n: u16, clobbers: bool) {
+/// machine that never ran a walk. The walk's applied column starts at the cache, so the walk
+/// always reaches it.
+fn closed_then_reopened(bytes: &[u8], n: u16) {
     let tc = provable(bytes).unwrap();
     let mut never = machine(bytes);
     assert_eq!(fm_open(&mut never), 0);
@@ -100,9 +101,9 @@ fn closed_then_reopened(bytes: &[u8], n: u16, clobbers: bool) {
     rig.seed_result();
     let (status, mores) = rig.sliced(n, tc, 4);
     assert_eq!((status, mores > 0), (ST_OK, true));
-    assert_eq!(
-        widths(&mut rig) != want_widths,
-        clobbers,
+    assert_ne!(
+        widths(&mut rig),
+        want_widths,
         "the walk overwrote the cache"
     );
     assert_eq!(
@@ -129,15 +130,15 @@ fn closed_then_reopened(bytes: &[u8], n: u16, clobbers: bool) {
 fn fm_is_closed_by_a_walk_that_reaches_its_symbol_cache_and_opened_again_it_measures_as_before() {
     let (bytes, n) = chain(127, false);
     assert_eq!(outline_shape(&bytes, usize::from(n)).goals, 255);
-    closed_then_reopened(&bytes, n, true);
+    closed_then_reopened(&bytes, n);
 }
 
 #[test]
-fn fm_is_closed_by_a_walk_that_leaves_its_symbol_cache_alone() {
+fn fm_is_closed_by_a_walk_of_five_goals_whose_first_rows_already_lie_over_its_symbol_cache() {
     let bytes = fixture();
     let n = number_of(&bytes, "mp2s");
     assert_eq!(outline_shape(&bytes, usize::from(n)).goals, 5);
-    closed_then_reopened(&bytes, n, false);
+    closed_then_reopened(&bytes, n);
 }
 
 #[test]

@@ -24,7 +24,7 @@ fn many() -> (&'static Built, usize, Facts) {
 
 #[test]
 fn a_refusal_at_a_later_call_of_the_enter_shows_the_error_notice_and_leaves_the_list() {
-    let _forced = crate::frame_rig::expect_forced_at_least(25);
+    let _forced = crate::frame_rig::expect_forced_at_least(24);
     let (built, n, _) = many();
     for (stub, call, status) in [
         ("far_fm_rows", 2, 0x51),
@@ -231,7 +231,7 @@ fn a_refused_cursor_inside_the_draw_leaves_the_node_with_no_rectangles() {
 
 #[test]
 fn one_error_exit_of_the_enter_and_one_of_a_key_keep_interrupts_and_speed_and_write_these_depths() {
-    let _forced = crate::frame_rig::expect_forced_at_least(27);
+    let _forced = crate::frame_rig::expect_forced_at_least(26);
     let (built, n, _) = many();
     for speed in [0u8, 1] {
         let mut walker = Walker::on_list(built, None, 0);

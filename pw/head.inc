@@ -77,10 +77,10 @@ pwo_no:
 	or a
 	ret
 
-; in: HL = the number of an assertion below the theorem's. out: Z, B = its hypothesis count and
-; C = 1 when its conclusion's typecode is the provable one, else 0; or NZ and A = LIB_ERR_BAD for a
-; directory entry or a record the format forbids or that leaves the library or the chunk. Leaves port
-; 7 on the record's page. Destroys all but IX, IY.
+; in: HL = the number of an assertion below the theorem's. out: Z, B = its hypothesis count, C =
+; its float hypotheses, which come first, and D = 1 when its conclusion's typecode is the provable
+; one, else 0; or NZ and A = LIB_ERR_BAD for a directory entry or a record the format forbids or
+; that leaves the library or the chunk. Leaves port 7 on the record's page. Destroys all but IX, IY.
 pw_head:
 	xor a
 	add hl,hl
@@ -106,7 +106,7 @@ pw_head:
 	inc hl
 	ld a,(hl)
 	or a
-	jr nz,pwh_bad
+	jp nz,pwh_bad
 	ex de,hl
 	ld a,b
 	call pw_map
@@ -127,8 +127,12 @@ pw_head:
 	ld a,(hl)
 	inc hl
 	ld (pv_nh),a
-	or a
+	ld b,a
+	xor a
+	ld (pv_fl),a
+	cp b
 	jr z,pwh_pairs
+	ld a,b
 	ld (pv_cnt),a
 pwh_loop:
 	ld bc,2
@@ -149,6 +153,9 @@ pwh_loop:
 pwh_float:
 	inc hl
 	inc hl
+	ld a,(pv_fl)
+	inc a
+	ld (pv_fl),a
 pwh_next:
 	ld a,(pv_cnt)
 	dec a
@@ -177,10 +184,12 @@ pwh_pairs:
 	ld a,(hl)
 	ld hl,pv_tc
 	cp (hl)
-	ld c,0
+	ld d,0
 	jr nz,pwh_done
-	inc c
+	inc d
 pwh_done:
+	ld a,(pv_fl)
+	ld c,a
 	ld a,(pv_nh)
 	ld b,a
 	xor a
