@@ -7,17 +7,22 @@
 ; when far_init ran; far_page0 to far_page3 take a target on page 0 to 3. The caller's page is
 ; restored from what port 6 read on the way in, so calls nest. The code is 78 bytes, the same on
 ; every page.
-; Stack: 4 bytes below the caller's return address. RAM: FAR_VARS, in bank B; none of bank C.
+; Stack: 4 bytes below the caller's return address, the saved page and the callee's return address.
+; A crossing still open when the callee crosses again costs 6 bytes: the caller's return address
+; and the 4. RAM: FAR_VARS, in bank B; none of bank C.
 ;
 ;     ld ix, target
 ;     call far_page1
 ;
 ; far_init runs once on the entry page, before anything changes port 6 and before the first far
-; call, and leaves far_pg holding the four flash pages, base first, each one below the last. far_a holds the caller's A from its store until the load after the port 6 write, so an
-; interrupt handler may make a far call only if it saves and restores far_a. The callee returns
-; with one of the app's code pages mapped, because the return half runs on whichever page is
-; mapped then. FAR_CALL is 3 bytes past the entry point, where the entry page keeps the jump to
-; its start. A page with no header defines FAR_PAD to be padded up to FAR_CALL.
+; call. It needs the entry page mapped and a stack with 2 bytes free. It leaves far_pg holding the
+; four flash pages, base first, each one below the last, destroys A and F, and keeps BC, DE, HL,
+; IX, IY, the shadow registers and the interrupt state.
+; far_a holds the caller's A from its store until the load after the port 6 write, so an interrupt
+; handler may make a far call only if it saves and restores far_a. The callee returns with one of
+; the app's code pages mapped, because the return half runs on whichever page is mapped then.
+; FAR_CALL is 3 bytes past the entry point, where the entry page keeps the jump to its start. A
+; page with no header defines FAR_PAD to be padded up to FAR_CALL.
 
 #include "ram_map.inc"
 

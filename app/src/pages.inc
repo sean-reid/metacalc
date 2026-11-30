@@ -1,8 +1,8 @@
 ; The app's four code pages and the far entries between them. The pages are assembled in this
 ; order, each at 4000h, and the library follows the last:
-;   0  entry   header, shell, screens, the shell's constant strings (strings.inc), the stage table and
-;              the status table store with a library, app_key and every OS call; the far entries of
-;              the other three
+;   0  entry   header, shell, screens, the shell's constant strings (strings.inc), the stage
+;              table and the status table store with a library, app_key and every OS call; the
+;              far entries of the other three
 ;   1  draw    the canvas (ui/) and fm (fm/); the far entries of the reader
 ;   2  data    the reader (lib/) and the walk (pw/)
 ;   3  kernel  the proof kernel (kernel/)
