@@ -144,7 +144,23 @@ fn undo_after_a_step_a_hypothesis_closed_reopens_the_parent() {
     ui.press_settled(F1);
     let now = at(&ui);
     assert_eq!((now.open, now.steps, now.finished), (0, 2, true));
+
+    let mut only = ui_over(marks(), &[], &[]);
+    try_open(&mut only, "tt3");
+    select(&mut only, "axfour");
+    only.press_settled(F1);
     press(&mut ui, &[F4]);
+    let (now, want) = (at(&ui), at(&only));
+    assert_eq!((now.open, now.steps, now.goal), (1, 1, Some(2)));
+    assert_eq!(
+        (now.open, now.steps, now.goal, now.finished, now.view),
+        (want.open, want.steps, want.goal, want.finished, want.view)
+    );
+    assert!(
+        ui.frame() == only.frame(),
+        "the replayed step closed its goal"
+    );
+    assert_eq!(kept(&ui), kept(&only));
     press(&mut ui, &[F4]);
     let now = at(&ui);
     assert_eq!((now.open, now.steps, now.goal), (1, 0, Some(0)));

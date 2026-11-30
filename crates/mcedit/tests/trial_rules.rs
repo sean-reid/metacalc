@@ -60,6 +60,22 @@ $}
 ${
   n7 $p |- ( ( ph -> ( ps -> ch ) ) -> ch ) $= ? $.
 $}
+${
+  thr.1 $e |- ph $.
+  thr.2 $e |- ps $.
+  thr.3 $e |- ch $.
+  thr $a |- ( ph -> ( ps -> ch ) ) $.
+$}
+anyax $a |- ps $.
+${
+  rt.1 $e |- ph $.
+  rt $p |- ( ph -> ( ps -> ch ) ) $= ? $.
+$}
+${
+  ex.1 $e |- ( ph -> ( ps -> ph ) ) $.
+  ex $a |- ( ps -> ( ph -> ps ) ) $.
+$}
+${ u1 $p |- ( ch -> ( ph -> ch ) ) $= ? $. $}
 ";
 
 fn state(t: &mcedit::Trial, goal: GoalId) -> GoalState {
@@ -314,4 +330,71 @@ fn rolling_a_session_back_to_a_checkpoint_reopens_what_the_steps_closed() {
     };
     assert_eq!(show(&s), show(&expected));
     assert_eq!(s.status().open, [1, 2]);
+}
+
+/// Saved bytes for `theorem` with `steps`, each a goal byte and a word, the sum written.
+fn forge(cat: &mcedit::Catalog, theorem: &str, steps: &[(u8, u16)]) -> Vec<u8> {
+    let mut bytes = b"MCTP\x01".to_vec();
+    bytes.extend(support::LIBRARY.to_le_bytes());
+    bytes.extend((cat.number(id(cat, theorem)).unwrap() as u16).to_le_bytes());
+    bytes.push(0xff);
+    bytes.extend((steps.len() as u16).to_le_bytes());
+    bytes.extend([0, 0]);
+    for &(goal, word) in steps {
+        bytes.push(goal);
+        bytes.extend(word.to_le_bytes());
+    }
+    let sum = bytes[..14]
+        .iter()
+        .chain(&bytes[16..])
+        .fold(0u16, |a, &b| a.wrapping_add(u16::from(b)));
+    bytes[14..16].copy_from_slice(&sum.to_le_bytes());
+    bytes
+}
+
+#[test]
+fn opened_bytes_close_a_new_goal_that_equals_a_hypothesis_and_undo_keeps_it_closed() {
+    let cat = catalog(SRC);
+    let number = |l: &str| cat.number(id(&cat, l)).unwrap() as u16;
+    let bytes = forge(
+        &cat,
+        "rt",
+        &[
+            (0x80, number("thr")),
+            (0x82, number("anyax")),
+            (0x83, number("anyax")),
+        ],
+    );
+    let (mut t, _) = mcedit::Trial::open(cat.clone(), &bytes).unwrap();
+    let closed = GoalState::Closed {
+        hyp: id(&cat, "rt.1"),
+    };
+    assert_eq!(t.session().goal_count(), 4);
+    assert_eq!(state(&t, 1), closed);
+    assert!(matches!(state(&t, 2), GoalState::Applied { .. }));
+    assert!(t.finished());
+    assert_eq!(t.log().len(), 3, "the close is in no step of the log");
+    for left in [2, 1] {
+        assert_eq!(t.undo().map(|_| t.log().len()), Ok(left));
+        assert_eq!(state(&t, 1), closed, "{left} steps left");
+        assert!(!t.finished());
+    }
+    assert_eq!(t.session().status().open, [2, 3]);
+}
+
+#[test]
+fn a_new_goal_equal_to_an_instance_of_an_assertion_with_no_hypotheses_stays_open() {
+    let cat = catalog(SRC);
+    let mut t = start(&cat, "u1");
+    t.apply(0, id(&cat, "ex")).unwrap();
+    assert_eq!(
+        t.session().show_goal(1).as_deref(),
+        Some("|- ( ph -> ( ch -> ph ) )")
+    );
+    assert_eq!(state(&t, 1), GoalState::Open);
+    assert!(t.session().hypotheses().is_empty());
+    assert_eq!(t.log().len(), 1);
+    assert!(!t.finished());
+    t.apply(1, id(&cat, "ax-1")).unwrap();
+    assert!(t.finished());
 }
