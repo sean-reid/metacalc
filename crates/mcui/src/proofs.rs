@@ -51,6 +51,8 @@ pub enum RestoreError {
     NoSuchTheorem,
     /// The bytes are not a session of this version for that theorem.
     Unreadable(&'static str),
+    /// Sixteen proofs are kept already.
+    Full,
 }
 
 struct Held {
@@ -74,8 +76,15 @@ impl Proofs {
         }
     }
 
+    /// The table's count, or the proofs restored against it if they are more, plus the proofs
+    /// begun here: restoring never takes it past the number of proofs held.
     pub fn count(&self) -> usize {
-        self.known + self.held.iter().filter(|h| !h.counted).count()
+        let counted = self.held.iter().filter(|h| h.counted).count();
+        self.known.max(counted) + self.held.iter().filter(|h| !h.counted).count()
+    }
+
+    fn room(&self) -> bool {
+        self.held.len() < MAX_KEPT && self.count() < MAX_KEPT
     }
 
     /// Whether a proof of `theorem` may be begun: one is already kept, or fewer than `MAX_KEPT`
@@ -115,6 +124,7 @@ impl Proofs {
             }
             (Some(at), _) => self.held[at].proof.clone_from(proof),
             (None, Some(0) | None) => {}
+            (None, _) if !self.room() => {}
             (None, _) => self.held.push(Held {
                 proof: proof.clone(),
                 counted: false,
@@ -122,19 +132,17 @@ impl Proofs {
         }
     }
 
-    /// Takes back a proof the status table already counts.
-    pub fn restore(&mut self, proof: SavedProof) {
-        match self.position(&proof) {
-            Some(at) => {
-                self.held[at] = Held {
-                    proof,
-                    counted: true,
-                }
-            }
-            None => self.held.push(Held {
-                proof,
-                counted: true,
-            }),
+    /// Takes back a proof the status table already counts. A 17th proof is refused.
+    pub fn restore(&mut self, proof: SavedProof) -> Result<(), RestoreError> {
+        let held = Held {
+            proof,
+            counted: true,
+        };
+        match self.position(&held.proof) {
+            Some(at) => self.held[at] = held,
+            None if self.held.len() >= MAX_KEPT => return Err(RestoreError::Full),
+            None => self.held.push(held),
         }
+        Ok(())
     }
 }

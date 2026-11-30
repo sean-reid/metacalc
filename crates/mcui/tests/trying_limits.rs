@@ -213,6 +213,7 @@ fn typed_open_refused(ui: &mut Ui, label: &str) {
     open(ui, label);
     ui.press_settled(F4);
     assert_eq!(notice(ui), "Prove");
+    assert!(says(&ui.frame(), FULL));
     while ui.depth() > 1 {
         ui.press_settled(Clear);
     }
@@ -237,4 +238,42 @@ fn the_proofs_the_status_table_counts_are_kept_too() {
     try_open(&mut full, "tp1");
     let now = at(&full);
     assert_eq!((now.steps, now.finished), (1, true));
+}
+
+#[test]
+fn restoring_holds_the_sixteen_rule_too() {
+    let bytes = seventeen();
+    let mut donor = counting(&bytes, 0);
+    begin(&mut donor, "tp17");
+    let seventeenth = kept(&donor).remove(0);
+    let mut donor = counting(&bytes, 0);
+    for n in 1..=16 {
+        begin(&mut donor, &format!("tp{n}"));
+    }
+    let sixteen = kept(&donor);
+    assert_eq!(sixteen.len(), 16);
+
+    let mut ui = counting(&bytes, 0);
+    for saved in &sixteen {
+        assert_eq!(ui.restore_proof(saved.clone()), Ok(()));
+    }
+    assert_eq!(kept(&ui), sixteen);
+    assert_eq!(ui.restore_proof(seventeenth), Err(mcui::RestoreError::Full));
+    assert_eq!(kept(&ui), sixteen, "the refused proof is not kept");
+    assert_eq!(ui.restore_proof(sixteen[3].clone()), Ok(()));
+    assert_eq!(
+        kept(&ui),
+        sixteen,
+        "a proof held already is replaced, not added"
+    );
+    typed_open_refused(&mut ui, "tp17");
+    for n in 1..=16 {
+        try_open(&mut ui, &format!("tp{n}"));
+        let now = at(&ui);
+        assert_eq!((now.steps, now.finished), (1, true), "tp{n}");
+        while ui.depth() > 1 {
+            ui.press_settled(Clear);
+        }
+    }
+    assert_eq!(kept(&ui), sixteen);
 }

@@ -158,8 +158,7 @@ impl Ui {
             return Err(RestoreError::NoSuchTheorem);
         }
         Editor::start(lib, theorem, Some(&proof)).map_err(RestoreError::Unreadable)?;
-        self.proofs.restore(proof);
-        Ok(())
+        self.proofs.restore(proof)
     }
 
     /// Checks the next unchecked assertion of the stage on the open checking screen, and
