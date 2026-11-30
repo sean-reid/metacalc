@@ -62,6 +62,7 @@ ui_tfit:
 	PAGE(FITS)
 ui_tfit_tail:
 #include "rows.inc"
+#include "tf_runb.inc"
 #if ($-ui_tfit_tail) > 160
  .error "the code in the tail of the ui_tfit page outgrew its 160 bytes"
 #endif

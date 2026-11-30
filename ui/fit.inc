@@ -37,95 +37,6 @@ TF_WORDEND              .equ SPACE_CODE+1
 TF_SPACE_ADV            .equ UI_FONT_SPACE_WIDTH+1
 TF_MAX_ADV              .equ UI_FONT_MAX_WIDTH+1
 
-; tf_take   in:  A = a glyph code, not 0, DE = a budget in pixels
-;           out: A = its advance; DE less that and carry clear, or DE kept and carry set when
-;                the advance is more
-;           keeps HL BC, destroys F
-tf_take:
-	push hl
-	push bc
-	GLYPH_ADV
-	ld c,a
-	ld b,0
-	ex de,hl
-	or a
-	sbc hl,bc
-	jr nc,fit_tk_ok
-	add hl,bc
-fit_tk_ok:
-	ex de,hl
-	pop bc
-	pop hl
-	ret
-
-; tf_run   in:  HL = string, DE = budget up to 256
-;          out: carry set when it ran to a 0 or a space: HL there, DE what is left; carry clear
-;               when a glyph did not fit: HL at it, DE what was left before it
-;          destroys AF BC
-tf_run:
-	ld a,(hl)
-	cp TF_WORDEND
-	ret c
-	push hl
-	GLYPH_ADV
-	pop hl
-	ld c,a
-	ld a,e
-	sub c
-	ld e,a
-	jr nc,fit_tr_ok
-	dec d
-	jr nz,fit_tr_fail
-fit_tr_ok:
-	inc hl
-	jr tf_run
-fit_tr_fail:
-	inc d
-	ld a,e
-	add a,c
-	ld e,a
-	or a
-	ret
-
-; tf_run_text   as tf_run, but only a 0 ends it
-tf_run_text:
-	ld a,(hl)
-	or a
-	scf
-	ret z
-	push hl
-	GLYPH_ADV
-	pop hl
-	ld c,a
-	ld a,e
-	sub c
-	ld e,a
-	jr nc,fit_trt_ok
-	dec d
-	jr nz,fit_tr_fail
-fit_trt_ok:
-	inc hl
-	jr tf_run_text
-
-; tf_runb   in:  HL = the end of a string, DE = budget
-;           out: HL = the start of the longest tail that fits
-;           destroys AF BC DE
-tf_runb:
-	dec hl
-	ld a,(hl)
-	push hl
-	GLYPH_ADV
-	pop hl
-	ld c,a
-	ld a,e
-	sub c
-	ld e,a
-	jr nc,tf_runb
-	dec d
-	jr z,tf_runb
-	inc hl
-	ret
-
 ; tf_cut   in:  HL = start, DE = width + 1, carry set to end at a space as well as at a 0
 ;          out: HL = the end of the glyphs kept, DE = their advance with the ellipsis when one
 ;               follows, carry set when one follows
@@ -214,29 +125,6 @@ tf_slice:
 	sub c
 	ld b,a
 	ex de,hl
-	ret
-
-; tf_copy   in:  HL = source, DE = destination, A = count
-;           out: HL and DE after the bytes; keeps BC
-;           destroys AF
-tf_copy:
-	or a
-	ret z
-	push bc
-	ld c,a
-	ld b,0
-	ldir
-	pop bc
-	ret
-
-; tf_ell   in: B = 1 for an ellipsis, DE = destination; out: DE after it; destroys AF
-tf_ell:
-	ld a,b
-	or a
-	ret z
-	ld a,TF_ELLIPSIS
-	ld (de),a
-	inc de
 	ret
 
 tf_refuse:

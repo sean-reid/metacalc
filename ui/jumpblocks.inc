@@ -76,6 +76,10 @@ ui_w3:	TAIL1(3)
 	.fill (256-($&255))&255,0
 ui_tw4:	HEAD1(4)
 	jr ui_w4
+#include "tf_copy.inc"
+#if ($-ui_tw4) > 128
+ .error "the code in the head of the one byte form block ui_tw4 outgrew its 128 bytes"
+#endif
 	.fill (128-($&127))&127,0
 ui_w4:	TAIL1(4)
 #if (ui_w4&255) != $80
@@ -127,6 +131,10 @@ ui_hole:
 	.fill 256-($-ui_hole),0
 ui_tv1:	HEAD(1)
 	jr ui_v1
+#include "tf_run.inc"
+#if ($-ui_tv1) > 128
+ .error "the code in the head of the two byte form block ui_tv1 outgrew its 128 bytes"
+#endif
 	.fill (128-($&127))&127,0
 ui_v1:	TAIL(1)
 #if (ui_v1&255) != $80
@@ -138,6 +146,10 @@ ui_v1:	TAIL(1)
 	.fill (256-($&255))&255,0
 ui_tv2:	HEAD(2)
 	jr ui_v2
+#include "tf_line.inc"
+#if ($-ui_tv2) > 128
+ .error "the code in the head of the two byte form block ui_tv2 outgrew its 128 bytes"
+#endif
 	.fill (128-($&127))&127,0
 ui_v2:	TAIL(2)
 #if (ui_v2&255) != $80
@@ -156,6 +168,10 @@ ui_v3:	TAIL(3)
 #endif
 #if (ui_tv3-ui_vblk) != 2816
  .error "two byte form block ui_tv3 is not at ui_vblk+11*256: a tail or head outgrew its 256 bytes"
+#endif
+#include "tf_take.inc"
+#if ($-ui_tv3) > 256
+ .error "the code in the tail of the two byte form block ui_tv3 outgrew its 256 bytes"
 #endif
 	.fill (256-($&255))&255,0
 ui_tv4:	HEAD(4)
@@ -200,6 +216,10 @@ ui_v7:	TAIL(7)
 #endif
 #if (ui_tv7-ui_vblk) != 3840
  .error "two byte form block ui_tv7 is not at ui_vblk+15*256: a tail or head outgrew its 256 bytes"
+#endif
+#include "tf_ell.inc"
+#if ($-ui_tv7) > 256
+ .error "the code in the tail of the two byte form block ui_tv7 outgrew its 256 bytes"
 #endif
 	.fill (256-($&255))&255,0
 ui_vend:
