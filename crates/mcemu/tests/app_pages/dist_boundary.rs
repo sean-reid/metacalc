@@ -103,7 +103,10 @@ fn the_scroll_runs_to_the_last_row_and_back_with_every_frame_the_models() {
     let n = index_of(&lib, ALL);
     let rows = rows_of(&lib, n).len();
     assert!(rows > 14, "the assertion takes {rows} rows");
-    assert!(n >= 5 && n % 5 != 0, "the walk to it pages and steps");
+    assert!(
+        n >= 5 && !n.is_multiple_of(5),
+        "the walk to it pages and steps"
+    );
     let full_frames = list_frames(n) + THEOREM_FRAMES + DIST_FULL;
     let most = (0..lib.len())
         .map(|n| rows_of(&lib, n).len())
