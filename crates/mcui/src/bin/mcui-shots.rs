@@ -71,12 +71,14 @@ impl Shots {
 
     /// Moves the highlight of the candidates to `label`.
     fn select(&mut self, label: &str) {
-        for _ in 0..400 {
-            if matches!(self.ui.state(), State::Proving { candidate: Some(ref c), .. } if c == label)
-            {
-                return;
+        for key in [Key::Down, Key::Up] {
+            for _ in 0..400 {
+                if matches!(self.ui.state(), State::Proving { candidate: Some(ref c), .. } if c == label)
+                {
+                    return;
+                }
+                self.ui.press_settled(key);
             }
-            self.ui.press_settled(Key::Down);
         }
         panic!("no candidate {label}");
     }
