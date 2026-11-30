@@ -638,6 +638,13 @@ fn assemble_kernel(out: &Path) {
         &[],
         &["-I", include, "-I", "../../app/src"],
     );
+    println!("cargo:rerun-if-changed=../../app/src/farcall.inc");
+    spasm(
+        Path::new("tests/routines/kernel_placed.z80"),
+        &out.join("kernel_placed.bin"),
+        &[],
+        &["-I", include, "-I", "../../app/src"],
+    );
     let assemble = |defines: &[&str]| {
         spasm_try(
             &dir.join("kernel.z80"),
