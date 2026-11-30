@@ -1,4 +1,5 @@
 ; Sits in the padding of the tail of the two byte form block ui_tv2 (ui/jumpblocks.inc).
+; Holds fm_codes and lt_limit.
 
 ; in: A = a symbol id below fv_nsyms. out: HL = the symbol's glyph codes, with a 0 written after
 ; them over the byte that was there; fm_restore puts that byte back. Destroys AF BC DE.

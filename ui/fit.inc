@@ -26,6 +26,9 @@
 ;               cut as ui_truncate cuts it, and words join a line while it stays within the
 ;               width.
 ;
+; tf_run, tf_run_text, tf_runb, tf_take, tf_copy and tf_ell, which the routines below call, sit in the
+; canvas's padding: ui/tf_run.inc, ui/tf_runb.inc, ui/tf_take.inc, ui/tf_copy.inc and ui/tf_ell.inc.
+;
 ; The stack each needs, counting the caller's return address, is measured by the tests, which
 ; read these constants from the label file.
 FIT_STACK_TRUNCATE      .equ 18

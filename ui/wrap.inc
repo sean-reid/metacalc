@@ -1,4 +1,5 @@
-; ui_wrap: one line of a string of glyph codes cut at spaces, built on tf_cut; see fit.inc.
+; ui_wrap: one line of a string of glyph codes cut at spaces, built on tf_cut; see fit.inc. tf_skip and
+; tf_line, which it calls, are ui/tf_line.inc.
 
 ; tf_word   in:  HL = the start of a word, C = width
 ;           out: HL = the end of the word, DE = its advance as cut to the width, A = glyphs kept

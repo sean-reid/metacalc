@@ -1,4 +1,5 @@
 ; Sits in the padding of the head of the one byte form block ui_tw5 (ui/jumpblocks.inc).
+; Holds fo_effective, cl_flag and ft_dirty.
 
 ; out: NZ when the selected statement is clipped, HL = the address of its header byte 7. Destroys AF.
 cl_flag:

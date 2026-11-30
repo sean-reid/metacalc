@@ -1,5 +1,6 @@
-; fm_clip: cuts the selected statement to a number of lines with an ellipsis, as Layout::clipped
-; does in crates/mcui/src/fold.rs.
+; clip_scan, the walk under fm_clip, which cuts the selected statement to a number of lines with an
+; ellipsis as Layout::clipped does in crates/mcui/src/fold.rs. fm_clip's body, clip_body, and clip_apply,
+; which makes the cut, are fm/clip_body.inc and fm/clip_apply.inc.
 ;
 ; The model keeps the first pieces of the laid out statement and puts one ellipsis after them, the
 ; most pieces for which the lines still fit. The pieces before the ellipsis lie on the lines the

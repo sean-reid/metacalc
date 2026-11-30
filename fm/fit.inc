@@ -1,5 +1,8 @@
 ; fm_fit: folds the statements of the loaded assertion until together they fit a number of lines,
-; as the host model's fit and fit_one do (crates/mcui/src/fold.rs).
+; as the host model's fit and fit_one do (crates/mcui/src/fold.rs). Its helpers ft_deepest,
+; ft_fold_depth, ft_levels, ft_sum, ft_fits, ft_reset and ft_count sit in the canvas's padding
+; (fm/ft_deepest.inc, fm/ft_fold_depth.inc, fm/ft_levels.inc, fm/ft_sum.inc, fm/ft_fits.inc and
+; fm/ft_reset.inc), and ft_dirty is in fm/fo_effective.inc.
 ;
 ; The statements are numbered as the store holds them, the conclusion last. Each is selected in turn
 ; and its lines counted with fm_count, which keeps the count, so a fold changes the count of the one

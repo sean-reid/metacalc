@@ -1,4 +1,5 @@
 ; Sits in the padding of the head of the one byte form block ui_tw7 (ui/jumpblocks.inc).
+; Holds draw_body and ly_scan.
 
 ; in: HL = the text row of the first line, signed, from -16384 to 16383; D = width in pixels,
 ; E = x of the first column, B = the window's first text row, C = one past its last

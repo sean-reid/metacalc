@@ -1,5 +1,7 @@
-; fm_rows and fm_draw: lay the loaded tokens out in lines the way mcglyph's place does, and draw the
-; lines inside a window.
+; ly_draw and the window code under it, which draw a line of tokens inside a window, and ct_slot. The
+; code that lays the tokens out in lines sits in the canvas's padding: fm_rows is rows_body in
+; fm/ft_deepest.inc, fm_draw is draw_body and ly_scan in fm/draw_body.inc, the line breaker fm_lay is
+; fm/fm_lay.inc, fm_count is fm/fm_count.inc and fy_window is fm/fy_window.inc.
 
 ; out: HL = the selected statement's byte in fv_rows. Destroys AF DE.
 ct_slot:

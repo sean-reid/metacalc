@@ -1,5 +1,7 @@
 ; fm_statement and the loader fm_assertion shares: a statement's symbols, each token's width and
-; spacing flags, and the statement's header in the store.
+; spacing flags, and the statement's header in the store. fm_codes and lt_limit are fm/fm_codes.inc,
+; fm_restore is in fm/fold_body.inc, lt_bad and lt_failed are in fm/fm_lay.inc and lt_measure is in
+; fm/cursor_body.inc.
 
 ; in: D = the previous token's spacing flags, C = this token's. out: E = the columns between
 ; them, 1 and FM_SPACE more when the flags ask for it. Destroys nothing else.

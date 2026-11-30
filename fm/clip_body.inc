@@ -1,4 +1,5 @@
 ; Sits in the padding of the head of the two byte form block ui_tv6 (ui/jumpblocks.inc).
+; Holds clip_body and fo_row.
 
 ; in: B = the lines to keep, D = the width in pixels
 clip_body:

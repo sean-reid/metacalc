@@ -1,4 +1,5 @@
 ; Sits in the padding of the head of the two byte form block ui_tv5 (ui/jumpblocks.inc).
+; Holds ft_reset, ft_count and nb_exit.
 
 ; Selects statement fv_fs, clears its folds and its clip and counts its lines at its width. Destroys
 ; all but IX and IY.

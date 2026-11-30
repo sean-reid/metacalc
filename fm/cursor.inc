@@ -1,4 +1,6 @@
-; The cursor: fm_cursor stores the node, fm_draw inverts the pieces of it on each line it draws.
+; The cursor: fm_draw inverts the pieces of the cursor's node on each line it draws, with cu_end and
+; the routines below. fm_cursor, which stores the node, is cursor_body in fm/cursor_body.inc;
+; cu_prepare is fm/cu_prepare.inc and cu_step is in fm/folded_body.inc.
 
 ; fm_lay saves the line's first record in fv_cptr and its first token in fv_cs, calls ly_draw and
 ; then cu_end, which inverts the cursor's pieces on the line, the tokens fv_cs to fv_ce - 1 with

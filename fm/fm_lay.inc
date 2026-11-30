@@ -1,4 +1,5 @@
 ; Sits in the padding of the tail of the one byte form block ui_tw5 (ui/jumpblocks.inc).
+; Holds fm_lay, lt_bad and lt_failed.
 
 ; Breaks the tokens into lines and draws the ones on a visible line when fv_draw is set, and with
 ; fv_cc set inverts the cursor's pieces on each line it draws (cursor.inc). A token

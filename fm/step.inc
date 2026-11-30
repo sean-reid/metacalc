@@ -1,4 +1,5 @@
-; fm_step and fm_span: where a node is in the tree and on which lines it is drawn.
+; fm_span: on which lines a node is drawn. fm_step, where a node is in the tree, is step_body in
+; fm/step_body.inc.
 
 ; in: E = a node, D = the width in pixels. out: B = the first line the node is drawn on, C = one past
 ; the last. The tokens are placed as ly_scan places them.

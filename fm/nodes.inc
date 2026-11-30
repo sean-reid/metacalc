@@ -1,4 +1,6 @@
-; fm_nodes: the node table of the loaded statement, from its stored tree and the shapes copy.
+; fm_nodes: the node table of the loaded statement, from its stored tree and the shapes copy. The
+; routines nb_alloc, nb_done and nb_exit, which it calls, are fm/select_body.inc, fm/nb_done.inc and
+; fm/ft_reset.inc.
 ;
 ; The tree's nodes are numbered in preorder as stored, children in the order of the axiom's
 ; floating hypotheses, which is not always reading order. Pass 1 reads the tree once, with an

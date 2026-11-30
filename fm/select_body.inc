@@ -1,4 +1,5 @@
 ; Sits in the padding of the tail of the one byte form block ui_tw1 (ui/jumpblocks.inc).
+; Holds select_body, fm_hdr7 and nb_alloc.
 
 ; in: fv_hdr. out: HL = the address of byte 7 of the selected statement's header. Only L changes, so
 ; byte 7 must not cross a 256-byte boundary: the slots at FM_HDR are 8-aligned, and fv_nohdr, at

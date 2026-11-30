@@ -1,4 +1,5 @@
-; The tree reader, the node decoder and the shape lookups fm_nodes uses.
+; The tree reader, the node decoder and the shape lookups fm_nodes uses. tn_refill, which reads more
+; of the tree, is fm/tn_refill.inc.
 
 ; out: Z with B = 0 for a syntax index and 1 for a variable, DE = the index or the variable's
 ; symbol id, for the next node of the tree; NZ with A = a status. Reads FM_SCRATCH again when it

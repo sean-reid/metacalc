@@ -1,4 +1,5 @@
 ; Sits in the padding of the head of the one byte form block ui_tw2 (ui/jumpblocks.inc).
+; Holds fold_body and fm_restore.
 
 ; in: E = a node, D = 0 clear, 1 set, 2 toggle
 fold_body:

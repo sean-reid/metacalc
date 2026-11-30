@@ -1,6 +1,7 @@
 ; The session every public routine runs in. The stub of a routine loads IX with its body and
 ; jumps to fm_enter; a body ends with A = status and B = its result, and C = a second result for fm_span,
 ; at fm_leave, or at fm_fail for a status with no result, which sets B to 0 and leaves C as the body had it.
+; fm_need and fm_reader_status, which the bodies call, are fm/fm_need.inc and fm/fm_reader_status.inc.
 
 fm_open:
 	ld ix,open_body

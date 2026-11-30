@@ -1,4 +1,5 @@
 ; Sits in the padding of the tail of the one byte form block ui_tw6 (ui/jumpblocks.inc).
+; Holds ft_deepest and rows_body.
 
 ; out: fv_fd = the deepest node of the tables of statements fv_f0 to fv_f1 - 1. Destroys all but
 ; IX and IY.

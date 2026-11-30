@@ -1,4 +1,5 @@
-; fm_drop.
+; Sits in the padding of the head of the one byte form block ui_tw2 (ui/jumpblocks.inc). Holds
+; drop_body, fm_drop's body, and dr_walk.
 
 drop_body:
 	ld hl,(kv_ready)

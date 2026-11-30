@@ -1,5 +1,6 @@
 ; fm_open: copies the library's glyph section into FM_GLYPHS and checks every entry of it, then
-; copies the shapes section into FM_SECOND and checks every item of it.
+; copies the shapes section into FM_SECOND and checks every item of it. op_entry_ok, which checks one
+; glyph entry, is fm/op_entry_ok.inc.
 
 open_body:
 	xor a

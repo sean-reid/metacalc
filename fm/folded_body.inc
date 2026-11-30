@@ -1,4 +1,5 @@
 ; Sits in the padding of the head of the two byte form block ui_tv7 (ui/jumpblocks.inc).
+; Holds folded_body and cu_step.
 
 ; Steps from a token to the next on its line. in: HL = the gap of the token, D = its x, E = its end.
 ; out: the same for the next token. Keeps B.

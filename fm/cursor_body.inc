@@ -1,4 +1,5 @@
 ; Sits in the padding of the tail of the one byte form block ui_tw7 (ui/jumpblocks.inc).
+; Holds cursor_body and lt_measure.
 
 ; in: E = a node, FFh for none. Stores it when the table is built and has the node.
 cursor_body:

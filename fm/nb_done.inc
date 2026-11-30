@@ -1,4 +1,5 @@
 ; Sits in the padding of the head of the one byte form block ui_tw6 (ui/jumpblocks.inc).
+; Holds nb_done and fm_cached.
 
 ; in: fv_limit = the width. out: C and A = the line count fm_count kept for the selected statement
 ; when it is current and was counted at that width, else NC. Destroys AF DE HL.

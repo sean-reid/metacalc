@@ -1,5 +1,7 @@
-; Folds: fm_fold and fm_folded over the node table, and the pass that applies the fold flags of
-; FM_FOLDS to the token records.
+; Folds: the pass that applies the fold flags of FM_FOLDS to the token records, and fo_node. The bodies
+; of fm_fold (fold_body, fold_go) and fm_folded (folded_body) and the lookups under them (fo_find,
+; fo_foldable, fo_table, fo_effective) sit in the canvas's padding: fm/fold_body.inc, fm/fold_go.inc,
+; fm/folded_body.inc, fm/fo_find.inc, fm/fo_foldable.inc, fm/fo_table.inc and fm/fo_effective.inc.
 ;
 ; A fold flag per node row, in the same row as the node's FM_FIRST entry. A node is foldable when the
 ; node after it in its table is deeper. Of nested folded nodes only the outermost has an effect.

@@ -1,5 +1,6 @@
 ; The store: every statement of one assertion, loaded by fm_assertion, and fm_select, which makes one
-; of them the statement the other routines work on.
+; of them the statement the other routines work on. fm_select's body, select_body, is fm/select_body.inc
+; and fm_clear is fm/fm_clear.inc.
 
 ; in: A = a statement's index in the store, at most 31. out: A = 0, B = its token count. The first
 ; three bytes of the statement's header, its tokens and their count, are copied to fv_tok and
