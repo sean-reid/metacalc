@@ -4,12 +4,11 @@
 
 use crate::app::*;
 use crate::builds::*;
-use crate::checkrig::{expected_values, host_verdicts, status_of, values_of};
+use crate::checkrig::{Run, expected_values, host_verdicts, status_of, values_of};
 use crate::counts::{right_texts, three};
 use crate::shellrig::*;
 use crate::store_rule::untouched;
 use crate::table::{self, VAR};
-use mcemu::Stop;
 use std::path::Path;
 
 /// MCSTAT as the three page app, the tree at 0e9d8edd, left it after Run on the one stage of the
@@ -30,22 +29,18 @@ const THREE_PAGE_TABLE: &[u8] = include_bytes!("fixtures/mcstat-three-pages.bin"
 const CRC: std::ops::Range<usize> = 2..6;
 const COUNT: std::ops::Range<usize> = 6..8;
 const NEXT: std::ops::Range<usize> = 8..10;
-const SLICE: u32 = 1_000_000;
 
 /// Presses Run on the one stage of `built` and runs the app until the table says every assertion
 /// is checked, and returns the table.
 fn run_to_all_checked(built: &'static Built) -> Vec<u8> {
-    let count = table::header_of(built.library.as_ref().unwrap()).1;
-    let mut shell = booted(built, None);
-    assert!(shell.app.m.read_var(VAR).is_none(), "no table to begin with");
-    shell.app.m.press_key(F2);
-    for _ in 0..400 {
-        assert_eq!(shell.app.m.run_app(SLICE).stop, Stop::Limit);
-        if let Some(var) = shell.app.m.read_var(VAR)
-            && var.data[NEXT] == count.to_le_bytes()
-        {
-            shell.app.m.release_key(F2);
-            return var.data;
+    let mut run = Run::boot(built, None);
+    assert!(run.m().read_var(VAR).is_none(), "no table to begin with");
+    run.m().press_key(F2);
+    for _ in 0..200 {
+        let (_, values) = run.next_frame();
+        if values.is_some_and(|v| v.iter().all(|&x| x != 0)) {
+            run.m().release_key(F2);
+            return run.m().read_var(VAR).expect("the table").data;
         }
     }
     panic!("the check never finished");
