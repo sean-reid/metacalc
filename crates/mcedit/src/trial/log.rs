@@ -109,7 +109,7 @@ impl Trial<'_> {
             .ok_or(saved(Saved::Theorem))?;
         let mut trial = Trial::start(catalog.clone(), theorem)?;
         let mut steps = Vec::with_capacity(count);
-        for (i, raw) in bytes[HEADER..].chunks_exact(STEP).enumerate() {
+        for (i, raw) in bytes[HEADER..].as_chunks::<STEP>().0.iter().enumerate() {
             let first = raw[0] & FIRST != 0;
             if i == 0 && !first {
                 return Err(saved(Saved::GroupMark));

@@ -339,10 +339,10 @@ impl<'a> Session<'a> {
     /// metavariables with them, and the goals they closed are open again.
     pub fn rollback(&mut self, checkpoint: Checkpoint) {
         for op in self.ops.split_off(checkpoint.ops) {
-            if let Op::Apply { goal, .. } | Op::Close { goal, .. } = op {
-                if goal < checkpoint.goals {
-                    self.goals[goal as usize].state = GoalState::Open;
-                }
+            if let Op::Apply { goal, .. } | Op::Close { goal, .. } = op
+                && goal < checkpoint.goals
+            {
+                self.goals[goal as usize].state = GoalState::Open;
             }
         }
         self.store.rollback(checkpoint.mark);
