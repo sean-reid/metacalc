@@ -6,10 +6,17 @@ use crate::goalfaults::faulty;
 use crate::goalrefuse::chain_goal;
 use crate::proofs::*;
 use crate::rig::*;
-use crate::support::Rig;
+use crate::support::{Rig, label_in};
 
-const END: u16 = 0xFE00;
-const FIRST: u16 = 0xF100;
+fn end() -> u16 {
+    let end = label_in(PW, "PG_SCRATCH_END");
+    assert_eq!(end, 0xFE00, "the header puts the frames below $FE00");
+    end
+}
+
+fn first() -> u16 {
+    label_in(PW, "FM_TOKENS")
+}
 
 /// The theorem `tg`: floats p and q, hypothesis h; its goal, `steps` ending in ax-1, takes the
 /// place between its three leading entries and ax-mp. Saved steps are numbered from 6.
@@ -76,9 +83,9 @@ fn status_at(bytes: &[u8], n: usize, g: u8, base: u16) -> u8 {
 /// The fewest bytes of scratch the goal's build needs: the build works with that many and is
 /// refused with one byte less.
 pub fn min_room(bytes: &[u8], n: usize, g: u8) -> u16 {
-    assert_eq!(status_at(bytes, n, g, FIRST), 0, "the whole scratch");
-    assert_eq!(status_at(bytes, n, g, END - 1), NO_SCRATCH, "one byte");
-    let (mut works, mut fails) = (FIRST, END - 1);
+    assert_eq!(status_at(bytes, n, g, first()), 0, "the whole scratch");
+    assert_eq!(status_at(bytes, n, g, end() - 1), NO_SCRATCH, "one byte");
+    let (mut works, mut fails) = (first(), end() - 1);
     while fails - works > 1 {
         let mid = works + (fails - works) / 2;
         match status_at(bytes, n, g, mid) {
@@ -89,7 +96,7 @@ pub fn min_room(bytes: &[u8], n: usize, g: u8) -> u16 {
     }
     assert_eq!(status_at(bytes, n, g, works), 0);
     assert_eq!(status_at(bytes, n, g, works + 1), NO_SCRATCH);
-    END - works
+    end() - works
 }
 
 #[test]
@@ -141,7 +148,7 @@ fn edge(index: usize, space: u16, delta: i16) -> u8 {
     assert_eq!(out.status(), MORE);
     let (fp, hp) = (rig.label("PG_FP"), rig.label("PG_HP"));
     let free = u16::from_le_bytes(spare_get(&mut rig, fp, 2).try_into().unwrap());
-    assert_eq!(free, END, "no frame yet");
+    assert_eq!(free, end(), "no frame yet");
     spare_put(
         &mut rig,
         hp,
@@ -173,10 +180,10 @@ fn the_scratch_starts_at_the_end_of_fms_tokens_and_ends_before_the_frames() {
     let (bytes, n) = entries(3);
     let g = goal_of(&bytes, n);
     for (base, want) in [
-        (FIRST - 1, NO_SCRATCH),
-        (FIRST, 0),
-        (END, NO_SCRATCH),
-        (END + 0x100, NO_SCRATCH),
+        (first() - 1, NO_SCRATCH),
+        (first(), 0),
+        (end(), NO_SCRATCH),
+        (end() + 0x100, NO_SCRATCH),
     ] {
         assert_eq!(status_at(&bytes, n, g, base), want, "base {base:#x}");
     }

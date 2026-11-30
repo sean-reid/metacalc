@@ -278,9 +278,13 @@ fn each_fault_gives_its_status_and_leaves_the_buffer() {
     let mut seen = std::collections::BTreeSet::new();
     for (name, want) in FAULTS {
         let (mut rig, g) = fault(name);
+        let tre = rig.label("FV_TRE");
+        let before = spare_get(&mut rig, tre, 2);
+        assert_ne!(before, [0, 0], "{name}: fv_tre is set");
         let (status, kept) = goal_status(&mut rig, g);
         assert_eq!(status, want, "{name}");
         assert!(kept, "{name}: the buffer");
+        assert_eq!(spare_get(&mut rig, tre, 2), before, "{name}: fv_tre");
         seen.insert(status);
     }
     println!("statuses of the faults: {seen:?}");
