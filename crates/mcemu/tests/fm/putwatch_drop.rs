@@ -112,3 +112,23 @@ fn fm_drop_refuses_a_closed_fm_and_writes_nothing_but_the_session_and_the_open_m
     }
     assert_eq!(seen, 6 * 8);
 }
+
+#[test]
+fn fm_drop_clears_every_byte_of_the_width_cache_including_the_last() {
+    let bytes = fixture::proofs();
+    let parts = view_parts(&bytes, "ax-mp");
+    for c in callers() {
+        let mut fm = holding(&bytes, &parts, c);
+        seed(&mut fm, "FM_SYMF", &[0x77; 256]);
+        assert_eq!(fm.memory("FM_SYMF", 256), vec![0x77; 256], "seeded");
+        let w = watch(&mut fm, c, "FM_DROP", junk());
+        assert_eq!(w.out.status(), 0);
+        let after = fm.memory("FM_SYMF", 256);
+        let left = after.iter().filter(|&&b| b != 0).count();
+        assert_eq!(
+            left, 0,
+            "{left} bytes of the width cache survive, the last is {:#x}",
+            after[255]
+        );
+    }
+}
