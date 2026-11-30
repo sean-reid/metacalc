@@ -14,9 +14,7 @@ use mcpack::library::{Reference, Step, decode};
 
 type Pages = [Vec<u8>; 3];
 const PAGES: [u8; 3] = [OS_PAGE, APP_PAGE, SPARE_PAGE];
-/// What the header gives: bytes of the private stack and of the caller's.
-const PRIVATE: usize = 8;
-const CALLER: usize = 64;
+use crate::goalcost::{CALLER, PRIVATE};
 
 fn snap(rig: &mut Rig) -> Pages {
     PAGES.map(|p| rig.m.ram_page(p).to_vec())
@@ -216,8 +214,19 @@ fn a_continue_after_a_find_a_walk_or_a_finished_build_is_refused_and_writes_noth
                 assert_eq!(out.status(), 0);
             }
         }
+        let before = rig.m.ram_page(SPARE_PAGE).to_vec();
         let out = watched(&mut rig, GOAL_MORE, more_regs(1), stranger);
         assert_eq!(out.status(), NO_TABLE, "{stranger}");
+        let after = rig.m.ram_page(SPARE_PAGE).to_vec();
+        let (vars, used) = (rig.label("PW_VARS"), rig.label("PW_USED"));
+        let top = rig.label("PW_STACK_TOP");
+        let changed: Vec<u16> = (0..before.len())
+            .filter(|&i| before[i] != after[i])
+            .map(|i| i as u16 + 0xC000)
+            .filter(|a| !(vars..vars + used).contains(a))
+            .filter(|a| !(top - PRIVATE as u16..top).contains(a))
+            .collect();
+        assert_eq!(changed, Vec::<u16>::new(), "{stranger}: the spare page");
     }
 }
 
@@ -352,7 +361,7 @@ fn a_tree_read_that_leaves_the_library_is_refused_at_its_last_byte_and_not_a_byt
         }
     }
     println!("goals {goals}, replaced/hypothesis/root {kinds:?}");
-    assert!(kinds.iter().all(|&k| k >= 3), "{kinds:?}");
+    assert_eq!((goals, kinds), (18, [3, 9, 6]));
 }
 
 #[test]

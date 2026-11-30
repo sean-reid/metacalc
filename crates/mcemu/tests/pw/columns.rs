@@ -133,6 +133,7 @@ pub fn memo_of(name: &str, bytes: &[u8]) -> (usize, usize) {
         );
         let s = Spare::of(&mut rig);
         let (memo, bits) = (rig.label("PW_MEMO"), rig.label("PW_MEMO_BITS"));
+        let mut mask = vec![0u8; a.references.len().div_ceil(8)];
         for (r, reference) in a.references.iter().enumerate() {
             let (take, floats, provable) = match reference {
                 Reference::Assertion(j) => {
@@ -158,8 +159,13 @@ pub fn memo_of(name: &str, bytes: &[u8]) -> (usize, usize) {
             assert_eq!(bit == 1, provable, "{at}: the provable bit");
             read += 1;
             set += usize::from(provable);
+            mask[r / 8] |= u8::from(provable) << (r % 8);
         }
         let used = a.references.len().div_ceil(8);
+        for (i, &want) in mask.iter().enumerate() {
+            let at = format!("{name}: {} bits byte {i}", a.label);
+            assert_eq!(s.u8(bits + i as u16), want, "{at}: the whole byte");
+        }
         let size = usize::from(rig.label("PW_MEMO_BITS_SIZE"));
         assert!(
             (used..size).all(|i| s.u8(bits + i as u16) == MARK),

@@ -114,6 +114,8 @@ pub struct Costs {
     pub views: Vec<(u32, u32)>,
     pub walks: Vec<u32>,
     pub slice_worst: Vec<(u16, u32)>,
+    /// The dearest first call of a cut build, by budget.
+    pub start_worst: Vec<(u16, u32)>,
 }
 
 pub fn costs(bytes: &[u8], every: usize, budgets: &[u16]) -> Costs {
@@ -125,6 +127,7 @@ pub fn costs(bytes: &[u8], every: usize, budgets: &[u16]) -> Costs {
     let base = rig.call("CALL_NOP", Regs::default()).tstates;
     let mut c = Costs {
         slice_worst: budgets.iter().map(|&b| (b, 0)).collect(),
+        start_worst: budgets.iter().map(|&b| (b, 0)).collect(),
         ..Costs::default()
     };
     let mut seen = 0usize;
@@ -159,6 +162,8 @@ pub fn costs(bytes: &[u8], every: usize, budgets: &[u16]) -> Costs {
             if seen.is_multiple_of(every) {
                 for (i, &b) in budgets.iter().enumerate() {
                     let mut out = rig.call(GOAL, goal_regs(g as u8, b));
+                    let start = spent(&mut rig, base, &out);
+                    c.start_worst[i].1 = c.start_worst[i].1.max(start);
                     loop {
                         let t = spent(&mut rig, base, &out);
                         c.slice_worst[i].1 = c.slice_worst[i].1.max(t);
@@ -215,6 +220,7 @@ fn what_the_goal_builds_of_ring_cost_on_the_stub() {
     println!("a unit all over all: {all} T-states");
     println!("stored statement: median {stored_med}, worst {stored_worst}");
     println!("worst slice by budget: {:?}", c.slice_worst);
+    println!("dearest start by budget: {:?}", c.start_worst);
     println!("a view's goals: median {view_med}, worst {worst_view:?}");
     println!("walk median {}", median(&mut c.walks));
     assert_eq!(worst.2, "ringrng 12");
@@ -225,6 +231,8 @@ fn what_the_goal_builds_of_ring_cost_on_the_stub() {
     within_two_percent("stored statement, median", stored_med, STORED_MEDIAN);
     within_two_percent("stored statement, worst", stored_worst, STORED_WORST);
     within_two_percent("worst slice at budget 1", c.slice_worst[0].1, SLICE_WORST);
+    within_two_percent("worst slice at budget 2", c.slice_worst[1].1, SLICE_WORST_2);
+    within_two_percent("dearest start at budget 1", c.start_worst[0].1, START_WORST);
     within_two_percent("median view", view_med, VIEW_MEDIAN);
     within_two_percent("worst view", worst_view.0, VIEW_WORST);
 }
@@ -234,40 +242,8 @@ pub const WORST_GOAL: u32 = 1_676_838;
 pub const UNIT_ALL: u32 = 6_321;
 pub const STORED_MEDIAN: u32 = 15_144;
 pub const STORED_WORST: u32 = 30_530;
-pub const SLICE_WORST: u32 = 108_687;
+pub const SLICE_WORST: u32 = 110_225;
+pub const SLICE_WORST_2: u32 = 117_109;
+pub const START_WORST: u32 = 30_635;
 pub const VIEW_MEDIAN: u32 = 60_174;
 pub const VIEW_WORST: u32 = 4_694_301;
-
-fn percentile(sorted: &[u64], per: usize) -> u64 {
-    sorted[(sorted.len() - 1) * per / 100]
-}
-
-/// The distribution over every view of a library: the goals' part alone, and the walk, a find
-/// (bounded by ring's dearest on the stub) and the goals.
-#[test]
-#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
-fn the_views_of_each_library_cost_this_much_on_the_stub() {
-    const FIND_BOUND: u64 = 46_000;
-    for name in ["prop", "pred", "ring"] {
-        let c = costs(&crate::libs::shipped(name), usize::MAX, &[]);
-        for (what, extra) in [("goals only", false), ("walk, find and goals", true)] {
-            let mut v: Vec<u64> = c
-                .views
-                .iter()
-                .map(|&(g, w)| u64::from(g) + if extra { u64::from(w) + FIND_BOUND } else { 0 })
-                .collect();
-            v.sort_unstable();
-            let over = |limit: u64| v.iter().filter(|&&x| x > limit).count();
-            println!(
-                "{name} {what}: {} views, median {}, p90 {}, p99 {}, worst {}, over 1.8M {}, over 6M {}",
-                v.len(),
-                percentile(&v, 50),
-                percentile(&v, 90),
-                percentile(&v, 99),
-                v[v.len() - 1],
-                over(1_800_000),
-                over(6_000_000)
-            );
-        }
-    }
-}

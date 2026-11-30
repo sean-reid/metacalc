@@ -127,6 +127,9 @@ pub fn find_after_walk(rig: &mut Rig, place: u32) -> Out {
     rig.find(place)
 }
 
+/// A buffer whose address has a low byte that is not 0, so that DE holds a non-zero E on entry.
+pub const SEEDED: u16 = BLOCK + 0x21;
+
 pub fn goal_regs(g: u8, budget: u16) -> Regs {
     Regs {
         a: g,
@@ -170,9 +173,14 @@ pub fn build(rig: &mut Rig, g: u8, budget: u16) -> (Out, usize) {
 
 /// The statement a status 0 call left.
 pub fn left(rig: &mut Rig, out: &Out, at: &str) -> Built0 {
+    left_in(rig, out, at, BLOCK)
+}
+
+/// `left` for a build that was given `buffer`.
+pub fn left_in(rig: &mut Rig, out: &Out, at: &str, buffer: u16) -> Built0 {
     assert_eq!(out.status(), 0, "{at}: a finished build");
     let count = usize::from(out.bc >> 8);
-    let tokens = rig.peek(BLOCK, count);
+    let tokens = rig.peek(buffer, count);
     let tre = u16::from_le_bytes(spare_get(rig, rig.label("FV_TRE"), 2).try_into().unwrap());
     let length = usize::from(out.hl);
     let stored = spare_get(rig, tre, 2 + length);
@@ -208,17 +216,18 @@ pub struct Counts {
     pub roots: usize,
     pub units: usize,
     pub most_units: usize,
+    pub cut_builds: usize,
+    pub continues: usize,
 }
 
 /// Every goal of every theorem of `bytes`, built on the Z80 and compared with the host: tree,
-/// tokens, kind, hypothesis number and units, and a build cut at budget 1 and at `cut`.
+/// tokens, kind, hypothesis number and units, and a build cut at 1, 2, 3 and around its units, every `every_cut`th goal.
 pub fn sweep(bytes: &[u8], every_cut: usize) -> Counts {
     let library = decode(bytes).expect("it decodes");
     let ctx = Context::new(&library);
     let mut counts = Counts::default();
     let mut rig = opened(bytes);
     let tc = provable(bytes).unwrap();
-    let budget = rig.label("PW_GOAL_BUDGET");
     for (n, a) in library
         .assertions
         .iter()
@@ -235,15 +244,17 @@ pub fn sweep(bytes: &[u8], every_cut: usize) -> Counts {
         for g in 0..table.rows.len() {
             let at = format!("{} goal {g}", a.label);
             let want = wanted_in(&ctx, &proof, n, &table, g, &library).expect(&at);
-            rig.poke(BLOCK, &[NOT_FOUND; 255]);
-            let out = rig.call(GOAL, goal_regs(g as u8, 60_000));
-            let got = left(&mut rig, &out, &at);
+            rig.poke(SEEDED, &[NOT_FOUND; 255]);
+            let seeded = Regs {
+                de: SEEDED,
+                ..goal_regs(g as u8, 60_000)
+            };
+            let out = rig.call(GOAL, seeded);
+            let got = left_in(&mut rig, &out, &at, SEEDED);
             assert_eq!(got.tree, want.tree, "{at}: tree");
             assert_eq!(got.tokens, want.tokens, "{at}: tokens");
             assert_eq!(got.kind, want.kind, "{at}: kind");
-            if want.kind == 1 {
-                assert_eq!(got.hypothesis, want.hypothesis, "{at}: hypothesis");
-            }
+            assert_eq!(got.hypothesis, want.hypothesis, "{at}: E");
             let spent = 60_000 - spare_left(&mut rig);
             assert_eq!(spent, want.units, "{at}: units");
             counts.goals += 1;
@@ -255,7 +266,12 @@ pub fn sweep(bytes: &[u8], every_cut: usize) -> Counts {
                 _ => counts.roots += 1,
             }
             if every_cut != 0 && counts.goals % every_cut == 0 {
-                for cut in [1, budget] {
+                let u = want.units as u16;
+                let mut cuts = vec![1, 2, 3, u.saturating_sub(1), u, u + 1, u + 2];
+                cuts.retain(|&c| c != 0);
+                cuts.sort_unstable();
+                cuts.dedup();
+                for cut in cuts {
                     let before = got.clone();
                     rig.poke(BLOCK, &[NOT_FOUND; 255]);
                     let (out, mores) = build(&mut rig, g as u8, cut);
@@ -266,6 +282,8 @@ pub fn sweep(bytes: &[u8], every_cut: usize) -> Counts {
                         want.units.div_ceil(usize::from(cut)) - 1
                     };
                     assert_eq!(mores, expect, "{at}: slices at {cut}");
+                    counts.cut_builds += 1;
+                    counts.continues += mores;
                 }
             }
         }
@@ -283,32 +301,73 @@ fn spare_left(rig: &mut Rig) -> usize {
 fn every_goal_of_the_fixture_is_built_as_the_host_builds_it() {
     let got = sweep(&fixture(), 1);
     println!("{got:?}");
-    assert!(got.replaced > 0 && got.hypotheses > 0 && got.roots > 0);
+    assert_eq!(
+        got,
+        Counts {
+            goals: 22,
+            replaced: 3,
+            hypotheses: 12,
+            roots: 7,
+            units: 25,
+            most_units: 3,
+            cut_builds: 69,
+            continues: 4,
+        }
+    );
 }
 
 #[test]
 fn every_goal_of_the_syntax_fixtures_is_built_as_the_host_builds_it() {
     let got = sweep(&packed(&syntax_source()), 1);
     println!("{got:?}");
-    assert!(got.replaced > 0 && got.roots > 0);
+    assert_eq!(
+        got,
+        Counts {
+            goals: 15,
+            replaced: 4,
+            hypotheses: 6,
+            roots: 5,
+            units: 24,
+            most_units: 8,
+            cut_builds: 51,
+            continues: 16,
+        }
+    );
 }
 
 #[test]
 fn every_goal_that_applies_a_syntax_theorem_is_built_as_the_host_builds_it() {
     let got = sweep(&packed(&equality_source()), 1);
     println!("{got:?}");
-    assert!(got.replaced > 0 && got.roots > 0);
+    assert_eq!(
+        got,
+        Counts {
+            goals: 6,
+            replaced: 1,
+            hypotheses: 1,
+            roots: 4,
+            units: 13,
+            most_units: 8,
+            cut_builds: 22,
+            continues: 13,
+        }
+    );
 }
 
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn every_goal_of_the_shipped_libraries_is_built_as_the_host_builds_it() {
     let want = [
-        ("prop", (2782, 1074, 952, 756, 6348, 57)),
-        ("pred", (4558, 2186, 1247, 1125, 16458, 83)),
-        ("ring", (20000, 13871, 3080, 3049, 256489, 265)),
+        ("prop", (2782, 1074, 952, 756, 6348, 57), (10750, 6137)),
+        ("pred", (4558, 2186, 1247, 1125, 16458, 83), (19232, 21207)),
+        (
+            "ring",
+            (20000, 13871, 3080, 3049, 256489, 265),
+            (20750, 86840),
+        ),
     ];
-    for (name, (goals, replaced, hypotheses, roots, units, most)) in want {
+    let mut all = Vec::new();
+    for (name, (goals, replaced, hypotheses, roots, units, most), (cut_builds, continues)) in want {
         let got = sweep(&shipped(name), if name == "ring" { 5 } else { 1 });
         println!("{name}: {got:?}");
         let expected = Counts {
@@ -318,7 +377,12 @@ fn every_goal_of_the_shipped_libraries_is_built_as_the_host_builds_it() {
             roots,
             units,
             most_units: most,
+            cut_builds,
+            continues,
         };
+        all.push((name, got, expected));
+    }
+    for (name, got, expected) in all {
         assert_eq!(got, expected, "{name}");
         assert!(LIBRARIES.contains(&name));
     }
