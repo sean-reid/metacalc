@@ -182,7 +182,7 @@ PW_VAR(pv_fend, $6A, 2)
 
 ; What a goal build keeps from one slice to the next: a mark and the sum of the bytes after it, the
 ; goal's number, the scratch's base, the top entry, the free end of the entries, the lowest frame, and
-; the step and end of the run in hand with the entry below it, and fm's statement count at the start.
+; the step and end of the run in hand with the entry below it, and fm's generation byte, pg_gen, as the start read it.
 PW_VAR(pg_mark, $6C, 1)
 PW_VAR(pg_sum, $6D, 1)
 PW_VAR(pg_g, $6E, 1)
