@@ -6,7 +6,7 @@ use crate::goal::*;
 use crate::goalfaults::*;
 use crate::goalwatch::watched;
 use crate::proofs::*;
-use crate::rig::BLOCK;
+use crate::rig::{BLOCK, provable};
 
 /// Sets the length of the conclusion of syntax axiom wi, an argument of the goal ax-1 builds over
 /// wi(p, q) and q, to `tokens` symbols, its typecode counted.
@@ -70,4 +70,42 @@ fn an_argument_with_no_token_after_its_typecode_is_refused_as_a_malformed_tree_a
     let mut rig = f.rig();
     let out = watched(&mut rig, GOAL, goal_regs(f.goal, 0), "no token");
     assert_eq!(out.status(), TREE);
+}
+
+/// Sets the header of wi's stored conclusion tree to `head` and what follows it.
+fn tree_header(wi: usize, head: &[u8]) -> Fixture {
+    faulty(|b, ctx| {
+        let (hdr, _, len) = conclusion_tree(b, ctx, wi);
+        assert!(len >= head.len() - 1, "wi's tree holds the length bytes");
+        b[hdr..hdr + head.len()].copy_from_slice(head);
+    })
+}
+
+#[test]
+fn no_stored_tree_of_an_argument_is_refused_as_no_tree_in_each_form_so_no_empty_tree_is_copied() {
+    let wi = faulty(|_, _| {}).wi;
+    for (what, head) in [
+        ("a length byte of 0", vec![0u8]),
+        ("the marker for none", vec![0xFE]),
+        ("a long length of 0", vec![0xFF, 0, 0]),
+    ] {
+        let f = tree_header(wi, &head);
+        let mut rig = f.rig();
+        let out = watched(&mut rig, GOAL, goal_regs(f.goal, 0), what);
+        assert_eq!(out.status(), NO_TREE, "{what}");
+    }
+}
+
+#[test]
+fn a_goal_with_no_token_after_its_typecode_is_built_as_its_typecode_alone() {
+    let ax1 = faulty(|_, _| {}).ax1;
+    let f = faulty(|b, _| shorten_record(b, ax1, 1));
+    assert_eq!(conclusion_len(&f.bytes, ax1), 1);
+    let tc = provable(&f.bytes).unwrap();
+    let mut rig = f.rig();
+    let out = watched(&mut rig, GOAL, goal_regs(f.goal, 0), "no token");
+    assert_eq!(out.status(), 0);
+    let built = left(&mut rig, &out, "no token");
+    assert_eq!(built.tokens, vec![tc], "the typecode alone");
+    assert_eq!(built.kind, 0);
 }
