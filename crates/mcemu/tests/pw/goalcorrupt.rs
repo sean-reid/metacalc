@@ -63,13 +63,22 @@ fn a_directory_entry_with_a_high_byte_is_refused_as_a_bad_library() {
 }
 
 #[test]
-fn a_reference_past_the_library_is_refused_as_a_bad_library() {
+fn a_reference_past_the_library_is_refused_before_its_limit_is_set() {
     let (mut rig, f) = damaged(|b, _, f| {
         let at = reference_to_ax1(b, f);
         b[at..at + 2].copy_from_slice(&0x7FFFu16.to_le_bytes());
     });
-    undamaged(&f, f.goal);
+    let lim = rig.label("PV_LIM");
+    assert_eq!(refused(&mut f.rig(), f.goal, "undamaged"), 0);
+    let mut clean = f.rig();
+    refused(&mut clean, f.goal, "undamaged");
+    let want = spare_get(&mut clean, lim, 2);
     assert_eq!(refused(&mut rig, f.goal, "the reference"), bad());
+    assert_eq!(
+        spare_get(&mut rig, lim, 2),
+        want,
+        "the limit of the last record read"
+    );
 }
 
 #[test]
@@ -93,10 +102,17 @@ fn a_record_whose_hypothesis_count_is_the_first_byte_past_the_library_is_refused
 }
 
 #[test]
-fn a_tree_whose_long_length_overflows_the_address_is_refused_as_a_bad_library() {
+fn a_tree_whose_long_length_wraps_the_address_is_refused_and_not_read_from_where_it_lands() {
     let (mut rig, f) = damaged(|b, ctx, f| {
         let (hdr, _, _) = stored_tree(b, ctx, f.n, 0);
-        b[hdr..hdr + 3].copy_from_slice(&[0xFF, 0xFF, 0xFF]);
+        let (earlier, _, _) = conclusion_tree(b, ctx, f.ax1);
+        assert!(
+            earlier + 0x4000 > hdr + 3 && earlier < hdr,
+            "both headers lie in one page"
+        );
+        let skip = (0x10000 - (hdr + 3 - earlier)) as u16;
+        b[hdr] = 0xFF;
+        b[hdr + 1..hdr + 3].copy_from_slice(&skip.to_le_bytes());
     });
     undamaged(&f, f.root);
     assert_eq!(
@@ -137,20 +153,26 @@ fn a_run_that_ends_at_the_proofs_end_is_not_a_bad_step_and_one_past_it_is() {
         let status = refused(&mut rig, f.goal, "the end");
         println!("float end at the proof's end + {past}: status {status}");
         match want {
-            Some(w) => assert_eq!(status, w),
-            None => assert_ne!(status, STEP),
+            Some(w) => assert_eq!(status, w, "a run that ends one past the proof"),
+            None => assert_ne!(status, STEP, "a run that ends at the proof's end"),
         }
     }
 }
 
 #[test]
-fn a_reference_of_16384_is_refused_not_read_as_the_first_record() {
+fn a_reference_of_16386_is_refused_without_reading_record_2() {
     let (mut rig, f) = damaged(|b, _, f| {
         let at = reference_to_ax1(b, f);
-        b[at..at + 2].copy_from_slice(&0x4000u16.to_le_bytes());
+        b[at..at + 2].copy_from_slice(&0x4002u16.to_le_bytes());
     });
     undamaged(&f, f.goal);
     assert_eq!(refused(&mut rig, f.goal, "the reference"), bad());
+    let nh = rig.label("PT_NH");
+    assert_eq!(
+        spare_get(&mut rig, nh, 1),
+        [2],
+        "wi's hypothesis count, not ax-mp's 4"
+    );
 }
 
 #[test]
