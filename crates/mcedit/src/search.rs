@@ -24,7 +24,7 @@ pub enum Candidates {
 }
 
 impl Session<'_> {
-    fn may_fit(&self, goal: TermId, tree: &Tree) -> bool {
+    pub(crate) fn may_fit(&self, goal: TermId, tree: &Tree) -> bool {
         if self.db().stmt(tree.stmt).kind == Kind::Float {
             return true;
         }

@@ -1,5 +1,5 @@
 use mcpack::mm::{Database, Grammar, Kind, Parsed, StmtId, SyntaxError};
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -7,9 +7,10 @@ use std::rc::Rc;
 pub struct Catalog<'a> {
     pub db: &'a Database,
     library: u32,
-    grammar: &'a Grammar<'a>,
+    pub(crate) grammar: &'a Grammar<'a>,
     syntax_dv: bool,
-    assertions: Vec<StmtId>,
+    pub(crate) assertions: Vec<StmtId>,
+    pub(crate) order: OnceCell<crate::order::Order>,
     parsed: RefCell<HashMap<StmtId, Result<Rc<Parsed>, SyntaxError>>>,
 }
 
@@ -25,6 +26,7 @@ impl<'a> Catalog<'a> {
             assertions: (0..db.stmts.len() as StmtId)
                 .filter(|&id| db.stmt(id).kind.is_assertion())
                 .collect(),
+            order: OnceCell::new(),
             parsed: RefCell::new(HashMap::new()),
         })
     }
