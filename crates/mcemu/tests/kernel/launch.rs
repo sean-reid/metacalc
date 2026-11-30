@@ -72,7 +72,7 @@ fn the_app_without_a_library_draws_its_libraries_screen_waits_for_clear_and_exit
 fn the_app_with_a_library_does_the_same_and_leaves_its_library_page_in_ram() {
     let (_, library) = small_library();
     let app = build("run-multi-page", Some(&library));
-    assert!(app.pages.len() > 4);
+    assert_eq!(app.pages.len(), 5);
     let mut m = launched(&app.file, 0x30);
     assert_waits_for_clear_then_exits(&mut m, Some(&library));
     assert_eq!(m.read_ram(LIB_PAGE_ADDR, 1), [0x30 - 4]);
