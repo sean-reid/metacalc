@@ -226,6 +226,13 @@ fn the_numbering_is_the_librarys() {
         let cat = Catalog::new(&db, &grammar, 0);
         let bytes = std::fs::read(format!("{}/{name}.mclib", dir())).unwrap();
         let assertions = library::read(&bytes).unwrap();
+        let expected = match name {
+            "prop" => 779,
+            "pred" => 1171,
+            "ring" => 3326,
+            other => panic!("no count for {other}"),
+        };
+        assert_eq!(assertions.len(), expected, "{name}");
         assert_eq!(cat.assertion_count(), assertions.len(), "{name}");
         for (n, a) in assertions.iter().enumerate() {
             let id = cat.assertion(n).unwrap();
