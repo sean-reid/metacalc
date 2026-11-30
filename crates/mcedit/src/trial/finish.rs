@@ -38,18 +38,16 @@ impl Trial<'_> {
     /// unknown, the search takes back the assignment of the unknown before it and tries that
     /// one's next variable. Every assignment tried counts one assign, fitting or not, and taking
     /// one back counts one back-up. When the search runs out of choices the unknowns stay
-    /// unbound. When it would try one assign past the cap it leaves the unknowns unbound and
-    /// refuses with `Error::Search`. Nothing is logged and the heap count does not change.
+    /// unbound. When it would try one assign past the cap it refuses with `Error::Search`, and the
+    /// step that ran it changes nothing. Nothing is logged and the heap count does not change.
     pub(super) fn bind_unknowns(&mut self) -> Result<(), Error> {
         let mut levels = self.unknown_levels();
-        let start = self.session.checkpoint();
         let mut at = 0;
         let mut finish = Finish::default();
         while at < levels.len() {
             let level = &mut levels[at];
             if level.next == level.vars.len() {
                 if at == 0 {
-                    self.session.rollback(start);
                     break;
                 }
                 at -= 1;
@@ -62,7 +60,6 @@ impl Trial<'_> {
                 continue;
             }
             if finish.assigns == self.finish_cap {
-                self.session.rollback(start);
                 return Err(Error::Search);
             }
             let var = level.vars[level.next];
