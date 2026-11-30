@@ -2,15 +2,16 @@
 //! unification, with the disjoint-variable rules that make a finished tree a proof.
 
 mod catalog;
-mod codec;
 mod dv;
 mod error;
 mod export;
 mod ops;
 pub mod oracle;
+mod order;
 mod search;
 mod session;
 mod term;
+mod trial;
 mod vars;
 
 pub use catalog::Catalog;
@@ -18,6 +19,10 @@ pub use dv::{Violation, ViolationKind};
 pub use error::Error;
 pub use export::{Dummy, Finished, Label};
 pub use search::{AUTO_BUDGET, AUTO_DEPTH, Candidate, Candidates};
-pub use session::{Goal, GoalId, GoalState, Op, Outcome, Session, Sizes, Status};
+pub use session::{Checkpoint, Goal, GoalId, GoalState, Op, Outcome, Session, Sizes, Status};
 pub use term::{Clash, Head, MAX_TERM_DEPTH, MAX_TERM_NODES, MetaId, Peak, Piece, Store, TermId};
+pub use trial::{
+    Act, AutoOrder, AutoOutcome, AutoRun, Cap, Counts, Finish, Logged, MAX_ASSIGNS, MAX_GOALS,
+    MAX_HEAP, MAX_UNKNOWNS, Saved, Step, Trial, TrialMark,
+};
 pub use vars::Vars;

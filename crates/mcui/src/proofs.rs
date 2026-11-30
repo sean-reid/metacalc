@@ -1,24 +1,48 @@
-//! The proofs in progress the interface holds, each as the saved form of its editing session.
+//! The proofs in progress the interface holds, each as the bytes of its logged session.
 
-/// One proof in progress: the theorem it proves, mcedit's saved session and the goal on screen.
+pub const MAX_KEPT: usize = 16;
+
+/// One proof in progress: the library it is in and the bytes `mcedit::Trial::save` wrote.
 ///
-/// Restoring it reproduces the proof, with the operations of each key press kept together so
-/// Undo still takes back a press at a time, and the goal that was on screen. It does not
-/// reproduce the cursor or scroll of any list, nor which list was open. A library other than the
-/// one it was saved against refuses it.
+/// The bytes say the theorem, the goal on screen and every step; restoring them reproduces the
+/// proof, with the steps of each key press kept together so Undo still takes back a press at a
+/// time, and the goal that was on screen. They do not reproduce the cursor or scroll of any
+/// list, nor which list was open. A library other than the one they were saved against refuses
+/// them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SavedProof {
     pub library: usize,
-    /// The theorem's number in its library.
-    pub theorem: usize,
-    /// The versioned encoding `mcedit::Session::save` writes.
-    pub session: Vec<u8>,
-    /// The goal the proving screen was on, none once nothing is open.
-    pub goal: Option<u32>,
-    /// Operations in force.
-    pub steps: usize,
-    /// How many operations each key press recorded, oldest first; they add up to `steps`.
-    pub groups: Vec<usize>,
+    pub bytes: Vec<u8>,
+}
+
+const THEOREM_AT: usize = 9;
+const GOAL_AT: usize = 11;
+const STEPS_AT: usize = 12;
+const NO_GOAL: u8 = 0xff;
+
+impl SavedProof {
+    fn word(&self, at: usize) -> Option<usize> {
+        let pair = self.bytes.get(at..at + 2)?;
+        Some(usize::from(u16::from_le_bytes([pair[0], pair[1]])))
+    }
+
+    /// The theorem's number in its library; none when the bytes are too short to say.
+    pub fn theorem(&self) -> Option<usize> {
+        self.word(THEOREM_AT)
+    }
+
+    /// Steps in force; none when the bytes are too short to say.
+    pub fn steps(&self) -> Option<usize> {
+        self.word(STEPS_AT)
+    }
+
+    /// The goal the proving screen was on, none once nothing was open.
+    pub fn goal(&self) -> Option<u32> {
+        self.bytes
+            .get(GOAL_AT)
+            .filter(|&&g| g != NO_GOAL)
+            .map(|&g| u32::from(g))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +51,8 @@ pub enum RestoreError {
     NoSuchTheorem,
     /// The bytes are not a session of this version for that theorem.
     Unreadable(&'static str),
+    /// Sixteen proofs are kept already.
+    Full,
 }
 
 struct Held {
@@ -36,7 +62,7 @@ struct Held {
 }
 
 /// The proofs in progress, and the count "My proofs" shows: the proofs the status table knew of
-/// plus the ones begun here.
+/// plus the ones begun here. No more than 16 are kept.
 pub struct Proofs {
     known: usize,
     held: Vec<Held>,
@@ -50,15 +76,28 @@ impl Proofs {
         }
     }
 
+    /// The table's count, or the proofs restored against it if they are more, plus the proofs
+    /// begun here: restoring never takes it past the number of proofs held.
     pub fn count(&self) -> usize {
-        self.known + self.held.iter().filter(|h| !h.counted).count()
+        let counted = self.held.iter().filter(|h| h.counted).count();
+        self.known.max(counted) + self.held.iter().filter(|h| !h.counted).count()
+    }
+
+    fn room(&self) -> bool {
+        self.held.len() < MAX_KEPT && self.count() < MAX_KEPT
+    }
+
+    /// Whether a proof of `theorem` may be begun: one is already kept, or fewer than `MAX_KEPT`
+    /// are.
+    pub fn admits(&self, library: usize, theorem: usize) -> bool {
+        self.find(library, theorem).is_some() || self.count() < MAX_KEPT
     }
 
     pub fn find(&self, library: usize, theorem: usize) -> Option<&SavedProof> {
         self.held
             .iter()
             .map(|h| &h.proof)
-            .find(|p| p.library == library && p.theorem == theorem)
+            .find(|p| p.library == library && p.theorem() == Some(theorem))
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &SavedProof> {
@@ -68,23 +107,24 @@ impl Proofs {
     fn position(&self, proof: &SavedProof) -> Option<usize> {
         self.held
             .iter()
-            .position(|h| h.proof.library == proof.library && h.proof.theorem == proof.theorem)
+            .position(|h| h.proof.library == proof.library && h.proof.theorem() == proof.theorem())
     }
 
-    /// Keeps `proof` as the saved form of its theorem. One with no operations left is dropped
-    /// unless the status table counted it.
+    /// Keeps `proof` as the saved form of its theorem. One with no steps left is dropped unless
+    /// the status table counted it.
     pub fn store(&mut self, proof: &SavedProof) {
         let at = self.position(proof);
         if at.is_some_and(|at| self.held[at].proof == *proof) {
             return;
         }
-        match (at, proof.steps) {
+        match (at, proof.steps()) {
             (Some(at), _) if self.held[at].counted => self.held[at].proof.clone_from(proof),
-            (Some(at), 0) => {
+            (Some(at), Some(0)) => {
                 self.held.remove(at);
             }
             (Some(at), _) => self.held[at].proof.clone_from(proof),
-            (None, 0) => {}
+            (None, Some(0) | None) => {}
+            (None, _) if !self.room() => {}
             (None, _) => self.held.push(Held {
                 proof: proof.clone(),
                 counted: false,
@@ -92,19 +132,20 @@ impl Proofs {
         }
     }
 
-    /// Takes back a proof the status table already counts.
-    pub fn restore(&mut self, proof: SavedProof) {
-        match self.position(&proof) {
-            Some(at) => {
-                self.held[at] = Held {
-                    proof,
-                    counted: true,
-                }
-            }
-            None => self.held.push(Held {
-                proof,
-                counted: true,
-            }),
+    /// Takes back a proof the status table already counts. A 17th proof is refused.
+    pub fn restore(&mut self, proof: SavedProof) -> Result<(), RestoreError> {
+        let held = Held {
+            proof,
+            counted: true,
+        };
+        match self.position(&held.proof) {
+            Some(at) => self.held[at] = held,
+            None if self.held.len() >= MAX_KEPT => return Err(RestoreError::Full),
+            None => self.held.push(held),
         }
+        Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

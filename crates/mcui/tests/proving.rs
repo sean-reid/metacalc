@@ -3,11 +3,12 @@
 mod support;
 
 use mcedit::oracle::verify_spliced;
-use mcedit::{Catalog, Session};
+use mcedit::{Catalog, Trial};
 use mcpack::library;
 use mcpack::mm::{self, Grammar};
 use mcui::Key::{self, *};
 use mcui::{SavedProof, State, Ui, View};
+use support::kit::{at, forged, notice, offered, prove, replayed, select, undone};
 use support::{bare_bytes, check_frame, index_of, open, press, proving_bytes, ui_over};
 
 /// The checksum in a library's header.
@@ -17,70 +18,6 @@ fn library_crc(bytes: &[u8]) -> u32 {
 
 fn check(ui: &Ui, name: &str) {
     check_frame(&ui.frame(), name);
-}
-
-struct Where {
-    open: usize,
-    finished: bool,
-    view: View,
-    steps: usize,
-    candidate: Option<String>,
-    goal: Option<u32>,
-}
-
-fn at(ui: &Ui) -> Where {
-    match ui.state() {
-        State::Proving {
-            open,
-            finished,
-            view,
-            steps,
-            candidate,
-            goal,
-            ..
-        } => Where {
-            open,
-            finished,
-            view,
-            steps,
-            candidate,
-            goal,
-        },
-        other => panic!("not the proving screen: {other:?}"),
-    }
-}
-
-fn replayed(ui: &Ui) -> usize {
-    match ui.state() {
-        State::Proving { replayed, .. } => replayed,
-        other => panic!("not the proving screen: {other:?}"),
-    }
-}
-
-fn notice(ui: &Ui) -> String {
-    match ui.state() {
-        State::Notice { title } => title,
-        other => panic!("not a notice: {other:?}"),
-    }
-}
-
-/// Opens theorem `label` of `bytes` and presses Try.
-fn prove(bytes: &[u8], label: &str) -> Ui {
-    let mut ui = ui_over(bytes.to_vec(), &[], &[]);
-    open(&mut ui, label);
-    ui.press_settled(F4);
-    ui
-}
-
-/// Moves the highlight to candidate `label`.
-fn select(ui: &mut Ui, label: &str) {
-    for _ in 0..300 {
-        if at(ui).candidate.as_deref() == Some(label) {
-            return;
-        }
-        ui.press_settled(Down);
-    }
-    panic!("no candidate {label}");
 }
 
 /// A proof in progress. After every operation, while the candidates are showing and their
@@ -108,7 +45,7 @@ impl Prover {
         let theorem = index_of(&self.bytes, &self.label);
         self.ui
             .saved_proofs()
-            .find(|p| p.theorem == theorem)
+            .find(|p| p.theorem() == Some(theorem))
             .cloned()
     }
 
@@ -130,7 +67,7 @@ impl Prover {
             fresh.frame() == self.ui.frame(),
             "{} after {:?}\n{}\n{}",
             self.label,
-            saved.as_ref().map(|s| s.steps),
+            saved.as_ref().map(|s| s.steps()),
             self.ui.frame(),
             fresh.frame()
         );
@@ -179,9 +116,8 @@ impl Prover {
         let db = mm::parse(text.clone().into_bytes()).expect("the export parses");
         let grammar = Grammar::new(&db, &[("|-", "wff")]).expect("the grammar builds");
         let catalog = Catalog::new(&db, &grammar, library_crc(&self.bytes));
-        let session =
-            Session::restore(catalog, &self.saved().session).expect("the saved form restores");
-        let finished = session.export().expect("the session exports");
+        let (trial, _) = Trial::open(catalog, &self.saved().bytes).expect("the saved form opens");
+        let finished = trial.export().expect("the session exports");
         assert_eq!(finished.theorem, db.find(&self.label).unwrap());
         assert_eq!(
             verify_spliced(&text, &db, &finished),
@@ -345,15 +281,15 @@ fn candidates_scroll_in_the_order_the_editor_returns_them() {
     assert_eq!(
         seen,
         [
-            "ax-mp", "a1i", "mpd", "syl", "id", "foo", "axa1", "axa2", "axa3", "axa4", "axa5",
-            "axa6"
+            "a1i", "mpd", "syl", "id", "axa1", "axa2", "axa3", "axa4", "axa5", "axa6", "ax-mp",
+            "foo"
         ]
     );
     check(&ui, "proving-candidates-scrolled");
     press(&mut ui, &[Left, Left, Left]);
-    assert_eq!(at(&ui).candidate.as_deref(), Some("ax-mp"));
+    assert_eq!(at(&ui).candidate.as_deref(), Some("a1i"));
     press(&mut ui, &[Right]);
-    assert_eq!(at(&ui).candidate.as_deref(), Some("id"));
+    assert_eq!(at(&ui).candidate.as_deref(), Some("axa1"));
 }
 
 #[test]
@@ -556,30 +492,22 @@ fn a_saved_form_that_does_not_fit_is_refused() {
     p.aply("ax-mp");
     let saved = p.saved();
     let mut ui = ui_over(bytes.clone(), &[], &[]);
-    let wrong = |f: &dyn Fn(&mut SavedProof)| {
-        let mut s = saved.clone();
-        f(&mut s);
-        s
-    };
+    let wrong = |f: &dyn Fn(&mut Vec<u8>)| forged(&saved, f);
+    let number = |label: &str| (index_of(&bytes, label) as u16).to_le_bytes();
     use mcui::RestoreError::*;
+    let mut elsewhere = saved.clone();
+    elsewhere.library = 4;
+    assert_eq!(ui.restore_proof(elsewhere), Err(NoSuchLibrary));
     assert_eq!(
-        ui.restore_proof(wrong(&|s| s.library = 4)),
-        Err(NoSuchLibrary)
-    );
-    assert_eq!(
-        ui.restore_proof(wrong(&|s| s.theorem = 9999)),
+        ui.restore_proof(wrong(&|b| b[9..11].copy_from_slice(&9999u16.to_le_bytes()))),
         Err(NoSuchTheorem)
     );
     assert!(matches!(
-        ui.restore_proof(wrong(&|s| s.session[0] = 9)),
+        ui.restore_proof(wrong(&|b| b[0] = 9)),
         Err(Unreadable(_))
     ));
     assert!(matches!(
-        ui.restore_proof(wrong(&|s| s.theorem = index_of(&bytes, "syl"))),
-        Err(Unreadable(_))
-    ));
-    assert!(matches!(
-        ui.restore_proof(wrong(&|s| s.theorem = index_of(&bytes, "ax-1"))),
+        ui.restore_proof(wrong(&|b| b[9..11].copy_from_slice(&number("ax-1")))),
         Err(Unreadable(_))
     ));
     assert_eq!(ui.saved_proofs().count(), 0);
@@ -593,11 +521,7 @@ fn proving_id_binds_the_unknown_left_over_and_one_undo_takes_it_back() {
     assert_eq!(at(&p.ui).open, 1);
     let steps = at(&p.ui).steps;
     p.aply("ax-1");
-    assert_eq!(
-        at(&p.ui).steps,
-        steps + 2,
-        "the application and one assignment"
-    );
+    assert_eq!(at(&p.ui).steps, steps + 1, "the binding is not a step");
     check(&p.ui, "proving-finished-bound");
     p.finished();
     p.keys(&[F4]);
@@ -615,16 +539,16 @@ fn a_variable_a_distinct_variable_rule_refuses_is_passed_over() {
     p.finished();
     let saved = p.saved();
     assert_eq!(
-        saved.steps, 3,
-        "two applications and the one assignment that was taken"
+        saved.steps(),
+        Some(2),
+        "two applications, the binding is no step"
     );
-    assert_eq!(saved.groups, [1, 2]);
     let text = library::export(&p.bytes).unwrap();
     let db = mm::parse(text.into_bytes()).unwrap();
     let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
     let catalog = Catalog::new(&db, &grammar, library_crc(&p.bytes));
-    let session = Session::restore(catalog, &saved.session).unwrap();
-    let bound = session.ops().iter().find_map(|op| match op {
+    let (trial, _) = Trial::open(catalog, &saved.bytes).unwrap();
+    let bound = trial.session().ops().iter().find_map(|op| match op {
         mcedit::Op::Assign { var, .. } => Some(db.syms[*var as usize].name.clone()),
         _ => None,
     });
@@ -635,101 +559,74 @@ fn a_variable_a_distinct_variable_rule_refuses_is_passed_over() {
     );
 }
 
-#[test]
-fn one_undo_takes_back_an_auto_that_made_two_operations() {
-    let mut p = Prover::new(proving_bytes(), "ta1");
-    p.keys(&[F3]);
-    p.finished();
-    assert_eq!(p.saved().groups, [2]);
-    p.keys(&[F4]);
-    assert_eq!(at(&p.ui).steps, 0);
-    assert_eq!(at(&p.ui).open, 1);
-}
-
-#[test]
-fn a_group_of_two_operations_comes_back_from_a_restore_as_one_undo() {
-    let mut p = Prover::new(proving_bytes(), "ta1");
-    p.keys(&[F3]);
-    let saved = p.saved();
-    assert_eq!((saved.steps, saved.groups.clone()), (2, vec![2]));
-    let mut fresh = ui_over(p.bytes.clone(), &[], &[]);
-    fresh.restore_proof(saved).unwrap();
-    open(&mut fresh, "ta1");
-    press(&mut fresh, &[F4, F4]);
-    assert_eq!(at(&fresh).steps, 0);
-    assert_eq!(at(&fresh).goal, Some(0));
-}
-
 /// A saved proof built straight from mcedit: goal 0 of `label` gets each of `apply` in turn.
-fn crafted(bytes: &[u8], label: &str, apply: &[&str], groups: Vec<usize>) -> SavedProof {
+fn crafted(bytes: &[u8], label: &str, apply: &[&str]) -> SavedProof {
     let text = library::export_accepted(bytes).unwrap().text;
     let db = mm::parse(text.into_bytes()).unwrap();
     let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
     let catalog = Catalog::new(&db, &grammar, library_crc(bytes));
-    let mut session = Session::start_in(catalog, db.find(label).unwrap()).unwrap();
+    let mut trial = Trial::start(catalog, db.find(label).unwrap()).unwrap();
     for (goal, name) in apply.iter().enumerate() {
-        session.apply(goal as u32, db.find(name).unwrap()).unwrap();
+        trial.apply(goal as u32, db.find(name).unwrap()).unwrap();
     }
     SavedProof {
         library: 0,
-        theorem: index_of(bytes, label),
-        session: session.save(),
-        goal: Some(0),
-        steps: apply.len(),
-        groups,
+        bytes: trial.save(Some(0)),
     }
 }
 
+type Change = fn(&mut Vec<u8>);
+
 #[test]
-fn groups_that_do_not_describe_the_operations_are_refused() {
+fn groups_that_do_not_describe_the_steps_are_refused() {
     let bytes = proving_bytes();
-    for (apply, groups) in [
-        (vec![], vec![0]),
-        (vec!["ax-mp", "ax-mp"], vec![2, 0]),
-        (vec!["ax-mp", "ax-mp"], vec![0, 2]),
-        (vec!["ax-mp"], vec![usize::MAX, 2]),
-        (vec!["ax-mp"], vec![3]),
-    ] {
-        let saved = crafted(&bytes, "a1i", &apply, groups.clone());
+    let saved = crafted(&bytes, "ta1", &["a1i"]);
+    assert_eq!(saved.steps(), Some(1));
+    let cases: [(&str, Change); 2] = [
+        ("first step not marked as a group's first", |b| {
+            b[16] &= 0x7f
+        }),
+        ("a count that does not match the bytes", |b| b[12] = 2),
+    ];
+    for (name, change) in cases {
         let mut ui = ui_over(bytes.clone(), &[], &[]);
-        assert!(
-            matches!(
-                ui.restore_proof(saved),
-                Err(mcui::RestoreError::Unreadable(_))
-            ),
-            "{groups:?}"
+        assert_eq!(
+            ui.restore_proof(forged(&saved, change)),
+            Err(mcui::RestoreError::Unreadable("the saved proof is damaged")),
+            "{name}"
         );
-        open(&mut ui, "a1i");
+        open(&mut ui, "ta1");
         ui.press_settled(F4);
         ui.press_settled(F4);
-        assert_eq!(notice(&ui), "Undo", "{groups:?}");
+        assert_eq!(notice(&ui), "Undo", "{name}");
     }
 }
 
 #[test]
-fn a_restored_proof_with_a_broken_distinct_variable_rule_is_not_finished() {
+fn a_saved_proof_with_a_broken_distinct_variable_rule_is_refused() {
     let bytes = proving_bytes();
+    let saved = crafted(&bytes, "tq", &["axq"]);
+    let ax5 = (index_of(&bytes, "ax-5") as u16).to_le_bytes();
+    let bad = forged(&saved, |b| b[17..19].copy_from_slice(&ax5));
     let mut ui = ui_over(bytes.clone(), &[], &[]);
-    ui.restore_proof(crafted(&bytes, "tq", &["ax-5"], vec![1]))
-        .unwrap();
-    open(&mut ui, "tq");
-    ui.press_settled(F4);
-    let now = at(&ui);
-    assert_eq!((now.open, now.goal, now.finished), (0, None, false));
+    assert_eq!(
+        ui.restore_proof(bad),
+        Err(mcui::RestoreError::Unreadable("the saved proof is damaged"))
+    );
+    assert_eq!(ui.restore_proof(saved), Ok(()));
 }
 
 #[test]
 fn a_goal_that_no_longer_exists_falls_back_to_the_first_open_goal() {
     let mut p = Prover::new(proving_bytes(), "a1i");
     p.aply("ax-mp");
-    for goal in [Some(9999), Some(0), None] {
-        let mut saved = p.saved();
-        saved.goal = goal;
+    for goal in [200u8, 0, 0xff] {
+        let saved = forged(&p.saved(), |b| b[11] = goal);
         let mut fresh = ui_over(p.bytes.clone(), &[], &[]);
         fresh.restore_proof(saved).unwrap();
         open(&mut fresh, "a1i");
         fresh.press(F4);
-        assert_eq!(at(&fresh).goal, Some(2), "{goal:?}");
+        assert_eq!(at(&fresh).goal, Some(2), "{goal}");
     }
 }
 
@@ -745,11 +642,10 @@ fn a_saved_proof_from_another_version_of_the_library_is_refused() {
     );
     let mut same = ui_over(proving_bytes(), &[], &[]);
     assert_eq!(same.restore_proof(saved.clone()), Ok(()));
-    let mut damaged = saved;
-    damaged.groups = vec![5];
+    let damaged = forged(&saved, |b| b[12] = 5);
     assert!(matches!(
         same.restore_proof(damaged),
-        Err(mcui::RestoreError::Unreadable(_))
+        Err(mcui::RestoreError::Unreadable("the saved proof is damaged"))
     ));
 }
 
@@ -760,34 +656,38 @@ fn a_saved_proof_that_is_cut_short_or_changed_is_refused_on_the_way_back_in() {
     let saved = p.saved();
     let mut same = ui_over(proving_bytes(), &[], &[]);
     let damaged = Err(mcui::RestoreError::Unreadable("the saved proof is damaged"));
-    for cut in 0..saved.session.len() {
+    let library = Err(mcui::RestoreError::Unreadable("the library has changed"));
+    assert_eq!(saved.bytes.len(), 19);
+    for cut in 0..saved.bytes.len() {
         let mut short = saved.clone();
-        short.session.truncate(cut);
+        short.bytes.truncate(cut);
         assert_eq!(same.restore_proof(short), damaged, "cut at {cut}");
     }
-    for at in 0..saved.session.len() {
+    for at in 0..saved.bytes.len() {
         let mut changed = saved.clone();
-        changed.session[at] ^= 0x01;
-        assert_eq!(same.restore_proof(changed), damaged, "byte {at} changed");
+        changed.bytes[at] ^= 0x01;
+        match (at, same.restore_proof(changed)) {
+            (5..9, got) => assert_eq!(got, library, "byte {at} changed"),
+            (9 | 10, got) => assert!(got.is_err(), "byte {at} changed"),
+            (_, got) => assert_eq!(got, damaged, "byte {at} changed"),
+        }
     }
     assert_eq!(same.restore_proof(saved), Ok(()));
 }
 
 #[test]
-fn a_version_one_save_is_refused_as_damaged() {
+fn a_save_of_another_version_is_refused_as_damaged() {
     let mut p = Prover::new(proving_bytes(), "a1i");
     p.aply("ax-mp");
-    let mut saved = p.saved();
-    let length = saved.session[5] as usize;
-    assert!(length < 0x80);
-    let mut old = vec![1];
-    old.extend(&saved.session[6..6 + length]);
-    saved.session = old;
+    let saved = p.saved();
+    assert_eq!(saved.bytes[4], 1);
     let mut same = ui_over(proving_bytes(), &[], &[]);
-    assert_eq!(
-        same.restore_proof(saved),
-        Err(mcui::RestoreError::Unreadable("the saved proof is damaged"))
-    );
+    for version in [0, 2] {
+        assert_eq!(
+            same.restore_proof(forged(&saved, |b| b[4] = version)),
+            Err(mcui::RestoreError::Unreadable("the saved proof is damaged"))
+        );
+    }
 }
 
 #[test]
@@ -822,7 +722,7 @@ fn at_rows(_ui: &Ui) -> usize {
 
 #[test]
 fn a_deep_tree_scrolls_and_its_indent_stops_at_the_maximum_depth() {
-    let bytes = support::chain_bytes(12);
+    let bytes = support::chain_bytes(13);
     let mut p = Prover::new(bytes, "chain");
     for _ in 0..12 {
         p.aply("axs");
@@ -862,7 +762,7 @@ fn ui_press_n(ui: &mut Ui, key: Key, n: usize) {
 }
 
 #[test]
-fn no_key_press_replays_the_operations_before_it() {
+fn no_key_press_replays_the_steps_before_it_but_undo() {
     use std::time::Instant;
     let depth = 45;
     let bytes = support::chain_bytes(depth);
@@ -872,14 +772,22 @@ fn no_key_press_replays_the_operations_before_it() {
         let started = Instant::now();
         ui.press_settled(F1);
         times.push(started.elapsed());
-        assert_eq!(replayed(&ui), 0);
+        assert_eq!((replayed(&ui), undone(&ui)), (0, 0));
+    }
+    assert_eq!(at(&ui).steps, depth, "the last goal equals the hypothesis");
+    assert!(at(&ui).finished);
+    for keys in [[F5, Clear], [F2, F2], [F3, F3]] {
+        press(&mut ui, &keys);
+        assert_eq!((replayed(&ui), undone(&ui)), (0, 0), "{keys:?}");
     }
     let started = Instant::now();
-    press(&mut ui, &[F2, F1]);
+    press(&mut ui, &[F4]);
     times.push(started.elapsed());
-    assert_eq!(replayed(&ui), 0);
-    assert_eq!(at(&ui).steps, depth + 1);
-    assert!(at(&ui).finished);
+    assert_eq!(at(&ui).steps, depth - 1);
+    assert_eq!((replayed(&ui), undone(&ui)), (0, depth - 1));
+    press(&mut ui, &[F1]);
+    assert_eq!(at(&ui).steps, depth);
+    assert_eq!((replayed(&ui), undone(&ui)), (0, depth - 1));
     let saved = ui.saved_proofs().next().unwrap().clone();
     let mut fresh = ui_over(bytes.clone(), &[], &[]);
     fresh.restore_proof(saved).unwrap();
@@ -887,11 +795,11 @@ fn no_key_press_replays_the_operations_before_it() {
     fresh.press(F4);
     assert_eq!(
         replayed(&fresh),
-        depth + 1,
+        depth,
         "the proof is replayed once, on opening"
     );
-    press(&mut fresh, &[F4, F4, F1]);
-    assert_eq!(replayed(&fresh), depth + 1);
+    press(&mut fresh, &[F4, F1]);
+    assert_eq!((replayed(&fresh), undone(&fresh)), (depth, depth - 1));
     let ms = |d: &std::time::Duration| d.as_secs_f64() * 1e3;
     let total: f64 = times.iter().map(ms).sum();
     let max = times.iter().map(ms).fold(0.0, f64::max);
@@ -905,32 +813,23 @@ fn no_key_press_replays_the_operations_before_it() {
     );
 }
 
-/// The labels of the candidates the screen lists for its open goal, top to bottom.
-fn offered(ui: &mut Ui) -> Vec<String> {
-    let mut seen: Vec<String> = Vec::new();
-    for _ in 0..400 {
-        match at(ui).candidate {
-            Some(label) if !seen.contains(&label) => seen.push(label),
-            _ => break,
-        }
-        ui.press_settled(Down);
-    }
-    seen
-}
-
 #[test]
-fn a_rejected_theorem_is_not_offered_for_a_goal_it_matches() {
-    for (bytes, expected) in [
-        (proving_bytes(), true),
-        (support::rejected_proving_bytes(), false),
+fn a_rejected_theorem_is_listed_for_a_goal_it_matches_and_refused_on_aply() {
+    for (bytes, refused) in [
+        (proving_bytes(), false),
+        (support::rejected_proving_bytes(), true),
     ] {
         let mut ui = prove(&bytes, "syl");
         select(&mut ui, "mpd");
         press(&mut ui, &[F1]);
         press(&mut ui, &[F5, Down, Down, Enter]);
         let listed = offered(&mut ui);
-        assert_eq!(listed.iter().any(|l| l == "a1i"), expected, "{listed:?}");
+        assert!(listed.iter().any(|l| l == "a1i"), "{listed:?}");
         assert!(listed.iter().any(|l| l == "ax-mp"), "{listed:?}");
+        ui_press_n(&mut ui, Up, listed.len());
+        select(&mut ui, "a1i");
+        ui.press_settled(F1);
+        assert_eq!(matches!(ui.state(), State::Notice { .. }), refused);
     }
 }
 
@@ -980,7 +879,7 @@ fn a_saved_proof_that_applies_a_rejected_theorem_is_refused() {
     let sound = proving_bytes();
     let alid = index_of(&sound, "alid") as u16;
     let bytes = support::refreshed(support::patch_reference(&sound, "a1i", 0, alid));
-    let saved = crafted(&bytes, "ta1", &["a1i"], vec![1]);
+    let saved = crafted(&bytes, "ta1", &["a1i"]);
     let mut ui = ui_over(bytes.clone(), &[], &[]);
     let refused = "the saved proof uses a theorem that failed its check";
     assert_eq!(
@@ -988,7 +887,7 @@ fn a_saved_proof_that_applies_a_rejected_theorem_is_refused() {
         Err(mcui::RestoreError::Unreadable(refused))
     );
     assert_eq!(ui.saved_proofs().count(), 0);
-    let clean = crafted(&sound, "ta1", &["a1i"], vec![1]);
+    let clean = crafted(&sound, "ta1", &["a1i"]);
     let mut ui = ui_over(sound, &[], &[]);
     assert_eq!(ui.restore_proof(clean), Ok(()));
 }

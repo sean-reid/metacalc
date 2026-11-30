@@ -1,26 +1,11 @@
 use crate::dv::{Broken, DvCond};
 use crate::error::Error;
-use crate::session::{GoalId, GoalState, Op, Outcome, Session, Undo};
+use crate::session::{Checkpoint, GoalId, GoalState, Op, Outcome, Session};
 use crate::term::{MetaId, TermId};
 use mcpack::mm::{Kind, Parsed, StmtId, Sym};
 use std::rc::Rc;
 
 impl Session<'_> {
-    /// Runs one recorded operation.
-    pub fn run(&mut self, op: Op) -> Result<Outcome, Error> {
-        match op {
-            Op::Apply { goal, assertion } => self.apply(goal, assertion),
-            Op::Close { goal, hyp } => self.close(goal, hyp),
-            Op::Assign { meta, var } => self.assign(meta, var),
-            Op::Refine { meta, syntax } => self.refine(meta, syntax),
-        }
-    }
-
-    /// Runs operations in order and stops at the first that fails, leaving the earlier ones in force.
-    pub fn play(&mut self, ops: &[Op]) -> Result<(), Error> {
-        ops.iter().try_for_each(|&op| self.run(op).map(drop))
-    }
-
     pub(crate) fn open_goal(&self, goal: GoalId) -> Result<(), Error> {
         match self.goals.get(goal as usize).map(|g| g.state) {
             None => Err(Error::NoSuchGoal),
@@ -51,12 +36,12 @@ impl Session<'_> {
         self.open_goal(goal)?;
         let parsed = self.usable(assertion)?;
         let before = self.broken()?;
-        let undo = self.checkpoint(Some(goal));
+        let undo = self.checkpoint();
         if let Err(e) = self.apply_unchecked(goal, assertion, &parsed) {
-            self.rollback_to(undo);
+            self.abandon(undo, Some(goal));
             return Err(e);
         }
-        self.commit(Op::Apply { goal, assertion }, undo, &before)
+        self.commit(Op::Apply { goal, assertion }, undo, Some(goal), &before)
     }
 
     /// One fresh metavariable per mandatory floating hypothesis, in frame order.
@@ -119,14 +104,14 @@ impl Session<'_> {
             .find(|h| h.0 == hyp)
             .ok_or(Error::NotAHypothesis)?;
         let before = self.broken()?;
-        let undo = self.checkpoint(Some(goal));
+        let undo = self.checkpoint();
         let target = self.goals[goal as usize].term;
         if let Err(e) = self.store.unify(target, term) {
-            self.rollback_to(undo);
+            self.abandon(undo, None);
             return Err(Error::Unify(e));
         }
         self.goals[goal as usize].state = GoalState::Closed { hyp };
-        self.commit(Op::Close { goal, hyp }, undo, &before)
+        self.commit(Op::Close { goal, hyp }, undo, Some(goal), &before)
     }
 
     fn unbound(&self, meta: MetaId) -> Result<(), Error> {
@@ -147,13 +132,13 @@ impl Session<'_> {
             return Err(Error::NotAVariable);
         }
         let before = self.broken()?;
-        let undo = self.checkpoint(None);
+        let undo = self.checkpoint();
         let term = self.store.var(var);
         if let Err(e) = self.store.bind(meta, term) {
-            self.rollback_to(undo);
+            self.abandon(undo, None);
             return Err(Error::Unify(e));
         }
-        self.commit(Op::Assign { meta, var }, undo, &before)
+        self.commit(Op::Assign { meta, var }, undo, None, &before)
     }
 
     /// Instantiates a metavariable with a syntax axiom applied to new metavariables.
@@ -169,7 +154,7 @@ impl Session<'_> {
             return Err(Error::Forward);
         }
         let before = self.broken()?;
-        let undo = self.checkpoint(None);
+        let undo = self.checkpoint();
         let subst: Vec<(Sym, TermId)> = stmt
             .frame
             .hyps
@@ -180,31 +165,43 @@ impl Session<'_> {
         let term = self.store.app(syntax, &kids);
         let target = self.store.meta_term(meta).ok_or(Error::NoSuchMeta)?;
         if let Err(e) = self.store.unify(target, term) {
-            self.rollback_to(undo);
+            self.abandon(undo, None);
             return Err(Error::Unify(e));
         }
-        self.commit(Op::Refine { meta, syntax }, undo, &before)
+        self.commit(Op::Refine { meta, syntax }, undo, None, &before)
     }
 
-    fn checkpoint(&self, reopened: Option<GoalId>) -> Undo {
-        Undo {
-            mark: self.store.mark(),
-            metas: self.store.meta_count() as MetaId,
-            goals: self.goals.len() as u32,
-            conditions: self.dvs.len() as u32,
-            reopened,
+    /// Takes back an operation that did not complete; `goal` is the one it was changing.
+    fn abandon(&mut self, undo: Checkpoint, goal: Option<GoalId>) {
+        self.rollback(undo);
+        if let Some(goal) = goal {
+            self.goals[goal as usize].state = GoalState::Open;
         }
     }
 
-    fn commit(&mut self, op: Op, undo: Undo, before: &Broken) -> Result<Outcome, Error> {
+    /// Closes `goal` with the hypothesis `hyp`, whose term it already equals, so nothing is bound
+    /// and no condition changes.
+    pub(crate) fn close_same(&mut self, goal: GoalId, hyp: StmtId) {
+        self.goals[goal as usize].state = GoalState::Closed { hyp };
+        self.ops.push(Op::Close { goal, hyp });
+        self.note_peak();
+    }
+
+    fn commit(
+        &mut self,
+        op: Op,
+        undo: Checkpoint,
+        goal: Option<GoalId>,
+        before: &Broken,
+    ) -> Result<Outcome, Error> {
         if !self.in_bounds() {
-            self.rollback_to(undo);
+            self.abandon(undo, goal);
             return Err(Error::TooLarge);
         }
         let violations = match self.newly_broken(before) {
             Ok(found) => found,
             Err(e) => {
-                self.rollback_to(undo);
+                self.abandon(undo, goal);
                 return Err(e);
             }
         };
@@ -214,7 +211,6 @@ impl Session<'_> {
             violations,
         };
         self.ops.push(op);
-        self.undo.push(undo);
         self.note_peak();
         Ok(outcome)
     }
@@ -255,11 +251,10 @@ $}
 
     fn state(s: &Session) -> String {
         format!(
-            "{:?} {:?} {:?} {} {:?} {:?} {:?}",
+            "{:?} {:?} {:?} {:?} {:?} {:?}",
             s.goals,
             s.dvs,
             s.ops,
-            s.undo.len(),
             s.sizes(),
             s.peak,
             s.status()
@@ -281,7 +276,7 @@ $}
         let peak = s.store.peak();
 
         let broken = s.broken().unwrap();
-        let undo = s.checkpoint(Some(0));
+        let undo = s.checkpoint();
         s.apply_unchecked(0, ax_mp, &parsed).unwrap();
         assert_eq!(s.dvs.len(), 1);
         let Some(GoalState::Applied { metas: at, .. }) = s.goals.first_mut().map(|g| &mut g.state)
@@ -293,7 +288,10 @@ $}
             goal: 0,
             assertion: ax_mp,
         };
-        assert_eq!(s.commit(op, undo, &broken).err(), Some(Error::Corrupt));
+        assert_eq!(
+            s.commit(op, undo, Some(0), &broken).err(),
+            Some(Error::Corrupt)
+        );
         assert_eq!(state(&s), before);
         assert_eq!(s.store.meta_count(), metas);
         let after = s.store.peak();

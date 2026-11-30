@@ -105,6 +105,11 @@ impl<'a> Grammar<'a> {
         Grammar::build(Db::Borrowed(db), provable)
     }
 
+    /// The typecodes of provable statements, such as `|-`.
+    pub fn provable(&self) -> impl Iterator<Item = Sym> + '_ {
+        self.provable.iter().map(|&(from, _)| from)
+    }
+
     pub(crate) fn db(&self) -> &Database {
         match &self.db {
             Db::Borrowed(db) => db,

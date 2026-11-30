@@ -151,14 +151,14 @@ impl Ui {
             .libs
             .get(proof.library)
             .ok_or(RestoreError::NoSuchLibrary)?;
-        if proof.theorem >= lib.len() {
+        let theorem = proof
+            .theorem()
+            .ok_or(RestoreError::Unreadable("the saved proof is damaged"))?;
+        if theorem >= lib.len() {
             return Err(RestoreError::NoSuchTheorem);
         }
-        let editor =
-            Editor::start(lib, proof.theorem, Some(&proof)).map_err(RestoreError::Unreadable)?;
-        let steps = editor.steps();
-        self.proofs.restore(SavedProof { steps, ..proof });
-        Ok(())
+        Editor::start(lib, theorem, Some(&proof)).map_err(RestoreError::Unreadable)?;
+        self.proofs.restore(proof)
     }
 
     /// Checks the next unchecked assertion of the stage on the open checking screen, and
