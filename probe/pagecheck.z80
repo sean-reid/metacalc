@@ -28,13 +28,14 @@ NEST_K2 = 0FFh - LEAF_K2
 NEST_K3 = 0FFh - LEAF_K3
 ; RAM page 3 is the kernel's: its regions cover C500h to D6FFh and DF00h to FEFFh, so C000h to
 ; FEFFh is only read and compared by a digest. FF00h to FFFFh is in no region of the map; the
-; step copies it aside, runs the stack in its top 32 bytes, and compares it with the copy.
+; step copies it aside, runs the stack down from FFE0h through the 64 bytes below it, and
+; compares the rest with the copy.
 DIGEST_LEN = 3F00h
 TAIL_C = 0FF00h
 TAIL_SIZE = 256
 STACK_C = 0FFE0h
-STACK_AREA = 0FFC0h
-STACK_AREA_SIZE = 32
+STACK_AREA = 0FFA0h
+STACK_AREA_SIZE = 64
 
 #ifndef PC_RAM
 PC_RAM          .equ $8806
@@ -641,6 +642,7 @@ di_passes:
 	ld sp, STACK_C
 	ld b, 20
 	call passes
+di_stack_done:
 	ld sp, PC_STACK_TOP
 	ld hl, TAIL_C
 	ld de, pc_save
