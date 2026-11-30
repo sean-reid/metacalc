@@ -1,7 +1,7 @@
 mod support;
 
 use mcedit::oracle::{End, Failure, Unfinished, drive, drive_with, verify_spliced};
-use mcedit::{AutoOrder, AutoOutcome, Cap, Catalog, Counts, GoalId, Trial};
+use mcedit::{AutoOrder, AutoOutcome, Cap, Catalog, Counts, Finish, GoalId, MAX_ASSIGNS, Trial};
 use mcpack::library;
 use mcpack::mm::{self, Grammar};
 use std::sync::OnceLock;
@@ -14,6 +14,7 @@ const NAMES: [&str; 3] = ["prop", "pred", "ring"];
 enum Ended {
     Finished,
     Refused(Cap, usize),
+    Search(usize),
     Stuck,
     Unknowns(usize),
     Rule,
@@ -24,6 +25,8 @@ struct Entry {
     ended: Ended,
     steps: usize,
     counts: Counts,
+    finish: Finish,
+    verified: bool,
     closed_by_hypothesis: usize,
     closed_otherwise: usize,
 }
@@ -96,6 +99,7 @@ fn run(name: &'static str) -> Lib {
             to.stopped += from.stopped;
             to.attempts += from.attempts;
         }
+        let mut passed = false;
         let bytes = driven.trial.save(None);
         match Trial::open(cat.clone(), &bytes) {
             Err(e) => lib.failures.push(format!("{label}: open {e:?}")),
@@ -110,7 +114,10 @@ fn run(name: &'static str) -> Lib {
                         .map_err(|e| format!("{e:?}"))
                         .and_then(|f| verify_spliced(&src, &db, &f).map_err(|e| format!("{e:?}")));
                     match verified {
-                        Ok(()) => lib.verified += 1,
+                        Ok(()) => {
+                            passed = true;
+                            lib.verified += 1;
+                        }
                         Err(e) => lib.failures.push(format!("{label}: export {e}")),
                     }
                 }
@@ -121,12 +128,15 @@ fn run(name: &'static str) -> Lib {
             ended: match driven.end {
                 End::Finished => Ended::Finished,
                 End::Refused { cap, step } => Ended::Refused(cap, step),
+                End::Search { step } => Ended::Search(step),
                 End::Stuck { .. } => Ended::Stuck,
                 End::Unfinished(Unfinished::Unknowns(n)) => Ended::Unknowns(n),
                 End::Unfinished(Unfinished::Rule) => Ended::Rule,
             },
             steps: driven.trial.log().len(),
             counts: driven.trial.counts(),
+            finish: driven.finish,
+            verified: passed,
             closed_by_hypothesis: driven.closed_by_hypothesis,
             closed_otherwise: driven.closed_otherwise,
         });
@@ -247,8 +257,8 @@ fn the_numbering_is_the_librarys() {
 fn every_theorems_log_opens_to_the_session_the_direct_path_gave_and_exports() {
     for (name, theorems, finished, closed) in [
         ("prop", 756, 756, (311, 0)),
-        ("pred", 1127, 1125, (456, 0)),
-        ("ring", 3051, 3024, (1060, 0)),
+        ("pred", 1127, 1127, (456, 0)),
+        ("ring", 3051, 3037, (1060, 0)),
     ] {
         let l = lib(name);
         assert_eq!(l.failures, Vec::<String>::new(), "{name}");
@@ -329,35 +339,71 @@ fn notnotri_closes_its_bare_unknown_with_a_hypothesis_and_finishes() {
     );
 }
 
+const BACKED_UP: [&str; 13] = [
+    "aev",
+    "aev2",
+    "uniprg",
+    "unissb",
+    "solin",
+    "dmsnopg",
+    "fo2nd",
+    "tfrlem9a",
+    "rdgseg",
+    "domtr",
+    "sbth",
+    "peano5nni",
+    "reldmsets",
+];
+
 #[test]
 #[ignore = "needs the exported libraries; run through scripts/require-tests.sh"]
-fn the_theorems_binding_an_unknown_leaves_unfinished_are_these() {
-    assert_eq!(unfinished(lib("prop")), []);
-    assert_eq!(unfinished(lib("pred")), [("aev", 1), ("aev2", 1)]);
-    assert_eq!(
-        unfinished(lib("ring")),
-        [
-            ("aev", 1),
-            ("aev2", 1),
-            ("uniprg", 1),
-            ("unissb", 1),
-            ("solin", 1),
-            ("dmsnopg", 1),
-            ("fo2nd", 1),
-            ("tfrlem9a", 1),
-            ("rdgseg", 1),
-            ("domtr", 2),
-            ("sbth", 1),
-            ("peano5nni", 1),
-            ("reldmsets", 1),
-        ]
-    );
+fn the_finish_leaves_no_theorem_unfinished_and_stops_at_no_cap() {
     for name in NAMES {
+        assert_eq!(unfinished(lib(name)), [], "{name}");
         assert_eq!(
             labels(lib(name), |e| *e == Ended::Rule),
             Vec::<&str>::new(),
             "{name}"
         );
+        assert_eq!(
+            labels(lib(name), |e| matches!(e, Ended::Search(_))),
+            Vec::<&str>::new(),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the exported libraries; run through scripts/require-tests.sh"]
+fn only_these_theorems_back_up_finish_and_pass_the_check_and_the_most_assigns_is_measured() {
+    for (name, backed, worst) in [
+        ("prop", &[][..], ("tru", 1)),
+        ("pred", &BACKED_UP[..2], ("aev2", 63)),
+        ("ring", &BACKED_UP[..], ("solin", 324)),
+    ] {
+        let l = lib(name);
+        let backed_up: Vec<&str> = l
+            .entries
+            .iter()
+            .filter(|e| e.finish.backups > 0)
+            .map(|e| e.label.as_str())
+            .collect();
+        assert_eq!(backed_up, backed, "{name}");
+        for label in backed {
+            let e = l.entries.iter().find(|e| e.label == *label).unwrap();
+            assert_eq!(
+                (&e.ended, e.verified),
+                (&Ended::Finished, true),
+                "{name} {label}"
+            );
+        }
+        let top = l.entries.iter().max_by_key(|e| e.finish.assigns).unwrap();
+        println!(
+            "{name}: most assigns {} by {}",
+            top.finish.assigns, top.label
+        );
+        assert_eq!((top.label.as_str(), top.finish.assigns), worst, "{name}");
+        assert!(top.finish.assigns < MAX_ASSIGNS, "{name}");
     }
 }
 
