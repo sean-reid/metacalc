@@ -404,20 +404,22 @@ fn far_init_stores_the_page_it_was_entered_on_and_the_three_below_it() {
 }
 
 #[test]
-fn a_crossing_uses_four_bytes_of_stack_below_the_return_address() {
-    let mut m = machine(0);
-    let halt = driver(&mut m, label("leaf"), entry(2));
-    m.load_ram(STACK - 64, &[FILL; 64]);
-    m.set_regs(&regs(0, 0x0102, 0, 0, 0));
-    finish(&mut m, halt, "stack");
-    let below = m.read_ram(STACK - 64, 64);
-    let lowest = below
-        .iter()
-        .position(|&b| b != FILL)
-        .expect("the stack was used");
-    let used = 64 - lowest;
-    println!("stack used: {used} bytes including the 2 of the caller's own call");
-    assert_eq!(used, 2 + 4);
+fn a_crossing_uses_four_bytes_of_stack_below_the_return_address_through_every_entry() {
+    for k in 0..PAGES {
+        let mut m = machine(0);
+        let halt = driver(&mut m, label("leaf"), entry(k));
+        m.load_ram(STACK - 64, &[FILL; 64]);
+        m.set_regs(&regs(0, 0x0102, 0, 0, 0));
+        finish(&mut m, halt, "stack");
+        let below = m.read_ram(STACK - 64, 64);
+        let lowest = below
+            .iter()
+            .position(|&b| b != FILL)
+            .expect("the stack was used");
+        let used = 64 - lowest;
+        println!("far_page{k}: stack used {used} bytes including the 2 of the caller's own call");
+        assert_eq!(used, 2 + 4, "far_page{k}");
+    }
 }
 
 #[test]
