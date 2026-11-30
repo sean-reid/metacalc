@@ -14,14 +14,14 @@ use crate::theorem_rig::*;
 use mcui::Key;
 
 /// What a fixture's walk counted: the frames of 7Eh and the frames of FFh.
-struct Walked {
-    partial: usize,
-    full: usize,
+pub struct Walked {
+    pub partial: usize,
+    pub full: usize,
 }
 
 /// Walks `label` down and up with every ignored key tried at every first row and DOWN and UP at each,
 /// then presses CLEAR from every first row, each on a screen of its own.
-fn every_key(built: &'static Built, label: &str, rows: usize) -> Walked {
+pub fn every_key(built: &'static Built, label: &str, rows: usize) -> Walked {
     let lib = lib_of(built);
     assert_eq!(
         rows_of(&lib, index_of(&lib, label)).len(),

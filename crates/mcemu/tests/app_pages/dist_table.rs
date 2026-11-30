@@ -14,10 +14,10 @@ use crate::shellrig::*;
 use crate::theorem_rig::*;
 use mcui::Key;
 
-const ENTRIES: usize = 24;
+pub const ENTRIES: usize = 24;
 
 /// The pairs before each row of the model's layout, then the pair count: the table's entries.
-fn entries_of(rows: &[Vec<usize>]) -> Vec<usize> {
+pub fn entries_of(rows: &[Vec<usize>]) -> Vec<usize> {
     let mut at = 0;
     let mut out: Vec<usize> = rows
         .iter()
@@ -32,7 +32,7 @@ fn entries_of(rows: &[Vec<usize>]) -> Vec<usize> {
 
 /// F2 on the theorem screen of `label` with the enter and the draw watched: the writes of the enter, the
 /// table as the machine holds it, and the first row's frame left as the model's.
-fn opened(built: &'static Built, label: &str) -> (Vec<(String, u16, bool)>, Vec<u16>, Walker) {
+pub fn opened(built: &'static Built, label: &str) -> (Vec<(String, u16, bool)>, Vec<u16>, Walker) {
     let n = index_of(&lib_of(built), label);
     let mut walker = Walker::at(built, None, 0, n);
     walker.mirrored = false;
@@ -199,14 +199,15 @@ fn a_walk_to_the_far_end_of_276_rows_and_back_is_the_models_with_a_partial_frame
 const KEY_UP: u8 = 1;
 const KEY_DOWN: u8 = 2;
 
-/// Down from the first row that enters row 22, 23, 24 and 25 of 47 rows, up into row 24, and down into the
-/// last row of 276, on the reference OS, in T-states with the frame.
-const COSTS: [(&str, u32); 6] = [
+/// Down from the first row that enters row 22, 23, 24 and 25 of 47 rows, up into row 24, and down into row
+/// 23 and into the last row of 276, on the reference OS, in T-states with the frame.
+const COSTS: [(&str, u32); 7] = [
     ("Down into row 22", 189_284),
     ("Down into row 23", 199_648),
     ("Down into row 24", 281_311),
     ("Down into row 25", 349_248),
     ("Up into row 24", 280_769),
+    ("Down into row 23 of 276", 117_268),
     ("Down into row 275 of 276", 3_929_710),
 ];
 
@@ -235,6 +236,11 @@ fn on_the_reference_os_the_scrolls_at_and_past_the_tables_end_are_pinned() {
     let lib = lib_of(dist_rows::built());
     let n = index_of(&lib, ROWS);
     far.open(n);
+    far.show_row(17);
+    far.redraw();
+    let (answer, cost) = far.press(KEY_DOWN);
+    assert_eq!(answer, 1);
+    got.push(("Down into row 23 of 276", cost.key + cost.draw + cost.blit));
     let last = last_of(276);
     far.show_row(last - 1);
     far.redraw();
