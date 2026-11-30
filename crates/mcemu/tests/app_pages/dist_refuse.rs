@@ -2,6 +2,7 @@
 //! built here from the header's rule (the pairs before it whole and nothing of it), not from the Z80's
 //! own output.
 
+use crate::app::Built;
 use crate::checkrig::WAIT;
 use crate::dist_lib::{self, SCROLL};
 use crate::dist_rig::*;
@@ -65,6 +66,32 @@ pub fn stopped_at(lib: &Lib, n: usize, top: usize, q: usize) -> Vec<u8> {
     pack(&canvas.into_bitmap())
 }
 
+/// `stopped_at` for the pair `q` reached with `drawn` of its parts on the canvas: 0 for none, 1 for the first
+/// token and the comma after it, as the header says a refused read of the second token leaves them.
+pub fn stopped_inside(lib: &Lib, n: usize, top: usize, q: usize, drawn: usize) -> Vec<u8> {
+    let pairs = lib.dist(n);
+    let font = Font::builtin();
+    let ink = |t: &str| font.token_bitmap(t).unwrap_or_else(|| font.text(t));
+    let mut canvas = Canvas::default();
+    canvas.title(lib.label(n), &format!("dv {}", pairs.len()));
+    for (r, p, x) in placed(lib, n) {
+        if p > q || r < top || r >= top + CONTENT_ROWS {
+            continue;
+        }
+        let (a, b) = &pairs[p];
+        let at = (MARGIN + x, 1 + r - top);
+        if p < q {
+            canvas.blit(&pair_ink(a, b), at.0, at.1);
+        } else if drawn > 0 {
+            let first = ink(a);
+            canvas.blit(&first, at.0, at.1);
+            canvas.blit(&font.text(","), at.0 + first.width() + 1, at.1);
+        }
+    }
+    canvas.soft_keys(["", "", "", "", ""]);
+    pack(&canvas.into_bitmap())
+}
+
 /// The index of the first pair of row `row`.
 pub fn first_of_row(lib: &Lib, n: usize, row: usize) -> usize {
     placed(lib, n)
@@ -85,10 +112,14 @@ pub fn row_position(lib: &Lib, n: usize, q: usize) -> (usize, usize) {
 /// Opens the Dist screen of SCROLL, scrolls it to first row `top`, takes an auto power down and brings the
 /// screen back with a key it ignores, so that the draw is a full one, and refuses the `call`th far_lib_glyph or
 /// far_lib_read that draw makes. Returns the frame that draw blits.
-fn refused_draw(stub: &str, call: u8, top: usize) -> Vec<u8> {
-    let built = dist_lib::built();
+fn refused_draw(
+    built: &'static Built,
+    label: &str,
+    (stub, call): (&str, u8),
+    top: usize,
+) -> Vec<u8> {
     let lib = lib_of(built);
-    let n = index_of(&lib, SCROLL);
+    let n = index_of(&lib, label);
     let mut walker = Walker::at(built, None, 0, n);
     walker.mirrored = false;
     open_dist(&mut walker);
@@ -153,7 +184,7 @@ fn a_refused_token_in_the_middle_of_a_row_stops_the_walk_with_the_pairs_before_i
     let want = stopped_at(&lib, n, top, q);
     let mut checked = 0;
     for (what, call) in [("first token", before + 1), ("second token", before + 2)] {
-        let got = refused_draw("far_lib_glyph", call as u8, top);
+        let got = refused_draw(built, SCROLL, ("far_lib_glyph", call as u8), top);
         same_frame(what, &got, &want);
         checked += 1;
     }
@@ -186,7 +217,7 @@ fn a_refused_second_read_stops_the_walk_sixteen_pairs_after_the_first_row_shown(
         (top..top + CONTENT_ROWS).contains(&row),
         "the second read is for a pair in row {row}, inside the rows drawn"
     );
-    let got = refused_draw("far_lib_read", 2, top);
+    let got = refused_draw(built, SCROLL, ("far_lib_read", 2), top);
     let want = stopped_at(&lib, n, top, first + 16);
     same_frame("the second read", &got, &want);
     crate::dist_more::assert_refused("a refused read", (1, 1), 1, 2);
@@ -194,5 +225,62 @@ fn a_refused_second_read_stops_the_walk_sixteen_pairs_after_the_first_row_shown(
         want,
         stopped_at(&lib, n, top, first + 32),
         "the pairs after the refusal are not drawn"
+    );
+}
+
+#[test]
+fn a_refused_read_of_a_long_pairs_second_token_leaves_its_first_token_and_the_comma_drawn() {
+    use crate::dist_more::{self, LONG_FIRST_128, LONG_SECOND_128};
+    crate::frame_rig::reset_mask_counts();
+    let built = dist_more::built();
+    let top = 1;
+    let mut checked = 0;
+    for label in [LONG_FIRST_128, LONG_SECOND_128] {
+        let lib = lib_of(built);
+        let n = index_of(&lib, label);
+        let q = lib.dist(n).len() / 2;
+        let (row, at) = row_position(&lib, n, q);
+        assert_eq!(
+            (row, at),
+            (dist_more::ABOVE, 0),
+            "{label}: the long pair is alone on its row"
+        );
+        assert!(
+            row < top + CONTENT_ROWS,
+            "{label}: its row is in the window"
+        );
+        let before = 2 * (q - first_of_row(&lib, n, top));
+        assert_eq!(
+            before,
+            2 * (dist_more::ABOVE - top),
+            "{label}: two glyph calls a pair before it"
+        );
+        let placing = before + 2;
+        let nothing = stopped_inside(&lib, n, top, q, 0);
+        let part = stopped_inside(&lib, n, top, q, 1);
+        assert_ne!(
+            nothing, part,
+            "{label}: the first token and the comma are ink"
+        );
+        assert_ne!(
+            nothing,
+            stopped_at(&lib, n, top, q + 1),
+            "{label}: so is the pair"
+        );
+        for (what, call, want) in [
+            ("the first token read again", placing + 1, &nothing),
+            ("the second token read again", placing + 2, &part),
+        ] {
+            let got = refused_draw(built, label, ("far_lib_glyph", call as u8), top);
+            same_frame(&format!("{label}, {what}"), &got, want);
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 4);
+    dist_more::assert_refused(
+        "a refused re-read",
+        (checked, checked),
+        checked,
+        2 * checked,
     );
 }
