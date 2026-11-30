@@ -140,7 +140,8 @@ impl<'a> Trial<'a> {
         (0..self.session.goal_count() as GoalId).all(|g| !self.session.is_open(g))
     }
 
-    /// Applies `assertion` to `goal` as a group of one step and gives the goals it made.
+    /// Applies `assertion` to `goal` as a group of one step and gives the goals it made. The order
+    /// in which refusals are checked is the one `attempt` states.
     pub fn apply(&mut self, goal: GoalId, assertion: StmtId) -> Result<Range<GoalId>, Error> {
         let step = Step {
             goal,
@@ -197,7 +198,7 @@ impl<'a> Trial<'a> {
         }
     }
 
-    /// Replays `log` through `do_step`; the error carries the position of the step refused.
+    /// Replays `log` through `step`; the error carries the position of the step refused.
     pub(crate) fn replay(&mut self, log: &[Logged]) -> Result<(), (usize, Error)> {
         for (i, l) in log.iter().enumerate() {
             self.step(l.step, l.first).map_err(|e| (i, e))?;
@@ -221,6 +222,14 @@ impl<'a> Trial<'a> {
         }
     }
 
+    /// Decides a step. When it breaks several rules the first of these answers, in this order:
+    /// an assertion the caller barred (`apply` and `group`, and Auto, check it before they get
+    /// here; a replay does not), a goal that does not exist, a goal that is not open, an
+    /// assertion that is not usable here (not an assertion of the provable typecode, not before
+    /// the theorem, its syntax unread), a number past 3FFFh, a goal that is a bare unknown, the
+    /// caps (goals, then unknowns, then heap), unification with the goal, a distinct variable
+    /// rule. Closing a goal is checked as goal, hypothesis, unification, distinct variable rule:
+    /// it has no caps and may close a bare unknown.
     fn attempt(&mut self, step: Step) -> Result<Range<GoalId>, Error> {
         let Step { goal, act } = step;
         self.session.open_goal(goal)?;
