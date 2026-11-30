@@ -3,7 +3,7 @@
 #ifdef FM_EMBEDDED
 hole_before_vblk:
 #include "fm/cu_prepare.inc"
-#if (($-1)>>8) != (hole_before_vblk>>8)
+#if ($-hole_before_vblk) > ((256-(hole_before_vblk&255))&255)
  .error "the code in the hole before ui_vblk outgrew it"
 #endif
 #endif
