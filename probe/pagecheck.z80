@@ -1,10 +1,11 @@
 #include "equates.inc"
 
-; The cross-page call on three code pages of one app. Runs these steps, one line each, and
+; The cross-page call on four code pages of one app. Runs these steps, one line each, and
 ; stops at the first that fails with the values it saw:
 ;   ports   ports 22h and 23h and the base page at entry, shown
-;   call    the entry page calls a routine on page 1 and on page 2
-;   nest    page 1 calls page 2 from inside a call, which calls back into page 0
+;   call    the entry page calls a routine on page 1, on page 2 and on page 3
+;   nest    page 1 calls page 2 from inside a call, which calls back into page 0; and page 3 calls
+;           page 1 into that chain, so four crossings are open at once
 ;   regs    A, F, BC, DE, HL, with carry and zero each set and clear, both ways
 ;   irq     the nested calls again after a second spent on page 2 with interrupts on
 ;   reps    the call, nest and regs steps 1000 times, with the count shown
@@ -15,6 +16,7 @@
 LEAF_K0 = 30h
 LEAF_K1 = 11h
 LEAF_K2 = 22h
+LEAF_K3 = 44h
 LEAF = 4100h
 SNOOP = 4108h
 HOP = 4130h
@@ -23,6 +25,7 @@ SPARE_PAGE = 3
 NEST_K0 = 0FFh - LEAF_K0
 NEST_K1 = 0FFh - LEAF_K1
 NEST_K2 = 0FFh - LEAF_K2
+NEST_K3 = 0FFh - LEAF_K3
 ; RAM page 3 is the kernel's: its regions cover C500h to D6FFh and DF00h to FEFFh, so C000h to
 ; FEFFh is only read and compared by a digest. FF00h to FFFFh is in no region of the map; the
 ; step copies it aside, runs the stack in its top 32 bytes, and compares it with the copy.
@@ -76,6 +79,7 @@ PC_VAR(pc_dig2, $1C, 4)
 PC_VAR(P_TMP, $20, 2)
 PC_VAR(P_TMP2, $22, 1)
 PC_VAR(P_STR, $23, 2)
+PC_VAR(pc_p3, $25, 2)
 PC_AT($28)
 PC_VAR(pc_seen, $28, 8)
 PC_VAR(pc_ret, $30, 8)
@@ -190,6 +194,7 @@ start:
 	call begin_step
 	ei
 	call test_nest
+	call test_nest3
 	ld a, STEP_NEST
 	call end_step
 
@@ -206,6 +211,7 @@ start:
 	ld ix, p2_spin
 	call far_page2
 	call test_nest
+	call test_nest3
 	ld a, STEP_IRQ
 	call end_step
 
@@ -404,17 +410,54 @@ test_call:
 	ld l, a
 	ld h, 0
 	ld de, LEAF_K2 + 7
+	call expect
+	ld b, 3
+	ld c, 4
+	ld ix, leaf
+	call far_page3
+	ld l, a
+	ld h, 0
+	ld de, LEAF_K3 + 7
 	jp expect
 
-; Inputs that change with the repetition, so a stale result shows.
-test_nest:
+; Out: B, C, inputs that change with the repetition, so a stale result shows.
+nest_inputs:
 	ld a, (pc_rep)
 	ld b, a
 	ld a, (pc_rep + 1)
 	xor 5Ah
 	ld c, a
+	ret
+
+test_nest:
+	call nest_inputs
 	ld ix, p1_nest
 	call far_page1
+	jp nest_verify
+
+; Page 3 calls p1_nest, so the chain runs 0, 3, 1, 2, 0.
+test_nest3:
+	call nest_inputs
+	ld ix, p3_nest
+	call far_page3
+	call nest_verify
+	ld a, (pc_p3)
+	ld l, a
+	ld h, 0
+	ld a, LEAF_K3
+	add a, b
+	add a, c
+	ld e, a
+	ld d, 0
+	call expect
+	ld a, (pc_p3 + 1)
+	ld l, a
+	ld h, 0
+	ld de, NEST_K3
+	jp expect
+
+; In: the registers p1_nest returns, B and C as given to it.
+nest_verify:
 	push hl
 	push de
 	ld l, a
@@ -470,6 +513,9 @@ snoop_p1:
 snoop_p2:
 	SNOOP_CALL(far_page2)
 	ret
+snoop_p3:
+	SNOOP_CALL(far_page3)
+	ret
 
 ; Checks one snoop call: the callee saw what was set, the caller got what was replied, the
 ; callee ran on page base - k, and IY is as it was.
@@ -519,6 +565,10 @@ regs_next:
 	ld (pc_k), a
 	call snoop_p2
 	call verify
+	ld a, 3
+	ld (pc_k), a
+	call snoop_p3
+	call verify
 	ld a, (pc_case)
 	inc a
 	ld (pc_case), a
@@ -529,6 +579,7 @@ regs_next:
 pass:
 	call test_call
 	call test_nest
+	call test_nest3
 	jp test_regs
 
 test_reps:
@@ -744,6 +795,24 @@ spin_inner:
 	jp nz, spin_inner
 	dec e
 	jp nz, spin_outer
+	ret
+
+.fill 8000h - $, 0
+.org 4000h
+#include "farcall.inc"
+	PAGE_FNS(LEAF_K3)
+
+; In: B, C. As p1_nest, reached from page 3: pc_p3 = page 3's leaf result, then its nest_k read
+; after the inner call has returned.
+p3_nest:
+	call leaf
+	ld (pc_p3), a
+	ld ix, p1_nest
+	call far_page1
+	push af
+	ld a, (nest_k)
+	ld (pc_p3 + 1), a
+	pop af
 	ret
 	.fill 1000, 0
 

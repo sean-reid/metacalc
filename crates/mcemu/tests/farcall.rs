@@ -1,4 +1,4 @@
-//! The cross-page call (app/src/farcall.inc) on the page check app's three pages. The callees
+//! The cross-page call (app/src/farcall.inc) on the page check app's four pages. The callees
 //! are the check app's own routines, which record what they were called with in RAM and return
 //! what the test put there, so what the routine delivers is compared with the test's values and
 //! never with the routine's own.
@@ -21,9 +21,12 @@ const KBD_SCAN_CODE: u16 = 0x843F;
 /// The address the include is placed at and the pages' constants, written here and not read from
 /// the app.
 const FAR_CALL: u16 = 0x4083;
-const K: [u8; 3] = [0x30, 0x11, 0x22];
+const K: [u8; 4] = [0x30, 0x11, 0x22, 0x44];
 /// The constants the nesting routines read after their inner call has returned.
-const NEST_K: [u8; 3] = [!0x30, !0x11, !0x22];
+const NEST_K: [u8; 4] = [!0x30, !0x11, !0x22, !0x44];
+/// The code pages, and the bytes of far code each carries.
+const PAGES: usize = 4;
+const FAR_CODE: usize = 78;
 const HANDLER: u16 = 0x9200;
 const MARK: u16 = 0x9400;
 
@@ -61,7 +64,7 @@ fn launched(base: u8) -> Machine {
 /// Runs `far_init` with port 6 at `page`, after clearing the table it fills.
 fn run_far_init(m: &mut Machine, page: u8) {
     let [i0, i1] = label("far_init").to_le_bytes();
-    m.load_ram(label("far_pg"), &[0xEE; 3]);
+    m.load_ram(label("far_a"), &[0xEE; 6]);
     m.load_ram(DRIVER, &[0xCD, i0, i1, 0x76, 0x18, 0xFD]);
     m.out_port(0x06, page);
     m.set_regs(&regs(0, 0, 0, 0, 0));
@@ -209,9 +212,11 @@ impl Snoop {
     }
 }
 
-/// A call of `p1_nest` from page `from` with B and C.
+/// A call of `p1_nest`, or of `p3_nest`, which calls `p1_nest` from page 3, entered from page
+/// `from` through the entry for page `via`, with B and C.
 struct Nest {
     from: usize,
+    via: usize,
     b: u8,
     c: u8,
 }
@@ -219,14 +224,14 @@ struct Nest {
 impl Nest {
     fn msg(&self) -> String {
         format!(
-            "from page {}, B {:02X}, C {:02X}",
-            self.from, self.b, self.c
+            "from page {} through page {}, B {:02X}, C {:02X}",
+            self.from, self.via, self.b, self.c
         )
     }
 
     fn setup(&self) -> (Machine, u16) {
         let mut m = machine(self.from);
-        let halt = driver(&mut m, label("p1_nest"), entry(1));
+        let halt = driver(&mut m, label(&format!("p{}_nest", self.via)), entry(self.via));
         let bc = u16::from(self.b) << 8 | u16::from(self.c);
         m.set_regs(&regs(0x00D7, bc, 0x7777, 0x8888, 0));
         (m, halt)
@@ -252,6 +257,14 @@ impl Nest {
             u16::from(NEST_K[2]),
             "page 2's constant, read after its inner call returned, {msg}"
         );
+        if self.via == 3 {
+            let seen = m.read_ram(label("pc_p3"), 2);
+            assert_eq!(seen[0], leaf(K[3]), "page 3's leaf, {msg}");
+            assert_eq!(
+                seen[1], NEST_K[3],
+                "page 3's constant, read after its inner call returned, {msg}"
+            );
+        }
         assert_eq!(m.in_port(0x06), BASE - self.from as u8, "{msg}");
         assert_eq!(r.sp, STACK, "{msg}");
     }
@@ -260,7 +273,7 @@ impl Nest {
 #[test]
 fn the_routine_has_the_same_bytes_at_the_same_address_on_every_page() {
     let pages = decode_app(APP).unwrap();
-    assert_eq!(pages.len(), 3);
+    assert_eq!(pages.len(), PAGES);
     assert_eq!(label("far_call"), FAR_CALL);
     assert_eq!(label("far_jump"), FAR_CALL);
     let (from, to) = (
@@ -268,7 +281,7 @@ fn the_routine_has_the_same_bytes_at_the_same_address_on_every_page() {
         usize::from(label("far_end") - 0x4000),
     );
     println!("the routine is {} bytes at {FAR_CALL:04X}", to - from);
-    assert!(to - from > 40, "the labels span the routine");
+    assert_eq!(to - from, FAR_CODE, "the routine's bytes");
     for (k, page) in pages.iter().enumerate() {
         assert_eq!(pages[0][from..to], page[from..to], "page {k}");
         assert_eq!(
@@ -281,8 +294,8 @@ fn the_routine_has_the_same_bytes_at_the_same_address_on_every_page() {
 
 #[test]
 fn registers_and_every_flag_survive_in_both_directions_from_any_page_to_any_page() {
-    for from in 0..3 {
-        for k in 0..3 {
+    for from in 0..PAGES {
+        for k in 0..PAGES {
             for f in 0..=255u8 {
                 let iff = (usize::from(f) + from + k) as u8 % 2;
                 let call = Snoop {
@@ -300,22 +313,47 @@ fn registers_and_every_flag_survive_in_both_directions_from_any_page_to_any_page
 }
 
 #[test]
-fn a_call_nests_three_deep_and_returns_through_every_page() {
-    for from in 0..3 {
-        for (b, c) in [(3u8, 4u8), (0xFE, 0x05), (0x80, 0x80)] {
-            let call = Nest { from, b, c };
-            let (mut m, halt) = call.setup();
-            let r = finish(&mut m, halt, &call.msg());
-            call.verify(&mut m, &r);
+fn a_call_nests_three_and_four_deep_and_returns_through_every_page() {
+    for from in 0..PAGES {
+        for via in [1, 3] {
+            for (b, c) in [(3u8, 4u8), (0xFE, 0x05), (0x80, 0x80)] {
+                let call = Nest { from, via, b, c };
+                let (mut m, halt) = call.setup();
+                let r = finish(&mut m, halt, &call.msg());
+                call.verify(&mut m, &r);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_call_to_each_page_from_each_page_runs_that_pages_own_routine() {
+    const SEED_A: u8 = 0xA5;
+    for from in 0..PAGES {
+        for k in 0..PAGES {
+            let (b, c) = (0x07u8, 0x10 + from as u8);
+            let want = K[k] + b + c;
+            assert_ne!(want, SEED_A, "a bare return would not be told apart");
+            let mut m = machine(from);
+            let halt = driver(&mut m, label("leaf"), entry(k));
+            let bc = u16::from(b) << 8 | u16::from(c);
+            m.set_regs(&regs(u16::from(SEED_A) << 8 | 0x54, bc, 0, 0, 0));
+            let r = finish(&mut m, halt, &format!("from page {from} to page {k}"));
+            assert_eq!(
+                r.af >> 8,
+                u16::from(want),
+                "page {k}'s leaf, called from page {from}"
+            );
+            assert_eq!(m.in_port(0x06), BASE - from as u8, "from page {from}");
         }
     }
 }
 
 #[test]
 fn a_callee_that_maps_another_code_page_itself_still_brings_the_caller_back() {
-    for from in 0..3 {
-        for k in 0..3 {
-            for to in (0..3).filter(|&to| to != from && to != k) {
+    for from in 0..PAGES {
+        for k in 0..PAGES {
+            for to in (0..PAGES).filter(|&to| to != from && to != k) {
                 let mut m = machine(from);
                 let halt = driver(&mut m, label("hop"), entry(k));
                 m.load_ram(label("pc_hop"), &[BASE - to as u8]);
@@ -339,14 +377,24 @@ fn a_callee_that_maps_another_code_page_itself_still_brings_the_caller_back() {
 }
 
 #[test]
-fn far_init_stores_the_page_it_was_entered_on_and_the_two_below_it() {
+fn far_init_stores_the_page_it_was_entered_on_and_the_three_below_it() {
     for page in [BASE, 0x50, 0x2C] {
         let mut m = launched(page);
         run_far_init(&mut m, page);
         assert_eq!(
-            m.read_ram(label("far_pg"), 3),
-            [page, page - 1, page - 2],
+            m.read_ram(label("far_pg"), 4),
+            [page, page - 1, page - 2, page - 3],
             "entered on page {page:02X}"
+        );
+        assert_eq!(
+            m.read_ram(label("far_a"), 1),
+            [0xEE],
+            "far_a is not far_init's"
+        );
+        assert_eq!(
+            m.read_ram(label("far_pg") + 4, 1),
+            [0xEE],
+            "the byte after far_pg is not far_init's"
         );
     }
 }
@@ -369,12 +417,29 @@ fn a_crossing_uses_four_bytes_of_stack_below_the_return_address() {
 }
 
 #[test]
+fn four_open_crossings_use_four_bytes_each_and_the_calls_that_opened_them() {
+    let mut m = machine(0);
+    let halt = driver(&mut m, label("p3_nest"), entry(3));
+    m.load_ram(STACK - 64, &[FILL; 64]);
+    m.set_regs(&regs(0, 0x0102, 0, 0, 0));
+    finish(&mut m, halt, "four deep");
+    let below = m.read_ram(STACK - 64, 64);
+    let lowest = below
+        .iter()
+        .position(|&b| b != FILL)
+        .expect("the stack was used");
+    let used = 64 - lowest;
+    println!("stack used four deep: {used} bytes");
+    assert_eq!(used, 4 * (2 + 4));
+}
+
+#[test]
 fn a_crossing_leaves_every_byte_of_bank_c_alone() {
     let pattern: Vec<u8> = (0..0x4000usize)
         .map(|i| (i * 7 + (i >> 8) * 13 + 0x3D) as u8)
         .collect();
-    for from in 0..3 {
-        for k in 0..3 {
+    for from in 0..PAGES {
+        for k in 0..PAGES {
             let mut m = machine(from);
             let halt = driver(&mut m, label("snoop"), entry(k));
             m.load_ram(0xC000, &pattern);
@@ -426,8 +491,8 @@ fn tstates(target: u16, entry: Option<u16>, from: usize, waits: bool) -> u32 {
 /// The T-states a crossing costs over a plain call, `ld ix` included, per entry: counted by hand
 /// without wait states, and measured with the OS's wait-state ports. The window is the figure
 /// and the 2 T-states a different instruction mix could add.
-const WITHOUT_WAITS: [u32; 3] = [198, 198, 186];
-const WITH_WAITS: [u32; 3] = [224, 224, 211];
+const WITHOUT_WAITS: [u32; 4] = [198, 198, 186, 198];
+const WITH_WAITS: [u32; 4] = [224, 224, 211, 224];
 const WINDOW: u32 = 2;
 
 #[test]

@@ -6,4 +6,4 @@
 #define LIB_EMBEDDED
 #include "lib/lib.z80"
 #include "pw/pw.z80"
-	APP_PAGE_END(PAGE_DATA)
+	APP_PAGE_FILL(PAGE_DATA)

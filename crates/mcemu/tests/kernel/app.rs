@@ -10,8 +10,8 @@ const BASE: u8 = 0x30;
 const GLUE: u16 = 0x9000;
 const GLUE_RESULT: u16 = 0x9100;
 const APP_ENTRY: u16 = 0x4000;
-/// The app's code pages: entry, draw and data. The library follows them.
-const CODE_PAGES: u8 = 3;
+/// The app's code pages: entry, draw, data and kernel. The library follows them.
+const CODE_PAGES: u8 = 4;
 const PORT_BANK_A: u8 = 6;
 
 fn app_dir() -> PathBuf {

@@ -50,7 +50,7 @@ pub struct Run {
 
 /// Puts the counters and hooks of the kernel's entries in a machine the app is installed on.
 pub fn hook_kernel(m: &mut Machine, built: &Built) {
-    let far = built.label("far_page2").to_le_bytes();
+    let far = built.label("far_page3").to_le_bytes();
     m.load_ram(VERIFIES, &[0; 6]);
     for (i, (stub, counter)) in [
         ("far_kernel_verify", VERIFIES),
@@ -348,7 +348,7 @@ impl Run {
     /// nothing read, and calls the kernel for every other.
     pub fn fail_chunk(&mut self, call: u8, status: u8) {
         const AT: u16 = 0xBC80;
-        let far = self.built.label("far_page2").to_le_bytes();
+        let far = self.built.label("far_page3").to_le_bytes();
         let [c0, c1] = CRC_CHUNKS.to_le_bytes();
         let code = [
             0xF5, 0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0x7D, 0xFE, call, 0xE1, 0x28, 0x04, 0xF1,

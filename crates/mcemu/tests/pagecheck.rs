@@ -1,4 +1,4 @@
-//! The page check app, three code pages calling one another through the cross-page call, on the
+//! The page check app, four code pages calling one another through the cross-page call, on the
 //! stub OS and on the reference OS.
 
 #[path = "common/realos.rs"]
@@ -134,6 +134,39 @@ fn a_wrong_nest_constant_on_page_2_fails_the_nest_step() {
 }
 
 #[test]
+fn a_wrong_constant_on_page_3_fails_the_call_step_with_the_values_it_saw() {
+    let mut m = launched();
+    patch(&mut m, 3, label("leaf_k"), &[0x77]);
+    assert_failed_at(&mut m, "text_call", 1);
+    assert_eq!(word(&mut m, "pc_got"), 0x77 + 7);
+    assert_eq!(word(&mut m, "pc_want"), 0x44 + 7);
+}
+
+#[test]
+fn a_wrong_nest_constant_on_page_3_fails_the_nest_step() {
+    let mut m = launched();
+    patch(&mut m, 3, label("nest_k"), &[0x01]);
+    assert_failed_at(&mut m, "text_nest", 3);
+    assert_eq!(word(&mut m, "pc_got"), 0x01);
+    assert_eq!(word(&mut m, "pc_want"), u16::from(!0x44u8));
+}
+
+#[test]
+fn a_callee_that_returns_the_wrong_register_on_page_3_fails_the_regs_step() {
+    let mut m = launched();
+    let at = find(3, &[0xED, 0x4B]);
+    let bc = label("pc_reply_bc").to_le_bytes();
+    let de = label("pc_reply_de").to_le_bytes();
+    assert_eq!(
+        find(3, &[0xED, 0x4B, bc[0], bc[1]]),
+        at,
+        "the load of BC is the first on the page"
+    );
+    patch(&mut m, 3, at + 2, &de);
+    assert_failed_at(&mut m, "text_regs", 7);
+}
+
+#[test]
 fn a_callee_that_returns_the_wrong_register_fails_the_regs_step() {
     let mut m = launched();
     // Page 1's snoop loads BC from the reply of DE.
@@ -252,7 +285,7 @@ fn the_app_shows_every_step_ok_on_the_reference_os() {
     assert_eq!(
         text,
         [
-            format!("22 08 23 {:02X} B{:02X}", BASE - 3, BASE),
+            format!("22 08 23 {:02X} B{:02X}", BASE - 4, BASE),
             "call ok".to_string(),
             "nest ok".to_string(),
             "regs ok".to_string(),

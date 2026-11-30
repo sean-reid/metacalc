@@ -163,6 +163,7 @@ fn an_interrupt_at_every_instruction_boundary_of_the_routine_changes_nothing() {
         Handler::Remap(0),
         Handler::Remap(1),
         Handler::Remap(2),
+        Handler::Remap(3),
         Handler::FarCall,
     ] {
         for (from, k, n, f) in [
@@ -170,6 +171,8 @@ fn an_interrupt_at_every_instruction_boundary_of_the_routine_changes_nothing() {
             (1, 2, 5, 0xD7),
             (2, 0, 7, 0x41),
             (0, 0, 3, 0x01),
+            (3, 2, 4, 0x96),
+            (1, 3, 6, 0x28),
         ] {
             let call = Snoop {
                 from,
@@ -186,9 +189,10 @@ fn an_interrupt_at_every_instruction_boundary_of_the_routine_changes_nothing() {
             println!("{handler:?}, {}: {taken} boundaries", call.msg());
             assert!(taken >= 15, "{taken} boundaries");
         }
-        for from in 0..3 {
+        for (from, via) in [(0, 1), (1, 1), (2, 1), (3, 1), (0, 3), (2, 3)] {
             let call = Nest {
                 from,
+                via,
                 b: 0x21,
                 c: 0x43,
             };
@@ -207,7 +211,12 @@ fn an_interrupt_at_every_instruction_boundary_of_the_routine_changes_nothing() {
 #[test]
 fn a_far_call_in_a_handler_that_ignores_the_scratch_byte_cannot_change_what_a_return_delivers() {
     let mut total = 0;
-    for (from, k, n, f) in [(0, 1, 0, 0x00), (1, 2, 5, 0xD7), (2, 0, 7, 0x41)] {
+    for (from, k, n, f) in [
+        (0, 1, 0, 0x00),
+        (1, 2, 5, 0xD7),
+        (2, 0, 7, 0x41),
+        (1, 3, 6, 0x28),
+    ] {
         let call = Snoop {
             from,
             k,
@@ -222,9 +231,10 @@ fn a_far_call_in_a_handler_that_ignores_the_scratch_byte_cannot_change_what_a_re
             in_return_half,
         );
     }
-    for from in 0..3 {
+    for (from, via) in [(0, 1), (1, 1), (2, 1), (3, 1), (2, 3)] {
         let call = Nest {
             from,
+            via,
             b: 0x21,
             c: 0x43,
         };
