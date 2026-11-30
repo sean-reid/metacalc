@@ -3,6 +3,7 @@
 
 use crate::dist_frames::targets;
 use crate::dist_lib::{self, ALL};
+use crate::dist_more::assert_walk;
 use crate::dist_rig::*;
 use crate::dist_screens::{IGNORED, ignores};
 use crate::list_rig::proofs_three;
@@ -34,6 +35,7 @@ pub fn key_none(walker: &mut Walker) -> u8 {
 
 #[test]
 fn every_other_key_stays_on_a_screen_that_could_move_with_nothing_changed() {
+    crate::frame_rig::reset_mask_counts();
     let built = dist_lib::built();
     let lib = lib_of(built);
     let most = (0..lib.len())
@@ -72,6 +74,7 @@ fn every_other_key_stays_on_a_screen_that_could_move_with_nothing_changed() {
     assert!(press(&mut walker, DOWN, Key::Down), "Down still moves");
     assert!(press(&mut walker, UP, Key::Up), "and Up");
     leave(&mut walker);
+    assert_walk("the keys that stay", FIRST + 2, 1);
 }
 
 /// ENTER at each position a walk of the keys reaches, until one folds: the model's picture before it, if

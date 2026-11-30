@@ -376,6 +376,7 @@ STAGE_COUNT .equ 0
 #include "screen_sections.inc"
 #include "screen_sections_draw.inc"
 #include "screen_dist.inc"
+#include "screen_dist_draw.inc"
 #ifdef LIBRARY
 #include "store.inc"
 #include "check_ram.inc"

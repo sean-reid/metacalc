@@ -108,6 +108,11 @@ pub struct Forced {
     pub carry: bool,
     pub iff2: u8,
     pub speed: u8,
+    /// The interrupt status (port 4) and mask (port 3) when the interrupt was taken, and the physical
+    /// addresses of the handler's instructions in the order first reached.
+    pub status: u8,
+    pub mask: u8,
+    pub visited: Vec<u16>,
 }
 
 /// The call of `label` from its entry, masked, with the timer's interrupt taken after the first time the
@@ -122,7 +127,7 @@ fn take(
 ) -> Option<Forced> {
     let at = run.shell.app.label(label);
     run.run_to_addr(label, at, WAIT);
-    take_from(run, label, speed, d, target, idle, false)
+    take_from(run, label, speed, d, target, idle, (false, false))
 }
 
 /// `take` for a run stopped at the entry of the call `label` names. With `seen_on` the code sees interrupts on
@@ -135,7 +140,7 @@ pub fn take_from(
     d: &Deepest,
     target: (usize, u16),
     idle: bool,
-    seen_on: bool,
+    (seen_on, timer2_off): (bool, bool),
 ) -> Option<Forced> {
     run.m().out_port(0x20, speed);
     let mut regs = run.m().regs();
@@ -168,6 +173,10 @@ pub fn take_from(
             on.iff1 = 1;
             on.iff2 = 1;
             run.m().set_regs(&on);
+            let mask = run.m().in_port(3);
+            if timer2_off {
+                run.m().out_port(3, mask & !4);
+            }
             run.m().resume(1);
             let entered = run.m().regs();
             assert_eq!(entered.pc, 0x38, "{label}: the interrupt was taken");
@@ -177,9 +186,14 @@ pub fn take_from(
                 "{label}: at the lowest the stack gets"
             );
             let (mut low, mut low_at) = (entered.sp, entered.pc);
+            let status = run.m().in_port(4);
+            let mut visited: Vec<u16> = Vec::new();
             let mut steps = 0;
             while run.m().regs().sp < d.low {
                 let before = run.m().regs().pc;
+                if !visited.contains(&before) {
+                    visited.push(before);
+                }
                 run.m().resume(1);
                 let now = run.m().regs().sp;
                 if now < low {
@@ -188,11 +202,14 @@ pub fn take_from(
                 steps += 1;
                 assert!(steps < 100_000, "{label}: the handler returned");
             }
+            if timer2_off {
+                run.m().out_port(3, mask);
+            }
             let mut back = run.m().regs();
             back.iff1 = 0;
             back.iff2 = u8::from(seen_on);
             run.m().set_regs(&back);
-            taken = Some((here, d.low - low, low_at));
+            taken = Some((here, d.low - low, low_at, status, mask, visited));
             continue;
         }
         run.m().resume(1);
@@ -212,7 +229,7 @@ pub fn take_from(
     done.iff2 = 1;
     run.m().set_regs(&done);
     run.m().out_port(0x20, 0);
-    let (at, handler, handler_at) = taken?;
+    let (at, handler, handler_at, status, mask, visited) = taken?;
     Some(Forced {
         depth: lowest + 2,
         handler,
@@ -225,6 +242,9 @@ pub fn take_from(
         carry: regs.af & 1 != 0,
         iff2: regs.iff2,
         speed: returned_at_speed,
+        status,
+        mask,
+        visited,
     })
 }
 
@@ -380,6 +400,14 @@ fn check(os: &str, speed: u8, routine: &str, (found, total): (Vec<Forced>, usize
             "   after {:06X} with sp {:04X}: depth {}, handler {} bytes lowest at {:04X}, run-up {}, clock run on {}",
             f.at.0, f.at.1, f.depth, f.handler, f.handler_at, f.phase, f.waited
         );
+        println!(
+            "   status {:02X}, mask {:02X}, {} handler instructions, scan reached {}: {:04X?}",
+            f.status,
+            f.mask,
+            f.visited.len(),
+            f.visited.contains(&0x047D),
+            &f.visited[..f.visited.len().min(60)]
+        );
         assert_eq!(
             f.waited,
             needs_wait(real, routine, speed),
@@ -394,6 +422,11 @@ fn check(os: &str, speed: u8, routine: &str, (found, total): (Vec<Forced>, usize
         );
         if real {
             assert_eq!(f.handler_at, 0x047D, "{routine}: the keypad scan");
+            assert_eq!(
+                (f.status, f.mask),
+                (0x0A, 0x0B),
+                "{routine}: with F2 held only the first timer is pending and the second is out of the mask"
+            );
         }
     }
 }

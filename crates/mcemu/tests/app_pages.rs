@@ -65,12 +65,20 @@ mod dist_boundary;
 mod dist_corrupt;
 #[path = "app_pages/dist_depth.rs"]
 mod dist_depth;
+#[path = "app_pages/dist_depth_long.rs"]
+mod dist_depth_long;
+#[path = "app_pages/dist_edge.rs"]
+mod dist_edge;
 #[path = "app_pages/dist_errors.rs"]
 mod dist_errors;
+#[path = "app_pages/dist_every_key.rs"]
+mod dist_every_key;
 #[path = "app_pages/dist_far.rs"]
 mod dist_far;
 #[path = "app_pages/dist_forced.rs"]
 mod dist_forced;
+#[path = "app_pages/dist_forced_scroll.rs"]
+mod dist_forced_scroll;
 #[path = "app_pages/dist_frames.rs"]
 mod dist_frames;
 #[path = "app_pages/dist_handler.rs"]
@@ -82,22 +90,44 @@ mod dist_large;
 #[allow(dead_code)]
 #[path = "app_pages/dist_lib.rs"]
 mod dist_lib;
+#[path = "app_pages/dist_long.rs"]
+mod dist_long;
+#[path = "app_pages/dist_more.rs"]
+mod dist_more;
+#[path = "app_pages/dist_past.rs"]
+mod dist_past;
 #[path = "app_pages/dist_power.rs"]
 mod dist_power;
 #[path = "app_pages/dist_real.rs"]
 mod dist_real;
 #[path = "app_pages/dist_real_scroll.rs"]
 mod dist_real_scroll;
+#[path = "app_pages/dist_real_split.rs"]
+mod dist_real_split;
 #[path = "app_pages/dist_refuse.rs"]
 mod dist_refuse;
+#[path = "app_pages/dist_refuse_scroll.rs"]
+mod dist_refuse_scroll;
 #[path = "app_pages/dist_rig.rs"]
 mod dist_rig;
 #[path = "app_pages/dist_rows.rs"]
 mod dist_rows;
 #[path = "app_pages/dist_screens.rs"]
 mod dist_screens;
+#[path = "app_pages/dist_shapes.rs"]
+mod dist_shapes;
+#[path = "app_pages/dist_ship.rs"]
+mod dist_ship;
 #[path = "app_pages/dist_straddle.rs"]
 mod dist_straddle;
+#[path = "app_pages/dist_straddle_rows.rs"]
+mod dist_straddle_rows;
+#[path = "app_pages/dist_stray.rs"]
+mod dist_stray;
+#[path = "app_pages/dist_table.rs"]
+mod dist_table;
+#[path = "app_pages/dist_then.rs"]
+mod dist_then;
 #[path = "app_pages/dist_watch.rs"]
 mod dist_watch;
 #[path = "app_pages/draw.rs"]
