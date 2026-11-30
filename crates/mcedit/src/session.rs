@@ -1,11 +1,10 @@
 use crate::catalog::Catalog;
 use crate::dv::{DvCond, Report, Violation};
 use crate::error::Error;
-use crate::term::{Mark, MetaId, Peak, Store, TermId};
+use crate::term::{Head, Mark, MetaId, Peak, Store, TermId};
 use crate::vars::Vars;
 use mcpack::mm::{Database, Kind, ProofError, StmtId, Sym, Tree};
 use std::cell::Cell;
-use std::collections::HashSet;
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -78,12 +77,15 @@ pub struct Sizes {
     pub ops: usize,
 }
 
-pub(crate) struct Undo {
-    pub mark: Mark,
-    pub metas: MetaId,
-    pub goals: u32,
-    pub conditions: u32,
-    pub reopened: Option<GoalId>,
+/// A point a session can be taken back to, held by the caller for as long as it needs it. It
+/// is only good for the session that gave it and while nothing before it is taken back.
+#[derive(Clone, Copy, Debug)]
+pub struct Checkpoint {
+    pub(crate) mark: Mark,
+    pub(crate) metas: MetaId,
+    pub(crate) goals: u32,
+    pub(crate) conditions: u32,
+    pub(crate) ops: usize,
 }
 
 pub struct Session<'a> {
@@ -98,10 +100,7 @@ pub struct Session<'a> {
     pub(crate) dvs: Vec<DvCond>,
     pub(crate) scope_dv: Vec<(Sym, Sym)>,
     pub(crate) ops: Vec<Op>,
-    pub(crate) undo: Vec<Undo>,
     pub(crate) peak: Sizes,
-    pub(crate) auto_nodes: usize,
-    pub(crate) skip: HashSet<StmtId>,
     pub(crate) walks: Cell<usize>,
     pub(crate) visits: Cell<usize>,
     pub(crate) work: Cell<usize>,
@@ -138,10 +137,7 @@ impl<'a> Session<'a> {
             dvs: Vec::new(),
             scope_dv: stmt.scope_dv.clone(),
             ops: Vec::new(),
-            undo: Vec::new(),
             peak: Sizes::default(),
-            auto_nodes: 0,
-            skip: HashSet::new(),
             walks: Cell::new(0),
             visits: Cell::new(0),
             work: Cell::new(0),
@@ -202,7 +198,7 @@ impl<'a> Session<'a> {
     }
 
     /// The goals an applied goal produced, none for a goal that is not applied or does not exist.
-    /// Goal ids are invalidated by `undo`.
+    /// Goal ids are invalidated by `rollback`.
     pub fn children(&self, goal: GoalId) -> Range<GoalId> {
         match self.goals.get(goal as usize).map(|g| g.state) {
             Some(GoalState::Applied {
@@ -323,21 +319,73 @@ impl<'a> Session<'a> {
         self.peak.ops = self.peak.ops.max(self.ops.len());
     }
 
-    /// Back to the state before the last operation.
-    pub fn undo(&mut self) -> Result<Op, Error> {
-        let undo = self.undo.pop().ok_or(Error::NothingToUndo)?;
-        let op = self.ops.pop().ok_or(Error::NothingToUndo)?;
-        self.rollback_to(undo);
-        Ok(op)
+    /// The state to come back to with `rollback`.
+    pub fn checkpoint(&self) -> Checkpoint {
+        Checkpoint {
+            mark: self.store.mark(),
+            metas: self.store.meta_count() as MetaId,
+            goals: self.goals.len() as u32,
+            conditions: self.dvs.len() as u32,
+            ops: self.ops.len(),
+        }
     }
 
-    pub(crate) fn rollback_to(&mut self, undo: Undo) {
-        self.store.rollback(undo.mark);
-        self.goals.truncate(undo.goals as usize);
-        self.dvs.truncate(undo.conditions as usize);
-        if let Some(goal) = undo.reopened {
-            self.goals[goal as usize].state = GoalState::Open;
+    /// Back to `checkpoint`: the operations made since are dropped, their goals and
+    /// metavariables with them, and the goals they closed are open again.
+    pub fn rollback(&mut self, checkpoint: Checkpoint) {
+        for op in self.ops.split_off(checkpoint.ops) {
+            if let Op::Apply { goal, .. } | Op::Close { goal, .. } = op
+                && goal < checkpoint.goals
+            {
+                self.goals[goal as usize].state = GoalState::Open;
+            }
         }
+        self.store.rollback(checkpoint.mark);
+        self.goals.truncate(checkpoint.goals as usize);
+        self.dvs.truncate(checkpoint.conditions as usize);
+    }
+
+    /// The goals in tree order with their depth.
+    pub fn tree_order(&self) -> Vec<(GoalId, usize)> {
+        let mut out = Vec::new();
+        let mut stack = vec![(0 as GoalId, 0usize)];
+        while let Some((goal, depth)) = stack.pop() {
+            out.push((goal, depth));
+            stack.extend(self.children(goal).rev().map(|k| (k, depth + 1)));
+        }
+        out
+    }
+
+    pub fn is_open(&self, goal: GoalId) -> bool {
+        self.goal(goal)
+            .is_some_and(|g| matches!(g.state, GoalState::Open))
+    }
+
+    /// Whether the goal is a bare metavariable, which nothing can be applied to yet.
+    pub fn is_bare(&self, goal: GoalId) -> bool {
+        self.goal(goal)
+            .is_some_and(|g| matches!(self.store.head(g.term), Some(Head::Meta(_))))
+    }
+
+    /// The open goal that follows `after` in tree order, wrapping at the end. A goal that is
+    /// still a bare metavariable waits behind the others.
+    pub fn following(&self, after: Option<GoalId>) -> Option<GoalId> {
+        let order = self.tree_order();
+        let at = after.and_then(|a| order.iter().position(|o| o.0 == a));
+        let (tail, head) = match at {
+            Some(at) => (&order[at + 1..], &order[..=at]),
+            None => (&order[..], &order[..0]),
+        };
+        let open: Vec<GoalId> = tail
+            .iter()
+            .chain(head)
+            .map(|o| o.0)
+            .filter(|&g| self.is_open(g))
+            .collect();
+        open.iter()
+            .copied()
+            .find(|&g| !self.is_bare(g))
+            .or(open.first().copied())
     }
 }
 

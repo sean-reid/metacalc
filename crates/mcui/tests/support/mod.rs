@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod kit;
+
 use mcpack::library::{self, pack, pack_kernel};
 use mcpack::mm::{self, Database, Grammar, StmtId};
 use mcui::{Installed, Key, Status, Statuses, Ui};

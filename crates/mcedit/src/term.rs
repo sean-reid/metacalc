@@ -128,6 +128,24 @@ impl<'a> Store<'a> {
         self.peak
     }
 
+    /// Whether two terms are the same once bound metavariables are followed; an unbound
+    /// metavariable is the same only as itself.
+    pub fn same(&self, a: TermId, b: TermId) -> bool {
+        let (a, b) = (self.walk(a), self.walk(b));
+        if a == b {
+            return self.head(a).is_some();
+        }
+        match (self.head(a), self.head(b)) {
+            (Some(Head::Var(x)), Some(Head::Var(y))) => x == y,
+            (Some(Head::App(x)), Some(Head::App(y))) if x == y => self
+                .children(a)
+                .iter()
+                .zip(self.children(b))
+                .all(|(&p, &q)| self.same(p, q)),
+            _ => false,
+        }
+    }
+
     /// The current sizes of the arenas.
     pub fn len(&self) -> Peak {
         Peak {

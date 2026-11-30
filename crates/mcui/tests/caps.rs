@@ -265,15 +265,13 @@ fn a_saved_proof_of_a_theorem_now_past_a_cap_is_not_restored() {
         .next()
         .expect("the proof is saved")
         .clone();
-    assert!(saved.steps > 0);
+    assert_eq!(saved.steps(), Some(1));
 
     let past = spread(33, 66, 33);
     let bytes = proved_library(&past);
     let mut ui = ui_over(bytes.clone(), &[], &[]);
-    let proof = mcui::SavedProof {
-        theorem: index_of(&bytes, "big"),
-        ..saved
-    };
+    let big = index_of(&bytes, "big") as u16;
+    let proof = support::kit::forged(&saved, |b| b[9..11].copy_from_slice(&big.to_le_bytes()));
     assert_eq!(
         ui.restore_proof(proof),
         Err(mcui::RestoreError::Unreadable("its statement is too large"))

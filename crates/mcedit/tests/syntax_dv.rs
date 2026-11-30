@@ -69,21 +69,23 @@ fn a_value_with_an_unbound_metavariable_owes_nothing_until_it_binds() {
     assert_eq!(s.refine(meta, id(&db, "wq")).unwrap().violations, []);
     assert_eq!(s.status().violations, []);
     let wrong = v(&db, "wq", "y", "ch", ViolationKind::Undeclared);
+    let back = s.checkpoint();
     assert_eq!(s.close(1, id(&db, "tm.2")).unwrap().violations, [wrong]);
     assert_eq!(s.status().violations, [wrong]);
-    s.undo().unwrap();
+    s.rollback(back);
     assert_eq!(s.status().violations, []);
 }
 
 #[test]
-fn undo_clears_a_violation_from_a_substituted_term() {
+fn rolling_back_clears_a_violation_from_a_substituted_term() {
     let db = db();
     let g = grammar(&db);
     let cat = catalog(&db, &g);
     let mut s = mp(&cat, "tm");
+    let back = s.checkpoint();
     s.close(1, id(&db, "tm.2")).unwrap();
     assert_eq!(s.status().violations.len(), 1);
-    s.undo().unwrap();
+    s.rollback(back);
     assert_eq!(s.status().violations, []);
 }
 
@@ -126,17 +128,6 @@ fn a_second_copy_of_a_standing_violation_is_newly_broken() {
     assert_eq!(s.apply(0, id(&db, "ax-mp")).unwrap().violations, [wrong]);
     assert_eq!(s.close(1, id(&db, "tsolve.1")).unwrap().violations, [wrong]);
     assert_eq!(s.apply(2, id(&db, "ax-1")).unwrap().violations, [wrong]);
-}
-
-#[test]
-fn auto_does_not_accept_a_candidate_that_adds_a_second_copy() {
-    let db = db();
-    let g = grammar(&db);
-    let cat = catalog(&db, &g);
-    let mut s = session(&cat, "tsolve");
-    s.apply(0, id(&db, "ax-mp")).unwrap();
-    s.close(1, id(&db, "tsolve.1")).unwrap();
-    assert_eq!(s.auto(2, 1, 500), None);
 }
 
 fn chain(steps: usize, with_dv: bool) -> String {
