@@ -91,12 +91,10 @@ impl Session<'_> {
         if !self.store.is_ground(self.goals[goal as usize].term) {
             return None;
         }
-        let base = self.ops.len();
+        let base = self.checkpoint();
         let found = self.solve(goal, depth, budget);
-        let steps = self.ops[base..].to_vec();
-        while self.ops.len() > base {
-            let _ = self.undo();
-        }
+        let steps = self.ops[base.ops..].to_vec();
+        self.rollback(base);
         found.then_some(steps)
     }
 
@@ -108,7 +106,7 @@ impl Session<'_> {
         if depth == 0 {
             return false;
         }
-        let base = self.ops.len();
+        let base = self.checkpoint();
         for assertion in 0..self.theorem {
             if self.auto_nodes >= budget {
                 return false;
@@ -139,9 +137,7 @@ impl Session<'_> {
             {
                 return true;
             }
-            while self.ops.len() > base {
-                let _ = self.undo();
-            }
+            self.rollback(base);
         }
         false
     }
