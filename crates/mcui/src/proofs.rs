@@ -146,3 +146,6 @@ impl Proofs {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;
