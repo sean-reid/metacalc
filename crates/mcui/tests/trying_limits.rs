@@ -6,7 +6,8 @@ mod support;
 use mcui::Key::*;
 use mcui::{Statuses, Ui};
 use support::kit::{
-    CAP, aply, at, junk, kept, marked, notice, pack, refused, says, select, try_open,
+    CAP, HEAP, UNKNOWNS, aply, at, junk, kept, marked, notice, pack, refused, says, select,
+    try_open,
 };
 use support::{LOGIC, check_frame, open, press, ui_over};
 
@@ -276,4 +277,47 @@ fn restoring_holds_the_sixteen_rule_too() {
         }
     }
     assert_eq!(kept(&ui), sixteen);
+}
+
+const TOO_LARGE: &str = "Its proof is too large";
+
+#[test]
+fn the_unknowns_cap_is_255_through_the_keys() {
+    let mut ui = ui_over(pack(&format!("{LOGIC}{UNKNOWNS}")), &[], &[]);
+    try_open(&mut ui, "tun");
+    for _ in 0..85 {
+        aply(&mut ui, "sa");
+    }
+    assert_eq!((at(&ui).steps, at(&ui).open), (85, 1));
+    press(&mut ui, &[Up; 40]);
+    select(&mut ui, "sone");
+    refused(&mut ui, &[F1], "Apply", TOO_LARGE, None);
+    press(&mut ui, &[Up; 40]);
+    select(&mut ui, "sa");
+    refused(&mut ui, &[F1], "Apply", TOO_LARGE, None);
+    assert_eq!(at(&ui).steps, 85);
+    press(&mut ui, &[F4]);
+    assert_eq!(at(&ui).steps, 84);
+    aply(&mut ui, "sone");
+    assert_eq!(at(&ui).steps, 85, "one more unknown at 252 passes");
+}
+
+#[test]
+fn the_heap_cap_is_1400_bytes_through_the_keys() {
+    let mut ui = ui_over(pack(&format!("{LOGIC}{HEAP}")), &[], &[]);
+    try_open(&mut ui, "tz");
+    for _ in 0..86 {
+        aply(&mut ui, "hb");
+    }
+    assert_eq!((at(&ui).steps, at(&ui).open), (86, 1));
+    press(&mut ui, &[Up; 40]);
+    select(&mut ui, "hd");
+    refused(&mut ui, &[F1], "Apply", TOO_LARGE, None);
+    assert_eq!(at(&ui).steps, 86);
+    aply(&mut ui, "hc");
+    assert_eq!((at(&ui).steps, at(&ui).open), (87, 4));
+    press(&mut ui, &[Up; 40]);
+    select(&mut ui, "a1i");
+    refused(&mut ui, &[F1], "Apply", TOO_LARGE, None);
+    assert_eq!(at(&ui).steps, 87, "a1i adds 7 bytes to the 1400 held");
 }

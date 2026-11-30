@@ -41,6 +41,25 @@ ${ axi.1 $e |- ph $. axi $a |- ph $. $}
 ${ tcap.1 $e |- ph $. tcap $p |- ( ps -> ph ) $= wph wps tcap.1 a1i $. $}
 ";
 
+/// Three unknowns and one goal an application, then one unknown and no goal, to reach the
+/// unknowns cap.
+pub const UNKNOWNS: &str = "
+${ sa.1 $e |- ( ph -> ps ) $. sa $a |- ( ph -> ch ) $. $}
+sone $a |- ( ph -> ph ) $.
+${ tun.1 $e |- ph $. tun $p |- ( ps -> ph ) $= wph wps tun.1 a1i $. $}
+";
+
+/// A theorem of 5 heap bytes, then assertions of the same conclusion that cost 16 (hb), 19 (hc)
+/// and 20 (hd) bytes, so that 86 of the first leave 1381 and one more of hc lands on 1400.
+pub const HEAP: &str = "
+${ hb.1 $e |- ( ph -> ( ps -> ph ) ) $. hb $a |- ( ph -> ( ps -> ph ) ) $. $}
+${ hc.1 $e |- ( ph -> ps ) $. hc.2 $e |- ph $. hc.3 $e |- ph $. hc.4 $e |- ph $.
+   hc $a |- ( ph -> ( ps -> ph ) ) $. $}
+${ hd.1 $e |- ( ph -> ps ) $. hd.2 $e |- ( ph -> ps ) $. hd.3 $e |- ph $.
+   hd $a |- ( ph -> ( ps -> ph ) ) $. $}
+tz $p |- ( ph -> ( ps -> ph ) ) $= wph wps ax-1 $.
+";
+
 /// A theorem whose proof is two applications of one assertion.
 pub const TWO_STEPS: &str = "
 ${ axs.1 $e |- ps $. axs $a |- ( ph -> ps ) $. $}
