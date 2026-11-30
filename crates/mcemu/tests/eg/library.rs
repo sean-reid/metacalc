@@ -27,7 +27,7 @@ fn sweep(name: &str, base: u16, every: usize) -> Tally {
     let (src, bytes) = shipped(name);
     let db = mm::parse(src.into_bytes()).unwrap();
     let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
-    let catalog = Catalog::new(&db, &grammar, 0);
+    let catalog = Catalog::new(&db, &grammar, crc(&bytes));
     let mirror = Mirror::new(&db, catalog.clone(), &bytes);
     let mut tally = Tally::default();
     for (i, theorem) in db.theorems().enumerate() {

@@ -14,7 +14,7 @@ fn a_pair_of_unbound_unknowns_resolves_to_the_id_the_model_binds_it_to() {
     let db = parse(SRC);
     let library = pack_all(&db);
     let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
-    let catalog = Catalog::new(&db, &grammar, 0);
+    let catalog = Catalog::new(&db, &grammar, crc(&library));
     let mirror = Mirror::new(&db, catalog.clone(), &library);
     for base in [WS_BELOW, WS_ABOVE] {
         let mut both = Both::start(&library, base, &mirror, "bk").unwrap();

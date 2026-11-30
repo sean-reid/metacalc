@@ -14,7 +14,7 @@ fn every_step_of_the_fixture_proofs_leaves_the_z80_equal_to_the_model() {
     let db = parse(SRC);
     let library = pack_all(&db);
     let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
-    let catalog = Catalog::new(&db, &grammar, 0);
+    let catalog = Catalog::new(&db, &grammar, crc(&library));
     let mirror = Mirror::new(&db, catalog.clone(), &library);
     let mut steps = 0;
     for base in [WS_BELOW, WS_ACROSS, WS_ABOVE] {

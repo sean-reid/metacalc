@@ -6,6 +6,8 @@ mod cost;
 mod exits;
 #[path = "eg/library.rs"]
 mod library;
+#[path = "eg/log.rs"]
+mod log;
 #[path = "eg/mirror.rs"]
 mod mirror;
 #[path = "eg/oracle.rs"]

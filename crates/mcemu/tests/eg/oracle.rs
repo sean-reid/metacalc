@@ -10,6 +10,8 @@ pub struct Both<'a, 'm> {
     pub mirror: &'m Mirror<'a>,
     pub steps: usize,
     pub label: String,
+    pub log_at: u16,
+    pub screen: Option<u32>,
 }
 
 impl<'a, 'm> Both<'a, 'm> {
@@ -24,13 +26,31 @@ impl<'a, 'm> Both<'a, 'm> {
         trial.set_finish(false);
         let mut eg = Eg::new(library, base);
         assert_eq!(eg.start(mirror.number(theorem)), OK, "start {theorem}");
+        eg.rig.poke(LOG_AT, &[0x77; EG_LOG_MAX]);
+        assert_eq!(eg.log_start(LOG_AT), OK, "log start {theorem}");
         Some(Both {
+            log_at: LOG_AT,
+            screen: None,
             eg,
             trial,
             mirror,
             steps: 0,
             label: theorem.to_string(),
         })
+    }
+
+    /// A session the engine opened from `bytes` and the model opened from the same bytes.
+    pub fn opened(eg: Eg, mirror: &'m Mirror<'a>, bytes: &[u8], label: &str) -> Both<'a, 'm> {
+        let (trial, screen) = Trial::open(mirror.catalog.clone(), bytes).unwrap();
+        Both {
+            eg,
+            trial,
+            mirror,
+            steps: 0,
+            label: label.to_string(),
+            log_at: LOG_AT,
+            screen,
+        }
     }
 
     /// Takes `step` on both sides. Returns the engine's status and the model's error, if any.
@@ -58,6 +78,18 @@ impl<'a, 'm> Both<'a, 'm> {
         self.steps += 1;
         if model.is_ok() {
             assert_eq!(out.status(), OK, "the engine refused a step the model took");
+            let word = match act {
+                Act::Apply(_) => regs_hl,
+                Act::Close(_) => 0x4000 | regs_hl,
+            };
+            assert_eq!(self.eg.log_append(self.log_at, goal as u8 | 0x80, word), OK);
+            let screen = (self.steps % 3 != 0).then_some(goal);
+            assert_eq!(
+                self.eg
+                    .log_screen(self.log_at, screen.map_or(0xFF, |g| g as u8)),
+                OK
+            );
+            self.screen = screen;
             assert_eq!(
                 out.hl as usize,
                 self.trial.work(),
@@ -76,6 +108,8 @@ impl<'a, 'm> Both<'a, 'm> {
     /// Every field the brief names, compared after a step.
     pub fn compare(&mut self, ctx: &str) {
         let st = State::read(&mut self.eg);
+        let log = self.eg.log_bytes(self.log_at);
+        assert_eq!(log, self.trial.save(self.screen), "{ctx}: the log's bytes");
         let session = self.trial.session();
         let store = session.store();
         let counts = self.trial.counts();

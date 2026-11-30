@@ -4,9 +4,9 @@
 ; The editor's engine: the terms, goals, unknowns and distinct variable conditions of a proof in
 ; progress, built from the library through the reader and checked as crates/mcedit's Trial does. It
 ; has no screen and keeps no state outside the workspace. Built so far: start a session on a
-; theorem, apply an assertion to a goal, close a goal with a hypothesis. Not built: the step log,
-; opening and replaying one, undo, resolving a term to bytes, the next goal, the finish that binds
-; the unknowns left, the candidate scan.
+; theorem, apply an assertion to a goal, close a goal with a hypothesis, the step log with open,
+; replay in slices and undo. Not built: resolving a term to bytes, the next goal, the finish that
+; binds the unknowns left, the candidate scan.
 ;
 ; Memory. The workspace, EG_SIZE bytes, is placed by the caller anywhere in the memory the caller
 ; sees and passed in IX at every entry. Everything stored in it is an offset from its base, so it
@@ -51,6 +51,26 @@
 ;                      assertion is barred; it keeps IY.
 ;   eg_close      in:  A = a goal, HL = the index of an essential hypothesis of the theorem
 ;                 out: as eg_apply.
+;
+;   The log is the caller's buffer of EG_LOG_MAX (304) bytes, passed in HL at each entry and kept by
+;   none: the header of crates/mcedit's Trial::save (16 bytes, 3 a step, the sum).
+;   eg_log_start  in:  HL = the log. out: A = status; the header of the session's theorem, no steps.
+;   eg_log_append in:  HL = the log, A = a goal with 80h on a group's first step, DE = the step's
+;                      word. out: A = 0, or EG_TOO_LARGE at 96 steps, the log untouched. The sum
+;                      is kept up without a pass.
+;   eg_log_screen in:  HL = the log, A = the goal on screen, FFh none. out: A = 0.
+;   eg_open       in:  HL = the log, BC = its length. out: A = 0 with a session started, or
+;                      EG_BAD_LOG with B = EG_LOG_LENGTH to EG_LOG_REPLAY (the model's Saved
+;                      variants in its order; a log over 304 bytes is a length) and DE = the step
+;                      for a tag, a group mark or a number that cannot replay; or eg_start's
+;                      status. A refused open leaves no session: V_STATE is not EG_LIVE and every
+;                      entry answers EG_NO_SESSION.
+;   eg_replay     in:  HL = the log, BC = the most steps, 0 for all. out: 0 done, EG_MORE a slice
+;                      that left steps, or EG_BAD_LOG with B = EG_LOG_REPLAY, C = the step's own
+;                      status and DE = its position, the session gone. The index is V_RINDEX.
+;   eg_undo       in:  HL = the log. out: 0 with E = the goal the group began on, the log cut
+;                      before it and a fresh session for eg_replay; EG_UNDO_NONE, nothing changed;
+;                      or eg_start's status with the log cut and no session.
 ;
 ; Refusals, in the order a step is checked: EG_NO_SESSION, EG_BARRED, EG_NO_GOAL, EG_NOT_OPEN,
 ; EG_NOT_ASSERTION (a number past the library, or an assertion with no tree), EG_FORWARD (not
@@ -102,6 +122,16 @@ EG_UNDO_NONE        .equ 98
 EG_CAP_CONDS        .equ 99
 EG_NO_SESSION       .equ 100
 
+EG_LOG_LENGTH       .equ 1
+EG_LOG_MAGIC        .equ 2
+EG_LOG_VERSION      .equ 3
+EG_LOG_LIBRARY      .equ 4
+EG_LOG_SUM          .equ 5
+EG_LOG_THEOREM      .equ 6
+EG_LOG_TAG          .equ 7
+EG_LOG_MARK         .equ 8
+EG_LOG_REPLAY       .equ 9
+
 ; A reader call; the cross-page stub destroys IX, so the base is loaded again after it.
 #macro EG_CALL(target)
 	call target
@@ -116,3 +146,5 @@ EG_NO_SESSION       .equ 100
 #include "eg/step.inc"
 #include "eg/apply.inc"
 #include "eg/close.inc"
+#include "eg/log.inc"
+#include "eg/replay.inc"

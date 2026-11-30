@@ -16,6 +16,9 @@ EG_MAX_VARS         .equ 127
 EG_MAX_HYPS         .equ 32
 EG_MAX_PAIRS        .equ 40
 EG_ITEM_SIZE        .equ 192
+EG_MAX_STEPS        .equ 96
+EG_LOG_HEADER       .equ 16
+EG_LOG_MAX          .equ EG_LOG_HEADER + 3 * EG_MAX_STEPS
 EG_GOAL_SIZE        .equ 7
 
 ; The workspace, in order. The first group is the session; it is what a refused step leaves as
@@ -119,8 +122,9 @@ V_CONC              .equ 93
 V_SETP              .equ 95
 V_CEG               .equ 97
 V_NEED              .equ 98
+V_RINDEX            .equ 99
 EG_LIVE             .equ $A5
-#if V_NEED + 1 > EG_VARS_SIZE
+#if V_RINDEX + 1 > EG_VARS_SIZE
  .error "the engine's variables run past EG_VARS_SIZE"
 #endif
 

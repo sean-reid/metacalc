@@ -209,6 +209,7 @@ est_scanned:
 	or a
 	ret
 est_fits:
+	ld (ix+V_RINDEX),0
 	ld hl,EG_HEAP
 	ld (ix+V_HEAP),l
 	ld (ix+V_HEAP+1),h

@@ -23,6 +23,22 @@ impl State {
         State { ws, arity }
     }
 
+    /// The session's bytes up to the tops of its tables, which is what a run must reproduce
+    /// whichever way it got there.
+    pub fn session(&self) -> Vec<u8> {
+        let at = |name: &str, len: usize| self.ws[k(name)..k(name) + len].to_vec();
+        let mut v = self.ws[..k("V_VISITS")].to_vec();
+        v.push(self.ws[k("V_STATE")]);
+        v.extend(at("EG_GOALS", 7 * self.goals()));
+        v.extend(at("EG_UNK", 3 * self.unknowns()));
+        v.extend(at("EG_HEAP", self.heap_used()));
+        v.extend(at("EG_COND", 2 * self.conds()));
+        v.extend(at("EG_ARITY", self.byte("V_NSYN")));
+        v.extend(at("EG_HYPS", 2 * self.byte("V_NHYP")));
+        v.extend(at("EG_PAIRS", 2 * self.byte("V_NPAIR")));
+        v
+    }
+
     pub fn byte(&self, name: &str) -> usize {
         usize::from(self.ws[k(name)])
     }
