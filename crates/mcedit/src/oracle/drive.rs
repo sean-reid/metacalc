@@ -45,6 +45,16 @@ pub struct Driven<'a> {
 /// Replays the proof the reference check accepts for `theorem` through a trial, taking the goals
 /// in the order the screen offers them. A goal a step closed by itself is skipped.
 pub fn drive<'a>(catalog: &Rc<Catalog<'a>>, theorem: StmtId) -> Result<Driven<'a>, Failure> {
+    drive_with(catalog, theorem, |_, _| {})
+}
+
+/// Like `drive`, and `before` sees the trial and the goal on screen before each step. It must
+/// leave the trial as it found it.
+pub fn drive_with<'a>(
+    catalog: &Rc<Catalog<'a>>,
+    theorem: StmtId,
+    mut before: impl FnMut(&mut Trial<'a>, GoalId),
+) -> Result<Driven<'a>, Failure> {
     let db = catalog.db;
     let root = proof_tree(db, theorem).map_err(Failure::Original)?;
     let mut trial = Trial::start(catalog.clone(), theorem).map_err(Failure::Session)?;
@@ -54,6 +64,7 @@ pub fn drive<'a>(catalog: &Rc<Catalog<'a>>, theorem: StmtId) -> Result<Driven<'a
     let (mut closed_by_hypothesis, mut closed_otherwise) = (0, 0);
     let mut after = None;
     while let Some(goal) = trial.following(after) {
+        before(&mut trial, goal);
         let node = todo
             .remove(&goal)
             .ok_or(Failure::Session(Error::NoSuchGoal))?;
