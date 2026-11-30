@@ -111,9 +111,16 @@ fn a_refused_put_that_wrote_token_records_leaves_a_cut_build_refused() {
         let before = counts(&mut app);
         let symbols = spare(&mut app, "fv_nsyms", 1)[0];
         assert_eq!(put_tokens(&mut app, &[0, symbols]), BAD, "goal {g}");
-        assert_eq!(counts(&mut app), before, "a refused put restores the counts");
+        assert_eq!(
+            counts(&mut app),
+            before,
+            "a refused put restores the counts"
+        );
         let written = calls::spare_at(&mut app, at, 8);
-        assert_ne!(written, held, "the refused put wrote records at the token end");
+        assert_ne!(
+            written, held,
+            "the refused put wrote records at the token end"
+        );
         refused_continue(&mut app, "a refused put");
     }
 }

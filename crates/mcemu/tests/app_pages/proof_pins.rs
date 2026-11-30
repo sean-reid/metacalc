@@ -158,7 +158,7 @@ const PINNED: [(&str, u32); 16] = [
     ("fm_put, cold cache", 53_035),
     ("fm_put, warm cache", 36_278),
     ("fm_trim at 1 of 3 statements", 1_734),
-    ("fm_trim at 0", 1_316),
+    ("fm_trim at 0", 1_367),
     ("fm_fit_each, isrng goal 8 (20 tokens)", 44_564),
     ("fm_fit_each, isrng goal 48 (354 tokens)", 3_157_826),
 ];

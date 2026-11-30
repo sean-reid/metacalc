@@ -203,7 +203,7 @@
 ; of ring.
 ; A goal build's calls keep interrupts off from pw_iff to the return. At 6 MHz over every goal of ring
 ; on the reference OS, through the far entries: a start or a continue at PW_GOAL_BUDGET, 1, costs at
-; most 108,932 T-states (30,641 for the dearest start, a unit being the dearest one of the call: a
+; most 110,470 T-states (30,880 for the dearest start, a unit being the dearest one of the call: a
 ; step that applies an assertion with the entry and exit of its call); a budget of 2 costs 115,571
 ; on the stub. A budget of 0 is no cut: the call holds interrupts off for the whole goal, 1,677,083
 ; T-states for the worst, ringrng's goal 12 of 265 units. A unit costs 6,334 T-states all over all.

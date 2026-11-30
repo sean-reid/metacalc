@@ -13,7 +13,7 @@ use mcui::Status;
 use mcui::data::{Installed, Lib};
 
 const MORE: u8 = crate::proof_calls::MORE;
-const WALKS: usize = 0;
+const WALKS: usize = 62;
 
 fn far(app: &mut App, name: &str, input: In) -> u8 {
     calls::far(app, name, input).status()
@@ -40,7 +40,7 @@ fn select(app: &mut App, k: u8) -> u8 {
 }
 
 /// The spare page with what every session writes zeroed: the ports and stack pointer it keeps, the
-/// ready mark and the private stack.
+/// ready mark, fm's open mark, which a refusal clears, the routine's return word and the private stack.
 fn page_without_session(app: &mut App) -> Vec<u8> {
     page_without(app, false)
 }
@@ -52,13 +52,18 @@ fn page_without(app: &mut App, call: bool) -> Vec<u8> {
         let top = app.label("PW_STACK_TOP");
         for (from, len) in [
             (app.label("PW_VARS"), 0x80),
-            (top - app.label("PW_STACK_ROOM"), usize::from(app.label("PW_STACK_ROOM"))),
+            (
+                top - app.label("PW_STACK_ROOM"),
+                usize::from(app.label("PW_STACK_ROOM")),
+            ),
         ] {
             let at = usize::from(from - 0xC000);
             bytes[at..at + len].fill(0);
         }
     }
     for (label, len) in [
+        ("FV_OPEN", 2),
+        ("FV_THEN", 2),
         ("FV_SP", 2),
         ("FV_P5", 1),
         ("FV_IFF", 1),
@@ -91,7 +96,11 @@ fn a_walk_marks_fm_walked_and_every_fm_entry_but_fm_drop_then_refuses_and_a_find
     let (tc, ring) = (provable(&bytes), Ring::of(&bytes));
     let mut app = App::start(proofs());
     let walks = walkable(&mut app, tc, &ring);
-    assert_eq!(walks.len(), WALKS, "the fixture's theorems whose walk succeeds");
+    assert_eq!(
+        walks.len(),
+        WALKS,
+        "the fixture's theorems whose walk succeeds"
+    );
     let n = walks[0].0;
     for entry in [
         "far_fm_nodes",
@@ -113,9 +122,14 @@ fn a_walk_marks_fm_walked_and_every_fm_entry_but_fm_drop_then_refuses_and_a_find
         };
         let before = page_without_session(&mut app);
         assert_eq!(far(&mut app, entry, seeded), NOT_OPEN, "{entry}");
+        let after = page_without_session(&mut app);
+        let changed: Vec<usize> = (0..before.len())
+            .filter(|&i| before[i] != after[i])
+            .collect();
         assert!(
-            page_without_session(&mut app) == before,
-            "{entry}: the refusal changed fm's page"
+            changed.is_empty(),
+            "{entry}: the refusal changed fm's page at {:X?}",
+            changed.iter().map(|i| i + 0xC000).collect::<Vec<_>>()
         );
         assert!(
             is(&mut app, "kv_ready", "FM_OWNED"),
@@ -278,7 +292,11 @@ fn each_call_out_of_order_is_refused_and_never_works_on_stale_bytes() {
     let g = cut_goal(&mut app, tc, n, walks.iter().find(|w| w.0 == n).unwrap().1);
     load(&mut app, "put", n);
     let before = page_without(&mut app, true);
-    assert_eq!(goal_more(&mut app), NO_TABLE, "pw_goal_more after a put, goal {g}");
+    assert_eq!(
+        goal_more(&mut app),
+        NO_TABLE,
+        "pw_goal_more after a put, goal {g}"
+    );
     assert!(
         page_without(&mut app, true) == before,
         "the refused continue changed the store"

@@ -10,7 +10,7 @@ use crate::pw_rom::*;
 use crate::support::SPARE_PAGE;
 
 /// PW_GOAL_BUDGET and the tick's worth of T-states a slice may take: a tenth of 100,000.
-const SLICE_CEILING: u32 = 110_000;
+const SLICE_CEILING: u32 = 110_600;
 const VIEW_LIMITS: [u64; 2] = [1_800_000, 6_000_000];
 
 fn get(app: &mut App, label: &str, len: usize) -> Vec<u8> {

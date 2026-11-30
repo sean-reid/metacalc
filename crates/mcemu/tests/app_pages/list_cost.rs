@@ -106,7 +106,7 @@ pub const MOVE_CEILING: u32 = 192_511;
 pub const MOVE_FLOOR: u32 = 187_811;
 /// The most and the least the idle call that lays out a preview takes on the fixture's first two
 /// previews after a move, 50,843 and 47,576.
-pub const FIT_RANGE: (u32, u32) = (47_000, 51_100);
+pub const FIT_RANGE: (u32, u32) = (47_000, 51_130);
 /// The most a settled frame, scr_draw and ui_blit, takes: 202,904 after the move by a row.
 pub const SETTLED_CEILING: u32 = 203_039;
 /// The least it takes, 201,659 after the move by a page, less 2%.

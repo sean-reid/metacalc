@@ -142,7 +142,7 @@ fn a_trim_refused_for_its_index_or_its_store_writes_nothing_but_the_session() {
             let w = watch(&mut fm, c, "FM_TRIM", trim_regs(e));
             the_callers_own(&w, &fm, c, INDEX, "a loaded store");
             let allowed = [session(&fm), vec![var(&fm, "FV_GEN", 1)]].concat();
-        assert_no_stray(&w, &fm, &allowed, "a loaded store");
+            assert_no_stray(&w, &fm, &allowed, "a loaded store");
             assert_eq!(store(&mut fm), before);
             seen += 2;
         }

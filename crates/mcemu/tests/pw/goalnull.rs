@@ -13,7 +13,10 @@ use crate::rig::BLOCK;
 fn shorten_record(bytes: &mut [u8], wi: usize, tokens: u8) {
     let l = layout(bytes, wi);
     let at = l.pairs + 2 + 2 * get16(bytes, l.pairs);
-    assert!(bytes[at] > tokens, "wi has a conclusion longer than {tokens}");
+    assert!(
+        bytes[at] > tokens,
+        "wi has a conclusion longer than {tokens}"
+    );
     bytes[at] = tokens;
 }
 
@@ -51,11 +54,16 @@ fn an_argument_with_a_tree_of_no_byte_is_refused_as_no_tree_and_copies_nothing()
     assert_eq!(f.bytes[at.get()], 0, "wi's tree has no byte");
     let mut rig = f.rig();
     let out = watched(&mut rig, GOAL, goal_regs(f.goal, 0), "a tree of no byte");
-    assert_eq!(out.status(), NO_TREE, "the reader takes a tree of no byte for no tree");
+    assert_eq!(
+        out.status(),
+        NO_TREE,
+        "the reader takes a tree of no byte for no tree"
+    );
 }
 
 #[test]
-fn an_argument_with_no_token_after_its_typecode_is_refused_as_a_malformed_tree_and_copies_nothing() {
+fn an_argument_with_no_token_after_its_typecode_is_refused_as_a_malformed_tree_and_copies_nothing()
+{
     let wi = faulty(|_, _| {}).wi;
     let f = faulty(|b, _| shorten_record(b, wi, 1));
     assert_eq!(conclusion_len(&f.bytes, f.wi), 1);
