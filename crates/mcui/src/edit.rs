@@ -76,6 +76,7 @@ pub struct Editor {
 }
 
 const TOO_LARGE: &str = "Its proof is too large";
+const TOO_MANY_UNKNOWNS: &str = "Too many unknowns are left";
 const DISTINCT: &str = "It breaks a distinct variable rule";
 const UNCHECKED: &str = "It has not been checked";
 const FAILED: &str = "It failed its check";
@@ -241,6 +242,7 @@ impl Editor {
             Error::Unify(_) => "No match",
             Error::GoalNotOpen | Error::NoSuchGoal => "That goal is not open",
             Error::Cap(_) | Error::TooLarge => TOO_LARGE,
+            Error::Search => TOO_MANY_UNKNOWNS,
             Error::Distinct(_) => DISTINCT,
             Error::BareUnknown if assertion.is_some() => "Not known yet",
             Error::BareUnknown => "The goal is not known yet",

@@ -123,6 +123,51 @@ fn each_refusal_leaves_the_screen_and_the_kept_proof_as_they_were() {
     );
 }
 
+/// Twenty-one variables of `wff` in all and a theorem whose proof leaves two unknowns that only
+/// the last two variables can stand for: the finish tries 440 assignments before it fits them.
+fn searching() -> Vec<u8> {
+    let names: Vec<String> = (0..18).map(|i| format!("v{i}")).collect();
+    let floats: String = names
+        .iter()
+        .map(|n| format!("w{n} $f wff {n} $.\n"))
+        .collect();
+    let chain = names
+        .iter()
+        .rev()
+        .skip(1)
+        .fold(names[17].clone(), |rest, n| format!("( {n} -> {rest} )"));
+    pack(&format!(
+        "{LOGIC}
+$v {} $.
+{floats}axsv $a |- ( ph -> ps ) $.
+axsall $a |- {chain} $.
+${{ $d ps ch $. axsd.1 $e |- ( ps -> ch ) $. axsd $a |- ( ph -> ph ) $. $}}
+${{ $d v16 v17 $. tsearch $p |- ( ph -> ph ) $= wph wv16 wv17 wv16 wv17 axsv axsd $. $}}
+",
+        names.join(" ")
+    ))
+}
+
+#[test]
+fn a_finish_that_would_try_too_many_assignments_is_refused_and_changes_nothing() {
+    let mut ui = ui_over(searching(), &[], &[]);
+    try_open(&mut ui, "tsearch");
+    aply(&mut ui, "axsd");
+    let now = at(&ui);
+    assert_eq!((now.steps, now.open), (1, 1));
+    press(&mut ui, &[Up; 40]);
+    select(&mut ui, "axsv");
+    refused(
+        &mut ui,
+        &[F1],
+        "Apply",
+        "Too many unknowns are left",
+        Some("proving-notice-search"),
+    );
+    let now = at(&ui);
+    assert_eq!((now.steps, now.open, now.finished), (1, 1, false));
+}
+
 /// A library of 17 theorems, each proved by one application of `a1i`.
 fn seventeen() -> Vec<u8> {
     let theorems: String = (1..=17)
