@@ -3,19 +3,21 @@
 
 mod caps;
 mod find;
+mod finish;
 mod log;
 
 use crate::catalog::Catalog;
 use crate::error::Error;
 use crate::export::Finished;
 use crate::session::{Checkpoint, GoalId, Session};
-use mcpack::mm::{Kind, StmtId};
+use mcpack::mm::StmtId;
 use std::collections::HashSet;
 use std::ops::Range;
 use std::rc::Rc;
 
-pub use caps::{Cap, Counts, MAX_GOALS, MAX_HEAP, MAX_UNKNOWNS};
+pub use caps::{Cap, Counts, MAX_ASSIGNS, MAX_GOALS, MAX_HEAP, MAX_UNKNOWNS};
 pub use find::{AutoOrder, AutoOutcome, AutoRun};
+pub use finish::Finish;
 pub use log::Saved;
 
 /// What a step does to a goal.
@@ -49,12 +51,15 @@ pub struct TrialMark {
     session: Checkpoint,
     log: usize,
     counts: Counts,
+    finish: Finish,
 }
 
 pub struct Trial<'a> {
     session: Session<'a>,
     log: Vec<Logged>,
     counts: Counts,
+    finish: Finish,
+    finish_cap: usize,
     barred: HashSet<StmtId>,
 }
 
@@ -74,6 +79,8 @@ impl<'a> Trial<'a> {
             session,
             log: Vec::new(),
             counts,
+            finish: Finish::default(),
+            finish_cap: MAX_ASSIGNS,
             barred: HashSet::new(),
         })
     }
@@ -126,6 +133,7 @@ impl<'a> Trial<'a> {
             session: self.session.checkpoint(),
             log: self.log.len(),
             counts: self.counts,
+            finish: self.finish,
         }
     }
 
@@ -134,6 +142,7 @@ impl<'a> Trial<'a> {
         self.session.rollback(mark.session);
         self.log.truncate(mark.log);
         self.counts = mark.counts;
+        self.finish = mark.finish;
     }
 
     fn no_goal_open(&self) -> bool {
@@ -186,6 +195,7 @@ impl<'a> Trial<'a> {
         let goal = self.log[at].step.goal;
         let mut fresh = Trial::start(self.session.cat.clone(), self.session.theorem())?;
         fresh.barred.clone_from(&self.barred);
+        fresh.finish_cap = self.finish_cap;
         fresh.replay(&self.log[..at]).map_err(|(_, e)| e)?;
         *self = fresh;
         Ok(goal)
@@ -228,7 +238,7 @@ impl<'a> Trial<'a> {
     /// assertion that is not usable here (not an assertion of the provable typecode, not before
     /// the theorem, its syntax unread), a number past 3FFFh, a goal that is a bare unknown, the
     /// caps (goals, then unknowns, then heap), unification with the goal, a distinct variable
-    /// rule. Closing a goal is checked as goal, hypothesis, unification, distinct variable rule:
+    /// rule, and last, when no goal is left open, the finish passing its cap of assigns. Closing a goal is checked as goal, hypothesis, unification, distinct variable rule:
     /// it has no caps and may close a bare unknown.
     fn attempt(&mut self, step: Step) -> Result<Range<GoalId>, Error> {
         let Step { goal, act } = step;
@@ -265,8 +275,9 @@ impl<'a> Trial<'a> {
                 0..0
             }
         };
+        self.finish = Finish::default();
         if self.no_goal_open() {
-            self.bind_unknowns();
+            self.bind_unknowns()?;
         }
         Ok(made)
     }
@@ -282,45 +293,6 @@ impl<'a> Trial<'a> {
                 .find(|&&(_, hyp)| self.session.store.same(term, hyp));
             if let Some(&(hyp, _)) = same {
                 self.session.close_same(goal, hyp);
-            }
-        }
-    }
-
-    /// With no goal open, gives each unknown left a variable of its typecode: the theorem's own
-    /// in statement order, then the others in declaration order, the first that breaks no rule.
-    /// An unknown no variable fits stays.
-    fn bind_unknowns(&mut self) {
-        let db = self.session.db();
-        let own: Vec<_> = db
-            .stmt(self.session.theorem())
-            .frame
-            .hyps
-            .iter()
-            .map(|&h| db.stmt(h))
-            .filter(|h| h.kind == Kind::Float)
-            .map(|h| (h.expr[0], h.expr[1]))
-            .collect();
-        let unknowns: Vec<_> = self.session.store().unbound().collect();
-        for meta in unknowns {
-            let Some(typecode) = self.session.store().meta_typecode(meta) else {
-                continue;
-            };
-            let mut vars: Vec<_> = own
-                .iter()
-                .filter(|p| p.0 == typecode)
-                .map(|p| p.1)
-                .collect();
-            for var in self.session.vars().of_typecode(typecode) {
-                if !vars.contains(&var) {
-                    vars.push(var);
-                }
-            }
-            for var in vars {
-                let mark = self.session.checkpoint();
-                match self.session.assign(meta, var) {
-                    Ok(outcome) if outcome.violations.is_empty() => break,
-                    _ => self.session.rollback(mark),
-                }
             }
         }
     }

@@ -3,7 +3,7 @@ use super::replay::Failure;
 use crate::catalog::Catalog;
 use crate::error::Error;
 use crate::session::{GoalId, GoalState};
-use crate::trial::{Cap, Counts, Trial};
+use crate::trial::{Cap, Counts, Finish, Trial};
 use mcpack::mm::{Kind, StmtId};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -15,6 +15,8 @@ pub enum End {
     Finished,
     /// A step would pass a cap; `step` counts the steps made before it.
     Refused { cap: Cap, step: usize },
+    /// The finish after step `step` would pass its cap of assigns.
+    Search { step: usize },
     /// Only bare unknowns are open and the proof applies an assertion to one.
     Stuck { step: usize, goal: GoalId },
     /// Every goal is closed but the proof is not finished.
@@ -35,6 +37,8 @@ pub struct Driven<'a> {
     pub trial: Trial<'a>,
     /// The counts after each step of the log.
     pub counts: Vec<Counts>,
+    /// The finish the last step ran.
+    pub finish: Finish,
     pub end: End,
     /// Goals a step closed by itself where the library's proof closes them with the very
     /// hypothesis the trial used, and where it does not: another equal hypothesis, or an
@@ -81,6 +85,10 @@ pub fn drive_with<'a>(
                 end = End::Refused { cap, step };
                 break;
             }
+            Err(Error::Search) => {
+                end = End::Search { step };
+                break;
+            }
             Err(Error::BareUnknown) => {
                 end = End::Stuck { step, goal };
                 break;
@@ -110,6 +118,7 @@ pub fn drive_with<'a>(
         });
     }
     Ok(Driven {
+        finish: trial.finish(),
         trial,
         counts,
         end,

@@ -6,6 +6,8 @@ pub const MAX_GOALS: usize = 96;
 pub const MAX_UNKNOWNS: usize = 255;
 /// Bytes of term heap.
 pub const MAX_HEAP: usize = 1400;
+/// Variables the finish may try across all its unknowns in one step.
+pub const MAX_ASSIGNS: usize = 400;
 
 /// The limit a step would pass.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

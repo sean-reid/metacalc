@@ -22,7 +22,7 @@ pub use search::{AUTO_BUDGET, AUTO_DEPTH, Candidate, Candidates};
 pub use session::{Checkpoint, Goal, GoalId, GoalState, Op, Outcome, Session, Sizes, Status};
 pub use term::{Clash, Head, MAX_TERM_DEPTH, MAX_TERM_NODES, MetaId, Peak, Piece, Store, TermId};
 pub use trial::{
-    Act, AutoOrder, AutoOutcome, AutoRun, Cap, Counts, Logged, MAX_GOALS, MAX_HEAP, MAX_UNKNOWNS,
-    Saved, Step, Trial, TrialMark,
+    Act, AutoOrder, AutoOutcome, AutoRun, Cap, Counts, Finish, Logged, MAX_ASSIGNS, MAX_GOALS,
+    MAX_HEAP, MAX_UNKNOWNS, Saved, Step, Trial, TrialMark,
 };
 pub use vars::Vars;

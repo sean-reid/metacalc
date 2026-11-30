@@ -34,6 +34,8 @@ pub enum Error {
     },
     /// The step would pass a limit of the calculator: its proof is too large.
     Cap(Cap),
+    /// The finish after the step would try more assignments than its cap.
+    Search,
     /// The step breaks a distinct variable rule.
     Distinct(Vec<Violation>),
     /// The goal is a bare unknown, which nothing can be applied to.
