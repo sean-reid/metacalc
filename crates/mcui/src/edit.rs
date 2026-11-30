@@ -4,9 +4,7 @@
 use crate::data::{Lib, PROVABLE};
 use crate::expr::{Expr, Shape};
 use crate::proofs::SavedProof;
-use mcedit::{
-    AUTO_BUDGET, AUTO_DEPTH, Candidates, Error, GoalId, GoalState, Head, Op, Session, TermId,
-};
+use mcedit::{AUTO_BUDGET, AUTO_DEPTH, Candidates, Error, GoalId, Head, Op, Session, TermId};
 use mcpack::mm::{Kind, StmtId};
 
 /// Candidates listed for one goal.
@@ -227,49 +225,6 @@ impl Editor {
         }
     }
 
-    /// The goals in tree order with their depth.
-    fn order(&self) -> Vec<(GoalId, usize)> {
-        let mut out = Vec::new();
-        let mut stack = vec![(0 as GoalId, 0usize)];
-        while let Some((goal, depth)) = stack.pop() {
-            out.push((goal, depth));
-            stack.extend(self.session.children(goal).rev().map(|k| (k, depth + 1)));
-        }
-        out
-    }
-
-    fn is_open(&self, goal: GoalId) -> bool {
-        self.session
-            .goal(goal)
-            .is_some_and(|g| matches!(g.state, GoalState::Open))
-    }
-
-    fn is_unknown(&self, goal: GoalId) -> bool {
-        self.session
-            .goal(goal)
-            .is_some_and(|g| matches!(self.session.store().head(g.term), Some(Head::Meta(_))))
-    }
-
-    /// The open goal that follows `after` in tree order, wrapping at the end. A goal that is
-    /// still a bare unknown waits behind the others, since nothing can be applied to it yet.
-    fn following(&self, order: &[(GoalId, usize)], after: Option<GoalId>) -> Option<GoalId> {
-        let at = after.and_then(|a| order.iter().position(|o| o.0 == a));
-        let (tail, head) = match at {
-            Some(at) => (&order[at + 1..], &order[..=at]),
-            None => (order, &order[..0]),
-        };
-        let open: Vec<GoalId> = tail
-            .iter()
-            .chain(head)
-            .map(|o| o.0)
-            .filter(|&g| self.is_open(g))
-            .collect();
-        open.iter()
-            .copied()
-            .find(|&g| !self.is_unknown(g))
-            .or(open.first().copied())
-    }
-
     /// Runs `step` as one group: whatever it records, and the unknowns it leaves once the last
     /// goal is closed, undo together. A refused step leaves nothing behind.
     fn grouped(
@@ -298,7 +253,7 @@ impl Editor {
     /// typecode in statement order, then the others in declaration order, the first one mcedit
     /// takes without breaking a distinct variable rule.
     fn bind_unknowns(&mut self) {
-        if (0..self.session.goal_count() as GoalId).any(|g| self.is_open(g)) {
+        if (0..self.session.goal_count() as GoalId).any(|g| self.session.is_open(g)) {
             return;
         }
         let db = self.session.db();
@@ -402,11 +357,11 @@ impl Editor {
     /// The goal on screen and what depends on it: `goal` when it is open, else the one after
     /// `after`, else the first open goal.
     pub fn snap(&mut self, goal: Option<GoalId>, after: Option<GoalId>) -> Snap {
-        let order = self.order();
-        let open = order.iter().filter(|o| self.is_open(o.0)).count();
+        let order = self.session.tree_order();
+        let open = order.iter().filter(|o| self.session.is_open(o.0)).count();
         let goal = goal
-            .filter(|&g| self.is_open(g))
-            .or_else(|| self.following(&order, after));
+            .filter(|&g| self.session.is_open(g))
+            .or_else(|| self.session.following(after));
         let picks = match goal {
             Some(g) => match self.session.candidates(g, CANDIDATES) {
                 Ok(Candidates::List(found)) => Picks::List(
@@ -436,18 +391,18 @@ impl Editor {
 
     /// The whole goal tree in order.
     pub fn tree(&self) -> Vec<Node> {
-        let order = self.order();
+        let order = self.session.tree_order();
         let mut has_open = vec![false; self.session.goal_count()];
         for &(g, _) in order.iter().rev() {
             has_open[g as usize] =
-                self.is_open(g) || self.session.children(g).any(|k| has_open[k as usize]);
+                self.session.is_open(g) || self.session.children(g).any(|k| has_open[k as usize]);
         }
         order
             .iter()
             .map(|&(g, depth)| Node {
                 goal: g,
                 depth,
-                standing: match (self.is_open(g), has_open[g as usize]) {
+                standing: match (self.session.is_open(g), has_open[g as usize]) {
                     (true, _) => Standing::Open,
                     (false, true) => Standing::Partial,
                     (false, false) => Standing::Done,
