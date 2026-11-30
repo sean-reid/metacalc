@@ -107,7 +107,8 @@
 ; The reader's calls and far_ui_clear turn interrupts off for their own length and give the caller's state back; the blit
 ; is the shell's call, not this screen's.
 ; Stack, in bytes written below the stack pointer at the entry, the caller's return address counted, with interrupts masked,
-; measured and asserted exactly in dist_depth.rs on the stub OS and in dist_real.rs on the reference OS, at both speeds:
+; measured and asserted exactly in dist_depth.rs on the stub OS and in dist_real.rs on the reference OS, at both speeds, over
+; the long pair in dist_depth_long.rs (24) and past the table in dist_past.rs:
 ; dist_key 2 on every path; dist_enter 22, which holds whether the reader's descriptor already describes the assertion, as the
 ; theorem's enter leaves it, or is cold, lr_dn at FFFFh as after a failed far_lib_record, and 12 for an assertion with no
 ; pair; dist_draw 26 for a full draw, warm or cold, over a pair with a token of DIST_COPY_SIZE codes or more too, 22 for a
@@ -123,24 +124,29 @@
 ; far_lib_glyph 22, in the draw far_lib_label 24 and the rest 26. Only far_lib_read is not measured for the reader, and cannot
 ; be: lib_record refuses a list with no byte after it in the library, so every read of the list is inside it and no library
 ; makes far_lib_read refuse what the record accepted. With interrupts on at the call a key and the F2 measure as deep as masked
-; in the runs traced, where no handler lands in them. An interrupt taken after the deepest instruction adds all its bytes, which
-; dist_forced.rs measures by taking it after each, for the enter and the full draw. On its assertion the enter is deepest in the
-; seven instructions of lr_cmp24 from its push hl to its ld b,(hl), the full draw in the eleven of ui_text_width from its push
-; hl to the end of GLYPH_ADV, and none of them runs with interrupts off. The enter then takes 32 and the draw 36 on the
-; reference OS with F2 held, where the keypad scan at pc 047D writes 10, and 26 and 30 on the stub OS, whose handler writes 4. On the
-; reference OS at both speeds and on the stub at speed 0 the shell's timer is not pending at the draw's deepest instructions, so
-; the 36 and the 30 there are bounds the shell does not produce, while on the stub at speed 1 it is produced and the enter's 32
-; and 26 need no wait at either speed. The tests accept the masked figure up to the forced one for the enter and the draw, and a
-; run that takes no interrupt there falls between. The partial draw's deepest instructions are the seven of lr_cmp24 again,
-; reached through far_lib_glyph whether the pair is copied aside or read twice, and dist_forced_scroll.rs takes the interrupt
-; after each of them, down and up, at both speeds, for SEVEN, for a pair with a token of 128 codes (24 masked) and for the
-; scrolls of dvall into rows 23 and 24. The stub OS's handler writes 4 there: 26, or 28 over the long pair. On the reference OS
-; the handler depends on the interrupt mask the held arrow key leaves, 0Fh or, for an UP after a run of DOWNs, 0Bh. At 0Fh the OS's second timer is pending with
-; the first, its handler is served first and writes 4 lowest at pc 0237 without scanning: 26 (28). With that timer out of the
-; mask the first timer's handler goes through the keypad scan to the key's own processing and writes 16 lowest at pc 2B62: 38
-; (40 over the long pair), the bound for a draw with an arrow held. At 0Bh, which F2 leaves, it is the scan's 10 at 047D as for
-; the enter and the full draw, which run with F2 held and stop there: 34 over the long pair. The full draw a refusal falls back
-; to runs with the arrow held too; its 26 and the 16 are not measured together.
+; in the runs traced, where no handler lands in them. An interrupt taken after the deepest instruction adds all the handler's
+; bytes, which dist_forced.rs and dist_forced_scroll.rs measure by taking it after each deepest instruction. The enter is deepest
+; in the seven instructions of lr_cmp24 from its push hl to its ld b,(hl), the full draw in the eleven of ui_text_width from its
+; push hl to the end of GLYPH_ADV, the partial draw in lr_cmp24's seven again, reached through far_lib_glyph whether the pair is
+; copied aside or read twice; none of them runs with interrupts off. The handler writes 4 bytes, lowest at 0163, on the stub OS.
+; On the reference OS it writes 4 lowest at 0237 when the OS's second timer is served first (status 0Eh, mask 0Fh), 10 lowest
+; at 047D through the keypad scan (status 0Ah, mask 0Bh), and 16 lowest at 2B62 when the first timer's handler goes on into the
+; OS's page call: at pc 0170 it takes that way when bit 0 of the byte at iy+16h is set, the bit that also makes the mask 0Fh,
+; and the test forces the case by taking the second timer out of the mask for that instruction. What sets the bit is not
+; traced. Each figure below is the masked depth and the handler's bytes, asserted exactly:
+; the enter 26 on the stub and 32 on the reference OS, and the full draw 30 and 36, run with F2 held, which leaves the mask at
+; 0Bh: only the scan's 10 is measured there, in dist_forced.rs, and the 4 and the 16 are not reached;
+; the partial draw 26 on the stub and 26, 32 or 38 on the reference OS by the handler's 4, 10 or 16, and over a long pair 28 on
+; the stub and 28, 34 or 40, in dist_forced_scroll.rs for SEVEN, the long pair and the scrolls into rows 23 and 24; 38 and 40
+; are the worst measured, with an arrow held and the second timer out of the mask for one instruction;
+; the full draw a refusal in the partial draw falls back on, with the arrow held, 30 on the stub and 30, 36 or 42 on the
+; reference OS, in dist_forced_scroll.rs, 42 the worst measured. The full draw of a power down's refresh with an arrow held is
+; not measured: no key that scrolls leaves scr_patch 0 but a refusal.
+; On the reference OS at both speeds and on the stub at speed 0 the shell's timer is not pending at the full draw's deepest
+; instructions, so its 30 and 36 there are bounds the shell does not produce, while on the stub at speed 1 it is produced and
+; the enter's need no wait at either speed. A run that takes no interrupt there falls between the masked figure and the
+; worst one, which dist_depth.rs accepts as handler(real), 10, for F2 and dist_depth_long.rs and dist_past.rs as
+; handler_held(real), 16, for an arrow.
 ; Calls: far_lib_record, far_lib_read, far_lib_glyph and far_lib_label through list_label_text, far_ui_text_width, far_ui_text,
 ; far_ui_clear, far_ui_shift_rows, far_ui_truncate, far_ui_title, far_ui_text_centered, far_ui_soft_keys, and app_stage_block,
 ; app_strcpy, app_dec16 and list_room on this page.
