@@ -140,8 +140,8 @@
 ; the stub and 28, 34 or 40, in dist_forced_scroll.rs for SEVEN, the long pair and the scrolls into rows 23 and 24; 38 and 40
 ; are the worst measured, with an arrow held and the second timer out of the mask for one instruction;
 ; the full draw a refusal in the partial draw falls back on, with the arrow held, 30 on the stub and 30, 36 or 42 on the
-; reference OS, in dist_forced_scroll.rs, 42 the worst measured. The full draw of a power down's refresh with an arrow held is
-; not measured: no key that scrolls leaves scr_patch 0 but a refusal.
+; reference OS, in dist_forced_scroll.rs, 42 the worst measured. The full draw of an arrow pressed straight after a power
+; down's refresh, whose scr_patch the shell clears, is not measured with an interrupt forced.
 ; On the reference OS at both speeds and on the stub at speed 0 the shell's timer is not pending at the full draw's deepest
 ; instructions, so its 30 and 36 there are bounds the shell does not produce, while on the stub at speed 1 it is produced and
 ; the enter's need no wait at either speed. A run that takes no interrupt there falls between the masked figure and the
