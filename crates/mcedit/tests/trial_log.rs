@@ -306,3 +306,51 @@ fn export_from_opened_bytes_writes_what_the_direct_session_writes() {
         Ok(())
     );
 }
+
+/// The proof of a1i as two groups: ax-mp on goal 0, then ax-1 on goal 2 and a1i.1 on goal 1
+/// together. The second step of the group has no 80h mark; the sum is 03AEh.
+const GROUPED: [u8; 25] = [
+    0x4d, 0x43, 0x54, 0x50, 0x01, 0x0d, 0x0c, 0x0b, 0x0a, 0x03, 0x00, 0xff, 0x03, 0x00, 0xae, 0x03,
+    0x80, 0x02, 0x00, 0x82, 0x01, 0x00, 0x01, 0x00, 0x40,
+];
+
+#[test]
+fn a_group_of_two_steps_opens_to_the_state_the_direct_path_gave_and_one_undo_takes_it_back() {
+    let cat = catalog(SRC);
+    let sum: u16 = GROUPED[..14]
+        .iter()
+        .chain(&GROUPED[16..])
+        .map(|&b| u16::from(b))
+        .sum();
+    assert_eq!(sum, 0x03ae);
+    let mut direct = start(&cat, "a1i");
+    direct.apply(0, id(&cat, "ax-mp")).unwrap();
+    let after_first = snapshot(&direct);
+    direct
+        .group(&[
+            Step {
+                goal: 2,
+                act: Act::Apply(id(&cat, "ax-1")),
+            },
+            Step {
+                goal: 1,
+                act: Act::Close(id(&cat, "a1i.1")),
+            },
+        ])
+        .unwrap();
+    assert_eq!(direct.save(None), GROUPED);
+
+    let (mut opened, _) = open(&GROUPED).unwrap();
+    assert_eq!(snapshot(&opened), snapshot(&direct));
+    assert_eq!(
+        opened.log().iter().map(|l| l.first).collect::<Vec<_>>(),
+        [true, true, false]
+    );
+    assert!(opened.finished());
+    assert_eq!(opened.undo(), Ok(2));
+    assert_eq!(opened.log().len(), 1);
+    assert_eq!(snapshot(&opened), after_first);
+    assert!(!opened.finished());
+    assert_eq!(opened.undo(), Ok(0));
+    assert_eq!(snapshot(&opened), snapshot(&start(&cat, "a1i")));
+}

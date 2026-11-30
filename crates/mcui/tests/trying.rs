@@ -95,6 +95,35 @@ fn one_undo_takes_back_a_whole_auto() {
 }
 
 #[test]
+fn a_restored_two_step_group_goes_with_one_undo() {
+    let bytes = pack(&format!("{LOGIC}{TWO_STEPS}"));
+    let mut ui = ui_over(bytes.clone(), &[], &[]);
+    try_open(&mut ui, "tt");
+    let start = ui.frame();
+    press(&mut ui, &[F3]);
+    let saved = kept(&ui).remove(0);
+    let marks: Vec<u8> = steps_of(&saved).iter().map(|s| s.0 & 0x80).collect();
+    assert_eq!(marks, [0x80, 0], "one group of two steps");
+
+    let mut fresh = ui_over(bytes, &[], &[]);
+    assert_eq!(fresh.restore_proof(saved.clone()), Ok(()));
+    try_open(&mut fresh, "tt");
+    let now = at(&fresh);
+    assert_eq!((now.steps, now.open, now.finished), (2, 0, true));
+    assert!(fresh.frame() == ui.frame());
+    press(&mut fresh, &[F4]);
+    let now = at(&fresh);
+    assert_eq!(
+        (now.steps, now.open, now.finished, now.goal),
+        (0, 1, false, Some(0))
+    );
+    assert!(fresh.frame() == start);
+    let left = kept(&fresh);
+    assert_eq!(left.len(), 1, "a restored proof is kept for the table");
+    assert_eq!(left[0].steps(), Some(0));
+}
+
+#[test]
 fn undo_after_a_step_a_hypothesis_closed_reopens_the_parent() {
     let mut ui = ui_over(marks(), &[], &[]);
     try_open(&mut ui, "tt3");
