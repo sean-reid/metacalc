@@ -22,6 +22,7 @@ fn ready(
     phase: u32,
     down: bool,
     speed: u8,
+    refuse: Option<(&str, u8)>,
 ) -> Walker {
     let mut walker = on_theorem(label);
     walker.list.run.run(phase * 41_113);
@@ -43,6 +44,9 @@ fn ready(
     walker.list.run.press(scan);
     let moved = walker.trace("dist_key", true, speed);
     assert_eq!(moved.action, 1, "the key moves");
+    if let Some((stub, call)) = refuse {
+        walker.list.fail_at(0, stub, call, 0x67);
+    }
     walker
 }
 
@@ -54,18 +58,20 @@ fn key(down: bool) -> (u8, Key) {
     }
 }
 
-fn finish(walker: &mut Walker, down: bool, what: &str) {
+fn finish(walker: &mut Walker, down: bool, what: &str, sent: u8) {
     let (scan, k) = key(down);
     walker.list.run.release(scan);
     walker.list.run.run(3_000_000);
     walker.list.ui.press(k);
     walker.list.log.push(k);
     same_frame(what, &walker.list.run.frame(), &walker.list.shown());
-    assert_eq!(ui_sent(walker), 0x7E, "{what}: the partial blit");
+    assert_eq!(ui_sent(walker), sent, "{what}: the rows sent");
 }
 
 /// The partial draw of the key `down` from first row `from.1` of the assertion `from.0`, with the interrupt taken
-/// after each of its deepest instructions, which are `want` bytes down masked.
+/// after each of its deepest instructions, which are `want` bytes down masked. With `refuse`, the stub and
+/// the number of the call the partial draw has refused, the draw falls back on a full one and the
+/// deepest instructions are the full draw's.
 pub fn forced(
     on_theorem: &dyn Fn(&str) -> Walker,
     from: (&str, usize),
@@ -73,8 +79,10 @@ pub fn forced(
     speed: u8,
     want: u16,
     timer2_off: bool,
+    refuse: Option<(&str, u8)>,
 ) -> (Vec<Forced>, Deepest) {
-    let mut walker = ready(on_theorem, from, 0, down, speed);
+    let sent = if refuse.is_some() { 0xFF } else { 0x7E };
+    let mut walker = ready(on_theorem, from, 0, down, speed, refuse);
     let at = walker.list.run.shell.app.label("dist_draw");
     walker.list.run.run_to_addr("dist_draw", at, WAIT);
     let d = deepest_from(&mut walker.list.run, "dist_draw", speed);
@@ -84,14 +92,21 @@ pub fn forced(
         "every deepest instruction runs with interrupts on"
     );
     assert!(!d.reachable.is_empty());
-    finish(&mut walker, down, "the traced partial draw");
+    finish(&mut walker, down, "the traced draw", sent);
+    if let Some((_, call)) = refuse {
+        let calls = walker.list.fail_calls(0);
+        assert!(
+            calls > u16::from(call),
+            "the refused call and the full draw's: {calls}"
+        );
+    }
     let mut found = Vec::new();
     for &target in &d.reachable {
         let before = found.len();
         for idle in [false, true] {
             let phases = if idle { 1 } else { 24 };
             for phase in 0..phases {
-                let mut walker = ready(on_theorem, from, phase, down, speed);
+                let mut walker = ready(on_theorem, from, phase, down, speed, refuse);
                 let at = walker.list.run.shell.app.label("dist_draw");
                 walker.list.run.run_to_addr("dist_draw", at, WAIT);
                 let got = take_from(
@@ -105,11 +120,11 @@ pub fn forced(
                 );
                 if let Some(mut f) = got {
                     f.phase = phase;
-                    finish(&mut walker, down, "after the forced interrupt");
+                    finish(&mut walker, down, "after the forced interrupt", sent);
                     found.push(f);
                     break;
                 }
-                finish(&mut walker, down, "no interrupt was pending");
+                finish(&mut walker, down, "no interrupt was pending", sent);
             }
             if found.len() > before {
                 break;
@@ -135,9 +150,13 @@ struct Scenario {
     before: usize,
     down: bool,
     masked: u16,
-    /// Whether the held arrow leaves the mask at 0Fh on the reference OS, not 0Bh: an UP that follows a run of
-    /// DOWNs does not, and I did not trace why.
+    /// Whether the held arrow leaves bit 0 of the byte at iy+16h set, so that the mask is 0Fh on the reference
+    /// OS, not 0Bh: an UP after a run of DOWNs does not.
     second_timer: bool,
+    /// The call the partial draw has refused, which makes the draw a full one, and how many of the
+    /// instructions at its deepest point there are.
+    refuse: Option<(&'static str, u8)>,
+    deepest: usize,
 }
 
 /// The partial draws forced: SEVEN down and up, a long second and first token (24 deep), and the four
@@ -151,6 +170,8 @@ fn scenarios() -> Vec<Scenario> {
         down,
         masked,
         second_timer,
+        refuse: None,
+        deepest: 7,
     };
     let (dist, more): (Open, Open) = (dist_lib::built, crate::dist_more::built);
     vec![
@@ -179,6 +200,39 @@ fn scenarios() -> Vec<Scenario> {
         s("up into row 23", dist, ALL, 24, false, 22, false),
         s("up into row 24", dist, ALL, 25, false, 22, false),
     ]
+    .into_iter()
+    .chain([
+        refused(s("a refusal, down", dist, SEVEN, 0, true, 26, true)),
+        refused(s(
+            "a refusal, up after one down",
+            dist,
+            SEVEN,
+            1,
+            false,
+            26,
+            true,
+        )),
+        refused(s(
+            "a refusal, up after 24 downs",
+            dist,
+            ALL,
+            24,
+            false,
+            26,
+            false,
+        )),
+    ])
+    .collect()
+}
+
+/// The scenario with its partial draw refused at the record: the full draw it falls back on has the
+/// eleven deepest instructions of ui_text_width.
+fn refused(sc: Scenario) -> Scenario {
+    Scenario {
+        refuse: Some(("far_lib_record", 1)),
+        deepest: 11,
+        ..sc
+    }
 }
 
 fn check((os, sc): (&str, &Scenario), speed: u8, (found, d): (Vec<Forced>, Deepest)) -> Seen {
@@ -191,8 +245,8 @@ fn check((os, sc): (&str, &Scenario), speed: u8, (found, d): (Vec<Forced>, Deepe
     );
     assert_eq!(
         d.reachable.len(),
-        7,
-        "{}: the deepest instructions are the enter's seven of lr_cmp24, the record's read",
+        sc.deepest,
+        "{}: the deepest instructions are lr_cmp24's seven for a partial draw, ui_text_width's eleven for a full one",
         sc.what
     );
     assert_eq!(found.len(), d.reachable.len(), "an interrupt after each");
@@ -241,7 +295,15 @@ fn on_the_stub_an_interrupt_after_a_deepest_instruction_of_the_partial_draw_adds
         let on_theorem = on_theorem_stub((sc.built)());
         for speed in [0u8, 1] {
             let from = (sc.label, sc.before);
-            let got = forced(&on_theorem, from, sc.down, speed, sc.masked, false);
+            let got = forced(
+                &on_theorem,
+                from,
+                sc.down,
+                speed,
+                sc.masked,
+                false,
+                sc.refuse,
+            );
             let seen = check(("stub", &sc), speed, got);
             assert_eq!(
                 seen.iter().map(|s| (s.0, s.1)).collect::<Vec<_>>(),
@@ -253,12 +315,13 @@ fn on_the_stub_an_interrupt_after_a_deepest_instruction_of_the_partial_draw_adds
     }
 }
 
-/// The shell holds an arrow key at a scroll and the interrupt mask is 0Fh, not the 0Bh an F2 leaves: the OS's
-/// second timer is enabled and pending with the first (status 0Eh). The OS's handler tests the second first
-/// (pc 00C5 to 01EE), writes 4 bytes lowest at 0237 and does not reach the keypad scan. With that timer
-/// left out of the mask only the first timer's handler runs, which with the arrow held goes through the scan
-/// to the key's own processing: 16 bytes lowest at 2B62, where the enter's and the full draw's, run with F2
-/// held, stop at the scan's 10 at 047D.
+/// The shell holds an arrow key at a scroll. When bit 0 of the flag byte at iy+16h (8A06) is set the OS's
+/// second timer is in the mask (0Fh) and pending with the first (status 0Eh): its handler is served first,
+/// writes 4 bytes lowest at 0237 and does not reach the keypad scan. With that timer left out of the mask
+/// only the first timer's handler runs, and at pc 0170 the same bit sends it on through the OS's page call
+/// at 2B5E, which writes 16 bytes lowest at 2B62. With the bit clear the mask is 0Bh, the handler takes
+/// the scan and writes 10 at 047D, as the enter's and the full draw's do with F2 held. The scenarios
+/// that refuse the partial draw force the interrupt in the full draw it falls back on.
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn on_the_reference_os_an_interrupt_after_a_deepest_instruction_of_the_partial_draw_adds_4_10_or_16_bytes()
@@ -273,7 +336,7 @@ fn on_the_reference_os_an_interrupt_after_a_deepest_instruction_of_the_partial_d
                 } else {
                     "ROM"
                 };
-                let got = forced(&on_theorem, from, sc.down, speed, sc.masked, off);
+                let got = forced(&on_theorem, from, sc.down, speed, sc.masked, off, sc.refuse);
                 let want = match (sc.second_timer, off) {
                     (true, false) => (4, 0x0237, 0x0E, 0x0F),
                     (true, true) => (16, 0x2B62, 0x0A, 0x0F),

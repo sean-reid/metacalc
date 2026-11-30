@@ -422,6 +422,11 @@ fn check(os: &str, speed: u8, routine: &str, (found, total): (Vec<Forced>, usize
         );
         if real {
             assert_eq!(f.handler_at, 0x047D, "{routine}: the keypad scan");
+            assert_eq!(
+                (f.status, f.mask),
+                (0x0A, 0x0B),
+                "{routine}: with F2 held only the first timer is pending and the second is out of the mask"
+            );
         }
     }
 }
