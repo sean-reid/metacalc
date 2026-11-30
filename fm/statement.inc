@@ -130,12 +130,11 @@ statement_body:
 	ld (fv_k),a
 	ld (fv_cn),hl
 	call fm_clear
-	ld a,e
-	cp FM_PUT_TREE
-	jr z,sb_index
 	call fm_same_library
 	jp nz,fm_fail
 	ld a,(fv_k)
+	cp FM_PUT_TREE
+	jr z,sb_index
 	inc a
 	jr z,sb_conclusion
 	xor a

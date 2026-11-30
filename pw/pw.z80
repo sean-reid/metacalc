@@ -300,7 +300,7 @@
 ; the session before any write but the call's variables, and fv_gen as the start read it: every
 ; fm_put, also a refused one, every fm_trim, fm_statement, fm_assertion, fm_drop and fm_open
 ; changes it, so a continue after any of them is refused, whatever counts the store is back at.
-; One case is not seen: exactly 256 of those calls between a start and its continue.
+; Each of those calls raises the byte by exactly one; 256 of them between a start and its continue is the one case not seen.
 ; Statuses of a goal build in the order found: the reader's 4 (closed) and 2 (the buffer), 48,
 ; then PW_ERR_GOAL for a number at or past the table's goals, PW_ERR_SCRATCH for fv_tokp outside
 ; fm's token store or past $FDFF, PW_ERR_STEP for a goal whose step is no hypothesis with a rank or

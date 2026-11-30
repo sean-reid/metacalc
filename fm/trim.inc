@@ -4,8 +4,6 @@
 trim_body:
 	call fm_need
 	jp nz,fm_fail
-	ld hl,fv_gen
-	inc (hl)
 	ld a,(FM_HDR+6)
 	cp FM_PUT_TREE
 	jr nz,tm_index
@@ -18,6 +16,8 @@ trim_body:
 	call fm_clear
 	jr tm_done
 tm_cut:
+	ld hl,fv_gen
+	inc (hl)
 	ld (fv_k),a
 	call fm_tree_at
 	ld (fv_tre),hl
@@ -77,6 +77,8 @@ tm_done:
 	xor a
 	jp fm_leave
 tm_index:
+	ld hl,fv_gen
+	inc (hl)
 	ld a,FM_ERR_INDEX
 	jp fm_fail
 

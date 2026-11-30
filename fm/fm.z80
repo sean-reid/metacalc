@@ -69,9 +69,10 @@
 ;               fm_nodes reads a put statement's tree there. fv_walk, one byte of the variables, is
 ;               nonzero from an fm_drop that took over a walk until fm_open or the first node table,
 ;               and tells pw_goal that the bytes under fm are a walk's
-;               fv_gen, the last byte of the variables, goes up by one in fm_clear (fm_open, fm_statement,
-;               fm_assertion, fm_drop, fm_trim 0) and at each fm_put and fm_trim that passes the open check,
-;               refused or not, so pw_goal_more can tell that the store moved since its start.
+;               fv_gen, the last byte of the variables, goes up by exactly one at each fm_put and fm_trim that
+;               passes the open check, refused or not, and at each fm_open, fm_statement, fm_assertion and
+;               fm_drop that reaches fm_clear, which raises it (fm_trim 0 reaches fm_clear and raises it there
+;               only), so pw_goal_more can tell that the store moved since its start.
 ; FM_SCRATCH is 256 bytes in bank B, in saveSScreen after UI_VARS, for the buffers the reader's
 ; accessors write and the glyph codes of a run of tokens; it holds nothing between calls but the
 ; tokens pw_goal leaves for fm_put.

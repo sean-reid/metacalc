@@ -153,7 +153,11 @@ fn trim_to_nothing_is_refused_on_a_store_the_library_loaded() {
         if what == "hypotheses" {
             let at = usize::from(fm.rig.label("FV_LAST") - SPARE_BASE);
             fm.rig.m.ram_page(SPARE_PAGE)[at] = 0;
-            assert_eq!(fm.memory("FV_LAST", 1), [0], "the old test of a put store");
+            assert_eq!(
+                fm.memory("FV_LAST", 1),
+                [0],
+                "fv_last 0, as a put store leaves it"
+            );
         }
         let before = store(&mut fm);
         let out = Regs {
@@ -287,7 +291,7 @@ fn fv_gen_moves_by_the_amount_the_header_gives_at_every_call_that_changes_the_st
     step(&mut fm, "trim past the count", INDEX, 1, &|fm| {
         fm.trim(9).status()
     });
-    step(&mut fm, "trim 0", 0, 2, &|fm| fm.trim(0).status());
+    step(&mut fm, "trim 0", 0, 1, &|fm| fm.trim(0).status());
     step(&mut fm, "statement", 0, 1, &|fm| {
         fm.statement(some, 0xFF).status()
     });
@@ -300,4 +304,57 @@ fn fv_gen_moves_by_the_amount_the_header_gives_at_every_call_that_changes_the_st
         fm.put(&parts[0].0, &parts[0].1).status()
     });
     assert_eq!(cases, 12);
+}
+
+#[test]
+fn fv_gen_after_every_call_is_the_count_of_calls_that_raise_it_modulo_256() {
+    let bytes = fixture::proofs();
+    let parts = proof_parts(&bytes);
+    let mut fm = open(&bytes);
+    let start = fm.memory("FV_GEN", 1)[0];
+    let mut calls = 0usize;
+    let mut check = |fm: &mut Fm, what: &str, status: u8, call: &dyn Fn(&mut Fm) -> u8| {
+        assert_eq!(call(fm), status, "{what} {calls}");
+        calls += 1;
+        assert_eq!(
+            fm.memory("FV_GEN", 1)[0],
+            start.wrapping_add(calls as u8),
+            "fv_gen after call {calls}: {what}"
+        );
+    };
+    for _ in 0..85 {
+        check(&mut fm, "put", 0, &|fm| {
+            fm.put(&parts[0].0, &parts[0].1).status()
+        });
+        check(&mut fm, "trim 0", 0, &|fm| fm.trim(0).status());
+    }
+    check(&mut fm, "refused trim", INDEX, &|fm| fm.trim(9).status());
+    for _ in 0..85 {
+        check(&mut fm, "put", 0, &|fm| {
+            fm.put(&parts[0].0, &parts[0].1).status()
+        });
+        check(&mut fm, "trim 0", 0, &|fm| fm.trim(0).status());
+    }
+    assert_eq!(calls, 341);
+}
+
+#[test]
+fn fm_statement_with_another_library_open_gives_the_library_status_at_every_e() {
+    let bytes = fixture::proofs();
+    let n = number_of(&bytes, "ax-mp");
+    let mut fm = open(&bytes);
+    fm.rig.load(&fixture::other());
+    fm.rig.open_ok();
+    let mut statuses = Vec::new();
+    for e in [0xFEu8, 0xFD, 0xFF, 0] {
+        let status = fm.statement(n, e).status();
+        statuses.push((e, status));
+    }
+    let not_open = constant("FM_ERR_NOT_OPEN") as u8;
+    assert_ne!(not_open, INDEX, "the two statuses differ");
+    assert!(
+        statuses.iter().all(|&(_, s)| s == not_open),
+        "statuses by E: {statuses:?}"
+    );
+    assert_eq!(fm.memory("FV_NW", 1)[0], 0, "nothing is loaded");
 }
