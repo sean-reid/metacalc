@@ -77,12 +77,15 @@ pub fn traced_draw(
     (moved, drawn)
 }
 
+/// Opens the theorem screen of an assertion by label.
+pub type Source<'a> = &'a dyn Fn(&str) -> Walker;
+
 /// What each routine of the screen did on each path, at `speed`, with the interrupts masked for each call
 /// or on at it: `on_theorem` gives the theorem screen of an assertion by label, `label` being the
 /// assertion of 7 rows, `on_five` the one of dist_more's library, which has FIVE, and `on_large` the too
 /// large screen of an assertion that has pairs.
 pub fn figures_on(
-    (on_theorem, on_five): (&dyn Fn(&str) -> Walker, &dyn Fn(&str) -> Walker),
+    (on_theorem, on_five): (Source, Source),
     on_large: &dyn Fn() -> Walker,
     label: &str,
     speed: u8,

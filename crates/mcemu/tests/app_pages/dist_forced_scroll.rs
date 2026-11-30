@@ -123,11 +123,14 @@ pub fn forced(
 /// status and the mask, each combination once.
 type Seen = std::collections::BTreeSet<(u16, u16, u8, u8)>;
 
+/// The build of a fixture library.
+type Open = fn() -> &'static Built;
+
 /// A partial draw whose deepest instructions are taken: the assertion, the first row before the key, the
 /// way, and the masked depth.
 struct Scenario {
     what: &'static str,
-    built: fn() -> &'static Built,
+    built: Open,
     label: &'static str,
     before: usize,
     down: bool,
@@ -149,8 +152,7 @@ fn scenarios() -> Vec<Scenario> {
         masked,
         second_timer,
     };
-    let (dist, more): (fn() -> &'static Built, fn() -> &'static Built) =
-        (dist_lib::built, crate::dist_more::built);
+    let (dist, more): (Open, Open) = (dist_lib::built, crate::dist_more::built);
     vec![
         s("down", dist, SEVEN, 0, true, 22, true),
         s("up", dist, SEVEN, 1, false, 22, true),

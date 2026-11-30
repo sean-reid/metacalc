@@ -24,10 +24,13 @@ const READ: usize = 16;
 const STATUS: u8 = 0x67;
 const TABLE: usize = 23;
 
+/// The build of a fixture library.
+type Open = fn() -> &'static Built;
+
 /// A scroll whose entering row is past the table: the assertion, the first row before the key and the way.
 #[derive(Clone, Copy)]
 struct Scroll {
-    built: fn() -> &'static Built,
+    built: Open,
     label: &'static str,
     before: usize,
     down: bool,
@@ -54,8 +57,7 @@ impl Scroll {
 }
 
 fn scrolls() -> Vec<Scroll> {
-    let (dist, edge): (fn() -> &'static Built, fn() -> &'static Built) =
-        (dist_lib::built, dist_edge::built);
+    let (dist, edge): (Open, Open) = (dist_lib::built, dist_edge::built);
     let s = |built, label, before, down| Scroll {
         built,
         label,
