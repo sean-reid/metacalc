@@ -160,3 +160,43 @@ fn the_hook_stops_a_search_that_would_have_found_it() {
     );
     assert_eq!(snapshot(&t), before);
 }
+
+const CHAIN: &str = "
+$c ( ) -> wff |- $.
+$v ph ps $.
+wph $f wff ph $.
+wps $f wff ps $.
+wi $a wff ( ph -> ps ) $.
+j $a |- ( ph -> ph ) $.
+${ a1.1 $e |- ( ph -> ph ) $. a1 $a |- ( ( ph -> ph ) -> ph ) $. $}
+${ a2.1 $e |- ( ( ph -> ph ) -> ph ) $. a2 $a |- ( ( ( ph -> ph ) -> ph ) -> ph ) $. $}
+${ three $p |- ( ( ( ps -> ps ) -> ps ) -> ps ) $= ? $. $}
+${ two $p |- ( ( ps -> ps ) -> ps ) $= ? $. $}
+";
+
+#[test]
+fn a_goal_that_needs_three_nested_applications_is_beyond_auto_and_two_is_not() {
+    let cat = catalog(CHAIN);
+    let mut two = start(&cat, "two");
+    // three and a2 fail to unify, a1 applies and leaves ( ps -> ps ), where three, a2 and a1 fail
+    // and j solves it
+    let run = two.auto(0, || false).unwrap();
+    assert_eq!(
+        run.outcome,
+        AutoOutcome::Found(vec![apply(0, &cat, "a1"), apply(1, &cat, "j")])
+    );
+    assert_eq!(run.attempts, 7);
+
+    let mut three = start(&cat, "three");
+    let before = snapshot(&three);
+    let run = three.auto(0, || false).unwrap();
+    // a2 applies and leaves ( ( ps -> ps ) -> ps ); a2 fails there, a1 applies and its goal is
+    // past the depth, j fails; then a1 and j fail on the goal itself
+    assert_eq!((run.outcome, run.attempts), (AutoOutcome::Nothing, 6));
+    assert_eq!(snapshot(&three), before);
+    // by hand the three steps close it
+    three.apply(0, id(&cat, "a2")).unwrap();
+    three.apply(1, id(&cat, "a1")).unwrap();
+    three.apply(2, id(&cat, "j")).unwrap();
+    assert!(three.finished());
+}
