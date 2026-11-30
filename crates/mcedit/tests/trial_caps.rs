@@ -1,0 +1,180 @@
+mod support;
+
+use mcedit::{Cap, Counts, Error, GoalId, MAX_GOALS, MAX_HEAP, MAX_UNKNOWNS, Trial};
+use std::rc::Rc;
+use support::{catalog, id, snapshot, start};
+
+const HEAD: &str = "
+$c ( ) -> wff |- $.
+$v ph ps ch $.
+wph $f wff ph $.
+wps $f wff ps $.
+wch $f wff ch $.
+wi $a wff ( ph -> ps ) $.
+";
+
+/// An assertion with `hyps` essential hypotheses, each `|- ( ph -> ps )`.
+fn many(label: &str, hyps: usize) -> String {
+    let mut out = String::from("${\n");
+    for i in 0..hyps {
+        out.push_str(&format!("  {label}.{i} $e |- ( ph -> ps ) $.\n"));
+    }
+    out.push_str(&format!("  {label} $a |- ( ph -> ps ) $.\n$}}\n"));
+    out
+}
+
+fn goals_db() -> String {
+    format!(
+        "{HEAD}{}{}{}{}${{ t $p |- ( ph -> ps ) $= ? $. $}}\n",
+        many("m95", 95),
+        many("m96", 96),
+        many("one", 1),
+        many("zero", 0)
+    )
+}
+
+fn unknowns_db() -> String {
+    format!(
+        "{HEAD}
+${{ s3.1 $e |- ( ph -> ps ) $. s3 $a |- ( ph -> ch ) $. $}}
+s1 $a |- ( ph -> ph ) $.
+${{ t $p |- ( ph -> ps ) $= ? $. $}}
+"
+    )
+}
+
+const SEVEN: &str = "( ph -> ( ph -> ( ph -> ph ) ) )";
+
+fn heap_db() -> String {
+    format!(
+        "{HEAD}
+${{ hb.1 $e |- {SEVEN} $. hb $a |- {SEVEN} $. $}}
+${{ t.1 $e |- ( ps -> ( ps -> ( ps -> ps ) ) ) $. t $p |- {SEVEN} $= ? $. $}}
+"
+    )
+}
+
+/// Applies `label` to the newest goal `times` times.
+fn chain(t: &mut Trial, cat: &Rc<mcedit::Catalog>, label: &str, times: usize) {
+    for _ in 0..times {
+        let goal = t.session().goal_count() as GoalId - 1;
+        t.apply(goal, id(cat, label)).unwrap();
+    }
+}
+
+/// The step is refused with `cap`, nothing changes, and Undo takes back the group before it.
+fn refused_and_unchanged(t: &mut Trial, goal: GoalId, label: &str, cap: Cap) {
+    let assertion = id(t.catalog(), label);
+    let before = snapshot(t);
+    assert_eq!(t.apply(goal, assertion), Err(Error::Cap(cap)));
+    assert_eq!(snapshot(t), before);
+    let last = t.log().iter().rposition(|l| l.first).unwrap();
+    assert_eq!(t.undo(), Ok(t_goal(&before, last)));
+}
+
+/// The goal of the last group, read back from the saved bytes in the snapshot.
+fn t_goal(snapshot: &str, group: usize) -> GoalId {
+    let bytes: Vec<u8> = snapshot
+        .split("bytes [")
+        .nth(1)
+        .and_then(|s| s.split(']').next())
+        .unwrap()
+        .split(", ")
+        .map(|b| b.parse().unwrap())
+        .collect();
+    GoalId::from(bytes[16 + 3 * group] & 0x7f)
+}
+
+#[test]
+fn the_goal_table_holds_96_and_refuses_the_97th() {
+    let cat = catalog(&goals_db());
+    let mut t = start(&cat, "t");
+    t.apply(0, id(&cat, "m95")).unwrap();
+    assert_eq!(t.session().goal_count(), MAX_GOALS);
+    assert_eq!(t.counts().goals, MAX_GOALS);
+    // a step that adds no goal still passes at the limit
+    t.apply(95, id(&cat, "zero")).unwrap();
+    assert_eq!(t.counts().goals, MAX_GOALS);
+    // candidates are listed whatever the caps say
+    let Ok(mcedit::Candidates::List(found)) = t.candidates(94, 10) else {
+        panic!("no list");
+    };
+    assert!(found.iter().any(|c| c.assertion == id(&cat, "one")));
+    refused_and_unchanged(&mut t, 94, "one", Cap::Goals);
+    assert_eq!(t.counts().goals, MAX_GOALS);
+
+    let mut over = start(&cat, "t");
+    assert_eq!(over.apply(0, id(&cat, "m96")), Err(Error::Cap(Cap::Goals)));
+    assert_eq!(over.counts().goals, 1);
+}
+
+#[test]
+fn the_unknowns_hold_255_and_refuse_the_256th() {
+    let cat = catalog(&unknowns_db());
+    let mut t = start(&cat, "t");
+    chain(&mut t, &cat, "s3", 84);
+    assert_eq!(t.counts().unknowns, 252);
+    chain(&mut t, &cat, "s3", 1);
+    assert_eq!(t.counts().unknowns, MAX_UNKNOWNS);
+    assert_eq!(t.session().store().meta_count(), MAX_UNKNOWNS);
+    let newest = t.session().goal_count() as GoalId - 1;
+    let before = snapshot(&t);
+    assert_eq!(
+        t.apply(newest, id(&cat, "s3")),
+        Err(Error::Cap(Cap::Unknowns))
+    );
+    assert_eq!(snapshot(&t), before);
+    refused_and_unchanged(&mut t, newest, "s1", Cap::Unknowns);
+    assert_eq!(t.counts().unknowns, 252);
+}
+
+#[test]
+fn the_heap_holds_1400_bytes_and_refuses_the_next_step() {
+    let cat = catalog(&heap_db());
+    let mut t = start(&cat, "t");
+    // the goal and the hypothesis are 7 nodes each
+    assert_eq!(t.counts().heap, 14);
+    chain(&mut t, &cat, "hb", 62);
+    // each application adds 11 bytes for the conclusion and 11 for the hypothesis
+    assert_eq!(t.counts().heap, 14 + 62 * 22);
+    assert_eq!(t.counts().heap, 1378);
+    chain(&mut t, &cat, "hb", 1);
+    assert_eq!(t.counts().heap, MAX_HEAP);
+    let newest = t.session().goal_count() as GoalId - 1;
+    refused_and_unchanged(&mut t, newest, "hb", Cap::Heap);
+    assert_eq!(t.counts().heap, 1378);
+    assert!(t.counts().unknowns < MAX_UNKNOWNS && t.counts().goals < MAX_GOALS);
+}
+
+#[test]
+fn a_theorem_whose_statement_passes_a_cap_is_not_started() {
+    let mut src = String::from(HEAD);
+    // a balanced tree of 2,047 nodes, more than the heap holds
+    let mut wide = String::from("ph");
+    for _ in 0..10 {
+        wide = format!("( {wide} -> {wide} )");
+    }
+    src.push_str(&format!("${{ big $p |- {wide} $= ? $. $}}\n"));
+    let cat = catalog(&src);
+    assert!(matches!(
+        Trial::start(cat.clone(), id(&cat, "big")),
+        Err(Error::Cap(Cap::Heap))
+    ));
+}
+
+#[test]
+fn the_counts_follow_the_session_after_every_step() {
+    let cat = catalog(&unknowns_db());
+    let mut t = start(&cat, "t");
+    for _ in 0..10 {
+        let goal = t.session().goal_count() as GoalId - 1;
+        t.apply(goal, id(&cat, "s3")).unwrap();
+        let Counts {
+            goals, unknowns, ..
+        } = t.counts();
+        assert_eq!(goals, t.session().goal_count());
+        assert_eq!(unknowns, t.session().store().meta_count());
+    }
+    assert_eq!(t.counts().unknowns, 30);
+    assert_eq!(t.counts().goals, 11);
+}
