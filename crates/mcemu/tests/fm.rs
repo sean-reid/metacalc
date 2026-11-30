@@ -46,6 +46,8 @@ mod putfix;
 mod putwatch;
 #[path = "fm/putwatch_drop.rs"]
 mod putwatch_drop;
+#[path = "fm/putwatch_fit.rs"]
+mod putwatch_fit;
 #[path = "fm/putwatch_put.rs"]
 mod putwatch_put;
 #[path = "fm/putwatch_trim.rs"]

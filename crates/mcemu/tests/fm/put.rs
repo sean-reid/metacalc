@@ -260,7 +260,7 @@ fn a_put_statement_is_the_stored_one_for_every_statement_of_the_fixture() {
         (all.len() - 2, all.len() - 2, 2)
     );
     assert_eq!(compared + skipped, all.len());
-    assert!(wide >= 5, "statements of over 100 tokens");
+    assert_eq!(wide, 7, "statements of over 100 tokens");
 }
 
 #[test]
@@ -320,6 +320,19 @@ fn a_refused_put_leaves_the_store_the_counts_the_tree_store_and_the_selection_as
     let symbols = fm.memory("FV_NSYMS", 1)[0];
     assert_eq!(fm.put(&[symbols], &small.1).status(), BAD);
     assert_eq!(fm.put(&[0, symbols, 0], &small.1).status(), BAD);
+    assert_eq!(store(&mut fm), before);
+    assert_eq!(fm.drop_all().status(), 0);
+    assert_eq!(
+        fm.put(&[symbols - 1], &small.1).status(),
+        0,
+        "the last symbol id, alone"
+    );
+    let before = store(&mut fm);
+    assert_eq!(
+        fm.put(&[symbols], &small.1).status(),
+        BAD,
+        "the first past it"
+    );
     assert_eq!(store(&mut fm), before);
 }
 
@@ -500,7 +513,7 @@ fn a_store_loaded_from_the_library_is_numbered_as_before_whatever_was_put_and_dr
     assert_eq!(store(&mut fresh).tokens, store(&mut used).tokens);
 }
 
-fn rows_of(expr: &Expr, width: usize, rows: usize) -> usize {
+pub fn rows_of(expr: &Expr, width: usize, rows: usize) -> usize {
     let folds: Folds = fit_one(expr, width, rows);
     layout(expr, &folds, width).rows()
 }
@@ -568,7 +581,7 @@ fn fm_fit_each_fits_every_statement_alone_as_the_models_fit_one_does() {
         seen_difference,
         "a case where fm_fit would fit them together"
     );
-    assert!(cases >= 20);
+    assert_eq!(cases, 111);
 }
 
 #[test]
