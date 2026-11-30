@@ -48,11 +48,18 @@ pub struct Run {
     pub released_at: u32,
 }
 
-/// The far entry the kernel's stubs jump to: page 3's, or page 2's in an app without a kernel page.
+/// The far entry the kernel's stubs jump to: page 3's, or page 2's in a build of three code pages,
+/// which has no kernel page. A build of any other size without far_page3 fails.
 pub fn kernel_far(built: &Built) -> u16 {
-    built
-        .try_label("far_page3")
-        .unwrap_or_else(|| built.label("far_page2"))
+    if let Some(far) = built.try_label("far_page3") {
+        return far;
+    }
+    assert_eq!(
+        built.used.len(),
+        3,
+        "no far_page3 in a build that is not three pages"
+    );
+    built.label("far_page2")
 }
 
 /// Puts the counters and hooks of the kernel's entries in a machine the app is installed on.
