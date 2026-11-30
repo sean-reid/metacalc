@@ -204,9 +204,10 @@
 ; A goal build's calls keep interrupts off from pw_iff to the return. At 6 MHz over every goal of ring
 ; on the reference OS, through the far entries: a start or a continue at PW_GOAL_BUDGET, 1, costs at
 ; most 110,470 T-states (30,880 for the dearest start, a unit being the dearest one of the call: a
-; step that applies an assertion with the entry and exit of its call); a budget of 2 costs 115,571
-; on the stub. A budget of 0 is no cut: the call holds interrupts off for the whole goal, 1,677,083
-; T-states for the worst, ringrng's goal 12 of 265 units. A unit costs 6,334 T-states all over all.
+; step that applies an assertion with the entry and exit of its call). A budget of 0 is no cut: the
+; call holds interrupts off for the whole goal, 1,685,218 T-states for the worst, ringrng's goal 12
+; of 265 units. A unit costs 6,369 T-states all over all. On the stub OS the same figures are 110,225,
+; 30,635, 1,684,973 and 6,355, and a budget of 2 costs at most 117,109.
 
 ; Bounds. lib_proof checks that the theorem's record, reference list and proof lie in one 16 KB
 ; chunk and inside the library, and the walk reads them from the one page that shows it. The head of

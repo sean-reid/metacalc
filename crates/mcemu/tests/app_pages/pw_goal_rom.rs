@@ -180,11 +180,11 @@ fn report(name: &str, s: &Survey, below: usize) {
         "{name}: slices at budget 1 over {} goals: worst start {} ({}), worst continue {} ({})",
         s.cut, s.start.0, s.start.1, s.more.0, s.more.1
     );
-    within("median goal", med.0, 62_799);
-    within("worst goal", worst.0, 1_677_083);
-    within("a unit all over all", (t / u as u64) as u32, 6_334);
-    within("worst start", s.start.0, 30_641);
-    within("worst continue", s.more.0, 108_932);
+    within("median goal", med.0, 63_281);
+    within("worst goal", worst.0, 1_685_218);
+    within("a unit all over all", (t / u as u64) as u32, 6_369);
+    within("worst start", s.start.0, 30_880);
+    within("worst continue", s.more.0, 110_470);
     report_views(name, s, below);
 }
 

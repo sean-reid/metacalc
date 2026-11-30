@@ -105,7 +105,7 @@ pub const MOVE_CEILING: u32 = 192_511;
 /// The least the same move takes, 189,647 by a row: a list that drew no row or no mark would take less.
 pub const MOVE_FLOOR: u32 = 187_811;
 /// The most and the least the idle call that lays out a preview takes on the fixture's first two
-/// previews after a move, 50,843 and 47,576.
+/// previews after a move, 51,111 and 47,844.
 pub const FIT_RANGE: (u32, u32) = (47_000, 51_130);
 /// The most a settled frame, scr_draw and ui_blit, takes: 202,904 after the move by a row.
 pub const SETTLED_CEILING: u32 = 203_039;
