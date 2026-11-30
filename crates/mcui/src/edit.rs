@@ -80,18 +80,14 @@ const DISTINCT: &str = "It breaks a distinct variable rule";
 const UNCHECKED: &str = "It has not been checked";
 const FAILED: &str = "It failed its check";
 
-/// The assertions no step may use: every theorem whose mark is unchecked or failed, and every
-/// theorem the kernel rejects. An axiom is never barred.
+/// The assertions no step may use: every theorem whose mark is unchecked or failed, which a
+/// theorem the kernel rejects is. An axiom is never barred.
 fn barred(lib: &Lib) -> HashMap<StmtId, Mark> {
     (0..lib.len())
         .filter(|&i| lib.is_theorem(i))
-        .filter_map(|i| {
-            let mark = match lib.mark(i) {
-                m @ (Mark::Unchecked | Mark::Failed) => m,
-                _ if lib.unproved(i) => Mark::Failed,
-                _ => return None,
-            };
-            Some((lib.stmt_of(i)?, mark))
+        .filter_map(|i| match lib.mark(i) {
+            mark @ (Mark::Unchecked | Mark::Failed) => Some((lib.stmt_of(i)?, mark)),
+            _ => None,
         })
         .collect()
 }

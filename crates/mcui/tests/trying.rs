@@ -239,6 +239,21 @@ fn aply_refuses_an_unchecked_and_a_failed_candidate_and_applies_a_checked_one() 
 }
 
 #[test]
+fn an_axiom_is_never_barred_whatever_its_status() {
+    let mut ui = ui_over(marks(), &["ax-mp"], &[]);
+    try_open(&mut ui, "tg2");
+    let found = listed(&mut ui);
+    let axiom = found
+        .iter()
+        .find(|c| c.0 == "ax-mp")
+        .expect("ax-mp is listed");
+    assert_eq!(axiom.1, None);
+    select(&mut ui, "ax-mp");
+    ui.press_settled(F1);
+    assert_eq!((at(&ui).steps, at(&ui).open), (1, 2));
+}
+
+#[test]
 fn auto_does_not_use_an_unchecked_or_a_failed_assertion_and_finds_the_route_around() {
     let mut open_ui = ui_over(marks(), &[], &[]);
     try_open(&mut open_ui, "tg2");
