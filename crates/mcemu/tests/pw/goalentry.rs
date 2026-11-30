@@ -127,8 +127,8 @@ fn a_run_that_starts_before_the_proof_is_refused() {
     let n = number_of(&bytes, "mp2s") as usize;
     let table = mirror(&decode(&bytes).unwrap(), &bytes, n).unwrap();
     let mut seen = 0;
-    for g in 0..table.rows.len() - 1 {
-        if table.rows[g].by & 0x8000 != 0 {
+    for (g, row) in table.rows.iter().enumerate().take(table.rows.len() - 1) {
+        if row.by & 0x8000 != 0 {
             continue;
         }
         let mut rig = walked(&bytes, n);
@@ -143,7 +143,7 @@ fn a_run_that_starts_before_the_proof_is_refused() {
         let at = begin + 2 * g as u16;
         assert_eq!(
             spare_get(&mut rig, at, 2),
-            table.rows[g].begin.to_le_bytes(),
+            row.begin.to_le_bytes(),
             "goal {g}"
         );
         spare_put(&mut rig, at, &(first - 1).to_le_bytes());

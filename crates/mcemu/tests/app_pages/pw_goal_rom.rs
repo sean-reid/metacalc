@@ -118,7 +118,14 @@ fn survey(stage: usize, every: usize) -> Survey {
             if out.tstates > s.start.0 {
                 s.start = (out.tstates, name(g));
             }
+            let mut calls = 0;
             while out.status() == MORE {
+                calls += 1;
+                assert!(
+                    calls <= 1_000,
+                    "{}: still at status {MORE} after 1,000 continues",
+                    name(g)
+                );
                 out = goal_more(app, 1);
                 if out.tstates > s.more.0 {
                     s.more = (out.tstates, name(g));

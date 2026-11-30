@@ -140,7 +140,7 @@ fn built_watched(rig: &mut Rig, g: u8, budget: u16, what: &str) -> (u8, usize) {
     let mut out = watched(rig, GOAL, goal_regs(g, budget), what);
     let mut slices = 0;
     while out.status() == MORE {
-        slices += 1;
+        counted(&mut slices, &out, what);
         out = watched(rig, GOAL_MORE, more_regs(budget), what);
     }
     (out.status(), slices)
@@ -208,7 +208,9 @@ fn a_continue_after_a_find_a_walk_or_a_finished_build_is_refused_and_writes_noth
                 order(&mut rig);
             }
             _ => {
+                let mut calls = 0;
                 while out.status() == MORE {
+                    counted(&mut calls, &out, "to the end");
                     out = watched(&mut rig, GOAL_MORE, more_regs(1), "to the end");
                 }
                 assert_eq!(out.status(), 0);
@@ -391,7 +393,9 @@ fn ports_interrupts_and_speed_are_the_callers_after_every_kind_of_goal_call() {
         check(&mut rig, GOAL_MORE, more_regs(1));
         check(&mut rig, GOAL, goal_regs(99, 0));
         let mut out = check(&mut rig, GOAL, goal_regs(f.goal, 1));
+        let mut calls = 0;
         while out.status() == MORE {
+            counted(&mut calls, &out, "a cut build");
             out = check(&mut rig, GOAL_MORE, more_regs(1));
         }
         check(&mut rig, GOAL, goal_regs(f.root, 0));

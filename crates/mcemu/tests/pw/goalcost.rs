@@ -31,6 +31,7 @@ fn depths(bytes: &[u8], n: usize, g: u8, budget: u16, block: u16) -> (usize, usi
                 },
             )
         };
+        let mut calls = 0;
         loop {
             let (c, p) = used(&mut rig, flip, floor, top);
             caller = caller.max(c);
@@ -39,6 +40,7 @@ fn depths(bytes: &[u8], n: usize, g: u8, budget: u16, block: u16) -> (usize, usi
                 assert_eq!(out.status(), 0);
                 break;
             }
+            counted(&mut calls, &out, &format!("goal {g} at budget {budget}"));
             fill(&mut rig, flip, floor, top);
             out = rig.call(
                 GOAL_MORE,
@@ -164,12 +166,14 @@ pub fn costs(bytes: &[u8], every: usize, budgets: &[u16]) -> Costs {
                     let mut out = rig.call(GOAL, goal_regs(g as u8, b));
                     let start = spent(&mut rig, base, &out);
                     c.start_worst[i].1 = c.start_worst[i].1.max(start);
+                    let mut calls = 0;
                     loop {
                         let t = spent(&mut rig, base, &out);
                         c.slice_worst[i].1 = c.slice_worst[i].1.max(t);
                         if out.status() != MORE {
                             break;
                         }
+                        counted(&mut calls, &out, &format!("goal {g} at budget {b}"));
                         out = rig.call(GOAL_MORE, more_regs(b));
                     }
                 }

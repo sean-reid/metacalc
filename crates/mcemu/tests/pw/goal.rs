@@ -14,6 +14,22 @@ pub const GOAL: &str = "PW_GOAL";
 pub const GOAL_MORE: &str = "PW_GOAL_MORE";
 pub const NOT_FOUND: u8 = 0xE5;
 
+/// The most calls of pw_goal_more one build can need. A call spends at least one unit or ends the
+/// build, and the dearest goal of the test libraries spends 482 units (goalwide.rs), which a
+/// budget of 1 makes 481 continues.
+pub const MORE_CALLS_MAX: usize = 1_000;
+
+/// Counts one continue of a build and fails past the most a build can need, with the status it
+/// kept answering.
+pub fn counted(calls: &mut usize, out: &Out, what: &str) {
+    *calls += 1;
+    assert!(
+        *calls <= MORE_CALLS_MAX,
+        "{what}: status {} after {MORE_CALLS_MAX} continues",
+        out.status()
+    );
+}
+
 pub const BIG: u8 = 52;
 pub const FULL: u8 = 53;
 pub const NO_SCRATCH: u8 = 54;
@@ -164,9 +180,8 @@ pub fn build(rig: &mut Rig, g: u8, budget: u16) -> (Out, usize) {
     let mut out = rig.call(GOAL, goal_regs(g, budget));
     let mut mores = 0;
     while out.status() == MORE {
-        mores += 1;
+        counted(&mut mores, &out, &format!("goal {g} at budget {budget}"));
         out = rig.call(GOAL_MORE, more_regs(budget));
-        assert!(mores < 100_000, "a build that never ends");
     }
     (out, mores)
 }

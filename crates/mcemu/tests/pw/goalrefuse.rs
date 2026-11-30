@@ -583,11 +583,10 @@ fn a_build_writes_only_its_scratch_the_tree_store_its_variables_and_the_buffer()
             let mut out = rig.call(GOAL, goal_regs(g, budget));
             let mut calls = 0;
             while out.status() == MORE {
-                calls += 1;
+                counted(&mut calls, &out, &format!("goal {g} at budget {budget}"));
                 out = rig.call(GOAL_MORE, more_regs(budget));
             }
             assert_eq!(out.status(), 0, "goal {g}");
-            let _ = calls;
             let after = rig.m.ram_page(SPARE_PAGE).to_vec();
             let allowed = |a: usize| {
                 let a = a as u16 + 0xC000;

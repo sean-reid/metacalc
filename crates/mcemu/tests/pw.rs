@@ -14,12 +14,16 @@ mod find;
 mod fmwalk;
 #[path = "pw/goal.rs"]
 mod goal;
+#[path = "pw/goalcorrupt.rs"]
+mod goalcorrupt;
 #[path = "pw/goalcost.rs"]
 mod goalcost;
 #[path = "pw/goalentry.rs"]
 mod goalentry;
 #[path = "pw/goalfaults.rs"]
 mod goalfaults;
+#[path = "pw/goalfloats.rs"]
+mod goalfloats;
 #[path = "pw/goalnull.rs"]
 mod goalnull;
 #[path = "pw/goalrefuse.rs"]
@@ -28,6 +32,8 @@ mod goalrefuse;
 mod goalscratch;
 #[path = "pw/goalwatch.rs"]
 mod goalwatch;
+#[path = "pw/goalwide.rs"]
+mod goalwide;
 #[path = "common/guard.rs"]
 mod guard;
 #[path = "pw/heads.rs"]
