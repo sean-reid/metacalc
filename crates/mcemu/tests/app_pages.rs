@@ -65,6 +65,8 @@ mod dist_boundary;
 mod dist_corrupt;
 #[path = "app_pages/dist_depth.rs"]
 mod dist_depth;
+#[path = "app_pages/dist_depth_long.rs"]
+mod dist_depth_long;
 #[path = "app_pages/dist_errors.rs"]
 mod dist_errors;
 #[path = "app_pages/dist_every_key.rs"]

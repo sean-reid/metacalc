@@ -108,8 +108,10 @@
 ; measured and asserted exactly in dist_depth.rs on the stub OS and in dist_real.rs on the reference OS, at both speeds:
 ; dist_key 2 on every path; dist_enter 22, which holds whether the reader's descriptor already describes the assertion, as the
 ; theorem's enter leaves it, or is cold, lr_dn at FFFFh as after a failed far_lib_record, and 12 for an assertion with no
-; pair; dist_draw 26 for a full draw, warm or cold, 22 for a partial draw down or up and 26 for a partial draw a refusal turns
-; into a full one; the F2 that pushes the screen 8 in theorem_key, on the theorem screen and on the too large screen. The
+; pair; dist_draw 26 for a full draw, warm or cold, over a pair with a token of DIST_COPY_SIZE codes or more too, 22 for a
+; partial draw down or up, 24 when the row that enters has such a pair, whose tokens dist_ink reads again through dist_token,
+; one call deeper than the walk's own, and 26 for a partial draw a refusal turns into a full one, whichever pair it was reading;
+; the F2 that pushes the screen 8 in theorem_key, on the theorem screen and on the too large screen. The
 ; reader's own refusals, on libraries whose bytes dist_corrupt.rs changes in the flash with no hook, leave the peak of the
 ; whole call at: in the enter 12 for far_lib_record given an assertion number past the count (status 5), 18 for far_lib_record
 ; given a pair list that ends past the library (status 3), where lr_bad is entered at 12 and the 18 is reached before it, and
