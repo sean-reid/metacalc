@@ -240,6 +240,7 @@ pub fn run_view(
         assert_eq!(fit.status(), 0, "{}: fm_fit_each", what(0));
         far(app, "far_ui_clear", In::default());
         let rows = goal_layout(&view.goal, false).rows();
+        let subs = subgoal_layouts(&view.goal, &view.subgoals);
         for i in 0..run.kept {
             assert_eq!(
                 select(app, if i == 0 { 0xFF } else { (i - 1) as u8 }).status(),
@@ -265,7 +266,10 @@ pub fn run_view(
                 },
             );
             assert_eq!(counted.status(), 0, "{}: fm_rows", what(i));
-            run.folded_rows.push(usize::from(counted.regs.bc >> 8));
+            let lines = usize::from(counted.regs.bc >> 8);
+            let want = if i == 0 { rows } else { subs[i - 1].0.rows() };
+            assert_eq!(lines, want, "{}: the lines fm_rows counts", what(i));
+            run.folded_rows.push(lines);
             let drawn = far(
                 app,
                 "far_fm_draw",

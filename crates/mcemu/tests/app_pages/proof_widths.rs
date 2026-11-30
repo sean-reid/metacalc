@@ -47,7 +47,7 @@ fn after_a_walk_overwrites_cached_widths_fm_drop_and_a_load_lay_the_statement_ou
     let mut app = App::start(proofs());
     let mut fresh = App::start(proofs());
     let mut overwritten = 0;
-    let mut cases = 0;
+    let (mut cases, mut refused) = (0, 0);
     for a in 0..ASSERTIONS {
         open(&mut fresh);
         load(&mut fresh, a);
@@ -61,7 +61,13 @@ fn after_a_walk_overwrites_cached_widths_fm_drop_and_a_load_lay_the_statement_ou
             load(&mut app, a);
             let before = spare(&mut app, "FM_SYMW", 512);
             let walk = shape(&mut app, tc, n);
+            assert!(
+                [0, SYNTAX].contains(&walk.status()),
+                "theorem {n}: status {}",
+                walk.status()
+            );
             if walk.status() != 0 {
+                refused += 1;
                 continue;
             }
             cases += 1;
@@ -87,14 +93,13 @@ fn after_a_walk_overwrites_cached_widths_fm_drop_and_a_load_lay_the_statement_ou
             overwritten += usize::from(hit);
         }
     }
-    assert!(cases >= 40, "{cases} walks");
-    assert!(
-        overwritten >= 1,
-        "no walk overwrote the cached bytes of a symbol a load used"
+    println!(
+        "walks {cases}, refused as syntax {refused}, of which overwrote a used symbol's cached bytes {overwritten}"
     );
-    println!("walks {cases}, of which overwrote a used symbol's cached bytes {overwritten}");
+    assert_eq!((cases, refused, overwritten), (744, 0, 741));
 }
 
+const SYNTAX: u8 = 42;
 const FILLERS: usize = 130;
 
 /// The proofs' library with 130 more constants, each a syntax axiom of its own, and an axiom whose
@@ -135,7 +140,7 @@ fn fm_drop_clears_the_width_cache_of_symbols_128_and_over_after_a_load_and_after
     );
     let mut app = App::start(built);
     let mut cases = 0;
-    let mut walked = 0;
+    let (mut walked, mut refused) = (0, 0);
     for n in std::iter::once(None).chain(ring.theorems.iter().take(30).map(|&n| Some(n))) {
         open(&mut app);
         load(&mut app, a);
@@ -145,7 +150,13 @@ fn fm_drop_clears_the_width_cache_of_symbols_128_and_over_after_a_load_and_after
             "measured and cached"
         );
         if let Some(n) = n {
-            if shape(&mut app, tc, n).status() != 0 {
+            let status = shape(&mut app, tc, n).status();
+            assert!(
+                [0, SYNTAX].contains(&status),
+                "theorem {n}: status {status}"
+            );
+            if status != 0 {
+                refused += 1;
                 continue;
             }
             assert_eq!(find(&mut app).status(), 0, "find");
@@ -165,7 +176,7 @@ fn fm_drop_clears_the_width_cache_of_symbols_128_and_over_after_a_load_and_after
         );
         cases += 1;
     }
-    println!("{cases} cases, {walked} of them after a walk");
-    assert!(walked >= 10, "{walked} walks");
+    println!("{cases} cases, {walked} of them after a walk, {refused} refused as syntax");
+    assert_eq!((walked, refused), (30, 0));
     assert_eq!(cases, 1 + walked);
 }

@@ -611,10 +611,44 @@ fn on_the_reference_os_every_routine_of_the_theorem_screen_keeps_interrupts_and_
             println!("ROM, speed {speed}, {what}, masked: {masked:?}");
             let mut masked = masked;
             assert_eq!(masked.remove("list_key enter"), Some(8), "speed {speed}");
-            let mut want = crate::theorem_depth::depths_on_the_reference_os();
+            let want = crate::theorem_depth::depths_on_the_reference_os();
+            let early: Vec<&String> = want
+                .keys()
+                .filter(|name| name.ends_with("while byte 8 is 0"))
+                .collect();
+            assert_eq!(early.len(), 2, "{early:?}");
+            let mut at = before_open(n, table, &before, &with_table);
+            let reached = crate::theorem_depth::reach_byte_8_clear(&mut at);
+            println!(
+                "ROM, speed {speed}, {what}: byte 8 of the frame is 0 after at most 60 moves: {reached}"
+            );
+            for name in early {
+                assert_eq!(
+                    masked.remove(name),
+                    reached.then(|| want[name]),
+                    "speed {speed}, {what}: {name}"
+                );
+            }
+            let mut want = want;
             want.retain(|name, _| !name.ends_with("while byte 8 is 0"));
             assert_eq!(masked, want, "speed {speed}, {what}");
         }
         crate::theorem_depth::figures_of(&before, (n, plain), speed, false);
     }
+}
+
+/// A walker on the theorem screen as figures_of leaves it before its quiet keys.
+fn before_open(
+    n: usize,
+    table: bool,
+    before: &dyn Fn(usize) -> Walker,
+    with_table: &dyn Fn(usize) -> Walker,
+) -> Walker {
+    let mut walker = if table { with_table(n) } else { before(n) };
+    walker.open();
+    for _ in 0..4 {
+        walker.press(LEFT, Key::Left);
+    }
+    walker.press(DOWN, Key::Down);
+    walker
 }
