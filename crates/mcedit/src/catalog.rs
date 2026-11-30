@@ -9,6 +9,7 @@ pub struct Catalog<'a> {
     library: u32,
     grammar: &'a Grammar<'a>,
     syntax_dv: bool,
+    assertions: Vec<StmtId>,
     parsed: RefCell<HashMap<StmtId, Result<Rc<Parsed>, SyntaxError>>>,
 }
 
@@ -21,6 +22,9 @@ impl<'a> Catalog<'a> {
             library,
             grammar,
             syntax_dv: has_syntax_dv(db),
+            assertions: (0..db.stmts.len() as StmtId)
+                .filter(|&id| db.stmt(id).kind.is_assertion())
+                .collect(),
             parsed: RefCell::new(HashMap::new()),
         })
     }
@@ -32,6 +36,21 @@ impl<'a> Catalog<'a> {
 
     pub fn library(&self) -> u32 {
         self.library
+    }
+
+    /// The number of an axiom or theorem in the library: its place among the assertions in
+    /// database order, syntax axioms included. The library numbers its assertions the same way.
+    pub fn number(&self, stmt: StmtId) -> Option<usize> {
+        self.assertions.binary_search(&stmt).ok()
+    }
+
+    /// The statement of assertion `number`.
+    pub fn assertion(&self, number: usize) -> Option<StmtId> {
+        self.assertions.get(number).copied()
+    }
+
+    pub fn assertion_count(&self) -> usize {
+        self.assertions.len()
     }
 
     pub fn parsed(&self, id: StmtId) -> Result<Rc<Parsed>, SyntaxError> {
