@@ -1,8 +1,11 @@
 mod support;
 
-use mcedit::{Cap, Counts, Error, GoalId, MAX_GOALS, MAX_HEAP, MAX_UNKNOWNS, Trial};
+use mcedit::Catalog;
+use mcedit::{
+    AutoOutcome, Cap, Counts, Error, GoalId, MAX_GOALS, MAX_HEAP, MAX_UNKNOWNS, Saved, Step, Trial,
+};
 use std::rc::Rc;
-use support::{catalog, id, snapshot, start};
+use support::{catalog, forge, id, number, snapshot, start};
 
 const HEAD: &str = "
 $c ( ) -> wff |- $.
@@ -49,6 +52,7 @@ fn heap_db() -> String {
     format!(
         "{HEAD}
 ${{ hb.1 $e |- {SEVEN} $. hb $a |- {SEVEN} $. $}}
+${{ hd.1 $e |- ph $. hd.2 $e |- ( ph -> ps ) $. hd.3 $e |- ( ph -> ps ) $. hd $a |- {SEVEN} $. $}}
 ${{ t.1 $e |- ( ps -> ( ps -> ( ps -> ps ) ) ) $. t $p |- {SEVEN} $= ? $. $}}
 "
     )
@@ -177,4 +181,110 @@ fn the_counts_follow_the_session_after_every_step() {
     }
     assert_eq!(t.counts().unknowns, 30);
     assert_eq!(t.counts().goals, 11);
+}
+
+#[test]
+fn the_heap_passes_at_1400_and_is_refused_at_1401() {
+    let cat = catalog(&heap_db());
+    let cost = |label: &str| {
+        let mut t = start(&cat, "t");
+        t.apply(0, id(&cat, label)).unwrap();
+        t.counts().heap - 14
+    };
+    assert_eq!((cost("hb"), cost("hd")), (22, 23));
+    let mut t = start(&cat, "t");
+    chain(&mut t, &cat, "hb", 62);
+    assert_eq!(t.counts().heap, MAX_HEAP - 22);
+    let newest = t.session().goal_count() as GoalId - 1;
+    let before = snapshot(&t);
+    assert_eq!(t.apply(newest, id(&cat, "hd")), Err(Error::Cap(Cap::Heap)));
+    assert_eq!(snapshot(&t), before);
+    t.apply(newest, id(&cat, "hb")).unwrap();
+    assert_eq!(t.counts().heap, MAX_HEAP);
+}
+
+/// `times` applications of `label`, each to the goal the one before made.
+fn chained(cat: &Catalog, label: &str, times: usize) -> Vec<(u8, u16)> {
+    (0..times)
+        .map(|i| (0x80 | i as u8, number(cat, label)))
+        .collect()
+}
+
+fn replay(cat: &Rc<Catalog<'static>>, theorem: &str, steps: &[(u8, u16)]) -> Result<Counts, Saved> {
+    match Trial::open(cat.clone(), &forge(cat, theorem, steps)) {
+        Ok((t, _)) => Ok(t.counts()),
+        Err(Error::Saved(why)) => Err(why),
+        Err(other) => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn saved_bytes_whose_replay_passes_a_cap_are_refused_at_that_step() {
+    let cat = catalog(&heap_db());
+    let hb = number(&cat, "hb");
+    let mut steps = chained(&cat, "hb", 63);
+    assert_eq!(replay(&cat, "t", &steps).map(|c| c.heap), Ok(MAX_HEAP));
+    steps.push((0xbf, hb));
+    assert_eq!(replay(&cat, "t", &steps), Err(Saved::Replay(63)));
+    let mut steps = chained(&cat, "hb", 62);
+    steps.push((0x80 | 62, number(&cat, "hd")));
+    assert_eq!(replay(&cat, "t", &steps), Err(Saved::Replay(62)));
+
+    let cat = catalog(&unknowns_db());
+    let mut steps = chained(&cat, "s3", 85);
+    assert_eq!(
+        replay(&cat, "t", &steps).map(|c| c.unknowns),
+        Ok(MAX_UNKNOWNS)
+    );
+    steps.push((0x80 | 85, number(&cat, "s3")));
+    assert_eq!(replay(&cat, "t", &steps), Err(Saved::Replay(85)));
+
+    let cat = catalog(&goals_db());
+    let (m95, one) = (number(&cat, "m95"), number(&cat, "one"));
+    assert_eq!(
+        replay(&cat, "t", &[(0x80, m95)]).map(|c| c.goals),
+        Ok(MAX_GOALS)
+    );
+    assert_eq!(
+        replay(&cat, "t", &[(0x80, m95), (0x80 | 94, one)]),
+        Err(Saved::Replay(1))
+    );
+}
+
+fn auto_db(zero: bool) -> String {
+    format!(
+        "{HEAD}{}{}{}${{ t $p |- ( ph -> ps ) $= ? $. $}}\n",
+        many("m94", 94),
+        many("two", 2),
+        if zero { many("zero", 0) } else { String::new() }
+    )
+}
+
+#[test]
+fn auto_goes_on_past_a_step_that_would_pass_a_cap_and_leaves_the_trial_as_it_was() {
+    let cat = catalog(&auto_db(true));
+    let mut t = start(&cat, "t");
+    t.apply(0, id(&cat, "m94")).unwrap();
+    assert_eq!(t.counts().goals, MAX_GOALS - 1);
+    assert_eq!(t.apply(1, id(&cat, "two")), Err(Error::Cap(Cap::Goals)));
+    let before = snapshot(&t);
+    let run = t.auto(1, || false).unwrap();
+    // m94 and two would pass the goal table and are refused; zero closes the goal
+    let zero = Step {
+        goal: 1,
+        act: mcedit::Act::Apply(id(&cat, "zero")),
+    };
+    assert_eq!(
+        (run.outcome, run.attempts),
+        (AutoOutcome::Found(vec![zero]), 3)
+    );
+    assert_eq!(snapshot(&t), before);
+
+    let cat = catalog(&auto_db(false));
+    let mut t = start(&cat, "t");
+    t.apply(0, id(&cat, "m94")).unwrap();
+    let before = snapshot(&t);
+    let run = t.auto(1, || false).unwrap();
+    assert_eq!((run.outcome, run.attempts), (AutoOutcome::Nothing, 2));
+    assert_eq!(snapshot(&t), before);
 }
