@@ -378,3 +378,38 @@ fn a_new_goal_equal_to_an_instance_of_an_assertion_with_no_hypotheses_stays_open
     t.apply(1, id(&cat, "ax-1")).unwrap();
     assert!(t.finished());
 }
+
+const WALKED: &str = "
+$c ( ) -> wff |- setvar Q $.
+$v ph ps x $.
+wph $f wff ph $.
+wps $f wff ps $.
+vx $f setvar x $.
+wi $a wff ( ph -> ps ) $.
+${ $d x ph $. wq $a wff Q x ph $. $}
+${ min $e |- ph $. maj $e |- ( ph -> ps ) $. ax-mp $a |- ps $. $}
+${ t.1 $e |- ph $. t.2 $e |- ( ph -> ps ) $. t $p |- ps $= ? $. $}
+";
+
+#[test]
+fn a_proof_with_no_goal_open_no_unknown_and_a_broken_rule_is_not_finished() {
+    let cat = catalog(WALKED);
+    let mut t = start(&cat, "t");
+    t.apply(0, id(&cat, "ax-mp")).unwrap();
+    t.close(1, id(&cat, "t.1")).unwrap();
+    t.close(2, id(&cat, "t.2")).unwrap();
+    assert!(t.finished());
+    t.corrupt_metas();
+    let status = t.session().status();
+    assert!(status.open.is_empty(), "no goal is open");
+    assert_eq!(
+        t.session().store().unbound().count(),
+        0,
+        "no unknown is left"
+    );
+    assert!(
+        status.corrupt && !status.clean(),
+        "the rules cannot be checked"
+    );
+    assert!(!t.finished());
+}
