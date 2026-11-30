@@ -3,6 +3,7 @@
 //! at the finished frame. The kernel calls inside it cross to the kernel page.
 
 use crate::app::*;
+use crate::checking_real::{launched, run_stage};
 use crate::checkrig::*;
 use crate::shellrig::*;
 
@@ -52,6 +53,50 @@ fn a_whole_check_of_prop_and_of_ring_costs_what_the_ceilings_say() {
             usize::from(verifies),
             end,
             "{name}: the check verifies each assertion of the stage once"
+        );
+        assert!(cost >= floor, "{name}: {cost} T-states, under {floor}");
+        assert!(cost <= ceiling, "{name}: {cost} T-states, over {ceiling}");
+    }
+}
+
+/// A whole check of stage `row` from the APPS menu on the reference OS, from the Libraries screen
+/// with the cursor on the stage to the frame that shows every assertion checked, polled every
+/// half millisecond: the T-states, the kernel verifies and the stage's assertions.
+fn whole_check_on_the_rom(row: usize) -> (u32, u16, usize) {
+    let built = shipped_staged();
+    let end = built.stages[row].end;
+    let mut run = launched(built, row, &[]);
+    let start = run.m().clock();
+    let timing = run_stage(&mut run, end);
+    let cost = run.m().clock().wrapping_sub(start);
+    assert_eq!(
+        timing.values,
+        expected_values(built, &host_verdicts(built.library.as_ref().unwrap()), end),
+        "the marks are the host's"
+    );
+    (cost, run.verifies(), end)
+}
+
+/// The least and the most T-states a whole check of prop and of ring may take on the reference
+/// OS, about 2 percent either side of what the four page app measures (160,829,253 and
+/// 978,394,049).
+const ROM_BOUNDS: [(&str, usize, u32, u32); 2] = [
+    ("prop", 0, 157_600_000, 164_000_000),
+    ("ring", 2, 958_800_000, 997_900_000),
+];
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn a_whole_check_of_prop_and_of_ring_costs_what_the_pins_say_on_the_reference_os() {
+    for (name, row, floor, ceiling) in ROM_BOUNDS {
+        let (cost, verifies, end) = whole_check_on_the_rom(row);
+        println!(
+            "{name} on the reference OS: {cost} T-states, {verifies} kernel verifies, {end} assertions"
+        );
+        assert_eq!(
+            usize::from(verifies),
+            end,
+            "{name}: each assertion verified once"
         );
         assert!(cost >= floor, "{name}: {cost} T-states, under {floor}");
         assert!(cost <= ceiling, "{name}: {cost} T-states, over {ceiling}");
