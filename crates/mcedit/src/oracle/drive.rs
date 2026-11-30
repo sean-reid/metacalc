@@ -2,7 +2,7 @@ use super::prooftree::{ProofNode, proof_tree};
 use super::replay::Failure;
 use crate::catalog::Catalog;
 use crate::error::Error;
-use crate::session::GoalId;
+use crate::session::{GoalId, GoalState};
 use crate::trial::{Cap, Counts, Trial};
 use mcpack::mm::{Kind, StmtId};
 use std::collections::HashMap;
@@ -36,8 +36,9 @@ pub struct Driven<'a> {
     /// The counts after each step of the log.
     pub counts: Vec<Counts>,
     pub end: End,
-    /// Goals a step closed by itself where the library's proof closes them by the same
-    /// hypothesis, and where it proves them another way.
+    /// Goals a step closed by itself where the library's proof closes them with the very
+    /// hypothesis the trial used, and where it does not: another equal hypothesis, or an
+    /// assertion.
     pub closed_by_hypothesis: usize,
     pub closed_otherwise: usize,
 }
@@ -91,12 +92,12 @@ pub fn drive_with<'a>(
             Err(e) => return Err(Failure::Session(e)),
         };
         for (child, sub) in made.zip(&node.children) {
-            if trial.session().is_open(child) {
-                todo.insert(child, sub.clone());
-            } else if db.stmt(sub.label).kind == Kind::Essential {
-                closed_by_hypothesis += 1;
-            } else {
-                closed_otherwise += 1;
+            match trial.session().goal(child).map(|g| g.state) {
+                Some(GoalState::Open) => {
+                    todo.insert(child, sub.clone());
+                }
+                Some(GoalState::Closed { hyp }) if hyp == sub.label => closed_by_hypothesis += 1,
+                _ => closed_otherwise += 1,
             }
         }
         counts.push(trial.counts());

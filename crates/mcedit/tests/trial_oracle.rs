@@ -1,7 +1,7 @@
 mod support;
 
 use mcedit::oracle::{End, drive};
-use mcedit::{Cap, Counts};
+use mcedit::{Cap, Counts, GoalState};
 use support::{catalog, id};
 
 fn src() -> String {
@@ -116,4 +116,42 @@ fn the_oracle_reports_which_cap_refused_which_step() {
     );
     assert_eq!(over.counts, []);
     assert_eq!(over.trial.log(), []);
+}
+
+/// Two equal hypotheses; the trial closes a goal with the first, and the library's proof uses the
+/// first in `tfirst` and the second in `tsecond`.
+const EQUAL: &str = "
+${
+  tfirst.1 $e |- ph $.
+  tfirst.2 $e |- ph $.
+  tfirst $p |- ( ps -> ph ) $= wph wps tfirst.1 a1i $.
+$}
+${
+  tsecond.1 $e |- ph $.
+  tsecond.2 $e |- ph $.
+  tsecond $p |- ( ps -> ph ) $= wph wps tsecond.2 a1i $.
+$}
+";
+
+#[test]
+fn a_goal_closed_by_another_equal_hypothesis_counts_as_otherwise() {
+    let cat = catalog(&format!("{}{EQUAL}", src()));
+    for (theorem, by_hypothesis, otherwise) in [("tfirst", 1, 0), ("tsecond", 0, 1)] {
+        let driven = drive(&cat, id(&cat, theorem)).unwrap();
+        assert_eq!(driven.end, End::Finished, "{theorem}");
+        assert_eq!(driven.trial.log().len(), 1, "{theorem}");
+        let closed = driven.trial.session().goal(1).unwrap().state;
+        assert_eq!(
+            closed,
+            GoalState::Closed {
+                hyp: id(&cat, &format!("{theorem}.1"))
+            },
+            "the trial uses the first hypothesis of {theorem}"
+        );
+        assert_eq!(
+            (driven.closed_by_hypothesis, driven.closed_otherwise),
+            (by_hypothesis, otherwise),
+            "{theorem}"
+        );
+    }
 }
