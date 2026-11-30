@@ -107,9 +107,9 @@ fn the_kernel_checks_a_library_stored_in_the_pages_of_a_built_app() {
     // Library, its length after padding, and the app's page count. The last chunk leaves 96 free
     // bytes, then 95, then all but 400.
     for (name, base, len, want_pages) in [
-        ("free96", &small, 3 * PAGE - 96, 6),
-        ("free95", &anatomy, 3 * PAGE - 95, 7),
-        ("short", &unifier, 2 * PAGE + 400, 6),
+        ("free96", &small, 3 * PAGE - 96, 7),
+        ("free95", &anatomy, 3 * PAGE - 95, 8),
+        ("short", &unifier, 2 * PAGE + 400, 7),
     ] {
         assert!(
             base.len() <= len,

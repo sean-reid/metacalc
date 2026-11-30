@@ -1,0 +1,146 @@
+//! The status table the three page app wrote is read and honoured by the four page app. The
+//! library follows the code pages and one page moves, so a table that survived the update is what
+//! keeps a user's marks.
+
+use crate::app::*;
+use crate::builds::*;
+use crate::checkrig::{expected_values, host_verdicts, status_of, values_of};
+use crate::counts::{right_texts, three};
+use crate::shellrig::*;
+use crate::store_rule::untouched;
+use crate::table::{self, VAR};
+use mcemu::Stop;
+use std::path::Path;
+
+/// MCSTAT as the three page app, the tree at 0e9d8edd, left it after Run on the one stage of the
+/// proofs library (crate::fixture::proofs) reached "All checked". Made with:
+///
+/// ```text
+/// tree=$(mktemp -d)
+/// git archive 0e9d8edd app scr ui fm lib kernel pw scripts Cargo.toml | tar -x -C "$tree"
+/// export CARGO_TARGET_DIR=$PWD/target TILEM_SRC=/tmp/mc-tilem SPASM=$HOME/ti84-rom/spasm-src/spasm
+/// MC_THREE_PAGE_TREE=$tree MC_TABLE_OUT=$PWD/crates/mcemu/tests/app_pages/fixtures/mcstat-three-pages.bin \
+///     cargo test -p mcemu --locked --test app_pages -- --ignored --exact store_pages::capture_the_table_of_a_tree
+/// ```
+///
+/// The test refuses a tree that is not three pages. The bytes are the header (magic, version, the
+/// library's CRC-32, its assertion count, the next number) and two bits for each assertion.
+const THREE_PAGE_TABLE: &[u8] = include_bytes!("fixtures/mcstat-three-pages.bin");
+/// Offsets in the table: magic and version, CRC-32, count, next, then the values.
+const CRC: std::ops::Range<usize> = 2..6;
+const COUNT: std::ops::Range<usize> = 6..8;
+const NEXT: std::ops::Range<usize> = 8..10;
+const SLICE: u32 = 1_000_000;
+
+/// Presses Run on the one stage of `built` and runs the app until the table says every assertion
+/// is checked, and returns the table.
+fn run_to_all_checked(built: &'static Built) -> Vec<u8> {
+    let count = table::header_of(built.library.as_ref().unwrap()).1;
+    let mut shell = booted(built, None);
+    assert!(shell.app.m.read_var(VAR).is_none(), "no table to begin with");
+    shell.app.m.press_key(F2);
+    for _ in 0..400 {
+        assert_eq!(shell.app.m.run_app(SLICE).stop, Stop::Limit);
+        if let Some(var) = shell.app.m.read_var(VAR)
+            && var.data[NEXT] == count.to_le_bytes()
+        {
+            shell.app.m.release_key(F2);
+            return var.data;
+        }
+    }
+    panic!("the check never finished");
+}
+
+#[test]
+#[ignore = "needs MC_THREE_PAGE_TREE and MC_TABLE_OUT, see THREE_PAGE_TABLE"]
+fn capture_the_table_of_a_tree() {
+    let tree = std::env::var("MC_THREE_PAGE_TREE").expect("MC_THREE_PAGE_TREE");
+    let out = std::env::var("MC_TABLE_OUT").expect("MC_TABLE_OUT");
+    let library = crate::fixture::proofs();
+    let count = usize::from(table::header_of(&library).1);
+    let built = staged_from(
+        &Path::new(&tree).join("app"),
+        "pages-table-tree",
+        &library,
+        &[count],
+    );
+    assert_eq!(built.used.len(), 3, "the tree is not the three page app");
+    std::fs::write(out, run_to_all_checked(built)).unwrap();
+}
+
+#[test]
+fn the_captured_table_is_the_proofs_librarys_with_the_hosts_verdicts() {
+    let built = three();
+    let library = built.library.as_ref().unwrap();
+    let (crc, count) = table::header_of(library);
+    assert_eq!(THREE_PAGE_TABLE[..2], [0x4D, 0x01]);
+    assert_eq!(THREE_PAGE_TABLE[CRC], crc, "the library's CRC-32");
+    assert_eq!(THREE_PAGE_TABLE[COUNT], count.to_le_bytes(), "its count");
+    assert_eq!(THREE_PAGE_TABLE[NEXT], count.to_le_bytes(), "every one done");
+    let values = values_of(THREE_PAGE_TABLE);
+    assert_eq!(
+        values,
+        expected_values(
+            built,
+            &host_verdicts(library),
+            usize::from(count)
+        ),
+        "the host model's verdicts"
+    );
+    for kind in [1u8, 2] {
+        assert!(values.contains(&kind), "no assertion holds {kind}");
+    }
+}
+
+#[test]
+fn the_four_page_app_writes_the_table_the_three_page_app_wrote() {
+    let library = crate::fixture::proofs();
+    let count = usize::from(table::header_of(&library).1);
+    let built = staged("pages-table-one", &library, &[count]);
+    assert_eq!(built.used.len(), 4, "the app has four code pages");
+    assert_eq!(run_to_all_checked(built), THREE_PAGE_TABLE);
+}
+
+#[test]
+fn the_four_page_app_shows_the_marks_the_three_page_table_holds() {
+    let built = three();
+    let status = status_of(&values_of(THREE_PAGE_TABLE));
+    let mut ui = model::ui(built, &status);
+    let unchecked = model::libraries(built);
+    assert_ne!(
+        model::frame(&ui),
+        unchecked,
+        "the table's marks can be told from none"
+    );
+    let texts = right_texts(&ui);
+    for mark in [mcglyph::CHECK, mcglyph::CROSS] {
+        assert!(
+            texts.contains(&mark.to_string()),
+            "no stage shows {mark}: {texts:?}"
+        );
+    }
+    let mut shell = booted(built, Some(THREE_PAGE_TABLE));
+    shell.shows("the Libraries screen", &model::frame(&ui));
+    for row in 0..built.stages.len() {
+        let at = format!("stage {row}");
+        press(&mut shell, &mut ui, built, F1, &at);
+        for _ in 0..3 {
+            press(&mut shell, &mut ui, built, DOWN, &at);
+        }
+        press(&mut shell, &mut ui, built, CLEAR, &at);
+        press(&mut shell, &mut ui, built, DOWN, &at);
+    }
+    let var = shell.app.m.read_var(VAR).expect("the table is still there");
+    assert_eq!(var.data, THREE_PAGE_TABLE, "the table's bytes");
+    assert!(!var.archived, "the table stays in RAM");
+}
+
+#[test]
+fn one_changed_byte_of_the_tables_key_makes_it_another_librarys() {
+    let built = three();
+    for at in CRC.chain(COUNT) {
+        let mut data = THREE_PAGE_TABLE.to_vec();
+        data[at] ^= 0x01;
+        untouched(built, &format!("byte {at} changed"), data);
+    }
+}

@@ -382,6 +382,8 @@ mod speed;
 mod stage;
 #[path = "app_pages/store_rule.rs"]
 mod store_rule;
+#[path = "app_pages/store_pages.rs"]
+mod store_pages;
 #[path = "app_pages/stubs.rs"]
 mod stubs;
 #[path = "app_pages/table.rs"]

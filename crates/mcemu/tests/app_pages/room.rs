@@ -10,7 +10,7 @@ const PAGE: u32 = 16384;
 #[test]
 fn every_code_page_fits_and_the_build_says_how_much_it_uses() {
     for (name, built) in [("plain", plain()), ("with a library", with_library())] {
-        assert_eq!(built.used.len(), 3, "{name}: one line for each code page");
+        assert_eq!(built.used.len(), 4, "{name}: one line for each code page");
         for (page, used) in built.used.iter().enumerate() {
             println!("{name}: code page {page} uses {used} of {PAGE} bytes");
             assert!(*used > 0 && *used <= PAGE, "{name}: page {page}: {used}");
@@ -189,12 +189,12 @@ fn libpage_and_appstatus_must_lie_inside_kd_scratch() {
     assert!(why.contains("must lie inside KD_SCRATCH"), "{why}");
 }
 
-/// The far call's code is 63 bytes from FAR_CALL, the length crates/mcsend/tests/tifile.rs compares
+/// The far call's code is 78 bytes from FAR_CALL, the length crates/mcsend/tests/tifile.rs compares
 /// on the pages of its fixture.
 #[test]
-fn the_far_call_is_63_bytes_long() {
+fn the_far_call_is_78_bytes_long() {
     let built = plain();
-    assert_eq!(built.label("far_end") - built.label("far_jump"), 63);
+    assert_eq!(built.label("far_end") - built.label("far_jump"), 78);
 }
 
 #[test]
