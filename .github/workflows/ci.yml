@@ -220,15 +220,7 @@ jobs:
       - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcpack --test export -- --ignored --exact the_shipped_libraries_repack_from_their_export_to_the_same_records
       - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcpack --test export -- --ignored --exact rejected::the_shipped_libraries_export_the_same_bytes_either_way
       - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcedit --test replay -- --ignored --exact theorems_with_a_late_float_are_rebuilt_as_new_proofs
-      - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcedit --test trial_libraries -- --ignored --exact the_numbering_is_the_librarys
-      - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcedit --test trial_libraries -- --ignored --exact every_theorems_log_opens_to_the_session_the_direct_path_gave_and_exports
-      - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcedit --test trial_libraries -- --ignored --exact the_caps_refuse_exactly_these_theorems
-      - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcedit --test trial_libraries -- --ignored --exact only_opabbii_and_relopabi_end_stuck_on_a_bare_unknown
-      - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcedit --test trial_libraries -- --ignored --exact notnotri_closes_its_bare_unknown_with_a_hypothesis_and_finishes
-      - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcedit --test trial_libraries -- --ignored --exact the_theorems_binding_an_unknown_leaves_unfinished_are_these
-      - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcedit --test trial_libraries -- --ignored --exact the_proofs_that_need_a_compound_term_end_stuck_or_as_another_valid_proof
-      - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcedit --test trial_libraries -- --ignored --exact goals_unknowns_and_heap_bytes_stay_under_the_caps
-      - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcedit --test trial_libraries -- --ignored --exact auto_finds_more_in_candidate_order_than_in_database_order
+      - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 9 cargo test --release --locked -p mcedit --test trial_libraries -- --ignored
 
   library-screens:
     needs: [changes, libraries]
