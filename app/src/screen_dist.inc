@@ -37,10 +37,11 @@
 ; pair of row 23 placing pairs with nothing drawn, at 13,869 T-states a pair with its reads on frrlem1 and 13,610 on a library of
 ; 47 rows of 5 or 6 pairs (81,663 more for the scroll into row 24 than into row 23, the 6 pairs of row 23 placed). A scroll into
 ; row 24 of that library takes 281,311 and into row 25 349,248, over the budget of 300,000 from row 25, and each row further
-; adds the pairs walked at about those 13,600 a pair: 3,929,710 into row 275 of 276 rows of one pair of wide tokens. No shipped
-; assertion has more than six rows. The pointer to the next pair
-; is 24 bits, and dist_next carries into its high byte. A packed library never crosses there: mcpack keeps every record, at most
-; CHUNK, 16,384 bytes, between two consecutive multiples of 4000h, and 10000h is one, so no pair list straddles it;
+; adds the pairs walked at about those 13,600 a pair on that library. On 276 rows of one pair of wide tokens the scroll into row
+; 275 takes 3,929,710 and the one into row 23 117,268, so each of the 251 pairs it walks more costs 15,189 with its reads. No
+; shipped assertion has more than six rows. The pointer to the next pair is 24 bits, and dist_next carries into its high byte. A
+; packed library never crosses there: mcpack keeps every record, at most CHUNK, 16,384 bytes, between two consecutive multiples
+; of 4000h, and 10000h is one, so no pair list straddles it;
 ; dist_straddle.rs moves a record by hand to test the carry.
 ;
 ; Partial draws, as scr.z80 says. UP and DOWN that move the first row store DIST_DOWN, 1, or DIST_UP, 2, in scr_patch and in
@@ -51,10 +52,10 @@
 ; zeroes the row that enters, and draws the pairs of the entering row only, row top + 5 at text row 6 going down and row top at
 ; text row 1 going up. For an entering row under 23 the pairs left are the table's next entry less its own, so the walk ends
 ; when the row's pairs are taken and its read is of that many pairs; for row 23 and past it the walk goes on to the first pair of
-; the row after it, which it has read and placed to find the row's end. It draws no title and no
-; keys, since the title does not depend on the first row, and the canvas marks text rows 1 to 6, so the blit sends 7Eh. Any
-; refused read, of the record, the run or a glyph, stores 0 in scr_patch and draws everything from the start, which clears
-; whatever the partial draw had done. DV_NOTE is never stale: scr_patch is not 0 only after the latest scr_key ran dist_key,
+; the row after it, which it has read and placed to find the row's end, or to the end of the list when the row is the last. It
+; draws no title and no keys, since the title does not depend on the first row, and the canvas marks text rows 1 to 6, so the
+; blit sends 7Eh. Any refused read, of the record, the run or a glyph, stores 0 in scr_patch and draws everything from the
+; start, which clears whatever the partial draw had done. DV_NOTE is never stale: scr_patch is not 0 only after the latest scr_key ran dist_key,
 ; which wrote both, and the shell draws once after every key that answers SCR_REDRAW.
 ;
 ; Derived state, in APP_TEXT from DV_ASSERT to DV_END, rebuilt by every enter and every draw but for the table and the note:
@@ -96,8 +97,9 @@
 ;              refusals. In a full draw a refusal of far_lib_record leaves the right of the title empty and draws no row and no
 ;              "none", a refusal of far_lib_label an empty label, a refusal of far_lib_read or far_lib_glyph stops the walk with
 ;              the pairs before the pair it was reading or placing drawn and nothing of that pair, a pair being drawn when its
-;              second token has been read. Only a refusal in the enter pushes the error notice; dist_key calls nothing, so it
-;              is never refused.
+;              second token has been read, but for a pair with a token of DIST_COPY_SIZE codes or more: dist_ink reads both
+;              tokens again as it draws, and a refusal of the second token's read leaves the pair's first token and the comma
+;              drawn. Only a refusal in the enter pushes the error notice; dist_key calls nothing, so it is never refused.
 ; Flags: undefined on return but for dist_enter's Z, which is the status in A. After CLEAR the theorem screen's enter finds in
 ; FM_SCRATCH the codes of the last token this screen read, or its label, and reads none of them: FM_SCRATCH holds nothing
 ; between calls, and the enter writes TV_LABEL and every buffer it reads before it reads them.
@@ -125,14 +127,20 @@
 ; dist_forced.rs measures by taking it after each, for the enter and the full draw. On its assertion the enter is deepest in the
 ; seven instructions of lr_cmp24 from its push hl to its ld b,(hl), the full draw in the eleven of ui_text_width from its push
 ; hl to the end of GLYPH_ADV, and none of them runs with interrupts off. The enter then takes 32 and the draw 36 on the
-; reference OS, where the keypad scan at pc 047D writes 10, and 26 and 30 on the stub OS, whose handler writes 4. On the
+; reference OS with F2 held, where the keypad scan at pc 047D writes 10, and 26 and 30 on the stub OS, whose handler writes 4. On the
 ; reference OS at both speeds and on the stub at speed 0 the shell's timer is not pending at the draw's deepest instructions, so
 ; the 36 and the 30 there are bounds the shell does not produce, while on the stub at speed 1 it is produced and the enter's 32
 ; and 26 need no wait at either speed. The tests accept the masked figure up to the forced one for the enter and the draw, and a
-; run that takes no interrupt there falls between. The partial draw's deepest instructions are the enter's seven of lr_cmp24, and
-; dist_forced_scroll.rs takes the interrupt after each of them, down and up, at both speeds: 26 on the stub OS, whose handler
-; writes 4 there, and 26 on the reference OS, where the handler writes 4 as well, lowest at pc 0237 and not at the keypad scan,
-; so its 32 is a bound the tests do not reach.
+; run that takes no interrupt there falls between. The partial draw's deepest instructions are the seven of lr_cmp24 again,
+; reached through far_lib_glyph whether the pair is copied aside or read twice, and dist_forced_scroll.rs takes the interrupt
+; after each of them, down and up, at both speeds, for SEVEN, for a pair with a token of 128 codes (24 masked) and for the
+; scrolls of dvall into rows 23 and 24. The stub OS's handler writes 4 there: 26, or 28 over the long pair. On the reference OS
+; the handler depends on the interrupt mask the held arrow key leaves, 0Fh or, for an UP after a run of DOWNs, 0Bh. At 0Fh the OS's second timer is pending with
+; the first, its handler is served first and writes 4 lowest at pc 0237 without scanning: 26 (28). With that timer out of the
+; mask the first timer's handler goes through the keypad scan to the key's own processing and writes 16 lowest at pc 2B62: 38
+; (40 over the long pair), the bound for a draw with an arrow held. At 0Bh, which F2 leaves, it is the scan's 10 at 047D as for
+; the enter and the full draw, which run with F2 held and stop there: 34 over the long pair. The full draw a refusal falls back
+; to runs with the arrow held too; its 26 and the 16 are not measured together.
 ; Calls: far_lib_record, far_lib_read, far_lib_glyph and far_lib_label through list_label_text, far_ui_text_width, far_ui_text,
 ; far_ui_clear, far_ui_shift_rows, far_ui_truncate, far_ui_title, far_ui_text_centered, far_ui_soft_keys, and app_stage_block,
 ; app_strcpy, app_dec16 and list_room on this page.

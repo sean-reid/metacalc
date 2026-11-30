@@ -255,7 +255,7 @@ dist_note:
 	ret
 
 ; Places every pair as mcglyph's place does, a pair being its two tokens, a comma and 2 columns wide, 3
-; columns after the one before it on a row, from the pair dist_enter or dist_seek has set up. With DV_MODE 0
+; columns after the one before it on a row, from the pair dist_count or dist_seek has set up. With DV_MODE 0
 ; it draws nothing, notes where each of the first DIST_TABLE_ROWS rows starts and leaves the last row's number
 ; in DV_ROW, FFFFh for no pair. With DV_MODE 1 it draws each pair of the rows DV_TOP + DV_SKIP to DV_TOP +
 ; DV_STOP - 1 as it places it and stops when the pairs left are taken or at the first pair of the next row. Out: A = the
