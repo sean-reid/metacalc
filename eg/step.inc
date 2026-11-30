@@ -1,0 +1,347 @@
+; The marks a step comes back to, rolling back, conditions, and the checks after a unification.
+
+; HL = base + offset of the workspace, destroying DE.
+#macro EG_VP(off)
+	push ix
+	pop hl
+	ld de,off
+	add hl,de
+#endmacro
+
+; in: A = a goal's id. out: HL = its entry. Destroys DE.
+eg_goal_ptr:
+	ld l,a
+	ld h,0
+	ld d,h
+	ld e,l
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	or a
+	sbc hl,de
+	EG_LDE(0)
+	add hl,de
+	ld de,EG_GOALS
+	add hl,de
+	ret
+
+; Notes the counts, the heap top, the open goal count and the entry of goal V_GOALID, and empties
+; the trail.
+eg_marks:
+	ld a,(ix+V_NGOAL)
+	ld (ix+V_MARK_GOAL),a
+	ld a,(ix+V_NUNK)
+	ld (ix+V_MARK_UNK),a
+	ld l,(ix+V_HEAP)
+	ld h,(ix+V_HEAP+1)
+	ld (ix+V_MARK_HEAP),l
+	ld (ix+V_MARK_HEAP+1),h
+	ld a,(ix+V_NCOND)
+	ld (ix+V_MARK_COND),a
+	ld a,(ix+V_NOPEN)
+	ld (ix+V_MARK_NOPEN),a
+	xor a
+	ld (ix+V_TRAIL),a
+	ld a,(ix+V_GOALID)
+	call eg_goal_ptr
+	push hl
+	EG_VP(V_MARK_ENTRY)
+	ex de,hl
+	pop hl
+	ld bc,7
+	ldir
+	ret
+
+; Puts back what eg_marks noted: the bindings made to older unknowns, the counts, the heap top
+; and the goal's entry. The bytes above the tops of the tables stay as the step left them.
+eg_rollback:
+	ld a,(ix+V_TRAIL)
+rb_loop:
+	or a
+	jr z,rb_done
+	dec a
+	ld (ix+V_TRAIL),a
+	push af
+	EG_PTR(EG_TRAIL)
+	pop af
+	ld e,a
+	ld d,0
+	add hl,de
+	ld a,(hl)
+	ld l,a
+	ld h,0
+	ld d,h
+	ld e,l
+	add hl,hl
+	add hl,de
+	EG_LDE(0)
+	add hl,de
+	ld de,EG_UNK
+	add hl,de
+	xor a
+	ld (hl),a
+	inc hl
+	ld (hl),a
+	ld a,(ix+V_TRAIL)
+	jr rb_loop
+rb_done:
+	ld a,(ix+V_MARK_GOAL)
+	ld (ix+V_NGOAL),a
+	ld a,(ix+V_MARK_UNK)
+	ld (ix+V_NUNK),a
+	ld l,(ix+V_MARK_HEAP)
+	ld h,(ix+V_MARK_HEAP+1)
+	ld (ix+V_HEAP),l
+	ld (ix+V_HEAP+1),h
+	ld a,(ix+V_MARK_COND)
+	ld (ix+V_NCOND),a
+	ld a,(ix+V_MARK_NOPEN)
+	ld (ix+V_NOPEN),a
+	ld a,(ix+V_GOALID)
+	call eg_goal_ptr
+	push hl
+	EG_VP(V_MARK_ENTRY)
+	pop de
+	ld bc,7
+	ldir
+	ret
+
+; in: A = the unknown id. out: HL = a 2 byte leaf FFh, id in the variables. Destroys DE.
+eg_leaf:
+	ld (ix+V_LEAF+1),a
+	ld (ix+V_LEAF),$FF
+	EG_VP(V_LEAF)
+	ret
+
+; The distinct variable check of the model: for each stored condition in order, whether its two
+; terms are ground, then whether they share a variable or hold a pair the theorem does not
+; declare. See the header for the visits. out: Z, or NZ and A = EG_DISTINCT or EG_TOO_LARGE.
+eg_dv:
+	xor a
+	ld (ix+V_STEP),a
+dv_next:
+	ld a,(ix+V_STEP)
+	cp (ix+V_NCOND)
+	jr nz,dv_cond
+	xor a
+	ret
+dv_cond:
+	add a,a
+	push af
+	EG_PTR(EG_COND)
+	pop af
+	ld e,a
+	ld d,0
+	add hl,de
+	ld a,(hl)
+	inc hl
+	ld b,(hl)
+	ld (ix+V_PAIRCNT),b
+	call eg_leaf
+	ld (ix+V_WMODE),1
+	call eg_walk
+	jr z,dv_a_ground
+	cp 1
+	jr z,dv_skip
+	ret
+dv_a_ground:
+	ld a,(ix+V_PAIRCNT)
+	call eg_leaf
+	ld (ix+V_WMODE),1
+	call eg_walk
+	jr z,dv_both
+	cp 1
+	jr z,dv_skip
+	ret
+dv_both:
+	EG_PTR(EG_VSET)
+	push hl
+	ld b,EG_VSET_SIZE
+	xor a
+dv_clear:
+	ld (hl),a
+	inc hl
+	djnz dv_clear
+	pop hl
+	ld (ix+V_SETP),l
+	ld (ix+V_SETP+1),h
+	ld a,(ix+V_STEP)
+	call eg_cond_ids
+	ld a,b
+	push af
+	ld a,c
+	call eg_leaf
+	ld (ix+V_WMODE),2
+	call eg_walk
+	jr z,dv_a_set
+	pop bc
+	ret
+dv_a_set:
+	ld l,(ix+V_SETP)
+	ld h,(ix+V_SETP+1)
+	ld de,16
+	add hl,de
+	ld (ix+V_SETP),l
+	ld (ix+V_SETP+1),h
+	pop af
+	call eg_leaf
+	ld (ix+V_WMODE),2
+	call eg_walk
+	ret nz
+	call eg_pair_check
+	ret nz
+dv_skip:
+	inc (ix+V_STEP)
+	jp dv_next
+
+; in: A = a condition's number. out: C = its first unknown, B = its second. Destroys DE, HL.
+eg_cond_ids:
+	add a,a
+	push af
+	EG_PTR(EG_COND)
+	pop af
+	ld e,a
+	ld d,0
+	add hl,de
+	ld c,(hl)
+	inc hl
+	ld b,(hl)
+	ret
+
+; in: DE = a 16 byte set, C = an index. out: C = the first member at or above it, 128 when none.
+; Destroys A, B, HL.
+eg_nextbit:
+	ld a,c
+	cp 128
+	ret nc
+	and 7
+	ld b,a
+	ld a,c
+	rrca
+	rrca
+	rrca
+	and $1F
+	ld l,a
+	ld h,0
+	add hl,de
+	ld a,(hl)
+	inc b
+	dec b
+	jr z,nb_chk
+nb_sh:
+	srl a
+	djnz nb_sh
+nb_chk:
+	or a
+	jr z,nb_next
+nb_z:
+	bit 0,a
+	ret nz
+	srl a
+	inc c
+	jr nb_z
+nb_next:
+	ld a,c
+	or 7
+	inc a
+	ld c,a
+	jr eg_nextbit
+
+; in: B = the lower variable, C = the higher. out: Z when the theorem declares the pair.
+; Destroys A, DE, HL.
+eg_declared:
+	EG_PTR(EG_PAIRS)
+	ld a,(ix+V_NPAIR)
+	or a
+	jr z,dc_none
+	ld e,a
+dc_loop:
+	ld a,(hl)
+	inc hl
+	cp b
+	ld a,(hl)
+	inc hl
+	jr nz,dc_next
+	cp c
+	ret z
+dc_next:
+	dec e
+	jr nz,dc_loop
+dc_none:
+	ld a,1
+	or a
+	ret
+
+; The two sets of a ground condition are at V_SETP - 16 and V_SETP. out: Z, or NZ and A =
+; EG_DISTINCT for a shared variable or an undeclared pair, EG_TOO_LARGE past the visit cap.
+eg_pair_check:
+	ld l,(ix+V_SETP)
+	ld h,(ix+V_SETP+1)
+	ld de,-16
+	add hl,de
+	ld (ix+V_RETURN),l
+	ld (ix+V_RETURN+1),h
+	ld de,16
+	add hl,de
+	ex de,hl
+	ld l,(ix+V_RETURN)
+	ld h,(ix+V_RETURN+1)
+	ld b,16
+pr_and:
+	ld a,(de)
+	and (hl)
+	jr nz,pr_bad
+	inc hl
+	inc de
+	djnz pr_and
+	ld (ix+V_TMP),0
+pr_x:
+	ld c,(ix+V_TMP)
+	ld e,(ix+V_RETURN)
+	ld d,(ix+V_RETURN+1)
+	call eg_nextbit
+	ld a,c
+	cp 128
+	jr nc,pr_ok
+	ld (ix+V_TMP),c
+	ld (ix+V_TMP+1),0
+pr_y:
+	ld l,(ix+V_RETURN)
+	ld h,(ix+V_RETURN+1)
+	ld de,16
+	add hl,de
+	ex de,hl
+	ld c,(ix+V_TMP+1)
+	call eg_nextbit
+	ld a,c
+	cp 128
+	jr nc,pr_xnext
+	ld (ix+V_TMP+2),c
+	call eg_visit
+	ret nz
+	ld a,(ix+V_TMP)
+	ld c,(ix+V_TMP+2)
+	cp c
+	jr c,pr_lo
+	ld b,c
+	ld c,a
+	jr pr_look
+pr_lo:
+	ld b,a
+pr_look:
+	call eg_declared
+	jr nz,pr_bad
+	ld a,(ix+V_TMP+2)
+	inc a
+	ld (ix+V_TMP+1),a
+	jr pr_y
+pr_xnext:
+	inc (ix+V_TMP)
+	jr pr_x
+pr_ok:
+	xor a
+	ret
+pr_bad:
+	ld a,EG_DISTINCT
+	or a
+	ret

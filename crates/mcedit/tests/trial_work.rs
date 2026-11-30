@@ -1,8 +1,6 @@
 mod support;
 
-use mcedit::{
-    Cap, Clash, Error, GoalId, MAX_CONDITIONS, MAX_FRAMES, MAX_VISITS, Store, TermId, Trial,
-};
+use mcedit::{Cap, Clash, Error, GoalId, MAX_CONDITIONS, MAX_FRAMES, MAX_VISITS, Store, TermId};
 use mcpack::mm::{Database, Kind, Sym};
 use std::collections::HashMap;
 use support::{catalog, id, snapshot, start};

@@ -237,6 +237,7 @@ name = "mcemu"
 version = "0.1.0"
 dependencies = [
  "cc",
+ "mcedit",
  "mcglyph",
  "mcpack",
  "mcui",

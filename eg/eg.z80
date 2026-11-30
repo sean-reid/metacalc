@@ -1,0 +1,117 @@
+; The editor's engine: terms, goals, unknowns and conditions in a workspace, built from the
+; library through the reader. Header to be written with the code.
+
+; The editor's engine: the terms, goals, unknowns and distinct variable conditions of a proof in
+; progress, built from the library through the reader and checked as crates/mcedit's Trial does. It
+; has no screen and keeps no state outside the workspace. Built so far: start a session on a
+; theorem, apply an assertion to a goal, close a goal with a hypothesis. Not built: the step log,
+; opening and replaying one, undo, resolving a term to bytes, the next goal, the finish that binds
+; the unknowns left, the candidate scan.
+;
+; Memory. The workspace, EG_SIZE bytes, is placed by the caller anywhere in the memory the caller
+; sees and passed in IX at every entry. Everything stored in it is an offset from its base, so it
+; may move between calls; the engine keeps no address of it across a return. Offset 0 holds the
+; variables, so no term starts there and a binding of 0 is an unbound unknown. In order, with the
+; sizes of eg/ram.inc: the variables (EG_VARS), 96 goals of 7 bytes, 255 unknowns of 3, the heap
+; of 1,400 bytes, 192 conditions of 2, the syntax arities (128), the theorem's hypotheses (32
+; words) and its disjoint pairs (40 of 2), which are the session; then the scratch a step may
+; change: the trail (256), the frames (32 of 5), the variable ranks (128), the variable sets (32)
+; and the tree lengths with their heap offsets (33 of 4). The fixed block, 194 bytes in bank B at
+; EG_FIXED, holds the base of the current call (written at every entry before it is read) and the
+; buffer lib_read fills. The spare page is never mapped by the engine: it works with the mapping
+; the caller has, the reader maps the page only inside lib_read, and the engine touches no
+; workspace byte while it does.
+;
+; Terms. A term is the library's preorder tree: 00h to 7Eh a syntax index whose arity (EG_ARITY)
+; says how many subterms follow, 80h to FEh the theorem's variable of that index less 80h, and an
+; unknown is the leaf FFh and its id. A goal entry is the term's offset (2), the state in bits 0
+; and 1 of byte 2 (0 open, 1 applied, 2 closed) with the children in bits 2 to 7, the assertion
+; number or the hypothesis index (2), the first unknown of the apply and the first child. An
+; unknown entry is the offset of its binding (2) and the index of the variable it renames.
+;
+; Calling. Every entry takes IX = the workspace and returns A = the status, the zero flag set
+; exactly when A is 0, with IY kept and every other register destroyed. The reader must be open.
+; Interrupts and ports 5, 7 and 20 are as the caller had them on every exit, whatever the status;
+; the reader turns interrupts off for the two hops of each read and back on. The engine runs on
+; the caller's stack; its depth is not yet measured.
+;
+;   eg_start      in:  HL = the number of a theorem with trees
+;                 out: A = status. Reads the counts, the syntax arities, the theorem's record and
+;                      trees; puts its hypotheses and then its conclusion on the heap, with the
+;                      variables kept as variables; goal 0 open. EG_LIBRARY for more than 127
+;                      variables, 127 syntax axioms or 16,384 assertions, a tree of more than 192
+;                      bytes or one that is not whole; EG_THEOREM for a number that is not a
+;                      theorem with trees, more than 32 essential hypotheses or 40 disjoint pairs;
+;                      EG_CAP_HEAP when the statement passes 1,400 bytes. A start that is refused
+;                      leaves no session (EG_NO_SESSION from the entries below).
+;   eg_apply      in:  A = a goal, HL = an assertion number, DE = 0 or a hook
+;                 out: A = status; on 0 HL = the visits the step made and E = the goals left open.
+;                      The hook is called with HL = the number and returns A nonzero when the
+;                      assertion is barred; it keeps IY.
+;   eg_close      in:  A = a goal, HL = the index of an essential hypothesis of the theorem
+;                 out: as eg_apply.
+;
+; Refusals, in the order a step is checked: EG_NO_SESSION, EG_BARRED, EG_NO_GOAL, EG_NOT_OPEN,
+; EG_NOT_ASSERTION (a number past the library, or an assertion with no tree), EG_FORWARD (not
+; before the theorem), EG_BARE (the goal is an unbound unknown), the caps in the order
+; EG_CAP_GOALS (96), EG_CAP_UNKNOWNS (255), EG_CAP_HEAP (1,400), EG_CAP_CONDS (192), then
+; unification (EG_CONSTRUCTOR, EG_OCCURS), the distinct variable check (EG_DISTINCT), and the
+; closing of new goals equal to a hypothesis; the frames and visits caps (EG_TOO_LARGE) are met in
+; whichever of those three reaches them first. A close is checked as EG_NO_SESSION, EG_NO_GOAL,
+; EG_NOT_OPEN, EG_NO_HYP, unification, the distinct variable check. A step refused by the reader
+; answers the reader's status. A refused step changes only scratch: the bytes above the tops of
+; the goal, unknown, heap and condition tables, the transient region from EG_TRAIL, and every
+; variable but V_NGOAL, V_NUNK, V_HEAP, V_NCOND, V_NHYP, V_NPAIR, V_THEOREM, V_NSYN, V_NCONST,
+; V_NOPEN and V_STATE.
+;
+; Visits. One visit is counted for each pair of terms examined by unification or equality after
+; the unknowns bound at each side are followed, for each node examined by the occurs check, for
+; each node examined by the scan of a condition's terms for unknowns and for variables, and for
+; each pair of variables looked up in the theorem's pairs. A step may make 2,048. A frame is one
+; side of such a pair or node that was reached through a bound unknown, held until the last node
+; of that term is done; 32 may be held at once. crates/mcedit counts the same, and the oracle in
+; crates/mcemu/tests/eg compares the count after every step.
+;
+; The library. At most 127 variables, 127 syntax axioms and 16,384 assertions; no syntax axiom has
+; a disjoint pair (the engine does not look); a record's floats are exactly the variables of its
+; statement, so the trees of an assertion are its essential hypotheses and conclusion; the
+; variables of an assertion rise with their index as the floats do.
+
+#include "eg/ram.inc"
+
+EG_BARRED           .equ 80
+EG_NO_GOAL          .equ 81
+EG_NOT_OPEN         .equ 82
+EG_NOT_ASSERTION    .equ 83
+EG_FORWARD          .equ 84
+EG_NO_HYP           .equ 85
+EG_BARE             .equ 86
+EG_CAP_GOALS        .equ 87
+EG_CAP_UNKNOWNS     .equ 88
+EG_CAP_HEAP         .equ 89
+EG_CONSTRUCTOR      .equ 90
+EG_OCCURS           .equ 91
+EG_DISTINCT         .equ 92
+EG_TOO_LARGE        .equ 93
+EG_MORE             .equ 94
+EG_BAD_LOG          .equ 95
+EG_LIBRARY          .equ 96
+EG_THEOREM          .equ 97
+EG_UNDO_NONE        .equ 98
+EG_CAP_CONDS        .equ 99
+EG_NO_SESSION       .equ 100
+
+; A reader call; the cross-page stub destroys IX, so the base is loaded again after it.
+#macro EG_CALL(target)
+	call target
+	ld ix,(EG_BASE)
+#endmacro
+
+#include "eg/read.inc"
+#include "eg/copy.inc"
+#include "eg/start.inc"
+#include "eg/unify.inc"
+#include "eg/uni.inc"
+#include "eg/step.inc"
+#include "eg/apply.inc"
+#include "eg/close.inc"
