@@ -1,12 +1,5 @@
 ; The 16 shift blocks of 256 bytes at ui_vblk, with the code that sits in the padding of their heads and
 ; tails and in the empty block, and the hole before ui_vblk.
-#ifdef FM_EMBEDDED
-fm_hole_trim:
-#include "fm/trim.inc"
-#if (($-1)>>8) != (fm_hole_trim>>8)
- .error "fm/trim.inc outgrew the hole before ui_vblk"
-#endif
-#endif
 	.fill (256-($&255))&255,0
 ui_vblk:
 #if (ui_vblk&255) != 0

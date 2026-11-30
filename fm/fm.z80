@@ -410,7 +410,7 @@
 .org $4000
 #endif
 
-; fm/drop.inc and fm/trim.inc are not included here: ui/glyph.inc places each whole in a hole of the
+; fm/drop.inc is not included here: ui/jumpblocks.inc places it whole in the padding of one of the
 ; canvas's aligned blocks when FM_EMBEDDED is defined. fm/put.inc ends the file then.
 #include "fm/ram.inc"
 #include "fm/session.inc"
@@ -426,6 +426,7 @@
 #include "fm/step.inc"
 #include "fm/nodes.inc"
 #include "fm/tree.inc"
+#include "fm/trim.inc"
 #ifdef FM_EMBEDDED
 #include "fm/put.inc"
 #endif
