@@ -2,7 +2,7 @@
 //! call, whether the title gets the mark. The account is built by hand at each side of the line, the frame the mark
 //! draws is the model's busy frame, and the frames after it are whole.
 
-use crate::frame_counts::{mask_counts_of, reset_mask_counts, rows_differing};
+use crate::frame_counts::rows_differing;
 use crate::proof_depth::{close_fm, held};
 use crate::proof_refusals::fan31;
 use crate::proof_rig::*;
@@ -158,24 +158,35 @@ fn an_account_that_ends_on_the_line_shows_no_mark_and_one_over_it_shows_it_once_
 }
 
 #[test]
-fn a_cold_fm_open_carries_the_account_over_the_line_before_it_runs() {
-    let mut p = pending();
-    close_fm(&mut p);
-    let (line, fm, open) = (
-        equate(&p, "PVW_BUSY_LINE"),
-        equate(&p, "PVW_C_FM"),
-        equate(&p, "PVW_C_OPEN"),
-    );
-    set_cost(&mut p, line - fm - open + 1);
-    call(&mut p);
-    assert_eq!(p.w.list.run.byte("PVW_PHASE"), 2, "fm_drop found fm closed");
-    assert_eq!(flags(&mut p) & 2, 0, "no mark yet");
-    assert_eq!(cost(&mut p), line - open + 1);
-    call(&mut p);
-    assert_eq!(cost(&mut p), line + 1, "the account with the open");
-    assert_eq!(flags(&mut p) & 2, 2, "the mark");
-    assert_eq!(p.w.list.run.byte("PVW_PHASE"), 2, "fm_open has not run");
-    assert_eq!(sent(&mut p), 0x01);
+fn a_cold_fm_open_carries_the_account_over_the_line_before_it_runs_and_ending_on_the_line_it_runs()
+{
+    for over in [false, true] {
+        let mut p = pending();
+        close_fm(&mut p);
+        let (line, fm, open) = (
+            equate(&p, "PVW_BUSY_LINE"),
+            equate(&p, "PVW_C_FM"),
+            equate(&p, "PVW_C_OPEN"),
+        );
+        set_cost(&mut p, line - fm - open + u16::from(over));
+        call(&mut p);
+        assert_eq!(p.w.list.run.byte("PVW_PHASE"), 2, "fm_drop found fm closed");
+        assert_eq!(flags(&mut p) & 2, 0, "no mark yet");
+        assert_eq!(cost(&mut p), line - open + u16::from(over));
+        call(&mut p);
+        assert_eq!(
+            cost(&mut p),
+            line + u16::from(over),
+            "the account with the open"
+        );
+        assert_eq!(flags(&mut p) & 2, 2 * u8::from(over), "the mark");
+        if over {
+            assert_eq!(p.w.list.run.byte("PVW_PHASE"), 2, "fm_open has not run");
+            assert_eq!(sent(&mut p), 0x01);
+        } else {
+            assert_eq!(p.w.list.run.byte("PVW_PHASE"), 3, "fm_open ran");
+        }
+    }
 }
 
 #[test]
@@ -185,44 +196,76 @@ fn clear_after_the_mark_pops_to_the_theorem_screen_whole() {
     set_cost(&mut p, line);
     call(&mut p);
     assert_eq!(flags(&mut p) & 2, 2);
+    p.w.list.ui.set_busy(true);
     p.press(CLEAR, Key::Clear);
+    p.w.list.ui.set_busy(false);
     assert_eq!(p.w.list.run.top_kind(), KIND_THEOREM);
 }
 
-#[test]
-fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture() {
+/// The model's busy frame of fan31's theorem: its pending open with the pending frame and the mark shown.
+fn model_busy_frame(built: &'static crate::built::Built, n: usize) -> Vec<u8> {
+    let mut q = Prover::at(built, n);
+    let ui = &mut q.w.list.ui;
+    ui.press(Key::Enter);
+    ui.set_slow(true);
+    ui.set_busy(true);
+    q.w.list.shown()
+}
+
+/// F1 on the settled fan with the account seeded at 1,000 and `tokens` in PVW_TOK when given: the key resets the
+/// account, never shows a pending frame, and the frame the mark draws is the model's busy frame over the old rows.
+fn f1_with_the_mark(tokens: Option<u16>) {
     let (built, n) = fan31();
-    let busy_title = {
-        let mut p = pending();
-        let line = equate(&p, "PVW_BUSY_LINE");
-        set_cost(&mut p, line);
-        call(&mut p);
-        let frame = p.w.list.run.frame();
-        frame[..96].to_vec()
-    };
     let mut p = Prover::at(built, n);
     p.gate_loud();
     let before = p.w.list.run.frame();
+    let busy = model_busy_frame(built, n);
+    if let Some(t) = tokens {
+        let at = equate(&p, "PVW_TOK");
+        p.w.list.run.shell.app.poke(at, &t.to_le_bytes());
+    }
+    set_cost(&mut p, 1_000);
     p.w.list.run.shell.app.poke(GATE_COUNT, &[0]);
     let seen = p.tap_key(F1);
     assert_eq!(seen, 0, "F1 reached the settled screen");
     p.w.list.run.run(200_000);
     assert_eq!(p.w.list.run.byte("PVW_PHASE"), 9, "F1 started the refit");
     assert_eq!(cost(&mut p), 0, "F1 starts the account over");
-    assert_eq!(flags(&mut p) & 4, 4, "F1 never shows a pending frame");
+    assert_eq!(flags(&mut p) & 6, 4, "F1 never shows a pending frame");
     let line = equate(&p, "PVW_BUSY_LINE");
-    let est = equate(&p, "PVW_C_FM");
-    let _ = est;
-    set_cost(&mut p, line);
-    call(&mut p);
+    match tokens {
+        None => set_cost(&mut p, line),
+        Some(t) => assert!(24 * t > line, "the refit's own estimate is over the line"),
+    }
+    let list = &mut p.w.list;
+    list.run.shell.at_rest();
+    list.run.shell.expect_idle_frame();
+    list.run
+        .shell
+        .expect_mask(crate::frame_rig::Mask::Exact(0x01));
+    list.run.shell.app.poke(GATE_COUNT, &[1]);
+    let frame = list.run.next_blit();
+    assert!(
+        frame[..96] == busy[..96],
+        "the title row is the model's busy title"
+    );
+    assert!(frame[96..] == before[96..], "the rows of the old picture");
+    assert_eq!(rows_differing(&frame, &before), 0x01, "the title row alone");
     assert_eq!(flags(&mut p) & 2, 2, "the mark is shown");
     assert_eq!(p.w.list.run.byte("PVW_PHASE"), 9, "the refit has not run");
-    let frame = p.w.list.run.frame();
-    assert_eq!(&frame[..96], &busy_title[..], "the title row");
-    assert_eq!(&frame[96..], &before[96..], "the rows of the old picture");
-    assert_eq!(rows_differing(&frame, &before), 0x01);
-    reset_mask_counts();
-    assert!(mask_counts_of(KIND_PROOF).is_empty());
+    if let Some(t) = tokens {
+        assert_eq!(cost(&mut p), 24 * t, "the account is the refit's estimate");
+    }
+}
+
+#[test]
+fn f1_on_a_view_whose_account_is_set_to_the_line_shows_the_mark_over_the_old_picture() {
+    f1_with_the_mark(None);
+}
+
+#[test]
+fn f1_on_a_view_whose_refit_estimate_alone_is_over_the_line_shows_the_mark_before_the_refit() {
+    f1_with_the_mark(Some(200));
 }
 
 pub fn at_phase(p: &mut Prover, phase: u8) {
@@ -267,19 +310,36 @@ pub fn estimate(p: &mut Prover, phase: u8) -> u16 {
 
 #[test]
 fn the_mark_comes_before_a_whole_call_whose_estimate_carries_the_account_over_the_line() {
-    for (phase, name) in [(8u8, "fm_nodes"), (9, "fm_fit_each")] {
+    for (phase, name, advance) in [
+        (8u8, "fm_nodes", false),
+        (8, "fm_nodes of a subgoal", true),
+        (9, "fm_fit_each", false),
+    ] {
         let line = equate(&pending(), "PVW_BUSY_LINE");
         for over in [false, true] {
             let mut p = pending();
             at_phase_with(&mut p, phase, true);
+            if advance {
+                set_cost(&mut p, 0);
+                call(&mut p);
+                assert_eq!(byte(&mut p, "PVW_PHASE"), 8, "the next statement's nodes");
+            }
             if phase == 8 {
-                assert_eq!((byte(&mut p, "PVW_I"), byte(&mut p, "PVW_INSTORE")), (0, 1));
-                let at = equate(&p, "PVW_GTOK");
+                let want = u8::from(advance);
+                assert_eq!(
+                    (byte(&mut p, "PVW_I"), byte(&mut p, "PVW_INSTORE")),
+                    (want, 1)
+                );
+                let at = if advance {
+                    equate(&p, "PVW_SUBS")
+                } else {
+                    equate(&p, "PVW_GTOK")
+                };
                 p.w.list.run.shell.app.poke(at, &[250]);
             }
             let est = estimate(&mut p, phase);
             if phase == 8 {
-                assert_eq!(est, 2_500, "a goal of 250 tokens");
+                assert_eq!(est, 2_500, "{name}: a statement of 250 tokens");
             }
             assert!(est > 100, "{name}: the call is a large one, {est} units");
             if phase == 9 {
