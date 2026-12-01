@@ -8,7 +8,7 @@ use crate::shellrig::*;
 use mcui::{Key, State};
 
 use crate::list_kind_rig::code;
-use crate::theorem_rig::KIND_THEOREM;
+use crate::theorem_rig::{KIND_THEOREM, assert_walk_checks, reset_kinds};
 
 const WALK: [u8; 34] = [
     F3, CLEAR, ENTER, F1, F4, CLEAR, DOWN, F3, ENTER, F1, CLEAR, DOWN, F4, F1, UP, F3, CLEAR, DOWN,
@@ -66,7 +66,7 @@ fn replayed(built: &Built, status: &[mcui::Status], log: &[Key]) -> mcui::Ui {
 /// `checking` the walk and the stream press F2 where they
 /// press F4 otherwise, on a table with every assertion settled so that a check has nothing to
 /// verify, and the model follows the checking screen as it does the others.
-fn long_walk(checking: bool) {
+fn long_walk(checking: bool) -> usize {
     let f = if checking { F2 } else { F4 };
     let walk = if checking { WALK_CHECKING } else { WALK };
     let stream = [
@@ -101,6 +101,7 @@ fn long_walk(checking: bool) {
         crate::list_rig::proofs_three(),
     ];
     reset_lcd_checks();
+    let mut opens = 0;
     for built in builds {
         let (data, status) = if checking {
             settled_table(built)
@@ -253,6 +254,7 @@ fn long_walk(checking: bool) {
             "{} stages: keys inside a list by kind {under:?}, theorem screens opened by kind {opened:?}",
             built.stages.len()
         );
+        opens += opened.iter().sum::<usize>();
         println!(
             "{} stages: {hit} letters hit, {missed} missed, F2 ended a find {ended} times",
             built.stages.len()
@@ -320,6 +322,7 @@ fn long_walk(checking: bool) {
         kinds,
         |kind| LCD_CHECKS_FLOOR[usize::from(kind)][usize::from(checking)],
     );
+    opens
 }
 
 /// Frames the walk compared with the LCD's memory by the kind of the screen on top and by whether
@@ -337,12 +340,26 @@ const LCD_CHECKS_FLOOR: [[usize; 2]; 8] = [
 
 #[test]
 fn a_long_walk_through_every_kind_of_screen_in_one_session_is_the_models_at_every_step() {
-    long_walk(false);
+    reset_kinds();
+    let opens = long_walk(false);
+    assert_walk_checks(
+        "a long walk through every kind of screen in one session is t",
+        (0, 0, opens),
+        (2779, 2779, 1275),
+        2007,
+    );
 }
 
 /// The walk through the checking screen: F2 on a stage opens it, and the keys after it, F1 and
 /// CLEAR among them, do what the model's do, with kind 5 reached.
 #[test]
 fn a_long_walk_that_opens_the_checking_screen_is_the_models_at_every_step() {
-    long_walk(true);
+    reset_kinds();
+    let opens = long_walk(true);
+    assert_walk_checks(
+        "a long walk that opens the checking screen is the models at ",
+        (0, 0, opens),
+        (2790, 2790, 1309),
+        2025,
+    );
 }

@@ -126,9 +126,28 @@ pub fn assert_theorem_walk(
     frames: usize,
     held_full: usize,
 ) {
+    assert_walk_checks(what, want, (frames, frames, frames), held_full);
+}
+
+/// `assert_theorem_walk` for a walk where the checks cannot be equal: `checks` is (frames, forced,
+/// bounded) exactly. A forced draw is not compared on a frame a refusal can still decide, and a frame
+/// the walk does not pair with a model's (the checking screen's, a screen another test's rig drew) is
+/// not bounded.
+#[track_caller]
+pub fn assert_walk_checks(
+    what: &str,
+    want: (usize, usize, usize),
+    checks: (usize, usize, usize),
+    held_full: usize,
+) {
     let (cursor, body, full, counts) = walk_frames();
+    println!("{what}: {counts:?}");
     assert_eq!((cursor, body, full), want, "{what}: theorem frames by kind");
-    counts.assert_every_frame_checked_both_ways(what, frames);
+    assert_eq!(
+        (counts.frames, counts.forced, counts.bounded),
+        checks,
+        "{what}: frames checked, with a forced full draw, with a model pair"
+    );
     assert_eq!(counts.full, held_full, "{what}: frames held to FFh");
 }
 
@@ -557,15 +576,18 @@ impl Walker {
         self.mirror = None;
         let list = &mut self.list;
         let depth = list.run.depth();
+        let before = list.shown();
+        list.log.push(Key::Clear);
+        let pending = list.replayed();
+        let want = model::frame(&pending);
+        list.run.shell.expect_model(before, want.clone());
         tap(list, CLEAR);
         let blits = list.run.blits();
         let frame = list.run.next_blit();
         list.seen = (list.var("LV_PREVIEW"), list.var("LV_COUNT"));
         wait_for_blits(list, blits + 1);
         list.run.run(2_000);
-        list.log.push(Key::Clear);
-        let pending = list.replayed();
-        same_frame("back to the list", &frame, &model::frame(&pending));
+        same_frame("back to the list", &frame, &want);
         list.ui = pending;
         assert_eq!(list.run.depth(), depth - 1);
         assert_eq!(list.run.top_kind(), KIND_LIST);
@@ -581,15 +603,14 @@ impl Walker {
     pub fn excursion(&mut self, scan: u8, key: Key) {
         let depth = self.list.run.depth();
         let blits = self.list.run.blits();
+        let notice = model::unavailable(self.built.stage_name(self.stage));
+        let before = self.list.shown();
+        self.list.run.shell.expect_model(before, notice.clone());
         self.tap(scan);
         let frame = self.list.run.next_blit();
         wait_for_blits(&mut self.list, blits + 1);
         self.list.run.run(2_000);
-        same_frame(
-            &format!("{scan:02X}"),
-            &frame,
-            &model::unavailable(self.built.stage_name(self.stage)),
-        );
+        same_frame(&format!("{scan:02X}"), &frame, &notice);
         assert_eq!(self.list.run.depth(), depth + 1);
         assert_eq!(self.list.run.top_kind(), KIND_NOTICE);
         assert_eq!(self.list.run.blits(), blits + 1);

@@ -44,6 +44,7 @@ fn number_drawn(frame: &[u8], row: usize) -> bool {
 
 #[test]
 fn a_hypothesis_starting_one_row_above_the_window_has_no_number_and_one_at_its_first_row_has() {
+    reset_kinds();
     let built = around("theorem-edges", &edges());
     for (label, after, row, drawn) in [("edge0", 4usize, 0isize, false), ("edge1", 3, 1, true)] {
         let n = index_of(built, label);
@@ -69,6 +70,12 @@ fn a_hypothesis_starting_one_row_above_the_window_has_no_number_and_one_at_its_f
             "{label}: the number at row 1"
         );
     }
+    assert_theorem_walk(
+        "a hypothesis starting one row above the window has no number",
+        (0, 0, 2),
+        13,
+        13,
+    );
 }
 
 /// A hypothesis of 251 tokens, each too wide to share a row with another and none a node to fold, then four of
@@ -87,6 +94,7 @@ fn tall() -> Vec<u8> {
 
 #[test]
 fn a_hypothesis_of_251_rows_the_window_starts_250_rows_inside_has_no_number() {
+    reset_kinds();
     let built = around("theorem-tall", &tall());
     let n = index_of(built, "tall");
     let mut walker = Walker::at(built, None, 0, n);
@@ -107,4 +115,10 @@ fn a_hypothesis_of_251_rows_the_window_starts_250_rows_inside_has_no_number() {
     assert!(walker.press(LEFT, Key::Left));
     assert!(walker.press(RIGHT, Key::Right));
     assert_eq!(scroll_of(&walker), scroll, "back at the conclusion");
+    assert_theorem_walk(
+        "a hypothesis of 251 rows the window starts 250 rows inside h",
+        (2, 0, 1),
+        8,
+        6,
+    );
 }
