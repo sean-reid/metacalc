@@ -49,7 +49,8 @@ fn word(m: &mut Machine, at: u16) -> u16 {
 type Vars = (Vec<(u8, Vec<u8>, Vec<u8>)>, u16);
 
 /// Every variable of the OS's symbol table with its bytes, and the free bytes, but for the rig's own
-/// reservation (`Shell::reserve_hooks`), which holds its counters.
+/// reservation (`Shell::reserve_hooks`), which holds its counters. A variable's bytes that lie over the
+/// rig's counters and hooks, which the reference OS's workspace does, read as zero.
 fn variables(w: &mut Walker) -> Vars {
     let m = w.list.run.m();
     let (named, low) = (word(m, 0x9830), word(m, 0x982E));
@@ -66,12 +67,41 @@ fn variables(w: &mut Walker) -> Vars {
         let data = u16::from_le_bytes([b[3], b[2]]);
         let size = usize::from(word(m, data));
         if name != b"SKOOHGIR" {
-            out.push((b[6], name, m.read_ram(data + 2, size)));
+            let mut bytes = m.read_ram(data + 2, size);
+            for at in HOOKS.0..HOOKS.1 {
+                if let Some(i) = usize::from(at).checked_sub(usize::from(data) + 2)
+                    && i < bytes.len()
+                {
+                    bytes[i] = 0;
+                }
+            }
+            out.push((b[6], name, bytes));
         }
         at -= 7 + len;
     }
     let free = word(m, 0x9828) + 1 - word(m, 0x9824);
     (out, free)
+}
+
+/// `a` equals `b`, or the first variable and the offsets where its bytes differ are named.
+#[track_caller]
+fn same_vars(what: &str, a: &Vars, b: &Vars) {
+    assert_eq!(a.0.len(), b.0.len(), "{what}: the count of variables");
+    for (x, y) in a.0.iter().zip(&b.0) {
+        let at: Vec<usize> = (0..x.2.len().min(y.2.len()))
+            .filter(|&i| x.2[i] != y.2[i])
+            .collect();
+        assert!(
+            x.0 == y.0 && x.1 == y.1 && x.2.len() == y.2.len() && at.is_empty(),
+            "{what}: variable {:?} differs at offsets {at:?} of {} and {} bytes: {:?} against {:?}",
+            x.1,
+            x.2.len(),
+            y.2.len(),
+            at.iter().map(|&i| x.2[i]).collect::<Vec<_>>(),
+            at.iter().map(|&i| y.2[i]).collect::<Vec<_>>()
+        );
+    }
+    assert_eq!(a.1, b.1, "{what}: free bytes");
 }
 
 fn names(w: &mut Walker) -> Vec<Vec<u8>> {
@@ -146,6 +176,7 @@ pub fn every(built: &'static Built, real: bool, ns: &[usize]) -> Counts {
             walker.open();
         }
         let before = variables(&mut walker);
+        let appvars = names(&mut walker).len();
         let depth = walker.list.run.depth();
         assert!(walker.key(F4, Key::F4), "assertion {n}: a frame is drawn");
         assert_eq!(walker.list.run.depth(), depth + 1);
@@ -155,11 +186,7 @@ pub fn every(built: &'static Built, real: bool, ns: &[usize]) -> Counts {
                 vars.contains(&b"MCWORK".to_vec()),
                 "assertion {n}: the workspace"
             );
-            assert_eq!(
-                vars.len(),
-                before.0.len() + 2,
-                "assertion {n}: the two variables"
-            );
+            assert_eq!(vars.len(), appvars + 2, "assertion {n}: the two variables");
             let (rows, folded) = shape(&lib, n);
             counts.screens += 1;
             counts.one_row += usize::from(rows == 1);
@@ -243,7 +270,7 @@ fn every_other_key_changes_nothing(real: bool) {
             KIND_TRY,
             "{scan:02X}: the screen stays"
         );
-        assert_eq!(variables(&mut walker), vars, "{scan:02X}: the variables");
+        same_vars(&format!("{scan:02X}"), &variables(&mut walker), &vars);
         assert_eq!(walker.list.run.frame(), frame, "{scan:02X}: the frame");
         assert_eq!(regions(&mut walker), regs, "{scan:02X}: the regions");
     }

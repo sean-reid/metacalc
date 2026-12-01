@@ -326,7 +326,7 @@ impl Shell {
 
     /// Makes a variable over the RAM the rig's counters and hooks use, so that variables the app makes
     /// later lie above them, and puts the hooks' bytes back. The stub OS fills a new variable's data with
-    /// A5h and puts it at the end of the heap, which a 7,900 byte workspace carries past `HOOKS.0`.
+    /// A5h and puts it at the end of the heap, which a 7,700 byte workspace carries past `HOOKS.0`.
     pub fn reserve_hooks(&mut self) {
         self.at_rest();
         let m = &mut self.app.m;
