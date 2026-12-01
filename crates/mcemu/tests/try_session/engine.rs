@@ -195,3 +195,85 @@ fn a_call_writes_only_the_workspace_the_fixed_block_the_readers_state_and_the_st
         "an interrupt was taken during a call with them on"
     );
 }
+
+/// Starts theorem `number` on the engine in `built` and on the model, closes goal 0 with
+/// hypothesis `hyp` on both, and compares the whole state after each.
+fn start_then_close(
+    built: &'static Built,
+    mirror: &Mirror,
+    mut trial: Trial,
+    number: u16,
+    base: u16,
+) {
+    let mut eg = Eg::new(built, base);
+    assert_eq!(eg.call("eg_start", 0xA5, number, false, false).status(), 0);
+    same_session(&State::read(&mut eg), &trial, mirror, "after the start");
+    let hyps = trial.session().hypotheses().to_vec();
+    let at = (0..hyps.len()).find(|&i| {
+        let m = trial.mark();
+        let ok = trial.close(0, hyps[i].0).is_ok();
+        trial.rollback(m);
+        ok
+    });
+    let status = eg
+        .call("eg_close", 0, at.unwrap_or(0) as u16, false, false)
+        .status();
+    match at {
+        Some(i) => {
+            trial.close(0, hyps[i].0).unwrap();
+            assert_eq!(status, 0, "the engine takes the close the model takes");
+        }
+        None => assert_ne!(status, 0, "the engine refuses the close the model refuses"),
+    }
+    same_session(&State::read(&mut eg), &trial, mirror, "after the close");
+    let catalog = trial.catalog().clone();
+    let accepted = (0..catalog.assertion_count().min(400)).find(|&j| {
+        let m = trial.mark();
+        let ok = trial.session().goal_count() > 0
+            && trial.apply(0, catalog.assertion(j).unwrap()).is_ok();
+        trial.rollback(m);
+        ok
+    });
+    if let Some(j) = accepted {
+        trial.apply(0, catalog.assertion(j).unwrap()).unwrap();
+        assert_eq!(
+            eg.call("eg_apply", 0, j as u16, false, false).status(),
+            0,
+            "apply {j}"
+        );
+        same_session(&State::read(&mut eg), &trial, mirror, "after an apply");
+        assert!(State::read(&mut eg).goals() > 1, "the apply made goals");
+    }
+}
+
+#[test]
+#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
+fn a_start_and_a_close_on_a_theorem_of_each_shipped_library_leave_the_state_the_model_has() {
+    let dir = std::env::var("MC_LIBRARIES").expect("MC_LIBRARIES names the built libraries");
+    for name in ["prop", "pred", "ring"] {
+        let src = std::fs::read_to_string(format!("{dir}/{name}.mm")).unwrap();
+        let bytes = std::fs::read(format!("{dir}/{name}.mclib")).unwrap();
+        let db = mcpack::mm::parse(src.into_bytes()).unwrap();
+        let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
+        let crc = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+        let catalog = Catalog::new(&db, &grammar, crc);
+        let mirror = Mirror::new(&db, catalog.clone(), &bytes);
+        let found = (0..catalog.assertion_count()).find_map(|n| {
+            let mut t = Trial::start(catalog.clone(), catalog.assertion(n)?).ok()?;
+            t.set_finish(false);
+            Some((n, t))
+        });
+        let (n, trial) = found.unwrap_or_else(|| panic!("{name} has a theorem the model starts"));
+        let built = around(&format!("try-ship-{name}"), &bytes);
+        for base in [WS_BELOW, WS_ACROSS] {
+            let (db2, bytes2) = (&db, &bytes);
+            let _ = (db2, bytes2);
+            let trial = Trial::start(catalog.clone(), catalog.assertion(n).unwrap()).unwrap();
+            let mut trial = trial;
+            trial.set_finish(false);
+            start_then_close(built, &mirror, trial, n as u16, base);
+        }
+        let _ = trial;
+        println!("{name}: theorem {n} started and closed on the Z80 as on the model");
+    }
+}

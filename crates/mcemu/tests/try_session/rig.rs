@@ -165,7 +165,7 @@ impl Eg {
             hl,
             f: 0xFF,
             bc: 0x1234,
-            de: 0x5678,
+            de: 0,
         };
         self.caller
             .call(KERNEL_PAGE, entry, input, self.base, ei, watch)
