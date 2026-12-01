@@ -5,7 +5,8 @@ use crate::rig::*;
 use crate::session::longest;
 use crate::support::*;
 use crate::ui_support::same_frame;
-use mcui::fold::layout;
+use mcui::expr::Expr;
+use mcui::fold::{Layout, Rect, layout};
 
 type Place = (usize, i16, (u8, u8));
 
@@ -332,11 +333,219 @@ fn each_of_the_three_stops_ends_the_walk_on_the_line_the_header_names() {
     println!(
         "stops: window {carry}, cleared {cleared}, filled the line {extra}, tokens {tokens}, nodes starting below the first line {tops}"
     );
-    assert!(
-        carry > 50 && cleared > 50 && tokens > 50,
-        "{carry} {cleared} {tokens}"
+    assert_eq!(
+        (carry, cleared, extra, tokens, tops),
+        (1431, 714, 27, 1095, 1248)
     );
-    assert!(extra > 5, "no node fills its last line: {extra}");
+}
+
+/// One pass over `window` at x 1, row 0, with the cursor on `node`: the frame, FV_LINE and FV_CC
+/// after it. The frame is checked against fm_draw's with the same cursor and against the host's.
+fn passed(
+    fm: &mut Fm,
+    expr: &Expr,
+    width: usize,
+    node: usize,
+    window: (u8, u8),
+) -> (Vec<u8>, usize, u8) {
+    let place = (1, 0, window);
+    assert_eq!(fm.cursor(NO_CURSOR).status(), 0);
+    fm.clear();
+    assert_eq!(fm.draw(1, 0, width, window).status(), 0);
+    assert_eq!(fm.cursor(node as u8).status(), 0);
+    assert_eq!(pass(fm, place, width).status(), 0);
+    let (line, cc) = (usize::from(var(fm, "FV_LINE")), var(fm, "FV_CC"));
+    let got = fm.frame();
+    let label = format!("node {node}, width {width}, window {window:?}");
+    let none = mcui::fold::Folds::none(expr);
+    same_frame(
+        &format!("{label}, host"),
+        &got,
+        &model_frame_of(expr, &none, width, place, Some(node)),
+    );
+    fm.clear();
+    assert_eq!(fm.draw(1, 0, width, window).status(), 0);
+    same_frame(&format!("{label}, fm_draw"), &got, &fm.frame());
+    (got, line, cc)
+}
+
+type Shape = fn(&Layout, &[Rect], usize) -> bool;
+
+/// The first statement, width and node of the fixture whose layout satisfies `shape`: rects are
+/// the node's runs, the last argument its number.
+fn find(bytes: &[u8], model: &Model, shape: Shape) -> (u16, u8, usize, usize) {
+    for (n, k, _) in statements(&decoded(bytes)) {
+        let expr = model.expr(n, k);
+        let none = mcui::fold::Folds::none(&expr);
+        for width in [94, 60, 30] {
+            let laid = layout(&expr, &none, width);
+            for node in 0..expr.len().min(40) {
+                if shape(&laid, &laid.cursor(&expr, node), node) {
+                    return (n, k, width, node);
+                }
+            }
+        }
+    }
+    panic!("no node of the fixture has the shape");
+}
+
+fn ends_inside_its_line(laid: &Layout, rects: &[Rect], _: usize) -> bool {
+    let r = rects.last().unwrap();
+    r.row + 1 < laid.lines.len()
+        && r.row <= 6
+        && laid.lines[r.row]
+            .tokens
+            .iter()
+            .any(|p| p.x >= r.x + r.width)
+}
+
+fn holds_its_last_line_whole(laid: &Layout, rects: &[Rect], _: usize) -> bool {
+    let r = rects.last().unwrap();
+    let line = &laid.lines[r.row];
+    r.row + 1 < laid.lines.len()
+        && r.row <= 6
+        && r.x == line.tokens[0].x
+        && line.tokens.iter().all(|p| p.x < r.x + r.width)
+}
+
+fn runs_to_the_last_token(laid: &Layout, rects: &[Rect], _: usize) -> bool {
+    let r = rects.last().unwrap();
+    r.row >= 2 && r.row + 1 == laid.lines.len() && r.row <= 6
+}
+
+fn reaches_past_the_first_two_rows(laid: &Layout, rects: &[Rect], _: usize) -> bool {
+    let (first, last) = (rects[0].row, rects.last().unwrap().row);
+    first >= 1 && last >= first + 2 && last <= 7 && last < laid.lines.len()
+}
+
+fn rows_of(
+    model: &Model,
+    (n, k, width, node): (u16, u8, usize, usize),
+) -> (Expr, usize, usize, usize) {
+    let expr = model.expr(n, k);
+    let laid = layout(&expr, &mcui::fold::Folds::none(&expr), width);
+    let rects = laid.cursor(&expr, node);
+    (
+        expr,
+        rects[0].row,
+        rects.last().unwrap().row,
+        laid.lines.len(),
+    )
+}
+
+#[test]
+fn the_window_end_moves_the_walk_by_one_line_at_each_side_of_the_boundary() {
+    let bytes = fixture::nodes_library();
+    let model = Model::new(&bytes);
+    let at = find(&bytes, &model, reaches_past_the_first_two_rows);
+    let (n, k, width, node) = at;
+    let (expr, first, last, _) = rows_of(&model, at);
+    let mut fm = Fm::new(&bytes);
+    fm.built(n, k);
+    let hi = first as u8 + 1;
+    assert!(
+        usize::from(hi) < last,
+        "the node's rows reach hi + 1 or more"
+    );
+    let mut walked = Vec::new();
+    for window in [(0, hi - 1), (0, hi), (0, hi + 1)] {
+        let (frame, line, _) = passed(&mut fm, &expr, width, node, window);
+        assert_eq!(
+            line,
+            usize::from(window.1) + 1,
+            "the walk ends on the window's end, {window:?}"
+        );
+        walked.push((line, frame));
+    }
+    assert_eq!(walked[1].0, walked[0].0 + 1);
+    assert_eq!(walked[2].0, walked[1].0 + 1);
+    assert_ne!(
+        walked[0].1, walked[1].1,
+        "the row at hi - 1 is inverted by the second window only"
+    );
+    assert_ne!(
+        walked[1].1, walked[2].1,
+        "the row at hi is inverted by the third window only"
+    );
+}
+
+#[test]
+fn a_node_that_ends_inside_a_line_clears_the_cursor_flag_and_ends_the_walk_there() {
+    let bytes = fixture::nodes_library();
+    let model = Model::new(&bytes);
+    let at = find(&bytes, &model, ends_inside_its_line);
+    let (n, k, width, node) = at;
+    let (expr, _, last, _) = rows_of(&model, at);
+    let mut fm = Fm::new(&bytes);
+    fm.built(n, k);
+    let (_, line, cc) = passed(&mut fm, &expr, width, node, (0, 255));
+    assert_eq!(line, last + 1, "the walk ends on the node's last line");
+    assert_eq!(cc, 0, "cu_end cleared the flag");
+}
+
+#[test]
+fn a_node_that_holds_its_last_line_whole_is_cleared_by_the_next_line_or_not_at_all() {
+    let bytes = fixture::nodes_library();
+    let model = Model::new(&bytes);
+    let at = find(&bytes, &model, holds_its_last_line_whole);
+    let (n, k, width, node) = at;
+    let (expr, _, last, lines) = rows_of(&model, at);
+    assert!(last + 1 < lines);
+    let mut fm = Fm::new(&bytes);
+    fm.built(n, k);
+    let upto = last as u8 + 1;
+    let (cut, cut_line, cut_cc) = passed(&mut fm, &expr, width, node, (0, upto));
+    assert_eq!(
+        cut_line,
+        last + 2,
+        "the window ends the walk on the line after the node's"
+    );
+    assert_eq!(cut_cc, 1, "the flag is still set");
+    let place = (1, 0, (0, upto));
+    assert_eq!(fm.cursor(NO_CURSOR).status(), 0);
+    let at_cc = fm.rig.label("FV_CC");
+    fm.rig.m.ram_page(SPARE_PAGE)[usize::from(at_cc - SPARE_BASE)] = 1;
+    fm.clear();
+    assert_eq!(fm.draw(1, 0, width, (0, upto)).status(), 0);
+    let none = mcui::fold::Folds::none(&expr);
+    same_frame(
+        "no cursor, the flag left set",
+        &fm.frame(),
+        &model_frame_of(&expr, &none, width, place, None),
+    );
+    assert_ne!(fm.frame(), cut, "the node was inverted before");
+    let (whole, line, cc) = passed(&mut fm, &expr, width, node, (0, 255));
+    assert_eq!(line, last + 2, "the walk takes one more line");
+    assert_eq!(cc, 0, "that line cleared the flag");
+    assert_eq!(fm.cursor(NO_CURSOR).status(), 0);
+    fm.clear();
+    assert_eq!(fm.draw(1, 0, width, (0, 255)).status(), 0);
+    let plain = fm.frame();
+    let from = (last + 1) * 8 * 12;
+    assert_eq!(
+        whole[from..],
+        plain[from..],
+        "nothing is inverted on the extra line"
+    );
+    assert_ne!(
+        whole[..from],
+        plain[..from],
+        "the node's lines are inverted"
+    );
+}
+
+#[test]
+fn a_node_that_runs_to_the_last_token_ends_the_walk_on_the_last_line() {
+    let bytes = fixture::nodes_library();
+    let model = Model::new(&bytes);
+    let at = find(&bytes, &model, runs_to_the_last_token);
+    let (n, k, width, node) = at;
+    let (expr, _, last, lines) = rows_of(&model, at);
+    assert_eq!(last + 1, lines);
+    let mut fm = Fm::new(&bytes);
+    fm.built(n, k);
+    let (_, line, _) = passed(&mut fm, &expr, width, node, (0, 255));
+    assert_eq!(line, lines, "no token is left after the last line");
 }
 
 /// The measured least and most, 17,596 and 38,788, with a ceiling 2 percent over and a floor under.
