@@ -48,6 +48,11 @@ TS_NONE         .equ 4      ; find: no session is open, or a variable of it is m
 ;                  that did not close it. Destroys every register but IY, and OP1.
 ; ts_count    out: A = how many AppVars named MP and four more characters the symbol table holds,
 ;                  mod 256. Reads RAM only. Destroys every register but IY.
+; Cost in T-states on the reference OS at 6 MHz, pinned by the tests of tests/try_session/vars.rs:
+; ts_open 85,306 new, 50,591 saved with a 304 byte log, 473,908 saved with a 100 byte log (the
+; insert moves what lies above it); ts_find 12,953; ts_close 86,422 with 1 or 2 steps, 54,603 with
+; 96 (nothing to cut), 5,228 with no session open (5,465 through far_ts_close, which every launch
+; and putaway pays); ts_count 5,951 with no proof, 12,111 with 16.
 TS_OVERHEAD     .equ 15     ; a symbol table entry of 13 bytes and the size word
 TS_SLACK        .equ 1      ; the byte store_open also keeps free
 TS_MAGIC        .equ $A5
