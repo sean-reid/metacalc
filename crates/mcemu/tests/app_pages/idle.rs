@@ -15,7 +15,8 @@ pub const CARRY: u8 = 1;
 const BANK_C: u16 = 0xC000;
 
 /// Every declared RAM region's bytes, from the build's labels, with the bytes the call itself
-/// writes set to 0: scr_vec, which each dispatch writes with the routine it calls, and the driver's
+/// writes set to 0: scr_vec, which each dispatch writes with the routine it calls, scr_patch, which each
+/// dispatch clears before it calls a kind's routine, and the driver's
 /// own ranges. The 0x8000 filter skips labels whose base is in flash. Bank B is read as mapped.
 /// Bank C is read from the kernel's RAM page by its number, KERNEL_RAM_PAGE, whatever page the call
 /// has mapped there.
@@ -25,6 +26,8 @@ pub fn snapshot(app: &mut App) -> Vec<(u16, Vec<u8>)> {
     let page = app.label("KERNEL_RAM_PAGE") as u8;
     let mut own = app.scratch.clone();
     own.push((vec, vec + 2));
+    let patch = app.label("scr_patch");
+    own.push((patch, patch + 1));
     let regions: Vec<(u16, u16)> = crate::regions::declared(&labels)
         .into_iter()
         .filter(|&(from, _)| from >= 0x8000)

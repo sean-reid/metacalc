@@ -63,9 +63,16 @@ fn a_list_frame_or_a_theorem_frame_that_sends_a_mask_other_than_ffh_fails_at_the
 
     let mut walker = theorem();
     let list = &mut walker.list;
-    at_blit(list, LEFT, 0xFF, None, None).expect("the theorem's own frame passes");
-    let text = said(at_blit(&mut theorem().list, LEFT, 0xFF, Some(0x07), None));
-    assert!(text.contains("ui_sent is 07, not FF"), "{text}");
+    at_blit(list, LEFT, 0x30, None, Some(Mask::Exact(0x30)))
+        .expect("the theorem's own frame passes");
+    let text = said(at_blit(
+        &mut theorem().list,
+        LEFT,
+        0x30,
+        Some(0x07),
+        Some(Mask::Exact(0x30)),
+    ));
+    assert!(text.contains("ui_sent is 07, the rule gives 30"), "{text}");
 }
 
 /// A sections screen with the cursor on title `cursor` and the first title at 0.
