@@ -61,6 +61,8 @@ mod proof;
 #[allow(dead_code)]
 #[path = "common/proofs.rs"]
 mod proofs;
+#[path = "reader/provable.rs"]
+mod provable;
 #[path = "reader/ramplan.rs"]
 mod ramplan;
 #[path = "reader/reads.rs"]
