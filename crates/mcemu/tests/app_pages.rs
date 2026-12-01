@@ -288,10 +288,10 @@ mod patch_cost;
 mod patch_flag;
 #[path = "app_pages/power.rs"]
 mod power;
-#[path = "app_pages/proof_busy.rs"]
-mod proof_busy;
 #[path = "app_pages/profile.rs"]
 mod profile;
+#[path = "app_pages/proof_busy.rs"]
+mod proof_busy;
 #[path = "app_pages/proof_calls.rs"]
 mod proof_calls;
 #[path = "app_pages/proof_caps.rs"]
