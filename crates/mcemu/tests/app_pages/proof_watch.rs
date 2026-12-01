@@ -413,3 +413,56 @@ fn the_enter_the_draw_and_the_keys_write_the_regions_and_variables_the_headers_n
         );
     }
 }
+
+/// The regions and variables a partial draw writes on top of the canvas, by case, from PARTIAL_CASES: the same for
+/// every case that draws only highlights, and more where a row is drawn.
+fn partial_writes(before: &[u8], scan: u8) -> Wrote {
+    let (built, n) = crate::proof_refusals::fan31();
+    let mut p = Prover::at(built, n);
+    for &k in before {
+        p.press(
+            k,
+            if k == UP {
+                mcui::Key::Up
+            } else {
+                mcui::Key::Down
+            },
+        );
+    }
+    p.w.list.run.run(1_000_000);
+    p.w.list.run.m().press_key(scan);
+    let key = wrote(&mut p, "proof_key");
+    assert_eq!(key.action, 1, "the key redraws");
+    wrote(&mut p, "proof_draw")
+}
+
+#[test]
+fn every_partial_draw_writes_the_regions_and_variables_the_headers_name() {
+    let mut seen = Vec::new();
+    for (case, before, scan, ..) in crate::proof_depth::PARTIAL_CASES {
+        let w = partial_writes(before, scan);
+        println!("{case}: {:?} {:?} {:?}", w.regions, w.vars, w.other);
+        seen.push((case, w));
+    }
+    let canvas = ["APP_TEXT", "FAR_VARS", "UI_FRAME", "UI_VARS"];
+    let drawing = ["APP_TEXT", "FAR_VARS", "FM_SCRATCH", "UI_FRAME", "UI_VARS"];
+    let highlights: (&[&str], &[&str]) = (&canvas, &["PS_FRAME", "PS_OLD"]);
+    let a_row: (&[&str], &[&str]) = (&drawing, &["PS_FRAME", "PS_OLD", "PS_ROWA"]);
+    let a_sub_row: (&[&str], &[&str]) = (&drawing, &["PS_FRAME", "PS_OLD", "PS_ROWA", "PS_TEMP"]);
+    let want = [
+        ("sub>sub", highlights),
+        ("sub>goal, marker set", highlights),
+        ("goal>sub, marker cleared", a_row),
+        ("sub>sub scroll +1", a_sub_row),
+        ("sub>goal, no marker", highlights),
+        ("goal>goal scroll -1", a_row),
+        ("sub>sub scroll -1", a_sub_row),
+    ];
+    assert_eq!(seen.len(), want.len());
+    for ((case, w), (name, (regions, vars))) in seen.iter().zip(want) {
+        assert_eq!(*case, name);
+        assert_eq!(w.regions, set(regions), "{case}: regions");
+        assert_eq!(w.vars, set(vars), "{case}: variables");
+        assert!(w.frames.is_empty(), "{case}: the frame is not written");
+    }
+}

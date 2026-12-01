@@ -3,7 +3,9 @@
 ; frame this screen drew last, and leaves the frame buffer as a full draw would. scr_patch 1 is a move of the
 ; highlight or of the goal's scroll, whose notes the key left in PS_NOTES: the screen row the old highlight was on
 ; (0 when the cursor was on the goal) and how the scroll changed (0 not at all, 1 by one row down the view, 2 by one
-; row up). 2 is the busy mark, which the idle routine asks for. Every routine here may destroy AF BC DE HL and IX.
+; row up). 2 is the busy mark, which the idle routine asks for. A move's draw writes, apart from the canvas and the far
+; calls' memory (FAR_VARS, FM_SCRATCH when it draws a row), PS_FRAME and PS_OLD, PS_ROWA when it draws a row and PS_TEMP
+; when that row is a subgoal's; not the frame. Every routine here may destroy AF BC DE HL and IX.
 
 #ifdef LIBRARY
 ; In: HL = the frame, PS_OLD the frame's position now.
