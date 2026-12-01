@@ -57,6 +57,8 @@ pub struct Press {
     pub new_rows: u8,
     /// The text rows where the model's frames before and after differ.
     pub diff: u8,
+    /// The rows the blit sent.
+    pub sent: u8,
     /// Lines of the old and the new statement a pass would walk, and the lines the node is drawn on.
     pub walk: (usize, usize),
     pub index: usize,
@@ -155,6 +157,7 @@ fn step(ui: &mut mcui::Ui, rom: &mut Rom, mirror: &mut Mirror, key: Key, walk: &
         old_rows,
         new_rows: cursor_rows(mirror, after.s, after.n, after.scroll),
         diff: row_mask(&frame_before, &frame_after),
+        sent: rom.sent,
         walk: (old_walk, walked(mirror, after.s, after.n, after.scroll)),
         index: walk.log.len() - 1,
     });
@@ -300,13 +303,59 @@ fn probe_the_kinds_of_theorem_move_over_ring() {
         over(&folds),
         all.len()
     );
-    assert_eq!((moves.len(), over(&moves)), (4872, 249));
-    assert_eq!((folds.len(), over(&folds)), (322, 134));
+    assert_eq!((moves.len(), over(&moves)), (4872, 0));
+    assert_eq!((folds.len(), over(&folds)), (322, 17));
 
     let mut kinds: BTreeMap<String, Vec<&Press>> = BTreeMap::new();
     for p in &all {
         kinds.entry(kind_of(p)).or_default().push(p);
     }
+    let tally: BTreeMap<&str, (usize, usize)> = kinds
+        .iter()
+        .map(|(k, v)| (k.as_str(), (v.len(), over(v))))
+        .collect();
+    println!("TALLY {tally:?}");
+    assert_eq!(
+        tally,
+        BTreeMap::from([
+            ("cursor only, into a child", (1483, 0)),
+            ("cursor only, to a sibling", (1704, 0)),
+            ("cursor only, to the next or previous statement", (154, 0)),
+            ("cursor only, up to the parent", (1208, 0)),
+            ("cursor only, up to the root", (272, 0)),
+            ("moves and scrolls, to a sibling", (13, 0)),
+            (
+                "moves and scrolls, to the next or previous statement",
+                (35, 0)
+            ),
+            ("moves and scrolls, up to the parent", (3, 0)),
+            ("stays, nothing moves", (3474, 0)),
+            ("unfold", (322, 17)),
+        ]),
+        "presses by kind and how many of each are over {MOVE_BUDGET}"
+    );
+    let (mut extra, mut sizes) = (0, BTreeMap::new());
+    for p in all.iter().filter(drew) {
+        let kind = kind_of(p);
+        let want = if kind.starts_with("cursor only") {
+            p.old_rows | p.new_rows
+        } else {
+            0x7E
+        };
+        assert_eq!(
+            p.sent, want,
+            "{} #{} {:?}: the mask sent",
+            p.label, p.index, p.key
+        );
+        extra += usize::from(p.sent & !p.diff != 0);
+        *sizes.entry(p.sent.count_ones()).or_insert(0usize) += 1;
+    }
+    println!("SENT_EXTRA {extra} SIZES {sizes:?}");
+    assert_eq!(
+        sizes,
+        BTreeMap::from([(1, 3242), (2, 1269), (3, 205), (4, 53), (5, 34), (6, 391)]),
+        "frames by the number of rows the blit sent: the 391 six row frames are 18 cursor only, 51 scrolls and 322 unfolds"
+    );
     for (kind, v) in &kinds {
         let pick = |f: fn(&Press) -> u32| v.iter().map(|p| f(p)).collect::<Vec<u32>>();
         println!(
@@ -346,6 +395,11 @@ fn probe_the_kinds_of_theorem_move_over_ring() {
         );
         assert_eq!(p.before.folded, p.after.folded, "and the folds");
     }
+    assert_eq!(
+        (equal, shared, none_old, none_new),
+        (4595, 4507, 0, 0),
+        "the mask is the model's difference in 4595 of 4821; the other 226 hold a row both passes flip"
+    );
     println!(
         "CURSOR ONLY {}: diff inside the pieces' rows {within_mask}, equal {equal}, old rows none {none_old}, new rows none {none_new}, old and new share a row {shared}",
         cursor_only.len()
@@ -356,6 +410,12 @@ fn probe_the_kinds_of_theorem_move_over_ring() {
         "every changed row is a row of a piece"
     );
     println!("CURSOR ONLY rows in mask: {by_rows:?}");
+    assert_eq!(
+        by_rows,
+        BTreeMap::from([(1, 3242), (2, 1269), (3, 205), (4, 53), (5, 34), (6, 18)])
+    );
+    let totals: Vec<u32> = cursor_only.iter().map(|p| p.spent).collect();
+    println!("CURSOR ONLY total {}", stats(&totals));
     for (shape, v) in &shapes {
         let pick = |f: fn(&Press) -> u32| v.iter().map(|p| f(p)).collect::<Vec<u32>>();
         println!(
@@ -438,6 +498,30 @@ fn probe_a_fold_and_an_unfold_over_ring() {
             );
         }
     }
-    assert_eq!(kinds["unfold"].len(), 2 * 322);
-    assert_eq!(kinds["fold"].len(), 322);
+    let tally: Vec<(usize, usize, usize, usize)> = ["fold", "unfold"]
+        .iter()
+        .map(|k| {
+            let v = &kinds[*k];
+            (
+                v.len(),
+                v.iter().filter(|p| p.spent > MOVE_BUDGET).count(),
+                v.iter().filter(|p| p.rows_before == p.rows_after).count(),
+                v.iter()
+                    .filter(|p| p.before.scroll != p.after.scroll)
+                    .count(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        tally,
+        [(322, 21, 227, 4), (644, 34, 454, 10)],
+        "folds and unfolds: presses, over {MOVE_BUDGET}, line count kept, scroll changed"
+    );
+    for p in kinds["fold"].iter().chain(&kinds["unfold"]) {
+        assert_eq!(
+            p.sent, 0x7E,
+            "{} #{}: a fold sends rows 1 to 6",
+            p.label, p.index
+        );
+    }
 }
