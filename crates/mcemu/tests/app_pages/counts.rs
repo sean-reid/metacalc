@@ -33,7 +33,7 @@ fn count_of(built: &Built) -> usize {
 }
 
 /// The right text of each stage row the model draws, My proofs left out.
-fn right_texts(ui: &mcui::Ui) -> Vec<String> {
+pub fn right_texts(ui: &mcui::Ui) -> Vec<String> {
     ui.frame_calls()
         .1
         .into_iter()

@@ -385,7 +385,7 @@ fn same_on_both(
         ended.screen == shown,
         "the screen is not the text drawn by the OS: {lines:?}"
     );
-    assert_eq!(ended.block[0], realos::BASE - 3, "the library's first page");
+    assert_eq!(ended.block[0], realos::BASE - 4, "the library's first page");
     assert_eq!(
         ended.block[1..],
         block[1..],

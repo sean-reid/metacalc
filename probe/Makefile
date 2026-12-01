@@ -39,7 +39,7 @@ ifneq ($(LIBRARY),)
 	sh ../app/scripts/test-check-8xk.sh -l "$(LIBRARY)" "$(BUILD)/kernchk.8xk" kernchk
 endif
 
-# The job probe is three code pages and, when given a library, the library after them. Without one it
+# The job probe is four code pages and, when given a library, the library after them. Without one it
 # is only checked as an app.
 jobchk:
 	mkdir -p "$(BUILD)"
@@ -54,11 +54,11 @@ all: jobchk
 
 check-jobchk: jobchk
 ifneq ($(LIBRARY),)
-	sh ../app/scripts/check-8xk.sh -p 3 -l "$(LIBRARY)" "$(BUILD)/jobchk.8xk" jobchk
-	sh ../app/scripts/test-check-8xk.sh -p 3 -l "$(LIBRARY)" "$(BUILD)/jobchk.8xk" jobchk
+	sh ../app/scripts/check-8xk.sh -p 4 -l "$(LIBRARY)" "$(BUILD)/jobchk.8xk" jobchk
+	sh ../app/scripts/test-check-8xk.sh -p 4 -l "$(LIBRARY)" "$(BUILD)/jobchk.8xk" jobchk
 else
-	sh ../app/scripts/check-8xk.sh -p 3 "$(BUILD)/jobchk.8xk" jobchk
-	sh ../app/scripts/test-check-8xk.sh -p 3 "$(BUILD)/jobchk.8xk" jobchk
+	sh ../app/scripts/check-8xk.sh -p 4 "$(BUILD)/jobchk.8xk" jobchk
+	sh ../app/scripts/test-check-8xk.sh -p 4 "$(BUILD)/jobchk.8xk" jobchk
 endif
 
 check: check-jobchk
@@ -77,8 +77,8 @@ $(BUILD)/pagecheck.8xk: pagecheck.z80 ramcheck.inc printnum.inc ../app/src/farca
 check: check-pagecheck
 
 check-pagecheck: $(BUILD)/pagecheck.8xk
-	sh ../app/scripts/check-8xk.sh -p 3 $(BUILD)/pagecheck.8xk pageschk
-	sh ../app/scripts/test-check-8xk.sh -p 3 $(BUILD)/pagecheck.8xk pageschk
+	sh ../app/scripts/check-8xk.sh -p 4 $(BUILD)/pagecheck.8xk pageschk
+	sh ../app/scripts/test-check-8xk.sh -p 4 $(BUILD)/pagecheck.8xk pageschk
 
 .PHONY: check-pagecheck
 

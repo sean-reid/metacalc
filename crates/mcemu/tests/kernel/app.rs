@@ -10,8 +10,8 @@ const BASE: u8 = 0x30;
 const GLUE: u16 = 0x9000;
 const GLUE_RESULT: u16 = 0x9100;
 const APP_ENTRY: u16 = 0x4000;
-/// The app's code pages: entry, draw and data. The library follows them.
-const CODE_PAGES: u8 = 3;
+/// The app's code pages: entry, draw, data and kernel. The library follows them.
+const CODE_PAGES: u8 = 4;
 const PORT_BANK_A: u8 = 6;
 
 fn app_dir() -> PathBuf {
@@ -107,9 +107,9 @@ fn the_kernel_checks_a_library_stored_in_the_pages_of_a_built_app() {
     // Library, its length after padding, and the app's page count. The last chunk leaves 96 free
     // bytes, then 95, then all but 400.
     for (name, base, len, want_pages) in [
-        ("free96", &small, 3 * PAGE - 96, 6),
-        ("free95", &anatomy, 3 * PAGE - 95, 7),
-        ("short", &unifier, 2 * PAGE + 400, 6),
+        ("free96", &small, 3 * PAGE - 96, 7),
+        ("free95", &anatomy, 3 * PAGE - 95, 8),
+        ("short", &unifier, 2 * PAGE + 400, 7),
     ] {
         assert!(
             base.len() <= len,

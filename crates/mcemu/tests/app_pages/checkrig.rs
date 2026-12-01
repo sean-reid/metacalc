@@ -48,9 +48,23 @@ pub struct Run {
     pub released_at: u32,
 }
 
+/// The far entry the kernel's stubs jump to: page 3's, or page 2's in a build of three code pages,
+/// which has no kernel page. A build of any other size without far_page3 fails.
+pub fn kernel_far(built: &Built) -> u16 {
+    if let Some(far) = built.try_label("far_page3") {
+        return far;
+    }
+    assert_eq!(
+        built.used.len(),
+        3,
+        "no far_page3 in a build that is not three pages"
+    );
+    built.label("far_page2")
+}
+
 /// Puts the counters and hooks of the kernel's entries in a machine the app is installed on.
 pub fn hook_kernel(m: &mut Machine, built: &Built) {
-    let far = built.label("far_page2").to_le_bytes();
+    let far = kernel_far(built).to_le_bytes();
     m.load_ram(VERIFIES, &[0; 6]);
     for (i, (stub, counter)) in [
         ("far_kernel_verify", VERIFIES),
@@ -348,7 +362,7 @@ impl Run {
     /// nothing read, and calls the kernel for every other.
     pub fn fail_chunk(&mut self, call: u8, status: u8) {
         const AT: u16 = 0xBC80;
-        let far = self.built.label("far_page2").to_le_bytes();
+        let far = kernel_far(self.built).to_le_bytes();
         let [c0, c1] = CRC_CHUNKS.to_le_bytes();
         let code = [
             0xF5, 0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0x7D, 0xFE, call, 0xE1, 0x28, 0x04, 0xF1,

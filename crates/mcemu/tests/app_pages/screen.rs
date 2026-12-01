@@ -165,15 +165,15 @@ fn a_first_assertion_fm_refuses_does_not_stop_the_libraries_screen() {
 
 #[test]
 fn a_page_that_holds_no_library_is_refused_by_the_reader_across_the_pages() {
-    // app_lib_page's `sub 3` becomes `sub 1`: chunk 0 is taken to be on the draw page, one below
+    // app_lib_page's `sub 4` becomes `sub 1`: chunk 0 is taken to be on the draw page, one below
     // the entry page, which holds the canvas and fm and no library.
     let built = with_library();
     let page0 = &mcemu::decode_app(&built.file).unwrap()[0];
     let at = usize::from(built.label("app_lib_page") - 0x4000);
     assert_eq!(
         page0[at..at + 3],
-        [0xD6, 0x03, 0xC9],
-        "sub 3, ret at app_lib_page"
+        [0xD6, 0x04, 0xC9],
+        "sub 4, ret at app_lib_page"
     );
     let mut app = App::boot_with(built, |m| {
         m.load_flash(BASE, at + 1, &[0x01]);
@@ -194,7 +194,7 @@ fn the_font_is_set_before_the_kernel_and_fm_are_opened() {
         vec![0xE5, 0x2A, ptr[0], ptr[1], 0x22, s0, s1, 0xE1, 0xC3, f0, f1]
     };
     let built = with_library();
-    let (reset, open) = (built.label("far_page2"), built.label("far_page1"));
+    let (reset, open) = (built.label("far_page3"), built.label("far_page1"));
     let app = App::boot_with(built, |m| {
         // What is in UI_VARS before the app runs must not reach the kernel or fm.
         m.load_ram(UI_VARS, &[0xEE; 0x1A]);

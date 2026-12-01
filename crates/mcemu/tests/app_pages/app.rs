@@ -35,8 +35,9 @@ const BOOT: u32 = 3_000_000;
 /// The pages' numbers as pages.inc lays them out, written here and not read from the app.
 pub const DRAW_PAGE: u8 = BASE - 1;
 pub const DATA_PAGE: u8 = BASE - 2;
-/// The library's chunk 0 follows the three code pages.
-pub const LIBRARY_PAGE: u8 = BASE - 3;
+pub const KERNEL_PAGE: u8 = BASE - 3;
+/// The library's chunk 0 follows the four code pages.
+pub const LIBRARY_PAGE: u8 = BASE - 4;
 
 /// The reference OS with the app started from the APPS menu, waiting in the OS's `_GetKey`, where
 /// port 6 reads the OS's page and not the app's.

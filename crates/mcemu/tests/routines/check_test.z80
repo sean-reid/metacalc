@@ -1,7 +1,7 @@
 #include "equates.inc"
 
 ; The check job (app/src/check.inc) in an app the host drives one call at a time. The app is the
-; probe's three pages (probe/jobhead.inc) with the kernel, the reader and the store linked as the
+; probe's four pages (probe/jobhead.inc) with the kernel, the reader and the store linked as the
 ; app links them, and no library: the test loads the library into the flash pages after the app's
 ; and launches. The app starts, opens the reader, and halts. The test then sets the program counter
 ; to one of the entries below, with the arguments in T_IN, and the entry halts with the registers
@@ -46,12 +46,12 @@ T_SEEN_REFS   = T_SEEN + 5
 ; counting wrappers over them.
 #define JOB_OWN_KERNEL_ENTRIES
 #include "jobhead.inc"
-FAR_DATA_ENTRY(kernel_reset, far_real_reset)
-FAR_DATA_ENTRY(kernel_init, far_real_init)
-FAR_DATA_ENTRY(kernel_crc_begin, far_real_crc_begin)
-FAR_DATA_ENTRY(kernel_crc_chunk, far_real_crc_chunk)
-FAR_DATA_ENTRY(kernel_verify, far_real_verify)
-FAR_DATA_ENTRY(kernel_refs, far_real_refs)
+FAR_KERNEL_ENTRY(kernel_reset, far_real_reset)
+FAR_KERNEL_ENTRY(kernel_init, far_real_init)
+FAR_KERNEL_ENTRY(kernel_crc_begin, far_real_crc_begin)
+FAR_KERNEL_ENTRY(kernel_crc_chunk, far_real_crc_chunk)
+FAR_KERNEL_ENTRY(kernel_verify, far_real_verify)
+FAR_KERNEL_ENTRY(kernel_refs, far_real_refs)
 #include "scr/ram.inc"
 #include "check_ram.inc"
 

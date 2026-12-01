@@ -25,12 +25,12 @@ endif
 
 ifeq ($(LIBRARY),)
 FLAGS := $(INCLUDE) -I "$(FONTDIR)"
-CHECK := sh scripts/check-8xk.sh -p 3 "$(OUT)"
-SELF  := sh scripts/test-check-8xk.sh -p 3 "$(OUT)"
+CHECK := sh scripts/check-8xk.sh -p 4 "$(OUT)"
+SELF  := sh scripts/test-check-8xk.sh -p 4 "$(OUT)"
 else
 FLAGS := $(INCLUDE) -I "$(FONTDIR)" -I "$(BUILD)" -DLIBRARY
-CHECK := sh scripts/check-8xk.sh -p 3 -l "$(LIBRARY)" "$(OUT)"
-SELF  := sh scripts/test-check-8xk.sh -p 3 -l "$(LIBRARY)" "$(OUT)"
+CHECK := sh scripts/check-8xk.sh -p 4 -l "$(LIBRARY)" "$(OUT)"
+SELF  := sh scripts/test-check-8xk.sh -p 4 -l "$(LIBRARY)" "$(OUT)"
 endif
 
 # A phony target, so a path with a space is never a make target, and the app is always

@@ -9,11 +9,11 @@ use crate::realos::BASE;
 const PARAMS: u16 = 0xA400;
 
 #[test]
-fn the_library_page_is_the_one_below_the_three_code_pages() {
+fn the_library_page_is_the_one_below_the_four_code_pages() {
     let mut app = App::start(with_library());
     let at = app.label("libPage");
     assert_eq!(app.peek(at, 1), [LIBRARY_PAGE]);
-    assert_eq!(LIBRARY_PAGE, 0x66);
+    assert_eq!(LIBRARY_PAGE, 0x65);
 }
 
 /// Driven by a RAM driver, not by the app: kernel_init reads its nine byte parameter block, in RAM,

@@ -120,7 +120,7 @@ KD_SCRATCH_SIZE     .equ 36
 FAR_VARS            .equ $9896
 #endif
 #ifndef FAR_VARS_SIZE
-FAR_VARS_SIZE       .equ 4
+FAR_VARS_SIZE       .equ 5
 #endif
 #ifndef LIB_STATE
 LIB_STATE           .equ $989C

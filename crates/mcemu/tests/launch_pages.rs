@@ -1,4 +1,4 @@
-//! What TI-OS leaves in ports 22h and 23h for an app of one, two and three pages, and that
+//! What TI-OS leaves in ports 22h and 23h for an app of one to four pages, and that
 //! `launch` leaves the same.
 
 #[path = "common/realos.rs"]
@@ -7,10 +7,11 @@ mod realos;
 use mcemu::{Machine, STUB_ROM, Stop};
 use realos::*;
 
-const APPS: [&[u8]; 3] = [
+const APPS: [&[u8]; 4] = [
     include_bytes!(concat!(env!("OUT_DIR"), "/page_ports1.8xk")),
     include_bytes!(concat!(env!("OUT_DIR"), "/page_ports2.8xk")),
     include_bytes!(concat!(env!("OUT_DIR"), "/page_ports3.8xk")),
+    include_bytes!(concat!(env!("OUT_DIR"), "/page_ports4.8xk")),
 ];
 const RECORD: u16 = 0x9872;
 const DONE: u8 = 0xA5;
@@ -44,7 +45,7 @@ fn the_reference_os_protects_every_page_below_the_apps_last_one() {
 /// The expected values here are the formula, base minus the page count. The ignored test above,
 /// run on the reference ROM, is the evidence that the OS leaves them.
 #[test]
-fn launch_leaves_the_ports_the_reference_os_leaves_for_one_to_three_pages() {
+fn launch_leaves_the_ports_the_reference_os_leaves_for_one_to_four_pages() {
     for (n, app) in APPS.iter().enumerate() {
         let pages = n as u8 + 1;
         let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
@@ -85,11 +86,18 @@ fn every_page_of_the_app_runs_and_the_page_below_it_is_refused() {
 
 #[test]
 fn launch_uses_the_page_count_of_the_app_installed_at_its_own_base() {
-    let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
-    m.install_app(APPS[2], BASE).expect("the app installs");
-    m.install_app(APPS[0], 0x50)
-        .expect("the other app installs");
-    m.launch(BASE).expect("the app launches");
-    assert_eq!(m.run_app(LIMIT).stop, Stop::Limit);
-    assert_eq!(recorded(&mut m), [BASE, 0x08, BASE - 3, DONE]);
+    for pages in [3u8, 4] {
+        let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
+        m.install_app(APPS[usize::from(pages) - 1], BASE)
+            .expect("the app installs");
+        m.install_app(APPS[0], 0x50)
+            .expect("the other app installs");
+        m.launch(BASE).expect("the app launches");
+        assert_eq!(m.run_app(LIMIT).stop, Stop::Limit);
+        assert_eq!(
+            recorded(&mut m),
+            [BASE, 0x08, BASE - pages, DONE],
+            "{pages} pages"
+        );
+    }
 }
