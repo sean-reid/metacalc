@@ -83,10 +83,11 @@
 ;                      below "next" in the same pass that counts the first N, and starts at "next" only
 ;                      when none of them is 0, else at the first 0 of the table.
 ; check_counts    out: HL = four words in RAM, the number of assertions of value 0, 1, 2 and 3 among the
-;                      first N. Done is N - n0, failed is n2, resting is n3.
+;                      first N. Done is N - n0, failed is n2, resting is n3. Nothing calls it and it has no far entry.
 ; check_first     out: A = 1 with DE = the number and B = the kernel's status of the first assertion this
-;                      job found failing, or A = 0. Kept in RAM, never stored.
-; check_chunks    out: A = the chunks the CRC run read before the call that ended it.
+;                      job found failing, or A = 0. Kept in RAM, never stored. Nothing calls it and it has no far entry.
+; check_chunks    out: A = the chunks the CRC run read before the call that ended it. Nothing calls it and
+;                      it has no far entry.
 ;
 ; Between steps the job detects a table that is deleted, archived or damaged (size, magic or
 ; version), and does not detect one replaced by another library's table of at least N entries: the

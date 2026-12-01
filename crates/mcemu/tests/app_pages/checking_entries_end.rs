@@ -2,7 +2,6 @@
 //! mode: which number it writes as the table's next, the states in which it writes none, the
 //! reset of the kernel in every state and a table that is gone.
 
-use crate::app::*;
 use crate::checking_entries::*;
 use crate::checking_frames::*;
 use crate::checking_returns::{call_of, opened};
