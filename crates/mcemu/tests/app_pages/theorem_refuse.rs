@@ -29,7 +29,7 @@ const CURSOR: u8 = 1;
 const KEY_CALLS: [u16; 3] = [2, 0, 0];
 const BODY: u8 = 2;
 
-fn many() -> (&'static Built, usize, Facts) {
+pub fn many() -> (&'static Built, usize, Facts) {
     let built = with_library();
     let (n, f) = find(&lib_of(built), |f| f.hyps >= 6 && f.rows > 6 && !f.large);
     (built, n, f)
@@ -58,7 +58,7 @@ fn inside(statement: &Statement, (s, node): (usize, usize), key: Key) -> Option<
 
 /// A walker on the conclusion's first child and a key that moves the cursor to another node of the
 /// statement, neither 0, keeping the scroll: the key's scan code and model key, the old and the new node.
-fn ready() -> (Walker, u8, Key, (usize, usize), (usize, usize)) {
+pub fn ready() -> (Walker, u8, Key, (usize, usize), (usize, usize)) {
     let (built, n, _) = many();
     let statement = lib_of(built).statement(n);
     let mut walker = Walker::at(built, None, 0, n);
@@ -122,7 +122,7 @@ fn arm(walker: &mut Walker, refuse: Option<(usize, u8)>) {
     }
 }
 
-fn cursor_mask(walker: &mut Walker, from: (usize, usize), to: (usize, usize)) -> Mask {
+pub fn cursor_mask(walker: &mut Walker, from: (usize, usize), to: (usize, usize)) -> Mask {
     let at = scroll(walker);
     let mirror = walker.mirror();
     Mask::Exact(cursor_rows(mirror, from.0, from.1, at) | cursor_rows(mirror, to.0, to.1, at))
@@ -210,7 +210,7 @@ fn blank_rows(frame: &mut [u8], rows: std::ops::Range<usize>, scroll: usize) {
 
 /// How many LEFTs from the conclusion's first press move the view, the first one that does being
 /// a body-only draw.
-fn lefts_to_scroll() -> usize {
+pub fn lefts_to_scroll() -> usize {
     let (built, n, _) = many();
     let mut walker = Walker::at(built, None, 0, n);
     for k in 1..=30 {
