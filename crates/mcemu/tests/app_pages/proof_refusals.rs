@@ -103,9 +103,9 @@ fn a_goal_with_31_subgoals_is_shown_and_scrolled_to_both_ends_as_the_model_does(
     }
     let at = p.at_model().unwrap();
     assert_eq!((at.on_goal, at.scroll), (true, 0), "back on the goal");
-    assert!(
-        p.frames - before >= 60,
-        "{} frames compared",
-        p.frames - before
+    assert_eq!(
+        p.frames - before,
+        63,
+        "the keys that change the model's place draw one frame each"
     );
 }

@@ -18,5 +18,5 @@ fn why_opens_the_proof_of_a_theorem_and_the_view_is_the_models() {
         .expect("a theorem the model shows");
     let mut p = Prover::at(built, n);
     p.same_position("opened");
-    assert!(p.frames >= 2);
+    assert_eq!(p.frames, 2, "Why's frame and the settled one");
 }

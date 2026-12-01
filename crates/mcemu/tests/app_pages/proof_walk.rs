@@ -107,6 +107,8 @@ fn every_key_at_every_node_of_the_fixture_proofs_is_the_models() {
         "the fixture has theorems the model shows"
     );
     let mut c = Counts::default();
+    let mut frames = Vec::new();
+    let mut slow = 0;
     for n in shown {
         let mut p = Prover::theorem(built, n);
         p.gate_loud();
@@ -115,18 +117,39 @@ fn every_key_at_every_node_of_the_fixture_proofs_is_the_models() {
         p.same_position("opened");
         visit(&mut p, &mut c, 0);
         c.theorems += 1;
+        frames.push(p.frames);
+        slow += p.slow_frames;
         println!(
             "theorem {n} {}: {c:?}, {} frames, {} slow",
             ring.labels[n], p.frames, p.slow_frames
         );
     }
     println!("{c:?}");
+    println!("frames per theorem {frames:?}, pending frames {slow}");
+    assert_eq!(
+        c,
+        Counts {
+            theorems: 4,
+            nodes: 15,
+            opens: 22,
+            ups: 21,
+            downs: 26,
+            enters: 11,
+            stays: 23,
+            lefts: 11,
+            folds: 30,
+            thms: 0
+        },
+        "what the walk visited"
+    );
+    assert_eq!(frames, [26, 15, 18, 21], "frames per theorem");
+    assert_eq!(slow, 3, "the opens whose account passed the slow line");
     let masks = crate::frame_counts::mask_counts_of(crate::proof_rig::KIND_PROOF);
     println!("frames of the walk by mask: {masks:?}");
     assert_eq!(
-        (masks.get(&0x0A), masks.get(&0x18)),
-        (Some(&12), Some(&5)),
-        "the partial frames of the walk by mask"
+        masks.iter().map(|(k, v)| (*k, *v)).collect::<Vec<_>>(),
+        [(0x00, 4), (0x0A, 12), (0x18, 5), (0xFF, 59)],
+        "the frames of the walk by mask"
     );
     assert_eq!(
         masks.get(&0x01),
