@@ -9,17 +9,17 @@ use crate::theorem_rig::lib_of;
 use mcui::Key;
 
 #[derive(Default, Debug, PartialEq, Eq)]
-struct Counts {
-    theorems: usize,
-    nodes: usize,
-    opens: usize,
-    ups: usize,
-    downs: usize,
-    enters: usize,
-    stays: usize,
-    lefts: usize,
-    folds: usize,
-    thms: usize,
+pub struct Counts {
+    pub theorems: usize,
+    pub nodes: usize,
+    pub opens: usize,
+    pub ups: usize,
+    pub downs: usize,
+    pub enters: usize,
+    pub stays: usize,
+    pub lefts: usize,
+    pub folds: usize,
+    pub thms: usize,
 }
 
 /// Presses `key` until the model's place stops changing, at most `limit` times; returns how many changed it.
@@ -36,7 +36,7 @@ fn until_still(p: &mut Prover, scan: u8, key: Key, limit: usize) -> usize {
 }
 
 /// Visits the node the screens are on and every node below it.
-fn visit(p: &mut Prover, c: &mut Counts, depth: usize) {
+pub fn visit(p: &mut Prover, c: &mut Counts, depth: usize) {
     c.nodes += 1;
     c.ups += until_still(p, UP, Key::Up, 400) + 1;
     p.press(F1, Key::F1);

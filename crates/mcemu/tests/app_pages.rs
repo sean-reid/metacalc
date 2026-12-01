@@ -332,6 +332,8 @@ mod proof_refresh;
 mod proof_refusals;
 #[path = "app_pages/proof_rig.rs"]
 mod proof_rig;
+#[path = "app_pages/proof_shell_walk.rs"]
+mod proof_shell_walk;
 #[path = "app_pages/proof_slow.rs"]
 mod proof_slow;
 #[path = "app_pages/proof_smoke.rs"]

@@ -27,6 +27,8 @@ pub struct Prover {
     pub quiet_starts: usize,
     /// The opens that ran past the slow line and drew the pending frame before the settled one.
     pub slow_frames: usize,
+    /// The opens that showed the mark.
+    pub busy_frames: usize,
 }
 
 /// What the model says about the proof screen that is open.
@@ -117,6 +119,7 @@ impl Prover {
             masks: BTreeMap::new(),
             quiet_starts: 0,
             slow_frames: 0,
+            busy_frames: 0,
         };
         p.gate();
         p
@@ -195,24 +198,42 @@ impl Prover {
             "an idle call keeps the stack's depth"
         );
         if drew {
-            list.run.shell.expect_model(before, want.clone());
+            list.run.shell.expect_model(before.clone(), want.clone());
             list.run.shell.expect_idle_frame();
             let mut frame = list.run.next_blit();
             consumed += 1;
-            if !slow && list.run.top_kind() == KIND_PROOF && list.run.byte("PVW_PHASE") != 0 {
+            let mut shown;
+            let busy = {
+                list.ui.set_slow(true);
+                list.ui.set_busy(true);
+                let f = list.shown();
+                list.ui.set_busy(false);
+                list.ui.set_slow(slow);
+                f
+            };
+            while list.run.top_kind() == KIND_PROOF && list.run.byte("PVW_PHASE") != 0 {
+                let flags = list.run.byte("PVW_FLAGS");
                 assert_eq!(
-                    list.run.byte("PVW_FLAGS") & 4,
+                    flags & 4,
                     4,
-                    "a frame before the view settled is the pending one"
+                    "a frame before the view settled shows the pending frame"
                 );
-                same_frame("slow, pending", &frame, &pending);
-                list.run.shell.expect_model(pending.clone(), want.clone());
+                let (name, expected) = if flags & 2 != 0 {
+                    self.busy_frames += 1;
+                    ("busy", &busy)
+                } else {
+                    self.slow_frames += 1;
+                    ("slow, pending", &pending)
+                };
+                same_frame(name, &frame, expected);
+                shown = expected.clone();
+                list.run.shell.expect_model(shown.clone(), want.clone());
                 list.run.shell.expect_idle_frame();
                 frame = list.run.next_blit();
                 consumed += 1;
                 self.frames += 1;
-                self.slow_frames += 1;
             }
+            let _ = shown;
             same_frame("settled", &frame, &want);
             self.frames += 1;
         }
