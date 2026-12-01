@@ -363,17 +363,11 @@ fn on_the_reference_os_every_open_and_move_of_a_sample_of_theorems_costs_this_mu
         );
     }
     let marked = m.opens.iter().filter(|o| o.marked).count();
-    assert!(
-        (350..=370).contains(&marked),
-        "{marked} opens show the mark"
-    );
+    assert_eq!(marked, 359, "opens show the mark");
     let line = u16::try_from(LINE / 256).unwrap();
     assert!(m.opens.iter().all(|o| o.marked || o.account <= line));
     let quiet = m.opens.iter().filter(|o| !o.slowed).count();
-    assert!(
-        (430..=450).contains(&quiet),
-        "{quiet} opens show no pending frame"
-    );
+    assert_eq!(quiet, 441, "opens show no pending frame");
 }
 
 #[test]
