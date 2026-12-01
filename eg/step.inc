@@ -315,9 +315,6 @@ eg_nextbit:
 	ld a,c
 	cp 128
 	ret nc
-	and 7
-	ld b,a
-	ld a,c
 	rrca
 	rrca
 	rrca
@@ -325,6 +322,9 @@ eg_nextbit:
 	ld l,a
 	ld h,0
 	add hl,de
+	ld a,c
+	and 7
+	ld b,a
 	ld a,(hl)
 	inc b
 	dec b
@@ -334,6 +334,17 @@ nb_sh:
 	djnz nb_sh
 nb_chk:
 	or a
+	jr nz,nb_z
+nb_next:
+	ld a,c
+	or 7
+	inc a
+	ld c,a
+	cp 128
+	ret nc
+	inc hl
+	ld a,(hl)
+	or a
 	jr z,nb_next
 nb_z:
 	bit 0,a
@@ -341,12 +352,6 @@ nb_z:
 	srl a
 	inc c
 	jr nb_z
-nb_next:
-	ld a,c
-	or 7
-	inc a
-	ld c,a
-	jr eg_nextbit
 
 ; in: B = the lower variable, C = the higher. out: Z when the theorem declares the pair.
 ; Destroys A, DE, HL.

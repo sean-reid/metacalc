@@ -7,20 +7,7 @@
 ; essential hypotheses, V_DCOUNT, V_OCC, V_BYTES, EG_VSET; or NZ and A = status. Destroys all
 ; but IX.
 eg_pass:
-	xor a
-	ld (ix+V_NTREES),a
-	ld (ix+V_DCOUNT),a
-	ld (ix+V_OCC),a
-	ld (ix+V_OCC+1),a
-	ld (ix+V_BYTES),a
-	ld (ix+V_BYTES+1),a
-	EG_PTR(EG_VSET)
-	ld b,EG_VSET_SIZE
-	xor a
-ep_clear:
-	ld (hl),a
-	inc hl
-	djnz ep_clear
+	call ep_init
 	ld a,(ix+V_TOFF)
 	ld (ix+V_ITEM_OFF),a
 	ld a,(ix+V_TOFF+1)
@@ -30,6 +17,7 @@ ep_clear:
 ep_tree:
 	call eg_head
 	ret nz
+ep_have:
 	ld a,(ix+V_NTREES)
 	cp EG_MAX_HYPS + 1
 	jr nc,ep_bad
@@ -69,6 +57,29 @@ ep_done:
 	dec a
 	ld (ix+V_NESS),a
 	xor a
+	ret
+
+; As eg_pass for a record whose first tree's header eg_head has read, with V_ITEM_OFF set to where
+; that header began.
+eg_pass_headed:
+	call ep_init
+	jr ep_have
+
+ep_init:
+	xor a
+	ld (ix+V_NTREES),a
+	ld (ix+V_DCOUNT),a
+	ld (ix+V_OCC),a
+	ld (ix+V_OCC+1),a
+	ld (ix+V_BYTES),a
+	ld (ix+V_BYTES+1),a
+	EG_PTR(EG_VSET)
+	ld b,EG_VSET_SIZE
+	xor a
+ep_clear:
+	ld (hl),a
+	inc hl
+	djnz ep_clear
 	ret
 
 ; out: HL = the slot of tree V_STEP in EG_LENS: its length (1 byte), a spare byte, its heap offset

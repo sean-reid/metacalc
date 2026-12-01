@@ -58,7 +58,6 @@ ea_unbarred:
 	or a
 	ret
 ea_headed:
-	call eg_load_item
 	ld l,(ix+V_ANUM)
 	ld h,(ix+V_ANUM+1)
 	ld e,(ix+V_THEOREM)
@@ -90,7 +89,7 @@ ea_bare:
 	ex de,hl
 	jr ea_bare
 ea_pass:
-	call eg_pass
+	call eg_pass_headed
 	ret nz
 	ld a,(ix+V_NGOAL)
 	add a,(ix+V_NESS)
@@ -160,7 +159,7 @@ ea_pass:
 	ld (ix+V_TRAIL),a
 	jp ea_done
 
-; Saves and restores V_TOFF around a look at the first tree's header.
+; Notes where the first tree's header is, for eg_pass_copy.
 eg_save_item:
 	ld l,(ix+V_TOFF)
 	ld h,(ix+V_TOFF+1)
@@ -168,14 +167,6 @@ eg_save_item:
 	ld (ix+V_ITEM_OFF),l
 	ld (ix+V_ITEM_OFF+1),h
 	ld (ix+V_ITEM_OFF+2),a
-	ret
-eg_load_item:
-	ld l,(ix+V_ITEM_OFF)
-	ld h,(ix+V_ITEM_OFF+1)
-	ld a,(ix+V_ITEM_OFF+2)
-	ld (ix+V_TOFF),l
-	ld (ix+V_TOFF+1),h
-	ld (ix+V_TOFF+2),a
 	ret
 
 ; Makes the goals the apply produced and marks the applied goal. The trees' offsets are in

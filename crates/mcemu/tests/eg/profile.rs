@@ -220,11 +220,17 @@ fn where_the_time_goes() {
         .collect();
     let (start, _) = median(&starts);
     println!("the median start is {start}");
+    let worst = |costs: &[(u32, String, usize)]| {
+        let w = costs.iter().max_by_key(|c| c.0).unwrap();
+        (w.1.clone(), w.2)
+    };
     let mut tables = Vec::new();
     for (label, step) in [
         (label, step),
         ("rglcom4d".to_string(), 47),
         ("grpinva".to_string(), 50),
+        worst(&all.apply_costs),
+        worst(&all.close_costs),
     ] {
         PROFILE_AT.with(|at| *at.borrow_mut() = vec![(label.clone(), step)]);
         let i = index_of(&db, &label);
