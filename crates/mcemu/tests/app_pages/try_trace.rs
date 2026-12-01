@@ -1,9 +1,11 @@
 //! A recorded execution for the Try screen driven through the shell: the instructions before a stop that is
 //! not the time limit, each with the pages mapped in banks A, B and C, SP and the bytes at the pc.
 
+use crate::list_rig::proofs_three;
 use crate::shellrig::*;
 use crate::try_screen::*;
 use mcemu::{Machine, Stop};
+use mcui::Key;
 use std::fmt::Write;
 
 const CHUNK: u32 = 4_000;
@@ -124,50 +126,50 @@ pub fn render(steps: &[Step]) -> String {
     out
 }
 
+/// The rig's hook code, the counters (BLITS to the first enter hook) left out, as they count.
+fn hooks(m: &mut Machine) -> Vec<u8> {
+    let mut all = m.read_ram(HOOKS.0, usize::from(HOOKS.1 - HOOKS.0));
+    let (from, to) = (
+        usize::from(BLITS - HOOKS.0),
+        usize::from(ENTER_HOOK - HOOKS.0),
+    );
+    all.drain(from..to);
+    all
+}
+
+/// Try on the first theorem with the rig's hooks open to the heap: the stop, the T-states to it, and the
+/// pointer and end of MCWORK, which reach the hooks.
 #[test]
-#[ignore = "diagnostic: writes the trace to the file named by TRY_TRACE"]
-fn trace_try_on_the_first_theorem() {
-    let built = proofs_three();
-    let n: usize = std::env::var("TRY_N")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(6);
-    let mut walker = opened(built, false, n);
+#[ignore = "diagnostic: TRY_TRACE names the file the trace of the stop is written to"]
+fn without_the_reservation_the_session_workspace_overwrites_the_rigs_hooks() {
+    let mut walker = opened_bare(proofs_three(), false, 6);
     let m = &mut walker.list.run.shell.app.m;
-    let heap = |m: &mut Machine| {
-        let b = m.read_ram(0x8200, 4);
-        (
-            u16::from_le_bytes([b[0], b[1]]),
-            u16::from_le_bytes([b[2], b[3]]),
-        )
-    };
-    let before = heap(m);
-    let hook_before = m.read_ram(0xB440, 12);
+    let before = hooks(m);
     m.press_key(F4);
-    let back = std::env::var("TRY_BACK")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(300_000);
-    let (stop, spent, steps) = record(m, 8_000_000, back);
+    let (stop, spent, steps) = record(m, 8_000_000, 300_000);
+    let work = m.read_var("MCWORK").expect("the workspace exists");
+    let end = usize::from(work.pointer) + 2 + work.data.len();
     println!(
-        "stop {stop:?} after {spent} T-states, {} steps",
-        steps.len()
+        "stop {stop:?} after {spent} T-states; MCWORK data {:04X} to {end:04X}",
+        work.pointer
     );
-    println!(
-        "heap end and symbol table low: before {before:04X?}, at the stop {:04X?}; the rig's hooks start at B440",
-        heap(m)
-    );
-    let work = m
-        .read_var("MCWORK")
-        .expect("the session's workspace exists");
-    println!(
-        "MCWORK data {:04X} to {:04X}; the rig's blit hook at B440 was {hook_before:02X?}, is {:02X?}",
-        work.pointer,
-        usize::from(work.pointer) + 2 + work.data.len(),
-        m.read_ram(0xB440, 12)
-    );
-    let text = render(&steps);
+    assert_eq!(stop, Stop::UnsupportedBcall(0xA503));
+    assert!(usize::from(work.pointer) < usize::from(HOOKS.0) && end > usize::from(HOOKS.1));
+    assert_ne!(hooks(m), before);
+    assert_eq!(&hooks(m)[..12], &[0xA5; 12]);
     if let Ok(path) = std::env::var("TRY_TRACE") {
-        std::fs::write(path, text).expect("writes the trace");
+        std::fs::write(path, render(&steps)).expect("writes the trace");
     }
+}
+
+#[test]
+fn with_the_reservation_the_hooks_survive_the_session_workspace() {
+    let mut walker = opened(proofs_three(), false, 6);
+    let before = hooks(&mut walker.list.run.shell.app.m);
+    assert!(walker.key(F4, Key::F4), "a frame is drawn");
+    assert_eq!(walker.list.run.top_kind(), KIND_TRY);
+    let m = &mut walker.list.run.shell.app.m;
+    let work = m.read_var("MCWORK").expect("the workspace exists");
+    assert!(work.pointer >= HOOKS.1, "MCWORK lies above the hooks");
+    assert_eq!(hooks(m), before);
 }

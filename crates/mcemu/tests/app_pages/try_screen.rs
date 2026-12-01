@@ -16,6 +16,15 @@ const KEYS: [u8; 11] = [UP, DOWN, LEFT, RIGHT, ENTER, F1, F2, F3, F4, F5, LETTER
 
 /// The app and the model on the theorem screen of assertion `n`, the model listless.
 pub fn opened(built: &'static Built, real: bool, n: usize) -> Walker {
+    let mut walker = opened_bare(built, real, n);
+    if !real {
+        walker.list.run.shell.reserve_hooks();
+    }
+    walker
+}
+
+/// `opened` with the rig's hooks open to the heap, as the shell tests had them.
+pub fn opened_bare(built: &'static Built, real: bool, n: usize) -> Walker {
     let mut walker = if real {
         let mut list = Lister::on_rom_of(built, 0);
         list.open_on_rom();

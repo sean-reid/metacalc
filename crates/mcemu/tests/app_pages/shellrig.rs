@@ -52,7 +52,7 @@ pub const ARM_HOOK: u16 = 0xB460;
 pub const ARM_HOOK_LEN: u16 = 15;
 const KEY_HOOK: u16 = 0xB4C0;
 const BLIT_HOOK: u16 = 0xB440;
-const ENTER_HOOK: u16 = 0xB560;
+pub const ENTER_HOOK: u16 = 0xB560;
 const WAITING_HOOK: u16 = 0xB5D8;
 const IDLE_HOOK: u16 = 0xB5E8;
 /// The first and the end of the RAM the rig's counters and hooks use.
@@ -322,6 +322,22 @@ impl Shell {
             checked: None,
             notes: Default::default(),
         }
+    }
+
+    /// Makes a variable over the RAM the rig's counters and hooks use, so that variables the app makes
+    /// later lie above them, and puts the hooks' bytes back. The stub OS fills a new variable's data with
+    /// A5h and puts it at the end of the heap, which a 7,900 byte workspace carries past `HOOKS.0`.
+    pub fn reserve_hooks(&mut self) {
+        self.at_rest();
+        let m = &mut self.app.m;
+        let end = m.heap_end();
+        assert!(end < HOOKS.0, "the heap ends at {end:04X}, over the hooks");
+        let hooks = m.read_ram(HOOKS.0, usize::from(HOOKS.1 - HOOKS.0));
+        let size = usize::from(HOOKS.1 - end) - 2;
+        m.create_var("RIGHOOKS", &vec![0; size])
+            .expect("the stub has room for the rig's reservation");
+        assert_eq!(m.heap_end(), HOOKS.1);
+        m.load_ram(HOOKS.0, &hooks);
     }
 
     /// Whether the CPU is inside a reader, fm or kernel call, where bank B can show the library's flash
