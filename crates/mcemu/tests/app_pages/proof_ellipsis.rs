@@ -162,7 +162,7 @@ pub fn entering(p: &mut Prover, was: &Where, now: &Where) -> Option<&'static str
         "goal row"
     } else if row == g {
         "by row"
-    } else if row - g - 1 >= taken {
+    } else if row - g > taken {
         "ellipsis row"
     } else {
         "subgoal row"

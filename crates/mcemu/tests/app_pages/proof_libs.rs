@@ -48,7 +48,8 @@ pub fn big_source(wi: usize, wn: usize) -> String {
 
 /// `big_source(wi, wn)` built, with the number of `big`.
 pub fn big(wi: usize, wn: usize) -> (&'static Built, usize) {
-    static ALL: OnceLock<Mutex<HashMap<(usize, usize), (&'static Built, usize)>>> = OnceLock::new();
+    type Cache = Mutex<HashMap<(usize, usize), (&'static Built, usize)>>;
+    static ALL: OnceLock<Cache> = OnceLock::new();
     let mut all = ALL.get_or_init(Default::default).lock().unwrap();
     *all.entry((wi, wn))
         .or_insert_with(|| one_stage(&format!("proof-big-{wi}-{wn}"), &big_source(wi, wn), "big"))
