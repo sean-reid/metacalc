@@ -459,7 +459,7 @@ fn on_the_reference_os_opening_every_assertion_of_prop_and_ring_costs_what_the_h
 }
 
 /// The 50 largest assertions of the stage by nodes, then every 97th of the rest.
-fn picks(lib: &mcui::data::Lib, end: usize) -> Vec<usize> {
+pub fn picks(lib: &mcui::data::Lib, end: usize) -> Vec<usize> {
     let mut by_size: Vec<(usize, usize)> = (0..end)
         .map(|n| (lib.statement(n).all().iter().map(|e| e.len()).sum(), n))
         .collect();
@@ -470,7 +470,7 @@ fn picks(lib: &mcui::data::Lib, end: usize) -> Vec<usize> {
 }
 
 /// The model on the theorem screen of assertion `n` of the stage.
-fn model_at(rom: &Rom, stage: usize, n: usize) -> mcui::Ui {
+pub fn model_at(rom: &Rom, stage: usize, n: usize) -> mcui::Ui {
     let mut ui = crate::shellrig::model::ui(rom.list.built, &[]);
     for _ in 0..stage {
         ui.press(Key::Down);

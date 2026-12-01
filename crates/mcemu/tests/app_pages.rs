@@ -288,6 +288,8 @@ mod patch_cost;
 mod patch_flag;
 #[path = "app_pages/power.rs"]
 mod power;
+#[path = "app_pages/profile.rs"]
+mod profile;
 #[path = "app_pages/proof_calls.rs"]
 mod proof_calls;
 #[path = "app_pages/proof_caps.rs"]
@@ -410,8 +412,12 @@ mod theorem_keys;
 mod theorem_mirror;
 #[path = "app_pages/theorem_nest.rs"]
 mod theorem_nest;
+#[path = "app_pages/theorem_parts.rs"]
+mod theorem_parts;
 #[path = "app_pages/theorem_paths.rs"]
 mod theorem_paths;
+#[path = "app_pages/theorem_probe.rs"]
+mod theorem_probe;
 #[path = "app_pages/theorem_real.rs"]
 mod theorem_real;
 #[path = "app_pages/theorem_return.rs"]
