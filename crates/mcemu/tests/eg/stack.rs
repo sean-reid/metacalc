@@ -7,7 +7,7 @@ use mcedit::Catalog;
 use mcedit::oracle::drive;
 use mcpack::mm::Grammar;
 
-/// The deepest stack the engine uses, measured from the stack pointer it is entered with by the
+/// The stack the engine uses on the fixture proofs, measured from the stack pointer it is entered with by the
 /// lowest byte any call writes below it, with the stack in bank B and every write watched.
 #[test]
 fn the_stack_the_engine_uses_is_what_the_header_says() {
@@ -33,4 +33,19 @@ fn the_stack_the_engine_uses_is_what_the_header_says() {
         }
     }
     println!("stack depths {seen:?}");
+    let seen: Vec<(String, usize)> = seen.into_iter().collect();
+    let want = [
+        ("EG_APPLY", 12),
+        ("EG_CLOSE", 10),
+        ("EG_COUNTS", 0),
+        ("EG_FOLLOWING", 6),
+        ("EG_GOAL", 2),
+        ("EG_LOG_APPEND", 2),
+        ("EG_LOG_SCREEN", 2),
+        ("EG_LOG_START", 6),
+        ("EG_RESOLVE", 8),
+        ("EG_START", 12),
+    ];
+    let want: Vec<(String, usize)> = want.iter().map(|&(k, v)| (k.to_string(), v)).collect();
+    assert_eq!(seen, want);
 }

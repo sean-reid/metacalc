@@ -132,18 +132,28 @@ fn replays_equal(both: &mut Both, tally: &mut Tally) {
     }
 }
 
-/// What opening the theorem's log and replaying it whole costs, and the longest slice of one step.
+/// What opening the theorem's log and replaying it in slices of one step costs, and the longest
+/// slice.
 fn replay_cost(both: &mut Both, tally: &mut Tally) {
     let log = both.eg.log_bytes(LOG_AT);
     let steps = (log.len() - 16) / 3;
     let opened = both.eg.open(LOG_AT, &log);
     assert_eq!(opened.status(), OK, "{} open", both.label);
-    let done = both.eg.replay(LOG_AT, 0);
-    assert_eq!(done.status(), OK, "{} replay", both.label);
-    tally.longest = tally.longest.max(opened.tstates).max(done.tstates);
-    tally
-        .replay_costs
-        .push((opened.tstates + done.tstates, both.label.clone(), steps));
+    let (mut total, mut slices) = (opened.tstates, 0);
+    tally.longest = tally.longest.max(opened.tstates);
+    loop {
+        let out = both.eg.replay(LOG_AT, 1);
+        total += out.tstates;
+        slices += 1;
+        tally.longest = tally.longest.max(out.tstates);
+        match out.status() {
+            MORE => assert!(slices <= steps, "{}: no end", both.label),
+            OK => break,
+            s => panic!("{} replay status {s}", both.label),
+        }
+    }
+    assert_eq!(slices, steps.max(1), "{}", both.label);
+    tally.replay_costs.push((total, both.label.clone(), steps));
 }
 
 /// The theorems `range` indexes of a shipped library, each driven through `walk`.
@@ -201,36 +211,146 @@ fn a_sample_of_every_shipped_library_leaves_the_z80_equal_to_the_model() {
     }
 }
 
-fn show(name: &str, t: &Tally) {
+/// What a sweep of every theorem must have done, from the model's own counts: 2,474, 4,125 and
+/// 19,602 steps are what mcedit's trial_work_libraries pins.
+struct Expect {
+    theorems: usize,
+    steps: usize,
+    applies: usize,
+    closes: usize,
+    closed_by_a_step: usize,
+    refused: &'static [(u8, usize)],
+    refused_at: &'static [(&'static str, u8, usize)],
+    stuck: &'static [&'static str],
+}
+
+fn check(name: &str, base: u16, e: Expect) {
+    let t = sweep(name, base, 0..usize::MAX, 1, false);
     println!(
-        "{name}: theorems {} skipped {} steps {} (applies {}, closes {}, closed by a step {}) replays {} refused {:?} stuck {:?}",
+        "{name}: theorems {} steps {} (applies {}, closes {}, closed by a step {}) replays {} refused {:?} at {:?} stuck {:?}",
         t.theorems,
-        t.skipped,
         t.steps,
         t.applies,
         t.closes,
         t.closed_by_the_step,
         t.replays,
         t.refused,
+        t.refused_at,
         t.stuck
     );
-    println!("{name}: refused at {:?}", t.refused_at);
+    assert_eq!(t.skipped, 0, "{name}: every theorem has a proof");
+    assert_eq!(t.theorems, e.theorems, "{name}: theorems");
+    assert_eq!(
+        (t.steps, t.applies, t.closes),
+        (e.steps, e.applies, e.closes),
+        "{name}: steps"
+    );
+    assert_eq!(t.steps, t.applies + t.closes);
+    assert_eq!(
+        t.closed_by_the_step, e.closed_by_a_step,
+        "{name}: goals closed by a step"
+    );
+    assert_eq!(
+        t.replays,
+        3 * e.theorems,
+        "{name}: replays at budgets 1, 3 and whole"
+    );
+    let refused: Vec<(u8, usize)> = t.refused.iter().map(|(&k, &v)| (k, v)).collect();
+    assert_eq!(refused, e.refused, "{name}: refused steps by status");
+    let at: Vec<(&str, u8, usize)> = t
+        .refused_at
+        .iter()
+        .map(|(l, s, n)| (l.as_str(), *s, *n))
+        .collect();
+    assert_eq!(at, e.refused_at, "{name}: refused theorems");
+    assert_eq!(t.stuck, e.stuck, "{name}: stuck theorems");
 }
 
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
 fn every_theorem_of_prop() {
-    show("prop", &sweep("prop", WS_BELOW, 0..usize::MAX, 1, false));
+    check(
+        "prop",
+        WS_BELOW,
+        Expect {
+            theorems: 756,
+            steps: 2474,
+            applies: 1833,
+            closes: 641,
+            closed_by_a_step: 311,
+            refused: &[],
+            refused_at: &[],
+            stuck: &[],
+        },
+    );
 }
 
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
 fn every_theorem_of_pred() {
-    show("pred", &sweep("pred", WS_ACROSS, 0..usize::MAX, 1, false));
+    check(
+        "pred",
+        WS_ACROSS,
+        Expect {
+            theorems: 1127,
+            steps: 4125,
+            applies: 3330,
+            closes: 795,
+            closed_by_a_step: 456,
+            refused: &[],
+            refused_at: &[],
+            stuck: &[],
+        },
+    );
 }
 
+/// The 12 theorems the caps refuse, by name with the status the engine and the model give and
+/// the steps taken before, and the two that end on a bare unknown.
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
 fn every_theorem_of_ring() {
-    show("ring", &sweep("ring", WS_ABOVE, 0..usize::MAX, 1, false));
+    check(
+        "ring",
+        WS_ABOVE,
+        Expect {
+            theorems: 3051,
+            steps: 19602,
+            applies: 17502,
+            closes: 2100,
+            closed_by_a_step: 1060,
+            refused: &[(BARE, 2), (CAP_GOALS, 2), (CAP_HEAP, 10)],
+            refused_at: &[
+                ("oprabidw", CAP_HEAP, 77),
+                ("tfrlem1", CAP_HEAP, 69),
+                ("tfrlem11", CAP_HEAP, 71),
+                ("tz7.44-2", CAP_HEAP, 77),
+                ("00id", CAP_HEAP, 73),
+                ("mul02lem1", CAP_HEAP, 71),
+                ("addrid", CAP_GOALS, 84),
+                ("cnegex", CAP_HEAP, 77),
+                ("grprcan", CAP_HEAP, 49),
+                ("rnglz", CAP_GOALS, 87),
+                ("rglcom4d", CAP_HEAP, 57),
+                ("ringcom", CAP_HEAP, 63),
+            ],
+            stuck: &["opabbii", "relopabi"],
+        },
+    );
+}
+
+/// The engine does not look for a disjoint pair on a syntax axiom: none of the libraries has one.
+#[test]
+#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
+fn no_syntax_axiom_of_the_three_libraries_has_a_disjoint_pair() {
+    for (name, count) in [("prop", 12), ("pred", 18), ("ring", 123)] {
+        let (src, _) = shipped(name);
+        let db = mm::parse(src.into_bytes()).unwrap();
+        let provable = db.syms.iter().position(|s| s.name == "|-").unwrap() as u32;
+        let syntax: Vec<_> = (0..db.stmts.len() as u32)
+            .filter(|&i| db.stmt(i).kind == Kind::Axiom && db.stmt(i).expr[0] != provable)
+            .collect();
+        assert_eq!(syntax.len(), count, "{name}: syntax axioms");
+        let pairs: usize = syntax.iter().map(|&i| db.stmt(i).frame.dv.len()).sum();
+        assert_eq!(pairs, 0, "{name}");
+    }
 }

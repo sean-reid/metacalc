@@ -30,9 +30,11 @@
 ; exactly when A is 0, with IY kept and every other register destroyed. The reader must be open.
 ; Interrupts and ports 5, 7 and 20 are as the caller had them on every exit, whatever the status;
 ; the reader turns interrupts off for the two hops of each read and back on. The engine runs on
-; the caller's stack and enters the reader from its deepest point: the most any entry writes below
-; the stack pointer it is entered with, measured with every write watched over every ring proof, is
-; STACK_DEPTH bytes (STACK_ENTRY), with interrupts off; each interrupt taken adds 2 and its handler's own.
+; the caller's stack. The most any entry writes below the stack pointer it is entered with,
+; measured with every write watched over every ring proof, is 20 bytes, for eg_replay through
+; eg_apply and the reader; eg_open 16, eg_apply and eg_close 14, eg_start 12, eg_log_start 6, and
+; eg_following 6, eg_resolve 8, eg_goal 2, eg_counts 0 on the fixture proofs. Each interrupt taken
+; adds 2 and its handler's own.
 ;
 ;   eg_start      in:  HL = the number of a theorem with trees
 ;                 out: A = status. Reads the counts, the syntax arities, the theorem's record and
