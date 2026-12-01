@@ -124,14 +124,17 @@ fn left_pressed_while_pending_acts_as_it_does_on_the_settled_screen() {
             settled.press_settled(k);
         }
         let mut quick = ui_settled_syl();
-        let mut at = 0;
-        while at < keys.len() {
-            if keys[at] == Enter || keys[at] == Down {
-                quick.press_settled(keys[at]);
-            } else {
-                quick.press(keys[at]);
+        for (at, &k) in keys.iter().enumerate() {
+            let up = matches!(k, Left | F2);
+            let before_up = matches!(keys.get(at + 1), Some(Left | F2));
+            if up {
+                assert!(pending(&quick), "{keys:?}: pending before {k:?} at {at}");
             }
-            at += 1;
+            if (k == Enter && !before_up) || k == Down {
+                quick.press_settled(k);
+            } else {
+                quick.press(k);
+            }
         }
         quick.idle();
         assert_eq!(quick.state(), settled.state(), "{keys:?}");
