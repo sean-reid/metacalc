@@ -245,6 +245,20 @@
 ;                      last, one column wider each side and the text row's 8 scanlines high,
 ;                      clipped to the screen, found from the line's token records with no second
 ;                      layout. A cursor the table has no node for draws nothing.
+;   fm_pass       in:  as fm_draw
+;                 out: A = status, as fm_draw's. Inverts the cursor's pieces fm_draw would invert on
+;                      each line inside the window and draws no text, so the frame after fm_draw with
+;                      no cursor and fm_pass equals fm_draw with the cursor, and a second fm_pass
+;                      with the same cursor gives the frame back. Marks ui_dirty by the rows of the
+;                      pieces only. Reads no library; writes fm's variables, the records fo_fresh
+;                      rewrites when the statement is stale, and the canvas. It walks the lines from
+;                      the first and stops at the first of: the window's end (fy_window's carry),
+;                      the node's last piece (cu_end clears the cursor flag), and the last token.
+;                      A node that fills its last line to the end is cleared one line later, by a
+;                      line that inverts nothing. With no cursor set, or a node the table has none
+;                      for, it inverts nothing. Registers and interrupt state as fm_draw; 12 bytes
+;                      pushed. Over six rows of the fixture's longest statement it takes 17,600 to
+;                      38,800 T-states, against 135,300 at most for fm_draw.
 ;   fm_nodes      in:  nothing; the selected statement
 ;                 out: A = status, B = the number of nodes. Builds the node table of the selected
 ;                      statement, which is the model's Expr for it: the nodes in preorder, node 0
@@ -440,3 +454,4 @@
 #ifdef FM_EMBEDDED
 #include "fm/put.inc"
 #endif
+#include "fm/pass_body.inc"

@@ -5,7 +5,7 @@ use crate::support::*;
 
 const IY: u16 = 0x2468;
 
-fn longest(bytes: &[u8]) -> (u16, u8, Vec<String>) {
+pub fn longest(bytes: &[u8]) -> (u16, u8, Vec<String>) {
     let all = statements(&decoded(bytes));
     all.into_iter().max_by_key(|(_, _, t)| t.len()).unwrap()
 }
@@ -72,6 +72,7 @@ fn calls(n: u16, k: u8) -> Vec<(&'static str, Regs, u8)> {
             ok,
         ),
         ("FM_DRAW", regs(0, (94 << 8) | 1, 8), ok),
+        ("FM_PASS", regs(0, (94 << 8) | 1, 8), ok),
         ("FM_STATEMENT", regs(n, 0x77, 0), code("FM_ERR_INDEX")),
         ("FM_NODES", regs(0, 0, 0), code("FM_ERR_INDEX")),
         ("FM_STATEMENT", regs(0x7FFF, 0xFF, 0), code("FM_ERR_INDEX")),
@@ -131,6 +132,7 @@ fn a_routine_on_a_closed_fm_returns_not_open_and_hands_the_state_back_too() {
             ("FM_SPAN", Regs::default()),
             ("FM_CLIP", Regs::default()),
             ("FM_DRAW", Regs::default()),
+            ("FM_PASS", Regs::default()),
         ] {
             let out = fm.rig.call(target, Regs { iy: IY, ..regs });
             assert_eq!(out.status(), code("FM_ERR_NOT_OPEN"), "{target}");
