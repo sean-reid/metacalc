@@ -11,7 +11,7 @@
 use crate::checking_depth::*;
 use crate::checking_idle::STUB;
 use crate::checking_play::*;
-use crate::checkrig::{Run, WAIT};
+use crate::checkrig::{Run, WAIT, without_kernel_hooks};
 use crate::dist_forced::{Deepest, Forced, deepest_from, take_from};
 use crate::timer_spacing::STUB_STACK;
 use std::collections::BTreeMap;
@@ -175,29 +175,36 @@ pub fn force_class(
 const WAITS: [(Class, [(usize, usize); 2]); 11] = [
     (Class::StepStays, [(0, 36), (0, 36)]),
     (Class::StepRedraws, [(36, 0), (0, 36)]),
-    (Class::Chunk, [(0, 4), (0, 4)]),
+    (Class::Chunk, [(3, 11), (3, 11)]),
     (Class::EndsCrcRun, [(1, 0), (1, 0)]),
-    (Class::Finishing, [(0, 36), (36, 0)]),
+    (Class::Finishing, [(36, 0), (36, 0)]),
     (Class::AfterFinish, [(0, 21), (0, 21)]),
     (Class::StopOn, [(0, 36), (0, 36)]),
     (Class::PausedStep, [(0, 36), (0, 36)]),
     (Class::PausedRead, [(11, 0), (11, 0)]),
     (Class::FailedStep, [(0, 36), (0, 36)]),
-    (Class::Damaged, [(14, 4), (14, 4)]),
+    (Class::Damaged, [(14, 0), (14, 0)]),
 ];
 
 /// The classes whose every deepest instruction runs with interrupts off.
 const MASKED_TOP: usize = 0;
 
+/// With no counter or hook in the kernel's entries, so that every deepest instruction is the app's.
 #[test]
 fn an_interrupt_at_a_deepest_instruction_of_each_idle_call_adds_what_its_handler_writes() {
+    without_kernel_hooks(forced_interrupts);
+}
+
+fn forced_interrupts() {
     let mut waits: BTreeMap<Class, [(usize, usize); 2]> = BTreeMap::new();
     let mut masked_top = Vec::new();
     for speed in [0u8, 1] {
         let replays: Vec<Box<Source>> = PLAYS
             .iter()
             .map(|&kind| {
-                Box::new(move |halt| play(kind, speed, false, Fill::Odd, 0, halt)) as Box<Source>
+                Box::new(move |halt: Option<usize>| {
+                    play(kind, speed, false, Fill::Odd, 0, halt.or(Some(usize::MAX)))
+                }) as Box<Source>
             })
             .collect();
         let refs: Vec<Replay> = replays.iter().map(|r| r.as_ref()).collect();

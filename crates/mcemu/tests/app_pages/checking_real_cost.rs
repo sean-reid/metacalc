@@ -28,7 +28,7 @@ const ROM_FRAME_FINISHED: (u32, u32) = (127_784, 132_140);
 pub const ROM_DEPTHS: [(Class, (u16, u16, usize)); 8] = [
     (Class::StepStays, (50, 50, 700)),
     (Class::StepRedraws, (50, 50, 20)),
-    (Class::Chunk, (16, 16, 25)),
+    (Class::Chunk, (14, 14, 25)),
     (Class::EndsCrcRun, (52, 52, 1)),
     (Class::Finishing, (50, 50, 1)),
     (Class::AfterFinish, (10, 10, 1)),
@@ -40,7 +40,7 @@ pub const ROM_DEPTHS: [(Class, (u16, u16, usize)); 8] = [
 const ROM_INSIDE: [(Class, [u16; 1]); 8] = [
     (Class::StepStays, [50]),
     (Class::StepRedraws, [50]),
-    (Class::Chunk, [16]),
+    (Class::Chunk, [14]),
     (Class::EndsCrcRun, [52]),
     (Class::Finishing, [50]),
     (Class::AfterFinish, [10]),

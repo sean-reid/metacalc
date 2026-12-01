@@ -213,8 +213,8 @@ fn on_the_reference_os_a_check_holds_off_the_power_down_and_the_refresh_after_it
 /// Counts every entry of app_key: its first instructions, `ei` and the bcall of _GetKey, run from
 /// RAM, which counts and goes on at the same place.
 fn hook_key_wait(m: &mut Machine, built: &Built) -> u16 {
-    const COUNTER: u16 = 0xBC50;
-    const HOOK: u16 = 0xBC60;
+    const COUNTER: u16 = 0xBCC0;
+    const HOOK: u16 = 0xBCD0;
     let at = built.label("app_key");
     let page = &mcemu::decode_app(&built.file).unwrap()[0];
     let original = &page[usize::from(at - 0x4000)..usize::from(at - 0x4000) + 4];

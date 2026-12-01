@@ -235,35 +235,6 @@ impl App {
         self.run_driver(BASE, &code, 7, input)
     }
 
-    /// The most bytes a far call from the entry page to the entry page's `routine`, which must
-    /// return at once, holds on the stack below the stack pointer at the driver's start, found by
-    /// stepping instruction by instruction.
-    pub fn far_stack_bytes(&mut self, far: &str, routine: &str) -> u16 {
-        let [r0, r1] = self.label(routine).to_le_bytes();
-        let [f0, f1] = self.label(far).to_le_bytes();
-        let code = [0xDD, 0x21, r0, r1, 0xCD, f0, f1, 0x76, 0x18, 0xFD];
-        self.assert_scratch_is_free();
-        self.m.load_ram(self.driver, &code);
-        self.m.out_port(0x06, BASE);
-        self.m.set_regs(&Regs {
-            sp: self.stack,
-            pc: self.driver,
-            iy: FLAGS,
-            im: 1,
-            ..Regs::default()
-        });
-        let mut lowest = self.stack;
-        for _ in 0..1_000 {
-            let regs = self.m.regs();
-            if regs.pc == self.driver + 7 {
-                return self.stack - lowest;
-            }
-            lowest = lowest.min(regs.sp);
-            self.m.resume(1);
-        }
-        panic!("the driver never reached its halt");
-    }
-
     /// Runs the driver `code`, which halts at its byte `halt`, from the page numbered `page`.
     fn run_driver(&mut self, page: u8, code: &[u8], halt: u16, input: In) -> Done {
         self.assert_scratch_is_free();

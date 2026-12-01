@@ -338,7 +338,11 @@ fn on_during_kernel_init_opens_the_screen_and_the_first_idle_call_pops_it() {
     same_frame("Libraries after the first idle call", &back, &libraries);
     assert_eq!(run.depth(), 1);
     assert_eq!(run.raw_table(), None, "no table was created");
-    assert_eq!(run.verifies(), 0, "no step ran");
+    assert_eq!(
+        run.kernel_calls(),
+        [0, 0, 0, 1, 2, 0],
+        "kernel_init was stopped, check_begin and check_end reset the kernel, and nothing else was called"
+    );
     run.m().release_key(F2);
     run.run(3_000_000);
     assert_eq!(run.depth(), 1, "the app did not leave");

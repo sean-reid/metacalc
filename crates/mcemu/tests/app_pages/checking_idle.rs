@@ -23,7 +23,7 @@ fn scenarios(fill: Fill, lead_us: u32) -> (Vec<Sample>, Vec<Sample>) {
 pub const STUB: [(Class, (u16, u16, usize)); 11] = [
     (Class::StepStays, (36, 36, 100)),
     (Class::StepRedraws, (36, 36, 2)),
-    (Class::Chunk, (16, 16, 10)),
+    (Class::Chunk, (14, 14, 10)),
     (Class::EndsCrcRun, (38, 38, 2)),
     (Class::Finishing, (36, 36, 1)),
     (Class::AfterFinish, (10, 10, 1)),
@@ -146,7 +146,7 @@ const LEADS_US: [u32; 7] = [250, 500, 750, 1000, 1250, 1500, 1750];
 const STUB_INSIDE: [(Class, [u16; 1]); 11] = [
     (Class::StepStays, [36]),
     (Class::StepRedraws, [36]),
-    (Class::Chunk, [16]),
+    (Class::Chunk, [14]),
     (Class::EndsCrcRun, [38]),
     (Class::Finishing, [36]),
     (Class::AfterFinish, [10]),

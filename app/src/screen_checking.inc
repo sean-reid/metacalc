@@ -41,7 +41,7 @@
 ; the stack pointer there, scr_idle's return address counted. The shell's dispatch peaks at 10 before
 ; checking_idle, which starts with 4 on the stack; a figure above 10 is checking_idle's, its own use 4
 ; fewer. By call (stay, redraw, chunk, CRC run's end, finishing step, after the finish): stub OS 36, 36,
-; 16, 38, 36, 10; reference OS 50, 50, 16, 52, 50, 10. A step that stays is 8 deeper than with the job
+; 14, 38, 36, 10; reference OS 50, 50, 14, 52, 50, 10. A step that stays is 8 deeper than with the job
 ; on the entry page: 4 for the call of the job through far_check_step and 4 for the job's call of
 ; the store through its far entry. The stops: ON at the idle point 32 on the stub OS and 40 on the
 ; reference OS; CK_PAUSED from the steps 34 stub, from the CRC run 28 stub and 40 reference; a table
