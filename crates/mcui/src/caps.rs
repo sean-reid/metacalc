@@ -68,6 +68,7 @@ pub fn subgoals_within(goal: &Expr, subgoals: &[Expr]) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::expr::Shape;
 
     fn flat(tokens: usize) -> Expr {
         let tokens: Vec<String> = vec!["zz".to_string(); tokens - 1];
@@ -80,5 +81,33 @@ mod tests {
         assert!(!statement_within(&flat(256)));
         assert!(within(&[&flat(255)]));
         assert!(!within(&[&flat(256)]));
+    }
+
+    /// A statement of `nodes` subexpressions: a root over pairs of one-token leaves, and `extra`
+    /// more leaves when the count does not divide.
+    fn nodal(nodes: usize) -> Expr {
+        let pairs = (nodes - 1) / 3;
+        let extra = (nodes - 1) % 3;
+        let pair = Shape::node(vec![Shape::leaf("x"), Shape::leaf("y")]);
+        let mut parts = vec![pair; pairs];
+        parts.extend(vec![Shape::leaf("z"); extra]);
+        Expr::build(vec!["|-".to_string()], &Shape::node(parts))
+    }
+
+    #[test]
+    fn a_goal_of_255_tokens_is_held_and_one_of_256_is_not() {
+        let subgoals = [flat(255), flat(255), flat(255)];
+        assert_eq!(subgoals_within(&flat(255), &subgoals), 2);
+        assert_eq!(subgoals_within(&flat(256), &subgoals), 3);
+    }
+
+    #[test]
+    fn a_goal_of_255_nodes_is_held_and_one_of_256_is_not() {
+        let (at, over) = (nodal(255), nodal(256));
+        assert_eq!((at.len(), over.len()), (255, 256));
+        assert!(statement_within(&at) && !statement_within(&over));
+        let subgoals = [nodal(100), nodal(100), nodal(100), nodal(100)];
+        assert_eq!(subgoals_within(&at, &subgoals), 1);
+        assert_eq!(subgoals_within(&over, &subgoals), 3);
     }
 }
