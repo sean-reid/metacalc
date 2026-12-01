@@ -370,6 +370,12 @@ impl<'a> Session<'a> {
         out
     }
 
+    /// The terms of each stored distinct variable condition, oldest first.
+    #[doc(hidden)]
+    pub fn condition_terms(&self) -> Vec<(TermId, TermId)> {
+        self.dvs.iter().map(|c| (c.a, c.b)).collect()
+    }
+
     pub fn is_open(&self, goal: GoalId) -> bool {
         self.goal(goal)
             .is_some_and(|g| matches!(g.state, GoalState::Open))

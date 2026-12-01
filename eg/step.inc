@@ -126,12 +126,12 @@ dv_next:
 	xor a
 	ret
 dv_cond:
-	add a,a
-	push af
-	EG_PTR(EG_COND)
-	pop af
 	ld e,a
 	ld d,0
+	push de
+	EG_PTR(EG_COND)
+	pop de
+	add hl,de
 	add hl,de
 	ld a,(hl)
 	inc hl
@@ -196,12 +196,12 @@ dv_skip:
 
 ; in: A = a condition's number. out: C = its first unknown, B = its second. Destroys DE, HL.
 eg_cond_ids:
-	add a,a
-	push af
-	EG_PTR(EG_COND)
-	pop af
 	ld e,a
 	ld d,0
+	push de
+	EG_PTR(EG_COND)
+	pop de
+	add hl,de
 	add hl,de
 	ld c,(hl)
 	inc hl

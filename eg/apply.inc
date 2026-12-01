@@ -303,10 +303,9 @@ ca_pair:
 	call eg_unknown_of
 	ld (ix+V_TMP+2),a
 	EG_PTR(EG_COND)
-	ld a,(ix+V_NCOND)
-	add a,a
-	ld e,a
+	ld e,(ix+V_NCOND)
 	ld d,0
+	add hl,de
 	add hl,de
 	ld a,(ix+V_TMP+1)
 	ld (hl),a
