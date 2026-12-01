@@ -45,10 +45,10 @@ pub fn take(b: &mut Both, s: Step, first: bool) -> u8 {
 pub fn press_at(b: &mut Both, steps: &[Step], ctx: &str, places: &[u16]) -> Pressed {
     let mut hop = places.iter().cycle();
     let mut go = |b: &mut Both| {
-        if let Some(&to) = hop.next() {
-            if to != b.eg.base {
-                b.eg.move_to(to);
-            }
+        if let Some(&to) = hop.next()
+            && to != b.eg.base
+        {
+            b.eg.move_to(to);
         }
     };
     go(b);
