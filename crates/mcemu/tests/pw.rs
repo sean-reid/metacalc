@@ -42,6 +42,8 @@ mod guard;
 mod heads;
 #[path = "pw/host.rs"]
 mod host;
+#[path = "pw/hostwalk.rs"]
+mod hostwalk;
 #[path = "pw/layout.rs"]
 mod layout;
 #[path = "pw/libs.rs"]
