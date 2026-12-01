@@ -159,17 +159,18 @@ fn blank_rows(frame: &mut [u8], rows: std::ops::Range<usize>, scroll: usize) {
 }
 
 #[test]
-fn a_refused_select_inside_the_draw_leaves_that_statement_blank_and_the_rest_the_models() {
-    let _forced = crate::frame_rig::expect_forced_at_least(24);
+fn a_refused_select_inside_a_full_draw_leaves_that_statement_blank_and_the_rest_the_models() {
+    let _forced = crate::frame_rig::expect_forced_at_least(17);
     let (built, n, _) = many();
     let prepare = || {
-        let mut walker = Walker::at(built, None, 0, n);
-        walker.press(LEFT, Key::Left);
+        let mut walker = Walker::on_list(built, None, 0);
+        walker.goto(n);
         walker
     };
     let mut walker = prepare();
     walker.list.fail_at(1, "far_fm_select", 255, 1);
-    walker.press(LEFT, Key::Left);
+    let (_, _) = after_key(&mut walker, ENTER, Key::Enter);
+    assert_eq!(walker.var("scr_patch"), 0, "the first frame is a full draw");
     let total = walker.list.fail_calls(1);
     let count = visible(&mut walker).len();
     assert!(
@@ -181,7 +182,7 @@ fn a_refused_select_inside_the_draw_leaves_that_statement_blank_and_the_rest_the
         walker
             .list
             .fail_at(0, "far_fm_select", total as u8 - back as u8, 0x5C);
-        let (frame, _) = after_key(&mut walker, LEFT, Key::Left);
+        let (frame, _) = after_key(&mut walker, ENTER, Key::Enter);
         assert!(walker.list.fail_calls(0) >= total - back as u16);
         let (_, _, scroll) = state_of(&walker);
         let shown = visible(&mut walker);
@@ -196,37 +197,34 @@ fn a_refused_select_inside_the_draw_leaves_that_statement_blank_and_the_rest_the
 }
 
 #[test]
-fn a_refused_cursor_inside_the_draw_leaves_the_node_with_no_rectangles() {
+fn a_refused_cursor_inside_a_cursor_only_draw_falls_back_to_the_models_whole_frame_and_the_next_move_is_cursor_only()
+ {
     let _forced = crate::frame_rig::expect_forced_at_least(7);
     let (built, n, _) = many();
     let mut walker = Walker::at(built, None, 0, n);
     walker.list.fail_at(0, "far_fm_cursor", 1, 0x5D);
+    walker
+        .list
+        .run
+        .shell
+        .expect_mask(crate::frame_rig::Mask::Exact(0xFF));
     let (frame, calls) = after_key(&mut walker, DOWN, Key::Down);
     assert_eq!(
         walker.list.fail_calls(0),
-        1,
-        "the draw asked for the cursor once"
+        2,
+        "the refused call and the full draw's own"
     );
-    let mut want = walker.list.shown();
-    let mut inverted = 0;
-    for call in calls {
-        if let Call::Invert {
-            x,
-            y,
-            width,
-            height,
-        } = call
-        {
-            inverted += 1;
-            for yy in y..(y + height).min(64) {
-                for xx in x..(x + width).min(96) {
-                    want[yy * 12 + xx / 8] ^= 0x80 >> (xx % 8);
-                }
-            }
-        }
-    }
-    assert!(inverted > 0, "the model inverts the cursor's rectangles");
-    same_frame("cursor refused", &frame, &want);
+    assert_eq!(walker.var("scr_patch"), 0, "the fallback stores 0");
+    assert!(
+        calls.iter().any(|c| matches!(c, Call::Invert { .. })),
+        "the model inverts the cursor's rectangles"
+    );
+    same_frame("cursor refused", &frame, &walker.list.shown());
+    assert!(
+        walker.press(UP, Key::Up),
+        "the next move draws, and the rig holds it to the cursor's rows"
+    );
+    assert_eq!(walker.var("scr_patch"), 1, "the next move is cursor only");
 }
 
 #[test]

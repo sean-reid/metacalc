@@ -101,8 +101,9 @@
 ; Stack, in bytes written below the stack pointer at the entry, the caller's return address counted, with
 ; interrupts masked, the same on both OSes unless said: list_key 8 for ENTER and F1; theorem_enter 24 on the
 ; stub OS and 34 on the reference OS, whose lookup of the table is deeper, for a push and for an uncovering,
-; with a status table installed and without; theorem_draw 18, with the marker and with the cursor's
-; rectangles, whether a statement is skipped or not. theorem_key by path: CLEAR 2; F2 8; F3 and F4 6; F5, a letter
+; with a status table installed and without; theorem_draw 18 for a full draw, with the marker and with the cursor's
+; rectangles, whether a statement is skipped or not, and for a cursor only draw that falls back to it, 16 for a cursor
+; only draw and for a body only one. theorem_key by path: CLEAR 2; F2 8; F3 and F4 6; F5, a letter
 ; and KEY_NONE 4 while byte 8 is 1 and 12 while it is 0; Left and Right 14 to a sibling, 12 across
 ; statements, 10 where there is no statement to go to; Up 12 to node 0 and 14 to a parent that is not node
 ; 0, 10 at the root of a statement of several nodes; Down 14 to a first child and 10 at a leaf or at a

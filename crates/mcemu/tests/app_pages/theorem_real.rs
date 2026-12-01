@@ -576,7 +576,11 @@ fn on_the_reference_os_every_routine_of_the_theorem_screen_keeps_interrupts_and_
     let lib = lib_of(built);
     let (n, _) = find(&lib, |f| f.hyps >= 3 && f.rows >= 6 && !f.large);
     let (plain, _) = find(&lib, |f| f.hyps == 0 && !f.large);
-    assert!(n < 779 && plain < 779, "both are in prop, which is stage 0");
+    let (tall, _) = find(&lib, |f| f.hyps >= 3 && f.rows > 6 && !f.large);
+    assert!(
+        n < 779 && plain < 779 && tall < 779,
+        "all are in prop, which is stage 0"
+    );
     let before = |n: usize| {
         let mut list = Lister::on_rom(PROP);
         list.open_on_rom();
@@ -604,9 +608,9 @@ fn on_the_reference_os_every_routine_of_the_theorem_screen_keeps_interrupts_and_
     for speed in [0, 1] {
         for (what, table) in [("no table", false), ("a table", true)] {
             let masked = if table {
-                crate::theorem_depth::figures_of(&with_table, (n, plain), speed, true)
+                crate::theorem_depth::figures_of(&with_table, (n, plain, tall), speed, true)
             } else {
-                crate::theorem_depth::figures_of(&before, (n, plain), speed, true)
+                crate::theorem_depth::figures_of(&before, (n, plain, tall), speed, true)
             };
             println!("ROM, speed {speed}, {what}, masked: {masked:?}");
             let mut masked = masked;
@@ -633,7 +637,7 @@ fn on_the_reference_os_every_routine_of_the_theorem_screen_keeps_interrupts_and_
             want.retain(|name, _| !name.ends_with("while byte 8 is 0"));
             assert_eq!(masked, want, "speed {speed}, {what}");
         }
-        crate::theorem_depth::figures_of(&before, (n, plain), speed, false);
+        crate::theorem_depth::figures_of(&before, (n, plain, tall), speed, false);
     }
 }
 
