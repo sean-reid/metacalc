@@ -1,7 +1,7 @@
 ; The proof screen's key (screen_proof.inc has the kind's header): the model's press of Proof, with the
 ; pending screen's rules while the idle routine has a phase left.
 ; Interrupts are on at entry and exit. Stack: 2 bytes for CLEAR, 8 for F3 on a settled view, 4 for any other key.
-; Writes, with a settled view: UP and DOWN PS_OLD and bytes 7 to 10 of the frame (only 7, 8, 9 and 10 change);
+; Writes, with a settled view: UP and DOWN PS_OLD, PS_NOTES, scr_patch and bytes 7 to 10 of the frame (only 7, 8, 9 and 10 change);
 ;   ENTER or
 ; RIGHT bytes 4 to 8 and 11 to 14 and PS_PHASE; LEFT or F2 the bytes proof_left_write names and PS_PHASE; F1 byte 8
 ;   and

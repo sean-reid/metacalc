@@ -1,14 +1,15 @@
 ; The proof screen's draw (screen_proof.inc has the kind's header): the title, the goal, the by row and the
 ; subgoals inside the window, the highlight or the marker, and the keys; a draw while a phase is left is the title
-; with the theorem's label and mark, an empty body and the keys. Every draw is a full one. Strings built here are
+; with the theorem's label and mark, an empty body and the keys, with a space and the ellipsis after the mark once the busy
+; mark is shown. With scr_patch not 0 the draw is a partial one (screen_proof_part.inc). Strings built here are
 ; in FM_SCRATCH and PS_RIGHT, the key labels are staged from proof_block. Every routine here may destroy AF BC DE HL
 ; and IX.
 ; proof_draw: In: HL = the frame, interrupts on. Out: interrupts on and the speed as at entry. Stack 28 bytes from
-; the return address down, a pending draw and a settled one alike. Writes, apart from the canvas (UI_VARS, UI_FRAME,
+; the return address down, a pending draw and a full settled one alike; the stack of a partial draw is not stated. Writes, apart from the canvas (UI_VARS, UI_FRAME,
 ; OP1) and the far calls' own memory (FAR_VARS, LIB_STATE, FM_SCRATCH, APP_CRC): APP_STAGE (the staged key labels,
 ; written by the first draw after another screen's), PS_FRAME, PS_OLD (a copy of the frame's selected subgoal, on-goal
 ; bit and first row, which the rows are placed by), PS_RIGHT, PS_TABLE, and in a settled draw PS_ROWA and PS_TEMP.
-; The frame is not written. A display row is drawn when proof_row finds it within the window of PS_WINDOW rows from
+; The frame is not written. The view's rows are drawn when PS_PHASE is 0 or the view is being refitted by F1, whose rows stay as they were. A display row is drawn when proof_row finds it within the window of PS_WINDOW rows from
 ; PS_OLD's first row, so a view longer than the window shows the rows from the scroll on.
 
 #ifdef LIBRARY

@@ -79,7 +79,7 @@ pes_fit:
 	jr z, pes_zero
 	jp proof_fit_cost
 
-; In: HL = a statement's tokens. Out: HL = what fm_nodes costs on it: PS_NODES_PER units a token.
+; In: HL = a statement's tokens. Out: HL = what fm_nodes costs on it: 10 units a token.
 proof_nodes_cost:
 	ld d, h
 	ld e, l
@@ -89,12 +89,15 @@ proof_nodes_cost:
 	add hl, hl
 	ret
 
-; Out: HL = what fm_fit_each costs on the store: PS_FIT_PER units a token of PS_TOK.
+; Out: HL = what fm_fit_each costs on the store: 24 units a token of PS_TOK.
 proof_fit_cost:
 	ld hl, (PS_TOK)
 	add hl, hl
 	add hl, hl
 	add hl, hl
+	ld d, h
+	ld e, l
 	add hl, hl
+	add hl, de
 	ret
 #endif

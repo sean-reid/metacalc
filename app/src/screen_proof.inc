@@ -57,6 +57,17 @@
 ; is j - 1. A subgoal j from PS_TAKEN on, and the goal when PS_INSTORE is 0, are drawn as an ellipsis row.
 ; The display rows: the goal's PS_G rows (1 for an ellipsis), the by row, then one for each subgoal, PS_VROWS in all.
 ;
+; The busy mark. The OS counters lose ticks while interrupts are off, so the screen has no clock: PS_COST is an
+; estimate of the T-states an open or an F1 refit has cost, in units of PS_UNIT (256), made of the pinned mean cost
+; of each idle call (PS_C_*, from every open of ring's three stages on the reference OS), 10 units a token for
+; fm_nodes and 24 for fm_fit_each from the tokens the build saw (a line fitted to the figures proof_view_rom prints:
+; 4,117 T-states a token, rmse 83,000, and an allowance that leaves 47 of 20,000 views under by over 200,000). PS_START
+; is the pending frame. Before each call the idle routine adds that call's estimate and, when PS_COST passes PS_LINE
+; (4,688 units, 200 ms at 6 MHz), draws the mark instead and runs the call at the next idle call: the title's right
+; text becomes the mark, a space and the ellipsis, drawn as an idle frame that sends row 0 only, once per open (bit 1 of
+; PS_FLAGS). The settled frame draws the title whole. F1's refit shows it over the old picture. The screen never reads
+; the speed: at 15 MHz the same T-states take 2.5 times less time, so the mark shows early, which errs the way it should.
+;
 ; Waiting behind a call. A key is looked at between calls. The walk and the goal build run in slices (PS_WALK_BUDGET
 ; 24 steps, PS_GOAL_BUDGET 1; a slice keeps interrupts off for at most 110,470 T-states, pw.z80's header), but
 ; fm_nodes (358,365 T-states at the most on ring, fm.z80), a cold fm_open (484,449) and fm_fit_each (3,157,826 on

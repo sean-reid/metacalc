@@ -5,7 +5,8 @@
 ; In: HL = the frame, interrupts on. Out: A and carry as scr_idle takes them, interrupts on: SCR_STAY with carry set
 ; while a phase is left, SCR_REDRAW with carry clear when the view is settled or a notice has replaced the screen,
 ; SCR_STAY with carry clear when nothing is pending (PS_PHASE is 0: the routine reads it and returns, 2 bytes of
-; stack). Runs the one phase PS_PHASE names, each a routine below that ends the call by jumping to pi_goto, pi_notice,
+; stack). Before a call while the mark is not shown it adds the call's estimate (screen_proof_cost.inc) to PS_COST and, when
+; that passes PS_LINE, answers SCR_REDRAW with carry set and scr_patch 2 instead of running the phase: the mark, once. Runs the one phase PS_PHASE names, each a routine below that ends the call by jumping to pi_goto, pi_notice,
 ; pi_error or returning its own answer. Destroys AF BC DE HL IX. Writes PS_FRAME, then what its phase writes.
 proof_idle:
 	ld (PS_FRAME), hl
