@@ -296,14 +296,20 @@ mod proof_caps;
 mod proof_gen;
 #[path = "app_pages/proof_order.rs"]
 mod proof_order;
+#[path = "app_pages/proof_notices.rs"]
+mod proof_notices;
 #[path = "app_pages/proof_pins.rs"]
 mod proof_pins;
-#[path = "app_pages/proof_view.rs"]
+#[path = "app_pages/proof_rig.rs"]
 mod proof_rig;
+#[path = "app_pages/proof_smoke.rs"]
 mod proof_smoke;
+#[path = "app_pages/proof_states.rs"]
 mod proof_states;
-mod proof_walk;
+#[path = "app_pages/proof_view.rs"]
 mod proof_view;
+#[path = "app_pages/proof_walk.rs"]
+mod proof_walk;
 #[path = "app_pages/proof_view_rom.rs"]
 mod proof_view_rom;
 #[path = "app_pages/proof_widths.rs"]

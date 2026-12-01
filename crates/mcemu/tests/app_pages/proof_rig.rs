@@ -6,11 +6,13 @@ use crate::app::*;
 use crate::list_rig::*;
 use crate::pw_rom::Ring;
 use crate::shellrig::*;
-use crate::theorem_rig::*;
+use crate::theorem_rig::{KIND_THEOREM, *};
 use crate::ui_support::same_frame;
 use mcui::{Key, State};
 
 pub const KIND_PROOF: u8 = 10;
+const GATE: u16 = 0xBE00;
+const GATE_COUNT: u16 = 0xBE80;
 
 /// The keys of the screen: the arrows, ENTER, RIGHT, LEFT, F1, F2, F3 and CLEAR as the model's press takes them.
 pub const KEYS: [(u8, Key); 9] = [
@@ -48,7 +50,9 @@ impl Prover {
         let stage = built.stages.len() - 1;
         let mut w = Walker::at(built, None, stage, n);
         w.mirrored = false;
-        Prover { w, frames: 0 }
+        let mut p = Prover { w, frames: 0 };
+        p.gate();
+        p
     }
 
     /// `theorem`, then Why and the idle calls: the proof screen of `n`, settled.
@@ -108,6 +112,8 @@ impl Prover {
     /// The idle calls: the model builds its view or is replaced by a notice, and the app's settled frame, the
     /// frame an idle call drew on its own, is the model's. Returns whether a frame was drawn.
     pub fn settle(&mut self) -> bool {
+        self.w.list.run.shell.at_rest();
+        self.w.list.run.shell.app.poke(GATE_COUNT, &[255]);
         let list = &mut self.w.list;
         let depth = list.ui.depth();
         let before = list.shown();
@@ -121,6 +127,7 @@ impl Prover {
             same_frame("settled", &frame, &want);
             self.frames += 1;
         }
+        list.run.run(20_000);
         let blits = list.run.blits();
         list.run.run(300_000);
         assert_eq!(list.run.blits(), blits, "nothing is drawn after the view settled");
@@ -139,16 +146,55 @@ impl Prover {
         self.press_with(scan, key, false);
     }
 
-    /// Runs until the app's idle phase is `phase`, then taps `scan` and returns the phase the app was in when the
-    /// shell handed the key to scr_key. The model does not see the key.
-    pub fn tap_in_phase(&mut self, phase: u8, scan: u8) -> u8 {
+    /// Points the proof screen's idle slot at a gate in RAM that runs the real routine as many times as
+    /// `allow` says and then answers SCR_STAY with carry set, so a key can be tapped between two idle calls.
+    pub fn gate(&mut self) {
         let list = &mut self.w.list;
+        let idle = list.run.shell.app.label("proof_idle");
+        let [lo, hi] = idle.to_le_bytes();
+        let [cl, ch] = GATE_COUNT.to_le_bytes();
+        let code = [
+            0x3A, cl, ch, 0xB7, 0x28, 0x07, 0x3D, 0x32, cl, ch, 0xC3, lo, hi, 0xAF, 0x37, 0xC9,
+        ];
+        let app = &mut list.run.shell.app;
+        app.poke(GATE, &code);
+        app.poke(GATE_COUNT, &[255]);
+        let built = app.built;
+        crate::shellrig::patch_idle(&mut app.m, built, KIND_PROOF, GATE);
+    }
+
+    /// Lets `calls` more idle calls run and waits until they have, the last one included.
+    pub fn allow(&mut self, calls: u8) {
+        let list = &mut self.w.list;
+        list.run.shell.at_rest();
+        list.run.shell.app.poke(GATE_COUNT, &[calls]);
         let mut spent = 0;
-        while list.run.byte("PS_PHASE") != phase {
-            list.run.run(100);
-            spent += 100;
-            assert!(spent < 200_000_000, "the idle phase {phase} was never reached");
+        while calls > 0 && list.run.shell.peek(GATE_COUNT, 1)[0] != 0 {
+            list.run.run(1_000);
+            spent += 1_000;
+            assert!(spent < 100_000_000, "the idle calls never ran");
         }
+        list.run.run(3_000_000);
+    }
+
+    /// The idle phase the app is in after each idle call: the phase before the first, then one for each call
+    /// until the view is settled.
+    pub fn phases(&mut self) -> Vec<u8> {
+        let mut seen = vec![self.w.list.run.byte("PS_PHASE")];
+        for _ in 0..200 {
+            self.allow(1);
+            seen.push(self.w.list.run.byte("PS_PHASE"));
+            if *seen.last().unwrap() == 0 {
+                return seen;
+            }
+        }
+        panic!("the open never settled");
+    }
+
+    /// Taps `scan` and returns the phase the app was in when the shell handed the key to scr_key. The model does
+    /// not see the key.
+    pub fn tap_key(&mut self, scan: u8) -> u8 {
+        let list = &mut self.w.list;
         let code = u16::from(code_of(scan));
         let before = list.run.scr_keys();
         list.run.press(scan);

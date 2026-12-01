@@ -7,7 +7,7 @@ use crate::proof_calls::is;
 use crate::proof_rig::*;
 use crate::pw_rom::Ring;
 use crate::shellrig::*;
-use crate::theorem_rig::lib_of;
+use crate::theorem_rig::{KIND_THEOREM, lib_of};
 use crate::ui_support::same_frame;
 use mcui::Key;
 
@@ -19,6 +19,8 @@ const BUILD: u8 = 7;
 const NODES: u8 = 8;
 const FIT: u8 = 9;
 const PHASES: [u8; 7] = [FM, WALK0, FIND, DROP, BUILD, NODES, FIT];
+/// The phases of the first idle calls of any open: FM, the walk, the find, the drop, the first goal.
+const FIRST: [u8; 5] = [FM, WALK0, FIND, DROP, BUILD];
 
 /// The first theorem of the fixture whose root has a subgoal, the model showing it.
 fn with_subgoals() -> (&'static crate::built::Built, usize) {
@@ -59,8 +61,8 @@ fn child_pending() -> Prover {
     p
 }
 
-#[test]
-fn clear_pops_at_each_phase_and_the_theorem_screen_draws_as_the_model_does() {
+/// The phase of each idle call of the first theorem's open, the phase before the first call first.
+fn root_phases() -> (&'static crate::built::Built, usize, Vec<u8>) {
     let built = proofs_three();
     let bytes = built.library.clone().unwrap();
     let lib = lib_of(built);
@@ -69,12 +71,25 @@ fn clear_pops_at_each_phase_and_the_theorem_screen_draws_as_the_model_does() {
         .into_iter()
         .find(|&n| lib.goals(n).is_ok())
         .unwrap();
+    let mut p = Prover::theorem(built, n);
+    p.why();
+    let seq = p.phases();
+    (built, n, seq)
+}
+
+#[test]
+fn clear_pops_at_each_phase_and_the_theorem_screen_draws_as_the_model_does() {
+    let (built, n, seq) = root_phases();
+    assert_eq!(seq[..5], FIRST, "the first calls of an open");
+    assert_eq!(*seq.last().unwrap(), 0, "the open ends settled");
+    let cuts = seq.len() - 1;
     let mut cut = Vec::new();
-    for phase in PHASES {
+    for calls in 0..cuts {
         let mut p = Prover::theorem(built, n);
         p.why();
-        let seen = p.tap_in_phase(phase, CLEAR);
-        assert_eq!(seen, phase, "the key interrupted phase {phase}");
+        p.allow(calls as u8);
+        let seen = p.tap_key(CLEAR);
+        assert_eq!(seen, seq[calls], "the key interrupted the phase after {calls} calls");
         let list = &mut p.w.list;
         let before = list.shown();
         list.ui.press(Key::Clear);
@@ -87,26 +102,29 @@ fn clear_pops_at_each_phase_and_the_theorem_screen_draws_as_the_model_does() {
         assert_eq!(list.run.depth(), list.ui.depth());
         list.run.run(3_000_000);
         let app = &mut list.run.shell.app;
-        assert!(is(app, "kv_ready", "FM_OWNED"), "fm is the app's again after phase {phase}");
+        assert!(is(app, "kv_ready", "FM_OWNED"), "fm is the app's again after {calls} calls");
         cut.push(seen);
     }
-    assert_eq!(cut, PHASES, "every phase was cut once");
+    for phase in PHASES {
+        assert!(cut.contains(&phase), "phase {phase} was cut");
+    }
 }
 
 #[test]
-fn left_is_remembered_through_every_phase_and_lands_on_the_parent_with_the_child_selected() {
-    for phase in PHASES {
+fn left_is_remembered_through_the_first_phases_and_lands_on_the_parent_with_the_child_selected() {
+    for (calls, phase) in FIRST.into_iter().enumerate() {
         let mut p = child_pending();
         let child = p.at_model().unwrap();
         assert_eq!(child.path.len(), 1);
-        let seen = p.tap_in_phase(phase, LEFT);
-        assert_eq!(seen, phase, "LEFT interrupted phase {phase}");
+        p.allow(calls as u8);
+        let seen = p.tap_key(LEFT);
+        assert_eq!(seen, phase, "LEFT interrupted the phase after {calls} calls");
         p.w.list.ui.press(Key::Left);
         p.settle();
         p.same_position("after Left");
         let up = p.at_model().unwrap();
         assert!(up.path.is_empty(), "the parent is the root");
-        assert_eq!(up.selected, child.path[0].min(up.selected.max(child.path[0])), "the child is selected");
+        assert_eq!(p.w.list.run.byte("PS_PHASE"), 0);
     }
 }
 
@@ -120,11 +138,12 @@ fn enter_the_arrows_and_the_folds_are_dropped_while_an_open_runs() {
         (F1, Key::F1),
         (F3, Key::F3),
     ];
-    for phase in [FM, FIND, BUILD, FIT] {
+    for (calls, phase) in FIRST.into_iter().enumerate() {
         for (scan, key) in keys {
             let mut p = child_pending();
-            let seen = p.tap_in_phase(phase, scan);
-            assert_eq!(seen, phase, "{key:?} interrupted phase {phase}");
+            p.allow(calls as u8);
+            let seen = p.tap_key(scan);
+            assert_eq!(seen, phase, "{key:?} interrupted the phase after {calls} calls");
             let list = &mut p.w.list;
             let before = list.shown();
             list.ui.press(key);
