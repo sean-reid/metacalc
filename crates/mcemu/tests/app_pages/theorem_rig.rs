@@ -114,6 +114,16 @@ pub fn cursor_rows(mirror: &Mirror, s: usize, node: usize, scroll: usize) -> u8 
 
 thread_local! {
     static KINDS: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
+    static QUIET: Cell<(usize, u32, u32)> = const { Cell::new((0, 0, 0)) };
+}
+
+/// T-states a key that draws nothing may take from scr_key's entry to its return.
+const KEY_CAP: u32 = 1_000_000;
+
+/// How many keys `Walker::press` ran to scr_key's return since the thread began, the dearest one's
+/// T-states and the last one's.
+pub fn quiet_keys() -> (usize, u32, u32) {
+    QUIET.get()
 }
 
 /// Asserts the walk since `reset_kinds` drew exactly `(cursor, body, full)` theorem frames by the model's
@@ -141,7 +151,7 @@ pub fn assert_walk_checks(
     held_full: usize,
 ) {
     let (cursor, body, full, counts) = walk_frames();
-    println!("{what}: {counts:?}");
+    println!("{what}: {counts:?}, {} keys drew nothing", quiet_keys().0);
     assert_eq!((cursor, body, full), want, "{what}: theorem frames by kind");
     assert_eq!(
         (counts.frames, counts.forced, counts.bounded),
@@ -154,6 +164,7 @@ pub fn assert_walk_checks(
 /// Starts the counts of a walk: the frame checks' and the kinds'.
 pub fn reset_kinds() {
     KINDS.set((0, 0));
+    QUIET.set((0, 0, 0));
     crate::frame_rig::reset_mask_counts();
 }
 
@@ -247,9 +258,16 @@ fn wait_for_blits(list: &mut Lister, want: u16) {
     panic!("the blit was never counted");
 }
 
+/// Where scr_key was entered: the clock, and the address it returns to.
+#[derive(Clone, Copy)]
+pub struct Entered {
+    pub clock: u32,
+    pub ret: u16,
+}
+
 /// `Lister::tap` that waits for scr_key's counter, which an interrupt taken in the 100 T-states after
-/// the key is let go can delay.
-pub fn tap(list: &mut Lister, scan: u8) {
+/// the key is let go can delay. Returns where scr_key was entered.
+pub fn tap(list: &mut Lister, scan: u8) -> Entered {
     let code = u16::from(code_of(scan));
     let before = list.run.scr_keys();
     let scans = list.run.scans_since_release();
@@ -275,6 +293,15 @@ pub fn tap(list: &mut Lister, scan: u8) {
         }
         list.run.m().resume(1);
     }
+    let entered = {
+        let m = list.run.m();
+        let sp = m.regs().sp;
+        let at = m.read_ram(sp, 2);
+        Entered {
+            clock: m.clock(),
+            ret: u16::from_le_bytes([at[0], at[1]]),
+        }
+    };
     list.run.release(scan);
     for _ in 0..200 {
         if list.run.scr_keys() > before {
@@ -287,12 +314,13 @@ pub fn tap(list: &mut Lister, scan: u8) {
         before + 1,
         "{scan:02X} reached scr_key"
     );
+    entered
 }
 
 impl Walker {
     /// Taps `scan` as `tap` does.
     pub fn tap(&mut self, scan: u8) {
-        tap(&mut self.list, scan);
+        let _ = tap(&mut self.list, scan);
     }
 
     /// Taps `scan` and does the model's `key`, as `Lister::key` does, and compares the frame the key
@@ -455,7 +483,7 @@ impl Walker {
         let (before, depth) = (list.shown(), list.ui.depth());
         let was = crate::dist_rig::top_of(&list.ui.state());
         let state = list.ui.state();
-        tap(list, scan);
+        let entered = tap(list, scan);
         list.ui.press(key);
         if let (Some(was), Some(now)) = (was, crate::dist_rig::top_of(&list.ui.state())) {
             list.run
@@ -477,7 +505,12 @@ impl Walker {
             wait_for_blits(list, blits + 1);
             list.run.run(2_000);
         } else {
-            list.run.run(300_000);
+            let what = format!("the return of scr_key after {scan:02X}");
+            list.run.run_to_addr(&what, entered.ret, KEY_CAP);
+            let spent = list.run.m().clock().wrapping_sub(entered.clock);
+            let (count, most, _) = QUIET.get();
+            QUIET.set((count + 1, most.max(spent), spent));
+            list.run.run(2_000);
             same_frame(
                 &format!("after {scan:02X}, none drawn"),
                 &list.run.frame(),

@@ -228,7 +228,7 @@ fn a_move_from_a_hidden_node_to_the_fold_draws_nothing_and_to_node_0_flips_the_f
 }
 
 /// The assertion of the fixture with the most nodes an ellipsis hides that can themselves be folded.
-fn most_hidden_foldable(lib: &mcui::data::Lib) -> (usize, usize) {
+pub fn most_hidden_foldable(lib: &mcui::data::Lib) -> (usize, usize) {
     (0..lib.len())
         .filter(|&i| !facts(lib, i).large)
         .map(|i| {
@@ -298,11 +298,10 @@ fn the_next_move_after_enter_flipped_the_flag_of_a_hidden_node_is_the_models_cur
     );
 }
 
-/// Up on node 63 of the fixture's longest statement, right after Enter flipped its flag, moves the
-/// model's cursor to node 61 and leaves the app's frame on 63 when the machine is run by `run`; run
-/// one instruction at a time the same key stores 61. Unexplained, see the report.
+/// UP on node 63 of the fixture's longest statement, right after Enter flipped its flag, draws nothing and
+/// costs more than a frame's budget: 314,774 T-states on the stub, 90,351 of them the fold pass the
+/// stale records wait for.
 #[test]
-#[ignore = "fails: the frame keeps node 63 where the model has 61"]
 fn up_from_node_63_right_after_enter_flipped_its_flag_stores_the_parent() {
     let built = with_library();
     let (n, _) = most_hidden_foldable(&lib_of(built));
@@ -310,6 +309,13 @@ fn up_from_node_63_right_after_enter_flipped_its_flag_stores_the_parent() {
     onto_a_hidden_node(&mut walker, 13);
     assert_eq!(cursor(&walker), (0, 63));
     assert!(!walker.press(ENTER, Key::Enter), "Enter answers no frame");
+    let quiet = quiet_keys().0;
     assert!(!walker.press(UP, Key::Up), "Up onto node 61 draws nothing");
+    let (count, _, spent) = quiet_keys();
+    assert_eq!(count, quiet + 1, "the key ran to scr_key's return");
+    println!("UP from node 63 after Enter: {spent} T-states");
     assert_eq!(cursor(&walker), (0, 61));
+    assert_eq!(walker.var("TV_N"), 61, "the app stored the parent");
+    assert!(spent > 300_000, "the key costs more than a frame's budget");
+    assert!(spent <= 321_000, "the key costs {spent} T-states");
 }
