@@ -84,13 +84,13 @@ fn clear_pops_at_each_phase_and_the_theorem_screen_draws_as_the_model_does() {
     assert_eq!(*seq.last().unwrap(), 0, "the open ends settled");
     let cuts = seq.len() - 1;
     let mut cut = Vec::new();
-    for calls in 0..cuts {
+    for (calls, &phase) in seq.iter().enumerate().take(cuts) {
         let mut p = Prover::theorem(built, n);
         p.why();
         p.allow(calls as u8);
         let seen = p.tap_key(CLEAR);
         assert_eq!(
-            seen, seq[calls],
+            seen, phase,
             "the key interrupted the phase after {calls} calls"
         );
         let list = &mut p.w.list;

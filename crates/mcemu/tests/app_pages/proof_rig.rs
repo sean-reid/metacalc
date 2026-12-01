@@ -4,7 +4,6 @@
 
 use crate::app::*;
 use crate::list_rig::*;
-use crate::pw_rom::Ring;
 use crate::shellrig::*;
 use crate::theorem_rig::{KIND_THEOREM, *};
 use crate::ui_support::same_frame;
@@ -13,19 +12,6 @@ use mcui::{Key, State};
 pub const KIND_PROOF: u8 = 10;
 const GATE: u16 = 0xBE00;
 const GATE_COUNT: u16 = 0xBE80;
-
-/// The keys of the screen: the arrows, ENTER, RIGHT, LEFT, F1, F2, F3 and CLEAR as the model's press takes them.
-pub const KEYS: [(u8, Key); 9] = [
-    (UP, Key::Up),
-    (DOWN, Key::Down),
-    (ENTER, Key::Enter),
-    (RIGHT, Key::Right),
-    (LEFT, Key::Left),
-    (F1, Key::F1),
-    (F2, Key::F2),
-    (F3, Key::F3),
-    (CLEAR, Key::Clear),
-];
 
 /// The app and the model together on a proof screen.
 pub struct Prover {
@@ -61,10 +47,6 @@ impl Prover {
         p.why();
         p.settle();
         p
-    }
-
-    pub fn list(&mut self) -> &mut Lister {
-        &mut self.w.list
     }
 
     /// The model's proof screen, when it is the open one.
@@ -290,9 +272,4 @@ impl Prover {
             "{at}: the screen has no phase left"
         );
     }
-}
-
-/// The theorems of `bytes` the proof screen opens, by assertion number, and the model's refusal for the others.
-pub fn theorems(bytes: &[u8]) -> Ring {
-    Ring::of(bytes)
 }

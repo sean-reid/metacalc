@@ -24,15 +24,13 @@ struct Counts {
 
 /// Presses `key` until the model's place stops changing, at most `limit` times; returns how many changed it.
 fn until_still(p: &mut Prover, scan: u8, key: Key, limit: usize) -> usize {
-    let mut moved = 0;
-    for _ in 0..limit {
+    for moved in 0..limit {
         let before = p.at_model().expect("the model is on a proof screen");
         p.press(scan, key);
         p.same_position("moving");
         if p.at_model().unwrap() == before {
             return moved;
         }
-        moved += 1;
     }
     panic!("the view never stopped moving");
 }

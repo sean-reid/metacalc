@@ -160,9 +160,7 @@ fn fold_unfold_the_soft_keys_and_clear_are_the_models_on_the_reference_os() {
     crate::theorem_keys::onto_a_folded_node(&mut w);
     assert!(w.press(ENTER, Key::Enter), "the fold is undone");
     assert!(w.press(F1, Key::F1), "and made again");
-    for (scan, key) in [(F4, Key::F4)] {
-        w.excursion(scan, key);
-    }
+    w.excursion(F4, Key::F4);
     assert!(!w.press(F5, Key::F5), "F5 does nothing");
     w.back();
     w.hold_preview();

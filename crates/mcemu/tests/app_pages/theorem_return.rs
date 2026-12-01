@@ -152,7 +152,8 @@ fn each_soft_key_pushes_the_notice_and_the_frame_after_it_is_the_models_refit() 
     let lib = lib_of(built);
     let (n, f) = find(&lib, |f| f.hyps >= 6 && f.rows > 6 && !f.large);
     for how in HOWS {
-        for (scan, key) in [(F4, Key::F4)] {
+        {
+            let (scan, key) = (F4, Key::F4);
             let mut walker = prepared(n, how);
             is_in_state(&mut walker, n, f.hyps, how);
             let before = walker.frame();
