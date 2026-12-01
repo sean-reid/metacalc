@@ -104,9 +104,10 @@ eun_removed:
 
 ; in: IX = the workspace with a session, HL = the log. Cuts the log before its last group, starts
 ; a fresh session and leaves the steps to eg_replay. out: A = 0, Z, E = the goal the group
-; started on; EG_NO_SESSION; EG_UNDO_NONE when no step has the mark, nothing changed; or the
-; status of eg_start, the log cut and no session. The copy of eg_save is gone on every status
-; but EG_NO_SESSION and EG_UNDO_NONE. Destroys the rest but IY.
+; started on; EG_NO_SESSION; EG_UNDO_NONE when no step has the mark, the session and the log as
+; they were but V_PA to V_PA+4 and EG_BASE; or the status of eg_start, the log cut and no session.
+; The copy of eg_save is gone on every status but EG_NO_SESSION and EG_UNDO_NONE. Destroys the rest
+; but IY.
 eg_undo:
 	ld (EG_BASE),ix
 	ld a,(ix+V_STATE)
@@ -151,8 +152,9 @@ eg_save:
 ; in: IX = the workspace with a session, HL = the log. Cuts the log before its last group as
 ; eg_undo does, then puts the copy back over the session, and consumes it. out: A = 0, Z, E = the
 ; goal the group began on; EG_NO_SESSION; EG_NO_SNAP when the copy is not valid, nothing changed;
-; or EG_UNDO_NONE when the log has no step with the mark, nothing changed and the copy still
-; valid. Destroys the rest but IY.
+; or EG_UNDO_NONE when the log has no step with the mark, the session and the log as they were but
+; V_PA to V_PA+4 and EG_BASE, and the copy still valid. The engine cannot check that the copy was
+; taken before the last group: the caller saves before every group. Destroys the rest but IY.
 eg_restore:
 	ld (EG_BASE),ix
 	ld a,(ix+V_STATE)
