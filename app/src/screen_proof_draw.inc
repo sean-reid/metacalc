@@ -31,13 +31,9 @@ proof_draw:
 	ld a, (scr_patch)
 	or a
 	jp nz, proof_patched
-	ld a, (PVW_PHASE)
-	or a
-	jr z, pdr_whole
 	ld a, (PVW_FLAGS)
 	and 4
 	ret z
-pdr_whole:
 	call far_ui_clear
 	ld hl, proof_block
 	ld bc, PROOF_BLOCK_SIZE

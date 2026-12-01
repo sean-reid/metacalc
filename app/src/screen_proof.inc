@@ -64,7 +64,7 @@
 ; proof_view_rom prints: 4,117 T-states a token, rmse 83,000, and an allowance that leaves 47 of 20,000 views under by
 ; over 200,000). A key that starts an open (Why on the theorem screen, ENTER, RIGHT, LEFT, F2) leaves the old picture
 ; up and starts the account at 0: the draw that follows a push, and a key that starts an open answers no redraw, so
-; the frame buffer keeps what it held while PVW_PHASE is not 0 and bit 2 of PVW_FLAGS is clear. Before each call the
+; the frame buffer keeps what it held while bit 2 of PVW_FLAGS is clear, which the settling sets. Before each call the
 ; idle routine adds that call's estimate. When PVW_COST passes PVW_SLOW_LINE (2,344 units, 600,064 T-states, 100 ms
 ; at 6 MHz) it draws the pending frame instead of running the call, once: the title with the theorem's label and
 ; mark, an empty body and the soft keys, as a whole draw; it sets bit 2 and leaves the account as it was before

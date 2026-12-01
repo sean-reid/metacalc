@@ -73,7 +73,6 @@ fn an_open_that_ends_on_the_slow_line_draws_no_pending_frame_and_one_over_it_dra
         if !over {
             assert!(p.settle(), "the settled frame");
             assert_eq!(cost(&mut p), line, "the account ends on the line");
-            assert_eq!(flags(&mut p) & 4, 0, "no pending frame");
             assert_eq!(p.w.list.run.blits(), blits + 1, "one frame in all");
             assert_eq!(sent(&mut p), 0xFF, "whole");
             continue;

@@ -78,7 +78,7 @@ pir_done:
 	xor a
 	ld (PVW_PHASE), a
 	ld hl, PVW_FLAGS
-	res 1, (hl)
+	ld (hl), 4
 	ld a, SCR_REDRAW
 	or a
 	ret
