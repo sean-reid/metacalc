@@ -17,6 +17,10 @@ mod checking_chunks;
 mod checking_cost;
 #[path = "app_pages/checking_depth.rs"]
 mod checking_depth;
+#[path = "app_pages/checking_entries.rs"]
+mod checking_entries;
+#[path = "app_pages/checking_entries_step.rs"]
+mod checking_entries_step;
 #[path = "app_pages/checking_errors.rs"]
 mod checking_errors;
 #[path = "app_pages/checking_exits.rs"]
