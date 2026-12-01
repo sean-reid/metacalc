@@ -153,25 +153,23 @@ fn each_soft_key_pushes_the_notice_and_the_frame_after_it_is_the_models_refit() 
     let lib = lib_of(built);
     let (n, f) = find(&lib, |f| f.hyps >= 6 && f.rows > 6 && !f.large);
     for how in HOWS {
-        for (scan, key) in [(F3, Key::F3)] {
-            let mut walker = prepared(n, how);
-            is_in_state(&mut walker, n, f.hyps, how);
-            let before = walker.frame();
-            let total = walker.var16("TV_TOTAL");
-            walker.excursion(scan, key);
-            if how.starts_with("unfolded") {
-                assert!(total > f.rows, "{how}: the folds made add rows");
-            }
-            if how == "conclusion folded" {
-                assert!(total < f.rows, "{how}: the fold takes rows away");
-            }
-            if how == "unfolded above, scrolled away" || how == "conclusion folded" {
-                assert_ne!(
-                    walker.frame()[6..8],
-                    before[6..8],
-                    "{how}, {scan:02X}: the refit moves the view"
-                );
-            }
+        let mut walker = prepared(n, how);
+        is_in_state(&mut walker, n, f.hyps, how);
+        let before = walker.frame();
+        let total = walker.var16("TV_TOTAL");
+        walker.excursion(F3, Key::F3);
+        if how.starts_with("unfolded") {
+            assert!(total > f.rows, "{how}: the folds made add rows");
+        }
+        if how == "conclusion folded" {
+            assert!(total < f.rows, "{how}: the fold takes rows away");
+        }
+        if how == "unfolded above, scrolled away" || how == "conclusion folded" {
+            assert_ne!(
+                walker.frame()[6..8],
+                before[6..8],
+                "{how}: the refit moves the view"
+            );
         }
     }
     assert_theorem_walk(
