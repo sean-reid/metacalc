@@ -32,3 +32,4 @@
 #include "far_kernel.inc"
 #endif
 #include "libpage.inc"
+#include "try_os.inc"

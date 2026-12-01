@@ -5,12 +5,14 @@
 ;              far entries of the other three
 ;   1  draw    the canvas (ui/) and fm (fm/); the far entries of the reader
 ;   2  data    the reader (lib/) and the walk (pw/)
-;   3  kernel  the proof kernel (kernel/)
+;   3  kernel  the proof kernel (kernel/), the editor's engine (eg/) and the session's variables
 ; A routine on one page calls a routine on another through its far entry, a stub on the caller's
 ; page that loads IX and jumps to farcall.inc's far_pageN for the callee's page N. FAR_JUMP_DRAW,
-; FAR_JUMP_DATA and FAR_JUMP_KERNEL are the only places a page number is written next to a routine,
-; and APP_PAGE refuses a page that is not assembled in its turn. Kernel, reader and canvas call
-; nothing off their page, and no routine off the entry page makes an OS call.
+; FAR_JUMP_DATA, FAR_JUMP_KERNEL and FAR_JUMP_ENTRY are the only places a page number is written
+; next to a routine, and APP_PAGE refuses a page that is not assembled in its turn. Kernel, reader and canvas call
+; nothing off their page, and no routine off the entry page makes an OS call: the session's
+; variables (try_session.inc) reach the OS through one thin routine each on the entry page
+; (try_os.inc), and the kernel page's stubs to them are FAR_JUMP_ENTRY.
 ;
 ; A far call destroys IX, which the reader's own contract keeps: a caller across pages holds
 ; nothing in IX over the call.
@@ -31,9 +33,9 @@ PAGE_DRAW       = 1
 PAGE_DATA       = 2
 PAGE_KERNEL     = 3
 
-; The stub's body, written once for each page: every stub that reaches the draw, data or kernel
-; page, on whichever page it sits, comes from these three macros, and farcall.inc's far_pageN is
-; named nowhere else.
+; The stub's body, written once for each page: every stub that reaches the entry, draw, data or
+; kernel page, on whichever page it sits, comes from these four macros, and farcall.inc's far_pageN
+; is named nowhere else.
 #macro FAR_JUMP_DRAW(real)
 	ld ix, real
 	jp far_page1
@@ -47,6 +49,11 @@ PAGE_KERNEL     = 3
 #macro FAR_JUMP_KERNEL(real)
 	ld ix, real
 	jp far_page3
+#endmacro
+
+#macro FAR_JUMP_ENTRY(real)
+	ld ix, real
+	jp far_page0
 #endmacro
 
 #macro FAR_LABEL_TO_DRAW(real, stub)

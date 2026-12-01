@@ -1,0 +1,384 @@
+; The proving session's two AppVars, on the kernel page beside the engine (eg/). Every OS call goes
+; through a stub of this page to a thin routine of the entry page (try_os.inc); everything else is
+; here.
+;
+; The workspace is MCWORK, EG_SIZE bytes, the engine's memory (eg/ram.inc). The log is MP and the
+; theorem's assertion number as four uppercase hex digits, EG_LOG_MAX bytes while the session is
+; open: the header and steps of crates/mcedit's Trial::save, which eg_log_start, eg_log_append and
+; eg_open take as their buffer. A log at rest is cut to EG_LOG_HEADER + 3 x its steps, which is the
+; saved proof; a log with no step is deleted. Both are AppVars in RAM, so they show only in the
+; memory menu's AppVars.
+;
+; Session. ts_open makes both and notes the theorem's number in ts_flag and ts_num, three bytes at
+; the end of SCR_VARS that the check job's variables stop short of, which survive a key wait and
+; are zeroed by app_putaway. ts_close ends the session and is the only thing that does. One session
+; at a time: ts_open closes the one that is open first.
+;
+; Rule for every caller: a pointer into either variable is good until the next OS call that makes,
+; deletes, resizes or archives a variable, a key wait or an idle point, whichever is first, since
+; any of them may move the variable. A key press, an idle slice and a draw each call ts_find once
+; and use its addresses at once, with no OS call between and none of the entries below but the
+; engine's, which make none.
+;
+; Status, in A, with carry clear for 0 and 1 and set for the rest:
+TS_NEW          .equ 0      ; open: both made, the log's bytes are not set
+TS_SAVED        .equ 1      ; open: the log was there, grown to EG_LOG_MAX; the caller checks its header
+TS_DAMAGED      .equ 2      ; open: the log is archived, shorter than a header or longer than EG_LOG_MAX
+TS_NO_RAM       .equ 3      ; open: not enough free RAM, nothing made or changed
+TS_NONE         .equ 4      ; find: no session is open, or a variable of it is missing
+;
+; ts_open     in:  HL = the theorem's number
+;             out: A = status. TS_NEW: HL = 0 and BC = 0. TS_SAVED: BC = the log's length as it
+;                  was, which is EG_LOG_HEADER + 3 x steps for a log ts_close cut. Every other
+;                  register is destroyed and so is OP1. A session already open is closed first.
+;                  TS_NEW needs EG_SIZE + EG_LOG_MAX + 2 x TS_OVERHEAD + TS_SLACK bytes free
+;                  (8,005), checked once before anything is made, workspace first and then log;
+;                  TS_SAVED needs EG_SIZE + TS_OVERHEAD + TS_SLACK (7,686) and the growth of the log,
+;                  checked once before the log is grown and the workspace made. A step is saved in
+;                  place, since the log is already EG_LOG_MAX long and eg_log_append writes inside
+;                  it; no step makes an OS call, and no _InsertMem follows the workspace, which it
+;                  would move across a copy of 7,670 bytes. TS_DAMAGED leaves everything as it was.
+; ts_find     out: A = 0, HL = the workspace's base, DE = the log's first byte, BC = the log's
+;                  length, carry clear; or TS_NONE with carry set. Destroys the same, OP1 and IX.
+; ts_close    out: nothing. Deletes MCWORK, if there, then cuts the log of the open session to
+;                  EG_LOG_HEADER + 3 x the step count of its header, or deletes it when the count
+;                  is 0. A log that is archived, shorter than that or has a count over EG_MAX_STEPS is
+;                  left as it is. With no session open it does the first part only, so it is safe
+;                  to call twice and at the start of the app, where it finds MCWORK left by an app
+;                  that did not close it. Destroys every register and OP1.
+; ts_count    out: A = how many AppVars named MP and four more characters the symbol table holds,
+;                  mod 256. Reads RAM only. Destroys every register but IY.
+TS_OVERHEAD     .equ 15     ; a symbol table entry of 13 bytes and the size word
+TS_SLACK        .equ 1      ; the byte store_open also keeps free
+TS_MAGIC        .equ $A5
+TS_STEPS        .equ 12     ; the step count in the log's header
+
+ts_flag         .equ SCR_VARS + SCR_VARS_SIZE - 3
+ts_num          .equ ts_flag + 1
+#ifdef LIBRARY
+#if (SCR_USED + CK_USED) > (SCR_VARS_SIZE - 3)
+ .error "the session's three bytes overlap the check job's variables"
+#endif
+#endif
+
+ts_far_find:
+	FAR_JUMP_ENTRY(ts_os_find)
+ts_far_enough:
+	FAR_JUMP_ENTRY(ts_os_enough)
+ts_far_create:
+	FAR_JUMP_ENTRY(ts_os_create)
+ts_far_delete:
+	FAR_JUMP_ENTRY(ts_os_delete)
+ts_far_insert:
+	FAR_JUMP_ENTRY(ts_os_insert)
+ts_far_cut:
+	FAR_JUMP_ENTRY(ts_os_cut)
+
+ts_work_name:
+	.db appVarObj, "MCWORK", 0
+
+; Out: OP1 = MCWORK.
+ts_name_work:
+	ld hl, ts_work_name
+	ld de, OP1
+	ld bc, 8
+	ldir
+	ret
+
+; In: HL = a theorem's number. Out: OP1 = its log's name. Destroys A, DE, HL.
+ts_name_log:
+	ld de, OP1
+	ld a, appVarObj
+	ld (de), a
+	inc de
+	ld a, 'M'
+	ld (de), a
+	inc de
+	ld a, 'P'
+	ld (de), a
+	inc de
+	ld a, h
+	call ts_hex_byte
+	ld a, l
+	call ts_hex_byte
+	xor a
+	ld (de), a
+	ret
+ts_hex_byte:
+	push af
+	rrca
+	rrca
+	rrca
+	rrca
+	call ts_hex
+	pop af
+ts_hex:
+	and $0F
+	add a, '0'
+	cp '9' + 1
+	jr c, ts_hex_put
+	add a, 'A' - '9' - 1
+ts_hex_put:
+	ld (de), a
+	inc de
+	ret
+
+ts_open:
+	push hl
+	call ts_close
+	pop hl
+	ld (ts_num), hl
+	call ts_name_log
+	call ts_far_find
+	jr c, ts_make
+	ld a, b
+	or a
+	jr nz, ts_bad
+	ex de, hl
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	inc hl
+	ld b, h
+	ld c, l
+	push bc
+	push de
+	ld hl, EG_LOG_MAX
+	or a
+	sbc hl, de
+	jr c, ts_bad_pop
+	ld a, d
+	or a
+	jr nz, ts_sized
+	ld a, e
+	cp EG_LOG_HEADER
+	jr c, ts_bad_pop
+ts_sized:
+	push hl
+	ld de, EG_SIZE + TS_OVERHEAD + TS_SLACK
+	add hl, de
+	call ts_far_enough
+	pop hl
+	jr c, ts_full_pop
+	pop de
+	pop bc
+	push de
+	ld a, h
+	or l
+	jr z, ts_work
+	push bc
+	push hl
+	ld h, b
+	ld l, c
+	add hl, de
+	ex de, hl
+	pop hl
+	call ts_far_insert
+	pop hl
+	dec hl
+	ld (hl), EG_LOG_MAX >> 8
+	dec hl
+	ld (hl), EG_LOG_MAX & $FF
+ts_work:
+	call ts_name_work
+	ld hl, EG_SIZE
+	call ts_far_create
+	pop bc
+	ld a, TS_SAVED
+	jr ts_opened
+ts_make:
+	ld hl, EG_SIZE + EG_LOG_MAX + 2 * TS_OVERHEAD + TS_SLACK
+	call ts_far_enough
+	jr c, ts_full
+	call ts_name_work
+	ld hl, EG_SIZE
+	call ts_far_create
+	ld hl, (ts_num)
+	call ts_name_log
+	ld hl, EG_LOG_MAX
+	call ts_far_create
+	ld bc, 0
+	ld a, TS_NEW
+ts_opened:
+	push af
+	ld a, TS_MAGIC
+	ld (ts_flag), a
+	pop af
+	or a
+	ret
+ts_bad_pop:
+	pop de
+	pop bc
+ts_bad:
+	ld a, TS_DAMAGED
+	scf
+	ret
+ts_full_pop:
+	pop de
+	pop bc
+ts_full:
+	ld a, TS_NO_RAM
+	scf
+	ret
+
+ts_find:
+	ld a, (ts_flag)
+	cp TS_MAGIC
+	jr nz, ts_gone
+	call ts_name_work
+	call ts_far_find
+	jr c, ts_gone
+	ld a, b
+	or a
+	jr nz, ts_gone
+	inc de
+	inc de
+	push de
+	ld hl, (ts_num)
+	call ts_name_log
+	call ts_far_find
+	jr c, ts_gone_pop
+	ld a, b
+	or a
+	jr nz, ts_gone_pop
+	ex de, hl
+	ld c, (hl)
+	inc hl
+	ld b, (hl)
+	inc hl
+	ex de, hl
+	pop hl
+	xor a
+	ret
+ts_gone_pop:
+	pop hl
+ts_gone:
+	ld a, TS_NONE
+	scf
+	ret
+
+ts_close:
+	call ts_name_work
+	call ts_far_find
+	call nc, ts_far_delete
+	ld a, (ts_flag)
+	cp TS_MAGIC
+	ret nz
+	xor a
+	ld (ts_flag), a
+	ld hl, (ts_num)
+	call ts_name_log
+	call ts_far_find
+	ret c
+	ld a, b
+	or a
+	ret nz
+	ex de, hl
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	inc hl
+	ld a, d
+	or a
+	jr nz, ts_sized_close
+	ld a, e
+	cp EG_LOG_HEADER
+	ret c
+ts_sized_close:
+	push hl
+	ld bc, TS_STEPS
+	add hl, bc
+	ld c, (hl)
+	inc hl
+	ld b, (hl)
+	pop hl
+	ld a, b
+	or a
+	ret nz
+	ld a, c
+	cp EG_MAX_STEPS + 1
+	ret nc
+	or a
+	jr nz, ts_cut
+	ld hl, (ts_num)
+	call ts_name_log
+	call ts_far_find
+	jp ts_far_delete
+ts_cut:
+	push hl
+	ld h, b
+	ld l, c
+	add hl, hl
+	add hl, bc
+	ld bc, EG_LOG_HEADER
+	add hl, bc
+	pop bc
+	ex de, hl
+	or a
+	sbc hl, de
+	ret z
+	ret c
+	push bc
+	push de
+	ex de, hl
+	add hl, bc
+	call ts_far_cut
+	pop de
+	pop hl
+	dec hl
+	ld (hl), d
+	dec hl
+	ld (hl), e
+	ret
+
+ts_count:
+	ld b, 0
+	ld hl, symTable
+	ld de, (progPtr)
+ts_fixed:
+	or a
+	sbc hl, de
+	jr z, ts_fixed_end
+	jr c, ts_fixed_end
+	add hl, de
+	push de
+	ld de, 9
+	or a
+	sbc hl, de
+	pop de
+	jr ts_fixed
+ts_fixed_end:
+	add hl, de
+ts_named:
+	ld de, (pTemp)
+	or a
+	sbc hl, de
+	jr z, ts_counted
+	jr c, ts_counted
+	add hl, de
+	push hl
+	pop ix
+	ld a, (ix + 0)
+	cp appVarObj
+	jr nz, ts_next
+	ld a, (ix - 6)
+	cp 6
+	jr nz, ts_next
+	ld a, (ix - 7)
+	cp 'M'
+	jr nz, ts_next
+	ld a, (ix - 8)
+	cp 'P'
+	jr nz, ts_next
+	inc b
+ts_next:
+	ld a, (ix - 6)
+	add a, 7
+	ld e, a
+	ld d, 0
+	or a
+	sbc hl, de
+	jr ts_named
+ts_counted:
+	ld a, b
+	ret

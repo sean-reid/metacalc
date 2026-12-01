@@ -1022,8 +1022,8 @@ fn assemble_ui(out: &Path) {
             &["SCR_STACK=$913E"][..],
             Some("SCR_VARS and SCR_STACK overlap"),
         ),
-        (&["FM_SCRATCH=$913F"][..], None),
-        (&["FM_SCRATCH=$8FD3"][..], None),
+        (&["FM_SCRATCH=$913F", "EG_FIXED=$8706"][..], None),
+        (&["FM_SCRATCH=$8FD3", "EG_FIXED=$8706"][..], None),
         (
             &["FM_SCRATCH=$8FD4"][..],
             Some("FM_SCRATCH and SCR_VARS overlap"),
@@ -1032,7 +1032,10 @@ fn assemble_ui(out: &Path) {
             &["FM_SCRATCH=$913E"][..],
             Some("FM_SCRATCH and SCR_VARS overlap"),
         ),
-        (&["FM_SCRATCH=$956E", "UI_FRAME=$A000"][..], None),
+        (
+            &["FM_SCRATCH=$956E", "UI_FRAME=$A000", "EG_FIXED=$8706"][..],
+            None,
+        ),
         (
             &["FM_SCRATCH=$956F", "UI_FRAME=$A000"][..],
             Some("FM_SCRATCH and SCR_STACK overlap"),
@@ -1041,7 +1044,7 @@ fn assemble_ui(out: &Path) {
             &["FM_SCRATCH=$96EE"][..],
             Some("HOME_STATE and FM_SCRATCH overlap"),
         ),
-        (&["FM_SCRATCH=$96F8"][..], None),
+        (&["FM_SCRATCH=$96F8", "EG_FIXED=$8706"][..], None),
         (
             &["FM_SCRATCH=$96F7"][..],
             Some("HOME_PENDING and FM_SCRATCH overlap"),
@@ -1157,7 +1160,7 @@ fn assemble_ui(out: &Path) {
             Some("FM_LOW runs outside the kernel's low region"),
         ),
         (&["FM_SCRATCH=$8000"][..], None),
-        (&["FM_SCRATCH=$9240"][..], None),
+        (&["FM_SCRATCH=$9240", "EG_FIXED=$8706"][..], None),
         (&["FM_SCRATCH=$BF00"][..], None),
         (&["FM_RAM_SIZE=$1F00"][..], None),
         (&["FM_RAM=$E000"][..], None),
@@ -1409,10 +1412,18 @@ fn assemble_reader(out: &Path) {
             &["LIB_BOUNCE=$FE80", "LIB_BOUNCE_ANYWHERE"][..],
         ),
         ("pw_test", &["WITH_PW"][..]),
-        ("eg_test", &["WITH_ENGINE", "LIB_STATE=$A900"][..]),
+        (
+            "eg_test",
+            &["WITH_ENGINE", "LIB_STATE=$A900", "EG_FIXED=$B000"][..],
+        ),
         (
             "eg_fixed_test",
-            &["WITH_ENGINE", "LIB_STATE=$A900", "EG_FIXED_BASE=$8100"][..],
+            &[
+                "WITH_ENGINE",
+                "LIB_STATE=$A900",
+                "EG_FIXED=$B000",
+                "EG_FIXED_BASE=$8100",
+            ][..],
         ),
         (
             "pw_kernel_test",

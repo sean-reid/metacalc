@@ -71,6 +71,18 @@
 ;                           KERNEL_RAM_LOW + $100 to its end, shared with the kernel the same way;
 ;                           the page below it holds the kernel's parameters and ready mark and fm
 ;                           never writes it
+;   EG_FIXED          B     the editor's fixed block, 194 bytes (eg/ram.inc): the base of the current engine
+;                           call at the first two bytes (EG_BASE) and the 192 byte buffer lib_read fills
+;                           (EG_ITEM) after them. In the app it is the first 194 bytes of FM_SCRATCH,
+;                           so it adds no RAM: every other writer of FM_SCRATCH is the same bytes. Those
+;                           are fm, the reader's accessors for fm, pw_goal, the check job and the draws and
+;                           enters of the list, sections, dist, theorem and checking screens. The engine
+;                           writes EG_BASE at every entry and EG_ITEM inside reader calls, and holds
+;                           neither across a return. The rule that follows: a screen makes every engine
+;                           call for a row before it builds that row's tokens in FM_SCRATCH, and makes
+;                           none between building them and fm_put. An image that has no FM_SCRATCH
+;                           sharing sets EG_FIXED with -DEG_FIXED=$address. The item buffer must not
+;                           cross a page, since the copy loop compares the low byte of its end.
 #ifndef RAM_MAP
 #define RAM_MAP
 
@@ -145,6 +157,10 @@ LIB_BOUNCE          .equ KERNEL_RAM_HIGH + HIGH_SIZE - LIB_BOUNCE_SIZE
 FM_SCRATCH          .equ UI_VARS + UI_VARS_SIZE
 #endif
 FM_SCRATCH_SIZE     .equ $100
+#ifndef EG_FIXED
+EG_FIXED            .equ FM_SCRATCH
+#endif
+EG_FIXED_SIZE       .equ 194
 #ifndef APP_BUF
 APP_BUF             .equ UI_VARS + UI_VARS_SIZE + FM_SCRATCH_SIZE
 #endif
@@ -191,6 +207,12 @@ name .equ base + offset
 
 #macro RAM_AT(offset, limit, next, message)
 #if (offset > limit) || (offset < next)
+ .error message
+#endif
+#endmacro
+
+#macro RAM_IN_PAGE(base, size, message)
+#if ((base) & $FF) + size > $100
  .error message
 #endif
 #endmacro
@@ -333,6 +355,20 @@ RAM_DISJOINT(APP_STAGE, APP_STAGE_SIZE, HOME_STATE, HOME_STATE_SIZE, "APP_STAGE 
 RAM_DISJOINT(APP_STAGE, APP_STAGE_SIZE, HOME_PENDING, HOME_PENDING_LEN, "APP_STAGE and HOME_PENDING overlap")
 RAM_DISJOINT(APP_SENTINEL, APP_SENTINEL_SIZE, HOME_STATE, HOME_STATE_SIZE, "APP_SENTINEL and HOME_STATE overlap")
 RAM_DISJOINT(APP_SENTINEL, APP_SENTINEL_SIZE, HOME_PENDING, HOME_PENDING_LEN, "APP_SENTINEL and HOME_PENDING overlap")
+RAM_WITHIN(EG_FIXED, EG_FIXED_SIZE, $8000, $C000, "EG_FIXED runs past bank B")
+RAM_IN_PAGE(EG_FIXED + 2, EG_FIXED_SIZE - 2, "the engine's item buffer crosses a page")
+RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, UI_VARS, UI_VARS_SIZE, "EG_FIXED and UI_VARS overlap")
+RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, UI_FRAME, UI_FRAME_SIZE, "EG_FIXED and UI_FRAME overlap")
+RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, SCR_VARS, SCR_VARS_SIZE, "EG_FIXED and SCR_VARS overlap")
+RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, SCR_STACK, SCR_STACK_SIZE, "EG_FIXED and SCR_STACK overlap")
+RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, KD_SCRATCH, KD_SCRATCH_SIZE, "EG_FIXED and KD_SCRATCH overlap")
+RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, FAR_VARS, FAR_VARS_SIZE, "EG_FIXED and FAR_VARS overlap")
+RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, LIB_STATE, LIB_STATE_SIZE, "EG_FIXED and LIB_STATE overlap")
+RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, APP_BUF, APP_BUF_SIZE, "EG_FIXED and APP_BUF overlap")
+RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, APP_STAGE, APP_STAGE_SIZE, "EG_FIXED and APP_STAGE overlap")
+RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, APP_SENTINEL, APP_SENTINEL_SIZE, "EG_FIXED and APP_SENTINEL overlap")
+RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, HOME_STATE, HOME_STATE_SIZE, "EG_FIXED and HOME_STATE overlap")
+RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, HOME_PENDING, HOME_PENDING_LEN, "EG_FIXED and HOME_PENDING overlap")
 RAM_DISJOINT(FM_RAM, FM_RAM_SIZE, LIB_BOUNCE, LIB_BOUNCE_SIZE, "FM_RAM and LIB_BOUNCE overlap")
 
 #endif

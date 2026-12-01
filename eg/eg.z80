@@ -218,6 +218,17 @@
 
 #include "eg/ram.inc"
 
+; The six reader entries the engine calls. An image that reaches the reader through stubs defines
+; EG_READER_STUBS and the stubs under these names, before this file.
+#ifndef EG_READER_STUBS
+eg_lib_arities          .equ lib_arities
+eg_lib_assertion_count  .equ lib_assertion_count
+eg_lib_read             .equ lib_read
+eg_lib_record           .equ lib_record
+eg_lib_symbol_counts    .equ lib_symbol_counts
+eg_lib_syntax_count     .equ lib_syntax_count
+#endif
+
 EG_BARRED           .equ 80
 EG_NO_GOAL          .equ 81
 EG_NOT_OPEN         .equ 82

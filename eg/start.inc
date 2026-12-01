@@ -154,19 +154,19 @@ eg_start:
 	ld (ix+V_SNAP),0
 	ld (ix+V_THEOREM),l
 	ld (ix+V_THEOREM+1),h
-	EG_CALL(lib_assertion_count)
+	EG_CALL(eg_lib_assertion_count)
 	ret nz
 	ld de,$4001
 	or a
 	sbc hl,de
 	jp nc,est_library
-	EG_CALL(lib_symbol_counts)
+	EG_CALL(eg_lib_symbol_counts)
 	ret nz
 	ld (ix+V_NCONST),b
 	ld a,c
 	cp EG_MAX_VARS + 1
 	jp nc,est_library
-	EG_CALL(lib_syntax_count)
+	EG_CALL(eg_lib_syntax_count)
 	jr z,est_counted
 	cp 9
 	ret nz
@@ -182,11 +182,11 @@ est_counted:
 	EG_PTR(EG_ARITY)
 	ex de,hl
 	ld bc,EG_ARITY_SIZE
-	EG_CALL(lib_arities)
+	EG_CALL(eg_lib_arities)
 	ret nz
 	ld l,(ix+V_THEOREM)
 	ld h,(ix+V_THEOREM+1)
-	EG_CALL(lib_record)
+	EG_CALL(eg_lib_record)
 	ret nz
 	ld a,(lr_dkind)
 	cp 1
@@ -303,7 +303,7 @@ est_hyps_done:
 	ld hl,(lr_dpairs)
 	ld a,(lr_dpairs+2)
 	ld de,EG_ITEM
-	EG_CALL(lib_read)
+	EG_CALL(eg_lib_read)
 	ret nz
 	EG_PTR(EG_PAIRS)
 	ex de,hl

@@ -58,7 +58,7 @@ eg_rollback:
 	ld a,(ix+V_TRAIL)
 rb_loop:
 	or a
-	jr z,rb_done
+	jr z,eg_rb_done
 	dec a
 	ld (ix+V_TRAIL),a
 	push af
@@ -84,7 +84,7 @@ rb_loop:
 	ld (hl),a
 	ld a,(ix+V_TRAIL)
 	jr rb_loop
-rb_done:
+eg_rb_done:
 	ld a,(ix+V_MARK_GOAL)
 	ld (ix+V_NGOAL),a
 	ld a,(ix+V_MARK_UNK)
@@ -160,7 +160,7 @@ dv_cond:
 	EG_PTR(EG_DONE)
 	call eg_setpos
 	and (hl)
-	jp nz,dv_skip
+	jp nz,eg_dv_skip
 	ld a,(ix+V_STEP)
 	ld e,a
 	ld d,0
@@ -181,7 +181,7 @@ dv_cond:
 	pop af
 	call eg_visit
 	ret nz
-	jp dv_skip
+	jp eg_dv_skip
 dv_walk_a:
 	pop af
 	call eg_leaf
@@ -189,7 +189,7 @@ dv_walk_a:
 	call eg_walk
 	jr z,dv_a_ground
 	cp 1
-	jp z,dv_skip
+	jp z,eg_dv_skip
 	ret
 dv_a_ground:
 	ld a,(ix+V_PAIRCNT)
@@ -198,7 +198,7 @@ dv_a_ground:
 	call eg_walk
 	jr z,dv_both
 	cp 1
-	jp z,dv_skip
+	jp z,eg_dv_skip
 	ret
 dv_both:
 	EG_PTR(EG_VSET)
@@ -238,7 +238,7 @@ dv_a_set:
 	call eg_pair_check
 	ret nz
 	call eg_note_done
-dv_skip:
+eg_dv_skip:
 	inc (ix+V_STEP)
 	jp dv_next
 
