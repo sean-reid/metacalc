@@ -223,11 +223,11 @@ fn hook_key_wait(m: &mut Machine, built: &Built) -> u16 {
         [0xFB, 0xEF],
         "app_key starts with ei and a bcall"
     );
-    let [c0, c1] = COUNTER.to_le_bytes();
+    let [c0, c1] = KEY_WAIT_COUNTER.to_le_bytes();
     let [r0, r1] = (at + 4).to_le_bytes();
-    m.load_ram(COUNTER, &[0, 0]);
+    m.load_ram(KEY_WAIT_COUNTER, &[0, 0]);
     m.load_ram(
-        HOOK,
+        KEY_WAIT_HOOK,
         &[
             0xE5,
             0x2A,

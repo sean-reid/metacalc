@@ -20,14 +20,14 @@ pub use scans_count::Scans;
 
 /// The counters of the kernel's entries and the code that counts them, in RAM the rig's hooks leave
 /// free. A hook keeps HL in `SAVED_HL`, so it writes nothing to the app's stack.
-pub const VERIFIES: u16 = 0xBC00;
-const CRC_BEGINS: u16 = 0xBC02;
-const CRC_CHUNKS: u16 = 0xBC04;
-const INITS: u16 = 0xBC06;
-const RESETS: u16 = 0xBC08;
-const REFS: u16 = 0xBC0A;
-const SAVED_HL: u16 = 0xBC0E;
-const HOOKS_AT: u16 = 0xBC10;
+pub const VERIFIES: u16 = 0xBE00;
+const CRC_BEGINS: u16 = 0xBE02;
+const CRC_CHUNKS: u16 = 0xBE04;
+const INITS: u16 = 0xBE06;
+const RESETS: u16 = 0xBE08;
+const REFS: u16 = 0xBE0A;
+const SAVED_HL: u16 = 0xBE0E;
+const HOOKS_AT: u16 = 0xBE10;
 /// The bytes of one hook: the count in 13 bytes and the 7 of the entry it replaced.
 const HOOK_LEN: u16 = 20;
 const KERNEL_ENTRIES: [(&str, u16); 6] = [
@@ -38,6 +38,12 @@ const KERNEL_ENTRIES: [(&str, u16); 6] = [
     ("kernel_reset", RESETS),
     ("kernel_refs", REFS),
 ];
+/// The RAM the rig's counters and hooks occupy: the counters, the saved HL, the six hooks and the
+/// hook `fail_chunk` puts after them.
+pub const RIG_RAM: (u16, u16) = (VERIFIES, FAIL_CHUNK_AT + FAIL_CHUNK_LEN - VERIFIES);
+const FAIL_CHUNK_AT: u16 = 0xBE90;
+const FAIL_CHUNK_LEN: u16 = 28;
+const _: () = assert!(HOOKS_AT + 6 * HOOK_LEN <= FAIL_CHUNK_AT);
 /// The byte of the OS flags that holds onInterrupt.
 const ON_FLAGS: u16 = 0x89F9;
 /// The most T-states one wait for a frame or a key may take.
@@ -403,14 +409,17 @@ impl Run {
     /// Makes the kernel's chunk call number `call`, counted from 1, answer `status` at once with
     /// nothing read, and calls the kernel for every other.
     pub fn fail_chunk(&mut self, call: u8, status: u8) {
-        const AT: u16 = 0xBC90;
+        const AT: u16 = FAIL_CHUNK_AT;
         let [c0, c1] = CRC_CHUNKS.to_le_bytes();
         let built = self.built;
+        let [s0, s1] = SAVED_HL.to_le_bytes();
         let mut code = vec![
-            0xF5, 0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0x7D, 0xFE, call, 0xE1, 0x28, 0x08, 0xF1,
+            0x22, s0, s1, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0x7D, 0xFE, call, 0x2A, s0, s1, 0x28,
+            0x07,
         ];
         code.extend(kernel_resume(built, "kernel_crc_chunk"));
-        code.extend([0xF1, 0x3E, status, 0xC9]);
+        code.extend([0x3E, status, 0xC9]);
+        assert_eq!(code.len(), usize::from(FAIL_CHUNK_LEN));
         self.m().load_ram(AT, &code);
         hook_kernel_entry(self.m(), built, "kernel_crc_chunk", AT);
     }
