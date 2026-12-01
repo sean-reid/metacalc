@@ -66,6 +66,7 @@ struct Held {
 pub struct Proofs {
     known: usize,
     held: Vec<Held>,
+    listless: bool,
 }
 
 impl Proofs {
@@ -73,7 +74,19 @@ impl Proofs {
         Proofs {
             known,
             held: Vec::new(),
+            listless: false,
         }
+    }
+
+    /// Makes the proving screen behave as the calculator's does while it has no candidate
+    /// search, Apply, Auto or Tree, and no way to draw an unknown: the trial runs with the
+    /// finish off, the candidates are not searched, and those keys give a notice.
+    pub fn set_listless(&mut self, on: bool) {
+        self.listless = on;
+    }
+
+    pub fn listless(&self) -> bool {
+        self.listless
     }
 
     /// The table's count, or the proofs restored against it if they are more, plus the proofs
