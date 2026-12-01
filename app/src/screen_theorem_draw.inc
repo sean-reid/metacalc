@@ -12,6 +12,10 @@ theorem_draw:
 	ld de, TV_S
 	ld bc, 5
 	ldir
+	ld a, (scr_patch)
+	or a
+	jp nz, theorem_part
+td_full:
 	call far_ui_clear
 	ld hl, theorem_block
 	ld bc, THEOREM_BLOCK_SIZE
@@ -100,48 +104,8 @@ tt_kind:
 ; Draws statement TV_I: its number in the gutter for a hypothesis, its rows inside the window with the
 ; cursor's pieces, and the marker when the cursor is on its node 0.
 theorem_statement:
-	ld a, (TV_I)
-	add a, a
-	ld e, a
-	ld d, 0
-	ld hl, TV_STARTS
-	add hl, de
-	ld e, (hl)
-	inc hl
-	ld d, (hl)
-	inc hl
-	ld c, (hl)
-	inc hl
-	ld b, (hl)
-	ld hl, (TV_SCROLL)
-	or a
-	sbc hl, bc
-	ret nc
-	ld hl, (TV_SCROLL)
-	ld bc, THM_ROWS
-	add hl, bc
-	or a
-	sbc hl, de
-	ret z
-	ret c
-	ld hl, (TV_SCROLL)
-	ex de, hl
-	or a
-	sbc hl, de
-	inc hl
-	ld (TV_ROW), hl
-	ld a, (TV_I)
-	call theorem_select
+	call theorem_seat
 	ret nz
-	ld a, (TV_I)
-	ld hl, TV_NHYPS
-	cp (hl)
-	ld a, THM_GUTTER
-	jr z, ts_x
-	ld hl, TV_INDENT
-	add a, (hl)
-ts_x:
-	ld (TV_X), a
 	ld a, (TV_I)
 	ld hl, TV_NHYPS
 	cp (hl)
@@ -193,7 +157,59 @@ ts_draw:
 	ld a, (TV_ROW)
 	jp far_ui_marker
 
-; In: TV_ROW, at most 6 as theorem_statement skips a statement that starts below the window. Out: Z when
+; In: TV_I. Selects that statement and sets TV_ROW, its first row in the window's terms, and TV_X. Out: Z when
+; selected; NZ and carry when no row of it is in the window; NZ and no carry when fm_select was refused.
+theorem_seat:
+	ld a, (TV_I)
+	add a, a
+	ld e, a
+	ld d, 0
+	ld hl, TV_STARTS
+	add hl, de
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	inc hl
+	ld c, (hl)
+	inc hl
+	ld b, (hl)
+	ld hl, (TV_SCROLL)
+	or a
+	sbc hl, bc
+	jr nc, ts_skip
+	ld hl, (TV_SCROLL)
+	ld bc, THM_ROWS
+	add hl, bc
+	or a
+	sbc hl, de
+	jr z, ts_skip
+	jr c, ts_skip
+	ld hl, (TV_SCROLL)
+	ex de, hl
+	or a
+	sbc hl, de
+	inc hl
+	ld (TV_ROW), hl
+	ld a, (TV_I)
+	call theorem_select
+	ret nz
+	ld a, (TV_I)
+	ld hl, TV_NHYPS
+	cp (hl)
+	ld a, THM_GUTTER
+	jr z, ts_x
+	ld hl, TV_INDENT
+	add a, (hl)
+ts_x:
+	ld (TV_X), a
+	xor a
+	ret
+ts_skip:
+	or 1
+	scf
+	ret
+
+; In: TV_ROW, at most 6 as theorem_seat skips a statement that starts below the window. Out: Z when
 ; TV_ROW is a content row, 1 to 6: its high byte is 0 and its low byte is not. Destroys AF.
 theorem_in_window:
 	ld a, (TV_ROW + 1)

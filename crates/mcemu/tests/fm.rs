@@ -38,6 +38,8 @@ mod layout;
 mod libraries;
 #[path = "fm/nodes.rs"]
 mod nodes;
+#[path = "fm/pass.rs"]
+mod pass;
 #[path = "fm/put.rs"]
 mod put;
 #[path = "fm/putfix.rs"]

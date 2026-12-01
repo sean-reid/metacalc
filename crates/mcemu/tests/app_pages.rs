@@ -288,6 +288,8 @@ mod patch_cost;
 mod patch_flag;
 #[path = "app_pages/power.rs"]
 mod power;
+#[path = "app_pages/profile.rs"]
+mod profile;
 #[path = "app_pages/proof_calls.rs"]
 mod proof_calls;
 #[path = "app_pages/proof_caps.rs"]
@@ -392,10 +394,14 @@ mod stubs;
 mod table;
 #[path = "app_pages/theorem_caps.rs"]
 mod theorem_caps;
+#[path = "app_pages/theorem_cases.rs"]
+mod theorem_cases;
 #[path = "app_pages/theorem_depth.rs"]
 mod theorem_depth;
 #[path = "app_pages/theorem_errors.rs"]
 mod theorem_errors;
+#[path = "app_pages/theorem_every.rs"]
+mod theorem_every;
 #[path = "app_pages/theorem_floors.rs"]
 mod theorem_floors;
 #[path = "app_pages/theorem_frames.rs"]
@@ -410,22 +416,38 @@ mod theorem_keys;
 mod theorem_mirror;
 #[path = "app_pages/theorem_nest.rs"]
 mod theorem_nest;
+#[path = "app_pages/theorem_part_cost.rs"]
+mod theorem_part_cost;
+#[path = "app_pages/theorem_parts.rs"]
+mod theorem_parts;
 #[path = "app_pages/theorem_paths.rs"]
 mod theorem_paths;
+#[path = "app_pages/theorem_probe.rs"]
+mod theorem_probe;
 #[path = "app_pages/theorem_real.rs"]
 mod theorem_real;
+#[path = "app_pages/theorem_refuse.rs"]
+mod theorem_refuse;
 #[path = "app_pages/theorem_return.rs"]
 mod theorem_return;
 #[path = "app_pages/theorem_rig.rs"]
 mod theorem_rig;
 #[path = "app_pages/theorem_shell_real.rs"]
 mod theorem_shell_real;
+#[path = "app_pages/theorem_slow.rs"]
+mod theorem_slow;
 #[path = "app_pages/theorem_stay.rs"]
 mod theorem_stay;
 #[path = "app_pages/theorem_straddle.rs"]
 mod theorem_straddle;
+#[path = "app_pages/theorem_stray.rs"]
+mod theorem_stray;
+#[path = "app_pages/theorem_then.rs"]
+mod theorem_then;
 #[path = "app_pages/theorem_title.rs"]
 mod theorem_title;
+#[path = "app_pages/theorem_watch.rs"]
+mod theorem_watch;
 #[path = "app_pages/tick.rs"]
 mod tick;
 #[path = "app_pages/timer_spacing.rs"]

@@ -157,6 +157,7 @@ fn refusals() -> Vec<Refusal> {
         ("statement", "FM_STATEMENT", statement),
         ("rows", "FM_ROWS", Regs::default()),
         ("draw", "FM_DRAW", Regs::default()),
+        ("pass", "FM_PASS", Regs::default()),
     ] {
         out.push(Refusal {
             what,

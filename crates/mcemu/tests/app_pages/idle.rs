@@ -56,6 +56,9 @@ pub fn snapshot(app: &mut App) -> Vec<(u16, Vec<u8>)> {
 
 /// One scr_idle, which must answer SCR_STAY with carry clear and leave every region as it was.
 pub fn idles_to_nothing(app: &mut App, on_real_os: bool, what: &str) {
+    // scr_idle stores 0 in scr_patch before the kind's routine runs; a key leaves 1 or 2 there.
+    let patch = app.label("scr_patch");
+    app.poke(patch, &[0]);
     let before = snapshot(app);
     let at = app.label("scr_idle");
     let input = In {
