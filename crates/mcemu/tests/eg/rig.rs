@@ -80,6 +80,9 @@ pub struct Eg {
     pub base: u16,
     /// The deepest stack of any call so far, by entry, when the stack is probed.
     pub depths: Option<std::collections::BTreeMap<String, usize>>,
+    /// Set to have the next call profiled; the result is added to `profiled`.
+    pub profile: Option<crate::profile::Profile>,
+    pub profiled: Vec<crate::profile::Profile>,
 }
 
 /// Where a probed stack starts, in bank B clear of the workspaces, the reader's state and the
@@ -101,6 +104,8 @@ impl Eg {
             rig,
             base,
             depths: None,
+            profile: None,
+            profiled: Vec::new(),
         }
     }
 
@@ -122,6 +127,11 @@ impl Eg {
     }
 
     pub fn call(&mut self, entry: &str, regs: Regs) -> Out {
+        if let Some(mut profile) = self.profile.take() {
+            let out = self.call_profiled(entry, regs, &mut profile);
+            self.profiled.push(profile);
+            return out;
+        }
         let probing = self.depths.is_some();
         if probing {
             self.rig.m.watch_writes(STACK_TOP - STACK_ROOM, STACK_ROOM);

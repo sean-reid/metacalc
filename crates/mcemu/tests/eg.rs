@@ -16,6 +16,8 @@ mod mirror;
 mod moves;
 #[path = "eg/oracle.rs"]
 mod oracle;
+#[path = "eg/profile.rs"]
+mod profile;
 #[path = "eg/refusals.rs"]
 mod refusals;
 #[path = "eg/replay.rs"]

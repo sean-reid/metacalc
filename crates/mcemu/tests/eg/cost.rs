@@ -63,6 +63,8 @@ fn figures(what: &str, costs: &[(u32, String, usize)]) -> (u32, u32, u32) {
     sorted.sort_unstable();
     let worst = costs.iter().max_by_key(|c| c.0).unwrap();
     let (median, p99) = (percentile(&sorted, 50), percentile(&sorted, 99));
+    let at_median = costs.iter().find(|c| c.0 == median).unwrap();
+    println!("{what}: the median is {} step {}", at_median.1, at_median.2);
     println!(
         "{what}: {} calls, median {median}, p99 {p99}, worst {} ({} step {}), T-states",
         costs.len(),

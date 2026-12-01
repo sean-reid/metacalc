@@ -41,6 +41,13 @@ pub struct Tally {
     pub longest: u32,
     /// The deepest stack by entry, on a measuring run.
     pub depths: BTreeMap<String, usize>,
+    /// Profiles of the steps named in `PROFILE_AT`.
+    pub profiles: Vec<crate::profile::Profile>,
+}
+
+thread_local! {
+    /// The theorem and step a sweep profiles, set by the profiling test.
+    pub static PROFILE_AT: std::cell::RefCell<Vec<(String, usize)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// One theorem's own proof on both sides, goals in the order the screen offers them, the whole
@@ -57,8 +64,12 @@ fn walk(both: &mut Both, db: &Database, root: Rc<ProofNode>, tally: &mut Tally) 
         } else {
             Act::Apply(node.label)
         };
-        let (status, error) = both.step(goal, act);
         let ctx = format!("{label} step {taken}");
+        if PROFILE_AT.with(|at| at.borrow().contains(&(label.clone(), taken))) {
+            both.eg.profile = Some(crate::profile::Profile::new(&ctx));
+        }
+        let (status, error) = both.step(goal, act);
+        tally.profiles.append(&mut both.eg.profiled);
         match error {
             None => {
                 assert_eq!(status, OK, "{ctx}");
