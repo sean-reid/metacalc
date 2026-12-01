@@ -104,9 +104,12 @@ const JOB_STUBS: [(&str, &str); 11] = [
 
 /// The kernel assembled with the cross-page call before it and no other page, from the same
 /// source and the same origin as the app's page 3 (tests/routines/kernel_placed.z80).
-const KERNEL_PLACED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kernel_placed.bin"));
+pub const KERNEL_PLACED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kernel_placed.bin"));
+/// The kernel and the check job assembled as page 3 places them, from the same sources and the
+/// same origin (tests/routines/job_placed.z80).
+pub const JOB_PLACED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/job_placed.bin"));
 /// The bytes of each routine compared.
-const ROUTINE_BYTES: usize = 32;
+pub const ROUTINE_BYTES: usize = 32;
 
 #[test]
 fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
@@ -141,35 +144,25 @@ fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
                 [0xDD, 0x21, t0, t1, 0xC3, j0, j1],
                 "far_{routine}"
             );
-            if far == "far_page3" && routine.starts_with("check_") {
+            if far == "far_page3" {
                 let routine_at = usize::from(built.label(&routine) - 0x4000);
                 let code = |page: u8| {
                     &pages[usize::from(BASE - page)][routine_at..routine_at + ROUTINE_BYTES]
                 };
-                assert_ne!(
-                    code(KERNEL_PAGE),
-                    [0; ROUTINE_BYTES],
-                    "{routine} has code on the kernel page"
-                );
-                assert_ne!(
-                    code(KERNEL_PAGE),
-                    code(DATA_PAGE),
-                    "{routine}'s address on the data page is other code"
-                );
-            } else if far == "far_page3" {
-                let routine_at = usize::from(built.label(&routine) - 0x4000);
-                let code = |page: u8| {
-                    &pages[usize::from(BASE - page)][routine_at..routine_at + ROUTINE_BYTES]
+                let image = if routine.starts_with("check_") {
+                    JOB_PLACED
+                } else {
+                    KERNEL_PLACED
                 };
-                let own = &KERNEL_PLACED[routine_at..routine_at + ROUTINE_BYTES];
+                let own = &image[routine_at..routine_at + ROUTINE_BYTES];
                 assert_ne!(
                     own, [0; ROUTINE_BYTES],
-                    "{routine} has code in the kernel image"
+                    "{routine} has code in the image assembled alone"
                 );
                 assert_eq!(
                     code(KERNEL_PAGE),
                     own,
-                    "{routine} on the kernel page is the kernel's own bytes"
+                    "{routine} on the kernel page is the bytes of the image assembled alone"
                 );
                 assert_ne!(
                     code(DATA_PAGE),

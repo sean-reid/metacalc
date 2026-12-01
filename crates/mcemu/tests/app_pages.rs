@@ -390,6 +390,8 @@ mod store_pages;
 mod store_rule;
 #[path = "app_pages/stubs.rs"]
 mod stubs;
+#[path = "app_pages/stubs_bodies.rs"]
+mod stubs_bodies;
 #[path = "app_pages/table.rs"]
 mod table;
 #[path = "app_pages/theorem_caps.rs"]
