@@ -10,7 +10,7 @@ const PAGE: u32 = 16384;
 #[test]
 fn every_code_page_fits_and_the_build_says_how_much_it_uses() {
     for (name, built) in [("plain", plain()), ("with a library", with_library())] {
-        assert_eq!(built.used.len(), 3, "{name}: one line for each code page");
+        assert_eq!(built.used.len(), 4, "{name}: one line for each code page");
         for (page, used) in built.used.iter().enumerate() {
             println!("{name}: code page {page} uses {used} of {PAGE} bytes");
             assert!(*used > 0 && *used <= PAGE, "{name}: page {page}: {used}");
@@ -135,7 +135,10 @@ fn a_font_directory_without_font_inc_stops_the_build() {
 }
 
 /// The public routines of the reader and of the proof walk are the ones their headers list, and
-/// each is in the far entries three times: a stub, an alias for fm's calls and its removal.
+/// each is in far_reader.inc three times: a stub, an alias for fm's calls and its removal. The 24
+/// that fm does not call are there a fourth time, in FAR_CUT. The nine routines fm calls come first
+/// in the three lists, in one order, and are the only ones with a stub on the draw page, which
+/// `#ifndef FAR_ON_DRAW` ends; they are the lib_ and pw_ names the source of fm/ and ui/ calls.
 #[test]
 fn the_far_entries_of_the_reader_are_the_routines_its_header_lists() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -172,6 +175,142 @@ fn the_far_entries_of_the_reader_are_the_routines_its_header_lists() {
             "an entry for a routine {file} does not list"
         );
     }
+    far_reader_lists_keep_the_nine(&root, &far);
+}
+
+/// The routines fm calls, in the order far_reader.inc lists them first.
+const FM_CALLS: [&str; 9] = [
+    "lib_read",
+    "lib_symbol_counts",
+    "lib_conclusion",
+    "lib_hypothesis",
+    "lib_glyphs",
+    "lib_syntax_count",
+    "lib_tree",
+    "lib_arities",
+    "lib_shapes",
+];
+
+/// The lines of the section of far_reader.inc that opens at `#ifdef <name>` and runs to the next
+/// `#ifdef FAR_` line.
+fn far_section<'a>(far: &'a str, name: &str) -> Vec<&'a str> {
+    let open = format!("#ifdef {name}");
+    let lines: Vec<&str> = far.lines().collect();
+    let start = lines
+        .iter()
+        .position(|l| *l == open)
+        .unwrap_or_else(|| panic!("no {open}"));
+    lines[start + 1..]
+        .iter()
+        .take_while(|l| !l.starts_with("#ifdef FAR_"))
+        .copied()
+        .collect()
+}
+
+/// The names `prefix name ...` lines of a section carry: the word after `prefix`.
+fn names_after<'a>(lines: &[&'a str], prefix: &str) -> Vec<&'a str> {
+    lines
+        .iter()
+        .filter_map(|l| l.strip_prefix(prefix))
+        .filter_map(|l| {
+            l.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .next()
+        })
+        .collect()
+}
+
+/// The lib_ and pw_ names that the code lines of the .inc and .z80 files of `dirs` use.
+fn reader_names_used(root: &Path, dirs: &[&str]) -> Vec<String> {
+    let mut found = Vec::new();
+    for dir in dirs {
+        let mut files: Vec<_> = std::fs::read_dir(root.join(dir))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| matches!(p.extension().and_then(|e| e.to_str()), Some("inc" | "z80")))
+            .collect();
+        files.sort();
+        assert!(!files.is_empty(), "{dir} has no source");
+        for file in files {
+            for line in std::fs::read_to_string(&file).unwrap().lines() {
+                let code = line.split(';').next().unwrap();
+                for word in code.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
+                    if word.starts_with("lib_") || word.starts_with("pw_") {
+                        found.push(word.to_string());
+                    }
+                }
+            }
+        }
+    }
+    found
+}
+
+/// The first nine stub lines are the nine names fm calls, in the same order in the alias and the
+/// removal sections; every other name has a cut line; the nine and the cut names are exactly the
+/// stub lines; and fm's and the canvas's source calls those nine.
+fn far_reader_lists_keep_the_nine(root: &Path, far: &str) {
+    let stub_lines = far_section(far, "FAR_STUBS");
+    let stubs = names_after(&stub_lines, "FAR_DATA_ENTRY(");
+    let ninth = stub_lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.starts_with("FAR_DATA_ENTRY("))
+        .map(|(i, _)| i)
+        .nth(8)
+        .expect("the ninth stub line");
+    assert_eq!(
+        stub_lines[ninth + 1],
+        "#ifndef FAR_ON_DRAW",
+        "the draw page's stubs end after the ninth"
+    );
+    assert_eq!(
+        stubs.len(),
+        33,
+        "the reader's 28 routines and the proof walk's 5"
+    );
+    assert_eq!(
+        stubs[..9],
+        FM_CALLS,
+        "the first nine stubs are the nine fm calls"
+    );
+    let aliases = names_after(&far_section(far, "FAR_ALIASES"), "#define ");
+    assert_eq!(aliases.len(), 33);
+    assert_eq!(aliases[..9], FM_CALLS, "the first nine aliases");
+    let removals = names_after(&far_section(far, "FAR_UNALIASES"), "#undef ");
+    assert_eq!(removals.len(), 33);
+    assert_eq!(removals[..9], FM_CALLS, "the first nine removals");
+
+    let cut_section = far_section(far, "FAR_CUT");
+    let cut = names_after(&cut_section, "#define ");
+    assert_eq!(cut.len(), 24, "one cut line for each of the 24 other names");
+    for name in &stubs[9..] {
+        let line = format!("#define {name} no_far_entry_for_{name}_on_the_draw_page");
+        assert!(
+            cut_section.iter().any(|l| *l == line),
+            "FAR_CUT lacks `{line}`"
+        );
+    }
+    for name in &cut {
+        assert!(!FM_CALLS.contains(name), "{name} is called by fm and cut");
+        assert!(
+            stubs[9..].contains(name),
+            "{name} is cut and has no stub line"
+        );
+    }
+    let mut both: Vec<&str> = FM_CALLS.iter().chain(cut.iter()).copied().collect();
+    let mut all = stubs.clone();
+    both.sort_unstable();
+    all.sort_unstable();
+    assert_eq!(both, all, "the nine and the cut names are the stub lines");
+
+    let mut used: Vec<String> = reader_names_used(root, &["fm", "ui"])
+        .into_iter()
+        .filter(|w| stubs.contains(&w.as_str()))
+        .collect();
+    used.sort_unstable();
+    used.dedup();
+    let mut nine: Vec<String> = FM_CALLS.iter().map(|s| s.to_string()).collect();
+    nine.sort_unstable();
+    assert_eq!(used, nine, "the reader routines fm/ and ui/ call");
 }
 
 #[test]
@@ -189,12 +328,12 @@ fn libpage_and_appstatus_must_lie_inside_kd_scratch() {
     assert!(why.contains("must lie inside KD_SCRATCH"), "{why}");
 }
 
-/// The far call's code is 63 bytes from FAR_CALL, the length crates/mcsend/tests/tifile.rs compares
+/// The far call's code is 78 bytes from FAR_CALL, the length crates/mcsend/tests/tifile.rs compares
 /// on the pages of its fixture.
 #[test]
-fn the_far_call_is_63_bytes_long() {
+fn the_far_call_is_78_bytes_long() {
     let built = plain();
-    assert_eq!(built.label("far_end") - built.label("far_jump"), 63);
+    assert_eq!(built.label("far_end") - built.label("far_jump"), 78);
 }
 
 #[test]

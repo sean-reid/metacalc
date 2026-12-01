@@ -1,10 +1,10 @@
-//! The page check app, three code pages calling one another through the cross-page call, on the
+//! The page check app, four code pages calling one another through the cross-page call, on the
 //! stub OS and on the reference OS.
 
 #[path = "common/realos.rs"]
 mod realos;
 
-use mcemu::{Machine, STUB_ROM, Stop, decode_app};
+use mcemu::{Machine, Reached, STUB_ROM, Stop, decode_app};
 use realos::*;
 
 const APP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/pagecheck.8xk"));
@@ -134,6 +134,39 @@ fn a_wrong_nest_constant_on_page_2_fails_the_nest_step() {
 }
 
 #[test]
+fn a_wrong_constant_on_page_3_fails_the_call_step_with_the_values_it_saw() {
+    let mut m = launched();
+    patch(&mut m, 3, label("leaf_k"), &[0x77]);
+    assert_failed_at(&mut m, "text_call", 1);
+    assert_eq!(word(&mut m, "pc_got"), 0x77 + 7);
+    assert_eq!(word(&mut m, "pc_want"), 0x44 + 7);
+}
+
+#[test]
+fn a_wrong_nest_constant_on_page_3_fails_the_nest_step() {
+    let mut m = launched();
+    patch(&mut m, 3, label("nest_k"), &[0x01]);
+    assert_failed_at(&mut m, "text_nest", 3);
+    assert_eq!(word(&mut m, "pc_got"), 0x01);
+    assert_eq!(word(&mut m, "pc_want"), u16::from(!0x44u8));
+}
+
+#[test]
+fn a_callee_that_returns_the_wrong_register_on_page_3_fails_the_regs_step() {
+    let mut m = launched();
+    let at = find(3, &[0xED, 0x4B]);
+    let bc = label("pc_reply_bc").to_le_bytes();
+    let de = label("pc_reply_de").to_le_bytes();
+    assert_eq!(
+        find(3, &[0xED, 0x4B, bc[0], bc[1]]),
+        at,
+        "the load of BC is the first on the page"
+    );
+    patch(&mut m, 3, at + 2, &de);
+    assert_failed_at(&mut m, "text_regs", 7);
+}
+
+#[test]
 fn a_callee_that_returns_the_wrong_register_fails_the_regs_step() {
     let mut m = launched();
     // Page 1's snoop loads BC from the reply of DE.
@@ -187,7 +220,7 @@ fn in_the_di_step() -> Machine {
 #[test]
 fn a_changed_byte_of_ram_page_3_fails_the_di_step_wherever_it_is() {
     for offset in [
-        0x0000, 0x0800, 0x3EFF, 0x3F00, 0x3F80, 0x3FC0, 0x3FDF, 0x3FE0, 0x3FFF,
+        0x0000, 0x0800, 0x3EFF, 0x3F00, 0x3F80, 0x3F9F, 0x3FA0, 0x3FC0, 0x3FDF, 0x3FE0, 0x3FFF,
     ] {
         let mut m = in_the_di_step();
         assert_eq!(m.in_port(0x05), 3, "page 3 is mapped in bank C");
@@ -252,7 +285,7 @@ fn the_app_shows_every_step_ok_on_the_reference_os() {
     assert_eq!(
         text,
         [
-            format!("22 08 23 {:02X} B{:02X}", BASE - 3, BASE),
+            format!("22 08 23 {:02X} B{:02X}", BASE - 4, BASE),
             "call ok".to_string(),
             "nest ok".to_string(),
             "regs ok".to_string(),
@@ -261,5 +294,46 @@ fn the_app_shows_every_step_ok_on_the_reference_os() {
             "di ok".to_string(),
             "pages ok".to_string(),
         ]
+    );
+}
+
+/// The 64 byte area the di step runs its stack in, and the stack's top, as the probe defines them.
+const STACK_AREA: u16 = 0xFFA0;
+const STACK_TOP: u16 = 0xFFE0;
+
+#[test]
+fn the_di_steps_deepest_stack_write_stays_inside_its_area_by_exactly_32_bytes() {
+    let mut m = in_the_di_step();
+    assert_eq!(m.in_port(0x05), 3, "page 3 is mapped in bank C");
+    m.watch_writes(0xFF00, 0x100);
+    assert_eq!(
+        m.run_to(STUB_BASE, label("di_stack_done"), 400_000_000),
+        Reached::Target,
+        "the stack passes finished"
+    );
+    let writes = m.take_writes();
+    let lowest = writes
+        .iter()
+        .map(|w| w.addr)
+        .min()
+        .expect("the stack was written");
+    let highest = writes.iter().map(|w| w.addr).max().unwrap();
+    println!(
+        "lowest stack write {lowest:04X}, highest {highest:04X}, {} writes",
+        writes.len()
+    );
+    assert_eq!(
+        highest,
+        STACK_TOP - 1,
+        "the first push writes just below the top"
+    );
+    assert!(
+        lowest >= STACK_AREA,
+        "a write at {lowest:04X} is below the area"
+    );
+    assert_eq!(
+        lowest - STACK_AREA,
+        32,
+        "the margin under the deepest write, in bytes"
     );
 }

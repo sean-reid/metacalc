@@ -1,4 +1,4 @@
-//! The real metacalc.8xk, three code pages and a library, started through `launch` on the stub OS
+//! The real metacalc.8xk, four code pages and a library, started through `launch` on the stub OS
 //! and called from the entry page and from the draw page. Nothing stands in for a routine: the
 //! pages are what `make -C app` builds, the frames are compared with the host model's canvas, and
 //! the reader's answers with the library's own contents.
@@ -49,6 +49,8 @@ mod checking_real_forced;
 mod checking_returns;
 #[path = "app_pages/checking_rows.rs"]
 mod checking_rows;
+#[path = "app_pages/checking_whole.rs"]
+mod checking_whole;
 #[path = "app_pages/checkrig.rs"]
 mod checkrig;
 #[path = "app_pages/checkrig_wait.rs"]
@@ -380,6 +382,8 @@ mod shellrig;
 mod speed;
 #[path = "app_pages/stage.rs"]
 mod stage;
+#[path = "app_pages/store_pages.rs"]
+mod store_pages;
 #[path = "app_pages/store_rule.rs"]
 mod store_rule;
 #[path = "app_pages/stubs.rs"]

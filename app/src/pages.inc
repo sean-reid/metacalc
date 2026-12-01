@@ -1,15 +1,16 @@
-; The app's three code pages and the far entries between them. The pages are assembled in this
+; The app's four code pages and the far entries between them. The pages are assembled in this
 ; order, each at 4000h, and the library follows the last:
-;   0  entry  header, shell, screens, the shell's constant strings (strings.inc), the stage table and
-;             the status table store with a library, app_key and every OS call; the far entries of
-;             the other two
-;   1  draw   the canvas (ui/) and fm (fm/); the far entries of the reader
-;   2  data   the kernel (kernel/) and the reader (lib/)
+;   0  entry   header, shell, screens, the shell's constant strings (strings.inc), the stage
+;              table and the status table store with a library, app_key and every OS call; the
+;              far entries of the other three
+;   1  draw    the canvas (ui/) and fm (fm/); the far entries of the reader
+;   2  data    the reader (lib/) and the walk (pw/)
+;   3  kernel  the proof kernel (kernel/)
 ; A routine on one page calls a routine on another through its far entry, a stub on the caller's
-; page that loads IX and jumps to farcall.inc's far_pageN for the callee's page N. FAR_JUMP_DRAW and
-; FAR_JUMP_DATA are the only places a page number is written next to a routine, and APP_PAGE refuses
-; a page that is not assembled in its turn. Kernel, reader and canvas call nothing off their page,
-; and no routine off the entry page makes an OS call.
+; page that loads IX and jumps to farcall.inc's far_pageN for the callee's page N. FAR_JUMP_DRAW,
+; FAR_JUMP_DATA and FAR_JUMP_KERNEL are the only places a page number is written next to a routine,
+; and APP_PAGE refuses a page that is not assembled in its turn. Kernel, reader and canvas call
+; nothing off their page, and no routine off the entry page makes an OS call.
 ;
 ; A far call destroys IX, which the reader's own contract keeps: a caller across pages holds
 ; nothing in IX over the call.
@@ -24,13 +25,14 @@
 ; by itself, and prints the bytes the page uses. APP_PAGE_FILL(n) does the same and then pads the
 ; page to its end. APP_PAGE_LAST(n) is APP_PAGE_END for the last page when no library follows it.
 
-#define APP_CODE_PAGES 3
+#define APP_CODE_PAGES 4
 PAGE_ENTRY      = 0
 PAGE_DRAW       = 1
 PAGE_DATA       = 2
+PAGE_KERNEL     = 3
 
-; The stub's body, written once for each page: every stub that reaches the draw page or the data
-; page, on whichever page it sits, comes from these two macros, and farcall.inc's far_pageN is
+; The stub's body, written once for each page: every stub that reaches the draw, data or kernel
+; page, on whichever page it sits, comes from these three macros, and farcall.inc's far_pageN is
 ; named nowhere else.
 #macro FAR_JUMP_DRAW(real)
 	ld ix, real
@@ -40,6 +42,11 @@ PAGE_DATA       = 2
 #macro FAR_JUMP_DATA(real)
 	ld ix, real
 	jp far_page2
+#endmacro
+
+#macro FAR_JUMP_KERNEL(real)
+	ld ix, real
+	jp far_page3
 #endmacro
 
 #macro FAR_LABEL_TO_DRAW(real, stub)
@@ -52,12 +59,19 @@ stub .equ $
 	FAR_JUMP_DATA(real)
 #endmacro
 
-; A list line is FAR_DRAW_ENTRY(routine, stub) or FAR_DATA_ENTRY(routine, stub). A stub is a label
-; and its code the first time a list is included. A page that repeats a list defines
-; FAR_DATA_ENTRY as FAR_JUMP_DATA, which writes the same code without a label, at the same
-; address as the first page, so one label serves every page that has the stub.
+#macro FAR_LABEL_TO_KERNEL(real, stub)
+stub .equ $
+	FAR_JUMP_KERNEL(real)
+#endmacro
+
+; A list line is FAR_DRAW_ENTRY(routine, stub), FAR_DATA_ENTRY(routine, stub) or
+; FAR_KERNEL_ENTRY(routine, stub). A stub is a label and its code the first time a list is
+; included. A page that repeats a list defines FAR_DATA_ENTRY as FAR_JUMP_DATA, which writes the
+; same code without a label, at the same address as the first page, so one label serves every page
+; that has the stub.
 #define FAR_DRAW_ENTRY(real, stub) FAR_LABEL_TO_DRAW(real, stub)
 #define FAR_DATA_ENTRY(real, stub) FAR_LABEL_TO_DATA(real, stub)
+#define FAR_KERNEL_ENTRY(real, stub) FAR_LABEL_TO_KERNEL(real, stub)
 
 ; farcall.inc pads a page up to FAR_CALL: every page after the entry page starts with no header
 ; and needs it, and on the entry page, where the header and jump already reach FAR_CALL, it is no

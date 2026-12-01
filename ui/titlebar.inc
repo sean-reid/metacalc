@@ -1,4 +1,4 @@
-; The title and the list row. Assembled in the empty block after the one byte forms (glyph.inc).
+; The title and the list row. Assembled in the empty block after the one byte forms (jumpblocks.inc).
 
 ; ui_title   in:  HL = left text, DE = right text
 ;            left at column 1, right ending at column 94, all eight scanlines of the row inverted;

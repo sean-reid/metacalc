@@ -1,0 +1,7 @@
+; The kernel placed as the app's page 3 places it, behind the cross-page call, assembled with
+; no other page. app_pages/stubs.rs compares its bytes with the app's page 3.
+.org 4000h
+#define FAR_PAD
+#include "farcall.inc"
+#define KERNEL_EMBEDDED
+#include "kernel.z80"

@@ -74,7 +74,7 @@ fn a_build_with_no_library_makes_no_table_either() {
 
 /// A table that is not this library's, as the module defines it, and what the screen shows for it:
 /// every stage unchecked, and the table as it was.
-fn untouched(built: &'static Built, name: &str, data: Vec<u8>) {
+pub fn untouched(built: &'static Built, name: &str, data: Vec<u8>) {
     let mut shell = booted(built, Some(&data));
     shell.shows(name, &model::libraries(built));
     press_everything(&mut shell, built);

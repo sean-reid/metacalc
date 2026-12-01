@@ -10,8 +10,10 @@
 ; with an ellipsis as the model's Layout::clipped does.
 ;
 ; Code runs from flash in bank A and is position dependent. An including file defines FM_EMBEDDED
-; first and places the code itself, after the reader (lib/) and the canvas (ui/) it calls, with -I
-; at the repository root and at app/src. The canvas's ui_set_font must have been called before
+; first and includes this file after the canvas (ui/ui.z80), which places many of fm's routines in
+; its own padding; a test image includes the reader (lib/) between the two, and the app (app/src/page_draw.inc)
+; puts the canvas and fm on the draw page and reaches the reader through its far entries. The include
+; paths are the repository root and app/src. The canvas's ui_set_font must have been called before
 ; fm_open, and the font stays the one set until the next fm_open: fm measures each symbol's token
 ; and the ellipsis, UI_FONT_CH_2026, once per open and fm_draw draws with the font in use.
 ;
@@ -410,8 +412,12 @@
 .org $4000
 #endif
 
-; fm/drop.inc and fm/trim.inc are not included here: ui/glyph.inc places each whole in a hole of the
-; canvas's aligned blocks when FM_EMBEDDED is defined. fm/put.inc ends the file then.
+; Many routines of fm sit in the padding of the canvas's aligned blocks (ui/jumpblocks.inc and
+; ui/tables.inc), not in the files below: each is in a small file of fm/ (fm/drop.inc, fm/fm_clear.inc
+; and the like) that says which block it sits in and lists its routines in its first lines.
+; fm/step_body.inc is at the head of the draw page when FM_AT_PAGE_HEAD is defined (page_draw.inc)
+; and is included here otherwise. fm/cu_prepare.inc and fm/trim.inc are in the normal flow below.
+; fm/put.inc ends the file.
 #include "fm/ram.inc"
 #include "fm/session.inc"
 #include "fm/open.inc"
@@ -422,10 +428,15 @@
 #include "fm/fold.inc"
 #include "fm/fit.inc"
 #include "fm/clip.inc"
+#include "fm/cu_prepare.inc"
 #include "fm/cursor.inc"
+#ifndef FM_AT_PAGE_HEAD
+#include "fm/step_body.inc"
+#endif
 #include "fm/step.inc"
 #include "fm/nodes.inc"
 #include "fm/tree.inc"
+#include "fm/trim.inc"
 #ifdef FM_EMBEDDED
 #include "fm/put.inc"
 #endif

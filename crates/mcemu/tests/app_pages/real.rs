@@ -1,5 +1,5 @@
 //! The same app on the reference OS, entered from the APPS menu with port 23h as TI-OS sets it for
-//! three pages. The app's own path does the calls: no driver runs here.
+//! four pages. The app's own path does the calls: no driver runs here.
 
 use crate::app::*;
 use crate::fixture;
