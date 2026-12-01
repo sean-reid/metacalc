@@ -98,8 +98,7 @@ fn f2_on_a_too_large_screen_with_pairs_shows_the_models_rows_and_clear_comes_bac
     println!("too large screens: {all:?}");
     assert_eq!(all.forced, all.frames, "every frame had a forced draw");
     assert_eq!(
-        all.frames - all.bounded,
-        2 * shown,
-        "no model pair for the notice an F4 pushes or for the theorem screen after its CLEAR: two a screen"
+        all.bounded, all.frames,
+        "the notice an F4 pushes and the theorem screen after its CLEAR have their model pairs"
     );
 }

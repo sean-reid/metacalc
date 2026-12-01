@@ -12,6 +12,7 @@ use mcui::fold::{Folds, layout};
 
 #[test]
 fn nine_and_ten_hypotheses_indent_as_the_model_does_and_ten_is_drawn_in_a_scrolled_window() {
+    reset_kinds();
     let built = built_of("theorem-hyps", &[("hyps9", 9), ("hyps10", 10)]);
     for (label, hyps) in [("hyps9", 9usize), ("hyps10", 10)] {
         let n = index_of(built, label);
@@ -35,6 +36,12 @@ fn nine_and_ten_hypotheses_indent_as_the_model_does_and_ten_is_drawn_in_a_scroll
     }
     let (nine, ten) = (text_width("9.") + 2, text_width("10.") + 2);
     assert!(ten > nine, "the indent differs at 10: {nine} and {ten}");
+    assert_theorem_walk(
+        "nine and ten hypotheses indent as the model does and ten is ",
+        (20, 16, 2),
+        47,
+        11,
+    );
 }
 
 /// Assertions of a conclusion nested `depth` deep.
@@ -57,6 +64,7 @@ fn balanced(depth: usize) -> String {
 
 #[test]
 fn a_refit_that_takes_the_rows_under_six_clamps_a_scrolled_view_to_the_top() {
+    reset_kinds();
     let src: String = (6..40).map(nested).chain((3..=5).map(balanced)).collect();
     let library = crate::fixture::custom(&src);
     let built = around("theorem-nested", &library);
@@ -92,4 +100,10 @@ fn a_refit_that_takes_the_rows_under_six_clamps_a_scrolled_view_to_the_top() {
         "the refit's rows are under six"
     );
     assert_eq!(scroll(&walker), 0, "the view is at the top");
+    assert_theorem_walk(
+        "a refit that takes the rows under six clamps a scrolled view",
+        (76, 15, 2),
+        106,
+        15,
+    );
 }

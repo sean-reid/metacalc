@@ -148,6 +148,7 @@ pub fn is_in_state(walker: &mut Walker, n: usize, hyps: usize, how: &str) {
 
 #[test]
 fn each_soft_key_pushes_the_notice_and_the_frame_after_it_is_the_models_refit() {
+    reset_kinds();
     let built = with_library();
     let lib = lib_of(built);
     let (n, f) = find(&lib, |f| f.hyps >= 6 && f.rows > 6 && !f.large);
@@ -174,10 +175,17 @@ fn each_soft_key_pushes_the_notice_and_the_frame_after_it_is_the_models_refit() 
             }
         }
     }
+    assert_theorem_walk(
+        "each soft key pushes the notice and the frame after it is th",
+        (198, 80, 28),
+        404,
+        126,
+    );
 }
 
 #[test]
 fn clear_goes_back_to_the_list_where_it_was_with_a_pending_preview_and_then_to_libraries() {
+    reset_kinds();
     let built = with_library();
     let lib = lib_of(built);
     let (n, _) = find(&lib, |f| f.hyps >= 6 && f.rows > 6 && !f.large);
@@ -203,10 +211,17 @@ fn clear_goes_back_to_the_list_where_it_was_with_a_pending_preview_and_then_to_l
         (walker.list.run.depth(), walker.list.run.top_kind()),
         (1, KIND_LIBRARIES)
     );
+    assert_theorem_walk(
+        "clear goes back to the list where it was with a pending prev",
+        (1, 1, 1),
+        11,
+        9,
+    );
 }
 
 #[test]
 fn an_auto_power_down_on_the_screen_brings_back_the_models_refit() {
+    reset_kinds();
     let built = with_library();
     let lib = lib_of(built);
     let (n, f) = find(&lib, |f| f.hyps >= 6 && f.rows > 6 && !f.large);
@@ -219,6 +234,14 @@ fn an_auto_power_down_on_the_screen_brings_back_the_models_refit() {
         let blits = walker.list.run.blits();
         let at = walker.list.run.shell.app.label("TV_TOTAL");
         walker.list.run.m().load_ram(at, &[0xFF, 0xFF]);
+        let shown = walker.list.shown();
+        let keys = [Key::F2, Key::Clear, Key::Letter('A')];
+        for key in keys {
+            walker.list.ui.press(key);
+        }
+        walker.list.log.extend(keys);
+        let refit = walker.list.shown();
+        walker.list.run.shell.expect_model(shown, refit.clone());
         walker.tap(LETTER);
         let frame = walker.list.run.next_blit();
         walker.list.run.run(2_000);
@@ -228,16 +251,17 @@ fn an_auto_power_down_on_the_screen_brings_back_the_models_refit() {
             blits + 1,
             "{how}: one frame for the refresh"
         );
-        let keys = [Key::F2, Key::Clear, Key::Letter('A')];
-        for key in keys {
-            walker.list.ui.press(key);
-        }
-        walker.list.log.extend(keys);
-        same_frame(how, &frame, &walker.list.shown());
+        same_frame(how, &frame, &refit);
         walker.mirror = None;
         walker.same_position(how);
         assert_eq!(walker.frame()[4..6], before[4..6], "{how}: the cursor kept");
     }
+    assert_theorem_walk(
+        "an auto power down on the screen brings back the models refi",
+        (99, 40, 14),
+        195,
+        56,
+    );
 }
 
 /// The model's node under the cursor.
@@ -274,6 +298,7 @@ pub fn next_node(walker: &mut Walker) -> bool {
 
 #[test]
 fn a_cursor_the_frame_holds_past_the_statements_is_clamped_by_the_enter() {
+    reset_kinds();
     let built = with_library();
     let lib = lib_of(built);
     let (n, f) = find(&lib, |f| f.hyps >= 6 && f.rows > 6 && !f.large);
@@ -289,17 +314,26 @@ fn a_cursor_the_frame_holds_past_the_statements_is_clamped_by_the_enter() {
     let stack = walker.list.run.shell.app.label("SCR_STACK") + 32;
     walker.list.run.m().load_ram(stack + 4, &[99, 250]);
     let depth = walker.list.run.depth();
+    let shown = walker.list.shown();
+    let notice = model::unavailable(walker.built.stage_name(0));
+    walker
+        .list
+        .run
+        .shell
+        .expect_model(shown.clone(), notice.clone());
     walker.tap(F3);
     walker.list.run.next_blit();
     walker.list.run.run(300_000);
+    walker.list.ui.press(Key::F3);
+    walker.list.ui.press(Key::Clear);
+    walker.list.log.extend([Key::F3, Key::Clear]);
+    let refit = walker.list.shown();
+    walker.list.run.shell.expect_model(notice, refit.clone());
     walker.tap(CLEAR);
     let frame = walker.list.run.next_blit();
     walker.list.run.run(2_000);
     assert_eq!(walker.list.run.depth(), depth);
-    walker.list.ui.press(Key::F3);
-    walker.list.ui.press(Key::Clear);
-    walker.list.log.extend([Key::F3, Key::Clear]);
-    same_frame("clamped", &frame, &walker.list.shown());
+    same_frame("clamped", &frame, &refit);
     assert_eq!(
         walker.frame()[4],
         f.hyps as u8,
@@ -311,10 +345,17 @@ fn a_cursor_the_frame_holds_past_the_statements_is_clamped_by_the_enter() {
         "and the node to the last"
     );
     walker.same_position("clamped");
+    assert_theorem_walk(
+        "a cursor the frame holds past the statements is clamped by t",
+        (12, 0, 2),
+        21,
+        9,
+    );
 }
 
 #[test]
 fn a_theorem_opened_right_after_a_check_opens_fm_again_once() {
+    reset_kinds();
     let built = with_library();
     let verdicts = crate::checkrig::host_verdicts(built.library.as_ref().unwrap());
     let mut run = crate::checkrig::Run::boot(built, None);
@@ -368,6 +409,12 @@ fn a_theorem_opened_right_after_a_check_opens_fm_again_once() {
         1,
         "and not again while fm is open"
     );
+    assert_walk_checks(
+        "a theorem opened right after a check opens fm again once",
+        (0, 0, 2),
+        (11, 11, 6),
+        11,
+    );
 }
 
 /// The statuses fm and the reader refuse the theorem's enter with, the call each is answered at, and
@@ -406,6 +453,7 @@ pub fn refuse(walker: &mut Walker, stub: &str, status: u8) {
 
 #[test]
 fn a_theorem_that_fails_to_enter_on_a_push_leaves_the_list_with_the_error_notice_over_it() {
+    reset_kinds();
     let _forced = crate::frame_rig::expect_forced_at_least(25);
     let built = with_library();
     for (stub, _, status) in REFUSALS {
@@ -436,10 +484,17 @@ fn a_theorem_that_fails_to_enter_on_a_push_leaves_the_list_with_the_error_notice
             &model::frame(&walker.list.replayed()),
         );
     }
+    assert_walk_checks(
+        "a theorem that fails to enter on a push leaves the list with",
+        (0, 0, 0),
+        (35, 28, 21),
+        35,
+    );
 }
 
 #[test]
 fn a_theorem_that_fails_to_enter_on_an_uncovering_keeps_its_frame_under_the_error_notice() {
+    reset_kinds();
     let _forced = crate::frame_rig::expect_forced_at_least(64);
     let built = with_library();
     let more = [("far_fm_nodes", 1, 0x39), ("far_fm_span", 1, 0x3A)];
@@ -460,10 +515,17 @@ fn a_theorem_that_fails_to_enter_on_an_uncovering_keeps_its_frame_under_the_erro
             "{at}: the theorem's frame is kept"
         );
     }
+    assert_walk_checks(
+        "a theorem that fails to enter on an uncovering keeps its fra",
+        (9, 0, 9),
+        (81, 72, 63),
+        72,
+    );
 }
 
 #[test]
 fn a_status_from_fm_inside_a_key_pushes_the_error_notice_and_changes_nothing() {
+    reset_kinds();
     let _forced = crate::frame_rig::expect_forced_at_least(31);
     let built = with_library();
     for (stub, scan, status) in [
@@ -486,4 +548,10 @@ fn a_status_from_fm_inside_a_key_pushes_the_error_notice_and_changes_nothing() {
             "{at}: nothing changed"
         );
     }
+    assert_walk_checks(
+        "a status from fm inside a key pushes the error notice and ch",
+        (5, 0, 5),
+        (40, 35, 35),
+        35,
+    );
 }

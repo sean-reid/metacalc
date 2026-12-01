@@ -7,6 +7,7 @@ use crate::app::*;
 use crate::checkrig::{Run, WAIT};
 use crate::shellrig::*;
 use crate::theorem_frames::find;
+use crate::theorem_keys::scroll;
 use crate::theorem_rig::*;
 use mcui::Key;
 use std::collections::BTreeMap;
@@ -105,6 +106,80 @@ pub fn trace_here(run: &mut Run, label: &str, mask: bool, speed: u8) -> Trace {
     trace
 }
 
+/// The draw of the key just pressed, traced from its entry, with scr_patch asserted to be `patch` there.
+fn trace_draw(walker: &mut Walker, patch: u8, mask: bool, speed: u8) -> Trace {
+    walker.trace_after("theorem_draw", mask, speed, |run| {
+        let at = run.shell.app.label("scr_patch");
+        assert_eq!(
+            run.peek(at, 1)[0],
+            patch,
+            "scr_patch at the entry of the draw"
+        );
+    })
+}
+
+pub const NO_PATCH: u8 = 0;
+pub const PATCH_CURSOR: u8 = 1;
+pub const PATCH_BODY: u8 = 2;
+
+/// A key pressed on the open screen and its draw traced, which `patch` is asserted to be.
+fn draw_after(
+    mut walker: Walker,
+    scan: u8,
+    patch: u8,
+    (mask, speed): (bool, u8),
+) -> (Walker, Trace) {
+    walker.list.run.press(scan);
+    let t = trace_draw(&mut walker, patch, mask, speed);
+    walker.list.run.release(scan);
+    walker.list.run.run(1_000_000);
+    (walker, t)
+}
+
+/// The three kinds of draw after a key: the cursor only (DOWN from the conclusion's root), the body only
+/// (LEFT, as many times as the first scroll takes, on `tall`), and the cursor's refusal falling back to
+/// the full draw; each with scr_patch asserted at its entry and the refusal asserted to have run.
+fn draw_cases(
+    before: &dyn Fn(usize) -> Walker,
+    (n, tall): (usize, usize),
+    speed: u8,
+    mask: bool,
+) -> Vec<(&'static str, Trace)> {
+    let open = |n: usize| {
+        let mut walker = before(n);
+        walker.open();
+        walker
+    };
+    let (_, cursor) = draw_after(open(n), DOWN, PATCH_CURSOR, (mask, speed));
+    let mut scratch = open(tall);
+    let first = scroll(&scratch);
+    let mut lefts = 0;
+    while scroll(&scratch) == first {
+        lefts += 1;
+        assert!(lefts <= 40, "LEFT scrolls the view");
+        assert!(scratch.press(LEFT, Key::Left));
+    }
+    let mut walker = open(tall);
+    for _ in 1..lefts {
+        walker.press(LEFT, Key::Left);
+    }
+    assert_eq!(scroll(&walker), first, "one LEFT short of the scroll");
+    let (_, body) = draw_after(walker, LEFT, PATCH_BODY, (mask, speed));
+    let mut walker = open(n);
+    walker.list.fail_at(0, "far_fm_cursor", 1, 0x5D);
+    let (mut walker, fell) = draw_after(walker, DOWN, PATCH_CURSOR, (mask, speed));
+    assert_eq!(
+        walker.list.fail_calls(0),
+        2,
+        "the refused call and the full draw's own ran"
+    );
+    vec![
+        ("draw, cursor only", cursor),
+        ("draw, body only", body),
+        ("draw, cursor refused and drawn in full", fell),
+    ]
+}
+
 /// The greatest depth over `calls`, asserting that every call kept interrupts as they were at the call
 /// and returned with the speed port as it was set to `speed`.
 pub fn kept(what: &str, calls: &[Trace], speed: u8, mask: bool) -> u16 {
@@ -136,15 +211,16 @@ pub fn figures(speed: u8, mask: bool) -> BTreeMap<String, u16> {
             walker.goto(n);
             walker
         },
-        (n, plain),
+        (n, plain, n),
         speed,
         mask,
     )
 }
 
 /// `figures` for a library: `before(n)` gives both on the list with the cursor on assertion `n`, `n`
-/// being an assertion with several statements and `plain` one with none but the conclusion. The keys that
-/// move the cursor are traced by path in theorem_paths.rs.
+/// being an assertion with several statements, `plain` one with none but the conclusion and `tall` one
+/// with several statements and more than six rows. The keys that move the cursor are traced by path in
+/// theorem_paths.rs.
 /// Moves the cursor about for up to 60 keys until byte 8 of the frame is 0; whether it got there.
 pub fn reach_byte_8_clear(walker: &mut Walker) -> bool {
     let moves = [(UP, Key::Up), (LEFT, Key::Left), (DOWN, Key::Down)];
@@ -160,7 +236,7 @@ pub fn reach_byte_8_clear(walker: &mut Walker) -> bool {
 
 pub fn figures_of(
     before: &dyn Fn(usize) -> Walker,
-    (n, plain): (usize, usize),
+    (n, plain, tall): (usize, usize, usize),
     speed: u8,
     mask: bool,
 ) -> BTreeMap<String, u16> {
@@ -179,15 +255,15 @@ pub fn figures_of(
     assert_eq!(pushed.action, 2, "the list's ENTER pushes");
     let entered = walker.trace("theorem_enter", mask, speed);
     assert_eq!(entered.action, 0, "the enter is built");
+    let first = trace_draw(&mut walker, NO_PATCH, mask, speed);
     walker.list.run.m().release_key(ENTER);
     walker.list.run.run(1_000_000);
     put("list_key enter", &[pushed]);
     put("enter on a push", &[entered]);
-    walker.list.run.m().press_key(DOWN);
-    let draw = walker.trace("theorem_draw", mask, speed);
-    walker.list.run.m().release_key(DOWN);
-    walker.list.run.run(1_000_000);
-    put("draw", &[draw]);
+    put("draw", &[first]);
+    for (name, trace) in draw_cases(before, (n, tall), speed, mask) {
+        put(name, &[trace]);
+    }
     for (name, scan) in [
         ("f3", F3),
         ("f4", F4),
@@ -255,10 +331,13 @@ pub fn figures_of(
 
 /// The stack each routine writes, counting the caller's return address, as the header states them; the
 /// enter's is 24 on the stub OS and 34 on the reference OS, whose lookup of the status table is deeper.
-pub fn depths(enter: u16, draw: u16) -> BTreeMap<String, u16> {
+pub fn depths(enter: u16, draw: u16, partial: [u16; 3]) -> BTreeMap<String, u16> {
     [
         ("draw", draw),
         ("draw with the cursor's rectangles", draw),
+        ("draw, cursor only", partial[0]),
+        ("draw, body only", partial[1]),
+        ("draw, cursor refused and drawn in full", partial[2]),
         ("enter on a push", enter),
         ("enter on an uncovering", enter),
         ("key at the root of a short statement", 14),
@@ -275,7 +354,7 @@ pub fn depths(enter: u16, draw: u16) -> BTreeMap<String, u16> {
 }
 
 pub fn depths_on_the_reference_os() -> BTreeMap<String, u16> {
-    depths(34, 18)
+    depths(34, 18, [16, 16, 18])
 }
 
 #[test]
@@ -288,6 +367,6 @@ fn the_routines_return_with_interrupts_and_speed_as_they_were_and_the_stack_bala
             Some(8),
             "speed {speed}: the list's push"
         );
-        assert_eq!(got, depths(24, 18), "speed {speed}");
+        assert_eq!(got, depths(24, 18, [16, 16, 18]), "speed {speed}");
     }
 }

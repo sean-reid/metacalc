@@ -47,7 +47,7 @@ pub fn traced(walker: &mut Walker, scan: u8, code: u8) -> Trace {
 /// The walker on the root-folded assertion with the cursor on node 1 of statement `s`, under a root
 /// that a refit has folded: the root is unfolded by Enter, Down goes to its first child, and a notice
 /// popped refits.
-fn under_a_folded_root(built: &'static Built, s: usize) -> Walker {
+pub fn under_a_folded_root(built: &'static Built, s: usize) -> Walker {
     let mut walker = Walker::at(built, None, 0, index_of(built, "fr"));
     let hyps = 7;
     for _ in 0..hyps - s {
@@ -70,6 +70,7 @@ fn under_a_folded_root(built: &'static Built, s: usize) -> Walker {
 
 #[test]
 fn up_from_under_a_folded_root_to_it_redraws_and_the_keys_between_stay() {
+    reset_kinds();
     let built = around("theorem-roots", &roots_folded());
     let (mut hidden, mut stays, mut redraws) = (0, 0, 0);
     for s in [6, 4, 1] {
@@ -112,10 +113,17 @@ fn up_from_under_a_folded_root_to_it_redraws_and_the_keys_between_stay() {
     assert_eq!(redraws, 3, "Up onto the root, once for each statement");
     assert!(hidden >= 20, "{hidden} keys were pressed on a hidden node");
     assert!(stays >= 17, "{stays} of them stayed");
+    assert_theorem_walk(
+        "up from under a folded root to it redraws and the keys betwe",
+        (15, 4, 6),
+        43,
+        24,
+    );
 }
 
 #[test]
 fn f5_a_letter_and_no_key_cost_four_bytes_with_the_view_following_and_more_with_it_away() {
+    reset_kinds();
     let built = built_of("theorem-rows", &[("rows6", 5), ("rows7", 6), ("rows8", 7)]);
     let n = index_of(built, "rows8");
     let (mut away, mut following) = (Vec::new(), Vec::new());
@@ -146,6 +154,12 @@ fn f5_a_letter_and_no_key_cost_four_bytes_with_the_view_following_and_more_with_
     println!("depths: following {following:?}, away {away:?}");
     assert_eq!(following, [4, 4, 4]);
     assert_eq!(away, [AWAY; 3]);
+    assert_theorem_walk(
+        "f5 a letter and no key cost four bytes with the view followi",
+        (0, 6, 6),
+        48,
+        42,
+    );
 }
 
 fn scroll_of(walker: &Walker) -> usize {

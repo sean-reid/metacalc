@@ -154,6 +154,7 @@ fn the_keys_one_at_a_time_on_assertions_chosen_for_each() {
     let built = with_library();
     let lib = lib_of(built);
     let mut changed = BTreeMap::new();
+    reset_kinds();
     let plain = find(&lib, |f| f.hyps == 0 && !f.large && f.rows <= 6);
     let hyps = find(&lib, |f| {
         f.hyps > 0 && f.hyps < 6 && !f.large && f.rows <= 6
@@ -187,6 +188,7 @@ fn the_keys_one_at_a_time_on_assertions_chosen_for_each() {
         run(&mut walker, &keys, &mut changed);
     }
     println!("{changed:?}");
+    assert_theorem_walk("the keys one at a time", (97, 36, 5), 164, 31);
     assert_floors(
         &changed,
         [
@@ -214,6 +216,7 @@ fn a_one_node_statement_scrolls_a_row_a_key_and_the_cursor_stays() {
     let mut walker = Walker::at(built, None, 0, n);
     until_statement(&mut walker, one, LEFT, Key::Left, f.hyps + 2);
     let mut changed = BTreeMap::new();
+    reset_kinds();
     let State::Theorem { scroll: start, .. } = walker.list.ui.state() else {
         panic!()
     };
@@ -221,6 +224,7 @@ fn a_one_node_statement_scrolls_a_row_a_key_and_the_cursor_stays() {
     keys.extend(up(f.rows + 2));
     run(&mut walker, &keys, &mut changed);
     println!("scroll {changed:?}");
+    assert_theorem_walk("the one node scroll", (0, 10, 0), 10, 0);
     let spare = f.rows - 6;
     assert!(start < spare, "the view starts short of the last row");
     assert_eq!(
@@ -236,7 +240,7 @@ fn long_seeded_walks_of_the_keys_are_the_models_on_the_fixture() {
     let built = with_library();
     let lib = lib_of(built);
     let mut changed = BTreeMap::new();
-    crate::frame_rig::reset_mask_counts();
+    reset_kinds();
     for (seed, pick) in [(1u64, 0usize), (2, 1), (3, 2), (4, 3)] {
         let n = match pick {
             0 => find(&lib, |f| f.hyps >= 6 && !f.large).0,
@@ -248,6 +252,7 @@ fn long_seeded_walks_of_the_keys_are_the_models_on_the_fixture() {
         run(&mut walker, &random_keys(seed, 150), &mut changed);
     }
     println!("walk {changed:?}");
+    assert_theorem_walk("the seeded walks", (225, 79, 4), 333, 29);
     crate::frame_rig::thread_counts().assert_forced_at_least("the theorem's seeded walks", 320);
     assert_floors(
         &changed,
@@ -422,6 +427,7 @@ fn long_seeded_walks_are_the_models_on_the_largest_assertions_of_ring() {
         .collect();
     by_size.sort_unstable_by(|a, b| b.cmp(a));
     let mut changed = BTreeMap::new();
+    reset_kinds();
     for (seed, (nodes, n)) in by_size.into_iter().take(6).enumerate() {
         println!("ring: assertion {n} ({}), {nodes} nodes", lib.label(n));
         let mut walker = Walker::at(built, None, 0, n);
@@ -432,6 +438,7 @@ fn long_seeded_walks_are_the_models_on_the_largest_assertions_of_ring() {
         );
     }
     println!("walk {changed:?}");
+    assert_theorem_walk("ring's seeded walks", (730, 248, 6), 4844, 3866);
     assert_floors(
         &changed,
         [

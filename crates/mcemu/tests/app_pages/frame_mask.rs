@@ -2,6 +2,7 @@
 //! the frame drawn, `ui_dirty` made another mask, and the check run. A frame that sends the wrong rows
 //! fails with the mask named, whatever kind of screen it is on.
 
+use crate::app::Built;
 use crate::built::with_library;
 use crate::checkrig::WAIT;
 use crate::frame_rig::{Found, Mask};
@@ -10,6 +11,7 @@ use crate::sections_rig::*;
 use crate::shellrig::*;
 use crate::theorem_frames::find;
 use crate::theorem_rig::{Walker, lib_of, tap};
+use mcui::{Key, State};
 
 /// What the draw of the key left in ui_dirty at the blit stub.
 fn drawn_mask(list: &mut Lister) -> u8 {
@@ -62,10 +64,80 @@ fn a_list_frame_or_a_theorem_frame_that_sends_a_mask_other_than_ffh_fails_at_the
     assert!(text.contains("ui_sent is 7F, not FF"), "{text}");
 
     let mut walker = theorem();
+    let due = left_mask(&mut walker);
+    assert_eq!(due, 0x30, "window rows 4 and 5");
     let list = &mut walker.list;
-    at_blit(list, LEFT, 0xFF, None, None).expect("the theorem's own frame passes");
-    let text = said(at_blit(&mut theorem().list, LEFT, 0xFF, Some(0x07), None));
+    at_blit(list, LEFT, due, None, Some(Mask::Exact(due))).expect("the theorem's own frame passes");
+    let mut walker = theorem();
+    let text = said(at_blit(
+        &mut walker.list,
+        LEFT,
+        due,
+        Some(0x07),
+        Some(Mask::Exact(due)),
+    ));
+    assert!(text.contains("ui_sent is 07, the rule gives 30"), "{text}");
+
+    let (built, n) = theorem_in_the_list();
+    let mut walker = Walker::on_list(built, None, 0);
+    walker.goto(n);
+    at_blit(&mut walker.list, ENTER, 0xFF, None, None).expect("the first frame is a full one");
+    let mut walker = Walker::on_list(built, None, 0);
+    walker.goto(n);
+    let text = said(at_blit(&mut walker.list, ENTER, 0xFF, Some(0x07), None));
     assert!(text.contains("ui_sent is 07, not FF"), "{text}");
+}
+
+fn theorem_in_the_list() -> (&'static Built, usize) {
+    let built = with_library();
+    let (n, _) = find(&lib_of(built), |f| f.hyps >= 6 && f.rows > 6 && !f.large);
+    (built, n)
+}
+
+/// The rows the LEFT of `theorem()` sends, from the model: the cursor is on node 0 of the conclusion, the
+/// key (which the model takes here) goes to node 0 of the statement before it, the scroll and the folds are kept, and the two statements'
+/// first rows are window rows that the markers are on.
+fn left_mask(walker: &mut Walker) -> u8 {
+    let State::Theorem {
+        statement,
+        node,
+        scroll,
+        folded,
+        ..
+    } = walker.list.ui.state()
+    else {
+        panic!("the model is on a theorem")
+    };
+    assert_eq!(
+        (node, statement > 0),
+        (0, true),
+        "node 0 of a later statement"
+    );
+    let (starts, _) = walker.mirror().starts();
+    walker.list.ui.press(Key::Left);
+    let State::Theorem {
+        statement: s1,
+        node: n1,
+        scroll: c1,
+        folded: f1,
+        ..
+    } = walker.list.ui.state()
+    else {
+        panic!("the model is on a theorem")
+    };
+    assert_eq!(
+        (s1, n1, c1, f1),
+        (statement - 1, 0, scroll, folded),
+        "LEFT is a cursor only move"
+    );
+    let rows = [starts[statement], starts[s1]].map(|r| {
+        assert!(
+            (scroll..scroll + 6).contains(&r),
+            "a first row in the window"
+        );
+        1 << (1 + r - scroll)
+    });
+    rows[0] | rows[1]
 }
 
 /// A sections screen with the cursor on title `cursor` and the first title at 0.
