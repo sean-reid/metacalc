@@ -292,15 +292,16 @@ us_row:
 	ld hl,(ui_src)
 	ld d,(hl)
 	ld e,0
-	inc hl
-	ld (ui_src),hl
 	ld a,(ui_narrow)
 	or a
 	jr nz,us_second
-	ld bc,7
+	ld bc,8
 	add hl,bc
 	ld e,(hl)
 us_second:
+	ld hl,(ui_src)
+	inc hl
+	ld (ui_src),hl
 	ld a,(ui_shift)
 	or a
 	jr z,us_ready
