@@ -32,8 +32,6 @@ pub struct Replayed {
     pub refines: usize,
     pub peak: Sizes,
     pub dummies: usize,
-    /// The size of the session saved after the last operation, in bytes.
-    pub saved: usize,
 }
 
 type Expected = HashMap<MetaId, Rc<Tree>>;
@@ -103,7 +101,6 @@ pub fn replay_proof(
         refines,
         peak: session.peak(),
         dummies: finished.dummies.len(),
-        saved: session.save().len(),
         finished,
     })
 }
@@ -183,8 +180,6 @@ pub struct Report {
     pub peak_theorem: String,
     /// The peak sizes of every rebuilt theorem.
     pub samples: Vec<Sizes>,
-    /// The saved size of every rebuilt theorem, in bytes.
-    pub saved: Vec<usize>,
     pub rebuild_time: Duration,
     pub verify_time: Duration,
 }
@@ -232,7 +227,6 @@ pub fn replay_database(
                     report.peak_theorem = label;
                 }
                 report.samples.push(done.peak);
-                report.saved.push(done.saved);
                 let p = &mut report.peak;
                 p.terms.nodes = p.terms.nodes.max(done.peak.terms.nodes);
                 p.terms.args = p.terms.args.max(done.peak.terms.args);

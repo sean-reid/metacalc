@@ -4,12 +4,6 @@ use common::*;
 use mcedit::{Catalog, Clash, Error, Session, Vars};
 use mcpack::mm::Kind;
 
-type Ops = Vec<(u8, u32, u32)>;
-
-fn bytes(theorem: u32, flag: u8, ops: &[(u8, u32, u32)]) -> Vec<u8> {
-    saved_bytes(theorem, flag, ops)
-}
-
 #[test]
 fn refine_cannot_cite_a_syntax_axiom_that_comes_after_the_theorem() {
     let db = db();
@@ -23,28 +17,16 @@ fn refine_cannot_cite_a_syntax_axiom_that_comes_after_the_theorem() {
     let mut after = session(&cat, "tafter");
     after.apply(0, id(&db, "ax-mp")).unwrap();
     assert!(after.refine(0, id(&db, "wn")).is_ok());
-
-    let ax_mp = id(&db, "ax-mp");
-    let tampered = bytes(id(&db, "tfwd"), 0, &[(0, 0, ax_mp), (3, 0, late)]);
-    assert_eq!(
-        Session::restore(catalog(&db, &g), &tampered).err(),
-        Some(Error::Corrupt)
-    );
 }
 
 #[test]
 fn a_theorem_id_outside_the_database_is_an_error() {
     let db = db();
     let g = grammar(&db);
-    let cat = catalog(&db, &g);
     for theorem in [db.stmts.len() as u32, 9999, u32::MAX] {
         assert_eq!(
             Session::start_in(catalog(&db, &g), theorem).err(),
             Some(Error::NotATheorem)
-        );
-        assert_eq!(
-            Session::restore(cat.clone(), &bytes(theorem, 0, &[])).err(),
-            Some(Error::Corrupt)
         );
     }
 }
@@ -55,13 +37,13 @@ fn stale_and_out_of_range_ids_are_answered_not_panicked_on() {
     let g = grammar(&db);
     let cat = catalog(&db, &g);
     let mut s = session(&cat, "t1");
+    let start = s.checkpoint();
     s.apply(0, id(&db, "ax-mp")).unwrap();
     s.refine(0, id(&db, "wn")).unwrap();
     let stale_term = s.goal(1).unwrap().term;
     assert_eq!(s.children(0), 1..3);
     assert!(s.show_goal(2).is_some());
-    s.undo().unwrap();
-    s.undo().unwrap();
+    s.rollback(start);
     assert_eq!(s.children(0), 0..0);
     assert_eq!(s.goal(1).map(|g| g.term), None);
     assert_eq!(s.show_goal(1), None);
@@ -72,8 +54,6 @@ fn stale_and_out_of_range_ids_are_answered_not_panicked_on() {
         assert_eq!(s.children(goal), 0..0);
         assert_eq!(s.apply(goal, id(&db, "ax-mp")), Err(Error::NoSuchGoal));
         assert_eq!(s.close(goal, id(&db, "t1.1")), Err(Error::NoSuchGoal));
-        assert!(s.candidates(goal, 1).is_err());
-        assert_eq!(s.auto(goal, 1, 1), None);
     }
     for meta in [0, 99, u32::MAX] {
         assert_eq!(s.assign(meta, sym(&db, "ph")), Err(Error::NoSuchMeta));
@@ -85,66 +65,6 @@ fn stale_and_out_of_range_ids_are_answered_not_panicked_on() {
     for unknown in [sym(&db, "wff"), sym(&db, "q"), u32::MAX] {
         assert_eq!(vars.typecode(unknown), None);
     }
-}
-
-#[test]
-fn a_varint_with_bits_beyond_thirty_two_is_corrupt() {
-    let db = db();
-    let g = grammar(&db);
-    let ax_mp = id(&db, "ax-mp");
-    let body = |tail: &[u8]| {
-        let mut body = Vec::new();
-        put(&mut body, id(&db, "t1"));
-        body.push(0);
-        body.extend(tail);
-        wrap(LIBRARY, &body)
-    };
-    let mut apply = vec![0, 0];
-    put(&mut apply, ax_mp);
-    let mut tampered = vec![0];
-    tampered.extend([0x80, 0x80, 0x80, 0x80, 0x10]);
-    put(&mut tampered, ax_mp);
-    let tampered = body(&tampered);
-    assert_eq!(
-        Session::restore(catalog(&db, &g), &tampered).err(),
-        Some(Error::Corrupt)
-    );
-    assert!(Session::restore(catalog(&db, &g), &body(&apply)).is_ok());
-    let mut wide = apply.clone();
-    wide.extend([0, 0x80, 0x80, 0x80, 0x80, 0x01]);
-    assert_eq!(
-        Session::restore(catalog(&db, &g), &body(&wide)).err(),
-        Some(Error::Corrupt)
-    );
-}
-
-#[test]
-fn permission_to_add_pairs_survives_a_save() {
-    let db = db();
-    let g = grammar(&db);
-    let cat = catalog(&db, &g);
-    let mut s = session(&cat, "tdum");
-    s.allow_new_disjoint(true);
-    s.apply(0, id(&db, "axfree")).unwrap();
-    s.apply(1, id(&db, "ax-gen")).unwrap();
-    s.close(2, id(&db, "tdum.1")).unwrap();
-    let meta = s.status().metas[0];
-    assert_eq!(s.assign(meta, sym(&db, "z")).unwrap().violations, []);
-    let saved = s.save();
-    assert_eq!(saved[6..8], [id(&db, "tdum") as u8, 1]);
-    let back = Session::restore(catalog(&db, &g), &saved).unwrap();
-    assert_eq!(back.status(), s.status());
-    assert_eq!(back.status().violations, []);
-    assert_eq!(back.status().added_dv.len(), 1);
-    assert_eq!(back.save(), saved);
-
-    let strict = session(&cat, "tdum");
-    assert_eq!(strict.save()[7], 0);
-    let flag = bytes(id(&db, "tdum"), 2, &[]);
-    assert_eq!(
-        Session::restore(catalog(&db, &g), &flag).err(),
-        Some(Error::Corrupt)
-    );
 }
 
 #[test]
@@ -213,40 +133,28 @@ fn an_occurs_check_failure_in_a_session_changes_nothing() {
         s.show_goal(1).unwrap(),
         "|- ( ?0 -> ( ?1 -> ( ?0 -> ?1 ) ) )"
     );
-    let (sizes, saved, status) = (s.sizes(), s.save(), s.status());
+    let (sizes, saved, status) = (s.sizes(), s.ops().to_vec(), s.status());
     assert_eq!(
         s.apply(1, id(&db, "ax-1")),
         Err(Error::Unify(Clash::Occurs))
     );
-    assert_eq!((s.sizes(), s.save(), s.status()), (sizes, saved, status));
+    assert_eq!(
+        (s.sizes(), s.ops().to_vec(), s.status()),
+        (sizes, saved, status)
+    );
 }
 
 #[test]
-fn restore_refuses_operations_that_are_well_formed_but_wrong() {
+fn a_hypothesis_of_another_theorem_and_a_later_assertion_are_refused() {
     let db = db();
     let g = grammar(&db);
-    let t1 = id(&db, "t1");
-    let ax_mp = id(&db, "ax-mp");
-    let bad: [(u32, Ops); 4] = [
-        (id(&db, "tfwd"), vec![(0, 0, id(&db, "tafter"))]),
-        (t1, vec![(1, 0, id(&db, "tfwd.1"))]),
-        (t1, vec![(0, 0, ax_mp), (0, 0, ax_mp)]),
-        (t1, vec![(0, 5, ax_mp)]),
-    ];
-    for (theorem, ops) in bad {
-        let tampered = bytes(theorem, 0, &ops);
-        assert_eq!(
-            Session::restore(catalog(&db, &g), &tampered).err(),
-            Some(Error::Corrupt)
-        );
-    }
     let mut s = session(&catalog(&db, &g), "t1");
     assert_eq!(s.close(0, id(&db, "tfwd.1")), Err(Error::NotAHypothesis));
     assert_eq!(s.apply(0, id(&db, "tafter")), Err(Error::Forward));
 }
 
 #[test]
-fn undo_takes_back_an_added_pair_and_a_violation() {
+fn rolling_back_takes_back_an_added_pair_and_a_violation() {
     let db = db();
     let g = grammar(&db);
     let cat = catalog(&db, &g);
@@ -257,9 +165,10 @@ fn undo_takes_back_an_added_pair_and_a_violation() {
     open.close(2, id(&db, "tnew.1")).unwrap();
     let before = open.status();
     let meta = before.metas[0];
+    let back = open.checkpoint();
     open.assign(meta, sym(&db, "z")).unwrap();
     assert_eq!(open.status().added_dv.len(), 1);
-    open.undo().unwrap();
+    open.rollback(back);
     assert_eq!(open.status(), before);
     assert_eq!(open.status().added_dv, []);
 
@@ -268,9 +177,10 @@ fn undo_takes_back_an_added_pair_and_a_violation() {
     strict.apply(1, id(&db, "ax-gen")).unwrap();
     strict.close(2, id(&db, "tdum.1")).unwrap();
     let before = strict.status();
+    let back = strict.checkpoint();
     strict.assign(before.metas[0], sym(&db, "z")).unwrap();
     assert_eq!(strict.status().violations.len(), 1);
-    strict.undo().unwrap();
+    strict.rollback(back);
     assert_eq!(strict.status(), before);
     assert_eq!(strict.status().violations, []);
 }
@@ -321,41 +231,20 @@ fn a_theorem_whose_hypothesis_the_grammar_cannot_read_does_not_start() {
 }
 
 #[test]
-fn a_saved_session_starts_with_its_format_byte() {
-    let db = db();
-    let g = grammar(&db);
-    let cat = catalog(&db, &g);
-    let s = session(&cat, "t1");
-    let saved = s.save();
-    assert_eq!(saved[0], 2);
-    assert!(Session::restore(cat.clone(), &saved).is_ok());
-    for version in [0, 1, 3, 255] {
-        let mut other = saved.clone();
-        other[0] = version;
-        assert_eq!(
-            Session::restore(cat.clone(), &other).err(),
-            Some(Error::Corrupt)
-        );
-    }
-    assert_eq!(Session::restore(cat, &[]).err(), Some(Error::Corrupt));
-}
-
-#[test]
-fn stale_goal_ids_after_an_undo_are_refused_everywhere() {
+fn stale_goal_ids_after_a_rollback_are_refused_everywhere() {
     let db = db();
     let g = grammar(&db);
     let cat = catalog(&db, &g);
     let mut s = session(&cat, "t1");
+    let start = s.checkpoint();
     s.apply(0, id(&db, "ax-mp")).unwrap();
-    s.undo().unwrap();
-    let (sizes, saved) = (s.sizes(), s.save());
+    s.rollback(start);
+    let (sizes, saved) = (s.sizes(), s.ops().to_vec());
     for stale in [1, 2] {
         assert_eq!(s.apply(stale, id(&db, "ax-mp")), Err(Error::NoSuchGoal));
         assert_eq!(s.close(stale, id(&db, "t1.1")), Err(Error::NoSuchGoal));
-        assert_eq!(s.candidates(stale, 9), Err(Error::NoSuchGoal));
-        assert_eq!(s.auto(stale, 2, 50), None);
         assert_eq!(s.children(stale), 0..0);
         assert_eq!(s.show_goal(stale), None);
     }
-    assert_eq!((s.sizes(), s.save()), (sizes, saved));
+    assert_eq!((s.sizes(), s.ops().to_vec()), (sizes, saved));
 }

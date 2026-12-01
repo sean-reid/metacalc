@@ -148,10 +148,16 @@ pub enum State {
         selected: usize,
         /// The label of the highlighted candidate while candidates are listed.
         candidate: Option<String>,
-        /// Operations in force.
+        /// The goals the highlighted candidate would leave.
+        new_goals: Option<usize>,
+        /// The mark beside the highlighted candidate, none when it may be applied.
+        mark: Option<char>,
+        /// Steps in force.
         steps: usize,
-        /// Operations replayed to open the screen; none are replayed after that.
+        /// Steps replayed to open the screen.
         replayed: usize,
+        /// Steps replayed by every Undo since; no other key replays any.
+        undone: usize,
     },
     Sections {
         library: usize,

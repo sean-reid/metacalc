@@ -25,6 +25,7 @@ fn an_undeclared_pair_is_reported_when_the_apply_completes_it() {
     let g = grammar(&db);
     let cat = catalog(&db, &g);
     let mut s = session(&cat, "tax5-bad");
+    let back = s.checkpoint();
     let out = s.apply(0, id(&db, "ax-5")).unwrap();
     assert_eq!(
         out.violations,
@@ -33,7 +34,7 @@ fn an_undeclared_pair_is_reported_when_the_apply_completes_it() {
     assert_eq!(s.status().violations, out.violations);
     assert!(s.status().open.is_empty());
     assert!(s.export().is_err());
-    s.undo().unwrap();
+    s.rollback(back);
     assert!(s.status().violations.is_empty());
 }
 
@@ -60,12 +61,13 @@ fn a_pair_with_an_unknown_term_waits_for_the_step_that_resolves_it() {
     let out = s.apply(0, id(&db, "axdv")).unwrap();
     assert_eq!(out.violations, []);
     assert_eq!(s.show_goal(1).unwrap(), "|- ( ps -> ?1 )");
+    let back = s.checkpoint();
     let out = s.close(1, id(&db, "tdv.1")).unwrap();
     assert_eq!(
         out.violations,
         [violation(&db, "axdv", "y", "th", ViolationKind::Undeclared)]
     );
-    s.undo().unwrap();
+    s.rollback(back);
     assert!(s.status().violations.is_empty());
 }
 
@@ -251,24 +253,6 @@ fn the_same_steps_are_clean_when_the_theorem_declares_the_pair() {
         mcpack::mm::Verifier::new(&db).verify(id(&db, "tdup-ok")),
         Ok(())
     );
-}
-
-#[test]
-fn auto_does_not_return_a_step_that_repeats_a_standing_violation() {
-    let db = db();
-    let g = grammar(&db);
-    let cat = catalog(&db, &g);
-    let mut s = session(&cat, "tdup");
-    s.apply(0, id(&db, "axpair")).unwrap();
-    s.apply(1, id(&db, "axq")).unwrap();
-    assert_eq!(s.auto(2, 1, 500), None);
-
-    let mut ok = session(&cat, "tdup-ok");
-    ok.apply(0, id(&db, "axpair")).unwrap();
-    ok.apply(1, id(&db, "axq")).unwrap();
-    let ops = ok.auto(2, 1, 500).unwrap();
-    ok.play(&ops).unwrap();
-    assert_eq!(verified(&db, &ok.export().unwrap()), Ok(()));
 }
 
 #[test]

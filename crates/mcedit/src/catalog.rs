@@ -1,5 +1,5 @@
 use mcpack::mm::{Database, Grammar, Kind, Parsed, StmtId, SyntaxError};
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -7,20 +7,26 @@ use std::rc::Rc;
 pub struct Catalog<'a> {
     pub db: &'a Database,
     library: u32,
-    grammar: &'a Grammar<'a>,
+    pub(crate) grammar: &'a Grammar<'a>,
     syntax_dv: bool,
+    pub(crate) assertions: Vec<StmtId>,
+    pub(crate) order: OnceCell<crate::order::Order>,
     parsed: RefCell<HashMap<StmtId, Result<Rc<Parsed>, SyntaxError>>>,
 }
 
 impl<'a> Catalog<'a> {
-    /// `library` identifies the library the database was read from; a saved session carries it
-    /// and only restores against the same value.
+    /// `library` identifies the library the database was read from; a saved log carries it and
+    /// only opens against the same value.
     pub fn new(db: &'a Database, grammar: &'a Grammar<'a>, library: u32) -> Rc<Self> {
         Rc::new(Catalog {
             db,
             library,
             grammar,
             syntax_dv: has_syntax_dv(db),
+            assertions: (0..db.stmts.len() as StmtId)
+                .filter(|&id| db.stmt(id).kind.is_assertion())
+                .collect(),
+            order: OnceCell::new(),
             parsed: RefCell::new(HashMap::new()),
         })
     }
@@ -32,6 +38,21 @@ impl<'a> Catalog<'a> {
 
     pub fn library(&self) -> u32 {
         self.library
+    }
+
+    /// The number of an axiom or theorem in the library: its place among the assertions in
+    /// database order, syntax axioms included. The library numbers its assertions the same way.
+    pub fn number(&self, stmt: StmtId) -> Option<usize> {
+        self.assertions.binary_search(&stmt).ok()
+    }
+
+    /// The statement of assertion `number`.
+    pub fn assertion(&self, number: usize) -> Option<StmtId> {
+        self.assertions.get(number).copied()
+    }
+
+    pub fn assertion_count(&self) -> usize {
+        self.assertions.len()
     }
 
     pub fn parsed(&self, id: StmtId) -> Result<Rc<Parsed>, SyntaxError> {

@@ -35,7 +35,7 @@ fn a_term_that_would_double_past_the_bound_is_refused_and_the_session_survives()
     let mut goal = 0;
     let mut rounds = 0;
     let refused = loop {
-        let (sizes, saved, ops) = (s.sizes(), s.save(), s.ops().len());
+        let (sizes, saved, back) = (s.sizes(), s.ops().to_vec(), s.checkpoint());
         match double(&mut s, goal) {
             Ok(next) => {
                 goal = next;
@@ -43,10 +43,8 @@ fn a_term_that_would_double_past_the_bound_is_refused_and_the_session_survives()
                 assert!(largest(&s) <= MAX_TERM_NODES);
             }
             Err(e) => {
-                while s.ops().len() > ops {
-                    s.undo().unwrap();
-                }
-                assert_eq!((s.sizes(), s.save()), (sizes, saved));
+                s.rollback(back);
+                assert_eq!((s.sizes(), s.ops().to_vec()), (sizes, saved));
                 break e;
             }
         }
@@ -68,11 +66,11 @@ fn a_chain_of_refines_stops_at_the_depth_bound() {
     let mut refines = 0;
     let wn = id(&db, "wn");
     let refused = loop {
-        let (sizes, saved) = (s.sizes(), s.save());
+        let (sizes, saved) = (s.sizes(), s.ops().to_vec());
         match s.refine(meta, wn) {
             Ok(out) => meta = out.metas.start,
             Err(e) => {
-                assert_eq!((s.sizes(), s.save()), (sizes, saved));
+                assert_eq!((s.sizes(), s.ops().to_vec()), (sizes, saved));
                 break e;
             }
         }
@@ -150,11 +148,12 @@ fn refused_steps_at_the_node_bound_leave_the_session_exactly_as_it_was() {
     let mut s = Session::start_in(catalog(&db, &g), db.find("t").unwrap()).unwrap();
     let meta = s.apply(0, db.find("ax-mp").unwrap()).unwrap().metas.start;
     assert_eq!(largest(&s), MAX_TERM_NODES - 1);
+    let back = s.checkpoint();
     s.refine(meta, db.find("wn").unwrap()).unwrap();
     assert_eq!(largest(&s), MAX_TERM_NODES);
-    s.undo().unwrap();
+    s.rollback(back);
 
-    let snapshot = |s: &Session| (s.sizes(), s.status(), s.save());
+    let snapshot = |s: &Session| (s.sizes(), s.status(), s.ops().to_vec());
     let before = snapshot(&s);
     assert_eq!(s.refine(meta, db.find("wq").unwrap()), Err(Error::TooLarge));
     assert_eq!(snapshot(&s), before);
@@ -175,11 +174,11 @@ fn a_wide_refine_reaches_the_node_bound_and_stops_there() {
     let mut queue = std::collections::VecDeque::from([meta]);
     let refused = loop {
         let at = queue.pop_front().unwrap();
-        let (sizes, saved) = (s.sizes(), s.save());
+        let (sizes, saved) = (s.sizes(), s.ops().to_vec());
         match s.refine(at, wi) {
             Ok(out) => queue.extend(out.metas),
             Err(e) => {
-                assert_eq!((s.sizes(), s.save()), (sizes, saved));
+                assert_eq!((s.sizes(), s.ops().to_vec()), (sizes, saved));
                 break e;
             }
         }

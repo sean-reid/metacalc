@@ -1,4 +1,6 @@
+use crate::dv::Violation;
 use crate::term::Clash;
+use crate::trial::{Cap, Saved};
 use mcpack::mm::SyntaxError;
 use std::fmt;
 
@@ -30,9 +32,21 @@ pub enum Error {
         metas: usize,
         violations: usize,
     },
-    /// Saved bytes from a session on another library.
-    WrongLibrary,
-    /// Saved bytes that are not a session of this version, or session state that breaks an invariant.
+    /// The step would pass a limit of the calculator: its proof is too large.
+    Cap(Cap),
+    /// The finish after the step would try more assignments than its cap.
+    Search,
+    /// The step breaks a distinct variable rule.
+    Distinct(Vec<Violation>),
+    /// The goal is a bare unknown, which nothing can be applied to.
+    BareUnknown,
+    /// Auto needs a goal with no unknown in it.
+    HasUnknowns,
+    /// The assertion is one the caller bars.
+    Barred,
+    /// Saved log bytes that cannot be opened.
+    Saved(Saved),
+    /// Session state that breaks an invariant.
     Corrupt,
 }
 
