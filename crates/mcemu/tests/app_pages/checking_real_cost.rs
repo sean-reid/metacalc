@@ -25,7 +25,7 @@ const ROM_FRAME_FINISHED: (u32, u32) = (127_784, 132_140);
 /// The least and greatest bytes an idle call of each class writes below the stack pointer
 /// scr_idle was called with on the reference OS, interrupts off at the call, and the fewest calls
 /// of the class in prop's check, exactly for the classes that leave the screen.
-const ROM_DEPTHS: [(Class, (u16, u16, usize)); 8] = [
+pub const ROM_DEPTHS: [(Class, (u16, u16, usize)); 8] = [
     (Class::StepStays, (50, 50, 700)),
     (Class::StepRedraws, (50, 50, 20)),
     (Class::Chunk, (16, 16, 25)),

@@ -51,6 +51,8 @@ mod checking_real_exit;
 mod checking_real_forced;
 #[path = "app_pages/checking_returns.rs"]
 mod checking_returns;
+#[path = "app_pages/checking_stack.rs"]
+mod checking_stack;
 #[path = "app_pages/checking_rows.rs"]
 mod checking_rows;
 #[path = "app_pages/checking_whole.rs"]
