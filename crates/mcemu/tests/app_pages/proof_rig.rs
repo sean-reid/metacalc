@@ -10,8 +10,8 @@ use crate::ui_support::same_frame;
 use mcui::{Key, State};
 
 pub const KIND_PROOF: u8 = 10;
-const GATE: u16 = 0xBE00;
-const GATE_COUNT: u16 = 0xBE80;
+pub const GATE: u16 = 0xBE00;
+pub const GATE_COUNT: u16 = 0xBE80;
 
 /// The app and the model together on a proof screen.
 pub struct Prover {

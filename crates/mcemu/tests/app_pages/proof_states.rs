@@ -23,7 +23,7 @@ const PHASES: [u8; 7] = [FM, WALK0, FIND, DROP, BUILD, NODES, FIT];
 const FIRST: [u8; 5] = [FM, WALK0, FIND, DROP, BUILD];
 
 /// The first theorem of the fixture whose root has a subgoal, the model showing it.
-fn with_subgoals() -> (&'static crate::built::Built, usize) {
+pub fn with_subgoals() -> (&'static crate::built::Built, usize) {
     let built = proofs_three();
     let bytes = built.library.clone().unwrap();
     let lib = lib_of(built);

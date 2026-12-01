@@ -1,0 +1,375 @@
+//! What each routine of the proof screen writes: a watch over RAM from 8000h armed from the entry of the
+//! routine to its return, the writes sorted into the build's regions, the screen's variables by name and the
+//! bytes of the frames.
+
+use crate::checkrig::WAIT;
+use crate::proof_depth::{close_fm, held};
+use crate::proof_rig::*;
+use crate::proof_states::with_subgoals;
+use crate::sections_watch::{REGIONS, region_size};
+use crate::shellrig::*;
+use std::collections::{BTreeMap, BTreeSet};
+
+const SCREEN: &str = include_str!("../../../../app/src/screen_proof.inc");
+
+/// What a routine wrote.
+#[derive(Debug, Default, PartialEq, Eq, Clone)]
+pub struct Wrote {
+    pub regions: BTreeSet<String>,
+    pub vars: BTreeSet<String>,
+    /// (frame from the bottom of SCR_STACK, byte).
+    pub frames: BTreeSet<(usize, usize)>,
+    pub other: BTreeSet<u16>,
+    pub action: u8,
+}
+
+/// The names of APP_TEXT's variables in the screen's header, by address.
+fn variables(p: &mut Prover) -> Vec<(u16, String)> {
+    let app = &p.w.list.run.shell.app;
+    let mut v: Vec<(u16, String)> = SCREEN
+        .lines()
+        .filter_map(|l| l.split_whitespace().next())
+        .filter(|n| n.starts_with("PS_") && !n.ends_with("_END"))
+        .filter(|n| !["PS_WALK_BUDGET", "PS_GOAL_BUDGET", "PS_FM_LIMIT"].contains(n))
+        .filter(|n| n.chars().all(|c| c.is_ascii_uppercase() || c == '_'))
+        .filter(|n| {
+            !n.starts_with("PS_ST_")
+                && ![
+                    "PS_WIDTH",
+                    "PS_GUTTER",
+                    "PS_TEXT",
+                    "PS_WINDOW",
+                    "PS_MODE",
+                    "PS_FOLD",
+                ]
+                .contains(n)
+        })
+        .map(|n| (app.label(n), n.to_string()))
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// Watches the routine at `label` from its entry, which the machine runs to, to its return.
+pub fn wrote(p: &mut Prover, label: &str) -> Wrote {
+    let names = variables(p);
+    let run = &mut p.w.list.run;
+    let at = run.shell.app.label(label);
+    run.run_to_addr(label, at, WAIT);
+    let sp = run.m().regs().sp;
+    let b = run.m().read_ram(sp, 2);
+    let ret = u16::from_le_bytes([b[0], b[1]]);
+    let back = if label == "proof_key" {
+        run.shell.app.label("scr_key") + ENTRY_LEN
+    } else {
+        ret
+    };
+    let app = &run.shell.app;
+    let regions: Vec<(&str, u16, u16)> = REGIONS
+        .iter()
+        .map(|&r| (r, app.label(r), region_size(app, r)))
+        .collect();
+    let (stack, text) = (app.label("SCR_STACK"), app.label("APP_TEXT"));
+    run.m().take_writes();
+    run.m().watch_writes(0x8000, 0x8000);
+    if back >= 0x8000 {
+        let mut steps = 0u32;
+        while run.m().regs().pc != back || run.m().regs().sp != sp + 2 {
+            run.m().resume(1);
+            steps += 1;
+            assert!(steps < 50_000_000, "{label} never returned");
+        }
+    } else {
+        run.run_to_addr(label, back, WAIT);
+    }
+    let action = (run.m().regs().af >> 8) as u8;
+    let writes = run.m().take_writes();
+    run.m().unwatch_writes();
+    let mut out = Wrote {
+        action,
+        ..Wrote::default()
+    };
+    for w in writes {
+        let a = w.addr;
+        if (sp.wrapping_sub(512)..sp).contains(&a) || w.pc < 0x4000 {
+            continue;
+        }
+        let Some(&(name, base, _)) = regions.iter().find(|&&(_, b, s)| (b..b + s).contains(&a))
+        else {
+            out.other.insert(a);
+            continue;
+        };
+        out.regions.insert(name.to_string());
+        if name == "APP_TEXT" {
+            let n = names
+                .iter()
+                .rev()
+                .find(|(at, _)| *at <= a)
+                .map_or_else(|| format!("APP_TEXT+{}", a - text), |(_, n)| n.clone());
+            out.vars.insert(n);
+        }
+        if name == "SCR_STACK" {
+            out.frames
+                .insert((usize::from(a - stack) / 16, usize::from(a - base) % 16));
+        }
+    }
+    out
+}
+
+/// What the idle calls of an open wrote, the union over the calls of each phase.
+pub fn open_writes(p: &mut Prover) -> BTreeMap<u8, Wrote> {
+    let mut found: BTreeMap<u8, Wrote> = BTreeMap::new();
+    for _ in 0..200 {
+        let phase = p.w.list.run.byte("PS_PHASE");
+        p.w.list.run.shell.at_rest();
+        p.w.list.run.shell.app.poke(GATE_COUNT, &[1]);
+        let w = wrote(p, "proof_idle");
+        let e = found.entry(phase).or_default();
+        e.regions.extend(w.regions);
+        e.vars.extend(w.vars);
+        e.frames.extend(w.frames);
+        if phase == 9 {
+            return found;
+        }
+        p.w.list.run.run(1_000);
+    }
+    panic!("the open never settled");
+}
+
+fn set(names: &[&str]) -> BTreeSet<String> {
+    names.iter().map(|n| n.to_string()).collect()
+}
+
+/// The bytes of the one frame of SCR_STACK that was written; the frame is the top one.
+fn frame_bytes(w: &Wrote, depth: usize) -> BTreeSet<usize> {
+    assert!(
+        w.frames.iter().all(|f| f.0 == depth - 1),
+        "only the top frame is written"
+    );
+    w.frames.iter().map(|f| f.1).collect()
+}
+
+const WRITTEN: [(u8, &[&str], &[&str], &[usize]); 9] = [
+    (1, &["APP_TEXT", "FAR_VARS"], &["PS_FRAME", "PS_PHASE"], &[]),
+    (
+        2,
+        &["APP_TEXT", "FAR_VARS", "FM_SCRATCH", "LIB_STATE"],
+        &["PS_FRAME", "PS_PHASE"],
+        &[],
+    ),
+    (
+        3,
+        &[
+            "APP_CRC",
+            "APP_TEXT",
+            "FAR_VARS",
+            "FM_SCRATCH",
+            "LIB_STATE",
+            "SCR_VARS",
+        ],
+        &["PS_FRAME", "PS_PHASE", "PS_TEMP", "PS_TOTAL"],
+        &[],
+    ),
+    (
+        4,
+        &["APP_TEXT", "FAR_VARS", "FM_SCRATCH", "LIB_STATE"],
+        &["PS_FRAME", "PS_PHASE", "PS_TOTAL"],
+        &[],
+    ),
+    (
+        5,
+        &[
+            "APP_TEXT",
+            "FAR_VARS",
+            "FM_SCRATCH",
+            "LIB_STATE",
+            "SCR_STACK",
+        ],
+        &[
+            "PS_BY",
+            "PS_FRAME",
+            "PS_GOAL",
+            "PS_INDENT",
+            "PS_N",
+            "PS_PHASE",
+            "PS_PLACES",
+            "PS_SUBS",
+        ],
+        &[11, 12, 13, 14],
+    ),
+    (
+        6,
+        &["APP_TEXT", "FAR_VARS"],
+        &[
+            "PS_FLAGS",
+            "PS_FRAME",
+            "PS_I",
+            "PS_INSTORE",
+            "PS_PHASE",
+            "PS_STORED",
+        ],
+        &[],
+    ),
+    (
+        7,
+        &["APP_TEXT", "FAR_VARS", "FM_SCRATCH", "LIB_STATE"],
+        &[
+            "PS_FLAGS",
+            "PS_FRAME",
+            "PS_I",
+            "PS_PHASE",
+            "PS_STORED",
+            "PS_TAKEN",
+        ],
+        &[],
+    ),
+    (
+        8,
+        &["APP_TEXT", "FAR_VARS", "FM_SCRATCH"],
+        &["PS_FRAME", "PS_I", "PS_PHASE"],
+        &[],
+    ),
+    (
+        9,
+        &["APP_TEXT", "FAR_VARS", "SCR_STACK"],
+        &["PS_FRAME", "PS_G", "PS_PHASE", "PS_VROWS"],
+        &[7, 8, 9, 10],
+    ),
+];
+
+#[test]
+fn each_phase_of_an_open_writes_the_regions_variables_and_frame_bytes_the_headers_name() {
+    let (built, n) = with_subgoals();
+    let mut seen = BTreeSet::new();
+    for (m, close) in [(n, true), (33, false)] {
+        let built = if m == 33 {
+            crate::list_rig::proofs_three()
+        } else {
+            built
+        };
+        let mut p = held(built, m);
+        if close {
+            close_fm(&mut p);
+        }
+        let depth = p.w.list.run.depth();
+        for (phase, w) in open_writes(&mut p) {
+            let (_, regions, vars, bytes) = WRITTEN.iter().find(|r| r.0 == phase).unwrap();
+            let allowed = (
+                set(regions),
+                set(vars),
+                bytes.iter().copied().collect::<BTreeSet<_>>(),
+            );
+            let got = (w.regions.clone(), w.vars.clone(), frame_bytes(&w, depth));
+            assert!(
+                got.0.is_subset(&allowed.0)
+                    && got.1.is_subset(&allowed.1)
+                    && got.2.is_subset(&allowed.2),
+                "phase {phase}: wrote {got:?}, the header names {allowed:?}"
+            );
+            if phase != 3 && phase != 4 {
+                assert_eq!(got, allowed, "phase {phase}");
+            }
+            seen.insert(phase);
+        }
+    }
+    assert_eq!(
+        seen,
+        (1..=9).collect::<BTreeSet<u8>>(),
+        "every phase was watched"
+    );
+}
+
+#[test]
+fn the_enter_the_draw_and_the_keys_write_the_regions_and_variables_the_headers_name() {
+    let (built, n) = with_subgoals();
+    let mut p = Prover::theorem(built, n);
+    p.w.list.run.m().press_key(F3);
+    let key = wrote(&mut p, "theorem_key");
+    assert_eq!(
+        (key.regions, key.action),
+        (set(&["SCR_VARS"]), 2),
+        "scr_new takes the frame to push"
+    );
+    let enter = wrote(&mut p, "proof_enter");
+    assert_eq!(enter.regions, set(&["APP_TEXT"]));
+    assert_eq!(enter.vars, set(&["PS_COST", "PS_FLAGS", "PS_PHASE"]));
+    let all = [
+        "APP_CRC",
+        "APP_TEXT",
+        "FAR_VARS",
+        "FM_SCRATCH",
+        "LIB_STATE",
+        "OP1",
+        "UI_FRAME",
+        "UI_VARS",
+    ];
+    let draw = wrote(&mut p, "proof_draw");
+    let mut want = set(&all);
+    want.insert("APP_STAGE".to_string());
+    assert_eq!(draw.regions, want, "the pending draw");
+    assert_eq!(
+        draw.vars,
+        set(&["PS_FRAME", "PS_OLD", "PS_RIGHT", "PS_TABLE"])
+    );
+    for (name, scan, regions, vars, bytes) in [
+        (
+            "up",
+            UP,
+            &["APP_TEXT", "SCR_STACK"][..],
+            &["PS_OLD"][..],
+            &[8][..],
+        ),
+        ("down", DOWN, &["APP_TEXT", "SCR_STACK"], &["PS_OLD"], &[7]),
+        (
+            "enter",
+            ENTER,
+            &["APP_TEXT", "SCR_STACK"],
+            &["PS_PHASE"],
+            &[4, 5, 6, 7, 8, 11, 12, 13, 14],
+        ),
+        ("f1", F1, &["APP_TEXT", "SCR_STACK"], &["PS_PHASE"], &[8]),
+        ("f3", F3, &["SCR_VARS"], &[], &[]),
+        ("clear", CLEAR, &[], &[], &[]),
+    ] {
+        let mut p = Prover::at(built, n);
+        let depth = p.w.list.run.depth();
+        p.w.list.run.run(1_000_000);
+        p.w.list.run.m().press_key(scan);
+        let w = wrote(&mut p, "proof_key");
+        assert_eq!(w.regions, set(regions), "key {name}");
+        assert_eq!(w.vars, set(vars), "key {name}");
+        assert_eq!(
+            frame_bytes(&w, depth).into_iter().collect::<Vec<_>>(),
+            bytes,
+            "key {name}"
+        );
+        if scan == DOWN {
+            let w = wrote(&mut p, "proof_draw");
+            assert_eq!(w.regions, set(&all), "the settled draw");
+            assert_eq!(
+                w.vars,
+                set(&[
+                    "PS_FRAME", "PS_OLD", "PS_RIGHT", "PS_ROWA", "PS_TABLE", "PS_TEMP"
+                ])
+            );
+        }
+    }
+    for (name, scan) in [
+        ("up", UP),
+        ("enter", ENTER),
+        ("f1", F1),
+        ("f3", F3),
+        ("left", LEFT),
+    ] {
+        let mut p = held(built, n);
+        p.w.list.run.run(1_000_000);
+        p.w.list.run.m().press_key(scan);
+        let w = wrote(&mut p, "proof_key");
+        assert_eq!(
+            (w.regions, w.vars, w.frames),
+            (set(&[]), set(&[]), BTreeSet::new()),
+            "pending key {name}"
+        );
+    }
+}

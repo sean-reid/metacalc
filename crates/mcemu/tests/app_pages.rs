@@ -292,6 +292,8 @@ mod power;
 mod proof_calls;
 #[path = "app_pages/proof_caps.rs"]
 mod proof_caps;
+#[path = "app_pages/proof_depth.rs"]
+mod proof_depth;
 #[path = "app_pages/proof_gen.rs"]
 mod proof_gen;
 #[path = "app_pages/proof_notices.rs"]
@@ -312,6 +314,8 @@ mod proof_view;
 mod proof_view_rom;
 #[path = "app_pages/proof_walk.rs"]
 mod proof_walk;
+#[path = "app_pages/proof_watch.rs"]
+mod proof_watch;
 #[path = "app_pages/proof_widths.rs"]
 mod proof_widths;
 #[path = "app_pages/pw_goal_rom.rs"]
