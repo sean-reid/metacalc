@@ -81,7 +81,9 @@
 ; not what an open may cost, so they stay.
 ;
 ; Waiting behind a call. A key is looked at between calls. The walk and the goal build run in slices (PVW_WALK_BUDGET
-; 24 steps, PVW_GOAL_BUDGET 1; a slice keeps interrupts off for at most 110,470 T-states, pw.z80's header), but
+; 24 steps, PVW_GOAL_BUDGET 4; a build call keeps interrupts off for at most 121,429 T-states, 20 ms at 6 MHz, the
+; worst of every goal of ring on the reference OS: a continue of rngabl 4, and 61,811 for the dearest first call,
+; lttri3 1, pinned in pw_goal_rom.rs; the walk's, pw.z80's header), but
 ; fm_nodes (358,365 T-states at the most on ring, fm.z80), a cold fm_open (484,449) and fm_fit_each (3,157,826 on
 ;   ring,
 ; 526 ms at 6 MHz) run whole, and a key waits behind whichever is running. The pop that goes back to the theorem
@@ -135,7 +137,7 @@
 ;   them.
 ;
 PVW_WALK_BUDGET	.equ 24
-PVW_GOAL_BUDGET	.equ 1
+PVW_GOAL_BUDGET	.equ 4
 PVW_ST_MORE	.equ 45
 PVW_ST_BIG	.equ 52
 PVW_ST_FULL	.equ 53
