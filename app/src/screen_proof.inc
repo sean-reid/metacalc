@@ -65,7 +65,8 @@
 ; is the pending frame. Before each call the idle routine adds that call's estimate and, when PS_COST passes PS_LINE
 ; (4,688 units, 200 ms at 6 MHz), draws the mark instead and runs the call at the next idle call: the title's right
 ; text becomes the mark, a space and the ellipsis, drawn as an idle frame that sends row 0 only, once per open (bit 1 of
-; PS_FLAGS). The settled frame draws the title whole. F1's refit shows it over the old picture. The screen never reads
+; PS_FLAGS), before the first call whose estimate carries the account past the line, so up to one call early. The settled
+; frame draws the title whole. F1's refit shows it over the old picture. The screen never reads
 ; the speed: at 15 MHz the same T-states take 2.5 times less time, so the mark shows early, which errs the way it should.
 ;
 ; What an open costs. At 6 MHz on the reference OS, over the 1,043 opens of every 37th theorem of ring, key to the end of

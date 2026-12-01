@@ -188,3 +188,81 @@ fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture
     reset_mask_counts();
     assert!(mask_counts_of(KIND_PROOF).is_empty());
 }
+
+fn at_phase(p: &mut Prover, phase: u8) {
+    for _ in 0..200 {
+        if p.w.list.run.byte("PS_PHASE") == phase {
+            return;
+        }
+        call(p);
+    }
+    panic!("the open never reached phase {phase}");
+}
+
+fn byte(p: &mut Prover, name: &str) -> u8 {
+    p.w.list.run.byte(name)
+}
+
+/// The estimate of the call phase 8 or 9 is about to make, from the tokens the build counted: 10 units a token
+/// of the statement fm_nodes does next, 24 a token of the store for fm_fit_each. The stub libraries hold no goal of
+/// hundreds of tokens, so the node case writes the count the estimate reads, PS_GTOK, and the call it then runs
+/// is the real fm_nodes on the small goal.
+fn estimate(p: &mut Prover, phase: u8) -> u16 {
+    if phase == 9 {
+        return 24 * var(p, "PS_TOK");
+    }
+    let i = usize::from(byte(p, "PS_I"));
+    let instore = usize::from(byte(p, "PS_INSTORE"));
+    let tokens = if i == 0 && instore == 1 {
+        byte(p, "PS_GTOK")
+    } else {
+        let at = equate(p, "PS_SUBS") + (i - instore) as u16;
+        p.w.list.run.peek(at, 1)[0]
+    };
+    10 * u16::from(tokens)
+}
+
+#[test]
+fn the_mark_comes_before_a_whole_call_whose_estimate_carries_the_account_over_the_line() {
+    for (phase, name) in [(8u8, "fm_nodes"), (9, "fm_fit_each")] {
+        let line = equate(&pending(), "PS_LINE");
+        for over in [false, true] {
+            let mut p = pending();
+            at_phase(&mut p, phase);
+            if phase == 8 {
+                assert_eq!((byte(&mut p, "PS_I"), byte(&mut p, "PS_INSTORE")), (0, 1));
+                let at = equate(&p, "PS_GTOK");
+                p.w.list.run.shell.app.poke(at, &[250]);
+            }
+            let est = estimate(&mut p, phase);
+            if phase == 8 {
+                assert_eq!(est, 2_500, "a goal of 250 tokens");
+            }
+            assert!(est > 100, "{name}: the call is a large one, {est} units");
+            if phase == 9 {
+                assert_eq!(var(&mut p, "PS_TOK"), 64, "fan31's tokens");
+            }
+            let i = byte(&mut p, "PS_I");
+            p.w.list.run.shell.finish_frame();
+            p.w.list.run.run(200_000);
+            let blits = p.w.list.run.blits();
+            set_cost(&mut p, line - est + u16::from(over));
+            assert_eq!(flags(&mut p) & 2, 0, "{name}: no mark yet");
+            call(&mut p);
+            assert_eq!(cost(&mut p), line + u16::from(over), "{name}: the account");
+            assert_eq!(flags(&mut p) & 2, 2 * u8::from(over), "{name}: the mark");
+            if over {
+                assert_eq!(byte(&mut p, "PS_PHASE"), phase, "{name}: not run yet");
+                assert_eq!(byte(&mut p, "PS_I"), i, "{name}: nothing built");
+                assert_eq!(p.w.list.run.blits(), blits + 1, "{name}: the mark's frame");
+                assert_eq!(sent(&mut p), 0x01, "{name}: the title row alone");
+            } else {
+                assert_ne!(
+                    (byte(&mut p, "PS_PHASE"), byte(&mut p, "PS_I")),
+                    (phase, i),
+                    "{name}: the call ran"
+                );
+            }
+        }
+    }
+}

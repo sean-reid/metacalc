@@ -6,25 +6,19 @@
 
 use crate::app::*;
 use crate::list_real::RING;
-use crate::proof_calls::Spent;
-use crate::proof_cost_parts::{OpenParts, median_of, phase_name, print_parts, profile};
+use crate::proof_cost_meter::*;
+use crate::proof_cost_parts::{OpenParts, median_of, phase_name, profile};
 use crate::proof_rig::KIND_PROOF;
 use crate::proof_view::{Costs, Env, Sizes, every_goal};
 use crate::pw_rom::Ring;
 use crate::theorem_real::{Rom, measure, timed_frame_split};
 use crate::theorem_rig::lib_of;
-use std::collections::BTreeMap;
 
 const UP: u8 = 1;
 const DOWN: u8 = 2;
 const LEFT: u8 = 3;
 const ENTER: u8 = 5;
 const CLEAR: u8 = 6;
-const MOVE_BUDGET: u32 = 300_000;
-const OPEN_BUDGET: u32 = 1_800_000;
-/// 200 ms at 6 MHz.
-const LINE: u64 = 1_200_000;
-
 /// The median over the sample's 1,043 opens of what each part of an open cost, in T-states.
 const PHASES: [(&str, u64); 11] = [
     ("pending draw", 47_439),
@@ -39,31 +33,6 @@ const PHASES: [(&str, u64); 11] = [
     ("settled draw", 143_257),
     ("settled blit", 73_787),
 ];
-
-/// What one open cost and showed.
-struct Open {
-    total: u64,
-    marked: bool,
-    account: u16,
-    theorem: usize,
-    place: u32,
-    goal: u16,
-    parts: Vec<(&'static str, u32)>,
-}
-
-#[derive(Default)]
-struct Meter {
-    theorems: usize,
-    nodes: usize,
-    opens: Vec<Open>,
-    moves: BTreeMap<String, Vec<u32>>,
-    /// Per phase: the T-states of each idle call.
-    calls: BTreeMap<u8, Vec<u32>>,
-    pops: Vec<u32>,
-    marks_drawn: usize,
-    /// The same theorems' views as proof_view.rs's sequence costs them.
-    views: BTreeMap<(usize, usize), Spent>,
-}
 
 fn read(rom: &mut Rom, name: &str, n: usize) -> Vec<u8> {
     let app = &mut rom.list.run.shell.app;
@@ -220,6 +189,29 @@ fn case_of(was: (u8, bool, u16), now: (u8, bool, u16)) -> String {
     }
 }
 
+/// What the row a scroll brings in is: the display rows are the goal's, then the by row, then the subgoals, and a
+/// row past what the store holds is an ellipsis row.
+fn entering(rom: &mut Rom, was: (u8, bool, u16), now: (u8, bool, u16)) -> &'static str {
+    let row = match i32::from(now.2) - i32::from(was.2) {
+        0 => return "",
+        1 => usize::from(now.2) + 5,
+        -1 => usize::from(now.2),
+        d => panic!("a scroll of {d}"),
+    };
+    let v = read(rom, "PS_G", 1)[0] as usize;
+    let (in_store, taken) = (
+        read(rom, "PS_INSTORE", 1)[0] != 0,
+        read(rom, "PS_TAKEN", 1)[0] as usize,
+    );
+    match row.cmp(&v) {
+        std::cmp::Ordering::Less if !in_store => ", ellipsis row enters",
+        std::cmp::Ordering::Less => ", goal row enters",
+        std::cmp::Ordering::Equal => ", by row enters",
+        std::cmp::Ordering::Greater if row - v - 1 >= taken => ", ellipsis row enters",
+        std::cmp::Ordering::Greater => ", subgoal row enters",
+    }
+}
+
 /// UP and DOWN until neither moves, each move timed with its frame.
 fn moves(rom: &mut Rom, m: &mut Meter) {
     for key in [DOWN, UP, DOWN] {
@@ -232,10 +224,8 @@ fn moves(rom: &mut Rom, m: &mut Meter) {
             }
             let frame = timed_frame_split(&mut rom.list.run.shell.app).0;
             let now = pos(rom);
-            m.moves
-                .entry(case_of(was, now))
-                .or_default()
-                .push(d.tstates + frame);
+            let case = format!("{}{}", case_of(was, now), entering(rom, was, now));
+            m.moves.entry(case).or_default().push(d.tstates + frame);
         }
     }
 }
@@ -258,116 +248,40 @@ fn visit(rom: &mut Rom, m: &mut Meter, theorem: usize) {
     }
 }
 
-fn percentile(sorted: &[u64], per: usize) -> u64 {
-    sorted[(sorted.len() - 1) * per / 100]
+/// Where the statements of `stage`'s library end in the ring library's order: prop 0, pred 1, ring 2.
+fn stage_end(stage: usize) -> usize {
+    let dir = std::env::var("MC_LIBRARIES").unwrap();
+    let name = ["prop", "pred", "ring"][stage];
+    let b = std::fs::read(format!("{dir}/{name}.mclib")).unwrap();
+    if stage == 2 {
+        return usize::MAX;
+    }
+    usize::from(u16::from_le_bytes([b[14], b[15]]))
 }
 
-fn report(m: &Meter) {
-    println!(
-        "theorems {}, nodes {}, opens {}, moves {}, pops {}",
-        m.theorems,
-        m.nodes,
-        m.opens.len(),
-        m.moves.values().map(Vec::len).sum::<usize>(),
-        m.pops.len()
-    );
-    let parts: Vec<OpenParts> = m
-        .opens
-        .iter()
-        .map(|o| (o.theorem, o.goal, o.parts.as_slice()))
-        .collect();
-    print_parts(&parts, &m.views);
-    let mut all: Vec<u64> = m.opens.iter().map(|o| o.total).collect();
-    all.sort_unstable();
-    let worst = m.opens.iter().max_by_key(|o| o.total).unwrap();
-    let slow = all.iter().filter(|&&t| t > u64::from(OPEN_BUDGET)).count();
-    println!(
-        "opens, key to settled frame: median {}, p90 {}, p99 {}, worst {} (theorem {} place {}), over {OPEN_BUDGET} {slow}, with the mark {}",
-        percentile(&all, 50),
-        percentile(&all, 90),
-        percentile(&all, 99),
-        worst.total,
-        worst.theorem,
-        worst.place + 1,
-        m.opens.iter().filter(|o| o.marked).count()
-    );
-    let missed = m
-        .opens
-        .iter()
-        .filter(|o| o.total > LINE && !o.marked)
-        .count();
-    let false_alarm = m
-        .opens
-        .iter()
-        .filter(|o| o.total <= LINE && o.marked)
-        .count();
-    println!("over {LINE} with no mark {missed}, under it with the mark {false_alarm}");
-    let line_account = u16::try_from(LINE / 256).unwrap();
-    println!(
-        "accounts over the line without the mark {}",
-        m.opens
-            .iter()
-            .filter(|o| o.account > line_account && !o.marked)
-            .count()
-    );
-    for (case, v) in &m.moves {
-        let mut v: Vec<u64> = v.iter().map(|&x| u64::from(x)).collect();
-        v.sort_unstable();
-        println!(
-            "move {case}: {} median {}, p99 {}, worst {}, over {MOVE_BUDGET} {}",
-            v.len(),
-            percentile(&v, 50),
-            percentile(&v, 99),
-            v[v.len() - 1],
-            v.iter().filter(|&&x| x > u64::from(MOVE_BUDGET)).count()
-        );
-    }
-    for (phase, v) in &m.calls {
-        let mut v: Vec<u64> = v.iter().map(|&x| u64::from(x)).collect();
-        v.sort_unstable();
-        let mean = v.iter().sum::<u64>() / v.len() as u64;
-        println!(
-            "phase {phase}: {} calls, mean {mean}, median {}, p99 {}, worst {}",
-            v.len(),
-            percentile(&v, 50),
-            percentile(&v, 99),
-            v[v.len() - 1]
-        );
-    }
-    if !m.pops.is_empty() {
-        let mut v: Vec<u64> = m.pops.iter().map(|&x| u64::from(x)).collect();
-        v.sort_unstable();
-        println!(
-            "pop to the theorem screen's frame: {} median {}, p99 {}, worst {}",
-            v.len(),
-            percentile(&v, 50),
-            percentile(&v, 99),
-            v[v.len() - 1]
-        );
-    }
-}
-
-/// The theorems of the ring library the model shows, every `step`th from `start`.
-fn theorems(rom: &Rom, start: usize, step: usize) -> Vec<usize> {
+/// The theorems of `stage`'s library the model shows, every `step`th from `start`.
+fn theorems(rom: &Rom, stage: usize, start: usize, step: usize) -> Vec<usize> {
     let bytes = rom.list.built.library.clone().unwrap();
     let ring = Ring::of(&bytes);
     let lib = lib_of(rom.list.built);
+    let end = stage_end(stage);
     ring.theorems
         .iter()
         .copied()
-        .filter(|&n| lib.goals(n).is_ok())
+        .filter(|&n| n < end && lib.goals(n).is_ok())
         .enumerate()
         .filter(|(i, _)| i % step == start)
         .map(|(_, n)| n)
         .collect()
 }
 
-fn walk(start: usize, step: usize) -> Meter {
-    let mut rom = Rom::open(RING);
+pub fn walk(stage: usize, start: usize, step: usize) -> Meter {
+    let mut rom = Rom::open(stage);
     let mut m = Meter::default();
-    let list = theorems(&rom, start, step);
+    let list = theorems(&rom, stage, start, step);
+    m.names = Ring::of(&rom.list.built.library.clone().unwrap()).labels;
     {
-        let mut other = Rom::open(RING);
+        let mut other = Rom::open(stage);
         let bytes = other.list.built.library.clone().unwrap();
         let env = Env::new(&bytes);
         let (mut sizes, mut costs) = (Sizes::new(), Costs::default());
@@ -414,7 +328,7 @@ fn walk(start: usize, step: usize) -> Meter {
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn on_the_reference_os_every_open_and_move_of_a_sample_of_theorems_costs_this_much() {
-    let m = walk(0, 37);
+    let m = walk(RING, 0, 37);
     report(&m);
     assert_eq!(
         (m.theorems, m.nodes, m.opens.len(), m.pops.len()),
@@ -461,29 +375,11 @@ fn on_the_reference_os_every_open_and_move_of_a_sample_of_theorems_costs_this_mu
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
-fn on_the_reference_os_every_open_and_move_of_the_theorems_0_of_3_cost_this_much() {
-    report(&walk(0, 3));
-}
-
-#[test]
-#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
-fn on_the_reference_os_every_open_and_move_of_the_theorems_1_of_3_cost_this_much() {
-    report(&walk(1, 3));
-}
-
-#[test]
-#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
-fn on_the_reference_os_every_open_and_move_of_the_theorems_2_of_3_cost_this_much() {
-    report(&walk(2, 3));
-}
-
-#[test]
-#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn on_the_reference_os_the_pending_and_the_settled_draw_and_the_scan_for_the_turnstile_cost_this_much()
  {
     let mut rom = Rom::open(RING);
     let mut m = Meter::default();
-    let list = theorems(&rom, 0, 37);
+    let list = theorems(&rom, RING, 0, 37);
     let n = list[list.len() / 2];
     rom.open_at(n);
     let stage = rom.frame()[1];

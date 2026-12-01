@@ -5,7 +5,9 @@
 ; in FM_SCRATCH and PS_RIGHT, the key labels are staged from proof_block. Every routine here may destroy AF BC DE HL
 ; and IX.
 ; proof_draw: In: HL = the frame, interrupts on. Out: interrupts on and the speed as at entry. Stack 28 bytes from
-; the return address down, a pending draw and a full settled one alike; the stack of a partial draw is not stated. Writes, apart from the canvas (UI_VARS, UI_FRAME,
+; the return address down, a pending draw and a full settled one alike; a partial draw (screen_proof_part.inc) uses 10
+; bytes for a move to a subgoal or to the goal, 12 for the move from the goal to a subgoal with the marker cleared, 16
+; when a scroll draws a row and 26 for the busy mark. Writes, apart from the canvas (UI_VARS, UI_FRAME,
 ; OP1) and the far calls' own memory (FAR_VARS, LIB_STATE, FM_SCRATCH, APP_CRC): APP_STAGE (the staged key labels,
 ; written by the first draw after another screen's), PS_FRAME, PS_OLD (a copy of the frame's selected subgoal, on-goal
 ; bit and first row, which the rows are placed by), PS_RIGHT, PS_TABLE, and in a settled draw PS_ROWA and PS_TEMP.

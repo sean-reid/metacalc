@@ -288,3 +288,105 @@ fn the_longest_stretch_with_interrupts_off_in_a_walk_slice_and_a_build_slice() {
     crate::list_rig::within("a build slice", build, 27_810);
     crate::list_rig::within("the first walk call", cut[&3].0, 41_784);
 }
+
+/// The keys that bring the fan (a goal over 31 subgoals, opened on subgoal 0) to the position a case starts from,
+/// and the case's own key: the case, the keys before it, its scan, the stack its partial draw uses in bytes from
+/// the return address down on the stub OS, and the scroll change the key notes (0 none, 1 down, 2 up).
+pub const PARTIAL_CASES: [(&str, &[u8], u8, u16, u8); 7] = [
+    ("sub>sub", &[], DOWN, 10, 0),
+    ("sub>goal, marker set", &[], UP, 10, 0),
+    ("goal>sub, marker cleared", &[UP], DOWN, 12, 0),
+    ("sub>sub scroll +1", &[DOWN, DOWN, DOWN], DOWN, 16, 1),
+    (
+        "sub>goal, no marker",
+        &[DOWN, DOWN, DOWN, DOWN, UP, UP, UP, UP],
+        UP,
+        10,
+        0,
+    ),
+    (
+        "goal>goal scroll -1",
+        &[DOWN, DOWN, DOWN, DOWN, UP, UP, UP, UP, UP],
+        UP,
+        16,
+        2,
+    ),
+    (
+        "sub>sub scroll -1",
+        &[
+            DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, UP, UP, UP, UP, UP,
+        ],
+        UP,
+        16,
+        2,
+    ),
+];
+
+/// The fan at the position `before` leads to, `scan` pressed, its key and then the partial draw it asks for traced,
+/// and the scroll change the key noted.
+pub fn trace_partial(before: &[u8], scan: u8, mask: bool, speed: u8) -> (Trace, Trace, u8) {
+    let (built, n) = crate::proof_refusals::fan31();
+    let mut p = Prover::at(built, n);
+    for &k in before {
+        p.press(
+            k,
+            if k == UP {
+                mcui::Key::Up
+            } else {
+                mcui::Key::Down
+            },
+        );
+    }
+    p.w.list.run.run(1_000_000);
+    p.w.list.run.m().press_key(scan);
+    let key = p.w.trace("proof_key", mask, 0);
+    assert_eq!(key.action, 1, "the key redraws");
+    assert_eq!(
+        p.w.list.run.byte("scr_patch"),
+        1,
+        "the key asks for a partial draw"
+    );
+    let at = p.w.list.run.shell.app.label("PS_NOTES") + 1;
+    let note = p.w.list.run.shell.app.peek(at, 1)[0];
+    let draw = p.w.trace("proof_draw", mask, speed);
+    (key, draw, note)
+}
+
+#[test]
+fn every_partial_draw_keeps_interrupts_and_the_speed_and_uses_the_stack_the_header_states() {
+    for (case, before, scan, depth, scroll) in PARTIAL_CASES {
+        for speed in [0, 1] {
+            for mask in [false, true] {
+                let (key, draw, note) = trace_partial(before, scan, mask, speed);
+                crate::theorem_depth::kept(case, &[draw], speed, mask);
+                crate::theorem_depth::kept(case, &[key], 0, mask);
+                assert_eq!(draw.depth, depth, "{case}: the stack of the draw");
+                assert_eq!(note, scroll, "{case}: the scroll the key noted");
+                assert_eq!(key.depth, 4, "{case}: the stack of the key");
+            }
+        }
+    }
+}
+
+/// The stack of the busy mark's draw in bytes from the return address down on the stub OS.
+const BUSY_DEPTH: u16 = 26;
+
+#[test]
+fn the_busy_marks_draw_keeps_interrupts_and_the_speed_and_uses_the_stack_the_header_states() {
+    let (built, n) = crate::proof_refusals::fan31();
+    for speed in [0, 1] {
+        for mask in [false, true] {
+            let mut p = held(built, n);
+            p.gate_loud();
+            let cost = p.w.list.run.shell.app.label("PS_COST");
+            let line = p.w.list.run.shell.app.label("PS_LINE");
+            p.w.list.run.shell.at_rest();
+            p.w.list.run.shell.app.poke(GATE_COUNT, &[1]);
+            p.w.list.run.shell.app.poke(cost, &line.to_le_bytes());
+            let t = p.w.trace("proof_draw", mask, speed);
+            assert_eq!(p.w.list.run.byte("scr_patch"), 2, "the mark's draw");
+            crate::theorem_depth::kept("the mark", &[t], speed, mask);
+            assert_eq!(t.depth, BUSY_DEPTH, "the stack of the mark's draw");
+        }
+    }
+}
