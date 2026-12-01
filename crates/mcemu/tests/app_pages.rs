@@ -454,6 +454,8 @@ mod tick;
 mod timer_spacing;
 #[path = "app_pages/try_screen.rs"]
 mod try_screen;
+#[path = "app_pages/try_trace.rs"]
+mod try_trace;
 #[path = "app_pages/wide_cost.rs"]
 mod wide_cost;
 
