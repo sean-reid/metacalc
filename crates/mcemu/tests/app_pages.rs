@@ -446,6 +446,8 @@ mod theorem_stray;
 mod theorem_then;
 #[path = "app_pages/theorem_title.rs"]
 mod theorem_title;
+#[path = "app_pages/theorem_watch.rs"]
+mod theorem_watch;
 #[path = "app_pages/tick.rs"]
 mod tick;
 #[path = "app_pages/timer_spacing.rs"]

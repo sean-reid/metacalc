@@ -5,6 +5,7 @@
 use crate::app::*;
 use crate::checkrig::WAIT;
 use crate::frame_rig::Mask;
+use crate::sections_watch::region_size;
 use crate::shellrig::*;
 use crate::theorem_frames::find;
 use crate::theorem_keys::{cursor, scroll};
@@ -77,16 +78,18 @@ pub fn ready() -> (Walker, u8, Key, (usize, usize), (usize, usize)) {
 }
 
 /// What a key drew, read where the draw has ended and the blit has not run.
-struct Drawn {
-    frame: Vec<u8>,
-    patch: u8,
+pub struct Drawn {
+    pub frame: Vec<u8>,
+    pub patch: u8,
     /// The calls of each stub of `STUBS` when the draw began.
-    at_draw: [u16; 3],
-    after: [u16; 3],
+    pub at_draw: [u16; 3],
+    pub after: [u16; 3],
+    /// The text rows of the frame buffer written from the draw's entry to the blit, bit r for row r.
+    pub rows: u8,
 }
 
 /// Taps `scan`, runs to the blit under the mask `mask` and lets the rig check the frame there.
-fn drawn(walker: &mut Walker, scan: u8, key: Key, mask: Mask) -> Drawn {
+pub fn drawn(walker: &mut Walker, scan: u8, key: Key, mask: Mask) -> Drawn {
     let list = &mut walker.list;
     tap(list, scan);
     list.ui.press(key);
@@ -94,7 +97,23 @@ fn drawn(walker: &mut Walker, scan: u8, key: Key, mask: Mask) -> Drawn {
     list.run.shell.expect_mask(mask);
     list.run.run_to("theorem_draw", WAIT);
     let at_draw = [0, 1, 2].map(|slot| list.fail_calls(slot));
+    list.run.m().take_writes();
+    list.run.m().watch_writes(0x8000, 0x8000);
     list.run.run_to("far_ui_blit", WAIT);
+    let writes = list.run.m().take_writes();
+    list.run.m().unwatch_writes();
+    let (base, size) = {
+        let app = &list.run.shell.app;
+        (app.label("UI_FRAME"), region_size(app, "UI_FRAME"))
+    };
+    let rows = writes
+        .iter()
+        .filter(|w| (base..base + size).contains(&w.addr))
+        .fold(0u8, |rows, w| {
+            let row = usize::from(w.addr - base) / 96;
+            assert!(row < 8, "a write past the frame's last row");
+            rows | 1 << row
+        });
     let after = [0, 1, 2].map(|slot| list.fail_calls(slot));
     let frame = list.run.frame();
     let patch = list.var("scr_patch");
@@ -108,10 +127,11 @@ fn drawn(walker: &mut Walker, scan: u8, key: Key, mask: Mask) -> Drawn {
         patch,
         at_draw,
         after,
+        rows,
     }
 }
 
-fn arm(walker: &mut Walker, refuse: Option<(usize, u8)>) {
+pub fn arm(walker: &mut Walker, refuse: Option<(usize, u8)>) {
     for (slot, stub) in STUBS.iter().enumerate() {
         match refuse {
             Some((s, call)) if s == slot => {
