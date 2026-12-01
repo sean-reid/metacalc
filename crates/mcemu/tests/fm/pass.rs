@@ -237,6 +237,55 @@ fn with_no_cursor_the_pass_inverts_nothing_and_walks_no_line() {
     assert_eq!(var(&mut fm, "FV_CC"), 0, "the flag is clear");
 }
 
+/// fm_cursor refuses a node past the table with status 7 and selecting another statement clears the
+/// cursor, so a node the table has none for cannot be built by public calls: the header's clause
+/// holds because the cursor it would be read from is FFh.
+#[test]
+fn a_node_the_table_has_none_for_cannot_be_set_and_a_new_statement_clears_the_cursor() {
+    let bytes = fixture::nodes_library();
+    let model = Model::new(&bytes);
+    let (n, k, _) = longest(&bytes);
+    let mut fm = Fm::new(&bytes);
+    let table = fm.built(n, k);
+    assert_eq!(fm.cursor(table.len() as u8).status(), 7, "past the table");
+    assert_eq!(fm.cursor(0xFE).status(), 7, "far past the table");
+    let (short_n, short_k) = statements(&decoded(&bytes))
+        .into_iter()
+        .map(|(n, k, _)| (n, k))
+        .min_by_key(|&(n, k)| model.expr(n, k).len())
+        .unwrap();
+    let node = table.len() - 1;
+    assert!(
+        model.expr(short_n, short_k).len() <= node,
+        "the node is past the shorter statement's"
+    );
+    assert_eq!(fm.cursor(node as u8).status(), 0);
+    assert_eq!(
+        fm.built(short_n, short_k).len(),
+        model.expr(short_n, short_k).len()
+    );
+    assert_eq!(
+        var(&mut fm, "FV_CURN"),
+        NO_CURSOR,
+        "the selection clears the cursor"
+    );
+    let width = 94;
+    fm.clear();
+    assert_eq!(fm.draw(1, 0, width, (0, 8)).status(), 0);
+    let drawn = fm.frame();
+    let expr = model.expr(short_n, short_k);
+    let none = mcui::fold::Folds::none(&expr);
+    same_frame(
+        "drawn",
+        &drawn,
+        &model_frame_of(&expr, &none, width, (1, 0, (0, 8)), None),
+    );
+    clean(&mut fm);
+    assert_eq!(pass(&mut fm, (1, 0, (0, 8)), width).status(), 0);
+    assert_eq!(fm.frame(), drawn, "nothing is inverted");
+    assert_eq!(dirty(&mut fm), 0, "nothing is marked");
+}
+
 #[test]
 fn a_session_of_passes_reaches_the_stack_depth_the_header_states() {
     let bytes = fixture::nodes_library();
