@@ -1,13 +1,15 @@
 ; The cursor pass, which fm/fm.z80 includes last: fm_pass lays the selected statement out as fm_draw
 ; does and inverts the pieces of the cursor's node on each line inside the window, drawing no text.
-; in: as fm_draw. Reads no library. Writes fm's variables (fv_limit, fv_x0, fv_row, fv_lo, fv_hi,
-; fv_cc, fv_line, fv_show, fv_cptr, fv_cs, fv_rowb and cu_end's), the records fo_fresh rewrites, and the
-; canvas's frame and ui_dirty as cu_end does.
+; in: as fm_draw. Out, registers, interrupt state and stack: fm_pass in fm/fm.z80. Reads no library. Writes
+; fm's variables (fv_limit, fv_x0, fv_row, fv_lo, fv_hi, fv_cc, fv_line, fv_show, fv_cptr, fv_cs, fv_rowb,
+; cu_prepare's fv_cf, fv_cl and fv_x1, and cu_end's), the records fo_fresh rewrites, and the canvas's frame
+; and ui_dirty as cu_end does.
 ; The walk has its own line loop and ends on the first of three things: fy_window's carry (the line
 ; and every later one are below the window), cu_end clearing fv_cc (the node's last piece is done), or
 ; no token left. A node that fills its last line to the end keeps fv_cc set, so the walk takes one
 ; more line, and a node that runs to the statement's end ends on the tokens.
-; A cursor of FFh, or a node the table has none for, inverts nothing.
+; A cursor of FFh inverts nothing. For a node the table has none for cu_prepare leaves fv_cc clear and the pass
+; inverts nothing: a guard, since fm_cursor refuses such a node and fm_select clears the cursor.
 pass_body:
 	call fm_need
 	jp nz,fm_fail
