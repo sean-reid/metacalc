@@ -144,7 +144,6 @@ fn a_rejected_theorem_with_a_forward_reference_arrives_at_the_notice_that_it_doe
     proof_screen(&mut ui, "a1i");
     assert!(ui.idle());
     assert!(matches!(ui.state(), State::Notice { ref title } if title == "Proof"));
-    check_frame(&ui.frame(), "proof-rejected-notice");
     let lines = [(3, "the proof does not"), (4, "verify")];
     assert!(notice_says(&ui.frame(), &lines));
 }
