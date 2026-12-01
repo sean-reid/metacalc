@@ -1,7 +1,7 @@
 use super::PROVABLE;
 use mcedit::Catalog;
 use mcpack::library::{self, Assertion};
-use mcpack::mm::{self, Database, Grammar, StmtId};
+use mcpack::mm::{self, Database, Grammar, Kind, StmtId, Sym};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -12,6 +12,10 @@ pub(super) struct Source {
     pub(super) ids: Vec<StmtId>,
     pub(super) index: HashMap<StmtId, usize>,
     pub(super) grammar: Option<&'static Grammar<'static>>,
+    /// Each symbol's id by name.
+    pub(super) syms: HashMap<&'static str, Sym>,
+    /// The float hypothesis of each variable, which the export declares once.
+    pub(super) floats: HashMap<Sym, StmtId>,
     /// Whether the database holds assertion `i` with a proof of `?`, because the kernel rejects it.
     pub(super) unproved: Vec<bool>,
     /// The editor's parsed assertions, kept for as long as the library is.
@@ -34,6 +38,13 @@ impl Source {
             .collect();
         let index = ids.iter().enumerate().map(|(i, &id)| (id, i)).collect();
         let db: &'static Database = Box::leak(Box::new(db));
+        let syms = (0..db.syms.len() as Sym)
+            .map(|s| (db.syms[s as usize].name.as_str(), s))
+            .collect();
+        let floats = (0..db.stmts.len() as StmtId)
+            .filter(|&id| db.stmt(id).kind == Kind::Float)
+            .map(|id| (db.stmt(id).expr[1], id))
+            .collect();
         let grammar = Grammar::new(db, &[(PROVABLE, "wff")])
             .ok()
             .map(|g| &*Box::leak(Box::new(g)));
@@ -42,6 +53,8 @@ impl Source {
             db,
             ids,
             index,
+            syms,
+            floats,
             grammar,
             unproved,
             catalog,
