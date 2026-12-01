@@ -3,7 +3,8 @@
 
 #ifdef LIBRARY
 ; Each phase here answers as proof_idle does and destroys AF BC DE HL IX; the variables each writes are in
-; screen_proof.inc. PH_DROP starts the build with PVW_I and PVW_STORED 0, PVW_FLAGS 0 and PVW_INSTORE 1.
+; screen_proof.inc. PH_DROP starts the build with PVW_I, PVW_STORED and PVW_TOK 0, bit 0 of PVW_FLAGS clear (the other bits as they were)
+; and PVW_INSTORE 1.
 pi_drop:
 	call far_fm_drop
 	or a

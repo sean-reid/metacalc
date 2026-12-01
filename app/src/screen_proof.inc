@@ -10,13 +10,13 @@
 ;
 ; Frame: screens.inc has the 16 bytes. The place is pw_find's, in reading order from 1, kept less 1 so that the
 ; frame the theorem screen pushes (the stage and the assertion, the rest 0) is the root. Bytes 11 to 13 are the
-; parent's place from 1, 0 for the root and FFFFFFh while the find of this node has not run. The mode in bits 2 and
+; parent's place from 1, 0 for the root; the variables below say what they hold after a key. The mode in bits 2 and
 ; 3 of byte 8 (PVW_MODE) says how the idle routine settles the view the frame names: 0 for a node ENTER went into,
 ; 1 for one the frame holds settled (what the settling leaves, so a pop back to this screen and a refresh after a
 ; power down keep the position), 2 for one LEFT went up to (the selected subgoal is then byte 15), 3 for one F1
 ; refits (the scroll goes to 0). The high four bits of byte 8 count the Lefts asked before the find, up to 15.
-; Every enter, whether from Why, a pop, an eviction or a refresh, is the same code: it starts the open again from
-; the frame, which holds the whole position.
+; Every enter, whether from Why, a pop, an eviction or a refresh, is the same code: it starts the open again from the
+; frame, which holds the whole position.
 ;
 ; The work of an open is the idle routine's, one call for each phase that PVW_PHASE names. PH_READY is 0. Each
 ; status and where it leads (a notice replaces this screen by the notice; the error notice carries the status as
@@ -29,31 +29,26 @@
 ;   refusals  9 the axiom notice, 42 the syntax notice, 38 39 40 43 44 49 50 51 the too large notice, 32 to 37 and
 ;             41 the does not verify notice, every other status the error notice (screen_proof_idle.inc's table)
 ;   PH_FIND   pw_find at the frame's place: 0 copies the node's goal number, what it applies, the subgoal count,
-;             the subgoals' numbers and places, the parent's place and the node's index; with Lefts asked it takes
-;             one and, when there is a parent, goes up to it and to PH_FM, else (the root) clears them and goes on to
-;             PH_DROP; else PH_DROP; any other status is the error notice
+;             the subgoals' numbers and places, the parent's place (bytes 11 to 13) and the node's index (byte 14);
+;             with Lefts asked it takes one and, when there is a parent, goes up to it and to PH_FM, else (the root)
+;             clears them and goes on to PH_DROP; else PH_DROP; any other status is the error notice
 ;   PH_DROP   fm_drop: 0 to PH_BUILD, else the error notice
 ;   PH_BUILD  one call is one pw_goal slice at PVW_GOAL_BUDGET (PVW_ST_MORE, 45, stays in PH_BUILD), with the fm_put of
 ;             a finished goal in the same call; statement 0 is the goal, statement k the subgoal k - 1. pw_goal 0
-;                           then fm_put: 0 stores
-;             it, 10 (PVW_FM_LIMIT) is the limit; pw_goal 52 (PVW_ST_BIG) or 53 (PVW_ST_FULL) is also the limit. At the
-;             limit on the goal the goal is no statement of the store (PVW_INSTORE 0) and the build goes on with the
-;             subgoals; at the limit on a subgoal that subgoal and every later one are not built; after the last,
-;             PH_NODES. Any other status is the error notice
+;             then fm_put: 0 stores it, 10 (PVW_FM_LIMIT) is the limit; pw_goal 52 (PVW_ST_BIG) or 53 (PVW_ST_FULL)
+;             is also the limit. At the limit on the goal the goal is no statement of the store (PVW_INSTORE 0) and
+;             the build goes on with the subgoals; at the limit on a subgoal that subgoal and every later one are not
+;             built; after the last, PH_NODES. Any other status is the error notice
 ;   PH_NODES  fm_select and fm_nodes for each statement of the store in turn (an idle call each): 0 goes on, 10
 ;             (PVW_FM_LIMIT) trims the store with fm_trim to the statements before it and goes to PH_FIT, else the
-;                           error
-;             notice; PH_FIT when all are done
+;             error notice; PH_FIT when all are done
 ;   PH_FIT    fm_fit_each (the goal at PVW_WIDTH in 3 rows, or in 255 when unfolded, each subgoal in the room its
-;                 number
-;             leaves, one line; one line for every statement when the goal is not in the store), nothing when the
-;                           store
-;             is empty, then the view is settled and the call answers a redraw; PH_READY follows
+;             number leaves, one line; one line for every statement when the goal is not in the store), nothing when
+;             the store is empty, then the view is settled and the call answers a redraw; PH_READY follows
 ; The statements are in fm's store in the order they were put: the goal first when PVW_INSTORE is 1, then the
 ; subgoals the caps take, PVW_TAKEN of them, the first PVW_TAKEN subgoals. Subgoal j (from 0) is the store's statement
 ; j + PVW_INSTORE, which fm_select takes as FFh for statement 0 and the statement less 1 otherwise (proof_fm_index):
-;   with
-; the goal in the store the goal is FFh and subgoal j is j; with the goal past a cap subgoal 0 is FFh and subgoal j
+; with the goal in the store the goal is FFh and subgoal j is j; with the goal past a cap subgoal 0 is FFh and subgoal j
 ; is j - 1. A subgoal j from PVW_TAKEN on, and the goal when PVW_INSTORE is 0, are drawn as an ellipsis row.
 ; The display rows: the goal's PVW_G rows (1 for an ellipsis), the by row, then one for each subgoal, PVW_VROWS in all.
 ;
@@ -62,24 +57,25 @@
 ; the pinned mean cost of each idle call (PVW_C_*, from every open of ring's three stages on the reference OS), 10
 ; units a token for fm_nodes and 24 for fm_fit_each from the tokens the build saw (a line fitted to the figures
 ; proof_view_rom prints: 4,117 T-states a token, rmse 83,000, and an allowance that leaves 47 of 20,000 views under by
-; over 200,000). A key that starts an open (Why on the theorem screen, ENTER, RIGHT, LEFT, F2) leaves the old picture
-; up and starts the account at 0: the draw that follows a push, and a key that starts an open answers no redraw, so
-; the frame buffer keeps what it held while bit 2 of PVW_FLAGS is clear, which the settling sets. Before each call the
-; idle routine adds that call's estimate. When PVW_COST passes PVW_SLOW_LINE (2,344 units, 600,064 T-states, 100 ms
-; at 6 MHz) it draws the pending frame instead of running the call, once: the title with the theorem's label and
-; mark, an empty body and the soft keys, as a whole draw; it sets bit 2 and leaves the account as it was before
-; the call, and the call runs at the next idle call. With the pending frame drawn, when PVW_COST passes
-; PVW_BUSY_LINE (4,278 units, which with PVW_START, the pending frame's own 410, is 200 ms) it draws the mark instead and runs the call at the
-; next idle call: the title's right text becomes the mark, a space and the ellipsis, drawn as an idle frame that sends
-; row 0 only, once per open (bit 1 of PVW_FLAGS). Both lines use the one estimate, decided before the call, so a
-; frame shows up to one call early; an open that ends under the slow line goes from the old picture to the settled
-; frame. The pending frame is drawn at once, with bit 2 set, when the old picture cannot
-; be trusted: a pop back to this screen, the return from an eviction and a refresh after a power down (proof_enter).
-; F1's refit never shows a pending frame and shows the mark over the old picture. The settled frame draws the title
-; whole. The screen never reads the speed: at 15 MHz the same T-states take 2.5 times less time, so both frames show
-; early, which errs the way it should. A power down cannot fall between a key and the first idle call: the OS
-; overwrites the screen only inside the key wait, which the shell enters when no idle work is pending; a refresh
-; that did come would run proof_enter with the staging tag cleared and draw the pending frame at once.
+; over 200,000). A key that starts an open from a settled view (Why on the theorem screen, ENTER, RIGHT, LEFT, F2)
+; answers no redraw and starts the account at 0, so the old picture stays up: the draw that follows a push, and a
+; draw after a key that answered no redraw, leave the frame buffer alone while bit 2 of PVW_FLAGS is clear, which
+; only the settling, the pending frame and F1 set. Before each call the idle routine adds that call's estimate.
+; When the sum passes PVW_SLOW_LINE (2,344 units, 600,064 T-states, 100 ms at 6 MHz) it draws the pending frame
+; instead of running the call, once: the title with the theorem's label and mark, an empty body and the soft keys, as
+; a whole draw; it sets bit 2 and leaves the account as it was before the call, and the call runs at the next idle
+; call. With the pending frame drawn, when the sum passes PVW_BUSY_LINE it draws the mark instead and runs the call at
+; the next idle call: the title's right text becomes the mark, a space and the ellipsis, drawn as an idle frame that
+; sends row 0 only, once per open (bit 1 of PVW_FLAGS). PVW_BUSY_LINE is 4,278 units, 200 ms less the 410 units
+; (PVW_START) the pending frame costs to draw and send, which the account does not count. Both lines use the one
+; estimate, decided before the call, so a frame shows up to one call early; an open that ends under the slow line
+; goes from the old picture to the settled frame. The pending frame is drawn at once, with bit 2 set, when the old
+; picture cannot be trusted: a pop back to this screen, the return from an eviction and a refresh after a power down
+; (proof_enter). F1's refit never shows a pending frame and shows the mark over the old picture. The settled frame
+; draws the title whole. The screen never reads the speed: at 15 MHz the same T-states take 2.5 times less time, so
+; both frames show early, which errs the way it should. A power down cannot fall between a key and the first idle
+; call: the OS overwrites the screen only inside the key wait, which the shell enters when no idle work is pending; a
+; refresh that did come would run proof_enter with the staging tag cleared and draw the pending frame at once.
 ;
 ; What an open costs. At 6 MHz on the reference OS, over the 1,043 opens of every 37th theorem of ring, key to the end of
 ; the settled blit: median 929,736 T-states, 200 of the 1,043 over 1,800,000, 441 with no pending frame
@@ -95,60 +91,75 @@
 ; Waiting behind a call. A key is looked at between calls. The walk and the goal build run in slices (PVW_WALK_BUDGET
 ; 24 steps, PVW_GOAL_BUDGET 4; a build call keeps interrupts off for at most 121,429 T-states, 20 ms at 6 MHz, the
 ; worst of every goal of ring on the reference OS: a continue of rngabl 4, and 61,811 for the dearest first call,
-; lttri3 1, pinned in pw_goal_rom.rs; the walk's, pw.z80's header), but
-; fm_nodes (358,365 T-states at the most on ring, fm.z80), a cold fm_open (484,449) and fm_fit_each (3,157,826 on
-;   ring,
-; 526 ms at 6 MHz) run whole, and a key waits behind whichever is running. The pop that goes back to the theorem
-; screen runs its enter, which opens the theorem again: ring's median 296,770 and at most 1,784,609 T-states
-; (screen_theorem.inc), and a cold fm_open of up to 484,449 more when the walk was cut before PH_DROP, since fm then
-; holds the walk's mark and not its own open.
+; lttri3 1, pinned in pw_goal_rom.rs; the walk's, pw.z80's header), but fm_nodes (536,882 T-states at the dearest goal
+; of ring, 89 ms), a cold fm_open (487,587) and fm_fit_each (3,157,826 on ring, 526 ms at 6 MHz) run whole, and a key
+; waits behind whichever is running. The pop that goes back to the theorem screen runs its enter, which opens the
+; theorem again: ring's median 296,770 and at most 1,784,609 T-states (screen_theorem.inc), and a cold fm_open of up to
+; 487,587 more when the walk was cut before PH_DROP, since fm then holds the walk's mark and not its own open.
 ;
 ; Interrupts: the shell calls the enter, the key, the draw and the idle routine with interrupts on and each returns
-;   with
-; them on and the speed as it was; inside, every far call is a session that holds them off for its length and gives
-; them back. On the stub OS the longest stretch with interrupts off is 14,636 T-states in a walk slice, 41,784 in the
-; first walk call (the scan for `|-` and pw_shape) and 37,242 in a build slice (proof_depth.rs).
+; with them on and the speed as it was; inside, every far call is a session that holds them off for its length and gives
+; them back. The longest stretch with interrupts off in each call the idle routine makes, on the reference OS at 6 MHz
+; (T-states, the pin that holds it): the walk's first call (pw_shape at budget 24) 105,249 and a slice (pw_more)
+; 106,307, pw_rom.rs; pw_find 46,485 at tfrlem9 place 58 and 20,125 at a node of 31 subgoals, pw_rom.rs and
+; proof_off.rs; a goal build's first call at PVW_GOAL_BUDGET 61,811 and a continue 121,429, pw_goal_rom.rs; fm_put 53,035
+; (ring's largest conclusion, cold), fm_drop 7,582 and fm_trim 1,734, proof_pins.rs; fm_nodes 536,882 (the goal of
+; isrng with 354 tokens) and a cold fm_open 487,587, proof_off.rs; fm_fit_each 3,157,826 (isrng goal 48),
+; proof_pins.rs, which a key waits behind for 526 ms. fm_select, fm_rows and the reads of proof_tc are not pinned. The
+; same stretches on the stub OS are 14,636 in a walk slice, 41,784 in the first walk call and 37,242 in a build slice
+; (proof_depth.rs), on the fixture of that test.
 ; Stack, in bytes below the caller's, the return address counted, with interrupts off and on the stub OS: the enter 2;
-; the key 2 for CLEAR, 8 for F3 on a settled view (the call to the push, the call that makes the frame, its push),
-;   4 for
-; every other key; the draw 28, and 4 when it leaves the frame alone for an open that has not shown its pending frame; the idle call at most 8 in PH_FM, PH_OPEN, PH_DROP, PH_NODES, PH_FIT, 16 in
-;   PH_WALK0, 12 in
-; PH_WALK, PH_FIND and PH_BUILD, 14 when a notice replaces the screen, from the return address down. An interrupt
-;   adds its own two bytes.
+; the key 2 for CLEAR, 8 for F3 when the by row names an assertion (the call to the push, the call that makes the
+; frame, its push), 4 for every other key on every path (the key pushes HL once and calls a helper one level deep at
+; most); the draw 28 for a pending or a settled full draw, 26 for the busy mark, 4 when it leaves the frame alone for
+; an open that has not shown its pending frame, and for a partial draw what screen_proof_part.inc says; the idle call 2
+; when nothing is pending, 4 for the call that draws the pending frame or the mark, at most 8 in PH_FM, PH_OPEN, PH_DROP,
+; PH_NODES and PH_FIT, 16 in PH_WALK0, 12 in PH_WALK, PH_FIND and PH_BUILD, 14 when a notice replaces the screen,
+; from the return address down, and the notice's own draw 22 (screen_notice.inc). An interrupt adds its own two bytes.
 ;
-; APP_TEXT is every screen's, and the enter of each screen starts it afresh. The proof screen's variables:
-;   PVW_PHASE       the phase. Written by the enter, the idle routine and the keys
+;
+; APP_TEXT is every screen's, and the enter of each screen starts it afresh. The proof screen's variables, each with
+; what writes it:
+;   PVW_PHASE       the phase. The enter, the idle routine and the keys
 ;   PVW_FLAGS       bit 0 set while a goal build is under way (pw_goal_more is next); bit 1 set once the busy mark is shown;
-;                  bit 2 set once the pending frame is drawn, or at once for an open that never shows it (an F1 refit). The
-;                  enter, PH_DROP, PH_BUILD, PH_READY, the idle routine and the keys that start an open
-;   PVW_COST        the busy account, in units of PVW_UNIT (256) T-states: see The busy mark. The enter, the keys that open a
-;                  view or refit it, and every idle call until the mark is shown write it
+;                   bit 2 set once the pending frame is drawn, or at once for an open that never shows it (an F1 refit);
+;                   bits 3 to 7 are 0. The enter (0 or 4), PH_DROP (clears bit 0 and leaves the others), PH_BUILD (bit 0),
+;                   the settling (4), the idle routine (bits 1 and 2) and the keys that start an open (proof_account clears
+;                   bits 1 and 2, F1 then sets bit 2)
+;   PVW_COST        the busy account, in units of PVW_UNIT (256) T-states: see the pending frame above. The enter, the keys
+;                   that open a view or refit it, and every idle call until the mark is shown
 ;   PVW_NOTES       the notes a move leaves for its partial draw, 2 bytes: the screen row the old highlight was on (0 when
-;                  the cursor was on the goal) and how the scroll changed (0 not, 1 by one row down the view, 2 by one row
-;                  up). The key writes them, the draw reads them
+;                   the cursor was on the goal) and how the scroll changed (0 not, 1 by one row down the view, 2 by one row
+;                   up). The key writes them, the draw reads them
 ;   PVW_I           the statement the goal build or the node tables are at. PH_DROP, PH_BUILD, PH_NODES
-;   PVW_G PVW_N      the goal's rows (PH_FIT, the settling) and the subgoals (PH_FIND)
+;   PVW_G PVW_N     the goal's rows (PH_FIT, the settling) and the subgoals (PH_FIND)
 ;   PVW_STORED PVW_INSTORE PVW_TAKEN  the statements in fm's store, whether the goal is one, the subgoals the store
-;                 holds.
-;                  PH_DROP, PH_BUILD, PH_NODES write them
-;   PVW_GOAL PVW_BY  the node's goal number and what it applies (8000h and more is the theorem's own hypothesis).
-;                 PH_FIND
+;                   holds. PH_DROP, PH_BUILD, PH_NODES write them
+;   PVW_GOAL PVW_BY the node's goal number and what it applies (8000h and more is the theorem's own hypothesis). PH_FIND
 ;   PVW_INDENT      the pixels a subgoal's number takes, "N." and 2, all rows alike. PH_FIND
 ;   PVW_VROWS       the display rows of the view, PVW_G + 1 + PVW_N. The settling
 ;   PVW_TOTAL       the nodes of the whole proof tree, 3 bytes, for the title. PH_WALK0 and PH_WALK
 ;   PVW_FRAME       the frame the idle routine and the draw were given. Written by both, read by the phases that
-;                 touch the frame and by the notices
+;                   touch the frame and by the notices
 ;   PVW_OLD         the selected subgoal, on goal, and first row, 4 bytes, which the key keeps to see whether it moved
-;                  anything and the draw copies from the frame. The key and the draw
+;                   anything and the draw copies from the frame. The key and the draw
 ;   PVW_TABLE       1 when the status table is this library's. The draw
 ;   PVW_TEMP PVW_ROWA  a loop counter and a screen row. The draw, and PVW_TEMP the scan for `|-`
-;   PVW_RIGHT       the title's right text and the by row's. The draw
+;   PVW_RIGHT       the title's right text and the by row's. The draw, the partial draws
 ;   PVW_PLACES      the places of the subgoals, less 1, 3 bytes each. PH_FIND; the key reads it
-;   PVW_SUBS        the subgoals' goal numbers. PH_FIND
-; The frame's bytes the screen writes: PH_FIND bytes 11 to 14 (and 8 for the Lefts), the settling 7 to 10 and 8,
-; the key as its header says; nothing else writes them but the shell (scr_make, the push and pop).
+;   PVW_SUBS        two uses in turn. PH_FIND writes the subgoals' goal numbers; PH_BUILD reads a subgoal's number
+;                   and then, once the statement is built, writes its token count over it (proof_tokens), which the node
+;                   tables' estimate reads
 ; PVW_TCCRC, PVW_TCOK and PVW_TC are in SCR_VARS after the check job's (screen_proof_ram.inc): proof_tc alone writes
-;   them.
+; them. PVW_TOK (the tokens of every statement built so far, 2 bytes) and PVW_GTOK (the goal's) follow them: PH_DROP
+; zeroes PVW_TOK, proof_tokens writes both.
+; The frame's bytes the screen writes, each of the 16 (screens.inc has the layout): the key, as its header says;
+; PH_FIND bytes 11 to 14 and, when Lefts were asked before it, byte 8's high four bits, and when it goes up to
+; the parent bytes 4 to 6, 11 to 13 and 15 and byte 8's mode (proof_left_write); the settling bytes 7 to 10 and byte 8;
+; nothing else writes them but the shell (scr_make, the push and pop). After ENTER or RIGHT bytes 11 to 13 hold the
+; place the key left, so LEFT is acted on at once; after LEFT or F2 they are FFFFFFh until the find has run, and a
+; LEFT asked meanwhile is only counted in byte 8's high four bits, to be acted on by PH_FIND.
+;
 ;
 PVW_WALK_BUDGET	.equ 24
 PVW_GOAL_BUDGET	.equ 4

@@ -1,11 +1,15 @@
 ; The proof screen's key (screen_proof.inc has the kind's header): the model's press of Proof, with the
 ; pending screen's rules while the idle routine has a phase left.
-; Interrupts are on at entry and exit. Stack: 2 bytes for CLEAR, 8 for F3 on a settled view, 4 for any other key.
-; Writes, with a settled view: UP and DOWN PVW_OLD, PVW_NOTES, scr_patch and bytes 7 to 10 of the frame (only 7, 8, 9 and 10 change);
-;   ENTER or
-; RIGHT bytes 4 to 8 and 11 to 14 and PVW_PHASE; LEFT or F2 the bytes proof_left_write names and PVW_PHASE; F1 byte 8
-;   and
-; PVW_PHASE; F3 scr_new. While a phase is left only LEFT and F2 write, as LEFT does. The key does nothing else to RAM.
+; Interrupts are on at entry and exit. Stack, the return address counted: 2 bytes for CLEAR, 8 for F3 when the by row names
+; an assertion, 4 for every other key on every path (the key pushes HL once; a helper called from it goes no deeper).
+; Writes, from a settled view, nothing but what follows. UP and DOWN that move: PVW_OLD, PVW_NOTES, scr_patch and
+; frame byte 7 (DOWN in the subgoals), 8 (UP onto the goal), 9 and 10 (the scroll); UP and DOWN that do not move,
+; and every other key not named, nothing. ENTER or RIGHT, when the cursor is on a subgoal: frame bytes 4 to 8 and 11
+; to 14, PVW_PHASE, and through proof_account PVW_COST and PVW_FLAGS (bits 1 and 2 cleared). LEFT or F2 away from the
+; root: the bytes proof_left_write names (4 to 6, 8, 11 to 13 and 15), PVW_PHASE, PVW_COST and PVW_FLAGS as for ENTER.
+; F1: frame byte 8, PVW_PHASE, PVW_COST and PVW_FLAGS (bit 2 set). F3 on a by row that names an assertion: scr_new.
+; While a phase is left only LEFT and F2 write, and only when the frame's bytes 11 to 13 are known: proof_left_write's
+; bytes and PVW_PHASE, not the account; with the parent unknown they add 1 to byte 8's high four bits, up to 15.
 
 #ifdef LIBRARY
 ; In: A = the key, HL = the frame. Out: A = the action, SCR_POP for CLEAR, SCR_PUSH for F3 when the by row names an

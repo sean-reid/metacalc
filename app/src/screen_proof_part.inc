@@ -4,8 +4,9 @@
 ; highlight or of the goal's scroll, whose notes the key left in PVW_NOTES: the screen row the old highlight was on
 ; (0 when the cursor was on the goal) and how the scroll changed (0 not at all, 1 by one row down the view, 2 by one
 ; row up). 2 is the busy mark, which the idle routine asks for. A move's draw writes, apart from the canvas and the far
-; calls' memory (FAR_VARS, FM_SCRATCH when it draws a row), PVW_FRAME and PVW_OLD, PVW_ROWA when it draws a row and PVW_TEMP
-; when that row is a subgoal's; not the frame. Every routine here may destroy AF BC DE HL and IX.
+; calls' memory (FAR_VARS, FM_SCRATCH when it draws a row), PVW_FRAME and PVW_OLD, PVW_ROWA when it draws a row,
+; PVW_TEMP when that row is a subgoal's and PVW_RIGHT when it is the by row's; not the frame. The busy mark's draw
+; writes PVW_RIGHT and FM_SCRATCH (the title's text and the label cut to its room). Every routine here may destroy AF BC DE HL and IX.
 
 #ifdef LIBRARY
 ; In: HL = the frame, PVW_OLD the frame's position now.

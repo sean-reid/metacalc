@@ -25,8 +25,9 @@
 ;   KIND_PROOF      byte 1 the stage, bytes 2 and 3 the assertion, bytes 4 to 6 the node's place in reading
 ;                   order less 1, 7 the selected subgoal, 8 flags (bit 0 on the goal, bit 1 unfolded, bits 2
 ;                   and 3 how the view is rebuilt, the high four bits the Lefts asked before the find), 9 and
-;                   10 the first display row shown, 11 to 13 the parent's place (0 none, FFFFFFh not known
-;                   yet), 14 the node's index among its parent's subgoals, 15 the subgoal a Left came from
+;                   10 the first display row shown, 11 to 13 the parent's place from 1 (0 none; ENTER and RIGHT
+;                   write the node they leave, LEFT and F2 write FFFFFFh, not known until the find has run),
+;                   14 the node's index among its parent's subgoals, 15 the subgoal a Left came from
 ;
 ; The routines run on this page, and so do their constant strings, which the canvas cannot read: a
 ; draw copies its screen's block (strings.inc) to APP_STAGE with app_stage_block and hands the canvas

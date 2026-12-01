@@ -11,7 +11,8 @@
 ; PVW_COST stays the account before the call. With the pending frame drawn, a sum past
 ; PVW_BUSY_LINE answers SCR_REDRAW with carry set and scr_patch 2 instead of running the phase: the mark, once.
 ; Runs the one phase PVW_PHASE names, each a routine below that ends the call by jumping to pi_goto, pi_notice,
-; pi_error or returning its own answer. Destroys AF BC DE HL IX. Writes PVW_FRAME, then what its phase writes.
+; pi_error or returning its own answer. Destroys AF BC DE HL IX. Writes PVW_FRAME, PVW_COST and bits 1 and 2 of PVW_FLAGS
+; when it adds an estimate or answers a frame, then what its phase writes.
 proof_idle:
 	ld (PVW_FRAME), hl
 	ld a, (PVW_PHASE)

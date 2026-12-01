@@ -89,7 +89,8 @@ proof_nodes_cost:
 	add hl, hl
 	ret
 
-; Out: HL = what fm_fit_each costs on the store: 24 units a token of PVW_TOK.
+; Out: HL = what fm_fit_each costs on the store: 24 units a token of PVW_TOK, which wraps 16 bits past 2,730 tokens; fm's
+; cap is 768.
 proof_fit_cost:
 	ld hl, (PVW_TOK)
 	add hl, hl
