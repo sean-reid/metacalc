@@ -13,6 +13,7 @@ use mcui::canvas::{CONTENT_ROWS, STATEMENT_WIDTH, text_width};
 use mcui::data::Lib;
 use mcui::fold::{Fit, fit, fit_one, layout};
 use mcui::{Installed, Key, State, Status};
+use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 pub const KIND_THEOREM: u8 = 7;
@@ -111,6 +112,21 @@ fn cursor_rows(mirror: &Mirror, s: usize, node: usize, scroll: usize) -> u8 {
         .fold(0, |mask, r| mask | 1 << (1 + r - scroll))
 }
 
+thread_local! {
+    static KINDS: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
+}
+
+/// The theorem frames the walkers of this thread drew since `reset_kinds`, by the model's rule: those
+/// that follow a key keeping the scroll and the folds (cursor only) and the other frames that follow a
+/// key on the screen (body only). The remaining frames of the mask counts are full ones.
+pub fn kinds_drawn() -> (usize, usize) {
+    KINDS.get()
+}
+
+pub fn reset_kinds() {
+    KINDS.set((0, 0));
+}
+
 /// The rows a theorem key that drew a frame sends, from the model's states before and after: a move
 /// that keeps the scroll and the folds sends the rows of the old cursor and the new one, which may
 /// include a row where both flip and the frames do not differ; any other frame that follows a key
@@ -145,6 +161,7 @@ pub fn theorem_mask(
         assert_eq!(mirror.folded(), *f1, "the mirror's folds are the model's");
         let old = cursor_rows(mirror, *s0, *n0, *c0);
         let new = cursor_rows(mirror, *s1, *n1, *c1);
+        KINDS.set((KINDS.get().0 + 1, KINDS.get().1));
         return Some(Mask::Exact(old | new));
     }
     for row in [0, 7] {
@@ -155,6 +172,7 @@ pub fn theorem_mask(
             "row {row} of a frame that draws rows 1 to 6 only"
         );
     }
+    KINDS.set((KINDS.get().0, KINDS.get().1 + 1));
     Some(Mask::Exact(0x7E))
 }
 

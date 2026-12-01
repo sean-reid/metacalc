@@ -130,6 +130,8 @@ pub struct Rom {
     pub tag: u16,
     /// The key, the draw and the blit of the last `press`, in T-states.
     pub last: (u32, u32, u32),
+    /// The rows the blit of the last `press` sent, 0 when the key drew nothing.
+    pub sent: u8,
 }
 
 impl Rom {
@@ -148,6 +150,7 @@ impl Rom {
             new: app.label("SCR_NEW"),
             tag: app.label("APP_STAGE_TAG"),
             last: (0, 0, 0),
+            sent: 0,
             list,
         }
     }
@@ -196,6 +199,8 @@ impl Rom {
         app.poke(self.stack + 32, &bytes);
         app.poke(self.count, &[3]);
         app.poke(self.tag, &[0, 0]);
+        let patch = app.label("scr_patch");
+        app.poke(patch, &[0]);
         let drawn = timed_frame(app);
         (pushed.tstates, entered.tstates, drawn)
     }
@@ -234,6 +239,13 @@ impl Rom {
             };
         }
         self.last = split;
+        self.sent = if answer == 1 {
+            let app = &mut self.list.run.shell.app;
+            let at = app.label("ui_sent");
+            app.peek(at, 1)[0]
+        } else {
+            0
+        };
         (answer, spent)
     }
 }
@@ -522,12 +534,12 @@ fn on_the_reference_os_a_cursor_move_and_a_fold_with_their_frames_cost_what_the_
         "ROM, the worst move split into key, draw and blit: {:?}; the worst fold: {:?}",
         stats.move_splits[worst_move], stats.fold_splits[worst_fold]
     );
-    assert_eq!((got.runs, got.over_budget), (4872, 249));
-    within("the median move", got.median, 269_382);
-    within("the worst move", got.worst, 340_239);
-    assert_eq!((fold.runs, fold.over_budget), (322, 134));
-    within("the median fold", fold.median, 296_399);
-    within("the worst fold", fold.worst, 393_485);
+    assert_eq!((got.runs, got.over_budget), (4872, 0));
+    within("the median move", got.median, 62_091);
+    within("the worst move", got.worst, 270_866);
+    assert_eq!((fold.runs, fold.over_budget), (322, 17));
+    within("the median fold", fold.median, 245_093);
+    within("the worst fold", fold.worst, 342_894);
 }
 
 #[test]
@@ -560,8 +572,8 @@ fn on_the_reference_os_the_longest_stretch_with_interrupts_off_in_an_open_and_in
     let moves = stats.moves.iter().max().unwrap();
     let folds = stats.folds.iter().max().unwrap();
     within("the longest stretch in an open", most_open, 1_282_260);
-    within("the longest stretch in a move", moves.0, 79_792);
-    within("the longest stretch in a fold", folds.0, 73_384);
+    within("the longest stretch in a move", moves.0, 63_540);
+    within("the longest stretch in a fold", folds.0, 70_942);
     println!(
         "ROM, over the three largest assertions: the longest stretch in a move is {moves:?}, in a fold {folds:?}; in an open {most_open}"
     );
