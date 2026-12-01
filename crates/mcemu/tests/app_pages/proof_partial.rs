@@ -59,11 +59,13 @@ fn every_case_of_a_move_sends_the_rows_the_rule_gives_at_each_boundary_of_the_ru
             (UP, Key::Up, 1, false, 1),
             (UP, Key::Up, 0, false, 1),
             (UP, Key::Up, 0, true, 1),
+            (DOWN, Key::Down, 0, false, 1),
+            (UP, Key::Up, 0, true, 1),
             (UP, Key::Up, 0, true, 0),
             (DOWN, Key::Down, 0, false, 0),
         ],
     );
-    assert_eq!(p.frames - frames, 13, "every key drew");
+    assert_eq!(p.frames - frames, 15, "every key drew");
     for _ in 0..9 {
         p.press(DOWN, Key::Down);
     }
@@ -91,8 +93,9 @@ fn every_case_of_a_move_sends_the_rows_the_rule_gives_at_each_boundary_of_the_ru
     let want: BTreeMap<String, usize> = [
         ("goal>goal scroll -1", 1),
         ("goal>sub, marker cleared", 2),
+        ("goal>sub, no marker", 1),
         ("sub>goal, marker set", 1),
-        ("sub>goal, no marker", 1),
+        ("sub>goal, no marker", 2),
         ("sub>sub", 15),
         ("sub>sub scroll +1", 7),
         ("sub>sub scroll -1", 1),
@@ -167,8 +170,7 @@ fn a_stray_byte_in_the_lcds_memory_fails_the_lcd_check_and_names_the_row() {
 }
 
 #[test]
-fn the_first_move_after_an_enter_and_after_a_popped_theorem_is_partial_with_the_rows_the_rule_gives()
- {
+fn the_first_move_after_a_left_is_partial_with_the_rows_the_rule_gives() {
     reset_mask_counts();
     let mut p = fan();
     keys(&mut p, &[(DOWN, Key::Down, 1, false, 0)]);
@@ -176,9 +178,9 @@ fn the_first_move_after_an_enter_and_after_a_popped_theorem_is_partial_with_the_
     p.settle();
     let child = now(&p);
     assert_eq!(child.path.len(), 1, "the subgoal's own view is open");
-    let before = p.cases.values().sum::<usize>();
     p.press(LEFT, Key::Left);
     assert_eq!(now(&p).selected, 1, "Left selects the subgoal it came from");
+    let before = p.cases.values().sum::<usize>();
     p.press(DOWN, Key::Down);
     assert_eq!(
         p.cases.values().sum::<usize>(),
