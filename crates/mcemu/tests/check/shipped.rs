@@ -6,12 +6,13 @@ const NAMES: [&str; 3] = ["prop", "pred", "ring"];
 const COUNTS: [u16; 3] = [779, 1171, 3326];
 
 // T-states of a whole job (begin, CRC run, every step) and of its work beyond the kernel's own
-// run: a little above what the stub measures, and a floor at what a job measures whose store and
-// reader calls cost no far call, which the far calls' cost has to exceed.
+// run. A ceiling is a little above what the rig measures. A floor is halfway, to the nearest
+// 10,000, between what the job measured with its store and reader calls on its own page and what
+// it measures with them through far calls, so a job that paid nothing for those calls fails it.
 const JOB_CEILINGS: [u32; 3] = [97_300_000, 175_900_000, 939_000_000];
-const JOB_FLOORS: [u32; 3] = [95_000_000, 171_900_000, 919_800_000];
+const JOB_FLOORS: [u32; 3] = [95_240_000, 172_200_000, 920_570_000];
 const OVERHEAD_CEILINGS: [u32; 3] = [14_600_000, 22_600_000, 71_700_000];
-const OVERHEAD_FLOORS: [u32; 3] = [14_180_000, 21_880_000, 70_500_000];
+const OVERHEAD_FLOORS: [u32; 3] = [14_310_000, 22_070_000, 71_020_000];
 
 fn library(name: &str) -> Vec<u8> {
     let dir = std::env::var("MC_LIBRARIES").expect("MC_LIBRARIES names the built libraries");
@@ -95,6 +96,6 @@ fn a_steps_own_work_beyond_the_verify_is_measured_on_ring() {
         "ring: a step's own work, median {med} T-states, worst {} T-states with {} references",
         worst.0, worst.1
     );
-    assert!((19_600..=20_100).contains(&med), "median {med}");
-    assert!((68_400..=70_100).contains(&worst.0), "worst {}", worst.0);
+    assert!((19_770..=20_100).contains(&med), "median {med}");
+    assert!((68_640..=70_100).contains(&worst.0), "worst {}", worst.0);
 }
