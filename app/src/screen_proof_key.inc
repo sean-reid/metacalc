@@ -71,9 +71,10 @@ pky_left:
 	ld (PS_PHASE), a
 	ld a, b
 	or a
+	jr nz, pky_stay
+	ld hl, PS_START
+	call proof_account
 	ld a, SCR_REDRAW
-	ret z
-	xor a
 	ret
 pky_ask:
 	ld a, (ix + 8)
@@ -122,6 +123,8 @@ pky_enter:
 	ld (ix + 8), a
 	ld a, PH_FM
 	ld (PS_PHASE), a
+	ld hl, PS_START
+	call proof_account
 	ld a, SCR_REDRAW
 	ret
 
@@ -132,6 +135,8 @@ pky_fold:
 	ld (ix + 8), a
 	ld a, PH_FIT
 	ld (PS_PHASE), a
+	ld hl, 0
+	call proof_account
 	xor a
 	ret
 
@@ -232,6 +237,42 @@ pmv_follow:
 	xor a
 	ret
 pmv_moved:
+	xor a
+	ld (PS_NOTES), a
+	ld a, (PS_OLD + 1)
+	or a
+	jr nz, pmn_scroll
+	ld a, (PS_G)
+	ld l, a
+	ld h, 0
+	ld a, (PS_OLD)
+	ld e, a
+	ld d, 0
+	add hl, de
+	inc hl
+	inc hl
+	ld de, (PS_OLD + 2)
+	or a
+	sbc hl, de
+	ld a, l
+	ld (PS_NOTES), a
+pmn_scroll:
+	ld l, (ix + 9)
+	ld h, (ix + 10)
+	ld de, (PS_OLD + 2)
+	or a
+	sbc hl, de
+	ld a, l
+	or a
+	jr z, pmn_done
+	dec a
+	ld a, 1
+	jr z, pmn_done
+	inc a
+pmn_done:
+	ld (PS_NOTES + 1), a
+	ld a, 1
+	ld (scr_patch), a
 	ld a, SCR_REDRAW
 	ret
 #endif

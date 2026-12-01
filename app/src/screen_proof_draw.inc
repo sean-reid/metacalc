@@ -25,6 +25,9 @@ proof_draw:
 	ld l, (ix + 9)
 	ld h, (ix + 10)
 	ld (PS_OLD + 2), hl
+	ld a, (scr_patch)
+	or a
+	jp nz, proof_patched
 	call far_ui_clear
 	ld hl, proof_block
 	ld bc, PROOF_BLOCK_SIZE
@@ -35,9 +38,14 @@ proof_draw:
 	ld h, (ix + 3)
 	call proof_mark
 	ld (PS_RIGHT), a
-	ld a, (PS_PHASE)
-	or a
+	call proof_body
 	jp nz, pdr_pending
+	ld hl, PS_FLAGS
+	bit 1, (hl)
+	jr z, pdr_count
+	call proof_busy_text
+	jr pdr_titled
+pdr_count:
 	ld a, UI_FONT_CH_20
 	ld (PS_RIGHT + 1), a
 	ld ix, (PS_FRAME)
@@ -52,6 +60,7 @@ proof_draw:
 	call proof_dec24
 	xor a
 	ld (de), a
+pdr_titled:
 	ld hl, PS_RIGHT
 	call proof_title
 	ld a, (PS_INSTORE)
@@ -89,11 +98,7 @@ pdr_by:
 	call proof_row
 	jr c, pdr_subs
 	ld (PS_ROWA), a
-	call proof_by_text
-	ld a, (PS_ROWA)
-	ld b, a
-	ld c, 0
-	call far_ui_list_row
+	call proof_by_row
 pdr_subs:
 	xor a
 	ld (PS_TEMP), a
@@ -113,6 +118,36 @@ pdr_sub:
 	call proof_row
 	jr c, pdr_next
 	ld (PS_ROWA), a
+	call proof_sub_row
+pdr_highlight:
+	ld a, (PS_OLD + 1)
+	or a
+	jr nz, pdr_next
+	ld a, (PS_TEMP)
+	ld hl, PS_OLD
+	cp (hl)
+	jr nz, pdr_next
+	ld a, (PS_ROWA)
+	call far_ui_invert_row
+pdr_next:
+	ld hl, PS_TEMP
+	inc (hl)
+	jp pdr_sub
+pdr_pending:
+	xor a
+	ld (PS_RIGHT + 1), a
+	ld hl, PS_FLAGS
+	bit 1, (hl)
+	call nz, proof_busy_text
+	ld hl, PS_RIGHT
+	call proof_title
+pdr_keys:
+	ld hl, STG_PR_KEYS
+	jp far_ui_soft_keys
+
+; In: PS_TEMP = a subgoal, PS_ROWA = its screen row. Draws its number and its statement fitted to one line, or the
+; ellipsis alone for one the store does not hold. Destroys AF BC DE HL IX.
+proof_sub_row:
 	ld a, (PS_TEMP)
 	inc a
 	ld l, a
@@ -132,7 +167,7 @@ pdr_sub:
 	ld a, (PS_TEMP)
 	ld hl, PS_TAKEN
 	cp (hl)
-	jr nc, pdr_ellipsis
+	jr nc, psr_ellipsis
 	ld hl, PS_INSTORE
 	add a, (hl)
 	call proof_fm_index
@@ -150,38 +185,53 @@ pdr_sub:
 	ld b, a
 	inc a
 	ld c, a
-	call far_fm_draw
-	jr pdr_highlight
-pdr_ellipsis:
+	jp far_fm_draw
+psr_ellipsis:
 	ld a, (PS_INDENT)
 	inc a
 	ld e, a
 	ld d, 0
 	ld a, (PS_ROWA)
 	ld b, a
-	call proof_ellipsis
-pdr_highlight:
-	ld a, (PS_OLD + 1)
-	or a
-	jr nz, pdr_next
-	ld a, (PS_TEMP)
-	ld hl, PS_OLD
-	cp (hl)
-	jr nz, pdr_next
+	jp proof_ellipsis
+
+; In: PS_ROWA = the screen row of the by row. Draws it. Destroys AF BC DE HL IX.
+proof_by_row:
+	call proof_by_text
 	ld a, (PS_ROWA)
-	call far_ui_invert_row
-pdr_next:
-	ld hl, PS_TEMP
-	inc (hl)
-	jp pdr_sub
-pdr_pending:
-	xor a
+	ld b, a
+	ld c, 0
+	jp far_ui_list_row
+
+; Out: zero flag set when the frame shows the view's rows: the settled view, or the view F1 is fitting again, whose
+; rows stay as they were. Destroys AF.
+proof_body:
+	ld a, (PS_PHASE)
+	or a
+	ret z
+	cp PH_FIT
+	jr z, pbd_fit
+pbd_pending:
+	or 1
+	ret
+pbd_fit:
+	ld ix, (PS_FRAME)
+	ld a, (ix + 8)
+	and PS_MODE
+	cp PS_MODE
+	ret z
+	jr pbd_pending
+
+; Writes the right text of the busy title into PS_RIGHT after the mark at PS_RIGHT: a space and the ellipsis.
+; Destroys A.
+proof_busy_text:
+	ld a, UI_FONT_CH_20
 	ld (PS_RIGHT + 1), a
-	ld hl, PS_RIGHT
-	call proof_title
-pdr_keys:
-	ld hl, STG_PR_KEYS
-	jp far_ui_soft_keys
+	ld a, UI_FONT_CH_2026
+	ld (PS_RIGHT + 2), a
+	xor a
+	ld (PS_RIGHT + 3), a
+	ret
 
 ; In: HL = the right text. Draws the title: the theorem's label cut to the room the text leaves, then the text.
 proof_title:

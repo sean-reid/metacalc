@@ -12,6 +12,30 @@ proof_idle:
 	ld a, (PS_PHASE)
 	or a
 	ret z
+	ld hl, PS_FLAGS
+	bit 1, (hl)
+	jr nz, pi_run
+	ld a, (PS_PHASE)
+	call proof_estimate
+	ld de, (PS_COST)
+	add hl, de
+	jr nc, pi_account
+	ld hl, 0FFFFh
+pi_account:
+	ld (PS_COST), hl
+	ld de, PS_LINE + 1
+	or a
+	sbc hl, de
+	jr c, pi_run
+	ld hl, PS_FLAGS
+	set 1, (hl)
+	ld a, 2
+	ld (scr_patch), a
+	ld a, SCR_REDRAW
+	scf
+	ret
+pi_run:
+	ld a, (PS_PHASE)
 	add a, a
 	ld l, a
 	ld h, 0

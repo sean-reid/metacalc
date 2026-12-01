@@ -14,3 +14,9 @@ RAM_VAR(name, PS_STATIC_BASE, offset, size, PS_STATIC_SIZE, PSTATIC_NEXT, "the p
 PS_STATIC(PS_TCCRC, $00, 4)
 PS_STATIC(PS_TCOK, $04, 1)
 PS_STATIC(PS_TC, $05, 1)
+
+; The sizes the busy account estimates by, from the statements the build and the node tables have seen of the
+; open under way: the tokens of all of them and the goal's tokens
+; (a subgoal's are in PS_SUBS, over its number once it is built).
+PS_STATIC(PS_TOK, $06, 2)
+PS_STATIC(PS_GTOK, $08, 1)

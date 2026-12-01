@@ -5,8 +5,8 @@
 ; pops. The Why key of the theorem screen pushes it. The files: this one (variables, enter), screen_proof_idle.inc
 ; (the idle routine, the open, the walk, the find), screen_proof_build.inc (the goal build, the node tables, the
 ; fit), screen_proof_ready.inc (the settling of the view and the helpers), screen_proof_key.inc,
-;   screen_proof_draw.inc,
-; screen_proof_ram.inc (the `|-` id).
+; screen_proof_draw.inc (the full draw), screen_proof_part.inc (the partial draws), screen_proof_cost.inc (the busy
+; account's estimates), screen_proof_ram.inc (the `|-` id and the sizes the estimates use).
 ;
 ; Frame: screens.inc has the 16 bytes. The place is pw_find's, in reading order from 1, kept less 1 so that the
 ; frame the theorem screen pushes (the stage and the assertion, the rest 0) is the root. Bytes 11 to 13 are the
@@ -82,7 +82,11 @@
 ; APP_TEXT is every screen's, and the enter of each screen starts it afresh. The proof screen's variables:
 ;   PS_PHASE       the phase. Written by the enter, the idle routine and the keys
 ;   PS_FLAGS       bit 0 set while a goal build is under way (pw_goal_more is next). The enter, PH_DROP, PH_BUILD
-;   PS_COST PS_NOTES  reserved for the partial draws and the busy mark; the enter zeroes PS_COST
+;   PS_COST        the busy account, in units of PS_UNIT (256) T-states: see The busy mark. The enter, the keys that open a
+;                  view or refit it, and every idle call until the mark is shown write it
+;   PS_NOTES       the notes a move leaves for its partial draw, 2 bytes: the screen row the old highlight was on (0 when
+;                  the cursor was on the goal) and how the scroll changed (0 not, 1 by one row down the view, 2 by one row
+;                  up). The key writes them, the draw reads them
 ;   PS_I           the statement the goal build or the node tables are at. PH_DROP, PH_BUILD, PH_NODES
 ;   PS_G PS_N      the goal's rows (PH_FIT, the settling) and the subgoals (PH_FIND)
 ;   PS_STORED PS_INSTORE PS_TAKEN  the statements in fm's store, whether the goal is one, the subgoals the store
@@ -119,6 +123,16 @@ PS_TEXT		.equ 94
 PS_WINDOW		.equ 6
 PS_MODE		.equ 0Ch
 PS_FOLD		.equ 2
+PS_UNIT		.equ 256
+PS_LINE		.equ 4688
+PS_START	.equ 410
+PS_C_FM		.equ 31
+PS_C_OPEN	.equ 1893
+PS_C_WALK0	.equ 258
+PS_C_WALK	.equ 157
+PS_C_FIND	.equ 48
+PS_C_DROP	.equ 32
+PS_C_BUILD	.equ 52
 
 PH_READY	.equ 0
 PH_FM		.equ 1
@@ -166,8 +180,8 @@ proof_enter:
 	ld (PS_PHASE), a
 	xor a
 	ld (PS_FLAGS), a
-	ld (PS_COST), a
-	ld (PS_COST + 1), a
+	ld hl, PS_START
+	ld (PS_COST), hl
 	ret
 #else
 proof_enter:

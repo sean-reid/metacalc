@@ -74,8 +74,18 @@ pir_done:
 	ld (ix + 8), a
 	xor a
 	ld (PS_PHASE), a
+	ld hl, PS_FLAGS
+	res 1, (hl)
 	ld a, SCR_REDRAW
 	or a
+	ret
+
+; In: HL = the account to start from. Starts the busy account over for an open or a refit: PS_COST is HL and the
+; mark is not shown. Destroys HL.
+proof_account:
+	ld (PS_COST), hl
+	ld hl, PS_FLAGS
+	res 1, (hl)
 	ret
 
 ; In: IX = the frame. Out: bit 0 of byte 8 set exactly when the node has no subgoal. Destroys AF.

@@ -10,7 +10,10 @@ pi_drop:
 	jp nz, pi_error
 	ld (PS_I), a
 	ld (PS_STORED), a
-	ld (PS_FLAGS), a
+	ld hl, 0
+	ld (PS_TOK), hl
+	ld hl, PS_FLAGS
+	res 0, (hl)
 	inc a
 	ld (PS_INSTORE), a
 	ld a, PH_BUILD
@@ -59,6 +62,7 @@ pib_cut_more:
 	scf
 	ret
 pib_put:
+	call proof_tokens
 	call far_fm_put
 	or a
 	jr z, pib_stored
