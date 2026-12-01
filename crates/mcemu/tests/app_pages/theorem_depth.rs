@@ -210,7 +210,7 @@ pub fn figures_of(
         }
     }
     let mut walker = at(n);
-    walker.tap(F3);
+    walker.tap(F4);
     walker.list.run.run(300_000);
     walker.list.run.m().press_key(CLEAR);
     let t = walker.trace("theorem_enter", mask, speed);
@@ -229,7 +229,7 @@ pub fn figures_of(
         }
     }
     assert_ne!(walker.frame()[5], 0, "the cursor is inside a statement");
-    walker.tap(F3);
+    walker.tap(F4);
     walker.list.run.run(300_000);
     walker.list.run.m().press_key(CLEAR);
     walker.trace("theorem_enter", mask, speed);
@@ -254,7 +254,7 @@ pub fn depths(enter: u16, draw: u16) -> BTreeMap<String, u16> {
         ("enter on an uncovering", enter),
         ("key at the root of a short statement", 14),
         ("key clear", 2),
-        ("key f3", 6),
+        ("key f3", 8),
         ("key f4", 6),
         ("key f5", 4),
         ("key f5 while byte 8 is 0", 12),

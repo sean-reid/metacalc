@@ -127,13 +127,16 @@ notice_stage_block:
 	ld c, a
 	ld b, 0
 	push de
+	ld hl, -6
+	add hl, de
+	push hl
 	ld hl, notice_titles
 	add hl, bc
 	ld e, (hl)
 	inc hl
 	ld d, (hl)
 	ex de, hl
-	ld de, STG_NOTICE_NONE
+	pop de
 	push bc
 	call far_ui_title
 	pop bc
