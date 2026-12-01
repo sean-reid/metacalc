@@ -18,7 +18,7 @@ EG_MAX_PAIRS        .equ 40
 EG_ITEM_SIZE        .equ 192
 EG_MAX_STEPS        .equ 96
 EG_LOG_HEADER       .equ 16
-EG_LOG_MAX          .equ EG_LOG_HEADER + 3 * EG_MAX_STEPS
+EG_LOG_MAX          .equ EG_LOG_HEADER + (3 * EG_MAX_STEPS)
 EG_GOAL_SIZE        .equ 7
 
 ; The workspace, in order. The first group is the session; it is what a refused step leaves as
