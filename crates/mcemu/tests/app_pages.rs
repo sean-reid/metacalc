@@ -426,6 +426,8 @@ mod theorem_paths;
 mod theorem_probe;
 #[path = "app_pages/theorem_real.rs"]
 mod theorem_real;
+#[path = "app_pages/theorem_refuse.rs"]
+mod theorem_refuse;
 #[path = "app_pages/theorem_return.rs"]
 mod theorem_return;
 #[path = "app_pages/theorem_rig.rs"]
