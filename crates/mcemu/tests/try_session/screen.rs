@@ -134,8 +134,16 @@ fn the_enter_the_draw_and_the_key_leave_the_machine_as_they_found_it(real: bool)
         "{}: stack of enter, draw, key, CLEAR {seen:?}",
         os_name(real)
     );
-    assert_eq!(seen[0], seen[1], "interrupts add nothing here");
-    assert_eq!(seen[0], (28, 28, 6, 24), "the header's figures");
+    if real {
+        assert_eq!(
+            seen,
+            [(42, 40, 6, 38), (44, 40, 6, 42)],
+            "the OS's own calls and its interrupt add to the header's figures"
+        );
+    } else {
+        assert_eq!(seen[0], seen[1], "interrupts add nothing here");
+        assert_eq!(seen[0], (28, 28, 6, 24), "the header's figures");
+    }
 }
 twin!(
     exits_stub,
@@ -268,6 +276,26 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
         draw.tstates,
         clear.tstates
     );
+    let want = if real {
+        [145_577, 112_889, 3_023, 3_685, 16_139, 92_002]
+    } else {
+        [265_290, 107_005, 3_023, 3_685, 16_139, 25_544]
+    };
+    let got = [
+        enter.tstates,
+        draw.tstates,
+        facts,
+        tokens,
+        put,
+        clear.tstates,
+    ];
+    for ((what, got), want) in ["enter", "draw", "facts", "tokens", "fm", "CLEAR"]
+        .into_iter()
+        .zip(got)
+        .zip(want)
+    {
+        pinned(what, got, want);
+    }
 }
 twin!(
     costs_stub,
