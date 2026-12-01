@@ -190,7 +190,243 @@ fn load(names: &[&str]) -> Meter {
     m
 }
 
-const PINS: [(&str, Pin); 0] = [];
+/// What each walk printed on the reference OS: counts exact, T-states within 2 percent.
+const PINS: [(&str, Pin); 6] = [
+    (
+        "prop",
+        Pin {
+            counts: [756, 2785, 4814, 756],
+            moves: &[
+                (
+                    "goal>goal scroll -1, goal row enters",
+                    3,
+                    [102192, 102192, 103660],
+                    0,
+                ),
+                ("goal>sub, marker cleared", 1322, [54619, 62117, 62562], 0),
+                ("sub>goal, marker set", 1319, [31004, 31035, 31066], 0),
+                ("sub>goal, no marker", 3, [18986, 18986, 18986], 0),
+                ("sub>sub", 2115, [31011, 31107, 31107], 0),
+                (
+                    "sub>sub scroll +1, subgoal row enters",
+                    6,
+                    [101914, 106669, 106669],
+                    0,
+                ),
+            ],
+            open: [562862, 802643, 1617548, 2765800],
+            over: [33, 160, 4, 21],
+            pop: [327724, 530875, 750196],
+        },
+    ),
+    (
+        "pred",
+        Pin {
+            counts: [1125, 4579, 8033, 1125],
+            moves: &[
+                (
+                    "goal>goal scroll -1, by row enters",
+                    1,
+                    [91622, 91622, 91622],
+                    0,
+                ),
+                (
+                    "goal>goal scroll -1, goal row enters",
+                    13,
+                    [100857, 103641, 103660],
+                    0,
+                ),
+                ("goal>sub, marker cleared", 2227, [56964, 62321, 63168], 0),
+                ("sub>goal, marker set", 2214, [31004, 31066, 31066], 0),
+                ("sub>goal, no marker", 13, [18986, 18986, 18986], 0),
+                ("sub>sub", 3653, [31011, 31107, 31107], 0),
+                (
+                    "sub>sub scroll +1, subgoal row enters",
+                    28,
+                    [105458, 113925, 113925],
+                    0,
+                ),
+            ],
+            open: [599600, 1174548, 2403023, 3691968],
+            over: [246, 714, 73, 21],
+            pop: [316798, 536880, 923953],
+        },
+    ),
+    (
+        "ring0",
+        Pin {
+            counts: [1017, 6996, 12975, 1017],
+            moves: &[
+                (
+                    "goal>goal scroll -1, by row enters",
+                    6,
+                    [93884, 95673, 97956],
+                    0,
+                ),
+                (
+                    "goal>goal scroll -1, goal row enters",
+                    175,
+                    [102240, 111233, 111233],
+                    0,
+                ),
+                ("goal>sub, marker cleared", 3499, [58641, 65154, 70619], 0),
+                ("sub>goal, marker set", 3349, [31035, 31066, 31066], 0),
+                ("sub>goal, no marker", 150, [18986, 18986, 18986], 0),
+                ("sub>sub", 7051, [31056, 31107, 31107], 0),
+                (
+                    "sub>sub scroll +1, subgoal row enters",
+                    380,
+                    [108613, 119776, 121136],
+                    0,
+                ),
+                (
+                    "sub>sub scroll -1, subgoal row enters",
+                    9,
+                    [102946, 109094, 109203],
+                    0,
+                ),
+            ],
+            open: [1057780, 3148577, 7233325, 16552645],
+            over: [3438, 5106, 619, 15],
+            pop: [303239, 831965, 1767320],
+        },
+    ),
+    (
+        "ring1",
+        Pin {
+            counts: [1016, 6984, 12952, 1016],
+            moves: &[
+                (
+                    "goal>goal scroll -1, by row enters",
+                    3,
+                    [93465, 93465, 95219],
+                    0,
+                ),
+                (
+                    "goal>goal scroll -1, goal row enters",
+                    150,
+                    [101915, 108467, 118710],
+                    0,
+                ),
+                ("goal>sub, marker cleared", 3563, [58499, 63767, 66854], 0),
+                ("sub>goal, marker set", 3427, [31035, 31066, 31066], 0),
+                ("sub>goal, no marker", 136, [18986, 18986, 18986], 0),
+                ("sub>sub", 6906, [31056, 31107, 31107], 0),
+                (
+                    "sub>sub scroll +1, ellipsis row enters",
+                    4,
+                    [84164, 84164, 84164],
+                    0,
+                ),
+                (
+                    "sub>sub scroll +1, subgoal row enters",
+                    304,
+                    [108526, 132602, 133148],
+                    0,
+                ),
+                (
+                    "sub>sub scroll -1, subgoal row enters",
+                    1,
+                    [104699, 104699, 104699],
+                    0,
+                ),
+            ],
+            open: [1069193, 2770593, 6336938, 14399363],
+            over: [3405, 5325, 484, 6],
+            pop: [303025, 725061, 1206703],
+        },
+    ),
+    (
+        "ring2",
+        Pin {
+            counts: [1016, 7183, 13350, 1016],
+            moves: &[
+                (
+                    "goal>goal scroll -1, by row enters",
+                    2,
+                    [93884, 93884, 93884],
+                    0,
+                ),
+                (
+                    "goal>goal scroll -1, goal row enters",
+                    189,
+                    [102031, 111306, 118710],
+                    0,
+                ),
+                ("goal>sub, marker cleared", 3649, [58591, 66289, 71336], 0),
+                ("sub>goal, marker set", 3503, [31035, 31066, 31066], 0),
+                ("sub>goal, no marker", 146, [18986, 18986, 18986], 0),
+                ("sub>sub", 7160, [31056, 31107, 31107], 0),
+                (
+                    "sub>sub scroll +1, ellipsis row enters",
+                    8,
+                    [84164, 84164, 84164],
+                    0,
+                ),
+                (
+                    "sub>sub scroll +1, subgoal row enters",
+                    382,
+                    [108991, 127260, 135332],
+                    0,
+                ),
+                (
+                    "sub>sub scroll -1, subgoal row enters",
+                    4,
+                    [113117, 118194, 118194],
+                    0,
+                ),
+            ],
+            open: [1085471, 2980814, 6555445, 13261269],
+            over: [3631, 5566, 522, 14],
+            pop: [303817, 750196, 1522220],
+        },
+    ),
+    (
+        "ring",
+        Pin {
+            counts: [3049, 21163, 39277, 3049],
+            moves: &[
+                (
+                    "goal>goal scroll -1, by row enters",
+                    11,
+                    [93884, 95673, 97956],
+                    0,
+                ),
+                (
+                    "goal>goal scroll -1, goal row enters",
+                    514,
+                    [102104, 111233, 118710],
+                    0,
+                ),
+                ("goal>sub, marker cleared", 10711, [58578, 64840, 71336], 0),
+                ("sub>goal, marker set", 10279, [31035, 31066, 31066], 0),
+                ("sub>goal, no marker", 432, [18986, 18986, 18986], 0),
+                ("sub>sub", 21117, [31056, 31107, 31107], 0),
+                (
+                    "sub>sub scroll +1, ellipsis row enters",
+                    12,
+                    [84164, 84164, 84164],
+                    0,
+                ),
+                (
+                    "sub>sub scroll +1, subgoal row enters",
+                    1066,
+                    [108933, 132056, 135332],
+                    0,
+                ),
+                (
+                    "sub>sub scroll -1, subgoal row enters",
+                    14,
+                    [106669, 118194, 118194],
+                    0,
+                ),
+            ],
+            open: [1073749, 2949741, 6696600, 16552645],
+            over: [10474, 15997, 1625, 35],
+            pop: [303448, 797180, 1767320],
+        },
+    ),
+];
 
 fn pinned(name: &str) -> Option<&'static Pin> {
     PINS.iter().find(|p| p.0 == name).map(|p| &p.1)
