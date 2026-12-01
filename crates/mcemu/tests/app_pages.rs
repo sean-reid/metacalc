@@ -288,10 +288,14 @@ mod patch_cost;
 mod patch_flag;
 #[path = "app_pages/power.rs"]
 mod power;
+#[path = "app_pages/proof_busy.rs"]
+mod proof_busy;
 #[path = "app_pages/proof_calls.rs"]
 mod proof_calls;
 #[path = "app_pages/proof_caps.rs"]
 mod proof_caps;
+#[path = "app_pages/proof_cost_rom.rs"]
+mod proof_cost_rom;
 #[path = "app_pages/proof_depth.rs"]
 mod proof_depth;
 #[path = "app_pages/proof_gen.rs"]
@@ -300,6 +304,8 @@ mod proof_gen;
 mod proof_notices;
 #[path = "app_pages/proof_order.rs"]
 mod proof_order;
+#[path = "app_pages/proof_partial.rs"]
+mod proof_partial;
 #[path = "app_pages/proof_pins.rs"]
 mod proof_pins;
 #[path = "app_pages/proof_refusals.rs"]

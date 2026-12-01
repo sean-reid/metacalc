@@ -267,7 +267,9 @@ fn the_draw_of_a_settled_view_uses_the_stack_the_header_states() {
         let mut p = Prover::at(built, n);
         p.w.list.run.run(1_000_000);
         p.w.list.run.m().press_key(DOWN);
-        let t = p.w.trace("proof_draw", mask, 0);
+        let patch = p.w.list.run.shell.app.label("scr_patch");
+        let t =
+            p.w.trace_after("proof_draw", mask, 0, |run| run.shell.app.poke(patch, &[0]));
         crate::theorem_depth::kept("draw", &[t], 0, mask);
         assert_eq!(t.depth, 28);
     }

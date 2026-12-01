@@ -7,17 +7,24 @@ use crate::proofs::{BASE, Token::*, number_of, packed, theorem};
 use crate::shellrig::*;
 use crate::theorem_rig::{KIND_THEOREM, lib_of};
 use mcui::Key;
+use std::sync::OnceLock;
 
 /// The library of `src` as one stage, and the assertion `label`.
-fn library(name: &str, src: &str, label: &str) -> (&'static Built, usize) {
+pub fn library(name: &str, src: &str, label: &str) -> (&'static Built, usize) {
     let bytes = packed(src);
     let n = usize::from(number_of(&bytes, label));
     let count = crate::table::header_of(&bytes).1 as usize;
     (staged(name, &bytes, &[count]), n)
 }
 
+/// The library of a goal over 31 subgoals, built once for every test that uses it.
+pub fn fan31() -> (&'static Built, usize) {
+    static FAN: OnceLock<(&'static Built, usize)> = OnceLock::new();
+    *FAN.get_or_init(|| library("proof-31", &fanout_source(31), "tgt"))
+}
+
 /// A theorem whose goal has `k` subgoals, a chain over one saved goal as tests/pw/caps.rs builds it.
-fn fanout_source(k: usize) -> String {
+pub fn fanout_source(k: usize) -> String {
     let mut src = String::from(BASE);
     src += "${\n";
     for i in 0..k {
@@ -78,7 +85,7 @@ fn a_proof_with_too_many_subgoals_gets_the_too_large_notice() {
 
 #[test]
 fn a_goal_with_31_subgoals_is_shown_and_scrolled_to_both_ends_as_the_model_does() {
-    let (built, n) = library("proof-31", &fanout_source(31), "tgt");
+    let (built, n) = fan31();
     assert!(
         lib_of(built).goals(n).is_ok(),
         "the model shows 31 subgoals"

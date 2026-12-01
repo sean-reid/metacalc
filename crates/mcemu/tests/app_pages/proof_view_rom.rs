@@ -230,6 +230,16 @@ fn every_goal_of_prop_pred_and_ring_is_put_and_built_as_the_model_has_it_and_cos
         }
         assert_eq!(over[..], COSTS[stage].1, "{name}: views over 1.8M and 6M");
     }
+    if let Ok(dump) = std::env::var("MC_COST_DUMP") {
+        let mut out = String::new();
+        for (t, n, f) in &costs.fits {
+            out += &format!("fit,{t},{n},{f}\n");
+        }
+        for (t, n, f) in &costs.node_calls {
+            out += &format!("nodes,{t},{n},{f}\n");
+        }
+        std::fs::write(dump, out).unwrap();
+    }
     for (name, got, want) in stages {
         assert_eq!(&got, want, "{name}: counts up to this stage");
     }

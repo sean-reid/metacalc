@@ -34,6 +34,7 @@ fn variables(p: &mut Prover) -> Vec<(u16, String)> {
         .filter(|n| n.chars().all(|c| c.is_ascii_uppercase() || c == '_'))
         .filter(|n| {
             !n.starts_with("PS_ST_")
+                && !n.starts_with("PS_C_")
                 && ![
                     "PS_WIDTH",
                     "PS_GUTTER",
@@ -41,6 +42,9 @@ fn variables(p: &mut Prover) -> Vec<(u16, String)> {
                     "PS_WINDOW",
                     "PS_MODE",
                     "PS_FOLD",
+                    "PS_UNIT",
+                    "PS_LINE",
+                    "PS_START",
                 ]
                 .contains(n)
         })
@@ -159,11 +163,16 @@ type Phase = (
 );
 
 const WRITTEN: [Phase; 9] = [
-    (1, &["APP_TEXT", "FAR_VARS"], &["PS_FRAME", "PS_PHASE"], &[]),
+    (
+        1,
+        &["APP_TEXT", "FAR_VARS"],
+        &["PS_COST", "PS_FRAME", "PS_PHASE"],
+        &[],
+    ),
     (
         2,
         &["APP_TEXT", "FAR_VARS", "FM_SCRATCH", "LIB_STATE"],
-        &["PS_FRAME", "PS_PHASE"],
+        &["PS_COST", "PS_FRAME", "PS_PHASE"],
         &[],
     ),
     (
@@ -176,13 +185,13 @@ const WRITTEN: [Phase; 9] = [
             "LIB_STATE",
             "SCR_VARS",
         ],
-        &["PS_FRAME", "PS_PHASE", "PS_TEMP", "PS_TOTAL"],
+        &["PS_COST", "PS_FRAME", "PS_PHASE", "PS_TEMP", "PS_TOTAL"],
         &[],
     ),
     (
         4,
         &["APP_TEXT", "FAR_VARS", "FM_SCRATCH", "LIB_STATE"],
-        &["PS_FRAME", "PS_PHASE", "PS_TOTAL"],
+        &["PS_COST", "PS_FRAME", "PS_PHASE", "PS_TOTAL"],
         &[],
     ),
     (
@@ -196,6 +205,7 @@ const WRITTEN: [Phase; 9] = [
         ],
         &[
             "PS_BY",
+            "PS_COST",
             "PS_FRAME",
             "PS_GOAL",
             "PS_INDENT",
@@ -208,9 +218,10 @@ const WRITTEN: [Phase; 9] = [
     ),
     (
         6,
-        &["APP_TEXT", "FAR_VARS"],
+        &["APP_TEXT", "FAR_VARS", "SCR_VARS"],
         &[
             "PS_FLAGS",
+            "PS_COST",
             "PS_FRAME",
             "PS_I",
             "PS_INSTORE",
@@ -221,13 +232,21 @@ const WRITTEN: [Phase; 9] = [
     ),
     (
         7,
-        &["APP_TEXT", "FAR_VARS", "FM_SCRATCH", "LIB_STATE"],
+        &[
+            "APP_TEXT",
+            "FAR_VARS",
+            "FM_SCRATCH",
+            "LIB_STATE",
+            "SCR_VARS",
+        ],
         &[
             "PS_FLAGS",
+            "PS_COST",
             "PS_FRAME",
             "PS_I",
             "PS_PHASE",
             "PS_STORED",
+            "PS_SUBS",
             "PS_TAKEN",
         ],
         &[],
@@ -235,13 +254,15 @@ const WRITTEN: [Phase; 9] = [
     (
         8,
         &["APP_TEXT", "FAR_VARS", "FM_SCRATCH"],
-        &["PS_FRAME", "PS_I", "PS_PHASE"],
+        &["PS_COST", "PS_FRAME", "PS_I", "PS_PHASE"],
         &[],
     ),
     (
         9,
         &["APP_TEXT", "FAR_VARS", "SCR_STACK"],
-        &["PS_FRAME", "PS_G", "PS_PHASE", "PS_VROWS"],
+        &[
+            "PS_COST", "PS_FLAGS", "PS_FRAME", "PS_G", "PS_PHASE", "PS_VROWS",
+        ],
         &[7, 8, 9, 10],
     ),
 ];
@@ -324,19 +345,31 @@ fn the_enter_the_draw_and_the_keys_write_the_regions_and_variables_the_headers_n
         (
             "up",
             UP,
-            &["APP_TEXT", "SCR_STACK"][..],
-            &["PS_OLD"][..],
+            &["APP_TEXT", "SCR_STACK", "SCR_VARS"][..],
+            &["PS_NOTES", "PS_OLD"][..],
             &[8][..],
         ),
-        ("down", DOWN, &["APP_TEXT", "SCR_STACK"], &["PS_OLD"], &[7]),
+        (
+            "down",
+            DOWN,
+            &["APP_TEXT", "SCR_STACK", "SCR_VARS"],
+            &["PS_NOTES", "PS_OLD"],
+            &[7],
+        ),
         (
             "enter",
             ENTER,
             &["APP_TEXT", "SCR_STACK"],
-            &["PS_PHASE"],
+            &["PS_COST", "PS_FLAGS", "PS_PHASE"],
             &[4, 5, 6, 7, 8, 11, 12, 13, 14],
         ),
-        ("f1", F1, &["APP_TEXT", "SCR_STACK"], &["PS_PHASE"], &[8]),
+        (
+            "f1",
+            F1,
+            &["APP_TEXT", "SCR_STACK"],
+            &["PS_COST", "PS_FLAGS", "PS_PHASE"],
+            &[8],
+        ),
         ("f3", F3, &["SCR_VARS"], &[], &[]),
         ("clear", CLEAR, &[], &[], &[]),
     ] {
@@ -354,13 +387,12 @@ fn the_enter_the_draw_and_the_keys_write_the_regions_and_variables_the_headers_n
         );
         if scan == DOWN {
             let w = wrote(&mut p, "proof_draw");
-            assert_eq!(w.regions, set(&all), "the settled draw");
             assert_eq!(
-                w.vars,
-                set(&[
-                    "PS_FRAME", "PS_OLD", "PS_RIGHT", "PS_ROWA", "PS_TABLE", "PS_TEMP"
-                ])
+                w.regions,
+                set(&["APP_TEXT", "FAR_VARS", "UI_FRAME", "UI_VARS"]),
+                "the draw of a move in view"
             );
+            assert_eq!(w.vars, set(&["PS_FRAME", "PS_OLD"]));
         }
     }
     for (name, scan) in [

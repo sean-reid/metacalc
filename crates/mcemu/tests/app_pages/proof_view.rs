@@ -124,6 +124,9 @@ pub struct Run {
     pub folded_rows: Vec<usize>,
     /// The T-states of each statement's fm_draw, the goal first.
     pub drawn: Vec<u64>,
+    /// The T-states of each fm_nodes call that succeeded, and the tokens and nodes of each statement kept.
+    pub node_calls: Vec<u64>,
+    pub stmt: Vec<(u64, u64)>,
 }
 
 pub fn indent(subgoals: usize) -> usize {
@@ -209,6 +212,7 @@ pub fn run_view(
             break;
         }
         assert_eq!(built.status(), 0, "{}: fm_nodes", what(i));
+        run.node_calls.push(u64::from(built.tstates));
     }
     let statements: Vec<&Expr> = std::iter::once(&view.goal).chain(&view.subgoals).collect();
     let want = if statement_within(&view.goal) {
@@ -234,6 +238,7 @@ pub fn run_view(
         assert_eq!(have.nodes, spans(expr), "{}: nodes", what(i));
         run.tokens += ids.len();
         run.nodes += have.nodes.len();
+        run.stmt.push((ids.len() as u64, have.nodes.len() as u64));
     }
     if mode != Mode::Nodes {
         let width = TEXT_WIDTH - indent(view.subgoals.len());
@@ -330,6 +335,10 @@ pub struct Costs {
     /// fm_draw of the goal, and of each subgoal's one line.
     pub goal_draw: Vec<u64>,
     pub row_draw: Vec<u64>,
+    /// Per view: tokens and nodes of the statements kept and the T-states of fm_fit_each.
+    pub fits: Vec<(u64, u64, u64)>,
+    /// Per fm_nodes call: the statement's tokens and nodes and the T-states.
+    pub node_calls: Vec<(u64, u64, u64)>,
 }
 
 /// Every goal of the theorems in `range` of `env`'s library.
@@ -387,6 +396,12 @@ pub fn every_goal(
             costs.whole.push((run.spent.all(), n, g));
             costs.drop.push(run.spent.drop);
             costs.fit.push(run.spent.fit);
+            costs
+                .fits
+                .push((run.tokens as u64, run.nodes as u64, run.spent.fit));
+            for (&(tokens, nodes), &t) in run.stmt.iter().zip(&run.node_calls) {
+                costs.node_calls.push((tokens, nodes, t));
+            }
             costs.goal_draw.push(run.drawn[0]);
             costs.row_draw.extend_from_slice(&run.drawn[1..]);
             costs.puts.push(run.spent.puts / run.put as u64);

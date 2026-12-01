@@ -1,0 +1,186 @@
+//! The proof screen's busy mark on the stub OS: the account the idle routine keeps in PS_COST decides, before each
+//! call, whether the title gets the mark. The account is built by hand at each side of the line, the frame the mark
+//! draws is the model's busy frame, and the frames after it are whole.
+
+use crate::frame_counts::{mask_counts_of, reset_mask_counts, rows_differing};
+use crate::proof_depth::{close_fm, held};
+use crate::proof_refusals::fan31;
+use crate::proof_rig::*;
+use crate::shellrig::*;
+use crate::theorem_rig::KIND_THEOREM;
+use crate::ui_support::same_frame;
+use mcui::Key;
+
+fn var(p: &mut Prover, name: &str) -> u16 {
+    let at = p.w.list.run.shell.app.label(name);
+    p.w.list
+        .run
+        .peek(at, 2)
+        .iter()
+        .rev()
+        .fold(0u16, |v, &b| v << 8 | u16::from(b))
+}
+
+fn equate(p: &Prover, name: &str) -> u16 {
+    p.w.list.run.shell.app.label(name)
+}
+
+fn cost(p: &mut Prover) -> u16 {
+    var(p, "PS_COST")
+}
+
+fn set_cost(p: &mut Prover, to: u16) {
+    let at = equate(p, "PS_COST");
+    p.w.list.run.shell.app.poke(at, &to.to_le_bytes());
+}
+
+fn flags(p: &mut Prover) -> u8 {
+    p.w.list.run.byte("PS_FLAGS")
+}
+
+fn sent(p: &mut Prover) -> u8 {
+    p.w.list.run.shell.finish_frame();
+    let at = equate(p, "ui_sent");
+    p.w.list.run.peek(at, 1)[0]
+}
+
+/// A goal over 31 subgoals, pending, no idle call made.
+fn pending() -> Prover {
+    let (built, n) = fan31();
+    held(built, n)
+}
+
+/// One idle call, run and let finish.
+fn call(p: &mut Prover) {
+    p.allow(1);
+    p.w.list.run.shell.finish_frame();
+}
+
+#[test]
+fn the_line_is_two_hundred_milliseconds_at_6_mhz_in_units_of_256_t_states() {
+    let p = pending();
+    let (line, unit) = (
+        u64::from(equate(&p, "PS_LINE")),
+        u64::from(equate(&p, "PS_UNIT")),
+    );
+    assert_eq!(unit, 256);
+    assert!(
+        (1_200_000..1_200_000 + unit).contains(&(line * unit)),
+        "{} T-states",
+        line * unit
+    );
+}
+
+#[test]
+fn an_account_that_ends_on_the_line_shows_no_mark_and_one_over_it_shows_it_once_before_the_call() {
+    let line = u16::try_from(equate(&pending(), "PS_LINE")).unwrap();
+    for over in [false, true] {
+        let mut p = pending();
+        let fm = equate(&p, "PS_C_FM");
+        p.w.list.run.shell.finish_frame();
+        p.w.list.run.run(200_000);
+        let blits = p.w.list.run.blits();
+        let was = p.w.list.shown();
+        set_cost(&mut p, line - fm + u16::from(over));
+        let phase = p.w.list.run.byte("PS_PHASE");
+        call(&mut p);
+        assert_eq!(cost(&mut p), line + u16::from(over), "the account");
+        assert_eq!(flags(&mut p) & 2, 2 * u8::from(over), "the mark is shown");
+        if !over {
+            assert_eq!(p.w.list.run.blits(), blits, "no frame under the line");
+            assert_ne!(p.w.list.run.byte("PS_PHASE"), phase, "the call ran");
+            continue;
+        }
+        assert_eq!(
+            p.w.list.run.byte("PS_PHASE"),
+            phase,
+            "the mark came before the call"
+        );
+        assert_eq!(p.w.list.run.blits(), blits + 1, "one frame");
+        assert_eq!(sent(&mut p), 0x01, "the title row alone");
+        let list = &mut p.w.list;
+        list.ui.set_busy(true);
+        let want = list.shown();
+        assert_ne!(
+            want, was,
+            "the model's busy frame differs from its pending one"
+        );
+        same_frame("busy", &list.run.frame(), &want);
+        list.run
+            .shell
+            .assert_lcd_holds_the_idle_frame("the busy frame");
+        list.ui.set_busy(false);
+        call(&mut p);
+        assert_eq!(p.w.list.run.blits(), blits + 1, "the mark is drawn once");
+        assert_eq!(cost(&mut p), line + 1, "the account stays");
+        assert!(p.settle(), "the settled frame is drawn");
+        assert_eq!(flags(&mut p) & 2, 0, "the mark is gone with the open");
+        assert_eq!(sent(&mut p), 0xFF, "the settled frame is whole");
+    }
+}
+
+#[test]
+fn a_cold_fm_open_carries_the_account_over_the_line_before_it_runs() {
+    let mut p = pending();
+    close_fm(&mut p);
+    let (line, fm, open) = (
+        equate(&p, "PS_LINE"),
+        equate(&p, "PS_C_FM"),
+        equate(&p, "PS_C_OPEN"),
+    );
+    set_cost(&mut p, line - fm - open + 1);
+    call(&mut p);
+    assert_eq!(p.w.list.run.byte("PS_PHASE"), 2, "fm_drop found fm closed");
+    assert_eq!(flags(&mut p) & 2, 0, "no mark yet");
+    assert_eq!(cost(&mut p), line - open + 1);
+    call(&mut p);
+    assert_eq!(cost(&mut p), line + 1, "the account with the open");
+    assert_eq!(flags(&mut p) & 2, 2, "the mark");
+    assert_eq!(p.w.list.run.byte("PS_PHASE"), 2, "fm_open has not run");
+    assert_eq!(sent(&mut p), 0x01);
+}
+
+#[test]
+fn clear_after_the_mark_pops_to_the_theorem_screen_whole() {
+    let mut p = pending();
+    let line = equate(&p, "PS_LINE");
+    set_cost(&mut p, line);
+    call(&mut p);
+    assert_eq!(flags(&mut p) & 2, 2);
+    p.press(CLEAR, Key::Clear);
+    assert_eq!(p.w.list.run.top_kind(), KIND_THEOREM);
+}
+
+#[test]
+fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture() {
+    let (built, n) = fan31();
+    let busy_title = {
+        let mut p = held(built, n);
+        let line = equate(&p, "PS_LINE");
+        set_cost(&mut p, line);
+        call(&mut p);
+        let frame = p.w.list.run.frame();
+        frame[..96].to_vec()
+    };
+    let mut p = Prover::at(built, n);
+    let before = p.w.list.run.frame();
+    p.w.list.run.shell.app.poke(GATE_COUNT, &[0]);
+    let seen = p.tap_key(F1);
+    assert_eq!(seen, 0, "F1 reached the settled screen");
+    p.w.list.run.run(200_000);
+    assert_eq!(p.w.list.run.byte("PS_PHASE"), 9, "F1 started the refit");
+    assert_eq!(cost(&mut p), 0, "F1 starts the account over");
+    let line = equate(&p, "PS_LINE");
+    let est = equate(&p, "PS_C_FM");
+    let _ = est;
+    set_cost(&mut p, line);
+    call(&mut p);
+    assert_eq!(flags(&mut p) & 2, 2, "the mark is shown");
+    assert_eq!(p.w.list.run.byte("PS_PHASE"), 9, "the refit has not run");
+    let frame = p.w.list.run.frame();
+    assert_eq!(&frame[..96], &busy_title[..], "the title row");
+    assert_eq!(&frame[96..], &before[96..], "the rows of the old picture");
+    assert_eq!(rows_differing(&frame, &before), 0x01);
+    reset_mask_counts();
+    assert!(mask_counts_of(KIND_PROOF).is_empty());
+}

@@ -3,11 +3,13 @@
 //! frame after the idle calls, through the frame rig, so checks a to e run at every frame.
 
 use crate::app::*;
+use crate::frame_rig::Mask;
 use crate::list_rig::*;
 use crate::shellrig::*;
 use crate::theorem_rig::{KIND_THEOREM, *};
 use crate::ui_support::same_frame;
 use mcui::{Key, State};
+use std::collections::BTreeMap;
 
 pub const KIND_PROOF: u8 = 10;
 pub const GATE: u16 = 0xBE00;
@@ -17,6 +19,9 @@ pub const GATE_COUNT: u16 = 0xBE80;
 pub struct Prover {
     pub w: Walker,
     pub frames: usize,
+    /// The partial frames the keys drew, by case, and by the mask each sent.
+    pub cases: BTreeMap<String, usize>,
+    pub masks: BTreeMap<u8, usize>,
 }
 
 /// What the model says about the proof screen that is open.
@@ -30,13 +35,73 @@ pub struct Where {
     pub pending: bool,
 }
 
+/// The model's proof screen in `ui`, when it is the top one.
+pub fn where_of(ui: &mcui::Ui) -> Option<Where> {
+    match ui.state() {
+        State::Proof {
+            path,
+            place,
+            selected,
+            on_goal,
+            scroll,
+            pending,
+            ..
+        } => Some(Where {
+            path,
+            place,
+            selected,
+            on_goal,
+            scroll,
+            pending,
+        }),
+        _ => None,
+    }
+}
+
+/// The rows a settled proof screen's frame changes by when UP or DOWN moves the position from `was` to `now`,
+/// and the case it is, from the model's rule: a scroll of one row moves the six rows of the body (rows 1 to 6),
+/// and any other move changes the old highlight's row, the new one's, and row 1 when the marker appears or goes
+/// (the cursor on the goal with the goal's first row in view). The rows themselves are the model's frames'.
+pub fn proof_mask(was: &Where, now: &Where, before: &[u8], after: &[u8]) -> (Mask, String) {
+    use crate::frame_counts::rows_differing;
+    let delta = now.scroll as isize - was.scroll as isize;
+    if delta != 0 {
+        assert_eq!(delta.abs(), 1, "a key scrolls by one row at most");
+        let who = |on: bool| if on { "goal" } else { "sub" };
+        let name = format!("{}>{} scroll {delta:+}", who(was.on_goal), who(now.on_goal));
+        return (Mask::Exact(0x7E), name);
+    }
+    let rows = rows_differing(before, after);
+    let marker = was.on_goal != now.on_goal && now.scroll == 0;
+    let want = usize::from(!was.on_goal) + usize::from(!now.on_goal) + usize::from(marker);
+    assert_eq!(
+        rows.count_ones() as usize,
+        want,
+        "the model changes the highlights and the marker"
+    );
+    let name = match (was.on_goal, now.on_goal, now.scroll == 0) {
+        (false, false, _) => "sub>sub",
+        (false, true, true) => "sub>goal, marker set",
+        (false, true, false) => "sub>goal, no marker",
+        (true, false, true) => "goal>sub, marker cleared",
+        (true, false, false) => "goal>sub, no marker",
+        (true, true, _) => panic!("a move that changes nothing draws nothing"),
+    };
+    (Mask::Exact(rows), name.to_string())
+}
+
 impl Prover {
     /// The theorem screen of assertion `n` on the last stage of `built`, opened by the list.
     pub fn theorem(built: &'static Built, n: usize) -> Prover {
         let stage = built.stages.len() - 1;
         let mut w = Walker::at(built, None, stage, n);
         w.mirrored = false;
-        let mut p = Prover { w, frames: 0 };
+        let mut p = Prover {
+            w,
+            frames: 0,
+            cases: BTreeMap::new(),
+            masks: BTreeMap::new(),
+        };
         p.gate();
         p
     }
@@ -51,25 +116,7 @@ impl Prover {
 
     /// The model's proof screen, when it is the open one.
     pub fn at_model(&self) -> Option<Where> {
-        match self.w.list.ui.state() {
-            State::Proof {
-                path,
-                place,
-                selected,
-                on_goal,
-                scroll,
-                pending,
-                ..
-            } => Some(Where {
-                path,
-                place,
-                selected,
-                on_goal,
-                scroll,
-                pending,
-            }),
-            _ => None,
-        }
+        where_of(&self.w.list.ui)
     }
 
     /// F3 on the theorem screen: the app pushes the pending proof frame and the model's is compared.
@@ -211,6 +258,7 @@ impl Prover {
     }
 
     fn press_with(&mut self, scan: u8, key: Key, settle: bool) {
+        let was = self.at_model().filter(|w| !w.pending);
         let list = &mut self.w.list;
         let blits = list.run.blits();
         let (before, depth) = (list.shown(), list.ui.depth());
@@ -219,6 +267,10 @@ impl Prover {
         list.ui.press(key);
         list.log.push(key);
         let want = list.shown();
+        let moved = matches!(key, Key::Up | Key::Down)
+            .then(|| (was, where_of(&list.ui).filter(|w| !w.pending)))
+            .and_then(|(was, now)| Some((was?, now?)))
+            .filter(|(was, now)| was != now);
         let now_pending = matches!(list.ui.state(), State::Proof { pending: true, .. });
         let refit = on_proof && key == Key::F1;
         if refit {
@@ -229,6 +281,14 @@ impl Prover {
             self.frames += 1;
         } else if want != before || list.ui.depth() != depth {
             list.run.shell.expect_model(before.clone(), want.clone());
+            if let Some((was, now)) = &moved {
+                let (mask, case) = proof_mask(was, now, &before, &want);
+                if let Mask::Exact(rows) = mask {
+                    *self.masks.entry(rows).or_default() += 1;
+                }
+                *self.cases.entry(case).or_default() += 1;
+                list.run.shell.expect_mask(mask);
+            }
             let frame = list.run.next_blit();
             same_frame(&format!("after {scan:02X}"), &frame, &want);
             self.frames += 1;
