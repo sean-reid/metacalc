@@ -14,6 +14,8 @@ mod library;
 mod log;
 #[path = "eg/mirror.rs"]
 mod mirror;
+#[path = "common/model_state.rs"]
+mod model_state;
 #[path = "eg/moves.rs"]
 mod moves;
 #[path = "eg/oracle.rs"]

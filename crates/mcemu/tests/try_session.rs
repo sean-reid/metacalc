@@ -1,0 +1,36 @@
+//! The editor's engine and the session's two AppVars in the built app: the engine on the kernel
+//! page reading the library through its own stubs, with a workspace the test places, and the
+//! routines that make, find and give back MCWORK and the log. The app is the one `make -C app`
+//! builds, started on the stub OS; the ignored tests start it on the reference OS.
+
+#[allow(dead_code)]
+#[path = "app_pages/app.rs"]
+mod app;
+#[allow(dead_code)]
+#[path = "app_pages/built.rs"]
+mod built;
+#[path = "try_session/engine.rs"]
+mod engine;
+#[allow(dead_code)]
+#[path = "fm/fixture.rs"]
+mod fixture;
+#[path = "eg/mirror.rs"]
+mod mirror;
+#[path = "common/model_state.rs"]
+mod model_state;
+#[allow(dead_code)]
+#[path = "common/realos.rs"]
+mod realos;
+#[path = "try_session/rig.rs"]
+mod rig;
+#[allow(dead_code)]
+#[path = "eg/state.rs"]
+mod state;
+#[allow(dead_code)]
+#[path = "reader/support.rs"]
+mod support;
+#[allow(dead_code)]
+#[path = "ui/support.rs"]
+mod ui_support;
+#[path = "try_session/vars.rs"]
+mod vars;
