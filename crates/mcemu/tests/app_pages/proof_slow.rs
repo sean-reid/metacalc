@@ -43,11 +43,7 @@ fn small() -> Prover {
 fn whole_open() -> u16 {
     let mut p = small();
     p.settle();
-    assert_eq!(
-        flags(&mut p) & 6,
-        0,
-        "the fan's open ends under the slow line"
-    );
+    assert_eq!(p.slow_frames, 0, "the open ends under the slow line");
     let account = cost(&mut p);
     assert!(account > 100, "{account}");
     account
