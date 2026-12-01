@@ -3,6 +3,7 @@
 //! speed and stack of one exit of the enter and one of a key.
 
 use crate::app::*;
+use crate::checkrig::WAIT;
 use crate::list_rig::proofs_three;
 use crate::realos::BASE;
 use crate::shellrig::*;
@@ -214,7 +215,6 @@ fn a_refused_cursor_inside_a_cursor_only_draw_falls_back_to_the_models_whole_fra
         2,
         "the refused call and the full draw's own"
     );
-    assert_eq!(walker.var("scr_patch"), 0, "the fallback stores 0");
     assert!(
         calls.iter().any(|c| matches!(c, Call::Invert { .. })),
         "the model inverts the cursor's rectangles"
@@ -225,6 +225,25 @@ fn a_refused_cursor_inside_a_cursor_only_draw_falls_back_to_the_models_whole_fra
         "the next move draws, and the rig holds it to the cursor's rows"
     );
     assert_eq!(walker.var("scr_patch"), 1, "the next move is cursor only");
+}
+
+/// scr_patch as the draw of a DOWN leaves it, read where the draw has ended and the blit has not run, so
+/// that no idle step has stored 0 in it.
+fn patch_at_the_blit(refuse: bool) -> u8 {
+    let (built, n, _) = many();
+    let mut walker = Walker::at(built, None, 0, n);
+    if refuse {
+        walker.list.fail_at(0, "far_fm_cursor", 1, 0x5D);
+    }
+    tap(&mut walker.list, DOWN);
+    walker.list.run.run_to("far_ui_blit", WAIT);
+    walker.var("scr_patch")
+}
+
+#[test]
+fn a_cursor_only_draw_leaves_scr_patch_set_and_the_fallback_to_a_full_draw_clears_it() {
+    assert_eq!(patch_at_the_blit(false), 1, "the cursor only draw's patch");
+    assert_eq!(patch_at_the_blit(true), 0, "the fallback stores 0");
 }
 
 #[test]

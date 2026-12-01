@@ -164,7 +164,6 @@ fn draw_cases(
         2,
         "the refused call and the full draw's own ran"
     );
-    assert_eq!(walker.var("scr_patch"), NO_PATCH, "the fallback stores 0");
     vec![
         ("draw, cursor only", cursor),
         ("draw, body only", body),
