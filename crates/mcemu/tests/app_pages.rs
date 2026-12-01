@@ -436,6 +436,8 @@ mod theorem_slow;
 mod theorem_stay;
 #[path = "app_pages/theorem_straddle.rs"]
 mod theorem_straddle;
+#[path = "app_pages/theorem_then.rs"]
+mod theorem_then;
 #[path = "app_pages/theorem_title.rs"]
 mod theorem_title;
 #[path = "app_pages/tick.rs"]
