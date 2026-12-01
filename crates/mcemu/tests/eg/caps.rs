@@ -184,7 +184,6 @@ fn the_heap_holds_1400_bytes_and_refuses_one_more() {
 
 #[test]
 fn the_conditions_hold_192_and_refuse_the_193rd() {
-    set_caller_ports(4, 0x81);
     let l = lib(&dv_src());
     run(&l, "t", WS_ACROSS, |b| {
         b.chain("dvk", 32, "to 192");

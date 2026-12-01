@@ -176,6 +176,7 @@ pub fn sweep(name: &str, base: u16, range: Range<usize>, every: usize, quiet: bo
     let mirror = Mirror::new(&db, catalog.clone(), &bytes);
     let mut tally = Tally::default();
     let mut eg = Eg::new(&bytes, base);
+    eg.watch = false;
     if quiet {
         eg.probe_stack();
     }

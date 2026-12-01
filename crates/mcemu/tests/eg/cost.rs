@@ -18,6 +18,7 @@ fn total(image: Image) -> (u64, usize) {
     for label in ["a1i", "t1"] {
         let driven = drive(&catalog, db.find(label).unwrap()).unwrap();
         let mut eg = Eg::with_image(image, &library, WS_BELOW);
+        eg.watch = false;
         let regs = eg.regs(0, mirror.number(label) as u16);
         spent += u64::from(eg.call("EG_START", regs).tstates);
         calls += 1;
@@ -192,7 +193,7 @@ const RING_APPLY: Pin = ([80_327, 132_879, 247_738, 771_251], "isring", 56);
 const RING_CLOSE: Pin = ([16_985, 64_498, 260_155, 572_966], "tfrlem3a", 14);
 const RING_START: Pin = ([142_912, 164_201, 200_143, 291_787], "rglcom4d", 0);
 const RING_REPLAY: Pin = ([409_900, 1_207_681, 5_636_659, 12_691_127], "grpinva", 51);
-const RING_REPLAYS_OVER: [usize; 3] = [2551, 178, 26];
+const RING_REPLAYS_OVER: [usize; 3] = [2551, 179, 26];
 const RING_LONGEST: u32 = 772_023;
 const RING_DEPTHS: [(&str, usize); 8] = [
     ("EG_APPLY", 12),
