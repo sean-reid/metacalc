@@ -34,6 +34,7 @@ fn in_prop(lib: &mcui::data::Lib, want: impl Fn(&Facts) -> bool) -> usize {
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn the_first_frame_of_each_kind_of_theorem_from_each_stage_of_the_shipped_list_is_the_models() {
+    reset_kinds();
     let lib = lib_of(shipped_staged());
     let kinds = [
         (
@@ -66,11 +67,18 @@ fn the_first_frame_of_each_kind_of_theorem_from_each_stage_of_the_shipped_list_i
             w.hold_preview();
         }
     }
+    assert_theorem_walk(
+        "the first frame of each kind of theorem from eac",
+        (0, 0, 12),
+        489,
+        489,
+    );
 }
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn every_key_of_the_screen_on_a_scrolling_theorem_draws_the_models_frame_on_the_reference_os() {
+    reset_kinds();
     let lib = lib_of(shipped_staged());
     let n = in_prop(&lib, |f| f.hyps >= 3 && f.rows > 6 && !f.large);
     let mut w = walker(PROP);
@@ -90,11 +98,18 @@ fn every_key_of_the_screen_on_a_scrolling_theorem_draws_the_models_frame_on_the_
             ("F1", 20, 11),
         ],
     );
+    assert_theorem_walk(
+        "every key of the screen on a scrolling theorem d",
+        (80, 34, 1),
+        266,
+        152,
+    );
 }
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn a_theorem_opened_after_a_check_of_prop_shows_the_marks_the_check_left() {
+    reset_kinds();
     let lib = lib_of(shipped_staged());
     let mut list = Lister::on_rom(PROP);
     let started = std::time::Instant::now();
@@ -147,11 +162,18 @@ fn a_theorem_opened_after_a_check_of_prop_shows_the_marks_the_check_left() {
         marks[2], unchecked_mark,
         "a theorem the check did not reach is unchecked"
     );
+    assert_theorem_walk(
+        "a theorem opened after a check of prop shows the",
+        (0, 0, 3),
+        21,
+        21,
+    );
 }
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn fold_unfold_the_soft_keys_and_clear_are_the_models_on_the_reference_os() {
+    reset_kinds();
     let lib = lib_of(shipped_staged());
     let n = in_prop(&lib, |f| f.folded && !f.large);
     let mut w = walker(PROP);
@@ -168,4 +190,10 @@ fn fold_unfold_the_soft_keys_and_clear_are_the_models_on_the_reference_os() {
     w.hold_preview();
     assert!(w.key(CLEAR, Key::Clear), "Libraries is drawn");
     assert_eq!(w.list.run.top_kind(), KIND_LIBRARIES);
+    assert_theorem_walk(
+        "fold unfold the soft keys and clear are the mode",
+        (7, 2, 3),
+        165,
+        156,
+    );
 }

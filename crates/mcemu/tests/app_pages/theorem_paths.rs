@@ -314,15 +314,20 @@ pub fn scrolls(site: &Site, speed: u8) -> (BTreeMap<String, u16>, Vec<String>) {
     (found, missing)
 }
 
-/// The depth of theorem_draw for a frame where `visible` of the statements have a row in the window, which
-/// is asserted to be fewer than the statements, from the frame the key left and the mirror's rows.
+/// The depth of theorem_draw for a full draw, the first frame after a notice is closed, where `visible` of
+/// the statements have a row in the window, which is asserted to be fewer than the statements, from the
+/// frame the draw is given and the mirror's rows.
 pub fn draw_with_a_skipped_statement(site: &Site, speed: u8) -> u16 {
     let mut walker = (site.open)(site.skip);
     let hyps = site.lib.statement(site.skip).hyps.len();
-    walker.list.run.m().press_key(DOWN);
+    walker.tap(F3);
+    walker.list.run.run(300_000);
+    walker.list.run.m().press_key(CLEAR);
     let run = &mut walker.list.run;
     let at = run.shell.app.label("theorem_draw");
     run.run_to_addr("theorem_draw", at, crate::checkrig::WAIT);
+    let patch = run.shell.app.label("scr_patch");
+    assert_eq!(run.peek(patch, 1)[0], 0, "a full draw");
     let frame = walker.frame();
     let scroll = usize::from(u16::from_le_bytes([frame[6], frame[7]]));
     let (starts, total) = walker.mirror().starts();
@@ -339,7 +344,7 @@ pub fn draw_with_a_skipped_statement(site: &Site, speed: u8) -> u16 {
     assert!(visible < hyps + 1, "a statement is skipped");
     assert!(visible >= 1, "a statement is drawn");
     let t = crate::theorem_depth::trace_here(&mut walker.list.run, "theorem_draw", true, speed);
-    walker.list.run.m().release_key(DOWN);
+    walker.list.run.m().release_key(CLEAR);
     kept("the draw with a skipped statement", &[t], speed, true)
 }
 

@@ -5,7 +5,7 @@ use crate::support::*;
 
 const IY: u16 = 0x2468;
 
-fn longest(bytes: &[u8]) -> (u16, u8, Vec<String>) {
+pub fn longest(bytes: &[u8]) -> (u16, u8, Vec<String>) {
     let all = statements(&decoded(bytes));
     all.into_iter().max_by_key(|(_, _, t)| t.len()).unwrap()
 }
@@ -72,6 +72,7 @@ fn calls(n: u16, k: u8) -> Vec<(&'static str, Regs, u8)> {
             ok,
         ),
         ("FM_DRAW", regs(0, (94 << 8) | 1, 8), ok),
+        ("FM_PASS", regs(0, (94 << 8) | 1, 8), ok),
         ("FM_STATEMENT", regs(n, 0x77, 0), code("FM_ERR_INDEX")),
         ("FM_NODES", regs(0, 0, 0), code("FM_ERR_INDEX")),
         ("FM_STATEMENT", regs(0x7FFF, 0xFF, 0), code("FM_ERR_INDEX")),
@@ -131,6 +132,7 @@ fn a_routine_on_a_closed_fm_returns_not_open_and_hands_the_state_back_too() {
             ("FM_SPAN", Regs::default()),
             ("FM_CLIP", Regs::default()),
             ("FM_DRAW", Regs::default()),
+            ("FM_PASS", Regs::default()),
         ] {
             let out = fm.rig.call(target, Regs { iy: IY, ..regs });
             assert_eq!(out.status(), code("FM_ERR_NOT_OPEN"), "{target}");
@@ -179,6 +181,12 @@ fn sweep(fm: &mut Fm, target: &str, regs: Regs, port7: u8, cached: bool) -> usiz
         "FM_FOLD" => {
             assert_eq!(fm.fold(3, 0).status(), 0);
         }
+        "FM_PASS" => {
+            assert_eq!(fm.cursor(NO_CURSOR).status(), 0);
+            fm.clear();
+            assert_eq!(fm.draw(1, 0, 94, (0, 8)).status(), 0);
+            assert_eq!(fm.cursor(3).status(), 0);
+        }
         "FM_NODES" if !cached => {
             assert_eq!(fm.statement(n, k).status(), 0);
         }
@@ -206,6 +214,12 @@ fn sweep(fm: &mut Fm, target: &str, regs: Regs, port7: u8, cached: bool) -> usiz
         assert_eq!(fm.draw(1, 0, 94, (0, 8)).status(), 0);
         assert_ne!(fm.frame(), frame, "the cursor shows in the frame");
         clear(fm);
+    }
+    if target == "FM_PASS" {
+        assert_eq!(fm.cursor(NO_CURSOR).status(), 0);
+        fm.clear();
+        assert_eq!(fm.draw(1, 0, 94, (0, 8)).status(), 0);
+        assert_ne!(fm.frame(), frame, "the pass inverts the node");
     }
     let rows = fm.rows(94).bc;
     let nodes = target == "FM_NODES";
@@ -293,6 +307,7 @@ fn an_interrupt_in_the_entry_or_the_exit_of_a_session_changes_nothing() {
             ..Regs::default()
         };
         assert!(sweep(&mut fm, "FM_CURSOR", cursor, port7, false) > 600);
+        assert!(sweep(&mut fm, "FM_PASS", draw, port7, false) > 800);
         assert_eq!(count(fm.folded(3)) & 2, 2, "node 3 folds");
         let fold = Regs {
             de: (1 << 8) | 3,

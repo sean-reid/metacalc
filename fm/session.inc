@@ -74,6 +74,10 @@ fm_cursor:
 	ld ix,cursor_body
 	jr fm_enter
 
+fm_pass:
+	ld ix,pass_body
+	jp fm_enter
+
 fm_draw:
 	ld ix,draw_body
 

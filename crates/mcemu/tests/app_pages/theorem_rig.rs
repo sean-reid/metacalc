@@ -3,6 +3,7 @@
 //! compared with the model's.
 
 use crate::app::*;
+use crate::frame_rig::Mask;
 use crate::idlerig_watch::KBD_SCAN;
 use crate::list_rig::*;
 use crate::shellrig::*;
@@ -12,6 +13,7 @@ use mcui::canvas::{CONTENT_ROWS, STATEMENT_WIDTH, text_width};
 use mcui::data::Lib;
 use mcui::fold::{Fit, fit, fit_one, layout};
 use mcui::{Installed, Key, State, Status};
+use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 pub const KIND_THEOREM: u8 = 7;
@@ -96,6 +98,141 @@ pub fn facts(lib: &Lib, i: usize) -> Facts {
     }
 }
 
+/// The text rows of the window a cursor on (`s`, `node`) is drawn on with the view at `scroll`: the
+/// pieces of the node, or the marker's row, which is the statement's first, for node 0.
+pub fn cursor_rows(mirror: &Mirror, s: usize, node: usize, scroll: usize) -> u8 {
+    let (top, bottom) = if node == 0 {
+        let (starts, _) = mirror.starts();
+        (starts[s], starts[s] + 1)
+    } else {
+        mirror.span(s, node)
+    };
+    (top..bottom)
+        .filter(|r| (scroll..scroll + CONTENT_ROWS).contains(r))
+        .fold(0, |mask, r| mask | 1 << (1 + r - scroll))
+}
+
+thread_local! {
+    static KINDS: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
+    static QUIET: Cell<(usize, u32, u32)> = const { Cell::new((0, 0, 0)) };
+}
+
+/// T-states a key that draws nothing may take from scr_key's entry to its return.
+const KEY_CAP: u32 = 1_000_000;
+
+/// How many keys `Walker::press` ran to scr_key's return since the thread began, the dearest one's
+/// T-states and the last one's.
+pub fn quiet_keys() -> (usize, u32, u32) {
+    QUIET.get()
+}
+
+/// Asserts the walk since `reset_kinds` drew exactly `(cursor, body, full)` theorem frames by the model's
+/// rule, that `frames` frames were checked in all, `held_full` of them held to a mask of FFh, and that
+/// each had its forced full draw and its model pair.
+#[track_caller]
+pub fn assert_theorem_walk(
+    what: &str,
+    want: (usize, usize, usize),
+    frames: usize,
+    held_full: usize,
+) {
+    assert_walk_checks(what, want, (frames, frames, frames), held_full);
+}
+
+/// `assert_theorem_walk` for a walk where the checks cannot be equal: `checks` is (frames, forced,
+/// bounded) exactly. A forced draw is not compared on a frame a refusal can still decide, and a frame
+/// the walk does not pair with a model's (the checking screen's, a screen another test's rig drew) is
+/// not bounded.
+#[track_caller]
+pub fn assert_walk_checks(
+    what: &str,
+    want: (usize, usize, usize),
+    checks: (usize, usize, usize),
+    held_full: usize,
+) {
+    let (cursor, body, full, counts) = walk_frames();
+    println!("{what}: {counts:?}, {} keys drew nothing", quiet_keys().0);
+    assert_eq!((cursor, body, full), want, "{what}: theorem frames by kind");
+    assert_eq!(
+        (counts.frames, counts.forced, counts.bounded),
+        checks,
+        "{what}: frames checked, with a forced full draw, with a model pair"
+    );
+    assert_eq!(counts.full, held_full, "{what}: frames held to FFh");
+}
+
+/// Starts the counts of a walk: the frame checks' and the kinds'.
+pub fn reset_kinds() {
+    KINDS.set((0, 0));
+    QUIET.set((0, 0, 0));
+    crate::frame_rig::reset_mask_counts();
+}
+
+/// What the walk since `reset_kinds` drew of the theorem screen: the frames after a key that moved the
+/// cursor only, those after a key that drew rows 1 to 6 only, every other theorem frame (the first, and
+/// those after an enter, a notice popped or a refresh), and what the checks counted over all screens.
+pub fn walk_frames() -> (usize, usize, usize, crate::frame_rig::Counts) {
+    let (cursor, body) = KINDS.get();
+    let theorem: usize = crate::frame_rig::mask_counts_of(KIND_THEOREM)
+        .values()
+        .sum();
+    (
+        cursor,
+        body,
+        theorem - cursor - body,
+        crate::frame_rig::thread_counts(),
+    )
+}
+
+/// The rows a theorem key that drew a frame sends, from the model's states before and after: a move
+/// that keeps the scroll and the folds sends the rows of the old cursor and the new one, which may
+/// include a row where both flip and the frames do not differ; any other frame that follows a key
+/// on this screen redraws rows 1 to 6 only, and the title and keys rows are then the same.
+/// None when either state is not a theorem.
+pub fn theorem_mask(
+    before: &State,
+    after: &State,
+    mirror: &Mirror,
+    frames: (&[u8], &[u8]),
+) -> Option<Mask> {
+    let (
+        State::Theorem {
+            statement: s0,
+            node: n0,
+            scroll: c0,
+            folded: f0,
+            ..
+        },
+        State::Theorem {
+            statement: s1,
+            node: n1,
+            scroll: c1,
+            folded: f1,
+            ..
+        },
+    ) = (before, after)
+    else {
+        return None;
+    };
+    if f0 == f1 && c0 == c1 {
+        assert_eq!(mirror.folded(), *f1, "the mirror's folds are the model's");
+        let old = cursor_rows(mirror, *s0, *n0, *c0);
+        let new = cursor_rows(mirror, *s1, *n1, *c1);
+        KINDS.set((KINDS.get().0 + 1, KINDS.get().1));
+        return Some(Mask::Exact(old | new));
+    }
+    for row in [0, 7] {
+        let at = row * 96..(row + 1) * 96;
+        assert_eq!(
+            frames.0[at.clone()],
+            frames.1[at],
+            "row {row} of a frame that draws rows 1 to 6 only"
+        );
+    }
+    KINDS.set((KINDS.get().0, KINDS.get().1 + 1));
+    Some(Mask::Exact(0x7E))
+}
+
 /// The app and the model together, on a theorem screen or the list above it.
 pub struct Walker {
     pub list: Lister,
@@ -121,9 +258,16 @@ fn wait_for_blits(list: &mut Lister, want: u16) {
     panic!("the blit was never counted");
 }
 
+/// Where scr_key was entered: the clock, and the address it returns to.
+#[derive(Clone, Copy)]
+pub struct Entered {
+    pub clock: u32,
+    pub ret: u16,
+}
+
 /// `Lister::tap` that waits for scr_key's counter, which an interrupt taken in the 100 T-states after
-/// the key is let go can delay.
-pub fn tap(list: &mut Lister, scan: u8) {
+/// the key is let go can delay. Returns where scr_key was entered.
+pub fn tap(list: &mut Lister, scan: u8) -> Entered {
     let code = u16::from(code_of(scan));
     let before = list.run.scr_keys();
     let scans = list.run.scans_since_release();
@@ -149,6 +293,15 @@ pub fn tap(list: &mut Lister, scan: u8) {
         }
         list.run.m().resume(1);
     }
+    let entered = {
+        let m = list.run.m();
+        let sp = m.regs().sp;
+        let at = m.read_ram(sp, 2);
+        Entered {
+            clock: m.clock(),
+            ret: u16::from_le_bytes([at[0], at[1]]),
+        }
+    };
     list.run.release(scan);
     for _ in 0..200 {
         if list.run.scr_keys() > before {
@@ -161,12 +314,13 @@ pub fn tap(list: &mut Lister, scan: u8) {
         before + 1,
         "{scan:02X} reached scr_key"
     );
+    entered
 }
 
 impl Walker {
     /// Taps `scan` as `tap` does.
     pub fn tap(&mut self, scan: u8) {
-        tap(&mut self.list, scan);
+        let _ = tap(&mut self.list, scan);
     }
 
     /// Taps `scan` and does the model's `key`, as `Lister::key` does, and compares the frame the key
@@ -179,6 +333,7 @@ impl Walker {
         let blits = list.run.blits();
         let (before, depth) = (list.shown(), list.ui.depth());
         let was = crate::dist_rig::top_of(&list.ui.state());
+        let state = list.ui.state();
         tap(list, scan);
         list.ui.press(key);
         if let (Some(was), Some(now)) = (was, crate::dist_rig::top_of(&list.ui.state())) {
@@ -189,6 +344,11 @@ impl Walker {
         list.log.push(key);
         let want = list.shown();
         let drew = want != before || list.ui.depth() != depth;
+        if let (true, Some(mirror)) = (drew, self.mirror.as_ref())
+            && let Some(mask) = theorem_mask(&state, &list.ui.state(), mirror, (&before, &want))
+        {
+            list.run.shell.expect_mask(mask);
+        }
         if drew {
             list.run.shell.expect_model(before.clone(), want.clone());
             let frame = list.run.next_blit();
@@ -322,7 +482,8 @@ impl Walker {
         let blits = list.run.blits();
         let (before, depth) = (list.shown(), list.ui.depth());
         let was = crate::dist_rig::top_of(&list.ui.state());
-        tap(list, scan);
+        let state = list.ui.state();
+        let entered = tap(list, scan);
         list.ui.press(key);
         if let (Some(was), Some(now)) = (was, crate::dist_rig::top_of(&list.ui.state())) {
             list.run
@@ -332,6 +493,11 @@ impl Walker {
         list.log.push(key);
         let want = list.shown();
         let drew = want != before || list.ui.depth() != depth;
+        if let (true, Some(mirror)) = (drew, self.mirror.as_ref())
+            && let Some(mask) = theorem_mask(&state, &list.ui.state(), mirror, (&before, &want))
+        {
+            list.run.shell.expect_mask(mask);
+        }
         if drew {
             list.run.shell.expect_model(before.clone(), want.clone());
             let frame = list.run.next_blit();
@@ -339,7 +505,12 @@ impl Walker {
             wait_for_blits(list, blits + 1);
             list.run.run(2_000);
         } else {
-            list.run.run(300_000);
+            let what = format!("the return of scr_key after {scan:02X}");
+            list.run.run_to_addr(&what, entered.ret, KEY_CAP);
+            let spent = list.run.m().clock().wrapping_sub(entered.clock);
+            let (count, most, _) = QUIET.get();
+            QUIET.set((count + 1, most.max(spent), spent));
+            list.run.run(2_000);
             same_frame(
                 &format!("after {scan:02X}, none drawn"),
                 &list.run.frame(),
@@ -438,15 +609,18 @@ impl Walker {
         self.mirror = None;
         let list = &mut self.list;
         let depth = list.run.depth();
+        let before = list.shown();
+        list.log.push(Key::Clear);
+        let pending = list.replayed();
+        let want = model::frame(&pending);
+        list.run.shell.expect_model(before, want.clone());
         tap(list, CLEAR);
         let blits = list.run.blits();
         let frame = list.run.next_blit();
         list.seen = (list.var("LV_PREVIEW"), list.var("LV_COUNT"));
         wait_for_blits(list, blits + 1);
         list.run.run(2_000);
-        list.log.push(Key::Clear);
-        let pending = list.replayed();
-        same_frame("back to the list", &frame, &model::frame(&pending));
+        same_frame("back to the list", &frame, &want);
         list.ui = pending;
         assert_eq!(list.run.depth(), depth - 1);
         assert_eq!(list.run.top_kind(), KIND_LIST);
@@ -462,15 +636,14 @@ impl Walker {
     pub fn excursion(&mut self, scan: u8, key: Key) {
         let depth = self.list.run.depth();
         let blits = self.list.run.blits();
+        let notice = model::unavailable(self.built.stage_name(self.stage));
+        let before = self.list.shown();
+        self.list.run.shell.expect_model(before, notice.clone());
         self.tap(scan);
         let frame = self.list.run.next_blit();
         wait_for_blits(&mut self.list, blits + 1);
         self.list.run.run(2_000);
-        same_frame(
-            &format!("{scan:02X}"),
-            &frame,
-            &model::unavailable(self.built.stage_name(self.stage)),
-        );
+        same_frame(&format!("{scan:02X}"), &frame, &notice);
         assert_eq!(self.list.run.depth(), depth + 1);
         assert_eq!(self.list.run.top_kind(), KIND_NOTICE);
         assert_eq!(self.list.run.blits(), blits + 1);

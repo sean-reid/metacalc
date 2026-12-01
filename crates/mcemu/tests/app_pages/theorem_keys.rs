@@ -37,6 +37,7 @@ pub fn pressed(walker: &mut Walker, scan: u8, key: Key, drew: bool, what: &str) 
 
 #[test]
 fn f5_a_letter_and_a_key_that_does_nothing_answer_stay_and_change_no_byte() {
+    reset_kinds();
     let built = with_library();
     let lib = lib_of(built);
     let (n, _) = find(&lib, |f| f.hyps >= 6 && f.rows > 6 && !f.large);
@@ -64,10 +65,17 @@ fn f5_a_letter_and_a_key_that_does_nothing_answer_stay_and_change_no_byte() {
         assert_eq!(walker.list.run.blits(), blits, "{at}: no blit");
         assert_eq!(walker.list.run.depth(), depth, "{at}: depth");
     }
+    assert_theorem_walk(
+        "f5 a letter and a key that does nothing answer stay and chan",
+        (0, 0, 1),
+        7,
+        7,
+    );
 }
 
 #[test]
 fn the_cursor_stays_at_the_ends_and_hops_between_the_last_hypothesis_and_the_conclusion() {
+    reset_kinds();
     let built = with_library();
     let lib = lib_of(built);
     let (n, f) = find(&lib, |f| f.hyps >= 6 && f.rows > 6 && !f.large);
@@ -109,6 +117,12 @@ fn the_cursor_stays_at_the_ends_and_hops_between_the_last_hypothesis_and_the_con
         "left at the first statement",
     );
     assert_eq!(cursor(&walker), (0, 0));
+    assert_theorem_walk(
+        "the cursor stays at the ends and hops between the last hypot",
+        (5, 7, 1),
+        19,
+        7,
+    );
 }
 
 /// A library of `axioms` of the given hypotheses, each `|- ph`, in blocks of their own.
@@ -147,6 +161,7 @@ pub fn index_of(built: &Built, label: &str) -> usize {
 
 #[test]
 fn six_and_seven_rows_of_one_node_statements_scroll_as_the_model_does() {
+    reset_kinds();
     let built = built_of("theorem-rows", &[("rows6", 5), ("rows7", 6), ("rows8", 7)]);
     for (label, rows, up_draws) in [("rows6", 6, 0), ("rows7", 7, 1), ("rows8", 8, 2)] {
         let n = index_of(built, label);
@@ -170,10 +185,17 @@ fn six_and_seven_rows_of_one_node_statements_scroll_as_the_model_does() {
         assert_eq!(downs, up_draws, "{label}: the Down keys that draw");
         assert_eq!(scroll(&walker), rows.saturating_sub(6), "{label}: and back");
     }
+    assert_theorem_walk(
+        "six and seven rows of one node statements scroll as the mode",
+        (0, 6, 3),
+        24,
+        18,
+    );
 }
 
 #[test]
 fn a_key_that_moves_nothing_brings_the_view_back_and_answers_with_a_frame() {
+    reset_kinds();
     let built = built_of("theorem-rows", &[("rows6", 5), ("rows7", 6), ("rows8", 7)]);
     let n = index_of(built, "rows8");
     let mut walker = Walker::at(built, None, 0, n);
@@ -205,10 +227,17 @@ fn a_key_that_moves_nothing_brings_the_view_back_and_answers_with_a_frame() {
         false,
         "right again, nothing to bring back",
     );
+    assert_theorem_walk(
+        "a key that moves nothing brings the view back and answers wi",
+        (0, 3, 1),
+        10,
+        7,
+    );
 }
 
 #[test]
 fn f5_with_the_view_scrolled_away_brings_it_back_as_the_model_does() {
+    reset_kinds();
     let built = with_library();
     let lib = lib_of(built);
     let (n, _) = find(&lib, |f| f.hyps >= 6 && f.rows > 6 && !f.large);
@@ -220,10 +249,17 @@ fn f5_with_the_view_scrolled_away_brings_it_back_as_the_model_does() {
     pressed(&mut walker, F5, Key::F5, true, "F5 with the view away");
     assert_eq!(walker.frame()[8], 1);
     pressed(&mut walker, F5, Key::F5, false, "F5 again");
+    assert_theorem_walk(
+        "f5 with the view scrolled away brings it back as the model d",
+        (45, 22, 1),
+        74,
+        7,
+    );
 }
 
 #[test]
 fn a_scroll_key_that_keeps_the_cursor_in_view_leaves_following_on_through_a_fold_and_a_notice() {
+    reset_kinds();
     let built = with_library();
     let lib = lib_of(built);
     let (n, f) = find(&lib, |f| f.hyps >= 6 && f.rows > 6 && !f.large);
@@ -265,6 +301,12 @@ fn a_scroll_key_that_keeps_the_cursor_in_view_leaves_following_on_through_a_fold
         walker.press(scan, key);
     }
     walker.excursion(F3, Key::F3);
+    assert_theorem_walk(
+        "a scroll key that keeps the cursor in view leaves following ",
+        (12, 5, 2),
+        26,
+        9,
+    );
 }
 
 /// Takes the cursor through the nodes in preorder, unfolding as it goes, to the `skip`th one a refit would
@@ -315,6 +357,7 @@ pub fn onto_a_folded_node(walker: &mut Walker) {
 
 #[test]
 fn a_keys_walk_on_a_hidden_node_answers_with_a_frame_only_when_one_changes() {
+    reset_kinds();
     let built = with_library();
     let lib = lib_of(built);
     let (n, _) = find(&lib, |f| f.hyps >= 6 && f.rows > 6 && !f.large);
@@ -353,6 +396,12 @@ fn a_keys_walk_on_a_hidden_node_answers_with_a_frame_only_when_one_changes() {
         "{hidden_presses} keys were pressed on a hidden node"
     );
     assert_eq!(stays, hidden_presses, "every one of them stayed");
+    assert_theorem_walk(
+        "a keys walk on a hidden node answers with a frame only when ",
+        (297, 69, 8),
+        402,
+        36,
+    );
 }
 
 impl Lister {
@@ -399,6 +448,7 @@ impl Lister {
 
 #[test]
 fn assertion_numbers_past_255_open_with_their_frames_and_the_list_s_cursor_in_the_frame() {
+    reset_kinds();
     let src: String = (0..300).map(|i| format!("a{i} $a |- ph $.\n")).collect();
     let built = around("theorem-300", &crate::fixture::custom(&src));
     let lib = lib_of(built);
@@ -420,4 +470,10 @@ fn assertion_numbers_past_255_open_with_their_frames_and_the_list_s_cursor_in_th
         walker.back();
         walker.hold_preview();
     }
+    assert_theorem_walk(
+        "assertion numbers past 255 open with their frames and the li",
+        (0, 0, 3),
+        10,
+        10,
+    );
 }
