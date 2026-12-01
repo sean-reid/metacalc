@@ -58,7 +58,8 @@
 ; Body only: text rows 1 to 6 are cleared and every statement drawn, the title and the keys staying as the last frame
 ; left them, which every scroll and fold keeps since the title is the enter's and the keys are fixed; the blit sends
 ; 7Eh. A status from fm_select, fm_cursor or fm_pass stores 0 in scr_patch and draws everything from the clear.
-; A full draw pays 27 T-states for the flag and 36 for each statement for theorem_seat's call.
+; A full draw pays 27 T-states for the flag and the call of theorem_seat for each statement: 78 on the first frame of a
+; one statement assertion and 441 on ring's rglcom4d, the dearest.
 ;
 ; Registers: each routine below may destroy AF BC DE HL and IX.
 ; theorem_enter  in: HL = the frame. Asks the store whether the table is the library's, builds the title,
@@ -95,8 +96,8 @@
 ;                list_key. Out: A = SCR_PUSH.
 ; Interrupts and speed: every routine returns with both as at the call, and the screen writes no port 20h and
 ; executes no DI. fm's sessions and the reader's reads turn interrupts off for their own length and give the
-; caller's state back, so the longest stretch with interrupts off is one session: 1,282,260 T-states in an
-; open, the fit of ring's rglcom4d, and 79,792 in a move. The fit runs in the enter, so a tap
+; caller's state back, so the longest stretch with interrupts off is one session: 1,282,844 T-states in an
+; open, the fit of ring's rglcom4d, and 63,540 in a move and 70,942 in a fold. The fit runs in the enter, so a tap
 ; inside it is lost.
 ; Stack, in bytes written below the stack pointer at the entry, the caller's return address counted, with
 ; interrupts masked, the same on both OSes unless said: list_key 8 for ENTER and F1; theorem_enter 24 on the
@@ -112,13 +113,15 @@
 ; the scroll case of a statement of one node Down and Up 12 with a row to scroll to, and with none 10 while
 ; byte 8 is 1 and 12 while it is 0. An interrupt that lands in a call adds the handler's bytes.
 ; Cost, in T-states at 6 MHz on the reference OS: the key that opens an assertion, the enter and the first frame
-; take a median of 327,407 and at most 764,675 over prop's 779 assertions, and 296,770 and at most 1,784,609
-; (297.4 ms, rglcom4d) over ring's 3,326, 6 of them over 200 ms and none over 300 ms, rglcom4d being the key
-; 926, the enter 1,517,074 and the first frame 266,609; a cursor move with its frame, over every node of ring's
-; 50 largest assertions and of every 97th of the rest, takes 269,382 at the median and 340,239 at most
-; (df-rng, Down to node 63), 249 of 4,872 over 300,000, the worst being the key 56,666, the draw 209,786 and
-; the blit 73,787; a fold with its frame 296,399 at the median and 393,485 at most (df-rng, Enter at node 68),
-; 134 of 322 over, the worst being the key 109,835, the draw 209,863 and the blit 73,787.
+; take a median of 327,762 and at most 765,695 over prop's 779 assertions, and 297,075 and at most 1,785,762
+; (297.6 ms, rglcom4d) over ring's 3,326, 6 of them over 200 ms and none over 300 ms, rglcom4d being the key
+; 926, the enter 1,517,760 and the first frame 267,076; a cursor move with its frame, over every node of ring's
+; 50 largest assertions and of every 97th of the rest, takes 62,091 at the median and 270,866 at most
+; (df-ring, Up to node 5, a scroll: the key 31,764, the draw 181,604 and the blit 57,498), none of 4,872 over
+; 300,000; the 4,821 of them that move the cursor only take 32,528 to 179,296 and 61,853 at the median; an
+; unfold with its frame 245,093 at the median and 342,894 at most (df-rng, Enter at node 68: the key 109,891,
+; the draw 175,505 and the blit 57,498), 17 of 322 over; a fold of what was unfolded 248,109 and 355,857 at most,
+; 21 of 322 over.
 
 THM_ROWS	.equ 6
 THM_PATCH_CURSOR	.equ 1

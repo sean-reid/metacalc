@@ -425,8 +425,8 @@ fn on_the_reference_os_opening_every_assertion_of_prop_and_ring_costs_what_the_h
             PROP,
             Summary {
                 runs: 779,
-                median: 327_407,
-                worst: 764_675,
+                median: 327_762,
+                worst: 765_695,
                 over_200_ms: 0,
                 over_budget: 0,
             },
@@ -443,8 +443,8 @@ fn on_the_reference_os_opening_every_assertion_of_prop_and_ring_costs_what_the_h
             RING,
             Summary {
                 runs: 3326,
-                median: 296_770,
-                worst: 1_784_609,
+                median: 297_075,
+                worst: 1_785_762,
                 over_200_ms: 6,
                 over_budget: 0,
             },
@@ -571,7 +571,7 @@ fn on_the_reference_os_the_longest_stretch_with_interrupts_off_in_an_open_and_in
     }
     let moves = stats.moves.iter().max().unwrap();
     let folds = stats.folds.iter().max().unwrap();
-    within("the longest stretch in an open", most_open, 1_282_260);
+    within("the longest stretch in an open", most_open, 1_282_844);
     within("the longest stretch in a move", moves.0, 63_540);
     within("the longest stretch in a fold", folds.0, 70_942);
     println!(

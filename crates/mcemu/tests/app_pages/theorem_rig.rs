@@ -116,15 +116,42 @@ thread_local! {
     static KINDS: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
 }
 
-/// The theorem frames the walkers of this thread drew since `reset_kinds`, by the model's rule: those
-/// that follow a key keeping the scroll and the folds (cursor only) and the other frames that follow a
-/// key on the screen (body only). The remaining frames of the mask counts are full ones.
-pub fn kinds_drawn() -> (usize, usize) {
-    KINDS.get()
+/// Asserts the walk since `reset_kinds` drew exactly `(cursor, body, full)` theorem frames by the model's
+/// rule, that `frames` frames were checked in all, `held_full` of them held to a mask of FFh, and that
+/// each had its forced full draw and its model pair.
+#[track_caller]
+pub fn assert_theorem_walk(
+    what: &str,
+    want: (usize, usize, usize),
+    frames: usize,
+    held_full: usize,
+) {
+    let (cursor, body, full, counts) = walk_frames();
+    assert_eq!((cursor, body, full), want, "{what}: theorem frames by kind");
+    counts.assert_every_frame_checked_both_ways(what, frames);
+    assert_eq!(counts.full, held_full, "{what}: frames held to FFh");
 }
 
+/// Starts the counts of a walk: the frame checks' and the kinds'.
 pub fn reset_kinds() {
     KINDS.set((0, 0));
+    crate::frame_rig::reset_mask_counts();
+}
+
+/// What the walk since `reset_kinds` drew of the theorem screen: the frames after a key that moved the
+/// cursor only, those after a key that drew rows 1 to 6 only, every other theorem frame (the first, and
+/// those after an enter, a notice popped or a refresh), and what the checks counted over all screens.
+pub fn walk_frames() -> (usize, usize, usize, crate::frame_rig::Counts) {
+    let (cursor, body) = KINDS.get();
+    let theorem: usize = crate::frame_rig::mask_counts_of(KIND_THEOREM)
+        .values()
+        .sum();
+    (
+        cursor,
+        body,
+        theorem - cursor - body,
+        crate::frame_rig::thread_counts(),
+    )
 }
 
 /// The rows a theorem key that drew a frame sends, from the model's states before and after: a move
