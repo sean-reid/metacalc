@@ -402,3 +402,43 @@ fn try_to_the_first_frame_costs_what_it_prints_on_ring() {
         all.len()
     );
 }
+
+/// T-states from CLEAR's key to the end of the blit of the theorem frame it draws, on the reference OS.
+fn timed_clear(walker: &mut Walker) -> u32 {
+    let (before, blits) = (walker.list.shown(), walker.list.run.blits());
+    walker.list.ui.press(Key::Clear);
+    walker.list.log.push(Key::Clear);
+    let want = walker.list.shown();
+    walker.list.run.shell.expect_model(before, want);
+    let entered = tap(&mut walker.list, CLEAR);
+    for _ in 0..2_000 {
+        if walker.list.run.blits() > blits {
+            break;
+        }
+        walker.list.run.run(2_000);
+    }
+    assert!(walker.list.run.blits() > blits, "the frame was drawn");
+    let end = walker.list.run.m().clock();
+    walker.list.run.run(300_000);
+    end.wrapping_sub(entered.clock)
+}
+
+/// What Try to the first frame and CLEAR cost on the reference OS at 6 MHz, for the fixture's assertion
+/// 6 (one goal row, three hypotheses), printed.
+fn costs_of_the_fixture_theorem() -> (u32, u32) {
+    let mut walker = opened(proofs_three(), true, 6);
+    let try_cost = timed_try(&mut walker);
+    assert_eq!(walker.list.run.top_kind(), KIND_TRY);
+    let clear = timed_clear(&mut walker);
+    assert_eq!(walker.list.run.top_kind(), KIND_THEOREM);
+    println!("fixture assertion 6: Try {try_cost} T-states, CLEAR {clear}");
+    (try_cost, clear)
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn try_and_clear_cost_what_they_print_on_the_fixture() {
+    let (try_cost, clear) = costs_of_the_fixture_theorem();
+    within("Try to the first frame", try_cost, 281_543);
+    within("CLEAR to the theorem frame", clear, 394_146);
+}
