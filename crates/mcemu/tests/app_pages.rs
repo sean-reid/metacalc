@@ -288,6 +288,9 @@ mod patch_cost;
 mod patch_flag;
 #[path = "app_pages/power.rs"]
 mod power;
+#[allow(dead_code)]
+#[path = "common/proofs.rs"]
+mod proofs;
 #[path = "app_pages/proof_calls.rs"]
 mod proof_calls;
 #[path = "app_pages/proof_caps.rs"]
@@ -302,6 +305,8 @@ mod proof_notices;
 mod proof_order;
 #[path = "app_pages/proof_pins.rs"]
 mod proof_pins;
+#[path = "app_pages/proof_refusals.rs"]
+mod proof_refusals;
 #[path = "app_pages/proof_rig.rs"]
 mod proof_rig;
 #[path = "app_pages/proof_smoke.rs"]
