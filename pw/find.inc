@@ -228,6 +228,52 @@ pwf_found:
 	ld c,a
 	ld b,0
 	ldir
+	ld hl,(pv_blk)
+	ld bc,PW_FIND_PLACES
+	add hl,bc
+	ex de,hl
+	ld hl,(pf_cp)
+	ld a,(pf_cp+2)
+	ld bc,1
+	add hl,bc
+	adc a,0
+	ld (pf_cs),hl
+	ld (pf_cs+2),a
+	xor a
+	ld (pf_c),a
+pwf_child_place:
+	ld hl,pf_cs
+	ldi
+	ldi
+	ldi
+	ld hl,(pf_ls)
+	ld a,(pf_c)
+	ld c,a
+	ld b,0
+	add hl,bc
+	ld bc,PW_LINKS
+	add hl,bc
+	ld a,(hl)
+	push de
+	call pw_sizeptr
+	pop de
+	ld c,(hl)
+	inc hl
+	ld b,(hl)
+	inc hl
+	ld a,(hl)
+	ld hl,(pf_cs)
+	add hl,bc
+	ld (pf_cs),hl
+	ld hl,pf_cs+2
+	adc a,(hl)
+	ld (hl),a
+	ld hl,pf_c
+	inc (hl)
+	ld a,(hl)
+	ld hl,pf_n
+	cp (hl)
+	jr nz,pwf_child_place
 pwf_done:
 	xor a
 	jp pw_leave

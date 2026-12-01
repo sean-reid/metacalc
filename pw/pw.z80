@@ -28,7 +28,7 @@
 ;   and on any other status the block is not written. A start and a continue are two entries because
 ;   a continue takes no theorem and is refused, writing nothing, when no walk is there to go on.
 ;   pw_find       in:  A:HL = a place in reading order, from 1: the preorder of the tree with shared
-;                      goals unfolded, as Goals::position counts; DE = a block of 47 bytes in bank B,
+;                      goals unfolded, as Goals::position counts; DE = a block of 140 bytes in bank B,
 ;                      clear of the reader's state. Called after a walk returned 0. On status 0:
 ;                        +0   1  the goal's number
 ;                        +1   2  what it applies: 8000h + the number of the theorem's own essential
@@ -43,6 +43,10 @@
 ;                        +14  2  the address of the first step of the first entry that step takes,
 ;                                floats included, or its own address when it takes none
 ;                        +16  n  its subgoals' numbers in order, a shared goal once for each use
+;                        +47  3n the place of each subgoal in reading order, little endian, child k
+;                                at +47 + 3k: this place + 1 + the subtree sizes of subgoals 0 to
+;                                k - 1, a shared goal once for each use. The bytes from 16 + n to
+;                                46 and from 47 + 3n to 139 are not written.
 ;                      and on any other status the block is not written.
 ;   pw_goal       in:  A = the number of a goal of the table a walk made, from 0, the root last; BC = the
 ;                      budget, in units of work, 0 meaning no cut; DE = a buffer of 255 bytes in bank B,
