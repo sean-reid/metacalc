@@ -376,9 +376,14 @@ STAGE_COUNT .equ 0
 #include "screen_sections_draw.inc"
 #include "screen_dist.inc"
 #include "screen_dist_draw.inc"
+#include "screen_proof.inc"
+#include "screen_proof_idle.inc"
+#include "screen_proof_key.inc"
+#include "screen_proof_draw.inc"
 #ifdef LIBRARY
 #include "store.inc"
 #include "check_ram.inc"
+#include "screen_proof_ram.inc"
 #include "check.inc"
 #endif
 

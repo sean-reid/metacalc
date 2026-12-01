@@ -1,0 +1,372 @@
+; The proof screen's draw (screen_proof.inc has the kind's header): the title, the goal, the by row and the
+; subgoals inside the window, the highlight or the marker, and the keys; a draw while a phase is left is the title
+; with the theorem's label and mark, an empty body and the keys. Every draw is a full one. Strings built here are
+; in FM_SCRATCH and PS_RIGHT, the key labels are staged from proof_block. Every routine here may destroy AF BC DE HL
+; and IX.
+
+#ifdef LIBRARY
+; In: HL = the frame.
+proof_draw:
+	ld (PS_FRAME), hl
+	push hl
+	pop ix
+	ld a, (ix + 7)
+	ld (PS_OLD), a
+	ld a, (ix + 8)
+	and 1
+	ld (PS_OLD + 1), a
+	ld l, (ix + 9)
+	ld h, (ix + 10)
+	ld (PS_OLD + 2), hl
+	call far_ui_clear
+	ld hl, proof_block
+	ld bc, PROOF_BLOCK_SIZE
+	call app_stage_block
+	call proof_table
+	ld ix, (PS_FRAME)
+	ld l, (ix + 2)
+	ld h, (ix + 3)
+	call proof_mark
+	ld (PS_RIGHT), a
+	ld a, (PS_PHASE)
+	or a
+	jp nz, pdr_pending
+	ld a, UI_FONT_CH_20
+	ld (PS_RIGHT + 1), a
+	ld ix, (PS_FRAME)
+	call proof_place
+	ld de, PS_RIGHT + 2
+	call proof_dec24
+	ld a, UI_FONT_CH_2F
+	ld (de), a
+	inc de
+	ld a, (PS_TOTAL + 2)
+	ld hl, (PS_TOTAL)
+	call proof_dec24
+	xor a
+	ld (de), a
+	ld hl, PS_RIGHT
+	call proof_title
+	ld a, (PS_INSTORE)
+	or a
+	jr z, pdr_goal_ellipsis
+	ld e, 0FFh
+	call far_fm_select
+	ld de, (PS_OLD + 2)
+	ld hl, 1
+	or a
+	sbc hl, de
+	ld d, PS_WIDTH
+	ld e, PS_GUTTER
+	ld bc, (1 << 8) | (PS_WINDOW + 1)
+	call far_fm_draw
+	jr pdr_marker
+pdr_goal_ellipsis:
+	ld hl, 0
+	call proof_row
+	jr c, pdr_marker
+	ld b, a
+	ld de, PS_GUTTER
+	call proof_ellipsis
+pdr_marker:
+	ld a, (PS_OLD + 1)
+	or a
+	jr z, pdr_by
+	ld hl, 0
+	call proof_row
+	call nc, far_ui_marker
+pdr_by:
+	ld a, (PS_G)
+	ld l, a
+	ld h, 0
+	call proof_row
+	jr c, pdr_subs
+	ld (PS_ROWA), a
+	call proof_by_text
+	ld a, (PS_ROWA)
+	ld b, a
+	ld c, 0
+	call far_ui_list_row
+pdr_subs:
+	xor a
+	ld (PS_TEMP), a
+pdr_sub:
+	ld a, (PS_TEMP)
+	ld hl, PS_N
+	cp (hl)
+	jp nc, pdr_keys
+	ld a, (PS_G)
+	ld l, a
+	ld h, 0
+	inc hl
+	ld a, (PS_TEMP)
+	ld e, a
+	ld d, 0
+	add hl, de
+	call proof_row
+	jr c, pdr_next
+	ld (PS_ROWA), a
+	ld a, (PS_TEMP)
+	inc a
+	ld l, a
+	ld h, 0
+	ld de, FM_SCRATCH
+	call app_dec16
+	ld a, UI_FONT_CH_2E
+	ld (de), a
+	inc de
+	xor a
+	ld (de), a
+	ld hl, FM_SCRATCH
+	ld de, 1
+	ld a, (PS_ROWA)
+	ld b, a
+	call far_ui_text
+	ld a, (PS_TEMP)
+	ld hl, PS_TAKEN
+	cp (hl)
+	jr nc, pdr_ellipsis
+	ld hl, PS_INSTORE
+	add a, (hl)
+	call proof_fm_index
+	call far_fm_select
+	ld a, (PS_ROWA)
+	ld l, a
+	ld h, 0
+	ld a, (PS_INDENT)
+	inc a
+	ld e, a
+	ld a, PS_TEXT + 1
+	sub e
+	ld d, a
+	ld a, (PS_ROWA)
+	ld b, a
+	inc a
+	ld c, a
+	call far_fm_draw
+	jr pdr_highlight
+pdr_ellipsis:
+	ld a, (PS_INDENT)
+	inc a
+	ld e, a
+	ld d, 0
+	ld a, (PS_ROWA)
+	ld b, a
+	call proof_ellipsis
+pdr_highlight:
+	ld a, (PS_OLD + 1)
+	or a
+	jr nz, pdr_next
+	ld a, (PS_TEMP)
+	ld hl, PS_OLD
+	cp (hl)
+	jr nz, pdr_next
+	ld a, (PS_ROWA)
+	call far_ui_invert_row
+pdr_next:
+	ld hl, PS_TEMP
+	inc (hl)
+	jp pdr_sub
+pdr_pending:
+	xor a
+	ld (PS_RIGHT + 1), a
+	ld hl, PS_RIGHT
+	call proof_title
+pdr_keys:
+	ld hl, STG_PR_KEYS
+	jp far_ui_soft_keys
+
+; In: HL = the right text. Draws the title: the theorem's label cut to the room the text leaves, then the text.
+proof_title:
+	push hl
+	ld ix, (PS_FRAME)
+	ld l, (ix + 2)
+	ld h, (ix + 3)
+	ld de, FM_SCRATCH + 64
+	call list_label_text
+	or a
+	jr z, ptt_label
+	xor a
+	ld (FM_SCRATCH + 64), a
+ptt_label:
+	pop hl
+	push hl
+	call list_room
+	ld hl, FM_SCRATCH + 64
+	ld de, FM_SCRATCH + 128
+	ld b, LIST_LABEL_MAX + 2
+	call far_ui_truncate
+	pop de
+	ld hl, FM_SCRATCH + 128
+	jp far_ui_title
+
+; In: HL = a display row. Out: carry clear and A = its screen row when it is inside the window, else carry set.
+; Destroys BC DE HL.
+proof_row:
+	ld de, (PS_OLD + 2)
+	or a
+	sbc hl, de
+	inc hl
+	ld a, h
+	or a
+	jr nz, prw_out
+	ld a, l
+	or a
+	jr z, prw_out
+	cp PS_WINDOW + 1
+	jr nc, prw_out
+	or a
+	ret
+prw_out:
+	scf
+	ret
+
+; In: DE = x, B = the screen row. Draws the ellipsis alone there.
+proof_ellipsis:
+	ld a, UI_FONT_CH_2026
+	ld (FM_SCRATCH), a
+	xor a
+	ld (FM_SCRATCH + 1), a
+	ld hl, FM_SCRATCH
+	jp far_ui_text
+
+; Out: HL = the by row's left text and DE = its right text, built in FM_SCRATCH and PS_RIGHT.
+proof_by_text:
+	ld hl, (PS_BY)
+	bit 7, h
+	jr nz, pib_hypothesis
+	push hl
+	ld de, FM_SCRATCH + 64
+	call list_label_text
+	or a
+	jr z, pbt_label
+	xor a
+	ld (FM_SCRATCH + 64), a
+pbt_label:
+	pop hl
+	call proof_mark
+	ld (PS_RIGHT), a
+	xor a
+	ld (PS_RIGHT + 1), a
+	ld hl, PS_RIGHT
+	call list_room
+	ld hl, proof_by
+	ld de, FM_SCRATCH + 128
+	call app_strcpy
+	dec de
+	ld hl, FM_SCRATCH + 64
+	call app_strcpy
+	ld hl, FM_SCRATCH + 128
+	ld de, FM_SCRATCH + 192
+	ld b, LIST_LABEL_MAX + 8
+	call far_ui_truncate
+	ld hl, FM_SCRATCH + 192
+	ld de, PS_RIGHT
+	ret
+pib_hypothesis:
+	res 7, h
+	push hl
+	ld hl, proof_by_hyp
+	ld de, FM_SCRATCH + 128
+	call app_strcpy
+	dec de
+	pop hl
+	call app_dec16
+	xor a
+	ld (de), a
+	ld (PS_RIGHT), a
+	ld hl, FM_SCRATCH + 128
+	ld de, PS_RIGHT
+	ret
+
+; In: HL = an assertion number. Out: A = the glyph of its mark: unchecked unless the status table is this
+; library's and has a value for it. Destroys all.
+proof_mark:
+	ld b, 0
+	ld a, (PS_TABLE)
+	or a
+	jr z, pmv_glyph
+	call store_get
+	or a
+	jr z, pmv_glyph
+	ld b, 0
+pmv_glyph:
+	ld c, b
+	ld b, 0
+	ld hl, list_marks
+	add hl, bc
+	ld a, (hl)
+	ret
+
+; Sets PS_TABLE to 1 when the status table is this library's, else 0. Destroys all.
+proof_table:
+	xor a
+	ld (PS_TABLE), a
+	call far_lib_assertion_count
+	ret nz
+	push hl
+	call proof_crc
+	pop bc
+	or a
+	ret nz
+	ld hl, (APP_CRC)
+	ld de, (APP_CRC + 2)
+	call store_has
+	or a
+	ret nz
+	inc a
+	ld (PS_TABLE), a
+	ret
+
+; In: A:HL = a count, DE = where to write. Writes its digits as glyph codes, no terminator, "99999+" past 99999.
+; Out: DE = the address after the last. Destroys AF BC HL.
+proof_dec24:
+	cp 2
+	jr nc, pd24_cap
+	or a
+	jr z, pd24_plain
+	push hl
+	ld bc, 86A0h
+	or a
+	sbc hl, bc
+	pop hl
+	jr nc, pd24_cap
+	ld bc, 5536
+	add hl, bc
+	ld bc, -10000
+	call dec_digit
+	dec de
+	ld a, (de)
+	add a, 6
+	ld (de), a
+	inc de
+	ld bc, -1000
+	call dec_digit
+	ld bc, -100
+	call dec_digit
+	ld bc, -10
+	call dec_digit
+	ld a, l
+	add a, UI_FONT_CH_30
+	ld (de), a
+	inc de
+	ret
+pd24_plain:
+	jp app_dec16
+pd24_cap:
+	ld b, 5
+pd24_nine:
+	ld a, UI_FONT_CH_39
+	ld (de), a
+	inc de
+	djnz pd24_nine
+	ld a, UI_FONT_CH_2B
+	ld (de), a
+	inc de
+	ret
+
+proof_by:
+	.db UI_FONT_CH_62, UI_FONT_CH_79, UI_FONT_CH_20, 0
+proof_by_hyp:
+	.db UI_FONT_CH_62, UI_FONT_CH_79, UI_FONT_CH_20, UI_FONT_CH_68, UI_FONT_CH_79, UI_FONT_CH_70, UI_FONT_CH_20, 0
+#endif

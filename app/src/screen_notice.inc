@@ -10,14 +10,22 @@
 ;                   notice_enter, since the OS overwrites saveSScreen at an auto power down
 ;   NOTICE_PROOFS   "My proofs", "Not available yet"
 ;   NOTICE_PICK     "Verify", "Pick a library"
-; A number past NOTICE_PICK draws the error notice. F1, CLEAR and ENTER pop; every other key stays.
+;   NOTICE_AXIOM, NOTICE_SYNTAX, NOTICE_LARGE and NOTICE_VERIFY    "Proof" and the refusals the proof screen replaces
+;                   itself with: "an axiom has no proof", "it proves a syntax statement" on two lines, "its proof
+;                   is too large" and "the proof does not verify" on two lines. Their strings are in refuse_block,
+;                   which notice_draw stages in place of notice_block for these numbers.
+; A number past NOTICE_VERIFY draws the error notice. F1, CLEAR and ENTER pop; every other key stays.
 
 NOTICE_LIST	.equ 0
 NOTICE_DAMAGED	.equ 1
 NOTICE_ERROR	.equ 2
 NOTICE_PROOFS	.equ 3
 NOTICE_PICK	.equ 4
-NOTICE_LAST	.equ NOTICE_PICK
+NOTICE_AXIOM	.equ 5
+NOTICE_SYNTAX	.equ 6
+NOTICE_LARGE	.equ 7
+NOTICE_VERIFY	.equ 8
+NOTICE_LAST	.equ NOTICE_VERIFY
 NOTICE_ROW	.equ 3
 
 NT_TITLE	.equ APP_TEXT
@@ -31,10 +39,13 @@ NT_END		.equ NT_LINE + NT_LINE_SIZE
 
 notice_titles:
 	.dw NT_TITLE, STG_NOTICE_VERIFY, STG_NOTICE_ERROR, STG_NOTICE_PROOFS, STG_NOTICE_VERIFY
+	.dw STG_REFUSE_TITLE, STG_REFUSE_TITLE, STG_REFUSE_TITLE, STG_REFUSE_TITLE
 notice_lines:
 	.dw STG_NOTICE_UNAVAILABLE, STG_NOTICE_DAMAGED, NT_LINE, STG_NOTICE_UNAVAILABLE, STG_NOTICE_PICK
+	.dw STG_REFUSE_AXIOM, STG_REFUSE_SYNTAX_1, STG_REFUSE_LARGE, STG_REFUSE_VERIFY_1
 notice_more:
 	.dw 0, STG_NOTICE_AGAIN, 0, 0, 0
+	.dw 0, STG_REFUSE_SYNTAX_2, 0, STG_REFUSE_VERIFY_2
 #if (notice_lines - notice_titles) != (2 * (NOTICE_LAST + 1))
  .error "notice_titles needs a title for every NOTICE_ number"
 #endif
@@ -91,9 +102,6 @@ notice_stage:
 notice_draw:
 	push hl
 	call far_ui_clear
-	ld hl, notice_block
-	ld bc, NOTICE_BLOCK_SIZE
-	call app_stage_block
 	pop hl
 	inc hl
 	ld a, (hl)
@@ -101,9 +109,24 @@ notice_draw:
 	jr c, notice_known
 	ld a, NOTICE_ERROR
 notice_known:
+	push af
+	cp NOTICE_AXIOM
+	ld hl, notice_block
+	ld bc, NOTICE_BLOCK_SIZE
+	ld de, STG_NOTICE_KEYS
+	jr c, notice_stage_block
+	ld hl, refuse_block
+	ld bc, REFUSE_BLOCK_SIZE
+	ld de, STG_REFUSE_KEYS
+notice_stage_block:
+	push de
+	call app_stage_block
+	pop de
+	pop af
 	add a, a
 	ld c, a
 	ld b, 0
+	push de
 	ld hl, notice_titles
 	add hl, bc
 	ld e, (hl)
@@ -136,7 +159,7 @@ notice_known:
 	ld b, NOTICE_ROW + 1
 	call far_ui_text_centered
 notice_keys:
-	ld hl, STG_NOTICE_KEYS
+	pop hl
 	jp far_ui_soft_keys
 
 ; In: A = the key.

@@ -1,8 +1,8 @@
 ; Kind 7, the theorem screen as Theorem in crates/mcui/src/screens/theorem.rs draws it: the label with the
 ; mark and "thm" or "ax" in the title bar, the hypotheses numbered and the conclusion laid out in six
 ; rows, folded by subexpression until they fit, a cursor that moves by subexpression, and the keys Fold,
-; Dist, Why, Try and a blank. Dist pushes the Dist screen of the assertion (screen_dist.inc), Why and Try
-; the stage's "Not available yet" notice. An assertion past the caps is the model's too large screen: the
+; Dist, Why, Try and a blank. Dist pushes the Dist screen of the assertion (screen_dist.inc), Why the proof screen
+; of it (screen_proof.inc) and Try the stage's "Not available yet" notice. An assertion past the caps is the model's too large screen: the
 ; sentence and the keys Dist and Try. screen_theorem_draw.inc has the draw.
 ;
 ; Frame: byte 1 the stage, bytes 2 and 3 the assertion, as the list's cursor holds it, byte 4 the
@@ -63,8 +63,8 @@
 ;                and the view where follow puts it. Later ones keep the cursor, clamped to the statements
 ;                and to the nodes of its statement, and follow it when the frame says the view was
 ;                following, else clamp the scroll. Then they write byte 8.
-; theorem_key    UP, DOWN, LEFT, RIGHT, ENTER and F1 as the model's press; F2 pushes the Dist screen, F3 and F4
-;                the notice NOTICE_LIST; CLEAR pops. F5, the letters and KEY_NONE are the model's no-op press: the frame is
+; theorem_key    UP, DOWN, LEFT, RIGHT, ENTER and F1 as the model's press; F2 pushes the Dist screen, F3 the proof
+;                screen, F4 the notice NOTICE_LIST; CLEAR pops. F5, the letters and KEY_NONE are the model's no-op press: the frame is
 ;                left as it is when the view is following, else the view follows the cursor. On the too
 ;                large screen only F2, F4 and CLEAR act. Answers SCR_REDRAW exactly when the picture changes:
 ;                the statement, the scroll, a fold of a node that is not hidden, or the node drawn as the
