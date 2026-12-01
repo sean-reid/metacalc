@@ -46,11 +46,16 @@ const KEY_PARTS: [&str; 16] = [
     "fo_effective",
 ];
 
-const DRAW_PARTS: [&str; 19] = [
+const DRAW_PARTS: [&str; 24] = [
     "theorem_draw",
     "theorem_statement",
     "far_fm_draw",
     "fm_draw",
+    "far_fm_pass",
+    "fm_pass",
+    "fo_fresh",
+    "theorem_seat",
+    "theorem_part",
     "far_fm_cursor",
     "far_fm_select",
     "far_ui_clear",
@@ -164,6 +169,59 @@ fn probe_the_parts_of_a_theorem_move() {
             );
         }
     }
+}
+
+#[test]
+#[ignore = "probe: needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn probe_the_dearest_cursor_only_move_by_routine() {
+    let mut rom = Rom::open(RING);
+    let lib = lib_of(rom.list.built);
+    let end = rom.list.pos().len;
+    let names = Names::of(rom.list.built);
+    let n = (0..end)
+        .find(|&n| lib.label(n) == "df-ring")
+        .expect("ring has df-ring");
+    let walk = rom_walk(n, &mut rom, &lib, true);
+    let p = walk
+        .presses
+        .iter()
+        .filter(|p| p.answer == 1 && p.before.scroll == p.after.scroll)
+        .filter(|p| !matches!(p.key, Key::Enter | Key::F1))
+        .max_by_key(|p| p.spent)
+        .expect("a cursor only move");
+    println!(
+        "DEAREST df-ring #{} {:?}: {:?} -> {:?}, spent {}",
+        p.index, p.key, p.before, p.after, p.spent
+    );
+    assert_eq!((p.index, p.key), (181, Key::Up));
+    assert_eq!(p.spent, 179_296);
+    rom.open_at(n);
+    for &key in &walk.log[..p.index] {
+        rom.press(key);
+    }
+    let frame = rom.stack + 32;
+    let app = &mut rom.list.run.shell.app;
+    let t = trace(
+        app,
+        app.label("theorem_key"),
+        In {
+            a: code(p.key),
+            hl: frame,
+            ..In::default()
+        },
+    );
+    assert_eq!(t.status, 1, "the key redraws");
+    let key = profile(&names, &t);
+    parts("DEAREST key", &key, &KEY_PARTS);
+    let t = trace(app, app.label("scr_draw"), In::default());
+    let draw = profile(&names, &t);
+    parts("DEAREST draw", &draw, &DRAW_PARTS);
+    let blit = app.timed(BASE, app.label("far_ui_blit"), In::default());
+    println!(
+        "DEAREST: key {} + draw {} + blit {}",
+        key.total, draw.total, blit.tstates
+    );
+    assert!((key.total + draw.total).abs_diff(p.split.0 + p.split.1) < 150);
 }
 
 /// A call on the entry page timed on its own: a far stub, with its arguments.
