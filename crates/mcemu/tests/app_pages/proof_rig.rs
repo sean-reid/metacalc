@@ -461,14 +461,13 @@ impl Prover {
         self.settle_again(pending);
     }
 
-    /// After an enter that cannot trust the old picture the account is the pending frame's and the frame is shown.
+    /// After an enter that cannot trust the old picture the account is 0 and the frame is shown.
     fn pending_at_once(&mut self, at: &str) {
         let run = &mut self.w.list.run;
-        let start = run.shell.app.label("PVW_START");
         let b = run.peek(run.shell.app.label("PVW_COST"), 2);
         assert_eq!(
             (run.byte("PVW_FLAGS") & 4, u16::from_le_bytes([b[0], b[1]])),
-            (4, start),
+            (4, 0),
             "{at}: the pending frame is drawn at once"
         );
     }

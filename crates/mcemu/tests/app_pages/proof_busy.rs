@@ -57,16 +57,12 @@ fn pending() -> Prover {
 /// From a quiet start: the account just over the slow line before the first call, which that call answers by
 /// drawing the pending frame, and the model told the frame is up.
 pub fn slow_up(p: &mut Prover) {
-    let (line, fm, start) = (
-        equate(p, "PVW_SLOW_LINE"),
-        equate(p, "PVW_C_FM"),
-        equate(p, "PVW_START"),
-    );
+    let (line, fm) = (equate(p, "PVW_SLOW_LINE"), equate(p, "PVW_C_FM"));
     assert_eq!((cost(p), flags(p) & 4), (0, 0), "a quiet start");
     let phase = p.w.list.run.byte("PVW_PHASE");
     set_cost(p, line - fm + 1);
     call(p);
-    assert_eq!(cost(p), line - fm + 1 + start, "the account");
+    assert_eq!(cost(p), line - fm + 1, "the account");
     assert_eq!(flags(p) & 4, 4, "the pending frame is shown");
     assert_eq!(
         p.w.list.run.byte("PVW_PHASE"),
@@ -95,14 +91,14 @@ fn the_slow_line_is_a_hundred_milliseconds_at_6_mhz_and_the_busy_line_twice_it()
         "{} T-states",
         slow * unit
     );
-    assert_eq!(busy, 2 * slow);
+    assert_eq!(busy + u64::from(equate(&p, "PVW_START")), 2 * slow);
 }
 
 #[test]
 fn the_line_is_two_hundred_milliseconds_at_6_mhz_in_units_of_256_t_states() {
     let p = pending();
     let (line, unit) = (
-        u64::from(equate(&p, "PVW_BUSY_LINE")),
+        u64::from(equate(&p, "PVW_BUSY_LINE") + equate(&p, "PVW_START")),
         u64::from(equate(&p, "PVW_UNIT")),
     );
     assert_eq!(unit, 256);
@@ -230,9 +226,16 @@ fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture
 }
 
 pub fn at_phase(p: &mut Prover, phase: u8) {
+    at_phase_with(p, phase, false);
+}
+
+fn at_phase_with(p: &mut Prover, phase: u8, zero: bool) {
     for _ in 0..200 {
         if p.w.list.run.byte("PVW_PHASE") == phase {
             return;
+        }
+        if zero {
+            set_cost(p, 0);
         }
         call(p);
     }
@@ -268,8 +271,7 @@ fn the_mark_comes_before_a_whole_call_whose_estimate_carries_the_account_over_th
         let line = equate(&pending(), "PVW_BUSY_LINE");
         for over in [false, true] {
             let mut p = pending();
-            set_cost(&mut p, 0);
-            at_phase(&mut p, phase);
+            at_phase_with(&mut p, phase, true);
             if phase == 8 {
                 assert_eq!((byte(&mut p, "PVW_I"), byte(&mut p, "PVW_INSTORE")), (0, 1));
                 let at = equate(&p, "PVW_GTOK");

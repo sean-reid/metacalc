@@ -227,9 +227,9 @@ proof_crc:
 	xor a
 	jp far_lib_read
 
-; Out: A = 0 and PVW_TC the id of the constant `|-` (FFh when the library has none, which includes a library with
-; no variable to stop the scan: the reader's index status after the last constant), found by reading the names of the
-; constants in order and kept with the library's CRC; or a reader status. Destroys all.
+; Out: A = 0 and PVW_TC the id of the constant `|-` (FFh when the library has none), found by reading the
+; names of the constants in order and kept with the library's CRC; or a reader status. A library with constants and
+; no variable ends the scan on the reader's index status, which is returned. Destroys all.
 proof_tc:
 	call proof_crc
 	or a
@@ -257,8 +257,6 @@ ptc_next:
 	ld a, (PVW_TEMP)
 	ld de, FM_SCRATCH
 	call far_lib_symbol_name
-	cp LIB_ERR_INDEX
-	jr z, ptc_none
 	or a
 	ret nz
 	ld a, c

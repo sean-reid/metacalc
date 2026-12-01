@@ -8,7 +8,7 @@
 ; stack). Before a call while the mark is not shown it adds the call's estimate (screen_proof_cost.inc) to PVW_COST.
 ; When the sum passes PVW_SLOW_LINE and the pending frame has not been drawn (bit 2 of PVW_FLAGS) it answers
 ; SCR_REDRAW with carry set, scr_patch 0, instead of running the phase: the draw is the pending frame, once, and
-; PVW_COST becomes the account before the call plus PVW_START. With the pending frame drawn, a sum past
+; PVW_COST stays the account before the call. With the pending frame drawn, a sum past
 ; PVW_BUSY_LINE answers SCR_REDRAW with carry set and scr_patch 2 instead of running the phase: the mark, once.
 ; Runs the one phase PVW_PHASE names, each a routine below that ends the call by jumping to pi_goto, pi_notice,
 ; pi_error or returning its own answer. Destroys AF BC DE HL IX. Writes PVW_FRAME, then what its phase writes.
@@ -48,10 +48,6 @@ pi_line:
 pi_slow:
 	ld hl, PVW_FLAGS
 	set 2, (hl)
-	ld hl, (PVW_COST)
-	ld de, PVW_START
-	add hl, de
-	ld (PVW_COST), hl
 pi_redraw:
 	ld a, SCR_REDRAW
 	scf

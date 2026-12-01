@@ -364,7 +364,7 @@ fn the_enter_the_draw_and_the_keys_write_the_regions_and_variables_the_headers_n
         .poke(cost, &(line - fm + 1).to_le_bytes());
     let slow = wrote(&mut p, "proof_idle");
     assert_eq!((slow.regions, slow.action), (set(&["APP_TEXT"]), 1));
-    assert_eq!(slow.vars, set(&["PVW_COST", "PVW_FLAGS", "PVW_FRAME"]));
+    assert_eq!(slow.vars, set(&["PVW_FLAGS", "PVW_FRAME"]));
     let draw = wrote(&mut p, "proof_draw");
     let mut want = set(&all);
     want.insert("APP_STAGE".to_string());

@@ -67,13 +67,13 @@
 ; the frame buffer keeps what it held while PVW_PHASE is not 0 and bit 2 of PVW_FLAGS is clear. Before each call the
 ; idle routine adds that call's estimate. When PVW_COST passes PVW_SLOW_LINE (2,344 units, 600,064 T-states, 100 ms
 ; at 6 MHz) it draws the pending frame instead of running the call, once: the title with the theorem's label and
-; mark, an empty body and the soft keys, as a whole draw; it sets bit 2 and adds PVW_START, the pending frame's own
-; cost, to the account as it was before the call, and the call runs at the next idle call. With the pending frame
-; drawn, when PVW_COST passes PVW_BUSY_LINE (4,688 units, 200 ms) it draws the mark instead and runs the call at the
+; mark, an empty body and the soft keys, as a whole draw; it sets bit 2 and leaves the account as it was before
+; the call, and the call runs at the next idle call. With the pending frame drawn, when PVW_COST passes
+; PVW_BUSY_LINE (4,278 units, which with PVW_START, the pending frame's own 410, is 200 ms) it draws the mark instead and runs the call at the
 ; next idle call: the title's right text becomes the mark, a space and the ellipsis, drawn as an idle frame that sends
 ; row 0 only, once per open (bit 1 of PVW_FLAGS). Both lines use the one estimate, decided before the call, so a
 ; frame shows up to one call early; an open that ends under the slow line goes from the old picture to the settled
-; frame. The pending frame is drawn at once, with bit 2 set and the account at PVW_START, when the old picture cannot
+; frame. The pending frame is drawn at once, with bit 2 set, when the old picture cannot
 ; be trusted: a pop back to this screen, the return from an eviction and a refresh after a power down (proof_enter).
 ; F1's refit never shows a pending frame and shows the mark over the old picture. The settled frame draws the title
 ; whole. The screen never reads the speed: at 15 MHz the same T-states take 2.5 times less time, so both frames show
@@ -164,8 +164,8 @@ PVW_MODE		.equ 0Ch
 PVW_FOLD		.equ 2
 PVW_UNIT		.equ 256
 PVW_SLOW_LINE	.equ 2344
-PVW_BUSY_LINE		.equ 4688
 PVW_START	.equ 410
+PVW_BUSY_LINE		.equ 4688 - PVW_START
 PVW_C_FM		.equ 31
 PVW_C_OPEN	.equ 1893
 PVW_C_WALK0	.equ 258
@@ -217,9 +217,9 @@ PVW_VARS_END	.equ PVW_SUBS + 31
 ; In: HL = the frame. Out: A = 0. Starts an open from the frame: every way into this screen is this enter. The
 ; picture on the screen is this screen's or the theorem screen's own when the frame's mode is 0 (a push from Why, or
 ; an ENTER or LEFT whose key answered no redraw) and the staging tag is not 0 (the tag is cleared before a power
-; down's refresh): then the account is 0 and the pending frame is not drawn until the open is slow. In every other
+; down's refresh): then the pending frame is not drawn until the open is slow. The account is 0 in every case. In every other
 ; case (a pop back, an eviction's return, a refresh) the pending frame is drawn at once: bit 2 of PVW_FLAGS is
-; set and PVW_COST is PVW_START.
+; set.
 proof_enter:
 	ld a, PH_FM
 	ld (PVW_PHASE), a
@@ -227,19 +227,18 @@ proof_enter:
 	add hl, de
 	ld a, (hl)
 	and PVW_MODE
-	ld hl, (APP_STAGE_TAG)
 	jr nz, pen_late
+	ld hl, (APP_STAGE_TAG)
 	ld a, h
 	or l
 	jr z, pen_late
-	ld hl, 0
 	xor a
 	jr pen_set
 pen_late:
-	ld hl, PVW_START
 	ld a, 4
 pen_set:
 	ld (PVW_FLAGS), a
+	ld hl, 0
 	ld (PVW_COST), hl
 	xor a
 	ret

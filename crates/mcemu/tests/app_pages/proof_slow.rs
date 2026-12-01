@@ -59,7 +59,7 @@ fn an_open_that_ends_on_the_slow_line_draws_no_pending_frame_and_one_over_it_dra
     let whole = whole_open();
     for over in [false, true] {
         let mut p = small();
-        let (line, start) = (equate(&p, "PVW_SLOW_LINE"), equate(&p, "PVW_START"));
+        let line = equate(&p, "PVW_SLOW_LINE");
         assert_eq!((cost(&mut p), flags(&mut p) & 4), (0, 0), "a quiet start");
         let blits = rested(&mut p);
         assert_eq!(sent(&mut p), 0, "Why sent no row");
@@ -85,14 +85,14 @@ fn an_open_that_ends_on_the_slow_line_draws_no_pending_frame_and_one_over_it_dra
         assert_eq!(p.w.list.run.blits(), blits, "no frame yet");
         same_frame("the old picture", &p.w.list.run.frame(), &old);
         call(&mut p);
-        assert_eq!(cost(&mut p), line + 1 - fit + start, "the account");
+        assert_eq!(cost(&mut p), line + 1 - fit, "the account");
         assert_eq!(flags(&mut p) & 6, 4, "the pending frame, no mark");
         assert_eq!(phase(&mut p), 9, "the frame came before the fit");
         assert_eq!(p.w.list.run.blits(), blits + 1, "one frame");
         assert_eq!(sent(&mut p), 0xFF, "the pending frame is whole");
         same_frame("the pending frame", &p.w.list.run.frame(), &pending);
         call(&mut p);
-        assert_eq!(cost(&mut p), line + 1 + start, "the fit is added");
+        assert_eq!(cost(&mut p), line + 1, "the fit is added");
         assert_eq!(phase(&mut p), 0, "the fit ran");
         assert_eq!(p.w.list.run.blits(), blits + 2, "pending, then settled");
         assert_eq!(sent(&mut p), 0xFF);
@@ -102,18 +102,17 @@ fn an_open_that_ends_on_the_slow_line_draws_no_pending_frame_and_one_over_it_dra
 #[test]
 fn an_account_over_both_lines_draws_the_pending_frame_then_the_mark_then_the_settled_frame() {
     let mut p = quiet();
-    let (slow, busy, fm, start) = (
+    let (slow, busy, fm) = (
         equate(&p, "PVW_SLOW_LINE"),
         equate(&p, "PVW_BUSY_LINE"),
         equate(&p, "PVW_C_FM"),
-        equate(&p, "PVW_START"),
     );
     assert!(busy > slow);
     let blits = rested(&mut p);
     let pending = p.pending_frame();
     set_cost(&mut p, busy - fm + 1);
     call(&mut p);
-    assert_eq!(cost(&mut p), busy - fm + 1 + start, "the account");
+    assert_eq!(cost(&mut p), busy - fm + 1, "the account");
     assert_eq!(
         flags(&mut p) & 6,
         4,
@@ -122,7 +121,7 @@ fn an_account_over_both_lines_draws_the_pending_frame_then_the_mark_then_the_set
     assert_eq!(p.w.list.run.blits(), blits + 1);
     same_frame("pending", &p.w.list.run.frame(), &pending);
     call(&mut p);
-    assert_eq!(cost(&mut p), busy + 1 + start, "the account with the call");
+    assert_eq!(cost(&mut p), busy + 1, "the account with the call");
     assert_eq!(flags(&mut p) & 6, 6, "then the mark");
     assert_eq!(phase(&mut p), 1, "the call has not run");
     assert_eq!(p.w.list.run.blits(), blits + 2);

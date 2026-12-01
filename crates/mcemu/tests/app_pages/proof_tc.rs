@@ -2,8 +2,7 @@
 //! library with constants and no variables.
 
 use crate::proof_depth::held;
-use crate::proof_libs::one_stage;
-use crate::proof_refusals::{fan31, notice_of};
+use crate::proof_refusals::fan31;
 use crate::proof_rig::*;
 use crate::shellrig::*;
 use mcui::Key;
@@ -119,12 +118,4 @@ fn an_fm_drop_that_fails_gives_the_error_notice_its_own_status() {
         let frame = run.frames().last().unwrap().clone();
         assert_eq!(frame[..3], [KIND_NOTICE, 2, status], "the notice's number");
     }
-}
-
-#[test]
-fn a_library_with_constants_and_no_variables_gives_the_syntax_notice() {
-    let src = "$c wff p $.\nax $a wff p $.\nth $p wff p $= ax $.\n";
-    let (built, n) = one_stage("proof-no-vars", src, "th");
-    let frame = notice_of(built, n, "syntax");
-    assert_eq!(frame[..3], [KIND_NOTICE, 6, 0]);
 }

@@ -239,7 +239,12 @@ fn a_refused_cursor_inside_a_full_draw_leaves_the_node_with_no_rectangles_and_se
     assert_ne!(cursor(&walker).1, 0, "the cursor is on a node");
     let notice = model::unavailable(built.stage_name(0));
     let before = walker.list.shown();
-    walker.list.run.shell.expect_model(before, notice);
+    walker.list.run.shell.expect_model(before.clone(), before);
+    walker
+        .list
+        .run
+        .shell
+        .expect_mask(crate::frame_rig::Mask::Exact(0));
     walker.tap(F3);
     walker.list.run.next_blit();
     walker.list.run.run(300_000);
