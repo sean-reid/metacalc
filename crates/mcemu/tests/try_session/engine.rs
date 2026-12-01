@@ -11,7 +11,7 @@ use mcedit::{Catalog, Trial};
 use mcpack::mm::Grammar;
 use std::sync::OnceLock;
 
-const SRC: &str = "
+pub const SRC: &str = "
 $c ( ) -> wff |- $.
 $v ph ps $.
 wph $f wff ph $.
@@ -24,20 +24,20 @@ ${
 $}
 ";
 
-fn fixture() -> &'static Built {
+pub fn fixture() -> &'static Built {
     static BUILT: OnceLock<&'static Built> = OnceLock::new();
     BUILT.get_or_init(|| around("try-engine", &pack_all(&parse(SRC))))
 }
 
 /// The model's session on theorem `label`, finish off, and the engine's number for it.
-struct Model<'a> {
-    trial: Trial<'a>,
-    mirror: &'a Mirror<'a>,
-    number: u16,
+pub struct Model<'a> {
+    pub trial: Trial<'a>,
+    pub mirror: &'a Mirror<'a>,
+    pub number: u16,
 }
 
 /// Runs `body` with the model's catalog and mirror of the library `src`.
-fn with_model<R>(src: &str, label: &str, body: impl FnOnce(Model) -> R) -> R {
+pub fn with_model<R>(src: &str, label: &str, body: impl FnOnce(Model) -> R) -> R {
     let db = parse(src);
     let bytes = pack_all(&db);
     let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();

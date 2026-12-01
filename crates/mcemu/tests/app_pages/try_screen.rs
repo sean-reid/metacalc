@@ -1,0 +1,328 @@
+//! The proving screen Try opens, through the shell: keys from the list, every frame compared with the
+//! host model with its candidate search switched off, and the variables the OS holds before, during and
+//! after. Each body runs on the stub OS and, ignored, on the reference OS.
+
+use crate::app::*;
+use crate::list_rig::*;
+use crate::shellrig::*;
+use crate::theorem_rig::*;
+use mcemu::Machine;
+use mcui::Key;
+use mcui::canvas::STATEMENT_WIDTH;
+use mcui::fold::{fit_one, layout};
+
+pub const KIND_TRY: u8 = 10;
+const KEYS: [u8; 11] = [UP, DOWN, LEFT, RIGHT, ENTER, F1, F2, F3, F4, F5, LETTER];
+
+/// The app and the model on the theorem screen of assertion `n`, the model listless.
+pub fn opened(built: &'static Built, real: bool, n: usize) -> Walker {
+    let mut walker = if real {
+        let mut list = Lister::on_rom_of(built, 0);
+        list.open_on_rom();
+        let mut walker = Walker::new(list, 0, built);
+        walker.gap = 600_000;
+        walker
+    } else {
+        Walker::on_list(built, None, 0)
+    };
+    walker.mirrored = false;
+    walker.list.ui.set_listless(true);
+    walker.goto(n);
+    walker.open();
+    walker
+}
+
+fn word(m: &mut Machine, at: u16) -> u16 {
+    let b = m.read_ram(at, 2);
+    u16::from_le_bytes([b[0], b[1]])
+}
+
+type Vars = (Vec<(u8, Vec<u8>, Vec<u8>)>, u16);
+
+/// Every variable of the OS's symbol table with its bytes, and the free bytes.
+fn variables(w: &mut Walker) -> Vars {
+    let m = w.list.run.m();
+    let (named, low) = (word(m, 0x9830), word(m, 0x982E));
+    let mut at = 0xFE66;
+    let mut out = Vec::new();
+    while at > low {
+        let b = m.read_ram(at - 6, 7);
+        if at > named {
+            at -= 9;
+            continue;
+        }
+        let len = u16::from(b[0]);
+        let name = m.read_ram(at - 6 - len, usize::from(len));
+        let data = u16::from_le_bytes([b[3], b[2]]);
+        let size = usize::from(word(m, data));
+        out.push((b[6], name, m.read_ram(data + 2, size)));
+        at -= 7 + len;
+    }
+    let free = word(m, 0x9828) + 1 - word(m, 0x9824);
+    (out, free)
+}
+
+fn names(w: &mut Walker) -> Vec<Vec<u8>> {
+    variables(w)
+        .0
+        .into_iter()
+        .filter(|v| v.0 == 0x15)
+        .map(|v| v.1.into_iter().rev().collect())
+        .collect()
+}
+
+/// The regions the screen's keys must not change, by the label file.
+fn regions(w: &mut Walker) -> Vec<Vec<u8>> {
+    let app = &mut w.list.run.shell.app;
+    ["SCR_VARS", "SCR_STACK", "UI_FRAME"]
+        .iter()
+        .map(|name| {
+            let at = app.label(name);
+            let size = usize::from(app.label(&format!("{name}_SIZE")));
+            app.peek(at, size)
+        })
+        .collect()
+}
+
+/// The rows the model's fit gives the root goal, and whether it folds.
+fn shape(lib: &mcui::data::Lib, n: usize) -> (usize, bool) {
+    let statement = lib.statement(n);
+    let all = statement.all();
+    let goal = all[statement.hyps.len()];
+    let folds = fit_one(goal, STATEMENT_WIDTH, 2);
+    let rows = layout(goal, &folds, STATEMENT_WIDTH)
+        .clipped(STATEMENT_WIDTH, 2)
+        .rows();
+    (rows, folds.count() > 0)
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Counts {
+    pub screens: usize,
+    pub notices: usize,
+    pub one_row: usize,
+    pub two_rows: usize,
+    pub folded: usize,
+}
+
+/// Try on each assertion of `ns`, then CLEAR: every frame is the model's, the session's two variables are
+/// there while the screen is, and nothing is left, nor any byte of free RAM taken, once it is gone.
+pub fn every(built: &'static Built, real: bool, ns: &[usize]) -> Counts {
+    let lib = lib_of(built);
+    let mut walker = opened(built, real, ns[0]);
+    let mut counts = Counts::default();
+    for (i, &n) in ns.iter().enumerate() {
+        if i > 0 {
+            walker.back();
+            walker.hold_preview();
+            walker.goto(n);
+            walker.hold_preview();
+            walker.open();
+        }
+        let before = variables(&mut walker);
+        let depth = walker.list.run.depth();
+        assert!(walker.key(F4, Key::F4), "assertion {n}: a frame is drawn");
+        assert_eq!(walker.list.run.depth(), depth + 1);
+        if walker.list.run.top_kind() == KIND_TRY {
+            let vars = names(&mut walker);
+            assert!(
+                vars.contains(&b"MCWORK".to_vec()),
+                "assertion {n}: the workspace"
+            );
+            assert_eq!(
+                vars.len(),
+                before.0.len() + 2,
+                "assertion {n}: the two variables"
+            );
+            let (rows, folded) = shape(&lib, n);
+            counts.screens += 1;
+            counts.one_row += usize::from(rows == 1);
+            counts.two_rows += usize::from(rows == 2);
+            counts.folded += usize::from(folded);
+        } else {
+            counts.notices += 1;
+            assert_eq!(
+                variables(&mut walker),
+                before,
+                "assertion {n}: a refusal makes nothing"
+            );
+        }
+        assert!(walker.key(CLEAR, Key::Clear), "assertion {n}: CLEAR pops");
+        assert_eq!(walker.list.run.top_kind(), KIND_THEOREM);
+        assert_eq!(
+            variables(&mut walker),
+            before,
+            "assertion {n}: nothing is left"
+        );
+    }
+    counts
+}
+
+fn the_root_frame_of_every_assertion_of_the_proofs_fixtures_first_stage_is_the_models(real: bool) {
+    let built = proofs_three();
+    let end = built.stages[0].end;
+    let counts = every(built, real, &(0..end).collect::<Vec<_>>());
+    println!("fixture of {end}: {counts:?}");
+    assert_eq!(counts.screens + counts.notices, end);
+    assert_eq!(counts, Counts::default());
+}
+
+#[test]
+fn root_frames_stub() {
+    the_root_frame_of_every_assertion_of_the_proofs_fixtures_first_stage_is_the_models(false);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn root_frames_real() {
+    the_root_frame_of_every_assertion_of_the_proofs_fixtures_first_stage_is_the_models(true);
+}
+
+/// A theorem of the fixture the Try screen opens on.
+fn a_theorem(built: &'static Built) -> usize {
+    let lib = lib_of(built);
+    (0..lib.len())
+        .find(|&n| !facts(&lib, n).large && !lib.statement(n).hyps.is_empty())
+        .expect("the fixture has a theorem")
+}
+
+fn every_other_key_changes_nothing(real: bool) {
+    let built = proofs_three();
+    let n = a_theorem(built);
+    let mut walker = opened(built, real, n);
+    assert!(walker.key(F4, Key::F4));
+    assert_eq!(walker.list.run.top_kind(), KIND_TRY);
+    for scan in KEYS {
+        let blits = walker.list.run.blits();
+        let (vars, frame) = (variables(&mut walker), walker.list.run.frame());
+        let regs = regions(&mut walker);
+        walker.tap(scan);
+        walker.list.run.run(300_000);
+        assert_eq!(
+            walker.list.run.blits(),
+            blits,
+            "{scan:02X}: nothing is drawn"
+        );
+        assert_eq!(
+            walker.list.run.top_kind(),
+            KIND_TRY,
+            "{scan:02X}: the screen stays"
+        );
+        assert_eq!(variables(&mut walker), vars, "{scan:02X}: the variables");
+        assert_eq!(walker.list.run.frame(), frame, "{scan:02X}: the frame");
+        assert_eq!(regions(&mut walker), regs, "{scan:02X}: the regions");
+    }
+}
+
+#[test]
+fn other_keys_stub() {
+    every_other_key_changes_nothing(false);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn other_keys_real() {
+    every_other_key_changes_nothing(true);
+}
+
+fn the_putaway_with_the_screen_up_leaves_no_workspace(real: bool) {
+    let built = proofs_three();
+    let n = a_theorem(built);
+    let mut walker = opened(built, real, n);
+    assert!(walker.key(F4, Key::F4));
+    assert!(names(&mut walker).contains(&b"MCWORK".to_vec()));
+    let run = &mut walker.list.run;
+    run.press_us(SECOND, 150_000);
+    run.step_us(1_500_000);
+    run.press_us(MODE, 150_000);
+    run.step_us(1_500_000);
+    assert!(
+        !names(&mut walker).contains(&b"MCWORK".to_vec()),
+        "2nd+QUIT closes the session"
+    );
+}
+
+#[test]
+fn putaway_stub() {
+    the_putaway_with_the_screen_up_leaves_no_workspace(false);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn putaway_real() {
+    the_putaway_with_the_screen_up_leaves_no_workspace(true);
+}
+
+/// T-states from the key's entry to scr_key to the end of the blit of the frame it draws, on the reference OS.
+fn timed_try(walker: &mut Walker) -> u32 {
+    let before = walker.list.shown();
+    let blits = walker.list.run.blits();
+    walker.list.ui.press(Key::F4);
+    walker.list.log.push(Key::F4);
+    let want = walker.list.shown();
+    walker.list.run.shell.expect_model(before, want.clone());
+    let entered = tap(&mut walker.list, F4);
+    for _ in 0..2_000 {
+        if walker.list.run.blits() > blits {
+            break;
+        }
+        walker.list.run.run(2_000);
+    }
+    assert!(walker.list.run.blits() > blits, "the frame was drawn");
+    let end = walker.list.run.m().clock();
+    walker.list.run.run(300_000);
+    end.wrapping_sub(entered.clock)
+}
+
+/// The cost of Try to the first frame over `ns`, with the assertion each belongs to, for those that open
+/// the screen and not a notice.
+pub fn costs(built: &'static Built, real: bool, ns: &[usize]) -> Vec<(u32, usize)> {
+    let mut walker = opened(built, real, ns[0]);
+    let mut out = Vec::new();
+    for (i, &n) in ns.iter().enumerate() {
+        if i > 0 {
+            walker.back();
+            walker.hold_preview();
+            walker.goto(n);
+            walker.hold_preview();
+            walker.open();
+        }
+        let cost = timed_try(&mut walker);
+        if walker.list.run.top_kind() == KIND_TRY {
+            out.push((cost, n));
+        }
+        assert!(walker.key(CLEAR, Key::Clear), "assertion {n}: CLEAR pops");
+    }
+    out
+}
+
+/// Every `step`th assertion of ring's list from `first`.
+fn sample(first: usize, step: usize) -> Vec<usize> {
+    (first..3326).step_by(step).collect()
+}
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn the_root_frame_of_a_sample_of_the_shipped_library_is_the_models() {
+    let counts = every(shipped_staged(), true, &sample(3, 97));
+    println!("shipped sample: {counts:?}");
+    assert_eq!(counts, Counts::default());
+}
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn try_to_the_first_frame_costs_what_it_prints_on_ring() {
+    let built = shipped_staged();
+    let lib = lib_of(built);
+    let ns: Vec<usize> = sample(3, 97)
+        .into_iter()
+        .filter(|&n| lib.is_theorem(n) && !facts(&lib, n).large)
+        .collect();
+    let mut all = costs(built, true, &ns);
+    all.sort();
+    let (median, worst) = (all[all.len() / 2], all[all.len() - 1]);
+    println!(
+        "ring sample of {}: median {median:?}, worst {worst:?}",
+        all.len()
+    );
+}

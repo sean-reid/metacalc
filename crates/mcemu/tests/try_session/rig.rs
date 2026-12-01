@@ -5,11 +5,11 @@ use crate::app::*;
 use crate::realos::BASE;
 use mcemu::{Machine, Reached, Regs, Write};
 
-/// The driver and the stack of a call, in the 101 bytes of saveSScreen between APP_STAGE and
-/// APP_SENTINEL, clear of every region of the app and of the heap the workspace lies in.
+/// The driver and the stack of a call, in the 69 bytes of saveSScreen between APP_STAGE's end and
+/// TRY_VARS, clear of every region of the app and of the heap the workspace lies in.
 pub const DRIVER_AT: u16 = 0x8986;
-pub const STACK_TOP: u16 = 0x89EB;
-pub const STACK_ROOM: u16 = 75;
+pub const STACK_TOP: u16 = 0x89CB;
+pub const STACK_ROOM: u16 = 59;
 const FLAGS: u16 = 0x89F0;
 const LIMIT: u32 = 200_000_000;
 /// Where the driver jumps to when the call returns: an address near the end of every page that no

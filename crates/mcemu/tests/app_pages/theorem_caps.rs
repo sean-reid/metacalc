@@ -97,7 +97,11 @@ fn fm_refuses_exactly_what_the_models_caps_refuse_for_each_way_past_a_cap() {
             ] {
                 assert!(!walker.press(scan, key), "{what}: {scan:02X} stays");
             }
-            walker.excursion(F4, Key::F4);
+            assert!(
+                walker.key(F4, Key::F4),
+                "{what}: Try says the statement is too large"
+            );
+            assert!(walker.key(CLEAR, Key::Clear), "{what}: CLEAR comes back");
             assert!(!walker.press(F5, Key::F5), "{what}: F5 stays");
         }
         walker.back();

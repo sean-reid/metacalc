@@ -23,6 +23,8 @@ mod model_state;
 mod realos;
 #[path = "try_session/rig.rs"]
 mod rig;
+#[path = "try_session/screen.rs"]
+mod screen;
 #[allow(dead_code)]
 #[path = "eg/state.rs"]
 mod state;

@@ -1,0 +1,276 @@
+//! The proving screen's enter, draw and key called through the entry page's stubs, as the shell calls
+//! them, on the stub OS and, ignored, on the reference OS 2.43: what each leaves of the machine, the
+//! stack it uses, the variables it makes and gives back, and what it costs.
+
+use crate::app::{Built, In, KERNEL_PAGE, around};
+use crate::engine::{SRC, fixture, with_model};
+use crate::realos::BASE;
+use crate::rig::*;
+use crate::support::{pack_all, parse};
+use crate::vars_rig::*;
+use std::sync::OnceLock;
+
+const KIND_TRY: u8 = 10;
+const KIND_NOTICE: u8 = 2;
+const NOTICE_TRY: u8 = 5;
+const KEY_CLEAR: u8 = 6;
+const KEY_UP: u8 = 1;
+const POP: u8 = 3;
+const AXIOM: u8 = 0;
+const SYNTAX: u8 = 2;
+const MEMORY: u8 = 3;
+const DAMAGED: u8 = 4;
+
+fn syntax_source() -> String {
+    format!("{SRC}\nwid $p wff ( ph -> ph ) $= wph wph wi $.\n")
+}
+
+fn syntax_fixture() -> &'static Built {
+    static BUILT: OnceLock<&'static Built> = OnceLock::new();
+    BUILT.get_or_init(|| around("try-syntax", &pack_all(&parse(&syntax_source()))))
+}
+
+fn caller_on(built: &'static Built, real: bool) -> Caller {
+    if real {
+        Caller::on_real_os(built)
+    } else {
+        Caller::boot(built)
+    }
+}
+
+fn number_of(label: &str) -> u16 {
+    with_model(SRC, "idi", |m| m.mirror.number(label) as u16)
+}
+
+fn number_in(src: &str, label: &str) -> u16 {
+    with_model(src, "idi", |m| m.mirror.number(label) as u16)
+}
+
+fn frame_at(c: &mut Caller) -> u16 {
+    c.app.label("SCR_STACK") + 16
+}
+
+/// The frame the theorem screen's Try pushes for assertion `n`, written at the second frame of the stack.
+fn put_frame(c: &mut Caller, n: u16) -> u16 {
+    let at = frame_at(c);
+    let mut b = vec![KIND_TRY, 0];
+    b.extend(n.to_le_bytes());
+    b.resize(16, 0);
+    c.m().load_ram(at, &b);
+    let large = c.app.label("TV_LARGE");
+    c.m().load_ram(large, &[0]);
+    at
+}
+
+fn stub(c: &mut Caller, label: &str, a: u8, hl: u16, ei: bool) -> Back {
+    let input = In {
+        a,
+        hl,
+        f: 0xFF,
+        bc: 0x1234,
+        de: 0x5678,
+    };
+    c.call(BASE, label, input, 0x1111, ei, true)
+}
+
+/// The bytes below the stack's top the call wrote, the caller's return address counted.
+fn depth(back: &Back) -> u16 {
+    let low = STACK_TOP - STACK_ROOM;
+    let lowest = back
+        .writes
+        .iter()
+        .map(|w| w.addr)
+        .filter(|a| (low..STACK_TOP).contains(a))
+        .min()
+        .expect("the call used the stack");
+    STACK_TOP - lowest
+}
+
+fn frame_bytes(c: &mut Caller, at: u16) -> Vec<u8> {
+    c.m().read_ram(at, 16)
+}
+
+fn names(c: &mut Caller) -> Vec<Vec<u8>> {
+    snapshot(c)
+        .vars
+        .into_iter()
+        .filter(|v| v.ty == APPVAR)
+        .map(|v| v.name)
+        .collect()
+}
+
+fn leaves_the_machine(c: &mut Caller, what: &str, back: &Back, ei: bool, before: (u8, u8, u8)) {
+    assert_eq!(back.regs.iff1 != 0, ei, "{what}: interrupts");
+    assert_eq!(back.ports.0, before.0, "{what}: port 5");
+    assert_eq!(back.ports.1, BASE, "{what}: the entry page is mapped");
+    assert_eq!(back.ports.2, before.2, "{what}: port 7");
+    assert_eq!(c.m().in_port(0x20), before.1, "{what}: the speed");
+}
+
+fn the_enter_the_draw_and_the_key_leave_the_machine_as_they_found_it(real: bool) {
+    let n = number_of("idi");
+    let mut seen = Vec::new();
+    for ei in [false, true] {
+        let mut c = caller_on(fixture(), real);
+        let at = put_frame(&mut c, n);
+        let before = (c.m().in_port(5), c.m().in_port(0x20), c.m().in_port(7));
+        let enter = stub(&mut c, "try_enter_far", 0xA5, at, ei);
+        assert_eq!(enter.status(), 0, "the enter");
+        leaves_the_machine(&mut c, "enter", &enter, ei, before);
+        let frame = frame_bytes(&mut c, at);
+        assert_eq!(frame[..6], [KIND_TRY, 0, n as u8, (n >> 8) as u8, 1, 0]);
+        let draw = stub(&mut c, "try_draw_far", 0xA5, at, ei);
+        leaves_the_machine(&mut c, "draw", &draw, ei, before);
+        assert_eq!(frame_bytes(&mut c, at), frame, "a draw leaves the frame");
+        let key = stub(&mut c, "try_key_far", KEY_UP, at, ei);
+        assert_eq!(key.status(), 0, "UP stays");
+        leaves_the_machine(&mut c, "key", &key, ei, before);
+        let clear = stub(&mut c, "try_key_far", KEY_CLEAR, at, ei);
+        assert_eq!(clear.status(), POP, "CLEAR pops");
+        leaves_the_machine(&mut c, "clear", &clear, ei, before);
+        seen.push((depth(&enter), depth(&draw), depth(&key), depth(&clear)));
+    }
+    println!(
+        "{}: stack of enter, draw, key, CLEAR {seen:?}",
+        os_name(real)
+    );
+    assert_eq!(seen[0], seen[1], "interrupts add nothing here");
+    assert_eq!(seen[0], (28, 28, 6, 24), "the header's figures");
+}
+twin!(
+    exits_stub,
+    exits_real,
+    the_enter_the_draw_and_the_key_leave_the_machine_as_they_found_it
+);
+
+fn a_fresh_proof_makes_the_workspace_and_the_log_and_clear_gives_them_back(real: bool) {
+    let n = number_of("idi");
+    let mut c = caller_on(fixture(), real);
+    let at = put_frame(&mut c, n);
+    let before = snapshot(&mut c);
+    assert_eq!(stub(&mut c, "try_enter_far", 0, at, false).status(), 0);
+    let log = format!("MP{n:04X}").into_bytes();
+    assert_eq!(names(&mut c), [b"MCWORK".to_vec(), log], "both are made");
+    assert_eq!(frame_bytes(&mut c, at)[4], 1);
+    assert_eq!(
+        stub(&mut c, "try_key_far", KEY_CLEAR, at, false).status(),
+        POP
+    );
+    assert_eq!(
+        snapshot(&mut c),
+        before,
+        "CLEAR leaves no variable and the same free RAM"
+    );
+}
+twin!(
+    clear_stub,
+    clear_real,
+    a_fresh_proof_makes_the_workspace_and_the_log_and_clear_gives_them_back
+);
+
+fn a_refusal_writes_the_notice_over_the_frame_and_makes_nothing(real: bool) {
+    let cases = [
+        (fixture(), number_of("ax-1"), AXIOM, "an axiom"),
+        (
+            syntax_fixture(),
+            number_in(&syntax_source(), "wid"),
+            SYNTAX,
+            "a syntax statement",
+        ),
+    ];
+    for (built, n, text, what) in cases {
+        let mut c = caller_on(built, real);
+        let at = put_frame(&mut c, n);
+        let before = snapshot(&mut c);
+        assert_eq!(stub(&mut c, "try_enter_far", 0, at, false).status(), 0);
+        let frame = frame_bytes(&mut c, at);
+        assert_eq!(frame[..3], [KIND_NOTICE, NOTICE_TRY, text], "{what}");
+        assert_eq!(snapshot(&mut c), before, "{what}: nothing is made");
+    }
+}
+twin!(
+    refusals_stub,
+    refusals_real,
+    a_refusal_writes_the_notice_over_the_frame_and_makes_nothing
+);
+
+fn short_ram_is_refused_one_byte_under_the_need_and_opens_at_it(real: bool) {
+    let n = number_of("idi");
+    for (free_bytes, ok) in [(NEW_NEEDS - 1, false), (NEW_NEEDS, true)] {
+        let mut c = caller_on(fixture(), real);
+        leave_free(&mut c, free_bytes);
+        let at = put_frame(&mut c, n);
+        let before = snapshot(&mut c);
+        assert_eq!(stub(&mut c, "try_enter_far", 0, at, false).status(), 0);
+        let frame = frame_bytes(&mut c, at);
+        if ok {
+            assert_eq!(frame[..5], [KIND_TRY, 0, n as u8, (n >> 8) as u8, 1]);
+        } else {
+            assert_eq!(frame[..3], [KIND_NOTICE, NOTICE_TRY, MEMORY]);
+            assert_eq!(snapshot(&mut c), before, "nothing is made");
+        }
+    }
+}
+twin!(
+    memory_stub,
+    memory_real,
+    short_ram_is_refused_one_byte_under_the_need_and_opens_at_it
+);
+
+fn a_saved_log_is_treated_as_damaged_and_left_as_it_was(real: bool) {
+    let n = number_of("idi");
+    let mut c = caller_on(fixture(), real);
+    make(&mut c, &format!("MP{n:04X}"), 22, 0);
+    let log_at = entry_of(&mut c, &format!("MP{n:04X}")).3;
+    c.m().load_ram(log_at + 2, &log_bytes(22, 2));
+    let at = put_frame(&mut c, n);
+    let before = snapshot(&mut c);
+    assert_eq!(stub(&mut c, "try_enter_far", 0, at, false).status(), 0);
+    assert_eq!(
+        frame_bytes(&mut c, at)[..3],
+        [KIND_NOTICE, NOTICE_TRY, DAMAGED]
+    );
+    assert_eq!(
+        snapshot(&mut c),
+        before,
+        "the log is as it was and no workspace is left"
+    );
+}
+twin!(
+    saved_stub,
+    saved_real,
+    a_saved_log_is_treated_as_damaged_and_left_as_it_was
+);
+
+fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
+    let n = number_of("idi");
+    let mut c = caller_on(fixture(), real);
+    let at = put_frame(&mut c, n);
+    let enter = stub(&mut c, "try_enter_far", 0, at, false);
+    let draw = stub(&mut c, "try_draw_far", 0, at, false);
+    let mut part = |label: &str| {
+        let input = In {
+            a: 0xA5,
+            f: 0xFF,
+            bc: 0x1234,
+            de: 0x5678,
+            hl: at,
+        };
+        c.call(KERNEL_PAGE, label, input, 0x1111, false, false)
+            .tstates
+    };
+    let (facts, tokens, put) = (part("try_facts"), part("try_tokens"), part("try_put"));
+    let clear = stub(&mut c, "try_key_far", KEY_CLEAR, at, false);
+    println!(
+        "{}: enter {}, draw {}, of it facts {facts}, tokens {tokens}, fm {put}; CLEAR {}",
+        os_name(real),
+        enter.tstates,
+        draw.tstates,
+        clear.tstates
+    );
+}
+twin!(
+    costs_stub,
+    costs_real,
+    the_enter_the_draw_and_their_parts_cost_what_they_print
+);
