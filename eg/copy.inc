@@ -29,6 +29,7 @@ es_loop:
 	ld a,(hl)
 	pop hl
 	add a,(ix+V_NEED)
+	jr c,es_bad
 	dec a
 	ld (ix+V_NEED),a
 	jr es_next
@@ -56,13 +57,16 @@ es_bad:
 	or a
 	ret
 
-; in: A = a variable index, 0 to 126. Sets its bit in EG_VSET, counting it in V_DCOUNT when it was
-; clear. Keeps BC, DE, HL.
-eg_mark:
-	push bc
-	push de
-	push hl
+; in: A = a variable index, 0 to 126. out: HL = the byte of EG_VSET that holds its bit, A = the
+; bit's mask. Destroys B, C, D, E.
+#macro EG_VBIT()
 	ld c,a
+	and 7
+	ld e,a
+	ld d,0
+	ld hl,eg_bits
+	add hl,de
+	ld b,(hl)
 	EG_PTR(EG_VSET)
 	ld a,c
 	rrca
@@ -72,15 +76,19 @@ eg_mark:
 	ld e,a
 	ld d,0
 	add hl,de
-	ld a,c
-	and 7
-	ld b,a
-	ld a,1
-	jr z,em_have
-em_shift:
-	add a,a
-	djnz em_shift
-em_have:
+	ld a,b
+#endmacro
+
+eg_bits:
+	.db 1, 2, 4, 8, 16, 32, 64, 128
+
+; in: A = a variable index, 0 to 126. Sets its bit in EG_VSET, counting it in V_DCOUNT when it was
+; clear. Keeps BC, DE, HL.
+eg_mark:
+	push bc
+	push de
+	push hl
+	EG_VBIT()
 	ld b,a
 	and (hl)
 	jr nz,em_done

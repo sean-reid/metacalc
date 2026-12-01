@@ -396,3 +396,75 @@ fn a_log_that_changes_between_slices_cannot_make_the_engine_write_outside_its_me
     );
     assert!(refused >= 5 && finished >= 1);
 }
+
+fn bk_log() -> (Vec<u8>, Vec<u8>) {
+    let db = parse(SRC);
+    let library = pack_all(&db);
+    let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
+    let catalog = Catalog::new(&db, &grammar, crc(&library));
+    let good = logs(&db, &catalog)
+        .into_iter()
+        .find(|l| l.0 == "bk")
+        .unwrap()
+        .1;
+    assert!((good.len() - 16) / 3 >= 3);
+    (library, good)
+}
+
+/// A step count whose low byte is a real count and whose high byte is not zero is over 96:
+/// nothing is cut and nothing is replayed.
+#[test]
+fn undo_refuses_a_step_count_over_255_whatever_its_low_byte_says() {
+    let (library, good) = bk_log();
+    for high in [1u8, 0x80] {
+        let mut eg = Eg::new(&library, WS_BELOW);
+        assert_eq!(eg.open(LOG_AT, &good).status(), OK);
+        assert_eq!(eg.replay(LOG_AT, 0).status(), OK);
+        let session = State::read(&mut eg).session();
+        let mut bad = good.clone();
+        bad[13] = high;
+        eg.rig.poke(LOG_AT, &bad);
+        let mut status = OK;
+        let stray = eg.strays(|eg| status = eg.undo(LOG_AT).status());
+        assert_eq!(stray, Vec::<u16>::new());
+        assert_eq!(
+            status,
+            UNDO_NONE,
+            "a count of {:#06X}",
+            u16::from(high) << 8 | u16::from(good[12])
+        );
+        assert_eq!(eg.rig.peek(LOG_AT, bad.len()), bad, "the log is as it was");
+        assert_eq!(State::read(&mut eg).session(), session);
+    }
+    let mut eg = Eg::new(&library, WS_BELOW);
+    assert_eq!(eg.open(LOG_AT, &good).status(), OK);
+    assert_eq!(eg.replay(LOG_AT, 0).status(), OK);
+    assert_eq!(
+        eg.undo(LOG_AT).status(),
+        OK,
+        "the same log with a count under 256 is cut"
+    );
+}
+
+/// A tag of 2 or 3 (bit 7 of a step's word) in a log that changed after eg_open is refused at its
+/// step, as eg_open refuses it, and leaves no session.
+#[test]
+fn replay_refuses_a_tag_with_bit_7_set_where_the_log_changed_between_slices() {
+    let (library, good) = bk_log();
+    for tag in [0x80u8, 0xC0] {
+        let mut eg = Eg::new(&library, WS_BELOW);
+        assert_eq!(eg.open(LOG_AT, &good).status(), OK);
+        assert_eq!(eg.replay(LOG_AT, 1).status(), MORE);
+        let mut bad = good.clone();
+        let word = 16 + 3 * 1 + 2;
+        bad[word] = (bad[word] & 0x3F) | tag;
+        eg.rig.poke(LOG_AT, &bad);
+        let mut out = Out::default();
+        let stray = eg.strays(|eg| out = eg.replay(LOG_AT, 1));
+        assert_eq!(stray, Vec::<u16>::new());
+        assert_eq!(out.status(), BAD_LOG, "tag {tag:#04X}");
+        assert_eq!(((out.bc >> 8) as u8, out.de), (LOG_TAG, 1));
+        assert_eq!(eg.var("V_STATE"), 0);
+        assert_eq!(eg.var("V_RINDEX"), 1);
+    }
+}

@@ -306,6 +306,8 @@ rp_next:
 	ld c,(hl)
 	inc hl
 	ld b,(hl)
+	bit 7,b
+	jr nz,rp_tag
 	ld a,b
 	and $3F
 	ld h,a
@@ -352,6 +354,16 @@ rp_long:
 	ld a,EG_BAD_LOG
 	or a
 	ret
+rp_tag:
+	pop hl
+	pop hl
+	ld (ix+V_STATE),0
+	ld e,(ix+V_RINDEX)
+	ld d,0
+	ld bc,EG_LOG_TAG << 8
+	ld a,EG_BAD_LOG
+	or a
+	ret
 rp_fail:
 	ld c,a
 	pop hl
@@ -379,6 +391,11 @@ eg_undo:
 	add hl,de
 	ld a,(hl)
 	ld (ix+V_PA+2),a
+	inc hl
+	ld a,(hl)
+	or a
+	jr nz,eun_none
+	ld a,(ix+V_PA+2)
 	or a
 	jr z,eun_none
 	cp EG_MAX_STEPS + 1

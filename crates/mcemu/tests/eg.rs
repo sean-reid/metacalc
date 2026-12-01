@@ -6,6 +6,8 @@ mod caps;
 mod cost;
 #[path = "eg/exits.rs"]
 mod exits;
+#[path = "eg/faults.rs"]
+mod faults;
 #[path = "eg/library.rs"]
 mod library;
 #[path = "eg/log.rs"]

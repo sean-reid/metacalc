@@ -207,9 +207,6 @@ est_counted:
 	ret nz
 	jp est_theorem
 est_scanned:
-	ld a,(ix+V_NESS)
-	cp EG_MAX_HYPS + 1
-	jp nc,est_theorem
 	ld l,(ix+V_BYTES)
 	ld h,(ix+V_BYTES+1)
 	ld de,EG_MAX_HEAP + 1

@@ -155,6 +155,11 @@ impl Eg {
         out
     }
 
+    pub fn apply(&mut self, goal: u8, number: usize) -> Out {
+        let regs = self.regs(goal, number as u16);
+        self.call("EG_APPLY", regs)
+    }
+
     pub fn start(&mut self, theorem: usize) -> u8 {
         let regs = self.regs(0xA5, theorem as u16);
         self.call("EG_START", regs).status()

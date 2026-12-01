@@ -44,6 +44,12 @@ ea_unbarred:
 	sbc hl,de
 	jp z,ea_not_assertion
 	jp c,ea_not_assertion
+	ld l,(ix+V_THEOREM)
+	ld h,(ix+V_THEOREM+1)
+	or a
+	sbc hl,de
+	jp z,ea_forward
+	jp c,ea_forward
 	ld l,e
 	ld h,d
 	EG_CALL(lib_record)
@@ -58,13 +64,6 @@ ea_unbarred:
 	or a
 	ret
 ea_headed:
-	ld l,(ix+V_ANUM)
-	ld h,(ix+V_ANUM+1)
-	ld e,(ix+V_THEOREM)
-	ld d,(ix+V_THEOREM+1)
-	or a
-	sbc hl,de
-	jp nc,ea_forward
 	ld a,(ix+V_GOALID)
 	call eg_goal_ptr
 	ld e,(hl)
@@ -116,6 +115,7 @@ ea_pass:
 	ld e,(ix+V_NCOND)
 	ld d,0
 	add hl,de
+	jp c,ea_library
 	ld de,-(EG_MAX_CONDS + 1)
 	add hl,de
 	jp c,ea_cap_conds
@@ -287,12 +287,14 @@ ca_pair:
 	push hl
 	ld a,(hl)
 	call eg_unknown_of
+	jr nz,ca_bad
 	ld (ix+V_TMP+1),a
 	pop hl
 	inc hl
 	push hl
 	ld a,(hl)
 	call eg_unknown_of
+	jr nz,ca_bad
 	ld (ix+V_TMP+2),a
 	EG_PTR(EG_COND)
 	ld e,(ix+V_NCOND)
@@ -310,15 +312,25 @@ ca_pair:
 	pop bc
 	djnz ca_pair
 	jr ca_chunk
+ca_bad:
+	pop hl
+	pop bc
+	ret
 ca_done:
 	xor a
 	ret
 
-; in: A = a symbol id of the record. out: A = the new unknown for that variable.
+; in: A = a symbol id of the record. out: Z and A = the new unknown for that variable; or NZ and
+; A = EG_LIBRARY when the symbol is not a variable of the statement. Destroys B, C, D, E, H, L.
 eg_unknown_of:
 	sub (ix+V_NCONST)
-	and $7F
+	jr c,uo_bad
+	cp EG_MAX_VARS
+	jr nc,uo_bad
 	push af
+	EG_VBIT()
+	and (hl)
+	jr z,uo_unset
 	EG_PTR(EG_RANK)
 	pop af
 	ld e,a
@@ -326,6 +338,13 @@ eg_unknown_of:
 	add hl,de
 	ld a,(hl)
 	add a,(ix+V_BASE_ID)
+	cp a
+	ret
+uo_unset:
+	pop af
+uo_bad:
+	ld a,EG_LIBRARY
+	or a
 	ret
 
 ; Closes each goal this apply made that equals a hypothesis of the theorem, the first in the
@@ -438,6 +457,9 @@ ea_cap_unknowns:
 	jr ea_say
 ea_cap_heap:
 	ld a,EG_CAP_HEAP
+	jr ea_say
+ea_library:
+	ld a,EG_LIBRARY
 	jr ea_say
 ea_cap_conds:
 	ld a,EG_CAP_CONDS
