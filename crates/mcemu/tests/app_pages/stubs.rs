@@ -48,7 +48,7 @@ fn stubs(built: &Built) -> Vec<(String, &'static str)> {
         let far = match routine.split('_').next().unwrap() {
             "ui" | "fm" => "far_page1",
             "lib" | "pw" => "far_page2",
-            "kernel" | "ts" => "far_page3",
+            "kernel" | "ts" | "try" => "far_page3",
             _ if FAR_CALL_NAMES.contains(&routine) => continue,
             _ => panic!("the label {name} is neither a stub nor one of the far call's own"),
         };
@@ -77,14 +77,15 @@ fn listed() -> usize {
 }
 
 /// The routines the entry page reaches through far_page3, written here and not read from
-/// far_kernel.inc: the kernel's and the session's ts_close.
-const KERNEL_STUBS: [&str; 7] = [
+/// far_kernel.inc: the kernel's, the Try notice text and the session's ts_close.
+const KERNEL_STUBS: [&str; 8] = [
     "kernel_crc_begin",
     "kernel_crc_chunk",
     "kernel_init",
     "kernel_refs",
     "kernel_reset",
     "kernel_verify",
+    "try_notice_text",
     "ts_close",
 ];
 

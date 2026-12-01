@@ -84,7 +84,7 @@ notice_built:
 notice_far:
 	inc hl
 	ld a, (hl)
-	jp far_try_text
+	jp far_try_notice_text
 notice_stage:
 #ifdef LIBRARY
 	inc hl
