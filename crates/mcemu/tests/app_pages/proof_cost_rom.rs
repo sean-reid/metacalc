@@ -335,12 +335,51 @@ fn walk(start: usize, step: usize) -> Meter {
 fn on_the_reference_os_every_open_and_move_of_a_sample_of_theorems_costs_this_much() {
     let m = walk(0, 37);
     report(&m);
-    assert!(m.opens.len() > m.theorems, "the walk went below the roots");
+    assert_eq!(
+        (m.theorems, m.nodes, m.opens.len(), m.pops.len()),
+        (83, 563, 1043, 83)
+    );
+    let counts: Vec<(&str, usize)> = m.moves.iter().map(|(k, v)| (k.as_str(), v.len())).collect();
+    assert_eq!(
+        counts,
+        [
+            ("goal>goal scroll -1", 6),
+            ("goal>sub, marker cleared", 296),
+            ("sub>goal, marker set", 291),
+            ("sub>goal, no marker", 5),
+            ("sub>sub", 540),
+            ("sub>sub scroll +1", 12),
+        ]
+    );
+    for (case, v) in &m.moves {
+        let worst = u64::from(*v.iter().max().unwrap());
+        let least = u64::from(*v.iter().min().unwrap());
+        assert!(worst < u64::from(MOVE_BUDGET), "{case}: {worst}");
+        assert!(least > 15_000, "{case}: a draw of nothing is under {least}");
+    }
+    let marked = m.opens.iter().filter(|o| o.marked).count();
+    assert!(
+        (380..=410).contains(&marked),
+        "{marked} opens show the mark"
+    );
+    let line = u16::try_from(LINE / 256).unwrap();
+    assert!(m.opens.iter().all(|o| o.marked || o.account <= line));
 }
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
-fn on_the_reference_os_every_open_and_move_of_every_theorem_costs_this_much() {
-    let m = walk(0, 1);
-    report(&m);
+fn on_the_reference_os_every_open_and_move_of_the_theorems_0_of_3_cost_this_much() {
+    report(&walk(0, 3));
+}
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn on_the_reference_os_every_open_and_move_of_the_theorems_1_of_3_cost_this_much() {
+    report(&walk(1, 3));
+}
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn on_the_reference_os_every_open_and_move_of_the_theorems_2_of_3_cost_this_much() {
+    report(&walk(2, 3));
 }

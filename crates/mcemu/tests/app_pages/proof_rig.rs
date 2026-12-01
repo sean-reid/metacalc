@@ -184,18 +184,32 @@ impl Prover {
     }
 
     /// Points the proof screen's idle slot at a gate in RAM that runs the real routine as many times as
-    /// `allow` says and then answers SCR_STAY with carry set, so a key can be tapped between two idle calls.
+    /// `allow` says and then answers SCR_STAY with carry set, so a key can be tapped between two idle calls. The
+    /// gate zeroes the busy account before each call, so no view shows the mark unless a test calls `gate_loud`.
     pub fn gate(&mut self) {
+        self.gate_with(true);
+        self.w.list.run.shell.app.poke(GATE_COUNT, &[255]);
+    }
+
+    /// `gate` that leaves the busy account to the idle routine.
+    pub fn gate_loud(&mut self) {
+        self.gate_with(false);
+    }
+
+    fn gate_with(&mut self, quiet: bool) {
         let list = &mut self.w.list;
         let idle = list.run.shell.app.label("proof_idle");
         let [lo, hi] = idle.to_le_bytes();
         let [cl, ch] = GATE_COUNT.to_le_bytes();
-        let code = [
-            0x3A, cl, ch, 0xB7, 0x28, 0x07, 0x3D, 0x32, cl, ch, 0xC3, lo, hi, 0xAF, 0x37, 0xC9,
-        ];
+        let [pl, ph] = list.run.shell.app.label("PS_COST").to_le_bytes();
+        let mut code = vec![0x3A, cl, ch, 0xB7, 0x28, 0x07, 0x3D, 0x32, cl, ch];
+        if quiet {
+            code[5] = 0x0F;
+            code.extend([0xE5, 0x21, 0, 0, 0x22, pl, ph, 0xE1]);
+        }
+        code.extend([0xC3, lo, hi, 0xAF, 0x37, 0xC9]);
         let app = &mut list.run.shell.app;
         app.poke(GATE, &code);
-        app.poke(GATE_COUNT, &[255]);
         let built = app.built;
         crate::shellrig::patch_idle(&mut app.m, built, KIND_PROOF, GATE);
     }

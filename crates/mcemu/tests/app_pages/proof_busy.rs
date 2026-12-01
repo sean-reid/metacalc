@@ -47,7 +47,9 @@ fn sent(p: &mut Prover) -> u8 {
 /// A goal over 31 subgoals, pending, no idle call made.
 fn pending() -> Prover {
     let (built, n) = fan31();
-    held(built, n)
+    let mut p = held(built, n);
+    p.gate_loud();
+    p
 }
 
 /// One idle call, run and let finish.
@@ -156,6 +158,7 @@ fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture
     let (built, n) = fan31();
     let busy_title = {
         let mut p = held(built, n);
+        p.gate_loud();
         let line = equate(&p, "PS_LINE");
         set_cost(&mut p, line);
         call(&mut p);
@@ -163,6 +166,7 @@ fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture
         frame[..96].to_vec()
     };
     let mut p = Prover::at(built, n);
+    p.gate_loud();
     let before = p.w.list.run.frame();
     p.w.list.run.shell.app.poke(GATE_COUNT, &[0]);
     let seen = p.tap_key(F1);

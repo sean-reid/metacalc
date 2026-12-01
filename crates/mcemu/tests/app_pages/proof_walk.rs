@@ -90,6 +90,7 @@ fn visit(p: &mut Prover, c: &mut Counts, depth: usize) {
 
 #[test]
 fn every_key_at_every_node_of_the_fixture_proofs_is_the_models() {
+    crate::frame_counts::reset_mask_counts();
     let built = proofs_three();
     let bytes = built.library.clone().unwrap();
     let ring = Ring::of(&bytes);
@@ -107,12 +108,27 @@ fn every_key_at_every_node_of_the_fixture_proofs_is_the_models() {
     );
     let mut c = Counts::default();
     for n in shown {
-        let mut p = Prover::at(built, n);
+        let mut p = Prover::theorem(built, n);
+        p.gate_loud();
+        p.why();
+        p.settle();
         p.same_position("opened");
         visit(&mut p, &mut c, 0);
         c.theorems += 1;
         println!("theorem {n} {}: {c:?}, {} frames", ring.labels[n], p.frames);
     }
     println!("{c:?}");
+    let masks = crate::frame_counts::mask_counts_of(crate::proof_rig::KIND_PROOF);
+    println!("frames of the walk by mask: {masks:?}");
+    assert_eq!(
+        (masks.get(&0x0A), masks.get(&0x18)),
+        (Some(&12), Some(&5)),
+        "the partial frames of the walk by mask"
+    );
+    assert_eq!(
+        masks.get(&0x01),
+        None,
+        "no open of the fixtures' walk shows the busy mark: the account stays under the line"
+    );
     assert!(c.nodes > c.theorems, "the walk went below the roots");
 }
