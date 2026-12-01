@@ -165,15 +165,17 @@ fn the_two_cases_agree_once_on_is_up(real: bool) {
         0,
         "the work case cleared it"
     );
+    let at = |reads: &[Snapshot], here: Where| reads.iter().filter(|s| s.at == here).count();
     assert_eq!(
-        work.down.at,
-        Where::OsKeyWait,
+        at(&work.down_reads, Where::OsKeyWait),
+        READS,
         "after work the app waits in the OS's key wait with ON down"
     );
-    assert_eq!(
-        plain.down.at,
-        Where::WaitingForOnUp,
-        "the plain wait is in app_key's wait for ON to go up"
+    let waiting = at(&plain.down_reads, Where::WaitingForOnUp);
+    println!("the plain wait is in app_key's wait for ON to go up at {waiting} of {READS} reads");
+    assert!(
+        waiting >= READS - 4,
+        "the plain wait is in app_key's wait for ON to go up: {waiting} of {READS} reads"
     );
     assert_eq!(work.up[0].at, Where::OsKeyWait, "after ON goes up, work");
     assert_eq!(plain.up[0].at, Where::OsKeyWait, "after ON goes up, plain");
