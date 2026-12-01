@@ -456,7 +456,7 @@ fn replay_refuses_a_tag_with_bit_7_set_where_the_log_changed_between_slices() {
         assert_eq!(eg.open(LOG_AT, &good).status(), OK);
         assert_eq!(eg.replay(LOG_AT, 1).status(), MORE);
         let mut bad = good.clone();
-        let word = 16 + 3 * 1 + 2;
+        let word = 16 + 3 + 2;
         bad[word] = (bad[word] & 0x3F) | tag;
         eg.rig.poke(LOG_AT, &bad);
         let mut out = Out::default();

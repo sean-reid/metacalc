@@ -224,7 +224,7 @@ fn a_damaged_tree_or_row_is_refused_as_a_library_fault_at_start_and_at_apply() {
 
 /// The four nodes of `-. ( ph -> ps )` become `[wi, ph, ps, wn]` with wi taking 4 children and wn
 /// 255: the count of subtrees still owed is 2 before the last node and 256 after it.
-fn wrap_arities(b: &mut Vec<u8>, number: usize) {
+fn wrap_arities(b: &mut [u8], number: usize) {
     let p = tree(b, number);
     assert_eq!(
         b[p..p + 5],

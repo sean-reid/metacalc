@@ -30,11 +30,22 @@
 ;
 ; Calling. Every entry takes IX = the workspace and returns A = the status, the zero flag set
 ; exactly when A is 0, with IY kept and every other register destroyed. The reader must be open.
+; The reader is reached through EG_CALL, a call and then IX loaded again from EG_BASE, because the
+; app's cross-page stub destroys IX. IY is kept because nothing here writes it; in the app that
+; rests on the stub keeping it. lib_arities is handed the 128 bytes at EG_ARITY inside the
+; workspace: the workspace must lie so that those bytes clear the reader's state block and its
+; bounce buffer and do not end at $FFFF, or eg_start answers the reader's status 2. Built with
+; EG_FIXED_BASE set to an address, every entry takes the workspace base from that constant and
+; IX must equal it (the image eg_fixed_test); EG_BASE is still written.
 ; Interrupts and ports 5, 7 and 20 are as the caller had them on every exit, whatever the status;
 ; the reader turns interrupts off for the two hops of each read and back on. The engine runs on
 ; the caller's stack. The most any entry writes below the stack pointer it is entered with,
 ; measured with every write watched over every ring proof, is 18 bytes, for eg_replay through
-; eg_apply and the reader; eg_open 16, eg_apply and eg_close 12, eg_start 12, eg_log_start 6, and
+; eg_apply: the log pointer and the budget it holds (4), the call to eg_apply (2) and eg_apply's
+; own deepest chain, eg_pass_headed (2), eg_scan (2), eg_mark (2) and its three pushes (6). The
+; reader's documented worst, 16 bytes below its return address, would give 6 + 2 + 16 = 24 from
+; eg_replay; no run reaches it, so the reader's calls from the engine stay within 10 below their
+; return address. eg_open 16, eg_apply and eg_close 12, eg_start 12, eg_log_start 6, and
 ; eg_following 6, eg_resolve 8, eg_goal 2, eg_counts 0 on the fixture proofs. Each interrupt taken
 ; adds 2 and its handler's own.
 ;
@@ -43,13 +54,16 @@
 ;                      trees; puts its hypotheses and then its conclusion on the heap, with the
 ;                      variables kept as variables; goal 0 open. EG_LIBRARY for more than 127
 ;                      variables, 127 syntax axioms or 16,384 assertions, a tree of more than 192
-;                      bytes or one that is not whole; EG_THEOREM for an axiom, a theorem with no
-;                      tree, more than 32 essential hypotheses or 40 disjoint pairs; the reader's
-;                      status 5 for a number past the library;
+;                      bytes or one that is not whole, a pair symbol that is not a variable, or more than 32 essential
+;                      hypotheses; EG_THEOREM for an axiom, a theorem with no tree or more than 40
+;                      disjoint pairs; the reader's status 5 for a number past the library;
 ;                      EG_CAP_HEAP when the statement passes 1,400 bytes. A start that is refused
 ;                      leaves no session (EG_NO_SESSION from the entries below).
 ;   eg_apply      in:  A = a goal, HL = an assertion number, DE = 0 or a hook
-;                 out: A = status; on 0 HL = the visits the step made and E = the goals left open.
+;                 out: A = status, EG_LIBRARY among them for a tree that is not whole, a pair count
+;                      that passes the conditions cap by wrapping 16 bits, or a pair symbol that
+;                      is not a variable of the assertion's statement; on 0 HL = the visits the
+;                      step made and E = the goals left open.
 ;                      The hook is called with HL = the number and returns A nonzero when the
 ;                      assertion is barred; it keeps IY.
 ;   eg_close      in:  A = a goal, HL = the index of an essential hypothesis of the theorem
@@ -76,10 +90,12 @@
 ;                      slices, a goal, an assertion number or a hypothesis index that does not fit
 ;                      is that step's own refusal, and the engine writes only in the workspace.
 ;                      A step count over 96 at the entry of a slice is EG_BAD_LOG with
-;                      B = EG_LOG_LENGTH, DE = 0, the session gone.
+;                      B = EG_LOG_LENGTH, DE = 0, the session gone; a step whose tag is neither an
+;                      apply nor a close (bit 7 of its word) is EG_BAD_LOG with B = EG_LOG_TAG and
+;                      DE = its position, the session gone, as eg_open reports it.
 ;   eg_undo       in:  HL = the log. out: 0 with E = the goal the group began on, the log cut
 ;                      before it and a fresh session for eg_replay; EG_UNDO_NONE, nothing changed
-;                      (also for a step count over 96); or eg_start's status with the log cut and
+;                      (also for a step count over 96, high byte included); or eg_start's status with the log cut and
 ;                      no session.
 ;
 ;   What the units after this one call. The screens: eg_goal (A = a goal; HL = its 7 byte entry,
@@ -100,8 +116,9 @@
 ;                      context; EG_NO_TERM for an offset outside the heap's used bytes.
 ;
 ; Refusals, in the order a step is checked: EG_NO_SESSION, EG_BARRED, EG_NO_GOAL, EG_NOT_OPEN,
-; EG_NOT_ASSERTION (a number past the library, or an assertion with no tree), EG_FORWARD (not
-; before the theorem), EG_BARE (the goal is an unbound unknown), an assertion of more than 32
+; EG_NOT_ASSERTION (a number past the library), EG_FORWARD (not before the theorem, read before
+; any tree), EG_NOT_ASSERTION again for an assertion with no tree, which the model reports as
+; its Syntax error, EG_BARE (the goal is an unbound unknown), an assertion of more than 32
 ; essential hypotheses (EG_LIBRARY), the caps in the order
 ; EG_CAP_GOALS (96), EG_CAP_UNKNOWNS (255), EG_CAP_HEAP (1,400), EG_CAP_CONDS (192), then
 ; unification (EG_CONSTRUCTOR, EG_OCCURS), the distinct variable check (EG_DISTINCT), and the
@@ -127,6 +144,9 @@
 ; a disjoint pair (the engine does not look); a record's floats are exactly the variables of its
 ; statement, so the trees of an assertion are its essential hypotheses and conclusion; the
 ; variables of an assertion rise with their index as the floats do.
+; The engine does not see typecodes: a syntax axiom is applied like any assertion, where the model
+; refuses it as not an assertion, so the caller must offer only assertions of the provable
+; typecode.
 
 #include "eg/ram.inc"
 
