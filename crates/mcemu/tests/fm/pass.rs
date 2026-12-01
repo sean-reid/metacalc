@@ -600,6 +600,8 @@ fn a_node_that_runs_to_the_last_token_ends_the_walk_on_the_last_line() {
 /// The measured least and most, 17,596 and 38,788, with a ceiling 2 percent over and a floor under.
 const LEAST: (u32, u32) = (17_000, 17_950);
 const MOST: (u32, u32) = (38_000, 39_560);
+/// fm_draw's most over the same six rows, 135,334 measured.
+const DRAW: (u32, u32) = (132_600, 138_050);
 
 #[test]
 fn the_pass_over_six_rows_of_the_longest_statement_costs_what_the_header_says() {
@@ -622,5 +624,6 @@ fn the_pass_over_six_rows_of_the_longest_statement_costs_what_the_header_says() 
     );
     assert!((LEAST.0..=LEAST.1).contains(&best), "least {best}");
     assert!((MOST.0..=MOST.1).contains(&worst), "most {worst}");
+    assert!((DRAW.0..=DRAW.1).contains(&draw), "fm_draw most {draw}");
     assert!(worst < draw / 3);
 }

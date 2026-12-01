@@ -534,6 +534,10 @@ fn on_the_reference_os_a_cursor_move_and_a_fold_with_their_frames_cost_what_the_
         "ROM, the worst move split into key, draw and blit: {:?}; the worst fold: {:?}",
         stats.move_splits[worst_move], stats.fold_splits[worst_fold]
     );
+    let (key, draw, blit) = stats.move_splits[worst_move];
+    within("the worst move's key", key, 31_764);
+    within("the worst move's draw", draw, 181_604);
+    within("the worst move's blit", blit, 57_498);
     assert_eq!((got.runs, got.over_budget), (4872, 0));
     within("the median move", got.median, 62_091);
     within("the worst move", got.worst, 270_866);

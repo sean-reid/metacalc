@@ -4,6 +4,7 @@
 //! the figures are printed and the walk's totals are asserted.
 
 use crate::list_real::RING;
+use crate::list_rig::within;
 use crate::shellrig::model;
 use crate::theorem_mirror::Mirror;
 use crate::theorem_real::{MOVE_BUDGET, Rom, model_at, picks};
@@ -416,6 +417,11 @@ fn probe_the_kinds_of_theorem_move_over_ring() {
     );
     let totals: Vec<u32> = cursor_only.iter().map(|p| p.spent).collect();
     println!("CURSOR ONLY total {}", stats(&totals));
+    let mut sorted = totals.clone();
+    sorted.sort_unstable();
+    within("cursor only, least", sorted[0], 32_528);
+    within("cursor only, median", sorted[sorted.len() / 2], 61_853);
+    within("cursor only, most", sorted[sorted.len() - 1], 179_296);
     for (shape, v) in &shapes {
         let pick = |f: fn(&Press) -> u32| v.iter().map(|p| f(p)).collect::<Vec<u32>>();
         println!(
@@ -498,6 +504,10 @@ fn probe_a_fold_and_an_unfold_over_ring() {
             );
         }
     }
+    let mut folded: Vec<u32> = kinds["fold"].iter().map(|p| p.spent).collect();
+    folded.sort_unstable();
+    within("a fold, median", folded[folded.len() / 2], 248_109);
+    within("a fold, most", folded[folded.len() - 1], 355_857);
     let tally: Vec<(usize, usize, usize, usize)> = ["fold", "unfold"]
         .iter()
         .map(|k| {

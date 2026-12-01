@@ -299,8 +299,8 @@ fn the_next_move_after_enter_flipped_the_flag_of_a_hidden_node_is_the_models_cur
 }
 
 /// UP on node 63 of the fixture's longest statement, right after Enter flipped its flag, draws nothing and
-/// costs more than a frame's budget: 314,774 T-states on the stub, 90,351 of them the fold pass the
-/// stale records wait for.
+/// costs more than a frame's budget: 314,774 T-states on the stub, the fold pass the stale records wait
+/// for among them.
 #[test]
 fn up_from_node_63_right_after_enter_flipped_its_flag_stores_the_parent() {
     let built = with_library();
