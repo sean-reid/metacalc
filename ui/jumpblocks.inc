@@ -1,12 +1,5 @@
 ; The 16 shift blocks of 256 bytes at ui_vblk, with the code that sits in the padding of their heads and
-; tails and in the empty block, and the hole before ui_vblk.
-#ifdef FM_EMBEDDED
-hole_before_vblk:
-#include "fm/cu_prepare.inc"
-#if ($-hole_before_vblk) > ((256-(hole_before_vblk&255))&255)
- .error "the code in the hole before ui_vblk outgrew it"
-#endif
-#endif
+; tails and in the empty block.
 	.fill (256-($&255))&255,0
 ui_vblk:
 #if (ui_vblk&255) != 0

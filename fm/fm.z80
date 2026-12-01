@@ -416,7 +416,8 @@
 ; ui/tables.inc), not in the files below: each is in a small file of fm/ (fm/drop.inc, fm/fm_clear.inc
 ; and the like) that says which block it sits in and lists its routines in its first lines.
 ; fm/step_body.inc is at the head of the draw page when FM_AT_PAGE_HEAD is defined (page_draw.inc)
-; and is included here otherwise. fm/trim.inc is in the normal flow below. fm/put.inc ends the file.
+; and is included here otherwise. fm/cu_prepare.inc and fm/trim.inc are in the normal flow below.
+; fm/put.inc ends the file.
 #include "fm/ram.inc"
 #include "fm/session.inc"
 #include "fm/open.inc"
@@ -427,6 +428,7 @@
 #include "fm/fold.inc"
 #include "fm/fit.inc"
 #include "fm/clip.inc"
+#include "fm/cu_prepare.inc"
 #include "fm/cursor.inc"
 #ifndef FM_AT_PAGE_HEAD
 #include "fm/step_body.inc"

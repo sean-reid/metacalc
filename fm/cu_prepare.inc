@@ -1,4 +1,4 @@
-; Sits in the padding of the hole before ui_vblk (ui/jumpblocks.inc).
+; cu_prepare, which fm/fm.z80 includes just before fm/cursor.inc.
 
 ; Sets fv_cc when the cursor node is in the selected statement's table: fv_cf and fv_cl are then
 ; the first and last token of the node drawn in its place, the node itself or the outermost
