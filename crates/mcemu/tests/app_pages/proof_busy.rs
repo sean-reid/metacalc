@@ -62,7 +62,7 @@ fn call(p: &mut Prover) {
 fn the_line_is_two_hundred_milliseconds_at_6_mhz_in_units_of_256_t_states() {
     let p = pending();
     let (line, unit) = (
-        u64::from(equate(&p, "PS_LINE")),
+        u64::from(equate(&p, "PS_BUSY_LINE")),
         u64::from(equate(&p, "PS_UNIT")),
     );
     assert_eq!(unit, 256);
@@ -75,7 +75,7 @@ fn the_line_is_two_hundred_milliseconds_at_6_mhz_in_units_of_256_t_states() {
 
 #[test]
 fn an_account_that_ends_on_the_line_shows_no_mark_and_one_over_it_shows_it_once_before_the_call() {
-    let line = equate(&pending(), "PS_LINE");
+    let line = equate(&pending(), "PS_BUSY_LINE");
     for over in [false, true] {
         let mut p = pending();
         let fm = equate(&p, "PS_C_FM");
@@ -126,7 +126,7 @@ fn a_cold_fm_open_carries_the_account_over_the_line_before_it_runs() {
     let mut p = pending();
     close_fm(&mut p);
     let (line, fm, open) = (
-        equate(&p, "PS_LINE"),
+        equate(&p, "PS_BUSY_LINE"),
         equate(&p, "PS_C_FM"),
         equate(&p, "PS_C_OPEN"),
     );
@@ -145,7 +145,7 @@ fn a_cold_fm_open_carries_the_account_over_the_line_before_it_runs() {
 #[test]
 fn clear_after_the_mark_pops_to_the_theorem_screen_whole() {
     let mut p = pending();
-    let line = equate(&p, "PS_LINE");
+    let line = equate(&p, "PS_BUSY_LINE");
     set_cost(&mut p, line);
     call(&mut p);
     assert_eq!(flags(&mut p) & 2, 2);
@@ -159,7 +159,7 @@ fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture
     let busy_title = {
         let mut p = held(built, n);
         p.gate_loud();
-        let line = equate(&p, "PS_LINE");
+        let line = equate(&p, "PS_BUSY_LINE");
         set_cost(&mut p, line);
         call(&mut p);
         let frame = p.w.list.run.frame();
@@ -174,7 +174,7 @@ fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture
     p.w.list.run.run(200_000);
     assert_eq!(p.w.list.run.byte("PS_PHASE"), 9, "F1 started the refit");
     assert_eq!(cost(&mut p), 0, "F1 starts the account over");
-    let line = equate(&p, "PS_LINE");
+    let line = equate(&p, "PS_BUSY_LINE");
     let est = equate(&p, "PS_C_FM");
     let _ = est;
     set_cost(&mut p, line);
@@ -225,7 +225,7 @@ fn estimate(p: &mut Prover, phase: u8) -> u16 {
 #[test]
 fn the_mark_comes_before_a_whole_call_whose_estimate_carries_the_account_over_the_line() {
     for (phase, name) in [(8u8, "fm_nodes"), (9, "fm_fit_each")] {
-        let line = equate(&pending(), "PS_LINE");
+        let line = equate(&pending(), "PS_BUSY_LINE");
         for over in [false, true] {
             let mut p = pending();
             at_phase(&mut p, phase);

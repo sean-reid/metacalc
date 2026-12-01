@@ -43,7 +43,7 @@ fn variables(p: &mut Prover) -> Vec<(u16, String)> {
                     "PS_MODE",
                     "PS_FOLD",
                     "PS_UNIT",
-                    "PS_LINE",
+                    "PS_BUSY_LINE",
                     "PS_START",
                 ]
                 .contains(n)

@@ -62,7 +62,7 @@
 ; of each idle call (PS_C_*, from every open of ring's three stages on the reference OS), 10 units a token for
 ; fm_nodes and 24 for fm_fit_each from the tokens the build saw (a line fitted to the figures proof_view_rom prints:
 ; 4,117 T-states a token, rmse 83,000, and an allowance that leaves 47 of 20,000 views under by over 200,000). PS_START
-; is the pending frame. Before each call the idle routine adds that call's estimate and, when PS_COST passes PS_LINE
+; is the pending frame. Before each call the idle routine adds that call's estimate and, when PS_COST passes PS_BUSY_LINE
 ; (4,688 units, 200 ms at 6 MHz), draws the mark instead and runs the call at the next idle call: the title's right
 ; text becomes the mark, a space and the ellipsis, drawn as an idle frame that sends row 0 only, once per open (bit 1 of
 ; PS_FLAGS), before the first call whose estimate carries the account past the line, so up to one call early. The settled
@@ -147,7 +147,7 @@ PS_WINDOW		.equ 6
 PS_MODE		.equ 0Ch
 PS_FOLD		.equ 2
 PS_UNIT		.equ 256
-PS_LINE		.equ 4688
+PS_BUSY_LINE		.equ 4688
 PS_START	.equ 410
 PS_C_FM		.equ 31
 PS_C_OPEN	.equ 1893

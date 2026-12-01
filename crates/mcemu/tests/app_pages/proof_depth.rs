@@ -379,7 +379,7 @@ fn the_busy_marks_draw_keeps_interrupts_and_the_speed_and_uses_the_stack_the_hea
             let mut p = held(built, n);
             p.gate_loud();
             let cost = p.w.list.run.shell.app.label("PS_COST");
-            let line = p.w.list.run.shell.app.label("PS_LINE");
+            let line = p.w.list.run.shell.app.label("PS_BUSY_LINE");
             p.w.list.run.shell.at_rest();
             p.w.list.run.shell.app.poke(GATE_COUNT, &[1]);
             p.w.list.run.shell.app.poke(cost, &line.to_le_bytes());
