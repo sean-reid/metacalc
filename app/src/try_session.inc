@@ -28,7 +28,7 @@ TS_NO_RAM       .equ 3      ; open: not enough free RAM, nothing made or changed
 TS_NONE         .equ 4      ; find: no session is open, or a variable of it is missing
 ;
 ; ts_open     in:  HL = the theorem's number
-;             out: A = status. TS_NEW: HL = 0 and BC = 0. TS_SAVED: BC = the log's length as it
+;             out: A = status. TS_NEW: BC = 0. TS_SAVED: BC = the log's length as it
 ;                  was, which is EG_LOG_HEADER + 3 x steps for a log ts_close cut. Every other
 ;                  register is destroyed and so is OP1. A session already open is closed first.
 ;                  TS_NEW needs EG_SIZE + EG_LOG_MAX + 2 x TS_OVERHEAD + TS_SLACK bytes free
@@ -39,13 +39,13 @@ TS_NONE         .equ 4      ; find: no session is open, or a variable of it is m
 ;                  it; no step makes an OS call, and no _InsertMem follows the workspace, which it
 ;                  would move across a copy of 7,670 bytes. TS_DAMAGED leaves everything as it was.
 ; ts_find     out: A = 0, HL = the workspace's base, DE = the log's first byte, BC = the log's
-;                  length, carry clear; or TS_NONE with carry set. Destroys the same, OP1 and IX.
+;                  length, carry clear; or TS_NONE with carry set. Destroys every register but IY, and OP1.
 ; ts_close    out: nothing. Deletes MCWORK, if there, then cuts the log of the open session to
 ;                  EG_LOG_HEADER + 3 x the step count of its header, or deletes it when the count
 ;                  is 0. A log that is archived, shorter than that or has a count over EG_MAX_STEPS is
 ;                  left as it is. With no session open it does the first part only, so it is safe
 ;                  to call twice and at the start of the app, where it finds MCWORK left by an app
-;                  that did not close it. Destroys every register and OP1.
+;                  that did not close it. Destroys every register but IY, and OP1.
 ; ts_count    out: A = how many AppVars named MP and four more characters the symbol table holds,
 ;                  mod 256. Reads RAM only. Destroys every register but IY.
 TS_OVERHEAD     .equ 15     ; a symbol table entry of 13 bytes and the size word
