@@ -139,6 +139,9 @@ fn the_goal_table_holds_96_and_refuses_the_97th() {
         assert_eq!(b.eg.var("V_NGOAL"), 96);
         let one = apply(b, "one");
         b.refused(94, one, CAP_GOALS, "one at 96 goals");
+        b.thorough = true;
+        b.compare("eg_following after every goal of 96");
+        b.thorough = false;
     });
 }
 
@@ -227,7 +230,12 @@ fn start_status(src: &str, theorem: &str) -> (u8, u8) {
     let mirror = Mirror::new(&l.db, catalog, &l.bytes);
     let mut eg = Eg::new(&l.bytes, WS_BELOW);
     eg.rig.poke(WS_BELOW, &vec![0x5A; k("EG_SIZE")]);
+    eg.rig.poke(WS_BELOW + k("V_STATE") as u16, &[0xA5]);
     let status = eg.start(mirror.number(theorem));
+    if status != OK {
+        assert_eq!(eg.var("V_STATE"), 0, "a refused start leaves no session");
+        assert_eq!(eg.apply(0, 0).status(), NO_SESSION);
+    }
     (status, eg.var("V_STATE"))
 }
 
@@ -255,7 +263,7 @@ fn a_library_of_127_variables_or_127_syntax_axioms_starts_and_one_more_does_not(
     let (status, state) = start_status(&variables_src(128), "t");
     assert_eq!((status, state), (LIBRARY, 0));
     assert_eq!(start_status(&syntax_src(127), "t"), (OK, 0xA5));
-    assert_eq!(start_status(&syntax_src(128), "t").0, LIBRARY);
+    assert_eq!(start_status(&syntax_src(128), "t"), (LIBRARY, 0));
 }
 
 /// A theorem of seven hypotheses of 190 nodes and a conclusion of `nodes`, chains of negations.
@@ -274,6 +282,5 @@ fn a_statement_of_1400_bytes_starts_and_one_of_1401_does_not_and_leaves_no_sessi
     let (status, state) = start_status(&heavy_src(70), "t");
     assert_eq!((status, state), (OK, 0xA5), "1,330 and 70 bytes");
     let (status, state) = start_status(&heavy_src(71), "t");
-    assert_eq!(status, CAP_HEAP);
-    assert_ne!(state, 0xA5);
+    assert_eq!((status, state), (CAP_HEAP, 0));
 }

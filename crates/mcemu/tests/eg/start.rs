@@ -84,3 +84,48 @@ fn a_start_puts_the_hypotheses_then_the_conclusion_on_the_heap_and_opens_goal_ze
     }
     assert!(seen > 0);
 }
+
+/// eg_resolve of a goal's term with room for its length, one less and none, and of offsets that
+/// are not terms of the heap.
+#[test]
+fn eg_resolve_writes_what_fits_and_refuses_an_offset_outside_the_heap() {
+    let db = parse(SRC);
+    let library = pack_all(&db);
+    let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
+    let catalog = Catalog::new(&db, &grammar, 0);
+    let mirror = Mirror::new(&db, catalog, &library);
+    let mut eg = Eg::new(&library, WS_BELOW);
+    assert_eq!(eg.start(mirror.number("a1i")), OK);
+    let goal = usize::from(eg.word(k("EG_GOALS")));
+    let top = usize::from(eg.word(k("V_HEAP")));
+    let (status, term) = eg.resolve(goal, TERM_MAX);
+    assert_eq!(status, OK);
+    let len = term.len();
+    assert_eq!(len, 3, "( ps -> ph )");
+    for room in [len as u16, len as u16 + 1] {
+        eg.rig.poke(TERM_AT, &[0x77; 16]);
+        assert_eq!(eg.resolve(goal, room), (OK, term.clone()), "room {room}");
+        assert_eq!(
+            eg.rig.peek(TERM_AT + len as u16, 4),
+            [0x77; 4],
+            "past the term"
+        );
+    }
+    for room in [len as u16 - 1, 1, 0] {
+        eg.rig.poke(TERM_AT, &[0x77; 16]);
+        assert_eq!(eg.resolve(goal, room).0, TOO_LARGE, "room {room}");
+        let written = usize::from(room).min(len);
+        assert_eq!(
+            eg.rig.peek(TERM_AT + written as u16, 4),
+            [0x77; 4],
+            "room {room}"
+        );
+    }
+    for (offset, what) in [
+        (0, "offset 0"),
+        (top, "the heap top"),
+        (top + 40, "past the heap"),
+    ] {
+        assert_eq!(eg.resolve(offset, TERM_MAX).0, NO_TERM, "{what}");
+    }
+}
