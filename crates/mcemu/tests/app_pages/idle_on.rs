@@ -113,7 +113,7 @@ twin!(
 /// released after the work ends, or pressed on a screen with nothing pending. The times are from the
 /// moment the shell began to wait in app_key for good, which is when the OS's power down timer
 /// starts to count: ON down 300 ms after it, ON up 700 ms after it.
-fn on_state(real: bool, work: bool) -> (OsState, OsState) {
+fn on_state(real: bool, work: bool) -> (OsState, OsState, Vec<u8>) {
     let script = if work {
         slices(4, false)
     } else {
@@ -143,17 +143,44 @@ fn on_state(real: bool, work: bool) -> (OsState, OsState) {
     rig.m().release_key(Machine::KEY_ON);
     to(&mut rig, 700_000);
     let up = rig.os_state();
-    (down, up)
+    let masks = (0..MASK_SAMPLES)
+        .map(|_| {
+            rig.step(MASK_STEP);
+            rig.os_state().mask
+        })
+        .collect();
+    (down, up, masks)
+}
+
+/// The OS drops a bit of the interrupt mask for a moment once in about 640 ms, so one
+/// reading of the mask lands in that dip or not by the phase the wait began in. The mask of a wait
+/// is read over 800 ms, more than a period.
+const MASK_STEP: u32 = 20_000;
+const MASK_SAMPLES: usize = 40;
+
+fn distinct(masks: &[u8]) -> Vec<u8> {
+    let mut seen = masks.to_vec();
+    seen.sort_unstable();
+    seen.dedup();
+    seen
+}
+
+fn most_common(masks: &[u8]) -> u8 {
+    *distinct(masks)
+        .iter()
+        .max_by_key(|m| masks.iter().filter(|x| x == m).count())
+        .unwrap()
 }
 
 /// What differs from the state a plain wait is in, and nothing else does: while ON is still down
 /// after the work, the break flag is clear (the shell cleared it at an idle point and the OS flags
 /// a press once), where the plain wait holds it set until ON goes up; on the reference OS the
-/// interrupt mask port also reads 15 where the plain wait reads 11. Once ON is up the two agree,
-/// but for the power down timer, which counts from when each began to wait.
+/// interrupt mask port also reads 15 where the plain wait reads 11. Once ON is up the two agree
+/// in the mask they hold and the ones they pass through, but for the power down timer, which
+/// counts from when each began to wait.
 fn on_after_the_work_ends_leaves_the_os_state_of_a_plain_wait(real: bool) {
-    let (work_down, work_up) = on_state(real, true);
-    let (plain_down, plain_up) = on_state(real, false);
+    let (work_down, work_up, work_masks) = on_state(real, true);
+    let (plain_down, plain_up, plain_masks) = on_state(real, false);
     println!("{} OS, ON down, work: {work_down:?}", os_name(real));
     println!("{} OS, ON down, none: {plain_down:?}", os_name(real));
     println!("{} OS, ON up, work: {work_up:?}", os_name(real));
@@ -188,7 +215,29 @@ fn on_after_the_work_ends_leaves_the_os_state_of_a_plain_wait(real: bool) {
         work_up.flags, plain_up.flags,
         "ON up: the OS's flags are the same"
     );
-    assert_eq!(work_up.mask, plain_up.mask, "ON up: the interrupt mask");
+    println!(
+        "{} OS, ON up, masks over {} us: work {:?}, none {:?}",
+        os_name(real),
+        MASK_STEP * MASK_SAMPLES as u32,
+        distinct(&work_masks),
+        distinct(&plain_masks)
+    );
+    assert_eq!(
+        most_common(&work_masks),
+        most_common(&plain_masks),
+        "ON up: the interrupt mask"
+    );
+    assert_eq!(
+        distinct(&work_masks),
+        distinct(&plain_masks),
+        "ON up: the masks the OS passes through"
+    );
+    if real {
+        assert!(
+            distinct(&plain_masks).len() > 1,
+            "the window covers a dip of the mask"
+        );
+    }
     let ran = |s: OsState, t: OsState| i32::from(s.timers.0) - i32::from(t.timers.0);
     assert_eq!(
         ran(work_down, work_up),
