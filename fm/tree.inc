@@ -86,11 +86,7 @@ tnd_wide:
 	ld a,b
 	cp $7F
 	jr z,tnd_axiom
-	ld a,d
-	or a
-	jr nz,tn_bad
-	ld a,e
-	jr tnd_symbol
+	jp tnd_ff
 tnd_axiom:
 	push hl
 	ld hl,(fv_ns)
