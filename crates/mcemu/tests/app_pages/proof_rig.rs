@@ -29,6 +29,10 @@ pub struct Prover {
     pub slow_frames: usize,
     /// The opens that showed the mark.
     pub busy_frames: usize,
+    /// The title row of the model's busy frame of the theorem Why opened: the mark F1's refit draws over the old rows.
+    pub mark_title: Vec<u8>,
+    /// The idle calls run the account (gate_loud); the quiet gate shows no mark.
+    pub loud: bool,
 }
 
 /// What the model says about the proof screen that is open.
@@ -120,6 +124,8 @@ impl Prover {
             quiet_starts: 0,
             slow_frames: 0,
             busy_frames: 0,
+            mark_title: Vec::new(),
+            loud: false,
         };
         p.gate();
         p
@@ -157,6 +163,11 @@ impl Prover {
         list.ui.press(Key::F3);
         list.log.push(Key::F3);
         let want = list.shown();
+        list.ui.set_slow(true);
+        list.ui.set_busy(true);
+        let title = list.shown()[..96].to_vec();
+        list.ui.set_busy(false);
+        list.ui.set_slow(false);
         assert_eq!(
             list.ui.depth(),
             (depth + 1).min(mcui::MAX_DEPTH),
@@ -170,6 +181,7 @@ impl Prover {
         assert_eq!(list.run.top_kind(), KIND_PROOF, "the proof screen is open");
         assert_eq!(list.run.depth(), (depth + 1).min(mcui::MAX_DEPTH));
         self.frames += 1;
+        self.mark_title = title;
     }
 
     /// The idle calls: the model builds its view or is replaced by a notice, and the app's settled frame, the
@@ -188,6 +200,9 @@ impl Prover {
         let before = list.shown();
         list.ui.set_slow(true);
         let pending = list.shown();
+        list.ui.set_busy(true);
+        let busy = list.shown();
+        list.ui.set_busy(false);
         list.ui.set_slow(slow);
         let drew = list.ui.idle();
         list.ui.set_slow(false);
@@ -198,44 +213,41 @@ impl Prover {
             "an idle call keeps the stack's depth"
         );
         if drew {
-            list.run.shell.expect_model(before.clone(), want.clone());
-            list.run.shell.expect_idle_frame();
-            let mut frame = list.run.next_blit();
-            consumed += 1;
-            let mut shown;
-            let busy = {
-                list.ui.set_slow(true);
-                list.ui.set_busy(true);
-                let f = list.shown();
-                list.ui.set_busy(false);
-                list.ui.set_slow(slow);
-                f
-            };
-            while list.run.top_kind() == KIND_PROOF && list.run.byte("PVW_PHASE") != 0 {
+            let mut previous = before.clone();
+            loop {
+                list.run.reach_blit();
+                let unsettled =
+                    list.run.top_kind() == KIND_PROOF && list.run.byte("PVW_PHASE") != 0;
                 let flags = list.run.byte("PVW_FLAGS");
-                assert_eq!(
-                    flags & 4,
-                    4,
-                    "a frame before the view settled shows the pending frame"
-                );
-                let (name, expected) = if flags & 2 != 0 {
-                    self.busy_frames += 1;
-                    ("busy", &busy)
+                let (name, expected, mask) = if !unsettled {
+                    ("settled", &want, Mask::Idle)
                 } else {
-                    self.slow_frames += 1;
-                    ("slow, pending", &pending)
+                    assert_eq!(
+                        flags & 4,
+                        4,
+                        "a frame before the view settled shows the pending frame"
+                    );
+                    if flags & 2 != 0 {
+                        self.busy_frames += 1;
+                        ("busy", &busy, Mask::Exact(0x01))
+                    } else {
+                        self.slow_frames += 1;
+                        ("slow, pending", &pending, Mask::Idle)
+                    }
                 };
+                list.run
+                    .shell
+                    .expect_model(previous.clone(), expected.clone());
+                list.run.shell.expect_mask(mask);
+                let frame = list.run.pass_blit();
                 same_frame(name, &frame, expected);
-                shown = expected.clone();
-                list.run.shell.expect_model(shown.clone(), want.clone());
-                list.run.shell.expect_idle_frame();
-                frame = list.run.next_blit();
                 consumed += 1;
                 self.frames += 1;
+                if !unsettled {
+                    break;
+                }
+                previous = expected.clone();
             }
-            let _ = shown;
-            same_frame("settled", &frame, &want);
-            self.frames += 1;
         }
         list.run.run(20_000);
         list.run.run(300_000);
@@ -274,6 +286,7 @@ impl Prover {
     }
 
     fn gate_with(&mut self, quiet: bool) {
+        self.loud = !quiet;
         let list = &mut self.w.list;
         let idle = list.run.shell.app.label("proof_idle");
         let [lo, hi] = idle.to_le_bytes();
@@ -365,7 +378,8 @@ impl Prover {
         let quiet = on_proof
             && want == before
             && matches!(list.ui.state(), State::Proof { pending: true, .. });
-        if quiet {
+        let refit = on_proof && key == Key::F1;
+        if quiet || refit {
             list.run.run(200_000);
             list.run.shell.at_rest();
             list.run.shell.app.poke(GATE_COUNT, &[0]);
@@ -377,7 +391,6 @@ impl Prover {
             .and_then(|(was, now)| Some((was?, now?)))
             .filter(|(was, now)| was != now);
         let now_pending = matches!(list.ui.state(), State::Proof { pending: true, .. });
-        let refit = on_proof && key == Key::F1;
         if quiet {
             list.run.run(300_000);
             assert_eq!(
@@ -392,9 +405,40 @@ impl Prover {
             );
             self.quiet_starts += 1;
         } else if refit {
-            list.run.shell.expect_model(before.clone(), want.clone());
+            list.run.run(300_000);
+            assert_eq!(list.run.blits(), blits, "F1 draws nothing at the key");
+            let word = |list: &mut Lister, name: &str| {
+                let at = list.run.shell.app.label(name);
+                let b = list.run.peek(at, 2);
+                usize::from(b[0]) | usize::from(b[1]) << 8
+            };
+            let line = list.run.shell.app.label("PVW_BUSY_LINE") as usize;
+            assert_eq!(word(list, "PVW_COST"), 0, "F1 starts the account over");
+            assert_eq!(list.run.byte("PVW_FLAGS") & 2, 0, "the mark is not up yet");
+            let predicted = (24 * word(list, "PVW_TOK")) & 0xFFFF > line;
+            list.run.shell.app.poke(GATE_COUNT, &[255]);
+            list.run.reach_blit();
+            let marked = list.run.byte("PVW_FLAGS") & 2 != 0;
+            assert_eq!(
+                marked,
+                predicted && self.loud,
+                "the mark comes when the refit's estimate passes the line"
+            );
+            let mut shown = before.clone();
+            if marked {
+                assert_eq!(self.mark_title.len(), 96, "Why recorded the model's title");
+                shown = [&self.mark_title[..], &before[96..]].concat();
+                list.run.shell.expect_model(before.clone(), shown.clone());
+                list.run.shell.expect_mask(Mask::Exact(0x01));
+                let frame = list.run.pass_blit();
+                same_frame("F1, the mark over the old picture", &frame, &shown);
+                self.busy_frames += 1;
+                self.frames += 1;
+                list.run.reach_blit();
+            }
+            list.run.shell.expect_model(shown, want.clone());
             list.run.shell.expect_idle_frame();
-            let frame = list.run.next_blit();
+            let frame = list.run.pass_blit();
             same_frame("F1, refit", &frame, &want);
             self.frames += 1;
         } else if want != before || list.ui.depth() != depth {
