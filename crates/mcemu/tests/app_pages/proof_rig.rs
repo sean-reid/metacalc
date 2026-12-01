@@ -29,10 +29,32 @@ pub struct Prover {
     pub slow_frames: usize,
     /// The opens that showed the mark.
     pub busy_frames: usize,
-    /// The title row of the model's busy frame of the theorem Why opened: the mark F1's refit draws over the old rows.
+    /// The title row of the busy frame of the proof screen opened last: the mark F1's refit draws over the old rows.
     pub mark_title: Vec<u8>,
     /// The idle calls run the account (gate_loud); the quiet gate shows no mark.
     pub loud: bool,
+}
+
+/// The title row of the model's busy frame of the proof screen that is pending: the mark F1's refit draws. The model
+/// draws it only for a pending screen, so the rig takes it wherever a proof screen is opened.
+fn busy_title(ui: &mut mcui::Ui) -> Vec<u8> {
+    ui.set_slow(true);
+    ui.set_busy(true);
+    let title = crate::shellrig::model::frame(ui)[..96].to_vec();
+    ui.set_busy(false);
+    ui.set_slow(false);
+    title
+}
+
+/// The frame an F1 refit shows when its mark comes up: the title row of the model's busy frame over the rows of the
+/// model's frame before the key.
+fn marked_frame(title: &[u8], before: &[u8]) -> Vec<u8> {
+    assert_eq!(
+        title.len(),
+        96,
+        "a proof screen was opened and its busy title taken"
+    );
+    [title, &before[96..]].concat()
 }
 
 /// What the model says about the proof screen that is open.
@@ -163,11 +185,7 @@ impl Prover {
         list.ui.press(Key::F3);
         list.log.push(Key::F3);
         let want = list.shown();
-        list.ui.set_slow(true);
-        list.ui.set_busy(true);
-        let title = list.shown()[..96].to_vec();
-        list.ui.set_busy(false);
-        list.ui.set_slow(false);
+        self.mark_title = busy_title(&mut list.ui);
         assert_eq!(
             list.ui.depth(),
             (depth + 1).min(mcui::MAX_DEPTH),
@@ -181,7 +199,6 @@ impl Prover {
         assert_eq!(list.run.top_kind(), KIND_PROOF, "the proof screen is open");
         assert_eq!(list.run.depth(), (depth + 1).min(mcui::MAX_DEPTH));
         self.frames += 1;
-        self.mark_title = title;
     }
 
     /// The idle calls: the model builds its view or is replaced by a notice, and the app's settled frame, the
@@ -375,6 +392,9 @@ impl Prover {
         list.ui.press(key);
         list.log.push(key);
         let want = list.shown();
+        if matches!(list.ui.state(), State::Proof { pending: true, .. }) {
+            self.mark_title = busy_title(&mut list.ui);
+        }
         let quiet = on_proof
             && want == before
             && matches!(list.ui.state(), State::Proof { pending: true, .. });
@@ -426,8 +446,7 @@ impl Prover {
             );
             let mut shown = before.clone();
             if marked {
-                assert_eq!(self.mark_title.len(), 96, "Why recorded the model's title");
-                shown = [&self.mark_title[..], &before[96..]].concat();
+                shown = marked_frame(&self.mark_title, &before);
                 list.run.shell.expect_model(before.clone(), shown.clone());
                 list.run.shell.expect_mask(Mask::Exact(0x01));
                 let frame = list.run.pass_blit();

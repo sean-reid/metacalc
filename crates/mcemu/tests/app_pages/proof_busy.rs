@@ -268,6 +268,20 @@ fn f1_on_a_view_whose_refit_estimate_alone_is_over_the_line_shows_the_mark_befor
     f1_with_the_mark(Some(200));
 }
 
+#[test]
+fn the_rig_takes_the_mark_over_the_old_picture_then_the_settled_frame_at_a_marked_f1() {
+    let (built, n) = fan31();
+    let mut p = Prover::at(built, n);
+    p.gate_loud();
+    let at = equate(&p, "PVW_TOK");
+    p.w.list.run.shell.app.poke(at, &200u16.to_le_bytes());
+    let (frames, busy) = (p.frames, p.busy_frames);
+    p.press(F1, Key::F1);
+    assert_eq!(p.busy_frames, busy + 1, "the refit showed the mark");
+    assert_eq!(p.frames, frames + 2, "the mark's frame and the settled one");
+    p.same_position("folded");
+}
+
 pub fn at_phase(p: &mut Prover, phase: u8) {
     at_phase_with(p, phase, false);
 }

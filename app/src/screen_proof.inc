@@ -71,8 +71,9 @@
 ; estimate, decided before the call, so a frame shows up to one call early; an open that ends under the slow line
 ; goes from the old picture to the settled frame. The pending frame is drawn at once, with bit 2 set, when the old
 ; picture cannot be trusted: a pop back to this screen, the return from an eviction and a refresh after a power down
-; (proof_enter). F1's refit never shows a pending frame and shows the mark over the old picture. The settled frame
-; draws the title whole. The screen never reads the speed: at 15 MHz the same T-states take 2.5 times less time, so
+; (proof_enter). F1's refit never shows a pending frame and shows the mark over the old picture: proof_busy.rs holds
+; it in the_rig_takes_the_mark_over_the_old_picture_then_the_settled_frame_at_a_marked_f1. The settled frame draws the
+; title whole. The screen never reads the speed: at 15 MHz the same T-states take 2.5 times less time, so
 ; both frames show early, which errs the way it should. A power down cannot fall between a key and the first idle
 ; call: the OS overwrites the screen only inside the key wait, which the shell enters when no idle work is pending; a
 ; refresh that did come would run proof_enter with the staging tag cleared and draw the pending frame at once.
