@@ -1,5 +1,5 @@
 //! What the shell's frames and keys cost on the real app, printed on every passing run, and the
-//! sizes of the three code pages. The frames are timed by a RAM driver standing on the entry page
+//! sizes of the four code pages. The frames are timed by a RAM driver standing on the entry page
 //! after the app has reached its key wait (see `App::call`), on an app with no hook in it. The
 //! loop's own cost for a key is timed with the OS's key wait replaced by a routine that returns a
 //! key at once.
@@ -75,9 +75,9 @@ const IGNORED_KEY: u32 = 2_560;
 const IGNORED_KEY_FLOOR: u32 = 2_485;
 /// The most app_stage_block may take for a block the area already holds.
 const WARM_STAGE: u32 = 120;
-/// The most bytes each code page may use: entry, draw and data.
-const PAGES_PLAIN: [u32; 3] = [2_981, 14_021, 16_071];
-const PAGES_LIBRARY: [u32; 3] = [12_640, 14_021, 16_071];
+/// The most bytes each code page may use: entry, draw, data and kernel.
+const PAGES_PLAIN: [u32; 4] = [2_996, 16_287, 11_825, 4_476];
+const PAGES_LIBRARY: [u32; 4] = [12_655, 16_287, 11_825, 4_476];
 
 /// Clears the staging tag, so that the next draw copies its screen's strings.
 pub fn go_cold(app: &mut App) {
@@ -381,7 +381,7 @@ fn the_code_pages_stay_within_their_ceilings() {
         ("fixture library", with_library(), PAGES_LIBRARY),
     ] {
         println!("{name}: code pages {:?} of 16384 bytes", built.used);
-        assert_eq!(built.used.len(), 3);
+        assert_eq!(built.used.len(), 4);
         for (page, (used, ceiling)) in built.used.iter().zip(ceilings).enumerate() {
             assert!(
                 *used <= ceiling,

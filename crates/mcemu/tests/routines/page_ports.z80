@@ -29,3 +29,8 @@ wait:
 .org 4000h
 	.fill 1000, 0
 #endif
+#if PAGES > 3
+.fill 8000h - $, 0
+.org 4000h
+	.fill 1000, 0
+#endif

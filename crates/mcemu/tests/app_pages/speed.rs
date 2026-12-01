@@ -153,7 +153,7 @@ fn overheads(name: &str, built: &'static Built, bytes: &[u8]) {
     {
         let added = pages - one;
         println!(
-            "{name}, {what}: {one} on one image, {pages} on three pages, {added} more: {calls} far \
+            "{name}, {what}: {one} on one image, {pages} on four pages, {added} more: {calls} far \
              calls counted, {:.1} percent",
             100.0 * f64::from(added) / f64::from(one)
         );

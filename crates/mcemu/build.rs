@@ -638,6 +638,13 @@ fn assemble_kernel(out: &Path) {
         &[],
         &["-I", include, "-I", "../../app/src"],
     );
+    println!("cargo:rerun-if-changed=../../app/src/farcall.inc");
+    spasm(
+        Path::new("tests/routines/kernel_placed.z80"),
+        &out.join("kernel_placed.bin"),
+        &[],
+        &["-I", include, "-I", "../../app/src"],
+    );
     let assemble = |defines: &[&str]| {
         spasm_try(
             &dir.join("kernel.z80"),
@@ -849,11 +856,11 @@ fn assemble_ui(out: &Path) {
             Some("APP_BUF and FAR_VARS overlap"),
         ),
         (
-            &["LIB_STATE=$A400", "KD_SCRATCH=$A000", "APP_BUF=$989A"][..],
+            &["LIB_STATE=$A400", "KD_SCRATCH=$A000", "APP_BUF=$989B"][..],
             None,
         ),
         (
-            &["LIB_STATE=$A400", "KD_SCRATCH=$A000", "APP_BUF=$9899"][..],
+            &["LIB_STATE=$A400", "KD_SCRATCH=$A000", "APP_BUF=$989A"][..],
             Some("APP_BUF and FAR_VARS overlap"),
         ),
         (
@@ -872,7 +879,7 @@ fn assemble_ui(out: &Path) {
         (&["UI_FRAME=$9B71"][..], None),
         (&["KD_SCRATCH=$9640"][..], None),
         (&["LIB_STATE=$9896", "FAR_VARS=$9C00"][..], None),
-        (&["LIB_STATE=$989A"][..], None),
+        (&["LIB_STATE=$989B"][..], None),
         (&["KERNEL_RAM_HIGH=$D700"][..], None),
         (&["SCR_VARS=$9100"][..], None),
         (&["SCR_STACK=$9700"][..], None),
@@ -927,9 +934,9 @@ fn assemble_ui(out: &Path) {
             &["SCR_VARS=$982B", "KD_SCRATCH=$A000"][..],
             Some("SCR_VARS and FAR_VARS overlap"),
         ),
-        (&["SCR_VARS=$989A", "LIB_STATE=$A000"][..], None),
+        (&["SCR_VARS=$989B", "LIB_STATE=$A000"][..], None),
         (
-            &["SCR_VARS=$9899", "LIB_STATE=$A000"][..],
+            &["SCR_VARS=$989A", "LIB_STATE=$A000"][..],
             Some("SCR_VARS and FAR_VARS overlap"),
         ),
         (
@@ -987,9 +994,9 @@ fn assemble_ui(out: &Path) {
             &["SCR_STACK=$9817", "KD_SCRATCH=$A000"][..],
             Some("SCR_STACK and FAR_VARS overlap"),
         ),
-        (&["SCR_STACK=$989A", "LIB_STATE=$A000"][..], None),
+        (&["SCR_STACK=$989B", "LIB_STATE=$A000"][..], None),
         (
-            &["SCR_STACK=$9899", "LIB_STATE=$A000"][..],
+            &["SCR_STACK=$989A", "LIB_STATE=$A000"][..],
             Some("SCR_STACK and FAR_VARS overlap"),
         ),
         (
@@ -1992,7 +1999,7 @@ fn assemble_far_call(out: &Path) {
     fs::write(&map, "#include \"ram_map.inc\"\n").unwrap();
     for (defines, want) in [
         (&[][..], None),
-        (&["FAR_VARS=$9898"][..], None),
+        (&["FAR_VARS=$9897"][..], None),
         (&["FAR_VARS_SIZE=6"][..], None),
         (&["KD_SCRATCH_SIZE=36"][..], None),
         (
@@ -2004,7 +2011,7 @@ fn assemble_far_call(out: &Path) {
             Some("FAR_VARS and KD_SCRATCH overlap"),
         ),
         (
-            &["FAR_VARS=$9899"][..],
+            &["FAR_VARS=$9898"][..],
             Some("FAR_VARS and LIB_STATE overlap"),
         ),
         (
@@ -2040,23 +2047,23 @@ fn assemble_far_call(out: &Path) {
         "the far call variables overlap, leave a gap, or run past FAR_VARS_SIZE in ram_map.inc";
     let go_back = "FAR_AT must not go back or past FAR_VARS_SIZE in ram_map.inc";
     for (lines, defines, want) in [
-        ("FAR_VAR(probe_next, $4, 1)", &["FAR_VARS_SIZE=5"][..], None),
+        ("FAR_VAR(probe_next, $5, 1)", &["FAR_VARS_SIZE=6"][..], None),
         (
-            "FAR_AT($6)\nFAR_VAR(probe_next, $6, 1)",
-            &["FAR_VARS_SIZE=7", "LIB_STATE=$98A0"][..],
+            "FAR_AT($7)\nFAR_VAR(probe_next, $7, 1)",
+            &["FAR_VARS_SIZE=8", "LIB_STATE=$98A0"][..],
             None,
         ),
         ("FAR_VAR(probe_same, $3, 1)", &[][..], Some(layout)),
         ("FAR_VAR(probe_inside, $1, 1)", &[][..], Some(layout)),
         (
-            "FAR_VAR(probe_gap, $5, 1)",
-            &["FAR_VARS_SIZE=6"][..],
+            "FAR_VAR(probe_gap, $6, 1)",
+            &["FAR_VARS_SIZE=7", "LIB_STATE=$98A0"][..],
             Some(layout),
         ),
-        ("FAR_VAR(probe_past, $4, 1)", &[][..], Some(layout)),
+        ("FAR_VAR(probe_past, $5, 1)", &[][..], Some(layout)),
         ("FAR_AT($0)", &[][..], Some(go_back)),
-        ("FAR_AT($5)", &[][..], Some(go_back)),
-        ("FAR_AT($4)", &[][..], None),
+        ("FAR_AT($6)", &[][..], Some(go_back)),
+        ("FAR_AT($5)", &[][..], None),
     ] {
         fs::write(&probe, at("4083h", lines)).unwrap();
         expect(&probe, &probe_out, defines, &args[..4], want);
@@ -2102,8 +2109,8 @@ fn assemble_far_call(out: &Path) {
     ok(&["PC_RAM=$96CE"]);
     fails(&["PC_RAM=$96CF"], far);
     fails(&["PC_RAM=$9896"], far);
-    fails(&["PC_RAM=$9899"], far);
-    ok(&["PC_RAM=$989A"]);
+    fails(&["PC_RAM=$989A"], far);
+    ok(&["PC_RAM=$989B"]);
     let wrapper = out.join("pagecheck_parts_probe.z80");
     for (part, want, define) in [
         ("ui/ram.inc", "RAM overlaps UI_VARS", "PC_RAM=$86F0"),
@@ -2138,9 +2145,9 @@ fn assemble_far_call(out: &Path) {
     );
 }
 
-/// An app of one, two and three pages that records the ports it is entered with.
+/// An app of one to four pages that records the ports it is entered with.
 fn assemble_page_ports(out: &Path) {
-    for pages in 1..=3 {
+    for pages in 1..=4 {
         spasm(
             &Path::new("tests/routines").join("page_ports.z80"),
             &out.join(format!("page_ports{pages}.8xk")),
