@@ -150,7 +150,15 @@ fn frame_bytes(w: &Wrote, depth: usize) -> BTreeSet<usize> {
     w.frames.iter().map(|f| f.1).collect()
 }
 
-const WRITTEN: [(u8, &[&str], &[&str], &[usize]); 9] = [
+/// A phase, the regions and variables its calls write and the frame bytes.
+type Phase = (
+    u8,
+    &'static [&'static str],
+    &'static [&'static str],
+    &'static [usize],
+);
+
+const WRITTEN: [Phase; 9] = [
     (1, &["APP_TEXT", "FAR_VARS"], &["PS_FRAME", "PS_PHASE"], &[]),
     (
         2,

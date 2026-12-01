@@ -27,7 +27,13 @@ fn fanout_source(k: usize) -> String {
     let mut proof = vec![Num(0), Num(1), Save];
     proof.extend(vec![Num(3); k - 1]);
     proof.push(Num(2));
-    src += &theorem("tgt", &[("h", "|- p")], "|- p", &[&format!("ax{k}")], &proof);
+    src += &theorem(
+        "tgt",
+        &[("h", "|- p")],
+        "|- p",
+        &[&format!("ax{k}")],
+        &proof,
+    );
     src
 }
 
@@ -40,10 +46,18 @@ fn notice_of(built: &'static Built, n: usize, text: &str) -> Vec<u8> {
     let depth = p.w.list.run.depth();
     assert!(p.settle(), "the notice is drawn");
     assert_eq!(p.w.list.run.top_kind(), KIND_NOTICE);
-    assert_eq!(p.w.list.run.depth(), depth, "the notice replaces the proof screen");
+    assert_eq!(
+        p.w.list.run.depth(),
+        depth,
+        "the notice replaces the proof screen"
+    );
     let frame = p.w.list.run.frames().last().unwrap().clone();
     p.press(CLEAR, Key::Clear);
-    assert_eq!(p.w.list.run.top_kind(), KIND_THEOREM, "CLEAR goes back to the theorem");
+    assert_eq!(
+        p.w.list.run.top_kind(),
+        KIND_THEOREM,
+        "CLEAR goes back to the theorem"
+    );
     frame
 }
 
@@ -65,7 +79,10 @@ fn a_proof_with_too_many_subgoals_gets_the_too_large_notice() {
 #[test]
 fn a_goal_with_31_subgoals_is_shown_and_scrolled_to_both_ends_as_the_model_does() {
     let (built, n) = library("proof-31", &fanout_source(31), "tgt");
-    assert!(lib_of(built).goals(n).is_ok(), "the model shows 31 subgoals");
+    assert!(
+        lib_of(built).goals(n).is_ok(),
+        "the model shows 31 subgoals"
+    );
     let mut p = Prover::at(built, n);
     let before = p.frames;
     for _ in 0..34 {
@@ -79,5 +96,9 @@ fn a_goal_with_31_subgoals_is_shown_and_scrolled_to_both_ends_as_the_model_does(
     }
     let at = p.at_model().unwrap();
     assert_eq!((at.on_goal, at.scroll), (true, 0), "back on the goal");
-    assert!(p.frames - before >= 60, "{} frames compared", p.frames - before);
+    assert!(
+        p.frames - before >= 60,
+        "{} frames compared",
+        p.frames - before
+    );
 }

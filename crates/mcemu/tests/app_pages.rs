@@ -288,9 +288,6 @@ mod patch_cost;
 mod patch_flag;
 #[path = "app_pages/power.rs"]
 mod power;
-#[allow(dead_code)]
-#[path = "common/proofs.rs"]
-mod proofs;
 #[path = "app_pages/proof_calls.rs"]
 mod proof_calls;
 #[path = "app_pages/proof_caps.rs"]
@@ -323,6 +320,9 @@ mod proof_walk;
 mod proof_watch;
 #[path = "app_pages/proof_widths.rs"]
 mod proof_widths;
+#[allow(dead_code)]
+#[path = "common/proofs.rs"]
+mod proofs;
 #[path = "app_pages/pw_goal_rom.rs"]
 mod pw_goal_rom;
 #[path = "app_pages/pw_rom.rs"]
