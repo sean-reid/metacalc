@@ -299,6 +299,10 @@ mod proof_order;
 #[path = "app_pages/proof_pins.rs"]
 mod proof_pins;
 #[path = "app_pages/proof_view.rs"]
+mod proof_rig;
+mod proof_smoke;
+mod proof_states;
+mod proof_walk;
 mod proof_view;
 #[path = "app_pages/proof_view_rom.rs"]
 mod proof_view_rom;
