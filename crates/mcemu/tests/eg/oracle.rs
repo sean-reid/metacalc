@@ -83,7 +83,7 @@ impl<'a, 'm> Both<'a, 'm> {
                 Act::Close(_) => 0x4000 | regs_hl,
             };
             assert_eq!(self.eg.log_append(self.log_at, goal as u8 | 0x80, word), OK);
-            let screen = (self.steps % 3 != 0).then_some(goal);
+            let screen = (!self.steps.is_multiple_of(3)).then_some(goal);
             assert_eq!(
                 self.eg
                     .log_screen(self.log_at, screen.map_or(0xFF, |g| g as u8)),
