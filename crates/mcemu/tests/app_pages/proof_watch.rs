@@ -437,6 +437,22 @@ fn the_enter_the_draw_and_the_keys_write_the_regions_and_variables_the_headers_n
         draw.vars,
         set(&["PVW_FRAME", "PVW_OLD", "PVW_RIGHT", "PVW_TABLE"])
     );
+    let busy = p.w.list.run.shell.app.label("PVW_BUSY_LINE");
+    p.w.list.run.shell.at_rest();
+    p.w.list.run.shell.app.poke(GATE_COUNT, &[1]);
+    p.w.list.run.shell.app.poke(cost, &busy.to_le_bytes());
+    let mark = wrote(&mut p, "proof_idle");
+    assert_eq!(
+        (mark.regions, mark.action),
+        (set(&["APP_TEXT", "SCR_VARS"]), 1)
+    );
+    assert_eq!(
+        mark.vars,
+        set(&["PVW_COST", "PVW_FLAGS", "PVW_FRAME"]),
+        "the mark's idle call"
+    );
+    let draw = wrote(&mut p, "proof_draw");
+    println!("the mark's draw: {draw:?}");
     for (name, scan, regions, vars, bytes) in [
         (
             "up",

@@ -373,8 +373,9 @@ fn every_partial_draw_keeps_interrupts_and_the_speed_and_uses_the_stack_the_head
     }
 }
 
-/// The stack of the busy mark's draw in bytes from the return address down on the stub OS.
-const BUSY_DEPTH: u16 = 26;
+/// The stack of the idle call that shows the busy mark and of that draw, in bytes from the return address down on the
+/// stub OS.
+const BUSY_DEPTHS: (u16, u16) = (4, 26);
 
 #[test]
 fn the_busy_marks_draw_keeps_interrupts_and_the_speed_and_uses_the_stack_the_header_states() {
@@ -389,10 +390,17 @@ fn the_busy_marks_draw_keeps_interrupts_and_the_speed_and_uses_the_stack_the_hea
             p.w.list.run.shell.at_rest();
             p.w.list.run.shell.app.poke(GATE_COUNT, &[1]);
             p.w.list.run.shell.app.poke(cost, &line.to_le_bytes());
+            let idle = p.w.trace("proof_idle", mask, speed);
+            assert_eq!(idle.action, 1, "the call that shows the mark redraws");
+            assert_eq!(p.w.list.run.byte("PVW_FLAGS") & 2, 2, "the mark is up");
             let t = p.w.trace("proof_draw", mask, speed);
             assert_eq!(p.w.list.run.byte("scr_patch"), 2, "the mark's draw");
-            crate::theorem_depth::kept("the mark", &[t], speed, mask);
-            assert_eq!(t.depth, BUSY_DEPTH, "the stack of the mark's draw");
+            crate::theorem_depth::kept("the mark", &[idle, t], speed, mask);
+            assert_eq!(
+                (idle.depth, t.depth),
+                BUSY_DEPTHS,
+                "the stacks of the mark's idle call and draw"
+            );
         }
     }
 }
