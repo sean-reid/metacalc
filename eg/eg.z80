@@ -173,6 +173,7 @@ EG_LOG_REPLAY       .equ 9
 #include "eg/copy.inc"
 #include "eg/start.inc"
 #include "eg/unify.inc"
+#include "eg/walk.inc"
 #include "eg/uni.inc"
 #include "eg/step.inc"
 #include "eg/apply.inc"
