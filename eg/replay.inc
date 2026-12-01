@@ -260,6 +260,19 @@ eg_replay:
 	ld a,(ix+V_STATE)
 	cp EG_LIVE
 	jp nz,ea_no_session
+	push hl
+	ld de,12
+	add hl,de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	pop hl
+	ld a,d
+	or a
+	jr nz,rp_long
+	ld a,e
+	cp EG_MAX_STEPS + 1
+	jr nc,rp_long
 	ld a,b
 	or c
 	jr nz,rp_budget
@@ -332,6 +345,13 @@ rp_done:
 rp_ok:
 	xor a
 	ret
+rp_long:
+	ld (ix+V_STATE),0
+	ld de,0
+	ld bc,EG_LOG_LENGTH << 8
+	ld a,EG_BAD_LOG
+	or a
+	ret
 rp_fail:
 	ld c,a
 	pop hl
@@ -361,6 +381,8 @@ eg_undo:
 	ld (ix+V_PA+2),a
 	or a
 	jr z,eun_none
+	cp EG_MAX_STEPS + 1
+	jr nc,eun_none
 	ld l,(ix+V_PA)
 	ld h,(ix+V_PA+1)
 	ld de,EG_LOG_HEADER

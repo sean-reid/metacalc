@@ -1,5 +1,7 @@
 #[path = "eg/bind.rs"]
 mod bind;
+#[path = "eg/caps.rs"]
+mod caps;
 #[path = "eg/cost.rs"]
 mod cost;
 #[path = "eg/exits.rs"]
@@ -10,13 +12,19 @@ mod library;
 mod log;
 #[path = "eg/mirror.rs"]
 mod mirror;
+#[path = "eg/moves.rs"]
+mod moves;
 #[path = "eg/oracle.rs"]
 mod oracle;
+#[path = "eg/refusals.rs"]
+mod refusals;
 #[path = "eg/replay.rs"]
 mod replay;
 #[allow(dead_code)]
 #[path = "eg/rig.rs"]
 mod rig;
+#[path = "eg/stack.rs"]
+mod stack;
 #[path = "eg/start.rs"]
 mod start;
 #[allow(dead_code)]

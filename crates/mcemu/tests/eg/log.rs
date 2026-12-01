@@ -40,6 +40,7 @@ fn a_replay_from_bytes_equals_the_run_step_by_step_at_every_cut() {
         for logged in driven.trial.log() {
             let (status, error) = direct.step(logged.step.goal, logged.step.act);
             assert_eq!((status, error), (OK, None));
+            direct.compare(label);
         }
         let want = State::read(&mut direct.eg).session();
         for budget in [1u16, 3, 0] {
@@ -65,6 +66,7 @@ fn a_replay_from_bytes_equals_the_run_step_by_step_at_every_cut() {
                             let copy = eg.rig.peek(at, bytes.len());
                             eg.rig.poke(next, &copy);
                             at = next;
+                            eg.move_to(if eg.base == base { WS_ACROSS } else { base });
                         }
                         OK => break,
                         s => panic!("{label} replay status {s}"),
@@ -314,4 +316,83 @@ fn undo_drops_the_last_group_and_the_session_equals_the_models() {
         [1, 0],
         "the close, then the group of two, then nothing"
     );
+}
+
+/// The log is the caller's buffer and the engine reads it again at every slice: whatever the
+/// bytes become between two slices, the engine writes nothing outside its workspace, its fixed
+/// block, the reader's state and the stack, and a log that no longer replays leaves no session.
+#[test]
+fn a_log_that_changes_between_slices_cannot_make_the_engine_write_outside_its_memory() {
+    let db = parse(SRC);
+    let library = pack_all(&db);
+    let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
+    let catalog = Catalog::new(&db, &grammar, crc(&library));
+    let good = logs(&db, &catalog)
+        .into_iter()
+        .find(|l| l.0 == "bk")
+        .unwrap()
+        .1;
+    let steps = (good.len() - 16) / 3;
+    assert!(steps >= 3);
+    let mut cases: Vec<Vec<u8>> = Vec::new();
+    for count in [0xFFu8, 97, 96, 0] {
+        let mut b = good.clone();
+        b[12] = count;
+        cases.push(b);
+    }
+    let mut seed = 0x2545_F491u32;
+    for _ in 0..24 {
+        let mut b = good.clone();
+        for byte in &mut b[16..] {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            *byte = seed as u8;
+        }
+        cases.push(b);
+    }
+    let (mut refused, mut finished) = (0, 0);
+    for (n, bad) in cases.iter().enumerate() {
+        let mut eg = Eg::new(&library, WS_ABOVE);
+        assert_eq!(eg.open(LOG_AT, &good).status(), OK);
+        assert_eq!(eg.replay(LOG_AT, 1).status(), MORE);
+        eg.rig.poke(LOG_AT, bad);
+        let mut status = MORE;
+        let mut reason = 0;
+        let stray = eg.strays(|eg| {
+            for _ in 0..=steps {
+                let out = eg.replay(LOG_AT, 1);
+                (status, reason) = (out.status(), (out.bc >> 8) as u8);
+                if status != MORE {
+                    break;
+                }
+            }
+        });
+        if n < 2 {
+            assert_eq!(
+                (status, reason),
+                (BAD_LOG, LOG_LENGTH),
+                "case {n}: a count past 96"
+            );
+        }
+        assert_eq!(
+            stray,
+            Vec::<u16>::new(),
+            "case {n}: writes outside its memory"
+        );
+        assert_ne!(status, MORE, "case {n}: the replay does not end");
+        match status {
+            BAD_LOG => {
+                refused += 1;
+                assert_eq!(eg.var("V_STATE"), 0, "case {n}: no session");
+            }
+            OK => finished += 1,
+            s => panic!("case {n}: status {s}"),
+        }
+    }
+    println!(
+        "{refused} of {} changed logs refused, {finished} replayed",
+        cases.len()
+    );
+    assert!(refused >= 5 && finished >= 1);
 }

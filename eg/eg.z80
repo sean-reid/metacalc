@@ -1,12 +1,9 @@
-; The editor's engine: terms, goals, unknowns and conditions in a workspace, built from the
-; library through the reader. Header to be written with the code.
-
 ; The editor's engine: the terms, goals, unknowns and distinct variable conditions of a proof in
 ; progress, built from the library through the reader and checked as crates/mcedit's Trial does. It
 ; has no screen and keeps no state outside the workspace. Built so far: start a session on a
 ; theorem, apply an assertion to a goal, close a goal with a hypothesis, the step log with open,
-; replay in slices and undo. Not built: resolving a term to bytes, the next goal, the finish that
-; binds the unknowns left, the candidate scan.
+; replay in slices and undo, a goal's entry, the counts, a term as bytes and the goal that follows
+; another. Not built: the finish that binds the unknowns left, the candidate scan.
 ;
 ; Memory. The workspace, EG_SIZE bytes, is placed by the caller anywhere in the memory the caller
 ; sees and passed in IX at every entry. Everything stored in it is an offset from its base, so it
@@ -33,7 +30,9 @@
 ; exactly when A is 0, with IY kept and every other register destroyed. The reader must be open.
 ; Interrupts and ports 5, 7 and 20 are as the caller had them on every exit, whatever the status;
 ; the reader turns interrupts off for the two hops of each read and back on. The engine runs on
-; the caller's stack; its depth is not yet measured.
+; the caller's stack and enters the reader from its deepest point: the most any entry writes below
+; the stack pointer it is entered with, measured with every write watched over every ring proof, is
+; STACK_DEPTH bytes (STACK_ENTRY), with interrupts off; each interrupt taken adds 2 and its handler's own.
 ;
 ;   eg_start      in:  HL = the number of a theorem with trees
 ;                 out: A = status. Reads the counts, the syntax arities, the theorem's record and
@@ -68,13 +67,38 @@
 ;   eg_replay     in:  HL = the log, BC = the most steps, 0 for all. out: 0 done, EG_MORE a slice
 ;                      that left steps, or EG_BAD_LOG with B = EG_LOG_REPLAY, C = the step's own
 ;                      status and DE = its position, the session gone. The index is V_RINDEX.
+;                      The log is read again at every step and trusted only as far as eg_apply and
+;                      eg_close trust their arguments: whatever its bytes become between two
+;                      slices, a goal, an assertion number or a hypothesis index that does not fit
+;                      is that step's own refusal, and the engine writes only in the workspace.
+;                      A step count over 96 at the entry of a slice is EG_BAD_LOG with
+;                      B = EG_LOG_LENGTH, DE = 0, the session gone.
 ;   eg_undo       in:  HL = the log. out: 0 with E = the goal the group began on, the log cut
-;                      before it and a fresh session for eg_replay; EG_UNDO_NONE, nothing changed;
-;                      or eg_start's status with the log cut and no session.
+;                      before it and a fresh session for eg_replay; EG_UNDO_NONE, nothing changed
+;                      (also for a step count over 96); or eg_start's status with the log cut and
+;                      no session.
+;
+;   What the units after this one call. The screens: eg_goal (A = a goal; HL = its 7 byte entry,
+;   whose first word is the term's offset), eg_counts, eg_following and eg_resolve. The scan: the
+;   same and eg_apply with a hook. The finish: eg_resolve for each goal and eg_counts for the
+;   unknowns. All take IX = the workspace and answer EG_NO_SESSION when there is none.
+;   eg_goal       in:  A = a goal. out: 0 and HL = the entry's address, or EG_NO_GOAL; the address is
+;                      good until the workspace moves.
+;   eg_counts     out: B = goals, C = unknowns, D = goals open, E = conditions, HL = heap bytes used.
+;   eg_following  in:  A = a goal, FFh for none. out: 0 and E = the open goal after it in tree order,
+;                      wrapping, a goal that is an unbound unknown behind the others; FFh when none
+;                      is open. The same as crates/mcedit's Session::following. Uses the trail area.
+;   eg_resolve    in:  HL = a term's offset (a goal entry's first word, an unknown's binding), DE =
+;                      where to write, BC = the room. out: 0, BC = bytes written, the term in
+;                      preorder with each bound unknown replaced by its binding and an unbound one
+;                      kept as FFh and its id; EG_TOO_LARGE past the room (the bytes before are
+;                      written, no more) or past 32 bindings that are not the last subterm of their
+;                      context; EG_NO_TERM for an offset outside the heap's used bytes.
 ;
 ; Refusals, in the order a step is checked: EG_NO_SESSION, EG_BARRED, EG_NO_GOAL, EG_NOT_OPEN,
 ; EG_NOT_ASSERTION (a number past the library, or an assertion with no tree), EG_FORWARD (not
-; before the theorem), EG_BARE (the goal is an unbound unknown), the caps in the order
+; before the theorem), EG_BARE (the goal is an unbound unknown), an assertion of more than 32
+; essential hypotheses (EG_LIBRARY), the caps in the order
 ; EG_CAP_GOALS (96), EG_CAP_UNKNOWNS (255), EG_CAP_HEAP (1,400), EG_CAP_CONDS (192), then
 ; unification (EG_CONSTRUCTOR, EG_OCCURS), the distinct variable check (EG_DISTINCT), and the
 ; closing of new goals equal to a hypothesis; the frames and visits caps (EG_TOO_LARGE) are met in
@@ -121,6 +145,7 @@ EG_THEOREM          .equ 97
 EG_UNDO_NONE        .equ 98
 EG_CAP_CONDS        .equ 99
 EG_NO_SESSION       .equ 100
+EG_NO_TERM          .equ 101
 
 EG_LOG_LENGTH       .equ 1
 EG_LOG_MAGIC        .equ 2
@@ -148,3 +173,4 @@ EG_LOG_REPLAY       .equ 9
 #include "eg/close.inc"
 #include "eg/log.inc"
 #include "eg/replay.inc"
+#include "eg/order.inc"
