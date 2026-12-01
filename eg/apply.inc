@@ -125,7 +125,6 @@ ea_pass:
 	ld e,(ix+V_NCOND)
 	ld d,0
 	add hl,de
-	jp c,ea_library
 	ld de,-(EG_MAX_CONDS + 1)
 	add hl,de
 	jp c,ea_cap_conds
