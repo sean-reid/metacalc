@@ -6,7 +6,7 @@ use crate::app::*;
 use crate::list_rig::*;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
-use mcemu::Machine;
+use mcemu::{Machine, Stop};
 use mcui::Key;
 use mcui::canvas::STATEMENT_WIDTH;
 use mcui::fold::{fit_one, layout};
@@ -83,15 +83,28 @@ fn names(w: &mut Walker) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// The regions the screen's keys must not change, by the label file.
+/// The regions the screen's keys must not change, by the label file. In SCR_VARS the framework's scratch
+/// (scr_status, scr_vec, scr_de: the last dispatch's status, routine and DE) is zeroed, since it holds
+/// whichever routine ran last.
 fn regions(w: &mut Walker) -> Vec<Vec<u8>> {
     let app = &mut w.list.run.shell.app;
+    let scratch: Vec<u16> = ["scr_status", "scr_vec", "scr_de"]
+        .iter()
+        .map(|n| app.label(n))
+        .collect();
     ["SCR_VARS", "SCR_STACK", "UI_FRAME"]
         .iter()
         .map(|name| {
             let at = app.label(name);
             let size = usize::from(app.label(&format!("{name}_SIZE")));
-            app.peek(at, size)
+            let mut bytes = app.peek(at, size);
+            if *name == "SCR_VARS" {
+                for (&label, len) in scratch.iter().zip([1, 2, 2]) {
+                    let from = usize::from(label - at);
+                    bytes[from..from + len].fill(0);
+                }
+            }
+            bytes
         })
         .collect()
 }
@@ -254,10 +267,23 @@ fn the_putaway_with_the_screen_up_leaves_no_workspace(real: bool) {
     assert!(walker.key(F4, Key::F4));
     assert!(names(&mut walker).contains(&b"MCWORK".to_vec()));
     let run = &mut walker.list.run;
-    run.press_us(SECOND, 150_000);
-    run.step_us(1_500_000);
-    run.press_us(MODE, 150_000);
-    run.step_us(1_500_000);
+    if real {
+        run.press_us(SECOND, 150_000);
+        run.step_us(1_500_000);
+        run.press_us(MODE, 150_000);
+        run.step_us(1_500_000);
+    } else {
+        run.m().press_key(SECOND);
+        run.run(200_000);
+        run.m().release_key(SECOND);
+        run.run(300_000);
+        run.m().press_key(MODE);
+        assert_eq!(
+            run.m().run_app(3_000_000).stop,
+            Stop::Exited,
+            "the app left"
+        );
+    }
     assert!(
         !names(&mut walker).contains(&b"MCWORK".to_vec()),
         "2nd+QUIT closes the session"
