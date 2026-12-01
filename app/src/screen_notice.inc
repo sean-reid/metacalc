@@ -10,6 +10,9 @@
 ;                   notice_enter, since the OS overwrites saveSScreen at an auto power down
 ;   NOTICE_PROOFS   "My proofs", "Not available yet"
 ;   NOTICE_PICK     "Verify", "Pick a library"
+;   NOTICE_TRY      "Prove" and one or two lines the Try screen's refusals have, which try_notice_text
+;                   (kernel page, screen_try.inc) builds in NT_TITLE, NT_LINE and NT_MORE; the parameter
+;                   is the text's number
 ; A number past NOTICE_PICK draws the error notice. F1, CLEAR and ENTER pop; every other key stays.
 
 NOTICE_LIST	.equ 0
@@ -17,24 +20,27 @@ NOTICE_DAMAGED	.equ 1
 NOTICE_ERROR	.equ 2
 NOTICE_PROOFS	.equ 3
 NOTICE_PICK	.equ 4
-NOTICE_LAST	.equ NOTICE_PICK
+NOTICE_TRY	.equ 5
+NOTICE_LAST	.equ NOTICE_TRY
 NOTICE_ROW	.equ 3
 
 NT_TITLE	.equ APP_TEXT
 NT_TITLE_SIZE	.equ 17
 NT_LINE		.equ NT_TITLE + NT_TITLE_SIZE
-NT_LINE_SIZE	.equ 10
-NT_END		.equ NT_LINE + NT_LINE_SIZE
+NT_LINE_SIZE	.equ 22
+NT_MORE		.equ NT_LINE + NT_LINE_SIZE
+NT_MORE_SIZE	.equ 10
+NT_END		.equ NT_MORE + NT_MORE_SIZE
 #if NT_END > (APP_TEXT + APP_TEXT_SIZE)
  .error "the notice's variables are longer than APP_TEXT"
 #endif
 
 notice_titles:
-	.dw NT_TITLE, STG_NOTICE_VERIFY, STG_NOTICE_ERROR, STG_NOTICE_PROOFS, STG_NOTICE_VERIFY
+	.dw NT_TITLE, STG_NOTICE_VERIFY, STG_NOTICE_ERROR, STG_NOTICE_PROOFS, STG_NOTICE_VERIFY, NT_TITLE
 notice_lines:
-	.dw STG_NOTICE_UNAVAILABLE, STG_NOTICE_DAMAGED, NT_LINE, STG_NOTICE_UNAVAILABLE, STG_NOTICE_PICK
+	.dw STG_NOTICE_UNAVAILABLE, STG_NOTICE_DAMAGED, NT_LINE, STG_NOTICE_UNAVAILABLE, STG_NOTICE_PICK, NT_LINE
 notice_more:
-	.dw 0, STG_NOTICE_AGAIN, 0, 0, 0
+	.dw 0, STG_NOTICE_AGAIN, 0, 0, 0, NT_MORE
 #if (notice_lines - notice_titles) != (2 * (NOTICE_LAST + 1))
  .error "notice_titles needs a title for every NOTICE_ number"
 #endif
@@ -57,6 +63,8 @@ notice_enter:
 	jr z, notice_stage
 	cp NOTICE_ERROR
 	jr z, notice_status_line
+	cp NOTICE_TRY
+	jr z, notice_far
 	cp NOTICE_LAST + 1
 	jr c, notice_built
 notice_status_line:
@@ -73,6 +81,10 @@ notice_status_line:
 notice_built:
 	xor a
 	ret
+notice_far:
+	inc hl
+	ld a, (hl)
+	jp far_try_text
 notice_stage:
 #ifdef LIBRARY
 	inc hl

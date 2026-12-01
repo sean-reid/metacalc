@@ -64,6 +64,11 @@
 ;                           complement of the byte of UI_FRAME at the same offset, stored after every
 ;                           blit, so that a pixel copy over saveSScreen is told from the screen
 ;                           being intact (metacalc.z80)
+;   TRY_VARS          B     the proving screen's 32 bytes of variables (screen_try.inc), in saveSScreen at the end of
+;                           the 101 bytes between APP_STAGE and APP_SENTINEL that no region held; the other 69
+;                           bytes, from 8986h, stay unassigned for the tests' call driver. The screen's term and
+;                           title strings lie in APP_STAGE's data and its tokens and work stack in APP_BUF, which
+;                           every draw rebuilds. The proof screen's branch keeps its statics in SCR_VARS and takes none of these bytes
 ;   FM_RAM            C     fm's working memory, an overlay on the kernel's high region from its
 ;                           start; the kernel uses that region only inside a kernel call, so fm
 ;                           and the kernel share it through the ready mark (fm/fm.z80)
@@ -178,6 +183,10 @@ APP_STAGE_DATA_SIZE .equ APP_STAGE_SIZE - 2
 APP_SENTINEL        .equ $89EB
 #endif
 APP_SENTINEL_SIZE   .equ 1
+TRY_VARS_SIZE       .equ 32
+#ifndef TRY_VARS
+TRY_VARS            .equ $89CB
+#endif
 #ifndef FM_RAM
 FM_RAM              .equ KERNEL_RAM_HIGH
 #endif
@@ -370,5 +379,21 @@ RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, APP_SENTINEL, APP_SENTINEL_SIZE, "EG_FIXED
 RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, HOME_STATE, HOME_STATE_SIZE, "EG_FIXED and HOME_STATE overlap")
 RAM_DISJOINT(EG_FIXED, EG_FIXED_SIZE, HOME_PENDING, HOME_PENDING_LEN, "EG_FIXED and HOME_PENDING overlap")
 RAM_DISJOINT(FM_RAM, FM_RAM_SIZE, LIB_BOUNCE, LIB_BOUNCE_SIZE, "FM_RAM and LIB_BOUNCE overlap")
+
+RAM_WITHIN(TRY_VARS, TRY_VARS_SIZE, $8000, $C000, "TRY_VARS runs past bank B")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, UI_VARS, UI_VARS_SIZE, "TRY_VARS and UI_VARS overlap")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, UI_FRAME, UI_FRAME_SIZE, "TRY_VARS and UI_FRAME overlap")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, SCR_VARS, SCR_VARS_SIZE, "TRY_VARS and SCR_VARS overlap")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, SCR_STACK, SCR_STACK_SIZE, "TRY_VARS and SCR_STACK overlap")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, KD_SCRATCH, KD_SCRATCH_SIZE, "TRY_VARS and KD_SCRATCH overlap")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, FAR_VARS, FAR_VARS_SIZE, "TRY_VARS and FAR_VARS overlap")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, LIB_STATE, LIB_STATE_SIZE, "TRY_VARS and LIB_STATE overlap")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, FM_SCRATCH, FM_SCRATCH_SIZE, "TRY_VARS and FM_SCRATCH overlap")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, APP_BUF, APP_BUF_SIZE, "TRY_VARS and APP_BUF overlap")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, APP_STAGE, APP_STAGE_SIZE, "TRY_VARS and APP_STAGE overlap")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, APP_SENTINEL, APP_SENTINEL_SIZE, "TRY_VARS and APP_SENTINEL overlap")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, HOME_STATE, HOME_STATE_SIZE, "TRY_VARS and HOME_STATE overlap")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, HOME_PENDING, HOME_PENDING_LEN, "TRY_VARS and HOME_PENDING overlap")
+RAM_DISJOINT(TRY_VARS, TRY_VARS_SIZE, EG_FIXED, EG_FIXED_SIZE, "TRY_VARS and EG_FIXED overlap")
 
 #endif

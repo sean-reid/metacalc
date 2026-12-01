@@ -25,6 +25,7 @@ eg_begin:
 #include "eg/eg.z80"
 eg_end:
 #include "try_session.inc"
+#include "screen_try.inc"
 #ifdef LIBRARY
 	APP_PAGE_END(PAGE_KERNEL)
 #else
