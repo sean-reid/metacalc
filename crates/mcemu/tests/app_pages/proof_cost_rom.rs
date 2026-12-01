@@ -338,12 +338,12 @@ fn on_the_reference_os_every_open_and_move_of_a_sample_of_theorems_costs_this_mu
     assert_eq!(
         counts,
         [
-            ("goal>goal scroll -1", 6),
+            ("goal>goal scroll -1, goal row enters", 6),
             ("goal>sub, marker cleared", 296),
             ("sub>goal, marker set", 291),
             ("sub>goal, no marker", 5),
             ("sub>sub", 540),
-            ("sub>sub scroll +1", 12),
+            ("sub>sub scroll +1, subgoal row enters", 12),
         ]
     );
     for (case, v) in &m.moves {
