@@ -20,19 +20,17 @@ const LEFT: u8 = 3;
 const ENTER: u8 = 5;
 const CLEAR: u8 = 6;
 /// The median over the sample's 1,043 opens of what each part of an open cost, in T-states.
-const PHASES: [(&str, u64); 13] = [
-    ("quiet draw", 0),
-    ("quiet blit", 0),
-    ("pending draw", 0),
-    ("pending blit", 0),
-    ("FM", 8_018),
-    ("WALK0", 66_233),
-    ("FIND", 11_105),
-    ("DROP", 8_229),
-    ("BUILD", 222_322),
-    ("NODES", 95_182),
-    ("FIT", 66_632),
-    ("settled draw", 143_257),
+const PHASES: [(&str, u64); 11] = [
+    ("pending draw", 44_599),
+    ("pending blit", 73_787),
+    ("FM", 8_074),
+    ("WALK0", 66_281),
+    ("FIND", 11_153),
+    ("DROP", 8_277),
+    ("BUILD", 162_934),
+    ("NODES", 95_374),
+    ("FIT", 66_680),
+    ("settled draw", 142_382),
     ("settled blit", 73_787),
 ];
 
@@ -366,11 +364,16 @@ fn on_the_reference_os_every_open_and_move_of_a_sample_of_theorems_costs_this_mu
     }
     let marked = m.opens.iter().filter(|o| o.marked).count();
     assert!(
-        (380..=410).contains(&marked),
+        (350..=370).contains(&marked),
         "{marked} opens show the mark"
     );
     let line = u16::try_from(LINE / 256).unwrap();
     assert!(m.opens.iter().all(|o| o.marked || o.account <= line));
+    let quiet = m.opens.iter().filter(|o| !o.slowed).count();
+    assert!(
+        (430..=450).contains(&quiet),
+        "{quiet} opens show no pending frame"
+    );
 }
 
 #[test]

@@ -82,15 +82,15 @@
 ; that did come would run proof_enter with the staging tag cleared and draw the pending frame at once.
 ;
 ; What an open costs. At 6 MHz on the reference OS, over the 1,043 opens of every 37th theorem of ring, key to the end of
-; the settled blit: median 1,011,642 T-states, 264 of the 1,043 over 1,800,000 (proof_cost_rom.rs prints and pins it).
-; Medians by part: the pending frame 121,226 (draw 47,439, blit 73,787), PH_FM 8,018 (fm was open at every open, no
-; PH_OPEN ran), the walk 171,649 in 6.7 calls (the scan for `|-` is 16,547 of the first), PH_FIND 11,105, PH_DROP 8,229,
-; PH_BUILD 222,322 in 33 calls, PH_NODES 95,182, PH_FIT 66,632, the settled frame 217,044 (draw 143,257, blit 73,787).
-; The same views called from a test, which have none of the screen's frames and no slices, cost a median of 575,518.
-; What is more is the price of the design: the two frames and their blits less the formulas' own drawing, about
-; 280,000, and the slicing, a call's fixed cost being about 6,000 T-states, which the 29 extra build calls, the 5.7
-; extra walk calls and the scan for `|-` of a mean open add up to about 245,000. PVW_GOAL_BUDGET and PVW_WALK_BUDGET are what a slice may keep interrupts off for (a tick),
-; not what an open may cost, so they stay.
+; the settled blit: median 929,736 T-states, 200 of the 1,043 over 1,800,000, 441 with no pending frame
+; (proof_cost_rom.rs prints and pins it). Medians by part: the pending frame, drawn by 602 of the opens, 118,386 (draw
+; 44,599, blit 73,787), PH_FM 8,074 (fm was open at every open, no PH_OPEN ran), the walk 171,841 in 6.8 calls (the scan
+; for `|-` is 16,547 of the first, the CRC read and compare, since the id itself is kept), PH_FIND 11,153, PH_DROP 8,277,
+; PH_BUILD 162,934 in 9.5 calls at PVW_GOAL_BUDGET 4 (mean call 30,502, which PVW_C_BUILD is), PH_NODES 95,374, PH_FIT
+; 66,680, the settled frame 216,169 (draw 142,382, blit 73,787). The same views called from a test, which have none of the
+; screen's frames and no slices, cost a median of 575,518. What is more is the price of the design: the settled frame and
+; its blit less the formulas' own drawing, and the slicing, a call's fixed cost being about 6,000 T-states.
+; PVW_GOAL_BUDGET and PVW_WALK_BUDGET are what a slice may keep interrupts off for, not what an open may cost.
 ;
 ; Waiting behind a call. A key is looked at between calls. The walk and the goal build run in slices (PVW_WALK_BUDGET
 ; 24 steps, PVW_GOAL_BUDGET 4; a build call keeps interrupts off for at most 121,429 T-states, 20 ms at 6 MHz, the
@@ -107,7 +107,7 @@
 ;   with
 ; them on and the speed as it was; inside, every far call is a session that holds them off for its length and gives
 ; them back. On the stub OS the longest stretch with interrupts off is 14,636 T-states in a walk slice, 41,784 in the
-; first walk call (the scan for `|-` and pw_shape) and 27,810 in a build slice (proof_depth.rs).
+; first walk call (the scan for `|-` and pw_shape) and 37,242 in a build slice (proof_depth.rs).
 ; Stack, in bytes below the caller's, the return address counted, with interrupts off and on the stub OS: the enter 2;
 ; the key 2 for CLEAR, 8 for F3 on a settled view (the call to the push, the call that makes the frame, its push),
 ;   4 for
@@ -172,7 +172,7 @@ PVW_C_WALK0	.equ 258
 PVW_C_WALK	.equ 157
 PVW_C_FIND	.equ 48
 PVW_C_DROP	.equ 32
-PVW_C_BUILD	.equ 52
+PVW_C_BUILD	.equ 121
 
 PH_READY	.equ 0
 PH_FM		.equ 1
