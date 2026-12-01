@@ -18,7 +18,6 @@ fn total(image: Image) -> (u64, usize) {
     for label in ["a1i", "t1"] {
         let driven = drive(&catalog, db.find(label).unwrap()).unwrap();
         let mut eg = Eg::with_image(image, &library, WS_BELOW);
-        eg.watch = false;
         let regs = eg.regs(0, mirror.number(label) as u16);
         spent += u64::from(eg.call("EG_START", regs).tstates);
         calls += 1;
@@ -189,12 +188,12 @@ fn what_a_step_a_start_and_a_replay_cost_over_ring() {
     assert_eq!(depths, RING_DEPTHS);
 }
 
-const RING_APPLY: Pin = ([80_327, 132_879, 247_738, 771_251], "isring", 56);
-const RING_CLOSE: Pin = ([16_985, 64_498, 260_155, 572_966], "tfrlem3a", 14);
-const RING_START: Pin = ([142_912, 164_201, 200_143, 291_787], "rglcom4d", 0);
-const RING_REPLAY: Pin = ([409_900, 1_207_681, 5_636_659, 12_691_127], "grpinva", 51);
-const RING_REPLAYS_OVER: [usize; 3] = [2551, 179, 26];
-const RING_LONGEST: u32 = 772_023;
+const RING_APPLY: Pin = ([81_792, 134_621, 249_805, 772_807], "isring", 56);
+const RING_CLOSE: Pin = ([17_027, 64_540, 260_197, 573_008], "tfrlem3a", 14);
+const RING_START: Pin = ([144_091, 165_243, 200_705, 290_111], "rglcom4d", 0);
+const RING_REPLAY: Pin = ([414_880, 1_226_661, 5_710_809, 12_797_809], "grpinva", 51);
+const RING_REPLAYS_OVER: [usize; 3] = [2597, 182, 28];
+const RING_LONGEST: u32 = 773_619;
 const RING_DEPTHS: [(&str, usize); 8] = [
     ("EG_APPLY", 12),
     ("EG_CLOSE", 12),
@@ -237,12 +236,12 @@ fn what_a_step_a_start_and_a_replay_cost_over_prop_and_pred() {
 
 /// Median and worst for prop then pred: apply, close, start, replay.
 const SMALL: [(u32, u32); 8] = [
-    (74_052, 309_154),
-    (14_400, 34_855),
-    (54_899, 107_137),
-    (243_314, 1_037_666),
-    (75_589, 382_311),
-    (14_553, 151_296),
-    (55_163, 128_930),
-    (255_992, 6_426_049),
+    (75_575, 310_508),
+    (14_442, 34_897),
+    (56_343, 108_224),
+    (248_109, 1_053_633),
+    (77_252, 384_937),
+    (14_595, 151_338),
+    (56_607, 129_925),
+    (260_701, 6_507_258),
 ];

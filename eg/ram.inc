@@ -22,7 +22,9 @@ EG_LOG_MAX          .equ EG_LOG_HEADER + 3 * EG_MAX_STEPS
 EG_GOAL_SIZE        .equ 7
 
 ; The workspace, in order. The first group is the session; it is what a refused step leaves as
-; it was. The second group is scratch that every step may change.
+; it was. Its last three tables, the arities, the hypotheses and the pairs, are set by eg_start and
+; no step changes them; the rest, up to EG_ARITY, is what eg_save copies. The second group is
+; scratch that every step may change. The third is the copy eg_save makes, EG_SNAP_SIZE bytes.
 EG_VARS             .equ 0
 EG_VARS_SIZE        .equ 100
 EG_GOALS            .equ EG_VARS + EG_VARS_SIZE
@@ -33,15 +35,15 @@ EG_HEAP             .equ EG_UNK + EG_UNK_SIZE
 EG_HEAP_SIZE        .equ EG_MAX_HEAP
 EG_COND             .equ EG_HEAP + EG_HEAP_SIZE
 EG_COND_SIZE        .equ EG_MAX_CONDS * 2
-EG_ARITY            .equ EG_COND + EG_COND_SIZE
+EG_DONE             .equ EG_COND + EG_COND_SIZE
+EG_DONE_SIZE        .equ (EG_MAX_CONDS + 7) / 8
+EG_ARITY            .equ EG_DONE + EG_DONE_SIZE
 EG_ARITY_SIZE       .equ 128
 EG_HYPS             .equ EG_ARITY + EG_ARITY_SIZE
 EG_HYPS_SIZE        .equ EG_MAX_HYPS * 2
 EG_PAIRS            .equ EG_HYPS + EG_HYPS_SIZE
 EG_PAIRS_SIZE       .equ EG_MAX_PAIRS * 2
-EG_DONE             .equ EG_PAIRS + EG_PAIRS_SIZE
-EG_DONE_SIZE        .equ (EG_MAX_CONDS + 7) / 8
-EG_PERSIST_SIZE     .equ EG_DONE + EG_DONE_SIZE
+EG_PERSIST_SIZE     .equ EG_PAIRS + EG_PAIRS_SIZE
 EG_TRAIL            .equ EG_PERSIST_SIZE
 EG_TRAIL_SIZE       .equ 256
 EG_FRAMES           .equ EG_TRAIL + EG_TRAIL_SIZE
@@ -53,7 +55,9 @@ EG_VSET             .equ EG_RANK + EG_RANK_SIZE
 EG_VSET_SIZE        .equ 32
 EG_LENS             .equ EG_VSET + EG_VSET_SIZE
 EG_LENS_SIZE        .equ (EG_MAX_HYPS + 1) * 4
-EG_SIZE             .equ EG_LENS + EG_LENS_SIZE
+EG_SNAP             .equ EG_LENS + EG_LENS_SIZE
+EG_SNAP_SIZE        .equ EG_ARITY
+EG_SIZE             .equ EG_SNAP + EG_SNAP_SIZE
 
 ; The fixed block, in bank B: the base of the current call and the buffer lib_read fills.
 #ifndef EG_FIXED
@@ -108,7 +112,7 @@ V_BASE_ID           .equ 66
 V_GOALID            .equ 67
 V_STEP              .equ 68
 V_PAIRCNT           .equ 69
-V_HTOP              .equ 71
+V_SNAP              .equ 71
 V_OCCID             .equ 73
 V_SAVEF             .equ 74
 V_SAVEFSP           .equ 75
@@ -119,12 +123,14 @@ V_WMODE             .equ 87
 V_LEAF              .equ 88
 V_ANUM              .equ 90
 V_NEWG              .equ 92
-V_CONC              .equ 93
+V_PROV              .equ 93
 V_SETP              .equ 95
 V_CEG               .equ 97
 V_NEED              .equ 98
 V_RINDEX            .equ 99
 EG_LIVE             .equ $A5
+EG_SNAP_SAVED       .equ 1
+EG_SNAP_VALID       .equ 2
 #if V_RINDEX + 1 > EG_VARS_SIZE
  .error "the engine's variables run past EG_VARS_SIZE"
 #endif

@@ -9,6 +9,7 @@
 eg_open:
 	ld (EG_BASE),ix
 	ld (ix+V_STATE),0
+	ld (ix+V_SNAP),0
 	ld (ix+V_PA),l
 	ld (ix+V_PA+1),h
 	ld (ix+V_PA+2),c
@@ -260,6 +261,7 @@ eg_replay:
 	ld a,(ix+V_STATE)
 	cp EG_LIVE
 	jp nz,ea_no_session
+	ld (ix+V_SNAP),0
 	push hl
 	ld de,12
 	add hl,de
@@ -374,119 +376,4 @@ rp_fail:
 	ld b,EG_LOG_REPLAY
 	ld a,EG_BAD_LOG
 	or a
-	ret
-
-; in: IX = the workspace with a session, HL = the log. Cuts the log before its last group, starts
-; a fresh session and leaves the steps to eg_replay. out: A = 0, Z, E = the goal the group
-; started on; EG_NO_SESSION; EG_UNDO_NONE when no step has the mark, nothing changed; or the
-; status of eg_start, the log cut and no session. Destroys the rest but IY.
-eg_undo:
-	ld (EG_BASE),ix
-	ld a,(ix+V_STATE)
-	cp EG_LIVE
-	jp nz,ea_no_session
-	ld (ix+V_PA),l
-	ld (ix+V_PA+1),h
-	ld de,12
-	add hl,de
-	ld a,(hl)
-	ld (ix+V_PA+2),a
-	inc hl
-	ld a,(hl)
-	or a
-	jr nz,eun_none
-	ld a,(ix+V_PA+2)
-	or a
-	jr z,eun_none
-	cp EG_MAX_STEPS + 1
-	jr nc,eun_none
-	ld l,(ix+V_PA)
-	ld h,(ix+V_PA+1)
-	ld de,EG_LOG_HEADER
-	add hl,de
-	ld b,a
-	ld c,0
-	ld d,$FF
-eun_find:
-	bit 7,(hl)
-	jr z,eun_plain
-	ld d,c
-eun_plain:
-	inc hl
-	inc hl
-	inc hl
-	inc c
-	djnz eun_find
-	ld a,d
-	inc a
-	jr nz,eun_found
-eun_none:
-	ld a,EG_UNDO_NONE
-	or a
-	ret
-eun_found:
-	ld (ix+V_PA+3),d
-	ld e,d
-	ld d,0
-	ld l,e
-	ld h,d
-	add hl,hl
-	add hl,de
-	ld de,EG_LOG_HEADER
-	add hl,de
-	ld e,(ix+V_PA)
-	ld d,(ix+V_PA+1)
-	add hl,de
-	ld a,(hl)
-	and $7F
-	ld (ix+V_PA+4),a
-	ld a,(ix+V_PA+2)
-	sub (ix+V_PA+3)
-	ld b,a
-	ld e,a
-	ld d,0
-eun_removed:
-	ld a,(hl)
-	add a,e
-	ld e,a
-	jr nc,$+3
-	inc d
-	inc hl
-	ld a,(hl)
-	add a,e
-	ld e,a
-	jr nc,$+3
-	inc d
-	inc hl
-	ld a,(hl)
-	add a,e
-	ld e,a
-	jr nc,$+3
-	inc d
-	inc hl
-	djnz eun_removed
-	ld hl,0
-	or a
-	sbc hl,de
-	ld b,h
-	ld c,l
-	ld l,(ix+V_PA)
-	ld h,(ix+V_PA+1)
-	push hl
-	ld de,12
-	add hl,de
-	ld a,(ix+V_PA+3)
-	ld (hl),a
-	pop hl
-	call eg_sum_add
-	ld h,0
-	ld l,(ix+V_PA+4)
-	push hl
-	ld l,(ix+V_THEOREM)
-	ld h,(ix+V_THEOREM+1)
-	call eg_start
-	ld ix,(EG_BASE)
-	pop de
-	ret nz
-	xor a
 	ret

@@ -240,7 +240,6 @@ fn where_the_time_goes() {
     }
     PROFILE_AT.with(|at| at.borrow_mut().clear());
     let mut eg = Eg::new(&bytes, WS_ABOVE);
-    eg.watch = false;
     eg.profile = Some(Profile::new(&format!("start {start}")));
     let regs = eg.regs(0xA5, mirror.number(&start) as u16);
     assert_eq!(eg.call("EG_START", regs).status(), OK);

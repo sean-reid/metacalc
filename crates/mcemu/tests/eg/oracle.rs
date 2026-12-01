@@ -42,6 +42,9 @@ pub struct Both<'a, 'm> {
     /// The T-states of the engine's start and of the last step.
     pub start_spent: u32,
     pub spent: u32,
+    /// The arity, hypothesis and pair tables as the session began, which no step may change and
+    /// eg_save leaves out of the copy.
+    pub constants: Vec<u8>,
 }
 
 impl<'a, 'm> Both<'a, 'm> {
@@ -65,7 +68,9 @@ impl<'a, 'm> Both<'a, 'm> {
         assert_eq!(started.status(), OK, "start {theorem}");
         eg.rig.poke(LOG_AT, &[0x77; EG_LOG_MAX]);
         assert_eq!(eg.log_start(LOG_AT), OK, "log start {theorem}");
+        let constants = State::read(&mut eg).constants();
         Some(Both {
+            constants,
             log_at: LOG_AT,
             screen: None,
             thorough: true,
@@ -82,9 +87,11 @@ impl<'a, 'm> Both<'a, 'm> {
     }
 
     /// A session the engine opened from `bytes` and the model opened from the same bytes.
-    pub fn opened(eg: Eg, mirror: &'m Mirror<'a>, bytes: &[u8], label: &str) -> Both<'a, 'm> {
+    pub fn opened(mut eg: Eg, mirror: &'m Mirror<'a>, bytes: &[u8], label: &str) -> Both<'a, 'm> {
         let (trial, screen) = Trial::open(mirror.catalog.clone(), bytes).unwrap();
+        let constants = State::read(&mut eg).constants();
         Both {
+            constants,
             eg,
             trial,
             mirror,
@@ -101,8 +108,9 @@ impl<'a, 'm> Both<'a, 'm> {
     }
 
     /// Takes `step` on both sides. Returns the engine's status and the model's error, if any.
-    pub fn step(&mut self, goal: u32, act: Act) -> (u8, Option<mcedit::Error>) {
-        let (entry, regs_hl) = match act {
+    /// The engine's entry for `act` and its HL: the assertion's number, or the hypothesis's index.
+    pub fn entry_of(&self, act: Act) -> (&'static str, u16) {
+        match act {
             Act::Apply(a) => ("EG_APPLY", self.mirror.catalog.number(a).unwrap() as u16),
             Act::Close(h) => {
                 let at = self
@@ -114,7 +122,11 @@ impl<'a, 'm> Both<'a, 'm> {
                     .unwrap();
                 ("EG_CLOSE", at as u16)
             }
-        };
+        }
+    }
+
+    pub fn step(&mut self, goal: u32, act: Act) -> (u8, Option<mcedit::Error>) {
+        let (entry, regs_hl) = self.entry_of(act);
         let mut regs = self.eg.regs(goal as u8, regs_hl);
         regs.de = self.hook;
         let out = self.eg.call(entry, regs);
@@ -211,6 +223,10 @@ impl<'a, 'm> Both<'a, 'm> {
             return;
         }
         let st = State::read(&mut self.eg);
+        assert!(
+            st.constants() == self.constants,
+            "{ctx}: a step changed a table of the copy's left-out part"
+        );
         let log = self.eg.log_bytes(self.log_at);
         assert_eq!(log, self.trial.save(self.screen), "{ctx}: the log's bytes");
         let session = self.trial.session();

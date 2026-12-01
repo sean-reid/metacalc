@@ -1,4 +1,5 @@
 use crate::support::*;
+use mcemu::Stop;
 
 /// The reader and the engine in one image.
 pub const EG: Image = Image {
@@ -7,8 +8,9 @@ pub const EG: Image = Image {
     org: 0x4000,
 };
 
-/// Workspaces: wholly in bank B, across the border, wholly in bank C. None touches the reader's
-/// bounce buffer at FE00h.
+/// Workspaces: wholly in bank B (the test image puts the reader's state at A900h, the driver's
+/// variables at A000h and the stack of a probed run at AC00h to AF00h, clear of 8100h to 9EF5h),
+/// across the border, wholly in bank C. None touches the reader's bounce buffer at FE00h.
 /// The same with the workspace base a constant of the build (the throwaway of the measurement).
 pub const EG_FIXED_IMAGE: Image = Image {
     code: include_bytes!(concat!(env!("OUT_DIR"), "/eg_fixed_test.bin")),
@@ -16,7 +18,7 @@ pub const EG_FIXED_IMAGE: Image = Image {
     org: 0x4000,
 };
 
-pub const WS_BELOW: u16 = 0x8400;
+pub const WS_BELOW: u16 = 0x8100;
 pub const WS_ACROSS: u16 = 0xB600;
 pub const WS_ABOVE: u16 = 0xC400;
 
@@ -57,6 +59,7 @@ pub const UNDO_NONE: u8 = 98;
 pub const CAP_CONDS: u8 = 99;
 pub const NO_SESSION: u8 = 100;
 pub const NO_TERM: u8 = 101;
+pub const NO_SNAP: u8 = 102;
 
 pub const LOG_LENGTH: u8 = 1;
 pub const LOG_MAGIC: u8 = 2;
@@ -73,8 +76,19 @@ pub fn k(name: &str) -> usize {
     constant_of(EG.labels, name) as usize
 }
 
+/// Port 7 as the app has it whenever the engine runs: RAM page 1 in bank B. The app's sources never
+/// write port 7 (the reader and the kernel map a library page into bank B inside one call and put
+/// the caller's value back, kernel/kernel.z80 kv_saved_bank and lib/read.inc), and lib/lib.z80 states
+/// that the app's RAM is page 81h. Any other RAM page there puts the rig's bank B on the page that
+/// port 5 shows in bank C: the emulator has one spare page, reached by 82h to 87h at port 7 and 2 to
+/// 7 at port 5, so BE00h and FE00h, the reader's bounce buffer, are the same byte and a workspace
+/// that crosses the border has its heap overwritten by every read (the test
+/// bank_b_and_bank_c_are_one_page_when_port_7_holds_a_spare_page).
+pub const APP_PORT7: u8 = 0x81;
+/// Port 5 as the caller has it: a spare page, not the page the reader maps for its hop.
+pub const CALLER_PORT5: u8 = 4;
+
 thread_local! {
-    static CALLER_PORTS: std::cell::Cell<(u8, u8)> = const { std::cell::Cell::new((4, 0x81)) };
     static CALLER_EI: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
@@ -86,16 +100,6 @@ pub fn both_interrupt_states<R>(mut f: impl FnMut() -> R) -> R {
     let out = f();
     CALLER_EI.with(|c| c.set(false));
     out
-}
-
-/// Ports 5 and 7 as the caller has them in every test unless it says otherwise. Port 7 stays at
-/// 0x81: with any other value in bank B the engine answers wrongly on long runs (see the report).
-pub fn caller_ports() -> (u8, u8) {
-    CALLER_PORTS.with(|c| c.get())
-}
-
-pub fn set_caller_ports(port5: u8, port7: u8) {
-    CALLER_PORTS.with(|c| c.set((port5, port7)));
 }
 
 /// The caller's side of the engine: a reader rig with a library open and a workspace placed at
@@ -115,14 +119,14 @@ pub struct Eg {
 
 /// Where a probed stack starts, in bank B clear of the workspaces, the reader's state and the
 /// driver; the 768 bytes below it are watched.
-pub const STACK_TOP: u16 = 0x9800;
+pub const STACK_TOP: u16 = 0xAF00;
 pub const STACK_ROOM: u16 = 0x300;
 
 /// The caller's buffer an entry may write: the log of the log entries, the term of eg_resolve.
 fn caller_buffer(entry: &str, regs: &Regs) -> Vec<(usize, usize)> {
     match entry {
         "EG_LOG_START" | "EG_LOG_APPEND" | "EG_LOG_SCREEN" | "EG_OPEN" | "EG_REPLAY"
-        | "EG_UNDO" => {
+        | "EG_UNDO" | "EG_RESTORE" => {
             vec![(usize::from(regs.hl), EG_LOG_MAX)]
         }
         "EG_RESOLVE" => vec![(usize::from(regs.de), usize::from(regs.bc))],
@@ -137,9 +141,8 @@ impl Eg {
 
     pub fn with_image(image: Image, library: &[u8], base: u16) -> Eg {
         let mut rig = Rig::with_image(image);
-        let (port5, port7) = caller_ports();
-        rig.m.out_port(5, port5);
-        rig.m.out_port(7, port7);
+        rig.m.out_port(5, CALLER_PORT5);
+        rig.m.out_port(7, APP_PORT7);
         rig.ei = CALLER_EI.with(|c| c.get());
         rig.load(library);
         rig.open_ok();
@@ -179,22 +182,19 @@ impl Eg {
             return out;
         }
         let probing = self.depths.is_some();
-        let watched = self.watch && !self.watching && !probing && entry.starts_with("EG_");
+        let watched = self.watch && !self.watching && entry.starts_with("EG_");
         let ports = (
             self.rig.m.in_port(5),
             self.rig.m.in_port(7),
             self.rig.m.in_port(0x20),
         );
-        if probing {
-            self.rig.m.watch_writes(STACK_TOP - STACK_ROOM, STACK_ROOM);
-        }
+        let recording = watched || probing;
+        let (out, writes) = if recording {
+            self.call_recorded(entry, regs)
+        } else {
+            (self.rig.call(entry, regs), Vec::new())
+        };
         if watched {
-            self.rig.m.watch_writes(0x8000, 0x8000);
-        }
-        let out = self.rig.call(entry, regs);
-        if watched {
-            let writes = self.rig.m.take_writes();
-            self.rig.m.unwatch_writes();
             let stray = self.outside(&writes, &caller_buffer(entry, &regs));
             assert!(
                 stray.is_empty(),
@@ -203,11 +203,10 @@ impl Eg {
         }
         if probing {
             let driver = self.rig.label("CALL_ENTRY")..self.rig.label("CALL_NOP");
-            let writes = self.rig.m.take_writes();
-            self.rig.m.unwatch_writes();
+            let window = STACK_TOP - STACK_ROOM..STACK_TOP;
             let low = writes
                 .iter()
-                .filter(|w| !driver.contains(&w.pc))
+                .filter(|w| !driver.contains(&w.pc) && window.contains(&w.addr))
                 .map(|w| w.addr)
                 .min();
             let depth = low.map_or(0, |a| usize::from(STACK_TOP - 2 - a));
@@ -217,6 +216,7 @@ impl Eg {
         }
         assert_eq!(out.iy, 0x2468, "{entry} kept IY");
         if entry.starts_with("EG_") {
+            assert_eq!(ports.1, APP_PORT7, "{entry}: entered with the app's port 7");
             assert_eq!(
                 out.af & 0x40 != 0,
                 out.status() == 0,
@@ -231,6 +231,28 @@ impl Eg {
             );
         }
         out
+    }
+
+    /// A call with every write to 8000h to FFFFh recorded. The record holds 65,536 writes and a
+    /// long step makes more, so the call runs in slices and the record is emptied after each.
+    fn call_recorded(&mut self, entry: &str, regs: Regs) -> (Out, Vec<mcemu::Write>) {
+        const SLICE: u32 = 20_000;
+        self.rig.m.watch_writes(0x8000, 0x8000);
+        self.rig.prepare(entry, regs);
+        let mut run = self.rig.m.run(self.rig.label("CALL_ENTRY"), SLICE);
+        let (mut spent, mut writes) = (run.tstates, Vec::new());
+        loop {
+            writes.append(&mut self.rig.m.take_writes());
+            if run.stop != Stop::Limit {
+                break;
+            }
+            run = self.rig.m.resume(SLICE);
+            spent += run.tstates;
+            assert!(spent < RUN_LIMIT, "{entry} did not halt");
+        }
+        self.rig.m.unwatch_writes();
+        assert_eq!(run.stop, Stop::Halted, "{entry} did not halt");
+        (self.rig.outcome(spent), writes)
     }
 
     pub fn apply(&mut self, goal: u8, number: usize) -> Out {
@@ -280,6 +302,18 @@ impl Eg {
         let mut regs = self.regs(0xA5, at);
         regs.bc = budget;
         self.call("EG_REPLAY", regs)
+    }
+
+    /// eg_save, with A and HL seeded to nonzero values.
+    pub fn save(&mut self) -> Out {
+        let regs = self.regs(0xA5, 0x5A5A);
+        self.call("EG_SAVE", regs)
+    }
+
+    /// eg_restore with the log at `at`.
+    pub fn restore(&mut self, at: u16) -> Out {
+        let regs = self.regs(0xA5, at);
+        self.call("EG_RESTORE", regs)
     }
 
     pub fn undo(&mut self, at: u16) -> Out {

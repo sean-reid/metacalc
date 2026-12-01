@@ -44,16 +44,26 @@ ea_unbarred:
 	sbc hl,de
 	jp z,ea_not_assertion
 	jp c,ea_not_assertion
+	ld l,e
+	ld h,d
+	EG_CALL(lib_record)
+	ret nz
+	ld hl,(lr_dnpairs)
+	ld e,(ix+V_NCOND)
+	ld d,0
+	add hl,de
+	jp c,ea_library
+	EG_TYPECODE(ea_library)
+	cp (ix+V_PROV)
+	jp nz,ea_not_assertion
+	ld e,(ix+V_ANUM)
+	ld d,(ix+V_ANUM+1)
 	ld l,(ix+V_THEOREM)
 	ld h,(ix+V_THEOREM+1)
 	or a
 	sbc hl,de
 	jp z,ea_forward
 	jp c,ea_forward
-	ld l,e
-	ld h,d
-	EG_CALL(lib_record)
-	ret nz
 	ld l,(ix+V_ANUM)
 	ld h,(ix+V_ANUM+1)
 	call eg_item_row
@@ -473,6 +483,11 @@ ea_fail:
 	or a
 	ret
 ea_done:
+	ld a,(ix+V_SNAP)
+	cp EG_SNAP_SAVED
+	jr nz,ea_stepped
+	inc (ix+V_SNAP)
+ea_stepped:
 	ld l,(ix+V_VISITS)
 	ld h,(ix+V_VISITS+1)
 	ld e,(ix+V_NOPEN)

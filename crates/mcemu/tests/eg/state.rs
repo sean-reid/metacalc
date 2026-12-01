@@ -29,6 +29,8 @@ impl State {
         let at = |name: &str, len: usize| self.ws[k(name)..k(name) + len].to_vec();
         let mut v = self.ws[..k("V_VISITS")].to_vec();
         v.push(self.ws[k("V_STATE")]);
+        v.push(self.ws[k("V_SNAP")]);
+        v.push(self.ws[k("V_PROV")]);
         v.extend(at("EG_GOALS", 7 * self.goals()));
         v.extend(at("EG_UNK", 3 * self.unknowns()));
         v.extend(at("EG_HEAP", self.heap_used()));
@@ -38,6 +40,21 @@ impl State {
         v.extend(at("EG_PAIRS", 2 * self.byte("V_NPAIR")));
         v.extend(at("EG_DONE", k("EG_DONE_SIZE")));
         v
+    }
+
+    /// The three tables no step changes and eg_save leaves out, whole.
+    pub fn constants(&self) -> Vec<u8> {
+        self.ws[k("EG_ARITY")..k("EG_PERSIST_SIZE")].to_vec()
+    }
+
+    /// The bytes eg_save copies.
+    pub fn copied(&self) -> Vec<u8> {
+        self.ws[..k("EG_SNAP_SIZE")].to_vec()
+    }
+
+    /// The copy region.
+    pub fn snap(&self) -> Vec<u8> {
+        self.ws[k("EG_SNAP")..k("EG_SNAP") + k("EG_SNAP_SIZE")].to_vec()
     }
 
     pub fn byte(&self, name: &str) -> usize {

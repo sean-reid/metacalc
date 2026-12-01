@@ -8,7 +8,7 @@ use mcpack::mm::{Database, Grammar};
 /// Floats, syntax, a few axioms in a fixed order, then the theorems the steps run on. `ax-last`
 /// is the assertion just before `t`, `ax-late` comes after it.
 const SRC: &str = "
-$c ( ) -> -. wff |- setvar A. $.
+$c ( ) -> -. wff |- setvar A. ~~ $.
 $v ph ps ch x y $.
 wph $f wff ph $.
 wps $f wff ps $.
@@ -34,6 +34,7 @@ tax4 $a |- ( ps -> ( ps -> -. ch ) ) $.
 ${ $d x ps $. t3d $p |- ( ps -> A. x ps ) $= wps vx tax3d $. $}
 t3 $p |- ( ps -> A. x ps ) $= wps vx tax3 $.
 t4 $p |- ( ps -> ( ps -> -. ch ) ) $= wps wch tax4 $.
+wlate $a wff ~~ ph $.
 ";
 
 struct Fixture {
@@ -157,7 +158,17 @@ fn a_number_past_the_library_is_not_an_assertion_and_that_comes_before_forward()
         assert!(count > theorem + 1, "assertions after the theorem");
         engine_only(b, "EG_APPLY", 0, count, NOT_ASSERTION, "past the last");
         engine_only(b, "EG_APPLY", 0, 0xFFFF, NOT_ASSERTION, "far past");
-        engine_only(b, "EG_APPLY", 0, count - 1, FORWARD, "the last assertion");
+        assert_eq!(b.mirror.number("wlate"), usize::from(count) - 1);
+        let last = b.mirror.number("t4") as u16;
+        assert_eq!(last, count - 2);
+        engine_only(
+            b,
+            "EG_APPLY",
+            0,
+            last,
+            FORWARD,
+            "the last provable assertion",
+        );
     });
 }
 
@@ -289,4 +300,44 @@ fn no_entry_answers_before_a_session_and_the_bar_does_not_come_first() {
         );
     }
     assert_eq!(eg.resolve(k("EG_HEAP"), 8).0, NO_SESSION);
+}
+
+/// Every syntax axiom of the fixture applied to goal 0 and to a bare goal: the model's
+/// NotAnAssertion, which the engine answers from the typecode of the assertion's conclusion.
+#[test]
+fn a_syntax_axiom_is_not_an_assertion_wherever_it_lies_and_whatever_else_is_wrong() {
+    let f = fixture();
+    with(&f, "t", WS_BELOW, |b| {
+        let theorem = b.mirror.number("t");
+        let syntax: Vec<&str> = ["wi", "wn", "wal", "wlate"].into();
+        assert_eq!(syntax.len(), b.mirror.syntax.len());
+        assert!(b.mirror.number("wlate") > theorem && b.mirror.number("wi") < theorem);
+        for label in &syntax {
+            b.refused(0, apply(b, label), NOT_ASSERTION, label);
+        }
+        b.taken(0, apply(b, "ax-mp"), "ax-mp");
+        for label in &syntax {
+            b.refused(1, apply(b, label), NOT_ASSERTION, "a bare goal");
+            b.refused(0, apply(b, label), NOT_OPEN, "an applied goal comes first");
+            b.refused(9, apply(b, label), NO_GOAL, "no goal comes first");
+        }
+        install_hook(b, "wi");
+        b.refused(1, apply(b, "wi"), BARRED, "the bar comes first");
+        b.refused(1, apply(b, "wn"), NOT_ASSERTION, "the hook lets wn by");
+        b.hook = 0;
+        b.trial.bar([]);
+        b.refused(
+            2,
+            apply(b, "ax-late"),
+            FORWARD,
+            "a forward axiom is not a syntax axiom",
+        );
+        let before = b.snapshot();
+        b.taken(
+            1,
+            Act::Close(b.mirror.db.find("t.1").unwrap()),
+            "a close still works",
+        );
+        assert!(b.snapshot() != before);
+    });
 }

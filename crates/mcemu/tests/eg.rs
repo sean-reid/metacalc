@@ -18,6 +18,8 @@ mod mirror;
 mod moves;
 #[path = "eg/oracle.rs"]
 mod oracle;
+#[path = "eg/ports.rs"]
+mod ports;
 #[path = "eg/profile.rs"]
 mod profile;
 #[path = "eg/refusals.rs"]
@@ -27,6 +29,14 @@ mod replay;
 #[allow(dead_code)]
 #[path = "eg/rig.rs"]
 mod rig;
+#[path = "eg/snap.rs"]
+mod snap;
+#[path = "eg/snap_cost.rs"]
+mod snap_cost;
+#[path = "eg/snap_lib.rs"]
+mod snap_lib;
+#[path = "eg/snap_rule.rs"]
+mod snap_rule;
 #[path = "eg/stack.rs"]
 mod stack;
 #[path = "eg/start.rs"]

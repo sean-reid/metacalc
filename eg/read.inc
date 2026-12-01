@@ -137,3 +137,18 @@ eg_body:
 	call eg_toff_add
 	xor a
 	ret
+
+; After lib_record. out: A = the first symbol of the conclusion, the typecode, Z; or NZ and the
+; reader's status; a conclusion of no symbols jumps to `bad`. Destroys all but IX.
+#macro EG_TYPECODE(bad)
+	ld a,(lr_dclen)
+	or a
+	jp z,bad
+	ld hl,(lr_dconc)
+	ld a,(lr_dconc+2)
+	ld bc,1
+	ld de,EG_ITEM
+	EG_CALL(lib_read)
+	ret nz
+	ld a,(EG_ITEM)
+#endmacro

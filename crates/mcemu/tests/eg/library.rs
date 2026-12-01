@@ -176,7 +176,7 @@ pub fn sweep(name: &str, base: u16, range: Range<usize>, every: usize, quiet: bo
     let mirror = Mirror::new(&db, catalog.clone(), &bytes);
     let mut tally = Tally::default();
     let mut eg = Eg::new(&bytes, base);
-    eg.watch = false;
+    eg.watch = every > 1 || quiet;
     if quiet {
         eg.probe_stack();
     }
@@ -364,5 +364,39 @@ fn no_syntax_axiom_of_the_three_libraries_has_a_disjoint_pair() {
         assert_eq!(syntax.len(), count, "{name}: syntax axioms");
         let pairs: usize = syntax.iter().map(|&i| db.stmt(i).frame.dv.len()).sum();
         assert_eq!(pairs, 0, "{name}");
+    }
+}
+
+/// Every syntax axiom of each shipped library applied to goal 0 of the library's first theorem:
+/// the engine refuses it as the model does, and the session is as it was after each.
+#[test]
+#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
+fn every_syntax_axiom_of_the_three_libraries_is_refused_as_the_model_refuses_it() {
+    for (name, count, base) in [
+        ("prop", 12, WS_BELOW),
+        ("pred", 18, WS_ACROSS),
+        ("ring", 123, WS_ABOVE),
+    ] {
+        let (src, bytes) = shipped(name);
+        let db = mm::parse(src.into_bytes()).unwrap();
+        let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
+        let catalog = Catalog::new(&db, &grammar, crc(&bytes));
+        let mirror = Mirror::new(&db, catalog, &bytes);
+        let provable = db.syms.iter().position(|s| s.name == "|-").unwrap() as u32;
+        let syntax: Vec<_> = (0..db.stmts.len() as u32)
+            .filter(|&i| db.stmt(i).kind == Kind::Axiom && db.stmt(i).expr[0] != provable)
+            .collect();
+        assert_eq!(syntax.len(), count, "{name}: syntax axioms");
+        let first = db.stmt(db.theorems().next().unwrap()).label.clone();
+        let mut both = Both::start(&bytes, base, &mirror, &first).unwrap();
+        both.thorough = false;
+        let mut refused = 0;
+        for &s in &syntax {
+            let label = db.stmt(s).label.clone();
+            both.refused(0, Act::Apply(s), NOT_ASSERTION, &format!("{name} {label}"));
+            refused += 1;
+        }
+        println!("{name}: {refused} syntax axioms refused on {first}");
+        assert_eq!(refused, count);
     }
 }

@@ -1402,8 +1402,11 @@ fn assemble_reader(out: &Path) {
             &["LIB_BOUNCE=$FE80", "LIB_BOUNCE_ANYWHERE"][..],
         ),
         ("pw_test", &["WITH_PW"][..]),
-        ("eg_test", &["WITH_ENGINE"][..]),
-        ("eg_fixed_test", &["WITH_ENGINE", "EG_FIXED_BASE=$8400"][..]),
+        ("eg_test", &["WITH_ENGINE", "LIB_STATE=$A900"][..]),
+        (
+            "eg_fixed_test",
+            &["WITH_ENGINE", "LIB_STATE=$A900", "EG_FIXED_BASE=$8100"][..],
+        ),
         (
             "pw_kernel_test",
             &["WITH_PW", "WITH_KERNEL", "IMAGE_ORG=$3000"][..],

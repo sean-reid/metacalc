@@ -151,6 +151,7 @@ epc_tree:
 eg_start:
 	ld (EG_BASE),ix
 	ld (ix+V_STATE),0
+	ld (ix+V_SNAP),0
 	ld (ix+V_THEOREM),l
 	ld (ix+V_THEOREM+1),h
 	EG_CALL(lib_assertion_count)
@@ -197,6 +198,10 @@ est_counted:
 	cp EG_MAX_PAIRS + 1
 	jp nc,est_theorem
 	ld (ix+V_NPAIR),a
+	EG_TYPECODE(est_library)
+	cp (ix+V_NCONST)
+	jp nc,est_library
+	ld (ix+V_PROV),a
 	ld l,(ix+V_THEOREM)
 	ld h,(ix+V_THEOREM+1)
 	call eg_item_row
