@@ -35,7 +35,7 @@ fn clean(fm: &mut Fm) {
     fm.rig.poke(at, &[0]);
 }
 
-#[derive(Default)]
+#[derive(Default, Debug, PartialEq)]
 struct Tally {
     cases: usize,
     above: usize,
@@ -73,6 +73,10 @@ fn expected_walk(
     }
 }
 
+/// Every fourth statement of the nodes library (the second of each four), its first four fold sets,
+/// all six origins with their widths, the first five row and window cases at the first origin and the
+/// first two at each other, and up to 24 nodes of each: the frame of fm_pass over a draw with no
+/// cursor is the frame of fm_draw with it and the host's.
 #[test]
 fn the_pass_after_a_draw_with_no_cursor_gives_the_frame_of_a_draw_with_the_cursor() {
     let bytes = fixture::nodes_library();
@@ -91,7 +95,7 @@ fn the_pass_after_a_draw_with_no_cursor_gives_the_frame_of_a_draw_with_the_curso
         for (name, folds) in sets.iter().take(4) {
             put(&mut fm, &expr, &now, folds);
             now = folds.clone();
-            for (o, (x, width)) in ORIGINS.into_iter().enumerate().take(3) {
+            for (o, (x, width)) in ORIGINS.into_iter().enumerate() {
                 let laid = layout(&expr, folds, width);
                 let all = cases(laid.rows());
                 for (row, window) in all.into_iter().take(if o == 0 { 5 } else { 2 }) {
@@ -180,7 +184,33 @@ fn the_pass_after_a_draw_with_no_cursor_gives_the_frame_of_a_draw_with_the_curso
         tally.cut_bottom,
         tally.undrawn
     );
-    assert!(tally.cases > 500);
+    let seen = [
+        tally.above,
+        tally.below,
+        tally.inside,
+        tally.extra,
+        tally.to_the_end,
+        tally.hidden,
+        tally.several,
+        tally.cut_top,
+        tally.cut_bottom,
+        tally.undrawn,
+    ];
+    assert!(seen.iter().all(|&n| n > 0), "a category is empty: {seen:?}");
+    let want = Tally {
+        cases: 7830,
+        above: 981,
+        below: 639,
+        inside: 843,
+        extra: 39,
+        to_the_end: 5367,
+        hidden: 4095,
+        several: 1111,
+        cut_top: 56,
+        cut_bottom: 222,
+        undrawn: 1398,
+    };
+    assert_eq!(tally, want);
 }
 
 #[test]
