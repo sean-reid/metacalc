@@ -16,9 +16,9 @@ const LIB_PROOF_WORST: u32 = 42_913;
 pub const WALK_MEDIAN: u32 = 73_435;
 const WALK_WORST: u32 = 1_273_106;
 const PER_STEP: u32 = 2_894;
-const SLICE_START: u32 = 105_154;
-const SLICE_MORE: u32 = 106_243;
-pub const FIND_DEEPEST: u32 = 46_385;
+const SLICE_START: u32 = 105_249;
+const SLICE_MORE: u32 = 106_307;
+pub const FIND_DEEPEST: u32 = 46_485;
 const FIND_WIDEST: u32 = 26_951;
 /// The dearest find at a node that has subgoals, in tfrlem9 and tz7.44-2, with its subgoal count.
 const FIND_PARENT: [(u32, u8); 2] = [(45_892, 1), (26_458, 1)];

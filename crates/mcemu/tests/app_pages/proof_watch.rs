@@ -141,12 +141,12 @@ pub fn open_writes(p: &mut Prover) -> BTreeMap<u8, Wrote> {
     panic!("the open never settled");
 }
 
-fn set(names: &[&str]) -> BTreeSet<String> {
+pub fn set(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|n| n.to_string()).collect()
 }
 
 /// The bytes of the one frame of SCR_STACK that was written; the frame is the top one.
-fn frame_bytes(w: &Wrote, depth: usize) -> BTreeSet<usize> {
+pub fn frame_bytes(w: &Wrote, depth: usize) -> BTreeSet<usize> {
     assert!(
         w.frames.iter().all(|f| f.0 == depth - 1),
         "only the top frame is written"

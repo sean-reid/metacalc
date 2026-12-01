@@ -316,10 +316,14 @@ mod proof_libs;
 mod proof_marks;
 #[path = "app_pages/proof_notices.rs"]
 mod proof_notices;
+#[path = "app_pages/proof_off.rs"]
+mod proof_off;
 #[path = "app_pages/proof_order.rs"]
 mod proof_order;
 #[path = "app_pages/proof_partial.rs"]
 mod proof_partial;
+#[path = "app_pages/proof_paths.rs"]
+mod proof_paths;
 #[path = "app_pages/proof_pins.rs"]
 mod proof_pins;
 #[path = "app_pages/proof_refresh.rs"]
