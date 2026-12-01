@@ -195,7 +195,7 @@ pub fn profile(app: &mut App, target: u16, input: In, depth: usize) -> Vec<(Stri
                         .range(..=regs.pc)
                         .next_back()
                         .map_or("?".to_string(), |(_, n)| n.clone());
-                    let name = if names.get(&regs.pc).is_some() {
+                    let name = if names.contains_key(&regs.pc) {
                         name
                     } else {
                         format!("{name}+")

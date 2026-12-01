@@ -207,7 +207,7 @@ fn entering(rom: &mut Rom, was: (u8, bool, u16), now: (u8, bool, u16)) -> &'stat
         std::cmp::Ordering::Less if !in_store => ", ellipsis row enters",
         std::cmp::Ordering::Less => ", goal row enters",
         std::cmp::Ordering::Equal => ", by row enters",
-        std::cmp::Ordering::Greater if row - v - 1 >= taken => ", ellipsis row enters",
+        std::cmp::Ordering::Greater if row - v > taken => ", ellipsis row enters",
         std::cmp::Ordering::Greater => ", subgoal row enters",
     }
 }
