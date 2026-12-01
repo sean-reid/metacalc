@@ -3,7 +3,9 @@
 ; check, "N failed", "ON pauses" and Stop or Done over F1. While the library's CRC is read, "Reading
 ; library" replaces the first line, the bar counts the chunks read of the chunks in the library, and there
 ; is no label and no failed count. It runs the check job (check.inc) between keys: idle does one unit of the
-; job per call, so the shell looks for a key between every two.
+; job per call, so the shell looks for a key between every two. The job is on the kernel's page: the screen
+; calls check_begin, check_crc_step, check_step and check_end through far_check_begin, far_check_crc_step,
+; far_check_step and far_check_end (far_check.inc), and reads the job's variables from RAM.
 ; Frame: byte 1 the stage, byte 2 1 once the check has finished. Position only: the enter runs
 ; check_begin for the stage's end N and derives the phase in CKS_PHASE:
 ;   CKP_STEP    the table is counted: idle calls check_step
@@ -97,7 +99,7 @@ checking_enter:
 #endif
 	ex de, hl
 	ld a, (libPage)
-	call check_begin
+	call far_check_begin
 	pop hl
 	or a
 	jr z, kn_ready
@@ -153,7 +155,7 @@ kn_low:
 kn_reader:
 	ld b, a
 	push bc
-	call check_end
+	call far_check_end
 	pop bc
 	ld a, CK_READER
 	jp checking_status
@@ -208,12 +210,12 @@ ki_work:
 	cp CKP_READ
 	jr z, ki_read
 ki_leave:
-	call check_end
+	call far_check_end
 	pop hl
 	ld a, SCR_POP
 	ret
 ki_step:
-	call check_step
+	call far_check_step
 	cp CK_MORE
 	jr z, ki_more
 	cp CK_DONE
@@ -235,7 +237,7 @@ ki_pending:
 	scf
 	ret
 ki_finish:
-	call check_end
+	call far_check_end
 	pop hl
 	inc hl
 	inc hl
@@ -246,7 +248,7 @@ ki_finish:
 	or a
 	ret
 ki_read:
-	call check_crc_step
+	call far_check_crc_step
 	cp CK_MORE
 	jr z, ki_chunk
 	or a
@@ -259,7 +261,7 @@ ki_read:
 	cp 1
 	ld a, CK_REFUSED
 	jr nz, ki_fail
-	call check_end
+	call far_check_end
 	pop hl
 	ld b, NOTICE_DAMAGED
 	ld c, 0
@@ -277,7 +279,7 @@ ki_chunk:
 ki_fail:
 	call checking_status
 	push af
-	call check_end
+	call far_check_end
 	pop af
 	ld c, a
 	pop hl
@@ -298,7 +300,7 @@ checking_key:
 	ld a, SCR_STAY
 	ret nz
 kk_stop:
-	call check_end
+	call far_check_end
 	ld a, SCR_POP
 	ret
 

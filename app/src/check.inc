@@ -1,16 +1,24 @@
 ; The check job: verifies the unchecked assertions of a library below an end N one at a time with
-; the kernel and writes each one's mark into the status table (store.inc). It is a module of the
-; entry page. It never draws and never waits for a key: the caller owns the loop, the redraws and
-; their pacing, and calls check_step as often as it likes between its own work.
+; the kernel and writes each one's mark into the status table (store.inc). It stands on the kernel's
+; page after the kernel, so it calls the kernel's routines directly, and the entry page calls it
+; through its far entries (far_check.inc). It never draws and never waits for a key: the caller owns
+; the loop, the redraws and their pacing, and calls check_step as often as it likes between its own
+; work.
 ;
-; The including file has equates.inc, ram_map.inc, scr/ram.inc, check_ram.inc and store.inc, and
-; provides the far entries far_kernel_reset, far_kernel_init, far_kernel_crc_begin,
-; far_kernel_crc_chunk, far_kernel_verify and far_kernel_refs (far_kernel.inc), and far_lib_read and
-; far_lib_assertion_count (far_reader.inc). The reader is open on the library (lib_open returned 0).
-; IY is the OS flags pointer. Every routine destroys every register but IY, and the stack it uses
-; is the caller's. The job's variables are in SCR_VARS (check_ram.inc) and survive a key wait, an
-; auto power down and any number of OS calls; check_begin zeroes them, so the caller need not.
-; The reference list is read through FM_SCRATCH, which the job holds only inside a call.
+; The including file has equates.inc, ram_map.inc, scr/ram.inc, check_ram.inc, store.inc's
+; equates and kernel.z80, and provides far entries on this page named ckfar_<routine>, each a
+; stub that reaches <routine> on the page it stands on: ckfar_store_has, ckfar_store_open,
+; ckfar_store_get_next, ckfar_store_count_ends, ckfar_store_count_to, ckfar_store_set_next,
+; ckfar_store_next_zero, ckfar_store_all_ones and ckfar_store_set for the store, and
+; ckfar_lib_read and ckfar_lib_assertion_count for the reader (far_job.inc). The reader is open on
+; the library (lib_open returned 0). IY is the OS flags pointer. Every routine destroys every
+; register but IY, and the stack it uses is the caller's, a far entry taking 4 bytes below its
+; caller's return address. A far entry destroys IX, which the job holds across none of them, and
+; every pointer the job gives the store, the reader or the kernel, and every one it returns, is in
+; RAM, since the callee runs with its own page mapped. The job's variables are in
+; SCR_VARS (check_ram.inc) and survive a key wait, an auto power down and any number of OS calls;
+; check_begin zeroes them, so the caller need not. The reference list is read through FM_SCRATCH,
+; which the job holds only inside a call.
 ;
 ; Interrupts: the job never executes DI or EI. The kernel turns them off for each of its calls and
 ; gives the caller's state back, so a step enters and leaves as it was called. A tap on ON between two
@@ -132,9 +140,9 @@ check_begin:
 	ld bc, 7
 	ldir
 	call ck_fast
-	call far_kernel_reset
+	call kernel_reset
 	ld hl, ck_params
-	call far_kernel_init
+	call kernel_init
 	ld b, a
 	call ck_slow
 	ld a, b
@@ -146,7 +154,7 @@ check_begin:
 	ld a, CK_REFUSED
 	ret
 cb_inited:
-	call far_lib_assertion_count
+	call ckfar_lib_assertion_count
 	ld (ck_count), hl
 	ld de, (ck_n)
 	or a
@@ -159,7 +167,7 @@ cb_in_range:
 	ld de, ck_crc
 	ld hl, 4
 	xor a
-	call far_lib_read
+	call ckfar_lib_read
 	or a
 	jr z, cb_have_crc
 	ld b, a
@@ -169,7 +177,7 @@ cb_have_crc:
 	ld hl, (ck_crc)
 	ld de, (ck_crc + 2)
 	ld bc, (ck_count)
-	call store_has
+	call ckfar_store_has
 	or a
 	jp z, ck_table
 	ld a, CK_S_CRC_BEGIN
@@ -185,7 +193,7 @@ check_crc_step:
 	ld a, CK_BAD_STATE
 	ret nz
 	call ck_fast
-	call far_kernel_crc_chunk
+	call kernel_crc_chunk
 	ld b, a
 	call ck_slow
 	ld a, b
@@ -198,7 +206,7 @@ check_crc_step:
 	ld hl, (ck_crc)
 	ld de, (ck_crc + 2)
 	ld bc, (ck_count)
-	call store_open
+	call ckfar_store_open
 	or a
 	jp nz, ck_stop
 	jp ck_table
@@ -209,7 +217,7 @@ cc_more:
 	ret
 cc_begin:
 	call ck_fast
-	call far_kernel_crc_begin
+	call kernel_crc_begin
 	ld b, a
 	call ck_slow
 	ld a, b
@@ -246,7 +254,7 @@ ck_stop:
 ; The job's table is there, by store_has or by store_open. Counts the first N assertions, and finds
 ; where to start. Out: A = CK_READY, or CK_STORE with B = the status.
 ck_table:
-	call store_get_next
+	call ckfar_store_get_next
 	or a
 	jr z, ct_hint
 	cp ST_RANGE
@@ -271,7 +279,7 @@ ct_hint:
 	push hl
 	ld hl, CK_LIST
 	ld de, CK_RESULTS
-	call store_count_ends
+	call ckfar_store_count_ends
 	pop de
 	or a
 	jp nz, ck_stop
@@ -292,7 +300,7 @@ ct_one:
 	ld (ck_i), hl
 	ld hl, ck_counts
 	ld de, (ck_n)
-	call store_count_to
+	call ckfar_store_count_to
 	or a
 	jp nz, ck_stop
 ct_ready:
@@ -313,12 +321,12 @@ check_end:
 	jr nz, ce_write
 	ld hl, (ck_n)
 ce_write:
-	call store_set_next
+	call ckfar_store_set_next
 	ld b, a
 ce_kernel:
 	push bc
 	call ck_fast
-	call far_kernel_reset
+	call kernel_reset
 	call ck_slow
 	xor a
 	ld (ck_state), a

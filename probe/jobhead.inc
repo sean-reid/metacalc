@@ -1,5 +1,5 @@
 ; The first half of the image of an app that runs the check job: the header, the entry jump, the
-; cross-page call and the far entries of the reader and the kernel, laid out as app/src/pages.inc
+; cross-page call and the far entries of the reader, the kernel and the check job, laid out as app/src/pages.inc
 ; lays out the app's four code pages, with the name jobchk, which header.inc's eight letters
 ; cannot hold. The including file defines VERSION and job_start, writes the entry page's code, then
 ; includes jobtail.inc, which fills the other three pages. The entry page makes every OS call. The
@@ -31,4 +31,5 @@
 #ifndef JOB_OWN_KERNEL_ENTRIES
 #include "far_kernel.inc"
 #endif
+#include "far_check.inc"
 #include "libpage.inc"
