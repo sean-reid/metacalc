@@ -3,6 +3,7 @@
 //! compared with the model's.
 
 use crate::app::*;
+use crate::frame_rig::Mask;
 use crate::idlerig_watch::KBD_SCAN;
 use crate::list_rig::*;
 use crate::shellrig::*;
@@ -96,6 +97,67 @@ pub fn facts(lib: &Lib, i: usize) -> Facts {
     }
 }
 
+/// The text rows of the window a cursor on (`s`, `node`) is drawn on with the view at `scroll`: the
+/// pieces of the node, or the marker's row, which is the statement's first, for node 0.
+fn cursor_rows(mirror: &Mirror, s: usize, node: usize, scroll: usize) -> u8 {
+    let (top, bottom) = if node == 0 {
+        let (starts, _) = mirror.starts();
+        (starts[s], starts[s] + 1)
+    } else {
+        mirror.span(s, node)
+    };
+    (top..bottom)
+        .filter(|r| (scroll..scroll + CONTENT_ROWS).contains(r))
+        .fold(0, |mask, r| mask | 1 << (1 + r - scroll))
+}
+
+/// The rows a theorem key that drew a frame sends, from the model's states before and after: a move
+/// that keeps the scroll and the folds sends the rows of the old cursor and the new one, which may
+/// include a row where both flip and the frames do not differ; any other frame that follows a key
+/// on this screen redraws rows 1 to 6 only, and the title and keys rows are then the same.
+/// None when either state is not a theorem.
+pub fn theorem_mask(
+    before: &State,
+    after: &State,
+    mirror: &Mirror,
+    frames: (&[u8], &[u8]),
+) -> Option<Mask> {
+    let (
+        State::Theorem {
+            statement: s0,
+            node: n0,
+            scroll: c0,
+            folded: f0,
+            ..
+        },
+        State::Theorem {
+            statement: s1,
+            node: n1,
+            scroll: c1,
+            folded: f1,
+            ..
+        },
+    ) = (before, after)
+    else {
+        return None;
+    };
+    if f0 == f1 && c0 == c1 {
+        assert_eq!(mirror.folded(), *f1, "the mirror's folds are the model's");
+        let old = cursor_rows(mirror, *s0, *n0, *c0);
+        let new = cursor_rows(mirror, *s1, *n1, *c1);
+        return Some(Mask::Exact(old | new));
+    }
+    for row in [0, 7] {
+        let at = row * 96..(row + 1) * 96;
+        assert_eq!(
+            frames.0[at.clone()],
+            frames.1[at],
+            "row {row} of a frame that draws rows 1 to 6 only"
+        );
+    }
+    Some(Mask::Exact(0x7E))
+}
+
 /// The app and the model together, on a theorem screen or the list above it.
 pub struct Walker {
     pub list: Lister,
@@ -179,6 +241,7 @@ impl Walker {
         let blits = list.run.blits();
         let (before, depth) = (list.shown(), list.ui.depth());
         let was = crate::dist_rig::top_of(&list.ui.state());
+        let state = list.ui.state();
         tap(list, scan);
         list.ui.press(key);
         if let (Some(was), Some(now)) = (was, crate::dist_rig::top_of(&list.ui.state())) {
@@ -189,6 +252,11 @@ impl Walker {
         list.log.push(key);
         let want = list.shown();
         let drew = want != before || list.ui.depth() != depth;
+        if let (true, Some(mirror)) = (drew, self.mirror.as_ref()) {
+            if let Some(mask) = theorem_mask(&state, &list.ui.state(), mirror, (&before, &want)) {
+                list.run.shell.expect_mask(mask);
+            }
+        }
         if drew {
             list.run.shell.expect_model(before.clone(), want.clone());
             let frame = list.run.next_blit();
@@ -322,6 +390,7 @@ impl Walker {
         let blits = list.run.blits();
         let (before, depth) = (list.shown(), list.ui.depth());
         let was = crate::dist_rig::top_of(&list.ui.state());
+        let state = list.ui.state();
         tap(list, scan);
         list.ui.press(key);
         if let (Some(was), Some(now)) = (was, crate::dist_rig::top_of(&list.ui.state())) {
@@ -332,6 +401,11 @@ impl Walker {
         list.log.push(key);
         let want = list.shown();
         let drew = want != before || list.ui.depth() != depth;
+        if let (true, Some(mirror)) = (drew, self.mirror.as_ref()) {
+            if let Some(mask) = theorem_mask(&state, &list.ui.state(), mirror, (&before, &want)) {
+                list.run.shell.expect_mask(mask);
+            }
+        }
         if drew {
             list.run.shell.expect_model(before.clone(), want.clone());
             let frame = list.run.next_blit();

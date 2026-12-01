@@ -256,6 +256,8 @@ tk_finish:
 	or a
 	jr nz, tk_stayed
 tk_changed:
+	call tk_patch
+	ld (scr_patch), a
 	call theorem_store
 	ld a, SCR_REDRAW
 	ret
@@ -274,6 +276,23 @@ tk_hidden:
 tk_stayed:
 	call theorem_store
 	ld a, SCR_STAY
+	ret
+
+; Out: A = THM_PATCH_CURSOR when no fold changed what shows and the scroll is the one TV_OLD holds, else THM_PATCH_BODY.
+; Destroys DE and HL.
+tk_patch:
+	ld a, (TV_CHG)
+	or a
+	jr nz, tk_body
+	ld hl, (TV_SCROLL)
+	ld de, (TV_OLD + 2)
+	or a
+	sbc hl, de
+	jr nz, tk_body
+	ld a, THM_PATCH_CURSOR
+	ret
+tk_body:
+	ld a, THM_PATCH_BODY
 	ret
 
 ; Out: Z when TV_S, TV_N and TV_SCROLL are as TV_OLD holds them. Destroys AF BC DE HL.

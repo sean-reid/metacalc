@@ -48,6 +48,18 @@
 ; the cursor's statement drawn with no rectangles; the status of fm_draw is not read. The next key or
 ; enter that fm refuses pushes the notice.
 ;
+; Partial draws, as scr.z80 says. A key that answers SCR_REDRAW stores THM_PATCH_CURSOR in scr_patch when no fold
+; changed what shows (TV_CHG 0) and TV_SCROLL is still the scroll TV_OLD + 2 holds, and THM_PATCH_BODY otherwise.
+; TV_OLD and TV_OLD + 1 hold the statement and node the cursor left; nothing writes them between the key and the draw.
+; A key that stays, pushes or pops stores nothing, the enter, a land, a notice popping and a refresh after a power
+; down leave 0, and TV_LARGE's keys never reach the store, so those frames are full ones. Cursor only: on the old and
+; the new cursor in turn, a statement with a row in the window gets the cursor taken off or put on, by flipping the
+; 14 pixels of the marker for node 0 and by fm_pass with the cursor set for any other node; the blit sends those rows.
+; Body only: text rows 1 to 6 are cleared and every statement drawn, the title and the keys staying as the last frame
+; left them, which every scroll and fold keeps since the title is the enter's and the keys are fixed; the blit sends
+; 7Eh. A status from fm_select, fm_cursor or fm_pass stores 0 in scr_patch and draws everything from the clear.
+; A full draw pays 27 T-states for the flag and 36 for each statement for theorem_seat's call.
+;
 ; Registers: each routine below may destroy AF BC DE HL and IX.
 ; theorem_enter  in: HL = the frame. Asks the store whether the table is the library's, builds the title,
 ;                loads the assertion with fm_assertion (after fm_open when fm answers FM_ERR_NOT_OPEN,
@@ -108,6 +120,8 @@
 ; 134 of 322 over, the worst being the key 109,835, the draw 209,863 and the blit 73,787.
 
 THM_ROWS	.equ 6
+THM_PATCH_CURSOR	.equ 1
+THM_PATCH_BODY	.equ 2
 THM_LARGE_ROW	.equ 2
 THM_WIDTH	.equ 92
 THM_GUTTER	.equ 3
