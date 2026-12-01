@@ -1,8 +1,10 @@
 ; The theorem screen's partial draws (screen_theorem.inc has the rule). theorem_draw sends here when scr_patch is not 0, with
 ; the frame's five bytes already in TV_S to TV_FOLLOWING and TV_OLD as the key left it. Both cases leave the canvas as the
 ; full draw would and answer 0; a status from fm or the canvas stores 0 in scr_patch and draws everything from the clear.
-; THM_PATCH_CURSOR: the old cursor comes off and the new one goes on, each statement with a row in the window, by the marker
-;   (node 0) or fm_pass with the cursor set; the blit sends the rows the pieces were drawn on.
+; THM_PATCH_CURSOR: the old cursor comes off and the new one goes on, each statement with a row in the window, by fm_pass
+;   with the cursor set for any node but 0; for node 0 the old marker is flipped off (far_ui_invert, 2 by 7 pixels) and the
+;   new one set (far_ui_marker), each only when the statement's first row is a content row, text rows 1 to 6; the blit sends
+;   the rows the pieces were drawn on.
 ; THM_PATCH_BODY: text rows 1 to 6 are cleared and every statement drawn; the title and the keys stay.
 ; Every routine here may destroy AF BC DE HL and IX.
 
