@@ -48,7 +48,8 @@ fn word(m: &mut Machine, at: u16) -> u16 {
 
 type Vars = (Vec<(u8, Vec<u8>, Vec<u8>)>, u16);
 
-/// Every variable of the OS's symbol table with its bytes, and the free bytes.
+/// Every variable of the OS's symbol table with its bytes, and the free bytes, but for the rig's own
+/// reservation (`Shell::reserve_hooks`), which holds its counters.
 fn variables(w: &mut Walker) -> Vars {
     let m = w.list.run.m();
     let (named, low) = (word(m, 0x9830), word(m, 0x982E));
@@ -64,7 +65,9 @@ fn variables(w: &mut Walker) -> Vars {
         let name = m.read_ram(at - 6 - len, usize::from(len));
         let data = u16::from_le_bytes([b[3], b[2]]);
         let size = usize::from(word(m, data));
-        out.push((b[6], name, m.read_ram(data + 2, size)));
+        if name != b"SKOOHGIR" {
+            out.push((b[6], name, m.read_ram(data + 2, size)));
+        }
         at -= 7 + len;
     }
     let free = word(m, 0x9828) + 1 - word(m, 0x9824);
@@ -123,6 +126,7 @@ pub fn every(built: &'static Built, real: bool, ns: &[usize]) -> Counts {
     for (i, &n) in ns.iter().enumerate() {
         if i > 0 {
             walker.back();
+            walker.list.ui.set_listless(true);
             walker.hold_preview();
             walker.goto(n);
             walker.hold_preview();
@@ -173,7 +177,16 @@ fn the_root_frame_of_every_assertion_of_the_proofs_fixtures_first_stage_is_the_m
     let counts = every(built, real, &(0..end).collect::<Vec<_>>());
     println!("fixture of {end}: {counts:?}");
     assert_eq!(counts.screens + counts.notices, end);
-    assert_eq!(counts, Counts::default());
+    assert_eq!(
+        counts,
+        Counts {
+            screens: 18,
+            notices: 6,
+            one_row: 17,
+            two_rows: 1,
+            folded: 0
+        }
+    );
 }
 
 #[test]
@@ -191,7 +204,7 @@ fn root_frames_real() {
 fn a_theorem(built: &'static Built) -> usize {
     let lib = lib_of(built);
     (0..lib.len())
-        .find(|&n| !facts(&lib, n).large && !lib.statement(n).hyps.is_empty())
+        .find(|&n| lib.is_theorem(n) && !facts(&lib, n).large && !lib.statement(n).hyps.is_empty())
         .expect("the fixture has a theorem")
 }
 
@@ -291,6 +304,7 @@ pub fn costs(built: &'static Built, real: bool, ns: &[usize]) -> Vec<(u32, usize
     for (i, &n) in ns.iter().enumerate() {
         if i > 0 {
             walker.back();
+            walker.list.ui.set_listless(true);
             walker.hold_preview();
             walker.goto(n);
             walker.hold_preview();

@@ -173,3 +173,22 @@ fn with_the_reservation_the_hooks_survive_the_session_workspace() {
     assert!(work.pointer >= HOOKS.1, "MCWORK lies above the hooks");
     assert_eq!(hooks(m), before);
 }
+
+#[test]
+#[ignore = "diagnostic"]
+fn show_statement() {
+    let n: usize = std::env::var("TRY_N").unwrap().parse().unwrap();
+    let lib = crate::theorem_rig::lib_of(proofs_three());
+    let st = lib.statement(n);
+    println!("{n}: hyps {} {:?}", st.hyps.len(), st.all());
+    println!("{:?}", crate::theorem_rig::facts(&lib, n));
+}
+
+#[test]
+#[ignore = "diagnostic"]
+fn show_model() {
+    let n: usize = std::env::var("TRY_N").unwrap().parse().unwrap();
+    let mut walker = opened(proofs_three(), false, n);
+    walker.list.ui.press(Key::F4);
+    println!("{:?}", walker.list.ui.state());
+}
