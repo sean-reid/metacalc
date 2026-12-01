@@ -1,6 +1,7 @@
 //! How a check ends other than by running out: ON as a tap between two steps and as a press held
 //! through a kernel call, and a power down after the end.
 
+use crate::app::KERNEL_PAGE;
 use crate::checking_frames::*;
 use crate::checkrig::*;
 use crate::shellrig::*;
@@ -43,7 +44,7 @@ fn on_between_two_steps_and_on_held_through_a_kernel_call_both_stop_the_check() 
     run.m().release_key(Machine::KEY_ON);
     // Held through a kernel call: the verify is entered and answers CK_PAUSED.
     let mut run = mid_check();
-    run.run_to("far_kernel_verify", WAIT);
+    run.run_to_on(KERNEL_PAGE, "kernel_verify", WAIT);
     run.m().press_key(Machine::KEY_ON);
     run.next_blit();
     assert_eq!(run.depth(), 1, "popped");

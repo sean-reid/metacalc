@@ -8,7 +8,7 @@ const COUNTS: [u16; 3] = [779, 1171, 3326];
 // T-states of a whole job (begin, CRC run, every step) and of its work beyond the kernel's own
 // run, a little above what the stub measures.
 const JOB_CEILINGS: [u32; 3] = [97_500_000, 176_500_000, 945_000_000];
-const OVERHEAD_CEILINGS: [u32; 3] = [14_400_000, 22_200_000, 71_700_000];
+const OVERHEAD_CEILINGS: [u32; 3] = [14_600_000, 22_600_000, 71_700_000];
 
 fn library(name: &str) -> Vec<u8> {
     let dir = std::env::var("MC_LIBRARIES").expect("MC_LIBRARIES names the built libraries");
@@ -87,6 +87,6 @@ fn a_steps_own_work_beyond_the_verify_is_measured_on_ring() {
         "ring: a step's own work, median {med} T-states, worst {} T-states with {} references",
         worst.0, worst.1
     );
-    assert!(med <= 19_800, "median {med}");
+    assert!(med <= 20_100, "median {med}");
     assert!(worst.0 <= 70_200, "worst {}", worst.0);
 }

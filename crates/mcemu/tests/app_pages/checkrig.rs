@@ -48,41 +48,23 @@ pub struct Run {
     pub released_at: u32,
 }
 
-/// The far entry the kernel's stubs jump to: page 3's, or page 2's in a build of three code pages,
-/// which has no kernel page. A build of any other size without far_page3 fails.
-pub fn kernel_far(built: &Built) -> u16 {
-    if let Some(far) = built.try_label("far_page3") {
-        return far;
-    }
-    assert_eq!(
-        built.used.len(),
-        3,
-        "no far_page3 in a build that is not three pages"
-    );
-    built.label("far_page2")
-}
-
 /// Puts the counters and hooks of the kernel's entries in a machine the app is installed on.
 pub fn hook_kernel(m: &mut Machine, built: &Built) {
-    let far = kernel_far(built).to_le_bytes();
     m.load_ram(VERIFIES, &[0; 6]);
-    for (i, (stub, counter)) in [
-        ("far_kernel_verify", VERIFIES),
-        ("far_kernel_crc_begin", CRC_BEGINS),
-        ("far_kernel_crc_chunk", CRC_CHUNKS),
+    for (i, (routine, counter)) in [
+        ("kernel_verify", VERIFIES),
+        ("kernel_crc_begin", CRC_BEGINS),
+        ("kernel_crc_chunk", CRC_CHUNKS),
     ]
     .into_iter()
     .enumerate()
     {
         let at = HOOKS_AT + 0x10 * i as u16;
         let [c0, c1] = counter.to_le_bytes();
-        m.load_ram(
-            at,
-            &[
-                0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0xE1, 0xC3, far[0], far[1],
-            ],
-        );
-        hook_stub(m, built, stub, at);
+        let mut code = vec![0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0xE1];
+        code.extend(kernel_resume(built, routine));
+        m.load_ram(at, &code);
+        hook_kernel_entry(m, built, routine, at);
     }
 }
 
@@ -196,11 +178,16 @@ impl Run {
     /// Runs to the instruction at `label` on the app's page and leaves the machine there, within
     /// `limit` T-states.
     pub fn run_to(&mut self, label: &str, limit: u32) {
+        self.run_to_on(BASE, label, limit);
+    }
+
+    /// `run_to` for the instruction at `label` on the page numbered `page`, as port 6 reads there.
+    pub fn run_to_on(&mut self, page: u8, label: &str, limit: u32) {
         let at = self.shell.app.label(label);
         let m = self.m();
         let start = m.clock();
         loop {
-            match m.run_to(BASE, at, limit) {
+            match m.run_to(page, at, limit) {
                 Reached::Target => return,
                 Reached::Vector38 => {}
                 Reached::Limit => {
@@ -362,15 +349,15 @@ impl Run {
     /// nothing read, and calls the kernel for every other.
     pub fn fail_chunk(&mut self, call: u8, status: u8) {
         const AT: u16 = 0xBC80;
-        let far = kernel_far(self.built).to_le_bytes();
         let [c0, c1] = CRC_CHUNKS.to_le_bytes();
-        let code = [
-            0xF5, 0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0x7D, 0xFE, call, 0xE1, 0x28, 0x04, 0xF1,
-            0xC3, far[0], far[1], 0xF1, 0x3E, status, 0xC9,
-        ];
         let built = self.built;
+        let mut code = vec![
+            0xF5, 0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0x7D, 0xFE, call, 0xE1, 0x28, 0x08, 0xF1,
+        ];
+        code.extend(kernel_resume(built, "kernel_crc_chunk"));
+        code.extend([0xF1, 0x3E, status, 0xC9]);
         self.m().load_ram(AT, &code);
-        hook_stub(self.m(), built, "far_kernel_crc_chunk", AT);
+        hook_kernel_entry(self.m(), built, "kernel_crc_chunk", AT);
     }
 
     /// The value, 0 to 3, the table holds for each assertion.

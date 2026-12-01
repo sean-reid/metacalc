@@ -26,11 +26,11 @@ const ROM_FRAME_FINISHED: (u32, u32) = (127_784, 132_140);
 /// scr_idle was called with on the reference OS, interrupts off at the call, and the fewest calls
 /// of the class in prop's check, exactly for the classes that leave the screen.
 const ROM_DEPTHS: [(Class, (u16, u16, usize)); 8] = [
-    (Class::StepStays, (42, 42, 700)),
-    (Class::StepRedraws, (42, 42, 20)),
-    (Class::Chunk, (14, 14, 25)),
-    (Class::EndsCrcRun, (44, 44, 1)),
-    (Class::Finishing, (42, 42, 1)),
+    (Class::StepStays, (50, 50, 700)),
+    (Class::StepRedraws, (50, 50, 20)),
+    (Class::Chunk, (16, 16, 25)),
+    (Class::EndsCrcRun, (52, 52, 1)),
+    (Class::Finishing, (50, 50, 1)),
     (Class::AfterFinish, (10, 10, 1)),
     (Class::StopOn, (40, 40, 1)),
     (Class::PausedRead, (40, 40, 1)),
@@ -38,11 +38,11 @@ const ROM_DEPTHS: [(Class, (u16, u16, usize)); 8] = [
 
 /// The depth of each class when checking_idle returns, before the shell acts on its answer.
 const ROM_INSIDE: [(Class, [u16; 1]); 8] = [
-    (Class::StepStays, [42]),
-    (Class::StepRedraws, [42]),
-    (Class::Chunk, [14]),
-    (Class::EndsCrcRun, [44]),
-    (Class::Finishing, [42]),
+    (Class::StepStays, [50]),
+    (Class::StepRedraws, [50]),
+    (Class::Chunk, [16]),
+    (Class::EndsCrcRun, [52]),
+    (Class::Finishing, [50]),
     (Class::AfterFinish, [10]),
     (Class::StopOn, [16]),
     (Class::PausedRead, [16]),
@@ -244,7 +244,7 @@ fn on_the_reference_os_every_idle_call_keeps_the_interrupts_the_speed_and_the_st
         println!("{class:?}: {calls} calls, {least} to {most} bytes");
     }
     assert_eq!(
-        deepest, 44,
+        deepest, 52,
         "the deepest call is the one that ends the CRC run"
     );
     assert_eq!(

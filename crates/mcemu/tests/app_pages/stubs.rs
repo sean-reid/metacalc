@@ -33,8 +33,8 @@ const FAR_CALL_NAMES: [&str; 18] = [
 ];
 
 /// The entries the app names `far_<routine>` for: the canvas and fm on the draw page, the reader and
-/// the proof walk on the data page, the kernel on the kernel page. Every other `far_` label must be
-/// one of the far call's own.
+/// the proof walk on the data page, the kernel and the check job on the kernel page. Every other
+/// `far_` label must be one of the far call's own.
 fn stubs(built: &Built) -> Vec<(String, &'static str)> {
     let mut found = Vec::new();
     for line in built.labels.lines() {
@@ -48,7 +48,7 @@ fn stubs(built: &Built) -> Vec<(String, &'static str)> {
         let far = match routine.split('_').next().unwrap() {
             "ui" | "fm" => "far_page1",
             "lib" | "pw" => "far_page2",
-            "kernel" => "far_page3",
+            "kernel" | "check" => "far_page3",
             _ if FAR_CALL_NAMES.contains(&routine) => continue,
             _ => panic!("the label {name} is neither a stub nor one of the far call's own"),
         };
@@ -77,14 +77,29 @@ fn listed() -> usize {
 }
 
 /// The routines the entry page reaches through far_page3, written here and not read from
-/// far_kernel.inc.
-const KERNEL_STUBS: [&str; 6] = [
-    "kernel_crc_begin",
-    "kernel_crc_chunk",
-    "kernel_init",
-    "kernel_refs",
+/// far_kernel.inc and far_check.inc.
+const KERNEL_STUBS: [&str; 5] = [
+    "check_begin",
+    "check_crc_step",
+    "check_end",
+    "check_step",
     "kernel_reset",
-    "kernel_verify",
+];
+
+/// The stubs standing on the kernel page for the check job, `ckfar_<routine>`, and the far entry
+/// each goes through: the store is on the entry page, the reader on the data page.
+const JOB_STUBS: [(&str, &str); 11] = [
+    ("store_has", "far_page0"),
+    ("store_open", "far_page0"),
+    ("store_get_next", "far_page0"),
+    ("store_count_ends", "far_page0"),
+    ("store_count_to", "far_page0"),
+    ("store_set_next", "far_page0"),
+    ("store_next_zero", "far_page0"),
+    ("store_all_ones", "far_page0"),
+    ("store_set", "far_page0"),
+    ("lib_read", "far_page2"),
+    ("lib_assertion_count", "far_page2"),
 ];
 
 /// The kernel assembled with the cross-page call before it and no other page, from the same
@@ -106,9 +121,14 @@ fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
             .collect();
         let mut named = through_kernel.clone();
         named.sort_unstable();
-        assert_eq!(named, KERNEL_STUBS, "the stubs that go through far_page3");
+        let expected: &[&str] = if built.library.is_some() {
+            &KERNEL_STUBS
+        } else {
+            &["kernel_reset"]
+        };
+        assert_eq!(named, expected, "the stubs that go through far_page3");
         assert_eq!(
-            all.len() - KERNEL_STUBS.len(),
+            all.len() - expected.len(),
             listed(),
             "a stub for every line of the draw and data lists"
         );
@@ -121,7 +141,22 @@ fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
                 [0xDD, 0x21, t0, t1, 0xC3, j0, j1],
                 "far_{routine}"
             );
-            if far == "far_page3" {
+            if far == "far_page3" && routine.starts_with("check_") {
+                let routine_at = usize::from(built.label(&routine) - 0x4000);
+                let code = |page: u8| {
+                    &pages[usize::from(BASE - page)][routine_at..routine_at + ROUTINE_BYTES]
+                };
+                assert_ne!(
+                    code(KERNEL_PAGE),
+                    [0; ROUTINE_BYTES],
+                    "{routine} has code on the kernel page"
+                );
+                assert_ne!(
+                    code(KERNEL_PAGE),
+                    code(DATA_PAGE),
+                    "{routine}'s address on the data page is other code"
+                );
+            } else if far == "far_page3" {
                 let routine_at = usize::from(built.label(&routine) - 0x4000);
                 let code = |page: u8| {
                     &pages[usize::from(BASE - page)][routine_at..routine_at + ROUTINE_BYTES]
@@ -143,6 +178,43 @@ fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
                 );
             }
         }
+    }
+}
+
+/// Every stub of the check job on the kernel page loads its routine and jumps to the far entry of the
+/// routine's page, and no routine of the job is called off its page by another way.
+#[test]
+fn every_stub_of_the_check_job_loads_its_routine_and_jumps_to_that_routines_page() {
+    let built = with_library();
+    let pages = mcemu::decode_app(&built.file).unwrap();
+    let page3 = &pages[usize::from(BASE - KERNEL_PAGE)];
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/src");
+    let listed = std::fs::read_to_string(dir.join("far_job.inc"))
+        .unwrap()
+        .lines()
+        .filter(|l| l.starts_with("FAR_ENTRY_ENTRY(") || l.starts_with("FAR_DATA_ENTRY("))
+        .count();
+    assert_eq!(listed, JOB_STUBS.len(), "a stub for every line of the list");
+    let ours = built
+        .labels
+        .lines()
+        .filter_map(|line| line.split_once(" = "))
+        .filter(|(key, _)| key.to_ascii_lowercase().starts_with("ckfar_"))
+        .count();
+    assert_eq!(
+        ours,
+        JOB_STUBS.len(),
+        "the labels the job's stubs are named by"
+    );
+    for (routine, far) in JOB_STUBS {
+        let at = usize::from(built.label(&format!("ckfar_{routine}")) - 0x4000);
+        let [t0, t1] = built.label(routine).to_le_bytes();
+        let [j0, j1] = built.label(far).to_le_bytes();
+        assert_eq!(
+            page3[at..at + 7],
+            [0xDD, 0x21, t0, t1, 0xC3, j0, j1],
+            "ckfar_{routine}"
+        );
     }
 }
 

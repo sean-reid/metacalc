@@ -9,11 +9,11 @@ use crate::timer_spacing::REFERENCE_STACK;
 
 /// The masked depth of each class on the reference OS.
 const MASKED: [(Class, u16); 8] = [
-    (Class::StepStays, 42),
-    (Class::StepRedraws, 42),
-    (Class::Chunk, 14),
-    (Class::EndsCrcRun, 44),
-    (Class::Finishing, 42),
+    (Class::StepStays, 50),
+    (Class::StepRedraws, 50),
+    (Class::Chunk, 16),
+    (Class::EndsCrcRun, 52),
+    (Class::Finishing, 50),
     (Class::AfterFinish, 10),
     (Class::StopOn, 40),
     (Class::PausedRead, 40),
@@ -22,9 +22,9 @@ const MASKED: [(Class, u16); 8] = [
 /// How many deepest instructions of each class have the timer's interrupt pending without running the clock on,
 /// and how many only after it.
 const WAITS: [(Class, (usize, usize)); 8] = [
-    (Class::StepStays, (0, 8)),
+    (Class::StepStays, (8, 0)),
     (Class::StepRedraws, (8, 0)),
-    (Class::Chunk, (3, 7)),
+    (Class::Chunk, (0, 4)),
     (Class::EndsCrcRun, (7, 0)),
     (Class::Finishing, (8, 0)),
     (Class::AfterFinish, (0, 21)),

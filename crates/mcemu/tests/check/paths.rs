@@ -95,7 +95,7 @@ fn a_kernel_refusal_after_a_pass_stops_the_job_and_writes_nothing_for_that_asser
     let before = job.raw();
     let page = job.label_byte("KERNEL_RAM_PAGE");
     let listed = usize::from(label("kv_listed")) - 0xC000;
-    let out = job.call_hooked("t_step", BASE, "far_kernel_refs", |m| {
+    let out = job.call_hooked("t_step", KERNEL_PAGE, "kernel_refs", |m| {
         assert_eq!(m.ram_page(page)[listed], 1, "the verify left a list");
         m.ram_page(page)[listed] = 0;
     });

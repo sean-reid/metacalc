@@ -58,6 +58,23 @@ pub fn hook_stub(m: &mut Machine, built: &Built, stub: &str, hook: u16) {
     m.load_flash(BASE, usize::from(at - 0x4000) + 4, &[0xC3, lo, hi]);
 }
 
+/// Sends the kernel's entry `routine` to the RAM routine at `hook` before it goes on: the entry's
+/// first three bytes, in its `ld ix, body`, become `jp hook`. The hook ends with `kernel_resume`.
+pub fn hook_kernel_entry(m: &mut Machine, built: &Built, routine: &str, hook: u16) {
+    let at = built.label(routine);
+    let [lo, hi] = hook.to_le_bytes();
+    m.load_flash(KERNEL_PAGE, usize::from(at - 0x4000), &[0xC3, lo, hi]);
+}
+
+/// What `routine`'s entry does that `hook_kernel_entry` overwrote and after: `ld ix, body` and
+/// `jp kernel_enter`.
+pub fn kernel_resume(built: &Built, routine: &str) -> [u8; 7] {
+    let body = routine.replacen("kernel_", "", 1) + "_body";
+    let [b0, b1] = built.label(&body).to_le_bytes();
+    let [e0, e1] = built.label("kernel_enter").to_le_bytes();
+    [0xDD, 0x21, b0, b1, 0xC3, e0, e1]
+}
+
 /// What a routine is called with.
 #[derive(Clone, Copy, Default)]
 pub struct In {
@@ -205,10 +222,23 @@ impl App {
     /// Calls `target` from the page numbered `page`, as port 6 reads there, by a driver in RAM that
     /// calls it and halts, with interrupts off, and puts port 6 back on the entry page.
     pub fn call(&mut self, page: u8, target: u16, input: In) -> Done {
-        self.assert_scratch_is_free();
         let [lo, hi] = target.to_le_bytes();
-        self.m
-            .load_ram(self.driver, &[0xCD, lo, hi, 0x76, 0x18, 0xFD]);
+        self.run_driver(page, &[0xCD, lo, hi, 0x76, 0x18, 0xFD], 3, input)
+    }
+
+    /// `call` for a routine of the kernel page reached as a far entry reaches it: from the entry
+    /// page, by `ld ix, routine` and a call of far_page3, with no stub of the app's between.
+    pub fn far_kernel(&mut self, routine: &str, input: In) -> Done {
+        let [r0, r1] = self.label(routine).to_le_bytes();
+        let [f0, f1] = self.label("far_page3").to_le_bytes();
+        let code = [0xDD, 0x21, r0, r1, 0xCD, f0, f1, 0x76, 0x18, 0xFD];
+        self.run_driver(BASE, &code, 7, input)
+    }
+
+    /// Runs the driver `code`, which halts at its byte `halt`, from the page numbered `page`.
+    fn run_driver(&mut self, page: u8, code: &[u8], halt: u16, input: In) -> Done {
+        self.assert_scratch_is_free();
+        self.m.load_ram(self.driver, code);
         self.m.out_port(0x06, page);
         self.m.set_regs(&Regs {
             af: u16::from(input.a) << 8 | u16::from(input.f),
@@ -231,13 +261,13 @@ impl App {
         let run = self.m.resume(LIMIT);
         assert!(
             matches!(run.stop, Stop::Limit | Stop::Halted),
-            "the call to {target:04X} ended with {:?}",
+            "the driver ended with {:?}",
             run.stop
         );
         let regs = self.m.regs();
         assert!(
-            (self.driver + 3..=self.driver + 5).contains(&regs.pc),
-            "the call to {target:04X} stopped at {:04X}",
+            (self.driver + halt..=self.driver + halt + 2).contains(&regs.pc),
+            "the driver stopped at {:04X}",
             regs.pc
         );
         let done = Done {

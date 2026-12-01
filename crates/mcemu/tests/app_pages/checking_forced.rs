@@ -175,15 +175,15 @@ pub fn force_class(
 const WAITS: [(Class, [(usize, usize); 2]); 11] = [
     (Class::StepStays, [(0, 36), (0, 36)]),
     (Class::StepRedraws, [(36, 0), (0, 36)]),
-    (Class::Chunk, [(3, 7), (3, 7)]),
+    (Class::Chunk, [(0, 4), (0, 4)]),
     (Class::EndsCrcRun, [(1, 0), (1, 0)]),
-    (Class::Finishing, [(36, 0), (0, 36)]),
+    (Class::Finishing, [(0, 36), (36, 0)]),
     (Class::AfterFinish, [(0, 21), (0, 21)]),
-    (Class::StopOn, [(11, 0), (0, 11)]),
-    (Class::PausedStep, [(11, 0), (0, 11)]),
+    (Class::StopOn, [(0, 36), (0, 36)]),
+    (Class::PausedStep, [(0, 36), (0, 36)]),
     (Class::PausedRead, [(11, 0), (11, 0)]),
     (Class::FailedStep, [(0, 36), (0, 36)]),
-    (Class::Damaged, [(10, 0), (10, 0)]),
+    (Class::Damaged, [(14, 4), (14, 4)]),
 ];
 
 /// The classes whose every deepest instruction runs with interrupts off.
