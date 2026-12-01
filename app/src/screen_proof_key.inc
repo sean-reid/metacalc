@@ -2,9 +2,9 @@
 ; pending screen's rules while the idle routine has a phase left.
 ; Interrupts are on at entry and exit. Stack, the return address counted: 2 bytes for CLEAR, 8 for F3 when the by row names
 ; an assertion, 4 for every other key on every path (the key pushes HL once; a helper called from it goes no deeper).
-; Writes, from a settled view, nothing but what follows. UP and DOWN that move: PVW_OLD, PVW_NOTES, scr_patch and
-; frame byte 7 (DOWN in the subgoals), 8 (UP onto the goal), 9 and 10 (the scroll); UP and DOWN that do not move,
-; and every other key not named, nothing. ENTER or RIGHT, when the cursor is on a subgoal: frame bytes 4 to 8 and 11
+; Writes, from a settled view, nothing but what follows. Every UP and DOWN: PVW_OLD. One that moves, also PVW_NOTES,
+; scr_patch and frame byte 7 (in the subgoals), bit 0 of 8 (UP onto the goal, DOWN off it), 9 and 10 (the scroll).
+; Every other key not named, nothing. ENTER or RIGHT, when the cursor is on a subgoal: frame bytes 4 to 8 and 11
 ; to 14, PVW_PHASE, and through proof_account PVW_COST and PVW_FLAGS (bits 1 and 2 cleared). LEFT or F2 away from the
 ; root: the bytes proof_left_write names (4 to 6, 8, 11 to 13 and 15), PVW_PHASE, PVW_COST and PVW_FLAGS as for ENTER.
 ; F1: frame byte 8, PVW_PHASE, PVW_COST and PVW_FLAGS (bit 2 set). F3 on a by row that names an assertion: scr_new.

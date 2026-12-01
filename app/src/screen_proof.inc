@@ -83,7 +83,7 @@
 ; (proof_cost_rom.rs prints and pins it). Medians by part: the pending frame, drawn by 602 of the opens, 118,386 (draw
 ; 44,599, blit 73,787), PH_FM 8,074 (fm was open at every open, no PH_OPEN ran), the walk 171,841 in 6.8 calls (the scan
 ; for `|-` is 16,547 of the first, the CRC read and compare, since the id itself is kept), PH_FIND 11,153, PH_DROP 8,277,
-; PH_BUILD 162,934 in 9.5 calls at PVW_GOAL_BUDGET 4 (mean call 30,502, which PVW_C_BUILD is), PH_NODES 95,374, PH_FIT
+; PH_BUILD 162,934 in 9.5 calls at PVW_GOAL_BUDGET 4 (mean call 30,502; PVW_C_BUILD, 121 units, is 30,976), PH_NODES 95,374, PH_FIT
 ; 66,680, the settled frame 216,169 (draw 142,382, blit 73,787). The same views called from a test, which have none of the
 ; screen's frames and no slices, cost a median of 575,518. What is more is the price of the design: the settled frame and
 ; its blit less the formulas' own drawing, and the slicing, a call's fixed cost being about 6,000 T-states.
@@ -227,8 +227,8 @@ PVW_VARS_END	.equ PVW_SUBS + 31
 
 #ifdef LIBRARY
 ; In: HL = the frame. Out: A = 0. Starts an open from the frame: every way into this screen is this enter. The
-; picture on the screen is this screen's or the theorem screen's own when the frame's mode is 0 (a push from Why, or
-; an ENTER or LEFT whose key answered no redraw) and the staging tag is not 0 (the tag is cleared before a power
+; picture on the screen is this screen's or the theorem screen's own when the frame's mode is 0 and the staging tag is not 0,
+; which is a push from Why (ENTER and LEFT do not run the enter, and the tag is cleared before a power
 ; down's refresh): then the pending frame is not drawn until the open is slow. The account is 0 in every case. In every other
 ; case (a pop back, an eviction's return, a refresh) the pending frame is drawn at once: bit 2 of PVW_FLAGS is
 ; set.
