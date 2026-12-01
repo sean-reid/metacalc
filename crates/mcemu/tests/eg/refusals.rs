@@ -47,13 +47,15 @@ fn fixture() -> Fixture {
     Fixture { db, bytes }
 }
 
-fn with<R>(f: &Fixture, theorem: &str, base: u16, body: impl FnOnce(&mut Both) -> R) -> R {
-    let grammar = Grammar::new(&f.db, &[("|-", "wff")]).unwrap();
-    let catalog = Catalog::new(&f.db, &grammar, crc(&f.bytes));
-    let mirror = Mirror::new(&f.db, catalog, &f.bytes);
-    let mut both = Both::start(&f.bytes, base, &mirror, theorem).unwrap();
-    both.thorough = false;
-    body(&mut both)
+fn with<R>(f: &Fixture, theorem: &str, base: u16, body: impl Fn(&mut Both) -> R) -> R {
+    both_interrupt_states(|| {
+        let grammar = Grammar::new(&f.db, &[("|-", "wff")]).unwrap();
+        let catalog = Catalog::new(&f.db, &grammar, crc(&f.bytes));
+        let mirror = Mirror::new(&f.db, catalog, &f.bytes);
+        let mut both = Both::start(&f.bytes, base, &mirror, theorem).unwrap();
+        both.thorough = false;
+        body(&mut both)
+    })
 }
 
 fn apply(b: &Both, label: &str) -> Act {
@@ -61,7 +63,14 @@ fn apply(b: &Both, label: &str) -> Act {
 }
 
 /// A hook that bars the assertion `number` and no other.
-const HOOK_AT: u16 = 0x9810;
+/// The hook lies in the image's flash page, past its code: RAM outside page 1 is not executable.
+const HOOK_AT: u16 = 0x7F00;
+
+fn put_hook(eg: &mut Eg, code: &[u8]) {
+    eg.rig
+        .m
+        .load_flash(mcemu::FLASH_TEST_PAGE, usize::from(HOOK_AT - 0x4000), code);
+}
 
 fn install_hook(b: &mut Both, label: &str) {
     let n = b.mirror.number(label) as u16;
@@ -70,7 +79,7 @@ fn install_hook(b: &mut Both, label: &str) {
     let code = [
         0x7D, 0xEE, n as u8, 0xB4, 0x20, 0x03, 0x3E, 0x01, 0xC9, 0xAF, 0xC9,
     ];
-    b.eg.rig.poke(HOOK_AT, &code);
+    put_hook(&mut b.eg, &code);
     b.hook = HOOK_AT;
 }
 
@@ -263,7 +272,7 @@ fn no_entry_answers_before_a_session_and_the_bar_does_not_come_first() {
     let mut regs = eg.regs(0, mirror.number("ax-1") as u16);
     regs.de = 0;
     assert_eq!(eg.call("EG_APPLY", regs).status(), NO_SESSION);
-    eg.rig.poke(HOOK_AT, &[0x3E, 0x01, 0xC9]);
+    put_hook(&mut eg, &[0x3E, 0x01, 0xC9]);
     regs.de = HOOK_AT;
     assert_eq!(eg.call("EG_APPLY", regs).status(), NO_SESSION, "bar after");
     for entry in [

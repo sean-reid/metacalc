@@ -138,6 +138,19 @@ impl<'a, 'm> Both<'a, 'm> {
                 OK
             );
             self.screen = screen;
+            let session = self.trial.session();
+            let open = (0..session.goal_count() as u32)
+                .filter(|&g| session.goal(g).unwrap().state == GoalState::Open)
+                .count();
+            assert_eq!(
+                usize::from(out.de as u8),
+                open,
+                "E, the goals left open, after {} step {} {:?} on goal {goal} (DE was {:#06X})",
+                self.label,
+                self.steps,
+                act,
+                regs.de
+            );
             assert_eq!(
                 out.hl as usize,
                 self.trial.work(),

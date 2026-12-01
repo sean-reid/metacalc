@@ -21,6 +21,7 @@ fn every_exit_keeps_the_ports_and_the_interrupt_state() {
             let driven = drive(&catalog, db.find(label).unwrap()).unwrap();
             let mut eg = Eg::new(&library, WS_ABOVE);
             eg.rig.ei = ei;
+            eg.rig.m.out_port(0x20, u8::from(ei));
             let nop_regs = eg.regs(0, 0);
             let nop = eg.call("CALL_NOP", nop_regs);
             let regs = eg.regs(0, mirror.number(label) as u16);

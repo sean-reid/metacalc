@@ -73,6 +73,31 @@ pub fn k(name: &str) -> usize {
     constant_of(EG.labels, name) as usize
 }
 
+thread_local! {
+    static CALLER_PORTS: std::cell::Cell<(u8, u8)> = const { std::cell::Cell::new((4, 0x84)) };
+    static CALLER_EI: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f` twice, the engines it builds entered with interrupts off and then on.
+pub fn both_interrupt_states<R>(mut f: impl FnMut() -> R) -> R {
+    CALLER_EI.with(|c| c.set(false));
+    f();
+    CALLER_EI.with(|c| c.set(true));
+    let out = f();
+    CALLER_EI.with(|c| c.set(false));
+    out
+}
+
+/// Ports 5 and 7 as the caller has them in every test unless it says otherwise: neither is the
+/// machine's own value.
+pub fn caller_ports() -> (u8, u8) {
+    CALLER_PORTS.with(|c| c.get())
+}
+
+pub fn set_caller_ports(port5: u8, port7: u8) {
+    CALLER_PORTS.with(|c| c.set((port5, port7)));
+}
+
 /// The caller's side of the engine: a reader rig with a library open and a workspace placed at
 /// `base`.
 pub struct Eg {
@@ -83,12 +108,27 @@ pub struct Eg {
     /// Set to have the next call profiled; the result is added to `profiled`.
     pub profile: Option<crate::profile::Profile>,
     pub profiled: Vec<crate::profile::Profile>,
+    /// Every call is watched for writes outside the engine's memory unless this is cleared.
+    pub watch: bool,
+    watching: bool,
 }
 
 /// Where a probed stack starts, in bank B clear of the workspaces, the reader's state and the
 /// driver; the 768 bytes below it are watched.
 pub const STACK_TOP: u16 = 0x9800;
 pub const STACK_ROOM: u16 = 0x300;
+
+/// The caller's buffer an entry may write: the log of the log entries, the term of eg_resolve.
+fn caller_buffer(entry: &str, regs: &Regs) -> Vec<(usize, usize)> {
+    match entry {
+        "EG_LOG_START" | "EG_LOG_APPEND" | "EG_LOG_SCREEN" | "EG_OPEN" | "EG_REPLAY"
+        | "EG_UNDO" => {
+            vec![(usize::from(regs.hl), EG_LOG_MAX)]
+        }
+        "EG_RESOLVE" => vec![(usize::from(regs.de), usize::from(regs.bc))],
+        _ => Vec::new(),
+    }
+}
 
 impl Eg {
     pub fn new(library: &[u8], base: u16) -> Eg {
@@ -97,6 +137,10 @@ impl Eg {
 
     pub fn with_image(image: Image, library: &[u8], base: u16) -> Eg {
         let mut rig = Rig::with_image(image);
+        let (port5, port7) = caller_ports();
+        rig.m.out_port(5, port5);
+        rig.m.out_port(7, port7);
+        rig.ei = CALLER_EI.with(|c| c.get());
         rig.load(library);
         rig.open_ok();
         rig.sp = 0xFF00;
@@ -106,6 +150,8 @@ impl Eg {
             depths: None,
             profile: None,
             profiled: Vec::new(),
+            watch: true,
+            watching: false,
         }
     }
 
@@ -133,10 +179,28 @@ impl Eg {
             return out;
         }
         let probing = self.depths.is_some();
+        let watched = self.watch && !self.watching && !probing && entry.starts_with("EG_");
+        let ports = (
+            self.rig.m.in_port(5),
+            self.rig.m.in_port(7),
+            self.rig.m.in_port(0x20),
+        );
         if probing {
             self.rig.m.watch_writes(STACK_TOP - STACK_ROOM, STACK_ROOM);
         }
+        if watched {
+            self.rig.m.watch_writes(0x8000, 0x8000);
+        }
         let out = self.rig.call(entry, regs);
+        if watched {
+            let writes = self.rig.m.take_writes();
+            self.rig.m.unwatch_writes();
+            let stray = self.outside(&writes, &caller_buffer(entry, &regs));
+            assert!(
+                stray.is_empty(),
+                "{entry} wrote outside its memory: {stray:04X?}"
+            );
+        }
         if probing {
             let driver = self.rig.label("CALL_ENTRY")..self.rig.label("CALL_NOP");
             let writes = self.rig.m.take_writes();
@@ -152,6 +216,20 @@ impl Eg {
             *at = (*at).max(depth);
         }
         assert_eq!(out.iy, 0x2468, "{entry} kept IY");
+        if entry.starts_with("EG_") {
+            assert_eq!(
+                out.af & 0x40 != 0,
+                out.status() == 0,
+                "{entry}: Z is set exactly when A is 0, A = {}",
+                out.status()
+            );
+            assert_eq!(
+                (out.iff, out.port5, out.port7, self.rig.m.in_port(0x20)),
+                (u8::from(self.rig.ei), ports.0, ports.1, ports.2),
+                "{entry} (status {}): interrupts and ports 5, 7 and 20 as the caller had them",
+                out.status()
+            );
+        }
         out
     }
 
@@ -269,22 +347,33 @@ impl Eg {
         ]
     }
 
-    /// Runs `f` with every write to 8000h to FFFFh recorded, and gives back the writes outside
-    /// `may_write`.
-    pub fn strays(&mut self, f: impl FnOnce(&mut Eg)) -> Vec<u16> {
-        self.rig.m.watch_writes(0x8000, 0x8000);
-        f(self);
-        let writes = self.rig.m.take_writes();
-        self.rig.m.unwatch_writes();
-        let ok = self.may_write();
+    /// The writes to 8000h to FFFFh that no call of the engine may make.
+    fn outside(&self, writes: &[mcemu::Write], buffer: &[(usize, usize)]) -> Vec<u16> {
+        let mut ok = self.may_write();
+        ok.extend_from_slice(buffer);
+        let stack = usize::from(self.rig.sp) - 0x100..usize::from(self.rig.sp);
         writes
             .iter()
             .map(|w| w.addr)
             .filter(|&a| {
-                !ok.iter()
-                    .any(|&(at, len)| (at..at + len).contains(&usize::from(a)))
+                !stack.contains(&usize::from(a))
+                    && !ok
+                        .iter()
+                        .any(|&(at, len)| (at..at + len).contains(&usize::from(a)))
             })
             .collect()
+    }
+
+    /// Runs `f` with every write to 8000h to FFFFh recorded, and gives back the writes outside
+    /// `may_write`.
+    pub fn strays(&mut self, f: impl FnOnce(&mut Eg)) -> Vec<u16> {
+        self.rig.m.watch_writes(0x8000, 0x8000);
+        self.watching = true;
+        f(self);
+        self.watching = false;
+        let writes = self.rig.m.take_writes();
+        self.rig.m.unwatch_writes();
+        self.outside(&writes, &[])
     }
 
     pub fn workspace(&mut self) -> Vec<u8> {

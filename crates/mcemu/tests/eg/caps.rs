@@ -108,13 +108,15 @@ fn lib(src: &str) -> Lib {
     Lib { db, bytes }
 }
 
-fn run<R>(l: &Lib, theorem: &str, base: u16, f: impl FnOnce(&mut Both) -> R) -> R {
-    let grammar = Grammar::new(&l.db, &[("|-", "wff")]).unwrap();
-    let catalog = Catalog::new(&l.db, &grammar, crc(&l.bytes));
-    let mirror = Mirror::new(&l.db, catalog, &l.bytes);
-    let mut both = Both::start(&l.bytes, base, &mirror, theorem).unwrap();
-    both.thorough = false;
-    f(&mut both)
+fn run<R>(l: &Lib, theorem: &str, base: u16, f: impl Fn(&mut Both) -> R) -> R {
+    both_interrupt_states(|| {
+        let grammar = Grammar::new(&l.db, &[("|-", "wff")]).unwrap();
+        let catalog = Catalog::new(&l.db, &grammar, crc(&l.bytes));
+        let mirror = Mirror::new(&l.db, catalog, &l.bytes);
+        let mut both = Both::start(&l.bytes, base, &mirror, theorem).unwrap();
+        both.thorough = false;
+        f(&mut both)
+    })
 }
 
 fn apply(b: &Both, label: &str) -> Act {
@@ -179,6 +181,7 @@ fn the_heap_holds_1400_bytes_and_refuses_one_more() {
 
 #[test]
 fn the_conditions_hold_192_and_refuse_the_193rd() {
+    set_caller_ports(4, 0x81);
     let l = lib(&dv_src());
     run(&l, "t", WS_ACROSS, |b| {
         b.chain("dvk", 32, "to 192");
