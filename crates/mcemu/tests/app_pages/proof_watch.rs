@@ -127,10 +127,10 @@ pub fn wrote(p: &mut Prover, label: &str) -> Wrote {
                 .map_or_else(|| format!("APP_TEXT+{}", a - text), |(_, n)| n.clone());
             out.vars.insert(n);
         }
-        if name == "SCR_VARS" {
-            if let Some((_, n)) = statics.iter().find(|(r, _)| r.contains(&a)) {
-                out.vars.insert(n.to_string());
-            }
+        if name == "SCR_VARS"
+            && let Some((_, n)) = statics.iter().find(|(r, _)| r.contains(&a))
+        {
+            out.vars.insert(n.to_string());
         }
         if name == "SCR_STACK" {
             out.frames
