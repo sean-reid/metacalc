@@ -306,8 +306,14 @@ mod proof_cost_parts;
 mod proof_cost_rom;
 #[path = "app_pages/proof_depth.rs"]
 mod proof_depth;
+#[path = "app_pages/proof_ellipsis.rs"]
+mod proof_ellipsis;
 #[path = "app_pages/proof_gen.rs"]
 mod proof_gen;
+#[path = "app_pages/proof_libs.rs"]
+mod proof_libs;
+#[path = "app_pages/proof_marks.rs"]
+mod proof_marks;
 #[path = "app_pages/proof_notices.rs"]
 mod proof_notices;
 #[path = "app_pages/proof_order.rs"]
@@ -316,6 +322,8 @@ mod proof_order;
 mod proof_partial;
 #[path = "app_pages/proof_pins.rs"]
 mod proof_pins;
+#[path = "app_pages/proof_refresh.rs"]
+mod proof_refresh;
 #[path = "app_pages/proof_refusals.rs"]
 mod proof_refusals;
 #[path = "app_pages/proof_rig.rs"]
@@ -324,6 +332,8 @@ mod proof_rig;
 mod proof_smoke;
 #[path = "app_pages/proof_states.rs"]
 mod proof_states;
+#[path = "app_pages/proof_tall.rs"]
+mod proof_tall;
 #[path = "app_pages/proof_view.rs"]
 mod proof_view;
 #[path = "app_pages/proof_view_rom.rs"]

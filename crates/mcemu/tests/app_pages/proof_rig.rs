@@ -5,6 +5,7 @@
 use crate::app::*;
 use crate::frame_rig::Mask;
 use crate::list_rig::*;
+use crate::realos::BASE;
 use crate::shellrig::*;
 use crate::theorem_rig::{KIND_THEOREM, *};
 use crate::ui_support::same_frame;
@@ -93,8 +94,17 @@ pub fn proof_mask(was: &Where, now: &Where, before: &[u8], after: &[u8]) -> (Mas
 impl Prover {
     /// The theorem screen of assertion `n` on the last stage of `built`, opened by the list.
     pub fn theorem(built: &'static Built, n: usize) -> Prover {
+        Prover::theorem_with(built, None, n)
+    }
+
+    /// `theorem` over a status table and the marks the model is given.
+    pub fn theorem_with(
+        built: &'static Built,
+        table: Option<(&[u8], &[mcui::Status])>,
+        n: usize,
+    ) -> Prover {
         let stage = built.stages.len() - 1;
-        let mut w = Walker::at(built, None, stage, n);
+        let mut w = Walker::at(built, table, stage, n);
         w.mirrored = false;
         let mut p = Prover {
             w,
@@ -109,6 +119,15 @@ impl Prover {
     /// `theorem`, then Why and the idle calls: the proof screen of `n`, settled.
     pub fn at(built: &'static Built, n: usize) -> Prover {
         let mut p = Prover::theorem(built, n);
+        p.why();
+        p.settle();
+        p
+    }
+
+    /// `at` over the gate that keeps every open from showing the mark, however large its views.
+    pub fn at_quiet(built: &'static Built, n: usize) -> Prover {
+        let mut p = Prover::theorem(built, n);
+        p.gate_unfolding();
         p.why();
         p.settle();
         p
@@ -129,12 +148,16 @@ impl Prover {
         list.ui.press(Key::F3);
         list.log.push(Key::F3);
         let want = list.shown();
-        assert_eq!(list.ui.depth(), depth + 1, "the model pushed a screen");
+        assert_eq!(
+            list.ui.depth(),
+            (depth + 1).min(mcui::MAX_DEPTH),
+            "the model pushed a screen"
+        );
         list.run.shell.expect_model(before, want.clone());
         let frame = list.run.next_blit();
         same_frame("Why, pending", &frame, &want);
         assert_eq!(list.run.top_kind(), KIND_PROOF, "the proof screen is open");
-        assert_eq!(list.run.depth(), depth + 1);
+        assert_eq!(list.run.depth(), (depth + 1).min(mcui::MAX_DEPTH));
         self.frames += 1;
     }
 
@@ -187,16 +210,23 @@ impl Prover {
     /// `allow` says and then answers SCR_STAY with carry set, so a key can be tapped between two idle calls. The
     /// gate zeroes the busy account before each call, so no view shows the mark unless a test calls `gate_loud`.
     pub fn gate(&mut self) {
-        self.gate_with(true);
+        self.gate_with(true, false);
         self.w.list.run.shell.app.poke(GATE_COUNT, &[255]);
     }
 
     /// `gate` that leaves the busy account to the idle routine.
     pub fn gate_loud(&mut self) {
-        self.gate_with(false);
+        self.gate_with(false, false);
     }
 
-    fn gate_with(&mut self, quiet: bool) {
+    /// `gate` that also zeroes the token count the estimates read, so a view whose refit alone is over the line
+    /// (an unfolded goal of hundreds of tokens) shows no mark either.
+    pub fn gate_unfolding(&mut self) {
+        self.gate_with(true, true);
+        self.w.list.run.shell.app.poke(GATE_COUNT, &[255]);
+    }
+
+    fn gate_with(&mut self, quiet: bool, tokens: bool) {
         let list = &mut self.w.list;
         let idle = list.run.shell.app.label("proof_idle");
         let [lo, hi] = idle.to_le_bytes();
@@ -205,7 +235,14 @@ impl Prover {
         let mut code = vec![0x3A, cl, ch, 0xB7, 0x28, 0x07, 0x3D, 0x32, cl, ch];
         if quiet {
             code[5] = 0x0F;
-            code.extend([0xE5, 0x21, 0, 0, 0x22, pl, ph, 0xE1]);
+            let mut zero = vec![0xE5, 0x21, 0, 0, 0x22, pl, ph];
+            if tokens {
+                let [tl, th] = list.run.shell.app.label("PS_TOK").to_le_bytes();
+                zero.extend([0x22, tl, th]);
+            }
+            zero.push(0xE1);
+            code[5] = 7 + zero.len() as u8;
+            code.extend(zero);
         }
         code.extend([0xC3, lo, hi, 0xAF, 0x37, 0xC9]);
         let app = &mut list.run.shell.app;
@@ -317,6 +354,109 @@ impl Prover {
         assert_eq!(list.run.depth(), list.ui.depth(), "after {scan:02X}: depth");
         let _ = (blits, now_pending);
         if settle && matches!(list.ui.state(), State::Proof { pending: true, .. }) {
+            self.settle();
+        }
+    }
+
+    /// The T-states the key `scan` and the draw and blit it asks for cost from the settled view, called directly on a
+    /// snapshot that is put back, so the view and the model stay as they were; None when the key draws nothing.
+    pub fn move_cost(&mut self, scan: u8) -> Option<u32> {
+        let list = &mut self.w.list;
+        list.run.shell.at_rest();
+        let depth = list.run.depth() as u16;
+        let app = &mut list.run.shell.app;
+        let frame = app.label("SCR_STACK") + 16 * (depth - 1);
+        let snapshot = app.m.snapshot();
+        let patch = app.label("scr_patch");
+        app.poke(patch, &[0]);
+        let key = app.label("proof_key");
+        let input = In {
+            a: code_of(scan),
+            hl: frame,
+            ..In::default()
+        };
+        let done = app.timed(BASE, key, input);
+        if done.status() != 1 {
+            app.m.restore(&snapshot);
+            return None;
+        }
+        let mut total = done.tstates;
+        for routine in ["scr_draw", "far_ui_blit"] {
+            let at = app.label(routine);
+            total += app.timed(BASE, at, In::default()).tstates;
+        }
+        app.m.restore(&snapshot);
+        Some(total)
+    }
+
+    /// The model's pending frame of the proof screen that is open: a refresh or a pop to a proof screen draws it
+    /// first, the title alone, whatever the settled view was.
+    pub fn pending_frame(&mut self) -> Vec<u8> {
+        self.w.list.shown()
+    }
+
+    /// CLEAR from the screen above a settled proof screen: the app enters it again, so the frame at the key is
+    /// the pending one (`pending`, taken when the screen was opened) and the idle calls then draw the model's
+    /// settled frame, whole.
+    pub fn pop_to_proof(&mut self, pending: &[u8]) {
+        let list = &mut self.w.list;
+        let (before, depth) = (list.shown(), list.ui.depth());
+        list.run.shell.at_rest();
+        list.run.shell.app.poke(GATE_COUNT, &[0]);
+        tap(list, CLEAR);
+        list.ui.press(Key::Clear);
+        list.log.push(Key::Clear);
+        assert_eq!(list.ui.depth(), depth - 1, "CLEAR pops");
+        list.run.shell.expect_model(before, pending.to_vec());
+        let frame = list.run.next_blit();
+        same_frame("pop, pending", &frame, pending);
+        assert_eq!(list.run.top_kind(), KIND_PROOF, "the proof screen is back");
+        self.frames += 1;
+        self.settle_again(pending);
+    }
+
+    /// The idle calls of a proof screen the app entered again while the model's stayed settled: the frame the
+    /// first one draws is the model's, every row sent, and nothing is drawn after it.
+    pub fn settle_again(&mut self, pending: &[u8]) {
+        let list = &mut self.w.list;
+        list.run.shell.at_rest();
+        list.run.shell.app.poke(GATE_COUNT, &[255]);
+        let want = list.shown();
+        list.run.shell.expect_model(pending.to_vec(), want.clone());
+        list.run.shell.expect_idle_frame();
+        let frame = list.run.next_blit();
+        same_frame("settled again", &frame, &want);
+        self.frames += 1;
+        let list = &mut self.w.list;
+        list.run.shell.finish_frame();
+        let at = list.run.shell.app.label("ui_sent");
+        assert_eq!(list.run.peek(at, 1)[0], 0xFF, "the settled frame is whole");
+        list.run.run(20_000);
+        let blits = list.run.blits();
+        list.run.run(300_000);
+        assert_eq!(list.run.blits(), blits, "nothing is drawn after it");
+        assert_eq!(list.run.depth(), list.ui.depth());
+        self.same_position("settled again");
+    }
+
+    /// An auto power down at the screen and the next key, a letter the screen ignores: the app enters again, draws
+    /// the pending frame (`pending`, the model's), and the idle calls bring back the model's view when it has
+    /// settled. `settled` says whether the model's screen is settled; when it is not, the model builds its view.
+    pub fn power_down_and_wake(&mut self, pending: &[u8], settled: bool) {
+        let list = &mut self.w.list;
+        list.run.run(600_000);
+        let before = list.shown();
+        list.run.shell.power_down();
+        list.run.shell.app.poke(GATE_COUNT, &[0]);
+        list.run.shell.at_rest();
+        list.run.shell.expect_model(before, pending.to_vec());
+        tap(list, LETTER);
+        let frame = list.run.next_blit();
+        same_frame("wake, pending", &frame, pending);
+        self.frames += 1;
+        if settled {
+            self.settle_again(pending);
+        } else {
             self.settle();
         }
     }
