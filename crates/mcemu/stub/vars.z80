@@ -1,18 +1,25 @@
 ; Variables. The symbol table grows down from VAT_TOP and the data heap up from HEAP_START.
-; An entry is addressed by its top byte E: type at E, version at E-1, data pointer at E-2
-; (low) and E-3 (high), page at E-4 (0 in RAM), name length n at E-5, a spare byte at E-6, the
-; name at E-7 downward, 7 + n bytes in all.
+; An entry is addressed by its top byte E, laid out as TI-OS 2.43 lays it: type at E, T2 at E-1,
+; version at E-2, data pointer at E-3 (low) and E-4 (high), page at E-5 (0 in RAM), name length n
+; at E-6, the name at E-7 downward, 7 + n bytes in all.
 ; Data in RAM is the two-byte size word then the bytes, and the data pointer names the size
 ; word. A new variable's data goes at the end of the heap, so creating one moves nothing, deleting
 ; an earlier one moves the later ones down, and a variable that grows moves the later ones up.
 ; An archived variable's page is ARC_PAGE and its pointer is in 4000h-7FFFh, at a record the
 ; host writes: FCh, the length (2), the type, the version, 0, the pointer (2), the page, the
 ; name length n, the name, then the size word and the data.
-; The state is lazy: a zero VS_HEAP_END means nothing is initialised.
+; The OS's own pointers follow the store, as they do on TI-OS: FPS is the end of the heap, OPS and
+; pTemp the byte below the lowest entry, progPtr the top of the first named entry, which is
+; VAT_TOP since every entry here is one, so free memory is OPS + 1 - FPS.
+; The state is lazy: a zero VS_HEAP_END means nothing is initialised; _AppInit initialises it.
 HEAP_START        .equ $9D95
 VAT_TOP           .equ $FE66
 ARC_PAGE          .equ $50
 ARC_BASE          .equ $4000
+FPS               .equ $9824
+OPS               .equ $9828
+P_TEMP            .equ $982E
+PROG_PTR          .equ $9830
 
 VS_HEAP_END       .equ $8200
 VS_VAT_LOW        .equ $8202
@@ -41,6 +48,17 @@ vs_init:
 	ld (VS_VAT_LOW),hl
 	ld hl,ARC_BASE
 	ld (VS_ARC_NEXT),hl
+
+; Writes the OS's pointers from the store's own. Destroys HL.
+vs_sync:
+	ld hl,(VS_HEAP_END)
+	ld (FPS),hl
+	ld hl,(VS_VAT_LOW)
+	dec hl
+	ld (OPS),hl
+	ld (P_TEMP),hl
+	ld hl,VAT_TOP
+	ld (PROG_PTR),hl
 	ret
 
 ; Out: HL = free bytes, which the reserve a test sets aside does not count in. Destroys AF, DE.
@@ -90,7 +108,7 @@ vs_find_next:
 	xor (ix+0)
 	and $1F
 	jr nz,vs_find_skip
-	ld a,(ix-5)
+	ld a,(ix-6)
 	cp c
 	jr nz,vs_find_skip
 	push ix
@@ -113,13 +131,13 @@ vs_find_chars:
 vs_find_hit:
 	push ix
 	pop hl
-	ld e,(ix-2)
-	ld d,(ix-3)
-	ld b,(ix-4)
+	ld e,(ix-3)
+	ld d,(ix-4)
+	ld b,(ix-5)
 	or a
 	ret
 vs_find_skip:
-	ld a,(ix-5)
+	ld a,(ix-6)
 	add a,7
 	neg
 	ld e,a
@@ -143,23 +161,23 @@ vs_sp_next:
 	or a
 	sbc hl,de
 	ret c
-	ld a,(ix-4)
+	ld a,(ix-5)
 	or a
 	jr nz,vs_sp_skip
-	ld l,(ix-2)
-	ld h,(ix-3)
+	ld l,(ix-3)
+	ld h,(ix-4)
 	ld de,(vs_t0)
 	or a
 	sbc hl,de
 	jr c,vs_sp_skip
-	ld l,(ix-2)
-	ld h,(ix-3)
+	ld l,(ix-3)
+	ld h,(ix-4)
 	ld de,(vs_t1)
 	add hl,de
-	ld (ix-2),l
-	ld (ix-3),h
+	ld (ix-3),l
+	ld (ix-4),h
 vs_sp_skip:
-	ld a,(ix-5)
+	ld a,(ix-6)
 	add a,7
 	neg
 	ld e,a
@@ -196,7 +214,7 @@ vs_og_moved:
 	ld de,(vs_t3)
 	add hl,de
 	ld (VS_HEAP_END),hl
-	ret
+	jp vs_sync
 
 ; In: HL = where the data is, DE = its length. Closes the gap in the heap.
 vs_close_gap:
@@ -235,14 +253,14 @@ vs_cg_moved:
 	or a
 	sbc hl,de
 	ld (VS_HEAP_END),hl
-	ret
+	jp vs_sync
 
 ; In: HL = entry. Closes the gap in the symbol table.
 vs_remove_entry:
 	ld (vs_t2),hl
 	push hl
 	pop ix
-	ld a,(ix-5)
+	ld a,(ix-6)
 	add a,7
 	ld e,a
 	ld d,0
@@ -268,7 +286,7 @@ vs_re_moved:
 	ld de,(vs_t3)
 	add hl,de
 	ld (VS_VAT_LOW),hl
-	ret
+	jp vs_sync
 
 ; In: OP1 = name, HL = data pointer. Adds an entry for a RAM variable. Out: HL = the entry.
 vs_add_entry:
@@ -281,13 +299,13 @@ vs_add_entry:
 	ld a,(OP1)
 	and $1F
 	ld (ix+0),a
-	ld (ix-1),0
+	ld (ix-2),0
 	ld de,(vs_t2)
-	ld (ix-2),e
-	ld (ix-3),d
-	ld (ix-4),0
-	ld (ix-5),c
-	ld (ix-6),0
+	ld (ix-3),e
+	ld (ix-4),d
+	ld (ix-5),0
+	ld (ix-6),c
+	ld (ix-1),0
 	push ix
 	pop hl
 	ld de,-7
@@ -307,6 +325,7 @@ vs_ae_name:
 vs_ae_done:
 	inc hl
 	ld (VS_VAT_LOW),hl
+	call vs_sync
 	push ix
 	pop hl
 	ret
