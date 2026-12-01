@@ -75,7 +75,7 @@ fn the_line_is_two_hundred_milliseconds_at_6_mhz_in_units_of_256_t_states() {
 
 #[test]
 fn an_account_that_ends_on_the_line_shows_no_mark_and_one_over_it_shows_it_once_before_the_call() {
-    let line = u16::try_from(equate(&pending(), "PS_LINE")).unwrap();
+    let line = equate(&pending(), "PS_LINE");
     for over in [false, true] {
         let mut p = pending();
         let fm = equate(&p, "PS_C_FM");
