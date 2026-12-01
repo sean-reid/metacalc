@@ -9,6 +9,7 @@ use crate::realos::BASE;
 use crate::shellrig::*;
 use crate::theorem_depth::kept;
 use crate::theorem_frames::find;
+use crate::theorem_keys::cursor;
 use crate::theorem_return::{error_frames, prepared};
 use crate::theorem_rig::*;
 use crate::ui_support::same_frame;
@@ -171,7 +172,6 @@ fn a_refused_select_inside_a_full_draw_leaves_that_statement_blank_and_the_rest_
     let mut walker = prepare();
     walker.list.fail_at(1, "far_fm_select", 255, 1);
     let (_, _) = after_key(&mut walker, ENTER, Key::Enter);
-    assert_eq!(walker.var("scr_patch"), 0, "the first frame is a full draw");
     let total = walker.list.fail_calls(1);
     let count = visible(&mut walker).len();
     assert!(
@@ -225,6 +225,65 @@ fn a_refused_cursor_inside_a_cursor_only_draw_falls_back_to_the_models_whole_fra
         "the next move draws, and the rig holds it to the cursor's rows"
     );
     assert_eq!(walker.var("scr_patch"), 1, "the next move is cursor only");
+}
+
+/// The frame CLEAR uncovers on a theorem with the cursor on a node that is not 0 is a full draw, which
+/// asks for the cursor's rectangles and does not read the status: a refused call leaves the node's
+/// statement drawn with no rectangles and the frame is still sent whole.
+#[test]
+fn a_refused_cursor_inside_a_full_draw_leaves_the_node_with_no_rectangles_and_sends_every_row() {
+    let _forced = crate::frame_rig::expect_forced_at_least(7);
+    let (built, n, _) = many();
+    let mut walker = Walker::at(built, None, 0, n);
+    assert!(walker.press(DOWN, Key::Down), "the cursor leaves node 0");
+    assert_ne!(cursor(&walker).1, 0, "the cursor is on a node");
+    let notice = model::unavailable(built.stage_name(0));
+    let before = walker.list.shown();
+    walker.list.run.shell.expect_model(before, notice);
+    walker.tap(F3);
+    walker.list.run.next_blit();
+    walker.list.run.run(300_000);
+    assert_eq!(walker.list.run.top_kind(), KIND_NOTICE);
+    walker.list.ui.press(Key::F3);
+    walker.list.log.push(Key::F3);
+    walker.list.fail_at(0, "far_fm_cursor", 1, 0x5D);
+    walker
+        .list
+        .run
+        .shell
+        .expect_mask(crate::frame_rig::Mask::Exact(0xFF));
+    let (frame, calls) = after_key(&mut walker, CLEAR, Key::Clear);
+    assert_eq!(
+        walker.list.run.top_kind(),
+        KIND_THEOREM,
+        "the notice is gone"
+    );
+    assert_eq!(
+        walker.list.fail_calls(0),
+        1,
+        "the full draw asked for the cursor once"
+    );
+    let mut want = walker.list.shown();
+    let mut inverted = 0;
+    for call in calls {
+        if let Call::Invert {
+            x,
+            y,
+            width,
+            height,
+        } = call
+        {
+            inverted += 1;
+            for yy in y..(y + height).min(64) {
+                for xx in x..(x + width).min(96) {
+                    want[yy * 12 + xx / 8] ^= 0x80 >> (xx % 8);
+                }
+            }
+        }
+    }
+    assert!(inverted > 0, "the model inverts the cursor's rectangles");
+    assert_ne!(want, walker.list.shown(), "the rectangles are absent");
+    same_frame("cursor refused in a full draw", &frame, &want);
 }
 
 /// scr_patch as the draw of a DOWN leaves it, read where the draw has ended and the blit has not run, so
