@@ -85,6 +85,7 @@ pub struct Checkpoint {
     pub(crate) metas: MetaId,
     pub(crate) goals: u32,
     pub(crate) conditions: u32,
+    pub(crate) done: usize,
     pub(crate) ops: usize,
 }
 
@@ -99,6 +100,9 @@ pub struct Session<'a> {
     pub(crate) hyps: Vec<(StmtId, TermId)>,
     pub(crate) goals: Vec<Goal>,
     pub(crate) dvs: Vec<DvCond>,
+    /// Which stored conditions a step found ground and held, and the order they were found in.
+    pub(crate) done: Vec<bool>,
+    pub(crate) done_trail: Vec<u32>,
     pub(crate) scope_dv: Vec<(Sym, Sym)>,
     pub(crate) ops: Vec<Op>,
     pub(crate) peak: Sizes,
@@ -147,6 +151,8 @@ impl<'a> Session<'a> {
             hyps: Vec::new(),
             goals: Vec::new(),
             dvs: Vec::new(),
+            done: Vec::new(),
+            done_trail: Vec::new(),
             scope_dv: stmt.scope_dv.clone(),
             ops: Vec::new(),
             peak: Sizes::default(),
@@ -340,6 +346,7 @@ impl<'a> Session<'a> {
             metas: self.store.meta_count() as MetaId,
             goals: self.goals.len() as u32,
             conditions: self.dvs.len() as u32,
+            done: self.done_trail.len(),
             ops: self.ops.len(),
         }
     }
@@ -357,6 +364,12 @@ impl<'a> Session<'a> {
         self.store.rollback(checkpoint.mark);
         self.goals.truncate(checkpoint.goals as usize);
         self.dvs.truncate(checkpoint.conditions as usize);
+        for at in self.done_trail.drain(checkpoint.done..) {
+            if let Some(flag) = self.done.get_mut(at as usize) {
+                *flag = false;
+            }
+        }
+        self.done.truncate(checkpoint.conditions as usize);
     }
 
     /// The goals in tree order with their depth.
@@ -368,6 +381,14 @@ impl<'a> Session<'a> {
             stack.extend(self.children(goal).rev().map(|k| (k, depth + 1)));
         }
         out
+    }
+
+    /// Which stored conditions a step has found ground and held, oldest first.
+    #[doc(hidden)]
+    pub fn conditions_done(&self) -> Vec<bool> {
+        (0..self.dvs.len())
+            .map(|at| self.done.get(at) == Some(&true))
+            .collect()
     }
 
     /// The terms of each stored distinct variable condition, oldest first.

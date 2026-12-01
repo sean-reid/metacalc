@@ -155,6 +155,7 @@ ea_pass:
 	jp nz,ea_fail
 	call eg_close_equal
 	jp nz,ea_fail
+	call eg_done_commit
 	xor a
 	ld (ix+V_TRAIL),a
 	jp ea_done
@@ -378,10 +379,24 @@ ce_hyp:
 	add hl,de
 	ex de,hl
 	pop hl
+	ld a,(de)
+	cp $FF
+	jr z,ce_full
+	ld b,a
+	ld a,(hl)
+	cp $FF
+	jr z,ce_full
+	cp b
+	jr z,ce_full
+	call eg_visit
+	jr nz,ce_fail
+	jr ce_differ
+ce_full:
 	call eg_uni
 	jr z,ce_equal
 	cp EG_CONSTRUCTOR
 	jr nz,ce_fail
+ce_differ:
 	inc (ix+V_STEP)
 	jr ce_hyp
 ce_equal:

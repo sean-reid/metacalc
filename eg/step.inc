@@ -113,11 +113,42 @@ eg_leaf:
 	EG_VP(V_LEAF)
 	ret
 
-; The distinct variable check of the model: for each stored condition in order, whether its two
-; terms are ground, then whether they share a variable or hold a pair the theorem does not
-; declare. See the header for the visits. out: Z, or NZ and A = EG_DISTINCT or EG_TOO_LARGE.
+; in: A = a condition's number, HL = a set of bits. out: HL = the byte holding its bit, A = the
+; bit alone. Destroys B, C, DE.
+eg_setpos:
+	ld c,a
+	rrca
+	rrca
+	rrca
+	and $1F
+	ld e,a
+	ld d,0
+	add hl,de
+	ld a,c
+	and 7
+	ld b,a
+	ld a,1
+	ret z
+sp_shift:
+	add a,a
+	djnz sp_shift
+	ret
+
+; The distinct variable check of the model: for each stored condition in order that no step has
+; found ground and held, whether its two terms are ground, then whether they share a variable or
+; hold a pair the theorem does not declare. A step that bound no unknown older than itself looks
+; only at the conditions it made. See the header for the visits. A condition found ground and
+; held is noted in EG_NEWDONE and V_FOUND; eg_done_commit keeps it once the step is accepted.
+; out: Z, or NZ and A = EG_DISTINCT or EG_TOO_LARGE.
 eg_dv:
 	xor a
+	ld (ix+V_FOUND),a
+	ld a,(ix+V_TRAIL)
+	or a
+	ld a,0
+	jr nz,dv_from
+	ld a,(ix+V_MARK_COND)
+dv_from:
 	ld (ix+V_STEP),a
 dv_next:
 	ld a,(ix+V_STEP)
@@ -126,6 +157,11 @@ dv_next:
 	xor a
 	ret
 dv_cond:
+	EG_PTR(EG_DONE)
+	call eg_setpos
+	and (hl)
+	jp nz,dv_skip
+	ld a,(ix+V_STEP)
 	ld e,a
 	ld d,0
 	push de
@@ -137,12 +173,23 @@ dv_cond:
 	inc hl
 	ld b,(hl)
 	ld (ix+V_PAIRCNT),b
+	push af
+	call eg_bind_of
+	ld a,b
+	or c
+	jr nz,dv_walk_a
+	pop af
+	call eg_visit
+	ret nz
+	jp dv_skip
+dv_walk_a:
+	pop af
 	call eg_leaf
 	ld (ix+V_WMODE),1
 	call eg_walk
 	jr z,dv_a_ground
 	cp 1
-	jr z,dv_skip
+	jp z,dv_skip
 	ret
 dv_a_ground:
 	ld a,(ix+V_PAIRCNT)
@@ -151,7 +198,7 @@ dv_a_ground:
 	call eg_walk
 	jr z,dv_both
 	cp 1
-	jr z,dv_skip
+	jp z,dv_skip
 	ret
 dv_both:
 	EG_PTR(EG_VSET)
@@ -190,9 +237,63 @@ dv_a_set:
 	ret nz
 	call eg_pair_check
 	ret nz
+	call eg_note_done
 dv_skip:
 	inc (ix+V_STEP)
 	jp dv_next
+
+; Notes condition V_STEP in EG_NEWDONE, which the first note of a step empties as far as the
+; conditions go.
+eg_note_done:
+	ld a,(ix+V_FOUND)
+	or a
+	jr nz,nd_set
+	inc (ix+V_FOUND)
+	ld a,(ix+V_NCOND)
+	add a,7
+	rrca
+	rrca
+	rrca
+	and $1F
+	ld b,a
+	EG_PTR(EG_NEWDONE)
+	xor a
+nd_clear:
+	ld (hl),a
+	inc hl
+	djnz nd_clear
+nd_set:
+	EG_PTR(EG_NEWDONE)
+	ld a,(ix+V_STEP)
+	call eg_setpos
+	or (hl)
+	ld (hl),a
+	ret
+
+; Keeps the conditions the check of an accepted step found ground and held. Destroys all but IX.
+eg_done_commit:
+	ld a,(ix+V_FOUND)
+	or a
+	ret z
+	ld a,(ix+V_NCOND)
+	add a,7
+	rrca
+	rrca
+	rrca
+	and $1F
+	ld b,a
+	EG_PTR(EG_NEWDONE)
+	push hl
+	EG_PTR(EG_DONE)
+	pop de
+dc_or:
+	ld a,(de)
+	or (hl)
+	ld (hl),a
+	inc hl
+	inc de
+	djnz dc_or
+	ret
 
 ; in: A = a condition's number. out: C = its first unknown, B = its second. Destroys DE, HL.
 eg_cond_ids:

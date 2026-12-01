@@ -39,13 +39,16 @@ EG_HYPS             .equ EG_ARITY + EG_ARITY_SIZE
 EG_HYPS_SIZE        .equ EG_MAX_HYPS * 2
 EG_PAIRS            .equ EG_HYPS + EG_HYPS_SIZE
 EG_PAIRS_SIZE       .equ EG_MAX_PAIRS * 2
-EG_PERSIST_SIZE     .equ EG_PAIRS + EG_PAIRS_SIZE
+EG_DONE             .equ EG_PAIRS + EG_PAIRS_SIZE
+EG_DONE_SIZE        .equ (EG_MAX_CONDS + 7) / 8
+EG_PERSIST_SIZE     .equ EG_DONE + EG_DONE_SIZE
 EG_TRAIL            .equ EG_PERSIST_SIZE
 EG_TRAIL_SIZE       .equ 256
 EG_FRAMES           .equ EG_TRAIL + EG_TRAIL_SIZE
 EG_FRAMES_SIZE      .equ EG_MAX_FRAMES * 5
 EG_RANK             .equ EG_FRAMES + EG_FRAMES_SIZE
 EG_RANK_SIZE        .equ 128
+EG_NEWDONE          .equ EG_RANK + EG_RANK_SIZE - EG_DONE_SIZE
 EG_VSET             .equ EG_RANK + EG_RANK_SIZE
 EG_VSET_SIZE        .equ 32
 EG_LENS             .equ EG_VSET + EG_VSET_SIZE
@@ -85,8 +88,7 @@ V_MARK_GOAL         .equ 17
 V_MARK_UNK          .equ 18
 V_MARK_HEAP         .equ 19
 V_MARK_COND         .equ 21
-V_MARK_TRAIL        .equ 22
-V_MARK_STATE        .equ 23
+V_FOUND             .equ 22
 V_PA                .equ 24
 V_PB                .equ 30
 V_PC                .equ 36
@@ -113,7 +115,6 @@ V_SAVEFSP           .equ 75
 V_FLOOR             .equ 77
 V_MARK_NOPEN        .equ 78
 V_MARK_ENTRY        .equ 79
-V_SAVEFL            .equ 86
 V_WMODE             .equ 87
 V_LEAF              .equ 88
 V_ANUM              .equ 90

@@ -206,10 +206,13 @@ impl Session<'_> {
             self.abandon(undo, goal);
             return Err(Error::TooLarge);
         }
-        if let Err(e) = self.scan_conditions() {
-            self.abandon(undo, goal);
-            return Err(e);
-        }
+        let held = match self.scan_conditions(&undo) {
+            Ok(held) => held,
+            Err(e) => {
+                self.abandon(undo, goal);
+                return Err(e);
+            }
+        };
         let violations = match self.newly_broken(before) {
             Ok(found) => found,
             Err(e) => {
@@ -222,6 +225,7 @@ impl Session<'_> {
             metas: undo.metas..self.store.meta_count() as MetaId,
             violations,
         };
+        self.mark_done(held);
         self.ops.push(op);
         self.note_peak();
         Ok(outcome)

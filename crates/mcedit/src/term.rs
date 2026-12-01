@@ -271,6 +271,13 @@ impl<'a> Store<'a> {
         }
     }
 
+    /// Whether a metavariable that existed at `mark` was bound since.
+    pub fn bound_since(&self, mark: Mark) -> bool {
+        self.trail[mark.trail as usize..]
+            .iter()
+            .any(|&meta| meta < mark.metas)
+    }
+
     pub fn rollback(&mut self, mark: Mark) {
         for meta in self.trail.drain(mark.trail as usize..) {
             self.metas[meta as usize].bound = None;

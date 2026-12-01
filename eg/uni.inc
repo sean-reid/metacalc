@@ -24,12 +24,10 @@ eg_uni:
 	ld (ix+V_FSP),l
 	ld (ix+V_FSP+1),h
 eu_loop:
-	xor a
-	call eg_side
+	EG_AT(0)
 	call eg_deref
 	ret nz
-	ld a,1
-	call eg_side
+	EG_AT(1)
 	call eg_deref
 	ret nz
 	call eg_visit
@@ -59,25 +57,21 @@ eu_loop:
 	jr nc,eu_var
 	call eg_arity_of
 	push af
-	xor a
-	call eg_side
+	EG_AT(0)
 	inc hl
 	inc hl
 	pop af
 	push af
 	call eg_nadd
-	ld a,1
-	call eg_side
+	EG_AT(1)
 	inc hl
 	inc hl
 	pop af
 	call eg_nadd
-	xor a
-	call eg_side
+	EG_AT(0)
 	ld a,1
 	call eg_padv
-	ld a,1
-	call eg_side
+	EG_AT(1)
 	ld a,1
 	call eg_padv
 	jp eu_next
@@ -125,8 +119,7 @@ eu_bind_a:
 	call eg_skip
 	ld (ix+V_PB),l
 	ld (ix+V_PB+1),h
-	xor a
-	call eg_side
+	EG_AT(0)
 	ld a,2
 	call eg_padv
 	jr eu_consume
@@ -156,31 +149,26 @@ eu_b_unk:
 	call eg_skip
 	ld (ix+V_PA),l
 	ld (ix+V_PA+1),h
-	ld a,1
-	call eg_side
+	EG_AT(1)
 	ld a,2
 	call eg_padv
 	jr eu_consume
 eu_leaf:
 	push af
-	xor a
-	call eg_side
+	EG_AT(0)
 	pop af
 	push af
 	call eg_padv
-	ld a,1
-	call eg_side
+	EG_AT(1)
 	pop af
 	call eg_padv
 eu_consume:
-	xor a
-	call eg_side
+	EG_AT(0)
 	inc hl
 	inc hl
 	xor a
 	call eg_nadd
-	ld a,1
-	call eg_side
+	EG_AT(1)
 	inc hl
 	inc hl
 	xor a

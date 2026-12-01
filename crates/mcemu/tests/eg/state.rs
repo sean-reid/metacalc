@@ -36,6 +36,7 @@ impl State {
         v.extend(at("EG_ARITY", self.byte("V_NSYN")));
         v.extend(at("EG_HYPS", 2 * self.byte("V_NHYP")));
         v.extend(at("EG_PAIRS", 2 * self.byte("V_NPAIR")));
+        v.extend(at("EG_DONE", k("EG_DONE_SIZE")));
         v
     }
 
@@ -80,6 +81,11 @@ impl State {
     pub fn unknown(&self, id: usize) -> (usize, u8) {
         let at = k("EG_UNK") + 3 * id;
         (self.word_at(at), self.ws[at + 2])
+    }
+
+    /// Whether the check has found condition `i` ground and held.
+    pub fn condition_done(&self, i: usize) -> bool {
+        self.ws[k("EG_DONE") + i / 8] >> (i % 8) & 1 == 1
     }
 
     pub fn condition(&self, i: usize) -> (u8, u8) {

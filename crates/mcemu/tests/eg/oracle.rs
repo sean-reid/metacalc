@@ -223,6 +223,14 @@ impl<'a, 'm> Both<'a, 'm> {
                 assert_eq!(got, want, "{ctx}: condition {i}");
             }
         }
+        let done = session.conditions_done();
+        assert_eq!(done.len(), st.conds(), "{ctx}: conditions held");
+        for (i, held) in done.iter().enumerate() {
+            assert_eq!(st.condition_done(i), *held, "{ctx}: condition {i} held");
+        }
+        for i in st.conds()..8 * k("EG_DONE_SIZE") {
+            assert!(!st.condition_done(i), "{ctx}: condition {i} marked held");
+        }
         let mut open = 0;
         for g in 0..session.goal_count() {
             let goal = session.goal(g as u32).unwrap();

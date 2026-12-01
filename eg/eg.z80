@@ -11,9 +11,11 @@
 ; variables, so no term starts there and a binding of 0 is an unbound unknown. In order, with the
 ; sizes of eg/ram.inc: the variables (EG_VARS), 96 goals of 7 bytes, 255 unknowns of 3, the heap
 ; of 1,400 bytes, 192 conditions of 2, the syntax arities (128), the theorem's hypotheses (32
-; words) and its disjoint pairs (40 of 2), which are the session; then the scratch a step may
-; change: the trail (256), the frames (32 of 5), the variable ranks (128), the variable sets (32)
-; and the tree lengths with their heap offsets (33 of 4). The fixed block, 194 bytes in bank B at
+; words), its disjoint pairs (40 of 2) and a bit for each condition a step has found ground and
+; held (24 bytes), which are the session; then the scratch a step may change: the trail (256), the
+; frames (32 of 5), the variable ranks (128, of which the last 24 bytes are the conditions the
+; step in hand has found held, once the ranks are used), the variable sets (32) and the tree
+; lengths with their heap offsets (33 of 4). The fixed block, 194 bytes in bank B at
 ; EG_FIXED, holds the base of the current call (written at every entry before it is read) and the
 ; buffer lib_read fills. The spare page is never mapped by the engine: it works with the mapping
 ; the caller has, the reader maps the page only inside lib_read, and the engine touches no
@@ -31,8 +33,8 @@
 ; Interrupts and ports 5, 7 and 20 are as the caller had them on every exit, whatever the status;
 ; the reader turns interrupts off for the two hops of each read and back on. The engine runs on
 ; the caller's stack. The most any entry writes below the stack pointer it is entered with,
-; measured with every write watched over every ring proof, is 20 bytes, for eg_replay through
-; eg_apply and the reader; eg_open 16, eg_apply and eg_close 14, eg_start 12, eg_log_start 6, and
+; measured with every write watched over every ring proof, is 18 bytes, for eg_replay through
+; eg_apply and the reader; eg_open 16, eg_apply and eg_close 12, eg_start 12, eg_log_start 6, and
 ; eg_following 6, eg_resolve 8, eg_goal 2, eg_counts 0 on the fixture proofs. Each interrupt taken
 ; adds 2 and its handler's own.
 ;
@@ -114,7 +116,9 @@
 ; Visits. One visit is counted for each pair of terms examined by unification or equality after
 ; the unknowns bound at each side are followed, for each node examined by the occurs check, for
 ; each node examined by the scan of a condition's terms for unknowns and for variables, and for
-; each pair of variables looked up in the theorem's pairs. A step may make 2,048. A frame is one
+; each pair of variables looked up in the theorem's pairs. A condition an earlier step found
+; ground and held is not scanned, and a step that bound no unknown older than itself scans only
+; the conditions it made. A step may make 2,048. A frame is one
 ; side of such a pair or node that was reached through a bound unknown, held until the last node
 ; of that term is done; 32 may be held at once. crates/mcedit counts the same, and the oracle in
 ; crates/mcemu/tests/eg compares the count after every step.

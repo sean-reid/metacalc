@@ -219,6 +219,13 @@ est_fits:
 	ld (ix+V_NCOND),a
 	ld (ix+V_TRAIL),a
 	ld (ix+V_MODE),a
+	EG_PTR(EG_DONE)
+	ld d,h
+	ld e,l
+	inc de
+	ld (hl),a
+	ld bc,EG_DONE_SIZE - 1
+	ldir
 	call eg_pass_copy
 	ret nz
 	ld (ix+V_STEP),0

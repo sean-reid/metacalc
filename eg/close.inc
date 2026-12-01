@@ -61,6 +61,7 @@ ec_hyp:
 	jp nz,ea_fail
 	call eg_dv
 	jp nz,ea_fail
+	call eg_done_commit
 	ld a,(ix+V_GOALID)
 	call eg_goal_ptr
 	inc hl
