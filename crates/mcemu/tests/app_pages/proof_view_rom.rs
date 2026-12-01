@@ -16,6 +16,26 @@ const COSTS: [([u64; 4], [usize; 2]); 3] = [
     ([443_042, 1_501_538, 3_595_531, 10_578_460], [1318, 19]),
 ];
 
+/// fm_fit_each, fm_draw of the goal and fm_draw of a subgoal's line over every view, cumulative as
+/// the stages are: median, p99 and worst in T-states, for prop, then pred, then ring.
+const PARTS: [[[u64; 3]; 3]; 3] = [
+    [
+        [15_211, 176_419, 757_721],
+        [18_313, 53_532, 78_046],
+        [18_038, 27_051, 33_824],
+    ],
+    [
+        [16_609, 273_543, 757_721],
+        [20_309, 61_024, 82_765],
+        [18_558, 27_553, 33_824],
+    ],
+    [
+        [44_673, 897_810, 3_157_826],
+        [28_210, 78_628, 98_899],
+        [21_005, 32_723, 51_158],
+    ],
+];
+
 /// What each library's views gave, cumulative as the stages are: prop, then pred with prop's
 /// theorems, then ring with both.
 const COUNTS: [Counts; 3] = [
@@ -154,6 +174,8 @@ fn every_goal_of_prop_pred_and_ring_is_put_and_built_as_the_model_has_it_and_cos
             ("fm_put, mean per view", costs.puts.clone()),
             ("fm_trim", costs.trims.clone()),
             ("fm_fit_each", costs.fit.clone()),
+            ("fm_draw of the goal", costs.goal_draw.clone()),
+            ("fm_draw of a subgoal's line", costs.row_draw.clone()),
         ] {
             if each.is_empty() {
                 println!("{name} so far: {what}: no calls");
@@ -161,11 +183,38 @@ fn every_goal_of_prop_pred_and_ring_is_put_and_built_as_the_model_has_it_and_cos
             }
             each.sort_unstable();
             println!(
-                "{name} so far: {what}: {} calls, median {}, worst {}",
+                "{name} so far: {what}: {} calls, median {}, p90 {}, p99 {}, worst {}, over 200,000 {}, over 1,200,000 {}",
                 each.len(),
                 percentile(&each, 50),
-                each[each.len() - 1]
+                percentile(&each, 90),
+                percentile(&each, 99),
+                each[each.len() - 1],
+                each.iter().filter(|&&x| x > 200_000).count(),
+                each.iter().filter(|&&x| x > 1_200_000).count()
             );
+        }
+        for (k, (what, each)) in [
+            ("fm_fit_each", &costs.fit),
+            ("fm_draw of the goal", &costs.goal_draw),
+            ("fm_draw of a subgoal's line", &costs.row_draw),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut each = each.clone();
+            assert!(!each.is_empty(), "{name}: {what} was measured");
+            each.sort_unstable();
+            let got = [
+                percentile(&each, 50),
+                percentile(&each, 99),
+                each[each.len() - 1],
+            ];
+            for (g, w) in got.iter().zip(PARTS[stage][k]) {
+                assert!(
+                    g.abs_diff(w) <= w / 50,
+                    "{name}: {what} {g} against {w} within 2 percent"
+                );
+            }
         }
         let got = [
             percentile(&v, 50),

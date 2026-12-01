@@ -122,6 +122,8 @@ pub struct Run {
     pub nodes: usize,
     pub spent: Spent,
     pub folded_rows: Vec<usize>,
+    /// The T-states of each statement's fm_draw, the goal first.
+    pub drawn: Vec<u64>,
 }
 
 pub fn indent(subgoals: usize) -> usize {
@@ -281,6 +283,7 @@ pub fn run_view(
                 },
             );
             run.spent.draw += u64::from(drawn.tstates);
+            run.drawn.push(u64::from(drawn.tstates));
             assert_eq!(drawn.status(), 0, "{}: fm_draw", what(i));
         }
         if mode == Mode::Frames {
@@ -324,6 +327,9 @@ pub struct Costs {
     pub puts: Vec<u64>,
     pub trims: Vec<u64>,
     pub fit: Vec<u64>,
+    /// fm_draw of the goal, and of each subgoal's one line.
+    pub goal_draw: Vec<u64>,
+    pub row_draw: Vec<u64>,
 }
 
 /// Every goal of the theorems in `range` of `env`'s library.
@@ -381,6 +387,8 @@ pub fn every_goal(
             costs.whole.push((run.spent.all(), n, g));
             costs.drop.push(run.spent.drop);
             costs.fit.push(run.spent.fit);
+            costs.goal_draw.push(run.drawn[0]);
+            costs.row_draw.extend_from_slice(&run.drawn[1..]);
             costs.puts.push(run.spent.puts / run.put as u64);
             if run.trimmed.is_some() {
                 costs.trims.push(run.spent.trims);
