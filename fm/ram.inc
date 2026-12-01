@@ -6,7 +6,7 @@
 #endif
 
 #ifndef FM_VARS_SIZE
-FM_VARS_SIZE        .equ $E4
+FM_VARS_SIZE        .equ $EA
 #endif
 #if FM_VARS_SIZE > $100
  .error "FM_VARS_SIZE must leave the stack at FM_RAM + $100 alone"
@@ -194,6 +194,11 @@ FM_VAR(fv_tre, $DF, 2)
 FM_VAR(fv_walk, $E1, 1)
 FM_VAR(fv_fall, $E2, 1)
 FM_VAR(fv_gen, $E3, 1)
+FM_VAR(fv_um, $E4, 1)
+FM_VAR(fv_ub, $E5, 5)
+; Nonzero once an unknown is loaded, until the store is emptied. It is byte 4 of fv_nohdr, which fm_clear
+; zeroes and nothing reads while a statement is selected or when no node table is built.
+fv_unk              .equ fv_nohdr + 4
 
 FM_OPEN_MAGIC       .equ $464D
 FM_OWNED            .equ $4F46
@@ -205,9 +210,11 @@ FM_PUT_TREE         .equ $FE
 FM_RAM_TREE         .equ $FF
 FM_SPACE            .equ 2
 FM_ELLIPSIS         .equ 7
+FM_UNKNOWN          .equ 4
 FM_COUNTED          .equ 1
 FM_CLIPPED          .equ 2
 FM_PAD_VAR          .equ 4
+FM_UNK_FLAGS        .equ FM_PAD_VAR | (1<<FM_ELLIPSIS) | (1<<FM_UNKNOWN)
 FM_MODE_TOGGLE      .equ 2
 
 FM_OK               .equ 0
