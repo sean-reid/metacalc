@@ -9,6 +9,8 @@ pub const MOVE_BUDGET: u32 = 300_000;
 pub const OPEN_BUDGET: u32 = 1_800_000;
 /// 200 ms at 6 MHz.
 pub const LINE: u64 = 1_200_000;
+/// The slow line, 100 ms at 6 MHz.
+pub const SLOW_LINE: u64 = 600_000;
 
 /// What one open cost and showed.
 pub struct Open {
@@ -77,9 +79,17 @@ pub fn report(m: &Meter) {
         m.opens.iter().filter(|o| o.marked).count()
     );
     println!(
-        "opens with no pending frame {} of {}",
+        "opens with no pending frame {} of {}, over {SLOW_LINE} with no pending frame {}, under it with one {}",
         m.opens.iter().filter(|o| !o.slowed).count(),
-        m.opens.len()
+        m.opens.len(),
+        m.opens
+            .iter()
+            .filter(|o| o.total > SLOW_LINE && !o.slowed)
+            .count(),
+        m.opens
+            .iter()
+            .filter(|o| o.total <= SLOW_LINE && o.slowed)
+            .count()
     );
     let missed = m
         .opens

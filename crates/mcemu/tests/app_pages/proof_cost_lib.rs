@@ -17,7 +17,7 @@ pub struct Pin {
     counts: [usize; 4],
     moves: &'static [(&'static str, usize, [u64; 3], usize)],
     open: [u64; 4],
-    over: [usize; 4],
+    over: [usize; 7],
     pop: [u64; 3],
 }
 
@@ -25,7 +25,7 @@ pub struct Figures {
     counts: [usize; 4],
     moves: Vec<(String, usize, [u64; 3], usize)>,
     open: [u64; 4],
-    over: [usize; 4],
+    over: [usize; 7],
     pop: [u64; 3],
 }
 
@@ -64,6 +64,9 @@ fn figures(m: &Meter) -> Figures {
             count(&|o| o.marked),
             count(&|o| o.total > LINE && !o.marked),
             count(&|o| o.total <= LINE && o.marked),
+            count(&|o| o.slowed),
+            count(&|o| o.total > SLOW_LINE && !o.slowed),
+            count(&|o| o.total <= SLOW_LINE && o.slowed),
         ],
         pop: [
             percentile(&pops, 50),
@@ -88,7 +91,7 @@ fn check(name: &str, got: &Figures, want: &Pin) {
     );
     assert_eq!(
         got.over, want.over,
-        "{name}: over the budget, marked, missed, false alarms"
+        "{name}: over the budget, marked, mark missed, mark false alarms, pending, pending missed, pending false alarms"
     );
     let seen: Vec<(&str, usize)> = got.moves.iter().map(|m| (m.0.as_str(), m.1)).collect();
     let pinned: Vec<(&str, usize)> = want.moves.iter().map(|m| (m.0, m.1)).collect();
@@ -135,13 +138,14 @@ fn dump(m: &Meter, name: &str) {
     let mut out = format!("t\t{}\t{}\n", m.theorems, m.nodes);
     for o in &m.opens {
         out += &format!(
-            "o\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            "o\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
             o.total,
             u8::from(o.marked),
             o.account,
             o.theorem,
             o.place,
-            o.goal
+            o.goal,
+            u8::from(o.slowed)
         );
     }
     for (case, v) in &m.moves {
@@ -173,7 +177,7 @@ fn load(names: &[&str]) -> Meter {
                     theorem: f[4].parse().unwrap(),
                     place: f[5].parse().unwrap(),
                     goal: f[6].parse().unwrap(),
-                    slowed: false,
+                    slowed: f[7] == "1",
                     parts: Vec::new(),
                 }),
                 "m" => m
@@ -215,9 +219,9 @@ const PINS: [(&str, Pin); 6] = [
                     0,
                 ),
             ],
-            open: [562862, 802643, 1617548, 2765800],
-            over: [33, 160, 4, 21],
-            pop: [327724, 530875, 750196],
+            open: [427815, 773649, 1381352, 2310977],
+            over: [26, 122, 2, 33, 669, 12, 0],
+            pop: [327850, 531145, 750571],
         },
     ),
     (
@@ -248,9 +252,9 @@ const PINS: [(&str, Pin); 6] = [
                     0,
                 ),
             ],
-            open: [599600, 1174548, 2403023, 3691968],
-            over: [246, 714, 73, 21],
-            pop: [316798, 536880, 923953],
+            open: [464265, 1057845, 2033744, 2984840],
+            over: [164, 503, 51, 52, 1986, 217, 0],
+            pop: [316924, 537150, 924328],
         },
     ),
     (
@@ -287,9 +291,9 @@ const PINS: [(&str, Pin); 6] = [
                     0,
                 ),
             ],
-            open: [1057780, 3148577, 7233325, 16552645],
-            over: [3438, 5106, 619, 15],
-            pop: [303239, 831965, 1767320],
+            open: [984174, 2651730, 5572041, 12486972],
+            over: [2859, 4656, 518, 36, 7998, 665, 0],
+            pop: [303365, 832187, 1767761],
         },
     ),
     (
@@ -332,9 +336,9 @@ const PINS: [(&str, Pin); 6] = [
                     0,
                 ),
             ],
-            open: [1069193, 2770593, 6336938, 14399363],
-            over: [3405, 5325, 484, 6],
-            pop: [303025, 725061, 1206703],
+            open: [995111, 2318347, 5008704, 11119423],
+            over: [2647, 4716, 510, 58, 8002, 721, 0],
+            pop: [303103, 725331, 1206973],
         },
     ),
     (
@@ -377,9 +381,9 @@ const PINS: [(&str, Pin); 6] = [
                     0,
                 ),
             ],
-            open: [1085471, 2980814, 6555445, 13261269],
-            over: [3631, 5566, 522, 14],
-            pop: [303817, 750196, 1522220],
+            open: [1021972, 2511034, 5170582, 9996122],
+            over: [2860, 4987, 488, 28, 8344, 743, 0],
+            pop: [303895, 750571, 1522937],
         },
     ),
     (
@@ -422,27 +426,34 @@ const PINS: [(&str, Pin); 6] = [
                     0,
                 ),
             ],
-            open: [1073749, 2949741, 6696600, 16552645],
-            over: [10474, 15997, 1625, 35],
-            pop: [303448, 797180, 1767320],
+            open: [999767, 2482967, 5305913, 12486972],
+            over: [8366, 14359, 1516, 122, 24344, 2129, 0],
+            pop: [303526, 797402, 1767761],
         },
     ),
 ];
 
-fn pinned(name: &str) -> Option<&'static Pin> {
-    PINS.iter().find(|p| p.0 == name).map(|p| &p.1)
+fn pinned(name: &str) -> &'static Pin {
+    &PINS
+        .iter()
+        .find(|p| p.0 == name)
+        .unwrap_or_else(|| panic!("{name} has no pin"))
+        .1
 }
 
 fn whole(name: &str, stage: usize, start: usize, step: usize) {
     let m = walk(stage, start, step);
+    assert_eq!(
+        m.marks_drawn,
+        m.opens.iter().filter(|o| o.marked).count(),
+        "{name}: every mark the walk saw drawn is an open's"
+    );
     println!("{name}:");
     report(&m);
     dump(&m, name);
     let f = figures(&m);
     println!("{name} pin: {}", literal(&f));
-    if let Some(p) = pinned(name) {
-        check(name, &f, p);
-    }
+    check(name, &f, pinned(name));
 }
 
 #[test]
@@ -483,7 +494,5 @@ fn on_the_reference_os_the_three_thirds_of_ring_together_cost_this_much() {
     report(&m);
     let f = figures(&m);
     println!("ring pin: {}", literal(&f));
-    if let Some(p) = pinned("ring") {
-        check("ring", &f, p);
-    }
+    check("ring", &f, pinned("ring"));
 }
