@@ -294,10 +294,10 @@ mod proof_calls;
 mod proof_caps;
 #[path = "app_pages/proof_gen.rs"]
 mod proof_gen;
-#[path = "app_pages/proof_order.rs"]
-mod proof_order;
 #[path = "app_pages/proof_notices.rs"]
 mod proof_notices;
+#[path = "app_pages/proof_order.rs"]
+mod proof_order;
 #[path = "app_pages/proof_pins.rs"]
 mod proof_pins;
 #[path = "app_pages/proof_rig.rs"]
@@ -308,10 +308,10 @@ mod proof_smoke;
 mod proof_states;
 #[path = "app_pages/proof_view.rs"]
 mod proof_view;
-#[path = "app_pages/proof_walk.rs"]
-mod proof_walk;
 #[path = "app_pages/proof_view_rom.rs"]
 mod proof_view_rom;
+#[path = "app_pages/proof_walk.rs"]
+mod proof_walk;
 #[path = "app_pages/proof_widths.rs"]
 mod proof_widths;
 #[path = "app_pages/pw_goal_rom.rs"]

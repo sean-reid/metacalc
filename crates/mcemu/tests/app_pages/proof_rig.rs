@@ -119,7 +119,11 @@ impl Prover {
         let before = list.shown();
         let drew = list.ui.idle();
         let want = list.shown();
-        assert_eq!(list.ui.depth(), depth, "an idle call keeps the stack's depth");
+        assert_eq!(
+            list.ui.depth(),
+            depth,
+            "an idle call keeps the stack's depth"
+        );
         if drew {
             list.run.shell.expect_model(before, want.clone());
             list.run.shell.expect_idle_frame();
@@ -130,7 +134,11 @@ impl Prover {
         list.run.run(20_000);
         let blits = list.run.blits();
         list.run.run(300_000);
-        assert_eq!(list.run.blits(), blits, "nothing is drawn after the view settled");
+        assert_eq!(
+            list.run.blits(),
+            blits,
+            "nothing is drawn after the view settled"
+        );
         assert_eq!(list.run.depth(), list.ui.depth());
         drew
     }
@@ -212,7 +220,11 @@ impl Prover {
             list.run.m().resume(100);
             waited += 100;
         }
-        assert_eq!(list.run.scr_keys(), before + 1, "{scan:02X} reached scr_key");
+        assert_eq!(
+            list.run.scr_keys(),
+            before + 1,
+            "{scan:02X} reached scr_key"
+        );
         seen
     }
 
@@ -240,7 +252,11 @@ impl Prover {
             self.frames += 1;
         } else {
             list.run.run(300_000);
-            same_frame(&format!("after {scan:02X}, none drawn"), &list.run.frame(), &want);
+            same_frame(
+                &format!("after {scan:02X}, none drawn"),
+                &list.run.frame(),
+                &want,
+            );
         }
         assert_eq!(list.run.depth(), list.ui.depth(), "after {scan:02X}: depth");
         let _ = (blits, now_pending);
@@ -260,7 +276,11 @@ impl Prover {
         assert_eq!(frame[0], KIND_PROOF, "{at}: the kind");
         let place = u64::from(frame[4]) | u64::from(frame[5]) << 8 | u64::from(frame[6]) << 16;
         assert_eq!(place + 1, now.place, "{at}: the place");
-        assert_eq!(usize::from(frame[7]), now.selected, "{at}: the selected subgoal");
+        assert_eq!(
+            usize::from(frame[7]),
+            now.selected,
+            "{at}: the selected subgoal"
+        );
         assert_eq!(frame[8] & 1 == 1, now.on_goal, "{at}: on the goal");
         let scroll = usize::from(u16::from_le_bytes([frame[9], frame[10]]));
         assert_eq!(scroll, now.scroll, "{at}: the scroll");

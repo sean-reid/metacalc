@@ -74,7 +74,11 @@ fn visit(p: &mut Prover, c: &mut Counts, depth: usize) {
             c.opens += 1;
             p.same_position("back");
             let back = p.at_model().unwrap();
-            assert_eq!((back.place, back.selected), (here.place, here.selected), "Left selects the child");
+            assert_eq!(
+                (back.place, back.selected),
+                (here.place, here.selected),
+                "Left selects the child"
+            );
         }
         let before = p.at_model().unwrap();
         p.press(DOWN, Key::Down);
@@ -99,7 +103,10 @@ fn every_key_at_every_node_of_the_fixture_proofs_is_the_models() {
         .filter(|&n| lib.goals(n).is_ok())
         .take(4)
         .collect();
-    assert!(!shown.is_empty(), "the fixture has theorems the model shows");
+    assert!(
+        !shown.is_empty(),
+        "the fixture has theorems the model shows"
+    );
     let mut c = Counts::default();
     for n in shown {
         let mut p = Prover::at(built, n);

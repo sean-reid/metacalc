@@ -89,12 +89,18 @@ fn clear_pops_at_each_phase_and_the_theorem_screen_draws_as_the_model_does() {
         p.why();
         p.allow(calls as u8);
         let seen = p.tap_key(CLEAR);
-        assert_eq!(seen, seq[calls], "the key interrupted the phase after {calls} calls");
+        assert_eq!(
+            seen, seq[calls],
+            "the key interrupted the phase after {calls} calls"
+        );
         let list = &mut p.w.list;
         let before = list.shown();
         list.ui.press(Key::Clear);
         let want = list.shown();
-        assert_ne!(want, before, "the model's theorem screen replaces the proof's");
+        assert_ne!(
+            want, before,
+            "the model's theorem screen replaces the proof's"
+        );
         list.run.shell.expect_model(before, want.clone());
         let frame = list.run.next_blit();
         same_frame("CLEAR in an open", &frame, &want);
@@ -102,7 +108,10 @@ fn clear_pops_at_each_phase_and_the_theorem_screen_draws_as_the_model_does() {
         assert_eq!(list.run.depth(), list.ui.depth());
         list.run.run(3_000_000);
         let app = &mut list.run.shell.app;
-        assert!(is(app, "kv_ready", "FM_OWNED"), "fm is the app's again after {calls} calls");
+        assert!(
+            is(app, "kv_ready", "FM_OWNED"),
+            "fm is the app's again after {calls} calls"
+        );
         cut.push(seen);
     }
     for phase in PHASES {
@@ -118,7 +127,10 @@ fn left_is_remembered_through_the_first_phases_and_lands_on_the_parent_with_the_
         assert_eq!(child.path.len(), 1);
         p.allow(calls as u8);
         let seen = p.tap_key(LEFT);
-        assert_eq!(seen, phase, "LEFT interrupted the phase after {calls} calls");
+        assert_eq!(
+            seen, phase,
+            "LEFT interrupted the phase after {calls} calls"
+        );
         p.w.list.ui.press(Key::Left);
         p.settle();
         p.same_position("after Left");
@@ -143,12 +155,23 @@ fn enter_the_arrows_and_the_folds_are_dropped_while_an_open_runs() {
             let mut p = child_pending();
             p.allow(calls as u8);
             let seen = p.tap_key(scan);
-            assert_eq!(seen, phase, "{key:?} interrupted the phase after {calls} calls");
+            assert_eq!(
+                seen, phase,
+                "{key:?} interrupted the phase after {calls} calls"
+            );
             let list = &mut p.w.list;
             let before = list.shown();
             list.ui.press(key);
-            assert_eq!(list.shown(), before, "the model drops {key:?} while pending");
-            assert_eq!(list.run.top_kind(), KIND_PROOF, "{key:?} left the screen alone");
+            assert_eq!(
+                list.shown(),
+                before,
+                "the model drops {key:?} while pending"
+            );
+            assert_eq!(
+                list.run.top_kind(),
+                KIND_PROOF,
+                "{key:?} left the screen alone"
+            );
             p.settle();
             p.same_position("after a dropped key");
         }
