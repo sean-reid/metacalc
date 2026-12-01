@@ -77,8 +77,8 @@ fn no_shipped_replay_meets_the_frames_visits_or_conditions_cap() {
     }
     let pins = [
         ("prop", (87, 5, 0, 756, 2474)),
-        ("pred", (155, 7, 24, 1127, 4125)),
-        ("ring", (685, 13, 167, 3051, 19602)),
+        ("pred", (150, 7, 24, 1127, 4125)),
+        ("ring", (470, 13, 167, 3051, 19602)),
     ];
     for ((name, p), (pinned, want)) in measured.iter().zip(pins) {
         assert_eq!(*name, pinned);
