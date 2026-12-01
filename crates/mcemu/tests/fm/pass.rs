@@ -117,7 +117,7 @@ fn the_pass_after_a_draw_with_no_cursor_gives_the_frame_of_a_draw_with_the_curso
                         let rows: Vec<usize> = rects.iter().map(|r| r.row).collect();
                         let mut mask = 0u8;
                         for r in &rects {
-                            let at = i16::from(row) + r.row as i16;
+                            let at = row + r.row as i16;
                             if (i16::from(window.0)..i16::from(window.1)).contains(&at)
                                 && at < 8
                                 && x + r.x < 96
@@ -145,8 +145,8 @@ fn the_pass_after_a_draw_with_no_cursor_gives_the_frame_of_a_draw_with_the_curso
                         tally.hidden += usize::from(hidden(&expr, folds, node));
                         tally.several += usize::from(rects.len() > 1);
                         tally.undrawn += usize::from(mask == 0);
-                        let top = i16::from(row) + *rows.iter().min().unwrap() as i16;
-                        let bottom = i16::from(row) + *rows.iter().max().unwrap() as i16;
+                        let top = row + *rows.iter().min().unwrap() as i16;
+                        let bottom = row + *rows.iter().max().unwrap() as i16;
                         tally.cut_top +=
                             usize::from(top < i16::from(window.0) && bottom >= i16::from(window.0));
                         tally.cut_bottom +=

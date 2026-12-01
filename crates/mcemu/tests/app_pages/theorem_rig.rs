@@ -297,10 +297,10 @@ impl Walker {
         list.log.push(key);
         let want = list.shown();
         let drew = want != before || list.ui.depth() != depth;
-        if let (true, Some(mirror)) = (drew, self.mirror.as_ref()) {
-            if let Some(mask) = theorem_mask(&state, &list.ui.state(), mirror, (&before, &want)) {
-                list.run.shell.expect_mask(mask);
-            }
+        if let (true, Some(mirror)) = (drew, self.mirror.as_ref())
+            && let Some(mask) = theorem_mask(&state, &list.ui.state(), mirror, (&before, &want))
+        {
+            list.run.shell.expect_mask(mask);
         }
         if drew {
             list.run.shell.expect_model(before.clone(), want.clone());
@@ -446,10 +446,10 @@ impl Walker {
         list.log.push(key);
         let want = list.shown();
         let drew = want != before || list.ui.depth() != depth;
-        if let (true, Some(mirror)) = (drew, self.mirror.as_ref()) {
-            if let Some(mask) = theorem_mask(&state, &list.ui.state(), mirror, (&before, &want)) {
-                list.run.shell.expect_mask(mask);
-            }
+        if let (true, Some(mirror)) = (drew, self.mirror.as_ref())
+            && let Some(mask) = theorem_mask(&state, &list.ui.state(), mirror, (&before, &want))
+        {
+            list.run.shell.expect_mask(mask);
         }
         if drew {
             list.run.shell.expect_model(before.clone(), want.clone());
