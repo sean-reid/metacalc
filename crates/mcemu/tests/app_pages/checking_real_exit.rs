@@ -189,7 +189,7 @@ fn on_the_reference_os_a_check_holds_off_the_power_down_and_the_refresh_after_it
         "a check of {end} assertions took {:.1} s with no power down",
         timing.total as f64 / 1e6
     );
-    let crc = run.crc_calls();
+    let calls = run.kernel_calls();
     // The shell now waits for a key, where the OS's auto power down fires.
     let mut seconds = 0;
     while run.m().in_port(3) & 0x10 == 0 {
@@ -207,14 +207,23 @@ fn on_the_reference_os_a_check_holds_off_the_power_down_and_the_refresh_after_it
     let frame = run.shell.app.peek(UI_FRAME, FRAME_LEN);
     let values = expected_values(built, &verdicts, end);
     shows("after the wake", &frame, &checking_model(built, &values, 0));
-    assert_eq!(run.crc_calls(), crc, "no CRC run");
+    let mut woken = calls;
+    woken[3] += 1;
+    woken[4] += 1;
+    assert_eq!(
+        run.kernel_calls(),
+        woken,
+        "no CRC run, no verify: the wake adds check_begin's init and reset"
+    );
 }
+
+/// Where `hook_key_wait` keeps its counter and its code.
+pub const KEY_WAIT_COUNTER: u16 = 0xBCC0;
+pub const KEY_WAIT_HOOK: u16 = 0xBCD0;
 
 /// Counts every entry of app_key: its first instructions, `ei` and the bcall of _GetKey, run from
 /// RAM, which counts and goes on at the same place.
 fn hook_key_wait(m: &mut Machine, built: &Built) -> u16 {
-    const COUNTER: u16 = 0xBCC0;
-    const HOOK: u16 = 0xBCD0;
     let at = built.label("app_key");
     let page = &mcemu::decode_app(&built.file).unwrap()[0];
     let original = &page[usize::from(at - 0x4000)..usize::from(at - 0x4000) + 4];
@@ -247,7 +256,7 @@ fn hook_key_wait(m: &mut Machine, built: &Built) -> u16 {
             r1,
         ],
     );
-    let [h0, h1] = HOOK.to_le_bytes();
+    let [h0, h1] = KEY_WAIT_HOOK.to_le_bytes();
     m.load_flash(BASE, usize::from(at - 0x4000), &[0xC3, h0, h1]);
-    COUNTER
+    KEY_WAIT_COUNTER
 }
