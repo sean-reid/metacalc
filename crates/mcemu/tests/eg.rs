@@ -1,0 +1,49 @@
+#[path = "eg/bind.rs"]
+mod bind;
+#[path = "eg/caps.rs"]
+mod caps;
+#[path = "eg/cost.rs"]
+mod cost;
+#[path = "eg/exits.rs"]
+mod exits;
+#[path = "eg/faults.rs"]
+mod faults;
+#[path = "eg/library.rs"]
+mod library;
+#[path = "eg/log.rs"]
+mod log;
+#[path = "eg/mirror.rs"]
+mod mirror;
+#[path = "eg/moves.rs"]
+mod moves;
+#[path = "eg/oracle.rs"]
+mod oracle;
+#[path = "eg/ports.rs"]
+mod ports;
+#[path = "eg/profile.rs"]
+mod profile;
+#[path = "eg/refusals.rs"]
+mod refusals;
+#[path = "eg/replay.rs"]
+mod replay;
+#[allow(dead_code)]
+#[path = "eg/rig.rs"]
+mod rig;
+#[path = "eg/snap.rs"]
+mod snap;
+#[path = "eg/snap_cost.rs"]
+mod snap_cost;
+#[path = "eg/snap_lib.rs"]
+mod snap_lib;
+#[path = "eg/snap_rule.rs"]
+mod snap_rule;
+#[path = "eg/stack.rs"]
+mod stack;
+#[path = "eg/start.rs"]
+mod start;
+#[allow(dead_code)]
+#[path = "eg/state.rs"]
+mod state;
+#[allow(dead_code)]
+#[path = "reader/support.rs"]
+mod support;

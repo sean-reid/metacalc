@@ -175,3 +175,6 @@ call_iff_off:
 #ifdef WITH_PW
 #include "pw/pw.z80"
 #endif
+#ifdef WITH_ENGINE
+#include "eg/eg.z80"
+#endif

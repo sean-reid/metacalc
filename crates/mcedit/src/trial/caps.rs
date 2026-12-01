@@ -6,6 +6,8 @@ pub const MAX_GOALS: usize = 96;
 pub const MAX_UNKNOWNS: usize = 255;
 /// Bytes of term heap.
 pub const MAX_HEAP: usize = 1400;
+/// Stored distinct variable conditions.
+pub const MAX_CONDITIONS: usize = 192;
 /// Variables the finish may try across all its unknowns in one step.
 pub const MAX_ASSIGNS: usize = 400;
 
@@ -15,6 +17,7 @@ pub enum Cap {
     Goals,
     Unknowns,
     Heap,
+    Conditions,
 }
 
 /// What a session has made, in the units the calculator holds it in.
@@ -27,6 +30,8 @@ pub struct Counts {
     /// Bytes of term heap: a syntax node or a variable of the theorem one byte, an unknown leaf
     /// two.
     pub heap: usize,
+    /// Distinct variable conditions stored, a pair of an applied assertion for each.
+    pub conditions: usize,
 }
 
 impl Counts {
@@ -36,6 +41,7 @@ impl Counts {
             goals: 1,
             unknowns: 0,
             heap: nodes(&parsed.conclusion) + parsed.hyps.iter().map(|t| nodes(t)).sum::<usize>(),
+            conditions: 0,
         }
     }
 
@@ -51,7 +57,19 @@ impl Counts {
             .filter(|&&h| db.stmt(h).kind == Kind::Float)
             .count();
         let leaves = |tree: &Tree| with_unknowns(db, tree);
+        let frame = &db.stmt(assertion).frame;
+        let mandatory = |v| {
+            frame
+                .hyps
+                .iter()
+                .any(|&h| db.stmt(h).kind == Kind::Float && db.stmt(h).expr[1] == v)
+        };
         Counts {
+            conditions: frame
+                .dv
+                .iter()
+                .filter(|&&(x, y)| mandatory(x) && mandatory(y))
+                .count(),
             goals: parsed.hyps.len(),
             unknowns: floats,
             heap: leaves(&parsed.conclusion) + parsed.hyps.iter().map(|t| leaves(t)).sum::<usize>(),
@@ -64,6 +82,7 @@ impl Counts {
             goals: self.goals + cost.goals,
             unknowns: self.unknowns + cost.unknowns,
             heap: self.heap + cost.heap,
+            conditions: self.conditions + cost.conditions,
         };
         if next.goals > MAX_GOALS {
             Err(Cap::Goals)
@@ -71,6 +90,8 @@ impl Counts {
             Err(Cap::Unknowns)
         } else if next.heap > MAX_HEAP {
             Err(Cap::Heap)
+        } else if next.conditions > MAX_CONDITIONS {
+            Err(Cap::Conditions)
         } else {
             Ok(next)
         }

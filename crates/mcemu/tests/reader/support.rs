@@ -244,7 +244,7 @@ impl Rig {
         }
     }
 
-    fn outcome(&mut self, tstates: u32) -> Out {
+    pub fn outcome(&mut self, tstates: u32) -> Out {
         self.spent = tstates;
         let at = |name: &str| label_in(self.image, name);
         let out = self.peek(at("OUT_AF"), 0x0F);

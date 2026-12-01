@@ -1,0 +1,253 @@
+; The editor's engine: the terms, goals, unknowns and distinct variable conditions of a proof in
+; progress, built from the library through the reader and checked as crates/mcedit's Trial does. It
+; has no screen and keeps no state outside the workspace. Built so far: start a session on a
+; theorem, apply an assertion to a goal, close a goal with a hypothesis, the step log with open,
+; replay in slices, undo by replay or by a saved copy of the session, a goal's entry, the counts, a
+; term as bytes and the goal that follows another. Not built: the finish that binds the unknowns
+; left, the candidate scan.
+;
+; Memory. The workspace, EG_SIZE bytes (7,670), is placed by the caller anywhere in the memory the
+; caller sees and passed in IX at every entry. Everything stored in it is an offset from its base,
+; so it may move between calls; the engine keeps no address of it across a return. Offset 0 holds
+; the variables, so no term starts there and a binding of 0 is an unbound unknown. In order, with
+; the sizes of eg/ram.inc: the variables (EG_VARS), 96 goals of 7 bytes, 255 unknowns of 3, the
+; heap of 1,400 bytes, 192 conditions of 2 and a bit for each condition a step has found ground
+; and held (24 bytes), which are the first 3,345 bytes, to EG_ARITY, what eg_save copies; then the
+; syntax arities (128), the theorem's hypotheses (32 words) and its disjoint pairs (40 of 2), which
+; eg_start sets and no step changes, so the copy leaves them out; these seven tables are the
+; session, 3,617 bytes. Then the scratch a step may change (708 bytes): the trail (256), the frames
+; (32 of 5), the variable ranks (128, of which the last 24 bytes are the conditions the step in hand
+; has found held, once the ranks are used), the variable sets (32) and the tree lengths with their
+; heap offsets (33 of 4); then the copy, EG_SNAP, 3,345 bytes. The fixed block, 194 bytes in bank B
+; at EG_FIXED, holds the base of the current call (written at every entry before it is read) and
+; the buffer lib_read fills. The spare page is never mapped by the engine: it works with the mapping
+; the caller has, the reader maps the page only inside lib_read, and the engine touches no
+; workspace byte while it does.
+;
+; Terms. A term is the library's preorder tree: 00h to 7Eh a syntax index whose arity (EG_ARITY)
+; says how many subterms follow, 80h to FEh the theorem's variable of that index less 80h, and an
+; unknown is the leaf FFh and its id. A goal entry is the term's offset (2), the state in bits 0
+; and 1 of byte 2 (0 open, 1 applied, 2 closed) with the children in bits 2 to 7, the assertion
+; number or the hypothesis index (2), the first unknown of the apply and the first child. An
+; unknown entry is the offset of its binding (2) and the index of the variable it renames.
+;
+; Calling. Every entry takes IX = the workspace and returns A = the status, the zero flag set
+; exactly when A is 0, with IY kept and every other register destroyed. The reader must be open,
+; except for eg_save and eg_restore, which do not touch it.
+; The reader is reached through EG_CALL, a call and then IX loaded again from EG_BASE, because the
+; app's cross-page stub destroys IX. IY is kept because nothing here writes it; in the app that
+; rests on the stub keeping it. lib_arities is handed the 128 bytes at EG_ARITY inside the
+; workspace: the workspace must lie so that those bytes clear the reader's state block and its
+; bounce buffer and do not end at $FFFF, or eg_start answers the reader's status 2, and the whole
+; workspace must not wrap past $FFFF: base + EG_SIZE is at most $10000. Built with
+; EG_FIXED_BASE set to an address, every entry takes the workspace base from that constant and
+; IX must equal it (the image eg_fixed_test); EG_BASE is still written.
+; Port 7 is the app's, RAM page 81h in bank B, whenever an entry runs. Interrupts and ports 5, 7 and
+; 20 are as the caller had them on every exit, whatever the status;
+; the reader turns interrupts off for the two hops of each read and back on. The engine runs on
+; the caller's stack. The most any entry writes below the stack pointer it is entered with, with
+; every write watched, is 18 bytes, for eg_replay through eg_apply: the log pointer and the budget it holds (4), the call
+; to eg_apply (2) and eg_apply's own deepest chain, eg_pass_headed (2), eg_scan (2), eg_mark (2)
+; and its three pushes (6). The reader's documented worst, 16 bytes below its return address, would
+; give 6 + 2 + 16 = 24 from eg_replay; no run reaches it, so the reader's calls from the engine
+; stay within 10 below their return address. Over every ring proof: eg_replay 18, eg_open 16,
+; eg_apply 12, eg_close 12, eg_start 12, eg_log_start 6, eg_log_append 2, eg_log_screen 2. On the
+; fixture proofs only (a1i, t1, bk): eg_undo 16 (its 4 and eg_start's 12), eg_restore 4 (the cut
+; of the log), eg_save 2, eg_following 6, eg_resolve 8, eg_goal 2, eg_counts 0, and eg_close 10,
+; where the ring's 12 is the figure to rely on. Each interrupt taken adds 2 and its handler's own.
+;
+;   eg_start      in:  HL = the number of a theorem with trees
+;                 out: A = status. Reads the counts, the syntax arities, the theorem's record and
+;                      trees; puts its hypotheses and then its conclusion on the heap, with the
+;                      variables kept as variables; goal 0 open. EG_LIBRARY for more than 127
+;                      variables, 127 syntax axioms or 16,384 assertions, a tree of more than 192
+;                      bytes or one that is not whole, a pair symbol that is not a variable, more
+;                      than 32 essential hypotheses, or a conclusion with no symbol or whose first
+;                      symbol, the typecode kept in V_PROV, is not a constant; EG_THEOREM for an
+;                      axiom, a theorem with no tree or more than 40 disjoint pairs; the reader's
+;                      status 5 for a number past the library; EG_CAP_HEAP when the statement
+;                      passes 1,400 bytes. A start that is refused leaves no session (EG_NO_SESSION
+;                      from the entries below). A start leaves no copy of eg_save.
+;   eg_apply      in:  A = a goal, HL = an assertion number, DE = 0 or a hook
+;                 out: A = status, EG_LIBRARY among them for a tree that is not whole, a pair count
+;                      that passes the conditions cap by wrapping 16 bits, a pair symbol that is
+;                      not a variable of the assertion's statement, or a conclusion with no
+;                      symbol; on 0 HL = the visits the step made and E = the goals left open.
+;                      The first accepted step after eg_save makes the copy valid.
+;                      The hook is called with HL = the number and returns A nonzero when the
+;                      assertion is barred; it keeps IY.
+;   eg_close      in:  A = a goal, HL = the index of an essential hypothesis of the theorem
+;                 out: as eg_apply.
+;
+;   The log is the caller's buffer of EG_LOG_MAX (304) bytes, passed in HL at each entry and kept by
+;   none: the header of crates/mcedit's Trial::save (16 bytes, 3 a step, the sum).
+;   eg_log_start  in:  HL = the log. out: A = status; the header of the session's theorem, no steps.
+;   eg_log_append in:  HL = the log, A = a goal with 80h on a group's first step, DE = the step's
+;                      word. out: A = 0, or EG_TOO_LARGE at 96 steps, the log untouched. The sum
+;                      is kept up without a pass.
+;   eg_log_screen in:  HL = the log, A = the goal on screen, FFh none. out: A = 0.
+;   eg_open       in:  HL = the log, BC = its length. out: A = 0 with a session started, or
+;                      EG_BAD_LOG with B = EG_LOG_LENGTH to EG_LOG_REPLAY (the model's Saved
+;                      variants in its order; a log over 304 bytes is a length) and DE = the step
+;                      for a tag, a group mark or a number that cannot replay; or eg_start's
+;                      status. A refused open leaves no session: V_STATE is not EG_LIVE and every
+;                      entry answers EG_NO_SESSION.
+;   eg_replay     in:  HL = the log, BC = the most steps, 0 for all. out: 0 done, EG_MORE a slice
+;                      that left steps, or EG_BAD_LOG with B = EG_LOG_REPLAY, C = the step's own
+;                      status and DE = its position, the session gone. The index is V_RINDEX.
+;                      The log is read again at every step and trusted only as far as eg_apply and
+;                      eg_close trust their arguments: whatever its bytes become between two
+;                      slices, a goal, an assertion number or a hypothesis index that does not fit
+;                      is that step's own refusal, and the engine writes only in the workspace.
+;                      A step count over 96 at the entry of a slice is EG_BAD_LOG with
+;                      B = EG_LOG_LENGTH, DE = 0, the session gone; a step whose tag is neither an
+;                      apply nor a close (bit 7 of its word) is EG_BAD_LOG with B = EG_LOG_TAG and
+;                      DE = its position, the session gone, as eg_open reports it.
+;   eg_undo       in:  HL = the log. out: 0 with E = the goal the group began on, the log cut
+;                      before it and a fresh session for eg_replay; EG_UNDO_NONE (also for a step
+;                      count over 96, high byte included), the session, the copy and the log as
+;                      they were but the scratch variables V_PA to V_PA+4 and EG_BASE, which
+;                      eg_cut has written; or eg_start's status with the log cut and no session.
+;
+;   eg_save       out: A = 0, or EG_NO_SESSION with nothing changed. Copies the first EG_SNAP_SIZE
+;                      (3,345) bytes of the workspace, the session but for the arities, the
+;                      hypotheses and the pairs, to EG_SNAP, and notes the copy as saved. Writes
+;                      those and the base word at EG_BASE, touches no port and not the reader.
+;   eg_restore    in:  HL = the log. out: A = 0 with D = 0 and E = the goal the last group began on:
+;                      the log is cut before that group as eg_undo cuts it (the step count and the
+;                      sum; both call eg_cut), the copy is back over the session and is gone.
+;                      EG_NO_SESSION; EG_NO_SNAP when the copy is not valid, nothing changed;
+;                      EG_UNDO_NONE when no step of the log has the group mark, the session, the
+;                      copy and the log as they were and the copy still valid (the scratch
+;                      variables V_PA to V_PA+4 may differ). Writes the log, the first
+;                      EG_SNAP_SIZE bytes of the workspace and the base word at EG_BASE, touches
+;                      no port and not the reader.
+;   The copy, V_SNAP, is 0 none, 1 saved, 2 valid. It is valid when it was taken before the last
+;   group of the log and has not been used. eg_save makes it 1; the first step eg_apply or eg_close
+;   accepts makes it 2; a refused step leaves it as it was; eg_restore consumes a valid one. A group
+;   of only refused steps leaves it 1: the session and the log are as they were, the copy of the
+;   group before is gone, and eg_restore answers EG_NO_SNAP, so the undo that follows is eg_undo's
+;   and takes the older group by replay. eg_start, eg_open (a refused one too), eg_replay and an
+;   eg_undo that finds a group leave none. The caller calls eg_save before the first step of a key
+;   press, appends every accepted step to the log with 80h on the first, and undoes, or rolls a group
+;   back after a later step is refused, with eg_restore: it must not call it for a step the log
+;   could not take (EG_TOO_LARGE at 96 steps), which the caller tests for before it steps.
+;   The engine cannot check that the copy was taken before the last group: V_SNAP stays 2 for any
+;   number of groups. A caller that makes a second group without a new eg_save and then restores
+;   gets the session as it was before the first of them with only the last group cut from the log,
+;   a wrong session. The caller saves before every group.
+;   V_RINDEX, the steps eg_replay has done, is what it was at eg_save after a restore, 0 after
+;   eg_undo, and the log's count once eg_replay has run through the log. eg_replay goes on from V_RINDEX, so it is called only
+;   on a session just opened or just undone: after steps made directly, or after a restore, it
+;   would apply steps the session already holds, and answer EG_BAD_LOG or a wrong session.
+;
+;   What the units after this one call. The screens: eg_goal (A = a goal; HL = its 7 byte entry,
+;   whose first word is the term's offset), eg_counts, eg_following and eg_resolve. The scan: the
+;   same and eg_apply with a hook. The finish: eg_resolve for each goal and eg_counts for the
+;   unknowns. All take IX = the workspace and answer EG_NO_SESSION when there is none.
+;   eg_goal       in:  A = a goal. out: 0 and HL = the entry's address, or EG_NO_GOAL; the address is
+;                      good until the workspace moves.
+;   eg_counts     out: B = goals, C = unknowns, D = goals open, E = conditions, HL = heap bytes used.
+;   eg_following  in:  A = a goal, FFh for none. out: 0 and E = the open goal after it in tree order,
+;                      wrapping, a goal that is an unbound unknown behind the others; FFh when none
+;                      is open. The same as crates/mcedit's Session::following. Uses the trail area.
+;   eg_resolve    in:  HL = a term's offset (a goal entry's first word, an unknown's binding), DE =
+;                      where to write, BC = the room. out: 0, BC = bytes written, the term in
+;                      preorder with each bound unknown replaced by its binding and an unbound one
+;                      kept as FFh and its id; EG_TOO_LARGE past the room (the bytes before are
+;                      written, no more) or past 32 bindings that are not the last subterm of their
+;                      context; EG_NO_TERM for an offset outside the heap's used bytes.
+;
+; Undo is: try eg_restore; on EG_NO_SNAP call eg_undo and then eg_replay in slices.
+;
+; Refusals, in the order a step is checked: EG_NO_SESSION, EG_BARRED, EG_NO_GOAL, EG_NOT_OPEN,
+; EG_NOT_ASSERTION for a number past the library, EG_LIBRARY when the record's pair count and the
+; conditions stored wrap 16 bits (checked as soon as the record is read, before the typecode),
+; EG_NOT_ASSERTION for an assertion whose conclusion starts with a symbol other than the theorem's
+; typecode, a corrupt first symbol included (one short read of the library at each apply, which
+; makes every syntax axiom a refusal), EG_FORWARD (not before the theorem, read
+; before any tree), EG_NOT_ASSERTION again for an assertion with no tree, which the model reports as
+; its Syntax error, EG_BARE (the goal is an unbound unknown), an assertion of more than 32
+; essential hypotheses (EG_LIBRARY), the caps in the order
+; EG_CAP_GOALS (96), EG_CAP_UNKNOWNS (255), EG_CAP_HEAP (1,400), EG_CAP_CONDS (192; a corrupt pair
+; count whose sum with the stored conditions does not wrap lands here), then
+; unification (EG_CONSTRUCTOR, EG_OCCURS), the distinct variable check (EG_DISTINCT), and the
+; closing of new goals equal to a hypothesis; the frames and visits caps (EG_TOO_LARGE) are met in
+; whichever of those three reaches them first. A close is checked as EG_NO_SESSION, EG_NO_GOAL,
+; EG_NOT_OPEN, EG_NO_HYP, unification, the distinct variable check. A step refused by the reader
+; answers the reader's status. A refused step changes only scratch: the bytes above the tops of
+; the goal, unknown, heap and condition tables, the transient region from EG_TRAIL, and every
+; variable but V_NGOAL, V_NUNK, V_HEAP, V_NCOND, V_NHYP, V_NPAIR, V_THEOREM, V_NSYN, V_NCONST,
+; V_NOPEN, V_STATE, V_SNAP and V_PROV.
+;
+; Visits. One visit is counted for each pair of terms examined by unification or equality after
+; the unknowns bound at each side are followed, for each node examined by the occurs check, for
+; each node examined by the scan of a condition's terms for unknowns and for variables, and for
+; each pair of variables looked up in the theorem's pairs. A condition an earlier step found
+; ground and held is not scanned, and a step that bound no unknown older than itself scans only
+; the conditions it made. A step may make 2,048. A frame is one
+; side of such a pair or node that was reached through a bound unknown, held until the last node
+; of that term is done; 32 may be held at once. crates/mcedit counts the same, and the oracle in
+; crates/mcemu/tests/eg compares the count after every step.
+;
+; The library. At most 127 variables, 127 syntax axioms and 16,384 assertions; no syntax axiom has
+; a disjoint pair (the engine does not look); a record's floats are exactly the variables of its
+; statement, so the trees of an assertion are its essential hypotheses and conclusion; the
+; variables of an assertion rise with their index as the floats do.
+; The provable typecode is the first symbol of the theorem's conclusion; eg_start keeps it in V_PROV.
+
+#include "eg/ram.inc"
+
+EG_BARRED           .equ 80
+EG_NO_GOAL          .equ 81
+EG_NOT_OPEN         .equ 82
+EG_NOT_ASSERTION    .equ 83
+EG_FORWARD          .equ 84
+EG_NO_HYP           .equ 85
+EG_BARE             .equ 86
+EG_CAP_GOALS        .equ 87
+EG_CAP_UNKNOWNS     .equ 88
+EG_CAP_HEAP         .equ 89
+EG_CONSTRUCTOR      .equ 90
+EG_OCCURS           .equ 91
+EG_DISTINCT         .equ 92
+EG_TOO_LARGE        .equ 93
+EG_MORE             .equ 94
+EG_BAD_LOG          .equ 95
+EG_LIBRARY          .equ 96
+EG_THEOREM          .equ 97
+EG_UNDO_NONE        .equ 98
+EG_CAP_CONDS        .equ 99
+EG_NO_SESSION       .equ 100
+EG_NO_TERM          .equ 101
+EG_NO_SNAP          .equ 102
+
+EG_LOG_LENGTH       .equ 1
+EG_LOG_MAGIC        .equ 2
+EG_LOG_VERSION      .equ 3
+EG_LOG_LIBRARY      .equ 4
+EG_LOG_SUM          .equ 5
+EG_LOG_THEOREM      .equ 6
+EG_LOG_TAG          .equ 7
+EG_LOG_MARK         .equ 8
+EG_LOG_REPLAY       .equ 9
+
+; A reader call; the cross-page stub destroys IX, so the base is loaded again after it.
+#macro EG_CALL(target)
+	call target
+	ld ix,(EG_BASE)
+#endmacro
+
+#include "eg/read.inc"
+#include "eg/copy.inc"
+#include "eg/start.inc"
+#include "eg/unify.inc"
+#include "eg/walk.inc"
+#include "eg/uni.inc"
+#include "eg/step.inc"
+#include "eg/apply.inc"
+#include "eg/close.inc"
+#include "eg/log.inc"
+#include "eg/replay.inc"
+#include "eg/undo.inc"
+#include "eg/order.inc"

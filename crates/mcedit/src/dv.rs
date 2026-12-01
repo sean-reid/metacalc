@@ -1,6 +1,6 @@
 use crate::error::Error;
 use crate::export::Step;
-use crate::session::Session;
+use crate::session::{Checkpoint, Session};
 use crate::term::{Head, TermId};
 use mcpack::mm::{Kind, StmtId, Sym};
 use std::collections::HashMap;
@@ -51,6 +51,16 @@ pub(crate) struct Broken {
 pub(crate) struct Info {
     ground: bool,
     vars: Vec<Sym>,
+}
+
+/// What the scan found of one stored condition.
+enum Scanned {
+    /// A term still holds an unbound unknown.
+    Open,
+    /// Both terms are ground and the pair is as the theorem declares.
+    Held,
+    /// A shared variable or an undeclared pair.
+    Broken,
 }
 
 pub(crate) type Cache = HashMap<TermId, Rc<Info>>;
@@ -237,6 +247,113 @@ impl Session<'_> {
         }
         add(fresh);
         Ok(found)
+    }
+
+    /// The visits a calculator makes checking the stored conditions, counted on the metered
+    /// store; nothing when it is not metered. Conditions go in stored order and the scan stops
+    /// at the first broken one, which `newly_broken` then reports. A condition found ground and
+    /// held by an earlier step is not looked at again, and when the step bound no metavariable
+    /// that existed before it, neither is any condition that existed before it. For the others:
+    /// a visit for each node of the first term in preorder, stopping at the first unbound
+    /// unknown, and the same for the second when the first is ground; when both are ground, the
+    /// same visits again while their variables are collected, then a visit for each pair of one
+    /// variable of each term, the first term's variables ascending outermost, stopping at the
+    /// first pair the theorem does not declare disjoint. The two terms having a variable in
+    /// common is decided before the pairs. Frames are counted as for `unify`. The cap refuses
+    /// with `TooLarge`. Out come the conditions this scan found ground
+    /// and held; the step marks them once it is accepted.
+    pub(crate) fn scan_conditions(&self, undo: &Checkpoint) -> Result<Vec<u32>, Error> {
+        let mut found = Vec::new();
+        if !self.store.metered() {
+            return Ok(found);
+        }
+        let old = if self.store.bound_since(undo.mark) {
+            0
+        } else {
+            undo.conditions as usize
+        };
+        for (at, cond) in self.dvs.iter().enumerate().skip(old) {
+            if self.done.get(at) == Some(&true) {
+                continue;
+            }
+            match self.scan_condition(cond)? {
+                Scanned::Broken => break,
+                Scanned::Held => found.push(at as u32),
+                Scanned::Open => {}
+            }
+        }
+        Ok(found)
+    }
+
+    /// Marks the conditions `scan_conditions` found.
+    pub(crate) fn mark_done(&mut self, found: Vec<u32>) {
+        self.done.resize(self.dvs.len(), false);
+        for at in found {
+            self.done[at as usize] = true;
+            self.done_trail.push(at);
+        }
+    }
+
+    fn scan_condition(&self, cond: &DvCond) -> Result<Scanned, Error> {
+        let (mut xs, mut ys) = (Vec::new(), Vec::new());
+        if !self.scan(cond.a, 0, None)? || !self.scan(cond.b, 0, None)? {
+            return Ok(Scanned::Open);
+        }
+        self.scan(cond.a, 0, Some(&mut xs))?;
+        self.scan(cond.b, 0, Some(&mut ys))?;
+        xs.sort_unstable();
+        xs.dedup();
+        ys.sort_unstable();
+        ys.dedup();
+        if xs.iter().any(|x| ys.contains(x)) {
+            return Ok(Scanned::Broken);
+        }
+        for &x in &xs {
+            for &y in &ys {
+                if !self.store.visit(0) {
+                    return Err(Error::TooLarge);
+                }
+                if self.scope_dv.binary_search(&pair(x, y)).is_err() {
+                    let dummy = !self.vars.is_mandatory(x) || !self.vars.is_mandatory(y);
+                    if !(self.open_dv && dummy) {
+                        return Ok(Scanned::Broken);
+                    }
+                }
+            }
+        }
+        Ok(Scanned::Held)
+    }
+
+    /// One scan of a term; whether it holds no unbound unknown, adding its variables to `vars`
+    /// when given.
+    fn scan(
+        &self,
+        term: TermId,
+        frames: usize,
+        mut vars: Option<&mut Vec<Sym>>,
+    ) -> Result<bool, Error> {
+        let walked = self.store.walk(term);
+        let frames = frames + usize::from(walked != term);
+        if !self.store.visit(frames) {
+            return Err(Error::TooLarge);
+        }
+        match self.store.head(walked) {
+            Some(Head::Var(v)) => {
+                if let Some(out) = vars {
+                    out.push(v);
+                }
+                Ok(true)
+            }
+            Some(Head::App(_)) => {
+                for &kid in self.store.children(walked) {
+                    if !self.scan(kid, frames, vars.as_deref_mut())? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
     }
 
     fn check_condition(&self, cond: &DvCond, cache: &mut Cache, report: &mut Report) {
