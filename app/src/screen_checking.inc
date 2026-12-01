@@ -40,10 +40,14 @@
 ; Stack, from the shell's call of scr_idle to its return, interrupts off at the call: bytes written below
 ; the stack pointer there, scr_idle's return address counted. The shell's dispatch peaks at 10 before
 ; checking_idle, which starts with 4 on the stack; a figure above 10 is checking_idle's, its own use 4
-; fewer. By call (stay, redraw, chunk, CRC run's end, finishing step, after the finish): stub OS 28, 28,
-; 14, 30, 28, 10; reference OS 42, 42, 14, 44, 42, 10. The deepest, 30 and 44, includes the ON and
-; CK_PAUSED stops, and on the stub OS a table lost, a reader failure and the damaged notice; the reference
-; OS ran prop and two ON stops. An interrupt adds the handler's bytes: at the deepest instruction 34 stub, 54 reference.
+; fewer. By call (stay, redraw, chunk, CRC run's end, finishing step, after the finish): stub OS 36, 36,
+; 16, 38, 36, 10; reference OS 50, 50, 16, 52, 50, 10. A step that stays is 8 deeper than with the job
+; on the entry page: 4 for the call of the job through far_check_step and 4 for the job's call of
+; the store through its far entry. The stops: ON at the idle point 32 on the stub OS and 40 on the
+; reference OS; CK_PAUSED from the steps 34 stub, from the CRC run 28 stub and 40 reference; a table
+; lost or a reader failure 34 stub; the damaged notice 16 stub. The deepest, 38 and 52, is the call
+; that ends the CRC run. An interrupt adds the handler's bytes, 4 on the stub OS and 10 on the
+; reference OS: 42 and 62 at the deepest instruction.
 ; Cost of scr_draw and ui_blit for a frame, cold, in T-states. Stub OS: 130,588 reading, 149,994 steps with
 ; a label, 125,546 finished, 128,861 damaged notice. Reference OS: 131,758, 156,351, 129,558.
 ; checking_draw   clears the canvas, stages checking_block, builds the strings in APP_TEXT and draws. done
