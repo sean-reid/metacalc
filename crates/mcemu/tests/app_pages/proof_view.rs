@@ -432,19 +432,19 @@ mod tests {
 
     /// What every goal of the fixture proofs gave, exactly.
     const FIXTURE: Counts = Counts {
-        theorems: 61,
-        refused: 1,
-        views: 202,
+        theorems: 62,
+        refused: 0,
+        views: 203,
         replaced: 71,
         hypotheses: 70,
-        roots: 61,
-        whole: 202,
+        roots: 62,
+        whole: 203,
         left_out: 0,
         statements_left_out: 0,
         trimmed: 0,
         put_refused: 0,
-        tokens: 3954,
-        nodes: 2174,
+        tokens: 3960,
+        nodes: 2177,
     };
 
     #[test]
