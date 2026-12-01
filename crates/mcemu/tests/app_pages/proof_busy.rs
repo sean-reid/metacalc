@@ -11,7 +11,7 @@ use crate::theorem_rig::KIND_THEOREM;
 use crate::ui_support::same_frame;
 use mcui::Key;
 
-fn var(p: &mut Prover, name: &str) -> u16 {
+pub fn var(p: &mut Prover, name: &str) -> u16 {
     let at = p.w.list.run.shell.app.label(name);
     p.w.list
         .run
@@ -21,41 +21,81 @@ fn var(p: &mut Prover, name: &str) -> u16 {
         .fold(0u16, |v, &b| v << 8 | u16::from(b))
 }
 
-fn equate(p: &Prover, name: &str) -> u16 {
+pub fn equate(p: &Prover, name: &str) -> u16 {
     p.w.list.run.shell.app.label(name)
 }
 
-fn cost(p: &mut Prover) -> u16 {
+pub fn cost(p: &mut Prover) -> u16 {
     var(p, "PVW_COST")
 }
 
-fn set_cost(p: &mut Prover, to: u16) {
+pub fn set_cost(p: &mut Prover, to: u16) {
     let at = equate(p, "PVW_COST");
     p.w.list.run.shell.app.poke(at, &to.to_le_bytes());
 }
 
-fn flags(p: &mut Prover) -> u8 {
+pub fn flags(p: &mut Prover) -> u8 {
     p.w.list.run.byte("PVW_FLAGS")
 }
 
-fn sent(p: &mut Prover) -> u8 {
+pub fn sent(p: &mut Prover) -> u8 {
     p.w.list.run.shell.finish_frame();
     let at = equate(p, "ui_sent");
     p.w.list.run.peek(at, 1)[0]
 }
 
-/// A goal over 31 subgoals, pending, no idle call made.
+/// A goal over 31 subgoals, pending with the pending frame shown and no phase run: the account is the slow
+/// line less one call's estimate and one, and the idle call that carried it over drew the frame.
 fn pending() -> Prover {
     let (built, n) = fan31();
     let mut p = held(built, n);
     p.gate_loud();
+    slow_up(&mut p);
     p
 }
 
+/// From a quiet start: the account just over the slow line before the first call, which that call answers by
+/// drawing the pending frame, and the model told the frame is up.
+pub fn slow_up(p: &mut Prover) {
+    let (line, fm, start) = (
+        equate(p, "PVW_SLOW_LINE"),
+        equate(p, "PVW_C_FM"),
+        equate(p, "PVW_START"),
+    );
+    assert_eq!((cost(p), flags(p) & 4), (0, 0), "a quiet start");
+    let phase = p.w.list.run.byte("PVW_PHASE");
+    set_cost(p, line - fm + 1);
+    call(p);
+    assert_eq!(cost(p), line - fm + 1 + start, "the account");
+    assert_eq!(flags(p) & 4, 4, "the pending frame is shown");
+    assert_eq!(
+        p.w.list.run.byte("PVW_PHASE"),
+        phase,
+        "the call has not run"
+    );
+    p.w.list.ui.set_slow(true);
+}
+
 /// One idle call, run and let finish.
-fn call(p: &mut Prover) {
+pub fn call(p: &mut Prover) {
     p.allow(1);
     p.w.list.run.shell.finish_frame();
+}
+
+#[test]
+fn the_slow_line_is_a_hundred_milliseconds_at_6_mhz_and_the_busy_line_twice_it() {
+    let p = held(fan31().0, fan31().1);
+    let (slow, busy, unit) = (
+        u64::from(equate(&p, "PVW_SLOW_LINE")),
+        u64::from(equate(&p, "PVW_BUSY_LINE")),
+        u64::from(equate(&p, "PVW_UNIT")),
+    );
+    assert!(
+        (600_000..600_000 + unit).contains(&(slow * unit)),
+        "{} T-states",
+        slow * unit
+    );
+    assert_eq!(busy, 2 * slow);
 }
 
 #[test]
@@ -157,8 +197,7 @@ fn clear_after_the_mark_pops_to_the_theorem_screen_whole() {
 fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture() {
     let (built, n) = fan31();
     let busy_title = {
-        let mut p = held(built, n);
-        p.gate_loud();
+        let mut p = pending();
         let line = equate(&p, "PVW_BUSY_LINE");
         set_cost(&mut p, line);
         call(&mut p);
@@ -174,6 +213,7 @@ fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture
     p.w.list.run.run(200_000);
     assert_eq!(p.w.list.run.byte("PVW_PHASE"), 9, "F1 started the refit");
     assert_eq!(cost(&mut p), 0, "F1 starts the account over");
+    assert_eq!(flags(&mut p) & 4, 4, "F1 never shows a pending frame");
     let line = equate(&p, "PVW_BUSY_LINE");
     let est = equate(&p, "PVW_C_FM");
     let _ = est;
@@ -189,7 +229,7 @@ fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture
     assert!(mask_counts_of(KIND_PROOF).is_empty());
 }
 
-fn at_phase(p: &mut Prover, phase: u8) {
+pub fn at_phase(p: &mut Prover, phase: u8) {
     for _ in 0..200 {
         if p.w.list.run.byte("PVW_PHASE") == phase {
             return;
@@ -207,7 +247,7 @@ fn byte(p: &mut Prover, name: &str) -> u8 {
 /// of the statement fm_nodes does next, 24 a token of the store for fm_fit_each. The stub libraries hold no goal of
 /// hundreds of tokens, so the node case writes the count the estimate reads, PVW_GTOK, and the call it then runs
 /// is the real fm_nodes on the small goal.
-fn estimate(p: &mut Prover, phase: u8) -> u16 {
+pub fn estimate(p: &mut Prover, phase: u8) -> u16 {
     if phase == 9 {
         return 24 * var(p, "PVW_TOK");
     }
@@ -228,6 +268,7 @@ fn the_mark_comes_before_a_whole_call_whose_estimate_carries_the_account_over_th
         let line = equate(&pending(), "PVW_BUSY_LINE");
         for over in [false, true] {
             let mut p = pending();
+            set_cost(&mut p, 0);
             at_phase(&mut p, phase);
             if phase == 8 {
                 assert_eq!((byte(&mut p, "PVW_I"), byte(&mut p, "PVW_INSTORE")), (0, 1));

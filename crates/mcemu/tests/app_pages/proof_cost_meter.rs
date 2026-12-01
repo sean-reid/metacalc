@@ -14,6 +14,8 @@ pub const LINE: u64 = 1_200_000;
 pub struct Open {
     pub total: u64,
     pub marked: bool,
+    /// The pending frame was drawn before the settled one.
+    pub slowed: bool,
     pub account: u16,
     pub theorem: usize,
     pub place: u32,
@@ -73,6 +75,11 @@ pub fn report(m: &Meter) {
             .map_or(worst.theorem.to_string(), Clone::clone),
         worst.place + 1,
         m.opens.iter().filter(|o| o.marked).count()
+    );
+    println!(
+        "opens with no pending frame {} of {}",
+        m.opens.iter().filter(|o| !o.slowed).count(),
+        m.opens.len()
     );
     let missed = m
         .opens

@@ -80,12 +80,14 @@ pir_done:
 	or a
 	ret
 
-; In: HL = the account to start from. Starts the busy account over for an open or a refit: PVW_COST is HL and the
-; mark is not shown. Destroys HL.
+; Starts the busy account over for an open a key started or an F1 refit: PVW_COST is 0, neither the pending frame
+; nor the mark is shown. Out: HL = PVW_FLAGS. Destroys HL.
 proof_account:
+	ld hl, 0
 	ld (PVW_COST), hl
 	ld hl, PVW_FLAGS
 	res 1, (hl)
+	res 2, (hl)
 	ret
 
 ; In: IX = the frame. Out: bit 0 of byte 8 set exactly when the node has no subgoal. Destroys AF.

@@ -5,8 +5,12 @@
 ; In: HL = the frame, interrupts on. Out: A and carry as scr_idle takes them, interrupts on: SCR_STAY with carry set
 ; while a phase is left, SCR_REDRAW with carry clear when the view is settled or a notice has replaced the screen,
 ; SCR_STAY with carry clear when nothing is pending (PVW_PHASE is 0: the routine reads it and returns, 2 bytes of
-; stack). Before a call while the mark is not shown it adds the call's estimate (screen_proof_cost.inc) to PVW_COST and, when
-; that passes PVW_BUSY_LINE, answers SCR_REDRAW with carry set and scr_patch 2 instead of running the phase: the mark, once. Runs the one phase PVW_PHASE names, each a routine below that ends the call by jumping to pi_goto, pi_notice,
+; stack). Before a call while the mark is not shown it adds the call's estimate (screen_proof_cost.inc) to PVW_COST.
+; When the sum passes PVW_SLOW_LINE and the pending frame has not been drawn (bit 2 of PVW_FLAGS) it answers
+; SCR_REDRAW with carry set, scr_patch 0, instead of running the phase: the draw is the pending frame, once, and
+; PVW_COST becomes the account before the call plus PVW_START. With the pending frame drawn, a sum past
+; PVW_BUSY_LINE answers SCR_REDRAW with carry set and scr_patch 2 instead of running the phase: the mark, once.
+; Runs the one phase PVW_PHASE names, each a routine below that ends the call by jumping to pi_goto, pi_notice,
 ; pi_error or returning its own answer. Destroys AF BC DE HL IX. Writes PVW_FRAME, then what its phase writes.
 proof_idle:
 	ld (PVW_FRAME), hl
@@ -16,25 +20,44 @@ proof_idle:
 	ld hl, PVW_FLAGS
 	bit 1, (hl)
 	jr nz, pi_run
-	ld a, (PVW_PHASE)
 	call proof_estimate
 	ld de, (PVW_COST)
 	add hl, de
 	jr nc, pi_account
 	ld hl, 0FFFFh
 pi_account:
-	ld (PVW_COST), hl
+	ld a, (PVW_FLAGS)
+	ld de, PVW_SLOW_LINE + 1
+	bit 2, a
+	jr z, pi_line
 	ld de, PVW_BUSY_LINE + 1
+pi_line:
+	push hl
 	or a
 	sbc hl, de
-	jr c, pi_run
+	pop hl
+	jr c, pi_store
+	bit 2, a
+	jr z, pi_slow
+	ld (PVW_COST), hl
 	ld hl, PVW_FLAGS
 	set 1, (hl)
 	ld a, 2
 	ld (scr_patch), a
+	jr pi_redraw
+pi_slow:
+	ld hl, PVW_FLAGS
+	set 2, (hl)
+	ld hl, (PVW_COST)
+	ld de, PVW_START
+	add hl, de
+	ld (PVW_COST), hl
+pi_redraw:
 	ld a, SCR_REDRAW
 	scf
 	ret
+pi_store:
+	ld (PVW_COST), hl
 pi_run:
 	ld a, (PVW_PHASE)
 	add a, a

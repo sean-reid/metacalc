@@ -328,12 +328,16 @@ mod proof_refresh;
 mod proof_refusals;
 #[path = "app_pages/proof_rig.rs"]
 mod proof_rig;
+#[path = "app_pages/proof_slow.rs"]
+mod proof_slow;
 #[path = "app_pages/proof_smoke.rs"]
 mod proof_smoke;
 #[path = "app_pages/proof_states.rs"]
 mod proof_states;
 #[path = "app_pages/proof_tall.rs"]
 mod proof_tall;
+#[path = "app_pages/proof_tc.rs"]
+mod proof_tc;
 #[path = "app_pages/proof_view.rs"]
 mod proof_view;
 #[path = "app_pages/proof_view_rom.rs"]

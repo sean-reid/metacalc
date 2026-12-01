@@ -95,6 +95,10 @@ impl Proof {
         })
     }
 
+    pub(crate) fn is_pending(&self) -> bool {
+        self.pending
+    }
+
     fn lib<'a>(&self, ctx: &'a Ctx) -> &'a Lib {
         &ctx.libs[self.library]
     }

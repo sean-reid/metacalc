@@ -20,9 +20,11 @@ const LEFT: u8 = 3;
 const ENTER: u8 = 5;
 const CLEAR: u8 = 6;
 /// The median over the sample's 1,043 opens of what each part of an open cost, in T-states.
-const PHASES: [(&str, u64); 11] = [
-    ("pending draw", 47_439),
-    ("pending blit", 73_787),
+const PHASES: [(&str, u64); 13] = [
+    ("quiet draw", 0),
+    ("quiet blit", 0),
+    ("pending draw", 0),
+    ("pending blit", 0),
     ("FM", 8_018),
     ("WALK0", 66_233),
     ("FIND", 11_105),
@@ -81,6 +83,7 @@ fn settle(
     mut parts: Vec<(&'static str, u32)>,
 ) {
     let mut marked = false;
+    let mut slowed = false;
     for _ in 0..2_000 {
         let phase = read(rom, "PVW_PHASE", 1)[0];
         let d = call(rom, "proof_idle", 0);
@@ -94,6 +97,8 @@ fn settle(
             total += u64::from(both);
             let (dn, bn) = if patch == 2 {
                 ("mark draw", "mark blit")
+            } else if more {
+                ("pending draw", "pending blit")
             } else {
                 ("settled draw", "settled blit")
             };
@@ -105,6 +110,10 @@ fn settle(
                 m.marks_drawn += 1;
             } else {
                 assert_eq!(patch, 0);
+                if more {
+                    assert!(!slowed, "the pending frame is drawn once");
+                    slowed = true;
+                }
             }
         }
         if !more {
@@ -116,6 +125,7 @@ fn settle(
             m.opens.push(Open {
                 total,
                 marked,
+                slowed,
                 account,
                 theorem,
                 place,
@@ -137,13 +147,14 @@ fn open_root(rom: &mut Rom, m: &mut Meter, theorem: usize) {
     let app = &mut rom.list.run.shell.app;
     app.poke(rom.stack + 48, &frame);
     app.poke(rom.count, &[4]);
-    app.poke(rom.tag, &[0, 0]);
+    app.poke(rom.tag, &[1, 0x40]);
     let entered = call(rom, "proof_enter", 0);
+    assert_eq!(read(rom, "PVW_FLAGS", 1)[0] & 4, 0, "a quiet open");
     let (pending, draw, blit) = timed_frame_split(&mut rom.list.run.shell.app);
     let parts = vec![
         ("key or enter", entered.tstates),
-        ("pending draw", draw),
-        ("pending blit", blit),
+        ("quiet draw", draw),
+        ("quiet blit", blit),
     ];
     settle(
         rom,
@@ -157,20 +168,9 @@ fn open_root(rom: &mut Rom, m: &mut Meter, theorem: usize) {
 /// A key on the settled view that opens another: the key, the pending frame, the idle calls.
 fn open_by(rom: &mut Rom, m: &mut Meter, key: u8, theorem: usize) {
     let d = call(rom, "proof_key", key);
-    assert_eq!(d.status(), 1, "the key redraws");
-    let (pending, draw, blit) = timed_frame_split(&mut rom.list.run.shell.app);
-    let parts = vec![
-        ("key or enter", d.tstates),
-        ("pending draw", draw),
-        ("pending blit", blit),
-    ];
-    settle(
-        rom,
-        m,
-        u64::from(d.tstates) + u64::from(pending),
-        theorem,
-        parts,
-    );
+    assert_eq!(d.status(), 0, "the key leaves the old picture up");
+    let parts = vec![("key or enter", d.tstates)];
+    settle(rom, m, u64::from(d.tstates), theorem, parts);
 }
 
 fn case_of(was: (u8, bool, u16), now: (u8, bool, u16)) -> String {

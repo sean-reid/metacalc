@@ -11,11 +11,11 @@
 ; In: A = the key, HL = the frame. Out: A = the action, SCR_POP for CLEAR, SCR_PUSH for F3 when the by row names an
 ; assertion. While a phase is left LEFT and F2 go up (when the find has not run they are only counted in the high four
 ; bits of byte 8, for the idle routine to act on when it has, up to 15) and every other key is dropped. Else UP, DOWN,
-; ENTER, RIGHT, LEFT, F1, F2, F3 and CLEAR as the model. SCR_REDRAW exactly when the picture changes, with
-;   scr_patch 0.
-; F1 answers SCR_STAY: it sets the mode to refit, flips bit 1 of byte 8 and starts PH_FIT, whose idle call redraws. A
-; Left or F2 that goes up answers SCR_REDRAW only when the view was settled and starts the open again at PH_FM. At the
-; root they do nothing. Destroys AF BC DE HL IX.
+; ENTER, RIGHT, LEFT, F1, F2, F3 and CLEAR as the model. SCR_REDRAW exactly when the picture changes:
+; UP and DOWN that move answer it with scr_patch 1. ENTER, RIGHT, LEFT and F2 that start an open answer SCR_STAY, since
+; the old picture stays up until the open is slow (screen_proof.inc), and start the account at 0 (proof_account).
+; F1 answers SCR_STAY: it sets the mode to refit, flips bit 1 of byte 8 and starts PH_FIT, whose idle call redraws; it
+; sets bit 2 of PVW_FLAGS, so that no pending frame is drawn. At the root LEFT and F2 do nothing. Destroys AF BC DE HL IX.
 proof_key:
 	ld c, a
 	cp KEY_CLEAR
@@ -72,9 +72,8 @@ pky_left:
 	ld a, b
 	or a
 	jr nz, pky_stay
-	ld hl, PVW_START
 	call proof_account
-	ld a, SCR_REDRAW
+	xor a
 	ret
 pky_ask:
 	ld a, (ix + 8)
@@ -123,9 +122,8 @@ pky_enter:
 	ld (ix + 8), a
 	ld a, PH_FM
 	ld (PVW_PHASE), a
-	ld hl, PVW_START
 	call proof_account
-	ld a, SCR_REDRAW
+	xor a
 	ret
 
 pky_fold:
@@ -135,8 +133,8 @@ pky_fold:
 	ld (ix + 8), a
 	ld a, PH_FIT
 	ld (PVW_PHASE), a
-	ld hl, 0
 	call proof_account
+	set 2, (hl)
 	xor a
 	ret
 

@@ -168,14 +168,14 @@ fn the_enter_the_draw_and_every_phase_of_the_idle_routine_keep_interrupts_and_th
             let mut p = Prover::theorem(built, n);
             let [key, enter, draw] = trace_why(&mut p, mask, speed);
             let got = crate::theorem_depth::kept("why", &[key, enter, draw], speed, mask);
-            assert_eq!(got, 28, "speed {speed}");
+            assert_eq!(got, 8, "speed {speed}");
             assert_eq!(
                 (key.depth, key.action),
                 (8, 2),
                 "F3 on the theorem screen pushes"
             );
             assert_eq!((enter.depth, enter.action), (2, 0), "the enter");
-            assert_eq!((draw.depth, draw.action), (28, 0), "the pending draw");
+            assert_eq!((draw.depth, draw.action), (4, 0), "the quiet draw");
             let mut p = held(built, n);
             close_fm(&mut p);
             let closed = trace_open(&mut p, mask, speed);
@@ -227,7 +227,12 @@ fn a_notice_uses_the_stack_the_headers_state() {
         "the notice replaces the screen"
     );
     assert_eq!(idle[&3][0].action, 1, "a redraw");
+    let draw = p.w.trace("notice_draw", true, 0);
+    assert_eq!(draw.depth, NOTICE_DRAW_DEPTH, "notice_draw's stack");
 }
+
+/// The stack of notice_draw in bytes from the return address down on the stub OS.
+const NOTICE_DRAW_DEPTH: u16 = 22;
 
 #[test]
 fn every_key_keeps_interrupts_and_the_speed_and_uses_the_stack_the_headers_state() {
@@ -248,7 +253,7 @@ fn every_key_keeps_interrupts_and_the_speed_and_uses_the_stack_the_headers_state
             let (pa, ra) = match scan {
                 CLEAR => (3, 3),
                 F3 => (0, 2),
-                UP | DOWN | ENTER | RIGHT => (0, 1),
+                UP | DOWN => (0, 1),
                 _ => (0, 0),
             };
             assert_eq!(
@@ -285,7 +290,7 @@ fn the_longest_stretch_with_interrupts_off_in_a_walk_slice_and_a_build_slice() {
     println!("stub OS, interrupts off: whole open {all:?}, with a cut walk {cut:?}");
     let (walk, build) = (cut[&4].0, all[&7].0.max(cut[&7].0));
     crate::list_rig::within("a walk slice", walk, 14_636);
-    crate::list_rig::within("a build slice", build, 27_810);
+    crate::list_rig::within("a build slice", build, 37_242);
     crate::list_rig::within("the first walk call", cut[&3].0, 41_784);
 }
 
@@ -378,6 +383,7 @@ fn the_busy_marks_draw_keeps_interrupts_and_the_speed_and_uses_the_stack_the_hea
         for mask in [false, true] {
             let mut p = held(built, n);
             p.gate_loud();
+            crate::proof_busy::slow_up(&mut p);
             let cost = p.w.list.run.shell.app.label("PVW_COST");
             let line = p.w.list.run.shell.app.label("PVW_BUSY_LINE");
             p.w.list.run.shell.at_rest();
@@ -387,6 +393,39 @@ fn the_busy_marks_draw_keeps_interrupts_and_the_speed_and_uses_the_stack_the_hea
             assert_eq!(p.w.list.run.byte("scr_patch"), 2, "the mark's draw");
             crate::theorem_depth::kept("the mark", &[t], speed, mask);
             assert_eq!(t.depth, BUSY_DEPTH, "the stack of the mark's draw");
+        }
+    }
+}
+
+/// The stack of the idle call that draws the pending frame and of that draw, in bytes from the return address down
+/// on the stub OS.
+const SLOW_DEPTHS: (u16, u16) = (4, 28);
+
+#[test]
+fn the_slow_calls_idle_and_draw_keep_interrupts_and_the_speed_and_use_the_stack_the_header_states()
+{
+    let (built, n) = crate::proof_refusals::fan31();
+    for speed in [0, 1] {
+        for mask in [false, true] {
+            let mut p = held(built, n);
+            p.gate_loud();
+            let app = &p.w.list.run.shell.app;
+            let (cost, line, fm) = (
+                app.label("PVW_COST"),
+                app.label("PVW_SLOW_LINE"),
+                app.label("PVW_C_FM"),
+            );
+            p.w.list.run.shell.at_rest();
+            p.w.list.run.shell.app.poke(GATE_COUNT, &[1]);
+            let over = line - fm + 1;
+            p.w.list.run.shell.app.poke(cost, &over.to_le_bytes());
+            let idle = p.w.trace("proof_idle", mask, speed);
+            assert_eq!(idle.action, 1, "the slow call redraws");
+            assert_eq!(p.w.list.run.byte("scr_patch"), 0, "a whole draw");
+            assert_eq!(p.w.list.run.byte("PVW_FLAGS") & 4, 4);
+            let draw = p.w.trace("proof_draw", mask, speed);
+            crate::theorem_depth::kept("the slow call", &[idle, draw], speed, mask);
+            assert_eq!((idle.depth, draw.depth), SLOW_DEPTHS, "the stacks");
         }
     }
 }

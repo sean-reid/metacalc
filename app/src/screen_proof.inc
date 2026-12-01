@@ -57,17 +57,29 @@
 ; is j - 1. A subgoal j from PVW_TAKEN on, and the goal when PVW_INSTORE is 0, are drawn as an ellipsis row.
 ; The display rows: the goal's PVW_G rows (1 for an ellipsis), the by row, then one for each subgoal, PVW_VROWS in all.
 ;
-; The busy mark. The OS counters lose ticks while interrupts are off, so the screen has no clock: PVW_COST is an
-; estimate of the T-states an open or an F1 refit has cost, in units of PVW_UNIT (256), made of the pinned mean cost
-; of each idle call (PVW_C_*, from every open of ring's three stages on the reference OS), 10 units a token for
-; fm_nodes and 24 for fm_fit_each from the tokens the build saw (a line fitted to the figures proof_view_rom prints:
-; 4,117 T-states a token, rmse 83,000, and an allowance that leaves 47 of 20,000 views under by over 200,000). PVW_START
-; is the pending frame. Before each call the idle routine adds that call's estimate and, when PVW_COST passes PVW_BUSY_LINE
-; (4,688 units, 200 ms at 6 MHz), draws the mark instead and runs the call at the next idle call: the title's right
-; text becomes the mark, a space and the ellipsis, drawn as an idle frame that sends row 0 only, once per open (bit 1 of
-; PVW_FLAGS), before the first call whose estimate carries the account past the line, so up to one call early. The settled
-; frame draws the title whole. F1's refit shows it over the old picture. The screen never reads
-; the speed: at 15 MHz the same T-states take 2.5 times less time, so the mark shows early, which errs the way it should.
+; The pending frame and the busy mark. The OS counters lose ticks while interrupts are off, so the screen has no
+; clock: PVW_COST is an estimate of the T-states an open or an F1 refit has cost, in units of PVW_UNIT (256), made of
+; the pinned mean cost of each idle call (PVW_C_*, from every open of ring's three stages on the reference OS), 10
+; units a token for fm_nodes and 24 for fm_fit_each from the tokens the build saw (a line fitted to the figures
+; proof_view_rom prints: 4,117 T-states a token, rmse 83,000, and an allowance that leaves 47 of 20,000 views under by
+; over 200,000). A key that starts an open (Why on the theorem screen, ENTER, RIGHT, LEFT, F2) leaves the old picture
+; up and starts the account at 0: the draw that follows a push, and a key that starts an open answers no redraw, so
+; the frame buffer keeps what it held while PVW_PHASE is not 0 and bit 2 of PVW_FLAGS is clear. Before each call the
+; idle routine adds that call's estimate. When PVW_COST passes PVW_SLOW_LINE (2,344 units, 600,064 T-states, 100 ms
+; at 6 MHz) it draws the pending frame instead of running the call, once: the title with the theorem's label and
+; mark, an empty body and the soft keys, as a whole draw; it sets bit 2 and adds PVW_START, the pending frame's own
+; cost, to the account as it was before the call, and the call runs at the next idle call. With the pending frame
+; drawn, when PVW_COST passes PVW_BUSY_LINE (4,688 units, 200 ms) it draws the mark instead and runs the call at the
+; next idle call: the title's right text becomes the mark, a space and the ellipsis, drawn as an idle frame that sends
+; row 0 only, once per open (bit 1 of PVW_FLAGS). Both lines use the one estimate, decided before the call, so a
+; frame shows up to one call early; an open that ends under the slow line goes from the old picture to the settled
+; frame. The pending frame is drawn at once, with bit 2 set and the account at PVW_START, when the old picture cannot
+; be trusted: a pop back to this screen, the return from an eviction and a refresh after a power down (proof_enter).
+; F1's refit never shows a pending frame and shows the mark over the old picture. The settled frame draws the title
+; whole. The screen never reads the speed: at 15 MHz the same T-states take 2.5 times less time, so both frames show
+; early, which errs the way it should. A power down cannot fall between a key and the first idle call: the OS
+; overwrites the screen only inside the key wait, which the shell enters when no idle work is pending; a refresh
+; that did come would run proof_enter with the staging tag cleared and draw the pending frame at once.
 ;
 ; What an open costs. At 6 MHz on the reference OS, over the 1,043 opens of every 37th theorem of ring, key to the end of
 ; the settled blit: median 1,011,642 T-states, 264 of the 1,043 over 1,800,000 (proof_cost_rom.rs prints and pins it).
@@ -99,14 +111,16 @@
 ; Stack, in bytes below the caller's, the return address counted, with interrupts off and on the stub OS: the enter 2;
 ; the key 2 for CLEAR, 8 for F3 on a settled view (the call to the push, the call that makes the frame, its push),
 ;   4 for
-; every other key; the draw 28; the idle call at most 8 in PH_FM, PH_OPEN, PH_DROP, PH_NODES, PH_FIT, 16 in
+; every other key; the draw 28, and 4 when it leaves the frame alone for an open that has not shown its pending frame; the idle call at most 8 in PH_FM, PH_OPEN, PH_DROP, PH_NODES, PH_FIT, 16 in
 ;   PH_WALK0, 12 in
 ; PH_WALK, PH_FIND and PH_BUILD, 14 when a notice replaces the screen, from the return address down. An interrupt
 ;   adds its own two bytes.
 ;
 ; APP_TEXT is every screen's, and the enter of each screen starts it afresh. The proof screen's variables:
 ;   PVW_PHASE       the phase. Written by the enter, the idle routine and the keys
-;   PVW_FLAGS       bit 0 set while a goal build is under way (pw_goal_more is next). The enter, PH_DROP, PH_BUILD
+;   PVW_FLAGS       bit 0 set while a goal build is under way (pw_goal_more is next); bit 1 set once the busy mark is shown;
+;                  bit 2 set once the pending frame is drawn, or at once for an open that never shows it (an F1 refit). The
+;                  enter, PH_DROP, PH_BUILD, PH_READY, the idle routine and the keys that start an open
 ;   PVW_COST        the busy account, in units of PVW_UNIT (256) T-states: see The busy mark. The enter, the keys that open a
 ;                  view or refit it, and every idle call until the mark is shown write it
 ;   PVW_NOTES       the notes a move leaves for its partial draw, 2 bytes: the screen row the old highlight was on (0 when
@@ -149,6 +163,7 @@ PVW_WINDOW		.equ 6
 PVW_MODE		.equ 0Ch
 PVW_FOLD		.equ 2
 PVW_UNIT		.equ 256
+PVW_SLOW_LINE	.equ 2344
 PVW_BUSY_LINE		.equ 4688
 PVW_START	.equ 410
 PVW_C_FM		.equ 31
@@ -199,14 +214,34 @@ PVW_VARS_END	.equ PVW_SUBS + 31
 #endif
 
 #ifdef LIBRARY
-; In: HL = the frame. Out: A = 0. Starts an open from the frame: every way into this screen is this enter.
+; In: HL = the frame. Out: A = 0. Starts an open from the frame: every way into this screen is this enter. The
+; picture on the screen is this screen's or the theorem screen's own when the frame's mode is 0 (a push from Why, or
+; an ENTER or LEFT whose key answered no redraw) and the staging tag is not 0 (the tag is cleared before a power
+; down's refresh): then the account is 0 and the pending frame is not drawn until the open is slow. In every other
+; case (a pop back, an eviction's return, a refresh) the pending frame is drawn at once: bit 2 of PVW_FLAGS is
+; set and PVW_COST is PVW_START.
 proof_enter:
 	ld a, PH_FM
 	ld (PVW_PHASE), a
+	ld de, 8
+	add hl, de
+	ld a, (hl)
+	and PVW_MODE
+	ld hl, (APP_STAGE_TAG)
+	jr nz, pen_late
+	ld a, h
+	or l
+	jr z, pen_late
+	ld hl, 0
 	xor a
-	ld (PVW_FLAGS), a
+	jr pen_set
+pen_late:
 	ld hl, PVW_START
+	ld a, 4
+pen_set:
+	ld (PVW_FLAGS), a
 	ld (PVW_COST), hl
+	xor a
 	ret
 #else
 proof_enter:

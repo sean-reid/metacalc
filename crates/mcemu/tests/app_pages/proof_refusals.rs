@@ -44,7 +44,7 @@ pub fn fanout_source(k: usize) -> String {
     src
 }
 
-fn notice_of(built: &'static Built, n: usize, text: &str) -> Vec<u8> {
+pub fn notice_of(built: &'static Built, n: usize, text: &str) -> Vec<u8> {
     let lib = lib_of(built);
     let err = format!("{:?}", lib.goals(n).err());
     assert!(err.contains(text), "the model refuses with {text}: {err}");

@@ -23,6 +23,10 @@ pub struct Prover {
     /// The partial frames the keys drew, by case, and by the mask each sent.
     pub cases: BTreeMap<String, usize>,
     pub masks: BTreeMap<u8, usize>,
+    /// The keys that started an open and left the old picture up.
+    pub quiet_starts: usize,
+    /// The opens that ran past the slow line and drew the pending frame before the settled one.
+    pub slow_frames: usize,
 }
 
 /// What the model says about the proof screen that is open.
@@ -111,6 +115,8 @@ impl Prover {
             frames: 0,
             cases: BTreeMap::new(),
             masks: BTreeMap::new(),
+            quiet_starts: 0,
+            slow_frames: 0,
         };
         p.gate();
         p
@@ -124,10 +130,10 @@ impl Prover {
         p
     }
 
-    /// `at` over the gate that keeps every open from showing the mark, however large its views.
+    /// `at` over the gate that keeps every open from showing a frame of its own, however large its views.
     pub fn at_quiet(built: &'static Built, n: usize) -> Prover {
         let mut p = Prover::theorem(built, n);
-        p.gate_unfolding();
+        p.gate();
         p.why();
         p.settle();
         p
@@ -153,9 +159,11 @@ impl Prover {
             (depth + 1).min(mcui::MAX_DEPTH),
             "the model pushed a screen"
         );
-        list.run.shell.expect_model(before, want.clone());
+        list.run.shell.expect_model(before.clone(), want.clone());
+        list.run.shell.expect_mask(Mask::Exact(0));
         let frame = list.run.next_blit();
-        same_frame("Why, pending", &frame, &want);
+        assert_eq!(want, before, "the model leaves the theorem screen up");
+        same_frame("Why, quiet", &frame, &want);
         assert_eq!(list.run.top_kind(), KIND_PROOF, "the proof screen is open");
         assert_eq!(list.run.depth(), (depth + 1).min(mcui::MAX_DEPTH));
         self.frames += 1;
@@ -168,8 +176,14 @@ impl Prover {
         self.w.list.run.shell.app.poke(GATE_COUNT, &[255]);
         let list = &mut self.w.list;
         let depth = list.ui.depth();
+        let slow = list.run.byte("PVW_FLAGS") & 4 != 0;
+        list.ui.set_slow(slow);
         let before = list.shown();
+        list.ui.set_slow(true);
+        let pending = list.shown();
+        list.ui.set_slow(slow);
         let drew = list.ui.idle();
+        list.ui.set_slow(false);
         let want = list.shown();
         assert_eq!(
             list.ui.depth(),
@@ -179,7 +193,20 @@ impl Prover {
         if drew {
             list.run.shell.expect_model(before, want.clone());
             list.run.shell.expect_idle_frame();
-            let frame = list.run.next_blit();
+            let mut frame = list.run.next_blit();
+            if !slow && list.run.top_kind() == KIND_PROOF && list.run.byte("PVW_PHASE") != 0 {
+                assert_eq!(
+                    list.run.byte("PVW_FLAGS") & 4,
+                    4,
+                    "a frame before the view settled is the pending one"
+                );
+                same_frame("slow, pending", &frame, &pending);
+                list.run.shell.expect_model(pending.clone(), want.clone());
+                list.run.shell.expect_idle_frame();
+                frame = list.run.next_blit();
+                self.frames += 1;
+                self.slow_frames += 1;
+            }
             same_frame("settled", &frame, &want);
             self.frames += 1;
         }
@@ -208,39 +235,30 @@ impl Prover {
 
     /// Points the proof screen's idle slot at a gate in RAM that runs the real routine as many times as
     /// `allow` says and then answers SCR_STAY with carry set, so a key can be tapped between two idle calls. The
-    /// gate zeroes the busy account before each call, so no view shows the mark unless a test calls `gate_loud`.
+    /// gate sets the flag that says the mark is shown before each call, which makes the idle routine skip its
+    /// account, so no view shows the pending frame or the mark unless a test calls `gate_loud`.
     pub fn gate(&mut self) {
-        self.gate_with(true, false);
+        self.gate_with(true);
         self.w.list.run.shell.app.poke(GATE_COUNT, &[255]);
     }
 
-    /// `gate` that leaves the busy account to the idle routine.
+    /// `gate` that leaves the account to the idle routine.
     pub fn gate_loud(&mut self) {
-        self.gate_with(false, false);
+        self.gate_with(false);
     }
 
-    /// `gate` that also zeroes the token count the estimates read, so a view whose refit alone is over the line
-    /// (an unfolded goal of hundreds of tokens) shows no mark either.
-    pub fn gate_unfolding(&mut self) {
-        self.gate_with(true, true);
-        self.w.list.run.shell.app.poke(GATE_COUNT, &[255]);
-    }
-
-    fn gate_with(&mut self, quiet: bool, tokens: bool) {
+    fn gate_with(&mut self, quiet: bool) {
         let list = &mut self.w.list;
         let idle = list.run.shell.app.label("proof_idle");
         let [lo, hi] = idle.to_le_bytes();
         let [cl, ch] = GATE_COUNT.to_le_bytes();
-        let [pl, ph] = list.run.shell.app.label("PVW_COST").to_le_bytes();
+        let [fl, fh] = list.run.shell.app.label("PVW_FLAGS").to_le_bytes();
+        let [pl, ph] = list.run.shell.app.label("PVW_PHASE").to_le_bytes();
         let mut code = vec![0x3A, cl, ch, 0xB7, 0x28, 0x07, 0x3D, 0x32, cl, ch];
         if quiet {
-            code[5] = 0x0F;
-            let mut zero = vec![0xE5, 0x21, 0, 0, 0x22, pl, ph];
-            if tokens {
-                let [tl, th] = list.run.shell.app.label("PVW_TOK").to_le_bytes();
-                zero.extend([0x22, tl, th]);
-            }
-            zero.push(0xE1);
+            let zero = [
+                0xE5, 0x3A, pl, ph, 0xB7, 0x28, 0x05, 0x21, fl, fh, 0xCB, 0xCE, 0xE1,
+            ];
             code[5] = 7 + zero.len() as u8;
             code.extend(zero);
         }
@@ -311,20 +329,42 @@ impl Prover {
     fn press_with(&mut self, scan: u8, key: Key, settle: bool) {
         let was = self.at_model().filter(|w| !w.pending);
         let list = &mut self.w.list;
-        let blits = list.run.blits();
+        let mut blits = list.run.blits();
         let (before, depth) = (list.shown(), list.ui.depth());
         let on_proof = list.run.top_kind() == KIND_PROOF;
-        tap(list, scan);
         list.ui.press(key);
         list.log.push(key);
         let want = list.shown();
+        let quiet = on_proof
+            && want == before
+            && matches!(list.ui.state(), State::Proof { pending: true, .. });
+        if quiet {
+            list.run.run(200_000);
+            list.run.shell.at_rest();
+            list.run.shell.app.poke(GATE_COUNT, &[0]);
+            blits = list.run.blits();
+        }
+        tap(list, scan);
         let moved = matches!(key, Key::Up | Key::Down)
             .then(|| (was, where_of(&list.ui).filter(|w| !w.pending)))
             .and_then(|(was, now)| Some((was?, now?)))
             .filter(|(was, now)| was != now);
         let now_pending = matches!(list.ui.state(), State::Proof { pending: true, .. });
         let refit = on_proof && key == Key::F1;
-        if refit {
+        if quiet {
+            list.run.run(300_000);
+            assert_eq!(
+                list.run.blits(),
+                blits,
+                "{scan:02X}: a quiet start draws no frame"
+            );
+            same_frame(
+                &format!("after {scan:02X}, the old picture"),
+                &list.run.frame(),
+                &want,
+            );
+            self.quiet_starts += 1;
+        } else if refit {
             list.run.shell.expect_model(before.clone(), want.clone());
             list.run.shell.expect_idle_frame();
             let frame = list.run.next_blit();
@@ -352,7 +392,7 @@ impl Prover {
             );
         }
         assert_eq!(list.run.depth(), list.ui.depth(), "after {scan:02X}: depth");
-        let _ = (blits, now_pending);
+        let _ = now_pending;
         if settle && matches!(list.ui.state(), State::Proof { pending: true, .. }) {
             self.settle();
         }
@@ -389,10 +429,14 @@ impl Prover {
         Some(total)
     }
 
-    /// The model's pending frame of the proof screen that is open: a refresh or a pop to a proof screen draws it
-    /// first, the title alone, whatever the settled view was.
+    /// The model's pending frame of the proof screen that is open, the one a slow open shows: a refresh or a pop to
+    /// a proof screen draws it at once, the title alone, whatever the settled view was.
     pub fn pending_frame(&mut self) -> Vec<u8> {
-        self.w.list.shown()
+        let list = &mut self.w.list;
+        list.ui.set_slow(true);
+        let frame = list.shown();
+        list.ui.set_slow(false);
+        frame
     }
 
     /// CLEAR from the screen above a settled proof screen: the app enters it again, so the frame at the key is
@@ -409,10 +453,24 @@ impl Prover {
         assert_eq!(list.ui.depth(), depth - 1, "CLEAR pops");
         list.run.shell.expect_model(before, pending.to_vec());
         let frame = list.run.next_blit();
+        self.pending_at_once("pop");
+        let list = &mut self.w.list;
         same_frame("pop, pending", &frame, pending);
         assert_eq!(list.run.top_kind(), KIND_PROOF, "the proof screen is back");
         self.frames += 1;
         self.settle_again(pending);
+    }
+
+    /// After an enter that cannot trust the old picture the account is the pending frame's and the frame is shown.
+    fn pending_at_once(&mut self, at: &str) {
+        let run = &mut self.w.list.run;
+        let start = run.shell.app.label("PVW_START");
+        let b = run.peek(run.shell.app.label("PVW_COST"), 2);
+        assert_eq!(
+            (run.byte("PVW_FLAGS") & 4, u16::from_le_bytes([b[0], b[1]])),
+            (4, start),
+            "{at}: the pending frame is drawn at once"
+        );
     }
 
     /// The idle calls of a proof screen the app entered again while the model's stayed settled: the frame the
@@ -452,6 +510,7 @@ impl Prover {
         list.run.shell.expect_model(before, pending.to_vec());
         tap(list, LETTER);
         let frame = list.run.next_blit();
+        self.pending_at_once("wake");
         same_frame("wake, pending", &frame, pending);
         self.frames += 1;
         if settled {

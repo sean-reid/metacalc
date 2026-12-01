@@ -95,12 +95,11 @@ fn clear_pops_at_each_phase_and_the_theorem_screen_draws_as_the_model_does() {
         );
         let list = &mut p.w.list;
         let before = list.shown();
+        let depth = list.ui.depth();
         list.ui.press(Key::Clear);
         let want = list.shown();
-        assert_ne!(
-            want, before,
-            "the model's theorem screen replaces the proof's"
-        );
+        assert_eq!(list.ui.depth(), depth - 1, "the model pops");
+        assert_eq!(want, before, "the old picture was the theorem screen's");
         list.run.shell.expect_model(before, want.clone());
         let frame = list.run.next_blit();
         same_frame("CLEAR in an open", &frame, &want);

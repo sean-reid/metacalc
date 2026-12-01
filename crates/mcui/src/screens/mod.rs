@@ -234,6 +234,21 @@ impl Screen {
     /// Rebuilds what a screen derives from its position, when the screen above it closed. A list
     /// needs none: Checking, the only screen that changes marks, opens from Libraries, never over
     /// a list.
+    /// Whether a key here can start a proof screen's open: the theorem screen's Why, or a settled proof screen's
+    /// ENTER, RIGHT, LEFT and F2.
+    pub(crate) fn starts_open(&self) -> bool {
+        match self {
+            Screen::Theorem(_) => true,
+            Screen::Proof(proof) => !proof.is_pending(),
+            _ => false,
+        }
+    }
+
+    /// Whether this is a proof screen whose open has not finished.
+    pub(crate) fn open_pending(&self) -> bool {
+        matches!(self, Screen::Proof(proof) if proof.is_pending())
+    }
+
     pub(crate) fn uncovered(&mut self, ctx: &Ctx) {
         if let Screen::Theorem(theorem) = self {
             theorem.refit(ctx);

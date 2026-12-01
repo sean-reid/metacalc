@@ -95,7 +95,7 @@ fn a_power_down_at_rest_brings_back_the_models_view_and_the_next_move_is_partial
         let (built, n) = lib;
         for view in views.iter() {
             let mut p = Prover::theorem(built, n);
-            p.gate_unfolding();
+            p.gate();
             p.why();
             let pending = p.pending_frame();
             p.settle();
@@ -161,6 +161,7 @@ fn a_power_down_after_the_busy_mark_showed_draws_the_pending_frame_without_it_an
     let (built, n) = fan31();
     let mut p = crate::proof_depth::held(built, n);
     p.gate_loud();
+    crate::proof_busy::slow_up(&mut p);
     let pending = p.pending_frame();
     let line = p.w.list.run.shell.app.label("PVW_BUSY_LINE");
     let fm = p.w.list.run.shell.app.label("PVW_C_FM");

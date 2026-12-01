@@ -115,7 +115,10 @@ fn every_key_at_every_node_of_the_fixture_proofs_is_the_models() {
         p.same_position("opened");
         visit(&mut p, &mut c, 0);
         c.theorems += 1;
-        println!("theorem {n} {}: {c:?}, {} frames", ring.labels[n], p.frames);
+        println!(
+            "theorem {n} {}: {c:?}, {} frames, {} slow",
+            ring.labels[n], p.frames, p.slow_frames
+        );
     }
     println!("{c:?}");
     let masks = crate::frame_counts::mask_counts_of(crate::proof_rig::KIND_PROOF);

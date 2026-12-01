@@ -173,6 +173,7 @@ fn load(names: &[&str]) -> Meter {
                     theorem: f[4].parse().unwrap(),
                     place: f[5].parse().unwrap(),
                     goal: f[6].parse().unwrap(),
+                    slowed: false,
                     parts: Vec::new(),
                 }),
                 "m" => m

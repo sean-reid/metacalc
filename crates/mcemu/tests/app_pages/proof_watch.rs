@@ -289,6 +289,7 @@ fn each_phase_of_an_open_writes_the_regions_variables_and_frame_bytes_the_header
             built
         };
         let mut p = held(built, m);
+        p.gate_loud();
         if close {
             close_fm(&mut p);
         }
@@ -344,6 +345,26 @@ fn the_enter_the_draw_and_the_keys_write_the_regions_and_variables_the_headers_n
         "UI_FRAME",
         "UI_VARS",
     ];
+    let draw = wrote(&mut p, "proof_draw");
+    assert_eq!(draw.regions, set(&["APP_TEXT"]), "the quiet draw");
+    assert_eq!(draw.vars, set(&["PVW_FRAME", "PVW_OLD"]));
+    p.gate_loud();
+    let app = &mut p.w.list.run.shell.app;
+    let (cost, line, fm) = (
+        app.label("PVW_COST"),
+        app.label("PVW_SLOW_LINE"),
+        app.label("PVW_C_FM"),
+    );
+    p.w.list.run.shell.at_rest();
+    p.w.list.run.shell.app.poke(GATE_COUNT, &[1]);
+    p.w.list
+        .run
+        .shell
+        .app
+        .poke(cost, &(line - fm + 1).to_le_bytes());
+    let slow = wrote(&mut p, "proof_idle");
+    assert_eq!((slow.regions, slow.action), (set(&["APP_TEXT"]), 1));
+    assert_eq!(slow.vars, set(&["PVW_COST", "PVW_FLAGS", "PVW_FRAME"]));
     let draw = wrote(&mut p, "proof_draw");
     let mut want = set(&all);
     want.insert("APP_STAGE".to_string());

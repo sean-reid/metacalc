@@ -49,6 +49,7 @@ fn why_shows_the_title_alone_until_idle_builds_the_view() {
     let mut ui = fresh();
     assert_eq!(proof(&ui), (vec![], 1, 0, false, true, 0));
     assert_eq!(ui.depth(), 4);
+    ui.set_slow(true);
     check_frame(&ui.frame(), "proof-pending");
     assert!(ui.idle());
     assert!(!pending(&ui));
@@ -96,6 +97,7 @@ fn enter_chooses_the_child_and_draws_the_title_alone_until_idle() {
     let (path, place, selected, _, pend, _) = proof(&ui);
     assert_eq!((path.len(), pend, selected), (1, true, 0));
     assert!(place > 1);
+    ui.set_slow(true);
     let pending_frame = ui.frame();
     assert!(
         (8..56).all(|y| (0..96).all(|x| !pending_frame.get(x, y))),
@@ -171,6 +173,7 @@ fn a_theorem_with_no_proof_to_show_is_replaced_by_its_notice_at_idle() {
 #[test]
 fn busy_puts_the_ellipsis_after_the_mark_in_the_pending_title_only() {
     let mut ui = fresh();
+    ui.set_slow(true);
     let quiet = ui.frame();
     ui.set_busy(true);
     let busy = ui.frame();
@@ -210,4 +213,99 @@ fn the_title_carries_the_theorems_mark_pending_and_settled() {
         assert!(rows_equal(&a.0, &b.0, 8..64), "pending body");
         assert!(rows_equal(&a.1, &b.1, 8..64), "settled body");
     }
+}
+
+/// The frame of the theorem screen `fresh` pushed the proof screen over.
+fn theorem_frame() -> Bitmap {
+    let mut ui = ui();
+    open(&mut ui, "syl");
+    ui.frame()
+}
+
+#[test]
+fn why_leaves_the_theorem_screen_up_until_the_open_is_slow() {
+    let theorem = theorem_frame();
+    let mut ui = fresh();
+    assert!(pending(&ui));
+    assert_eq!(ui.frame(), theorem, "pending and not slow: the old picture");
+    check_frame(&ui.frame(), "proof-held-theorem");
+    ui.set_busy(true);
+    assert_eq!(ui.frame(), theorem, "busy alone shows nothing");
+    ui.set_busy(false);
+    ui.set_slow(true);
+    let slow = ui.frame();
+    assert_ne!(slow, theorem);
+    check_frame(&slow, "proof-pending");
+    ui.set_busy(true);
+    let busy = ui.frame();
+    assert_ne!(busy, slow);
+    check_frame(&busy, "proof-pending-busy");
+    ui.set_busy(false);
+    ui.set_slow(false);
+    assert!(ui.idle());
+    assert!(!pending(&ui));
+    assert_ne!(ui.frame(), theorem, "one idle call settles it");
+    ui.set_slow(true);
+    assert_eq!(
+        ui.frame(),
+        ui_settled_syl().frame(),
+        "a settled screen ignores it"
+    );
+}
+
+#[test]
+fn every_key_that_starts_an_open_on_a_proof_screen_leaves_its_picture_up() {
+    let starts: [(&[Key], Key); 4] = [
+        (&[Down], Enter),
+        (&[Down], Right),
+        (&[Down, Enter], Left),
+        (&[Down, Enter], F2),
+    ];
+    for (setup, key) in starts {
+        let mut ui = ui_settled_syl();
+        press(&mut ui, setup);
+        let old = ui.frame();
+        ui.press(key);
+        assert!(pending(&ui), "{key:?} starts an open");
+        assert_eq!(ui.frame(), old, "{key:?}: the old view stays");
+        ui.set_slow(true);
+        let slow = ui.frame();
+        assert_ne!(slow, old, "{key:?}: the pending frame");
+        assert!(
+            (8..56).all(|y| (0..96).all(|x| !slow.get(x, y))),
+            "an empty body"
+        );
+        ui.set_slow(false);
+        assert!(ui.idle());
+        assert_ne!(ui.frame(), old);
+    }
+    let mut ui = ui_settled_syl();
+    press(&mut ui, &[Down]);
+    check_frame(&ui.frame(), "proof-held-proof");
+    ui.press(Enter);
+    check_frame(&ui.frame(), "proof-held-proof");
+}
+
+#[test]
+fn left_asked_again_while_the_open_is_quiet_keeps_the_old_picture() {
+    let mut ui = ui_settled_syl();
+    press(&mut ui, &[Down, Enter]);
+    let old = ui.frame();
+    ui.press(Enter);
+    ui.press(Left);
+    ui.press(Left);
+    assert!(pending(&ui));
+    assert_eq!(ui.frame(), old);
+}
+
+#[test]
+fn keys_that_start_nothing_and_fold_never_hold_a_frame() {
+    let mut ui = ui_settled_syl();
+    ui.press(F1);
+    assert!(!pending(&ui));
+    let folded = ui.frame();
+    ui.set_slow(true);
+    assert_eq!(ui.frame(), folded);
+    ui.press(Left);
+    assert_eq!(ui.frame(), folded, "Left at the root starts nothing");
 }
