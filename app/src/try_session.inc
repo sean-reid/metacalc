@@ -187,7 +187,7 @@ ts_work:
 	ld a, TS_SAVED
 	jr ts_opened
 ts_make:
-	ld hl, EG_SIZE + EG_LOG_MAX + 2 * TS_OVERHEAD + TS_SLACK
+	ld hl, EG_SIZE + EG_LOG_MAX + (2 * TS_OVERHEAD) + TS_SLACK
 	call ts_far_enough
 	jr c, ts_full
 	call ts_name_work
