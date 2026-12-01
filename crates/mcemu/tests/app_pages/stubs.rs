@@ -86,27 +86,13 @@ const KERNEL_STUBS: [&str; 5] = [
     "kernel_reset",
 ];
 
-/// The stubs standing on the kernel page for the check job, `ckfar_<routine>`, and the far entry
-/// each goes through: the store is on the entry page, the reader on the data page.
-const JOB_STUBS: [(&str, &str); 11] = [
-    ("store_has", "far_page0"),
-    ("store_open", "far_page0"),
-    ("store_get_next", "far_page0"),
-    ("store_count_ends", "far_page0"),
-    ("store_count_to", "far_page0"),
-    ("store_set_next", "far_page0"),
-    ("store_next_zero", "far_page0"),
-    ("store_all_ones", "far_page0"),
-    ("store_set", "far_page0"),
-    ("lib_read", "far_page2"),
-    ("lib_assertion_count", "far_page2"),
-];
-
 /// The kernel assembled with the cross-page call before it and no other page, from the same
-/// source and the same origin as the app's page 3 (tests/routines/kernel_placed.z80).
+/// source and the same origin as the app's page 3 (tests/routines/kernel_placed.z80). Equal bytes
+/// show where the page puts the kernel, its padding and its include order; the routine is the same
+/// source in both, so they say nothing about the routine itself.
 pub const KERNEL_PLACED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kernel_placed.bin"));
 /// The kernel and the check job assembled as page 3 places them, from the same sources and the
-/// same origin (tests/routines/job_placed.z80).
+/// same origin (tests/routines/job_placed.z80). Equal bytes show placement, as for the kernel.
 pub const JOB_PLACED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/job_placed.bin"));
 /// The bytes of each routine compared.
 pub const ROUTINE_BYTES: usize = 32;
@@ -149,12 +135,10 @@ fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
                 let code = |page: u8| {
                     &pages[usize::from(BASE - page)][routine_at..routine_at + ROUTINE_BYTES]
                 };
-                let image = if routine.starts_with("check_") {
-                    JOB_PLACED
-                } else {
-                    KERNEL_PLACED
-                };
-                let own = &image[routine_at..routine_at + ROUTINE_BYTES];
+                if routine.starts_with("check_") {
+                    continue;
+                }
+                let own = &KERNEL_PLACED[routine_at..routine_at + ROUTINE_BYTES];
                 assert_ne!(
                     own, [0; ROUTINE_BYTES],
                     "{routine} has code in the image assembled alone"
@@ -171,43 +155,6 @@ fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
                 );
             }
         }
-    }
-}
-
-/// Every stub of the check job on the kernel page loads its routine and jumps to the far entry of the
-/// routine's page, and no routine of the job is called off its page by another way.
-#[test]
-fn every_stub_of_the_check_job_loads_its_routine_and_jumps_to_that_routines_page() {
-    let built = with_library();
-    let pages = mcemu::decode_app(&built.file).unwrap();
-    let page3 = &pages[usize::from(BASE - KERNEL_PAGE)];
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/src");
-    let listed = std::fs::read_to_string(dir.join("far_job.inc"))
-        .unwrap()
-        .lines()
-        .filter(|l| l.starts_with("FAR_ENTRY_ENTRY(") || l.starts_with("FAR_DATA_ENTRY("))
-        .count();
-    assert_eq!(listed, JOB_STUBS.len(), "a stub for every line of the list");
-    let ours = built
-        .labels
-        .lines()
-        .filter_map(|line| line.split_once(" = "))
-        .filter(|(key, _)| key.to_ascii_lowercase().starts_with("ckfar_"))
-        .count();
-    assert_eq!(
-        ours,
-        JOB_STUBS.len(),
-        "the labels the job's stubs are named by"
-    );
-    for (routine, far) in JOB_STUBS {
-        let at = usize::from(built.label(&format!("ckfar_{routine}")) - 0x4000);
-        let [t0, t1] = built.label(routine).to_le_bytes();
-        let [j0, j1] = built.label(far).to_le_bytes();
-        assert_eq!(
-            page3[at..at + 7],
-            [0xDD, 0x21, t0, t1, 0xC3, j0, j1],
-            "ckfar_{routine}"
-        );
     }
 }
 

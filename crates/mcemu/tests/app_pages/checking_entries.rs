@@ -15,12 +15,14 @@ pub const CK_READY: u8 = 0;
 pub const CK_MORE: u8 = 1;
 pub const CK_NEED_CRC: u8 = 2;
 pub const CK_DONE: u8 = 3;
+pub const CK_STORE: u8 = 6;
 pub const CK_RANGE: u8 = 7;
 pub const CK_BAD_STATE: u8 = 9;
 pub const S_IDLE: u8 = 0;
 pub const S_CRC_BEGIN: u8 = 1;
 pub const S_CRC_RUN: u8 = 2;
 pub const S_READY: u8 = 3;
+pub const S_STOPPED: u8 = 4;
 /// What the registers hold at the call where the answer is not.
 pub const SEED_A: u8 = 0x5A;
 pub const SEED_B: u8 = 0xA5;
@@ -258,7 +260,7 @@ fn far_check_begin_without_a_table_answers_need_crc_and_makes_none() {
 }
 
 /// check_begin with an N above the count, one over and the count itself: CK_RANGE for the first,
-/// the job's variables zero but the ones it read, the kernel's CRC and the table not read or touched.
+/// the job's variables zero but the ones it read, and the table as it was.
 #[test]
 fn far_check_begin_with_an_n_above_the_count_answers_range_and_does_nothing_more() {
     let built = proofs();

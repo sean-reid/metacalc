@@ -155,3 +155,4 @@ cs_reader:
 	ld (ck_state), a
 	ld a, CK_READER
 	ret
+check_job_end:

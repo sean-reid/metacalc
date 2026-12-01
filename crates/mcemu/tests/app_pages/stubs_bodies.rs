@@ -1,5 +1,6 @@
-//! The kernel's entries on the app's page 3 and the bodies they load are the bytes of the image
-//! assembled alone, for the routines the check job calls and for the one the entry page calls.
+//! The kernel's entries on the app's page 3 and the bodies they load are the bytes the same
+//! sources assemble to at that origin, for the routines the check job calls and for the one the
+//! entry page calls. Equal bytes show placement; the routine is the same source in both.
 
 use crate::app::*;
 use crate::realos::BASE;

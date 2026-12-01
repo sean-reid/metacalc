@@ -10,42 +10,98 @@ use crate::checkrig::*;
 use crate::shellrig::*;
 use crate::table;
 
-/// A job that is not in the state the entry needs answers CK_BAD_STATE and writes nothing: not a
+/// The states each entry works in: far_check_step in ready, far_check_crc_step in the two states of
+/// the CRC run.
+const WORKS_IN: [(&str, &[u8]); 2] = [
+    ("far_check_step", &[S_READY]),
+    ("far_check_crc_step", &[S_CRC_BEGIN, S_CRC_RUN]),
+];
+const STATES: [u8; 5] = [S_IDLE, S_CRC_BEGIN, S_CRC_RUN, S_READY, S_STOPPED];
+
+/// Runs `stub` again from where the machine stands, after the last call returned: the return address
+/// is the pc.
+fn recall(run: &mut Run, stub: &str) {
+    let mut regs = run.m().regs();
+    regs.sp -= 2;
+    run.m().load_ram(regs.sp, &regs.pc.to_le_bytes());
+    regs.pc = run.shell.app.label(stub);
+    run.m().set_regs(&regs);
+}
+
+/// An entry called in any state it does not work in answers CK_BAD_STATE and writes nothing: not a
 /// variable, not the table, and the kernel is not called.
 #[test]
-fn far_check_crc_step_and_far_check_step_in_the_wrong_state_answer_bad_state_and_write_nothing() {
+fn far_check_crc_step_and_far_check_step_in_every_wrong_state_answer_bad_state_and_write_nothing() {
     let built = proofs();
     let data = table_of(
         built,
         NEXT,
         &vec![0; usize::from(table::header_of(built.library.as_ref().unwrap()).1)],
     );
+    let mut cases = 0;
     for (speed, ints) in MODES {
-        for (stub, state) in [("far_check_step", S_IDLE), ("far_check_crc_step", S_READY)] {
-            let mut run = opened(built, Some(&data), speed);
-            call_of(&mut run, "far_check_step", |_| true);
-            let at = run.shell.app.label("ck_state");
-            run.shell.app.poke(at, &[state]);
-            let (vars, verifies) = (Vars::read(&mut run), run.verifies());
-            let table = table_now(&mut run);
-            let mut regs = run.m().regs();
-            regs.pc = run.shell.app.label(stub);
-            run.m().set_regs(&regs);
-            let (_, after) = call(&mut run, stub, (speed, ints), false);
-            assert_eq!(
-                status(&after),
-                CK_BAD_STATE,
-                "{stub}, speed {speed}, ints {ints}"
-            );
-            assert_eq!(Vars::read(&mut run), vars, "{stub}: the variables");
-            assert_eq!(table_now(&mut run), table, "{stub}: the table");
-            assert_eq!(
-                (run.verifies(), run.crc_calls()),
-                (verifies, (0, 0)),
-                "{stub}: no kernel call"
-            );
+        for (stub, works) in WORKS_IN {
+            for state in STATES.into_iter().filter(|s| !works.contains(s)) {
+                let mut run = opened(built, Some(&data), speed);
+                call_of(&mut run, "far_check_step", |_| true);
+                let at = run.shell.app.label("ck_state");
+                run.shell.app.poke(at, &[state]);
+                let (vars, calls) = (Vars::read(&mut run), run.kernel_calls());
+                let table = table_now(&mut run);
+                let mut regs = run.m().regs();
+                regs.pc = run.shell.app.label(stub);
+                run.m().set_regs(&regs);
+                let (_, after) = call(&mut run, stub, (speed, ints), false);
+                let case = format!("{stub} in state {state}, speed {speed}, ints {ints}");
+                assert_eq!(status(&after), CK_BAD_STATE, "{case}");
+                assert_eq!(Vars::read(&mut run), vars, "{case}: the variables");
+                assert_eq!(table_now(&mut run), table, "{case}: the table");
+                assert_eq!(run.kernel_calls(), calls, "{case}: no kernel call");
+                cases += 1;
+            }
         }
     }
+    assert_eq!(cases, MODES.len() * (4 + 3), "the cases run");
+}
+
+/// After a failure, which a table deleted between steps is, every entry but begin and end answers
+/// CK_BAD_STATE and writes nothing, and end answers 0.
+#[test]
+fn after_a_failure_far_check_step_and_far_check_crc_step_answer_bad_state_and_end_answers_0() {
+    let built = proofs();
+    let data = table_of(
+        built,
+        NEXT,
+        &vec![0; usize::from(table::header_of(built.library.as_ref().unwrap()).1)],
+    );
+    let mut cases = 0;
+    for (speed, ints) in MODES {
+        let mut run = opened(built, Some(&data), speed);
+        call_of(&mut run, "far_check_step", |_| true);
+        run.m().delete_var(table::VAR);
+        let (_, after) = call(&mut run, "far_check_step", (speed, ints), false);
+        assert_eq!(status(&after), CK_STORE, "the step that finds no table");
+        assert_eq!(Vars::read(&mut run).state, S_STOPPED, "the job is stopped");
+        let (vars, calls) = (Vars::read(&mut run), run.kernel_calls());
+        for stub in ["far_check_step", "far_check_crc_step"] {
+            recall(&mut run, stub);
+            let (_, after) = call(&mut run, stub, (speed, ints), false);
+            let case = format!("{stub} after the failure, speed {speed}, ints {ints}");
+            assert_eq!(status(&after), CK_BAD_STATE, "{case}");
+            assert_eq!(Vars::read(&mut run), vars, "{case}: the variables");
+            assert_eq!(run.kernel_calls(), calls, "{case}: no kernel call");
+            cases += 1;
+        }
+        recall(&mut run, "far_check_end");
+        let (_, after) = call(&mut run, "far_check_end", (speed, ints), false);
+        assert_eq!(status(&after), 0, "end after the failure");
+        assert_eq!(
+            Vars::read(&mut run).state,
+            S_IDLE,
+            "end leaves the job idle"
+        );
+    }
+    assert_eq!(cases, MODES.len() * 2);
 }
 
 /// A step at assertion `t` of `built`, whose table holds the host's values for the ones before it:

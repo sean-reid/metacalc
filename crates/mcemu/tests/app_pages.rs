@@ -19,6 +19,10 @@ mod checking_cost;
 mod checking_depth;
 #[path = "app_pages/checking_entries.rs"]
 mod checking_entries;
+#[path = "app_pages/checking_entries_begin.rs"]
+mod checking_entries_begin;
+#[path = "app_pages/checking_entries_end.rs"]
+mod checking_entries_end;
 #[path = "app_pages/checking_entries_step.rs"]
 mod checking_entries_step;
 #[path = "app_pages/checking_errors.rs"]
@@ -51,10 +55,10 @@ mod checking_real_exit;
 mod checking_real_forced;
 #[path = "app_pages/checking_returns.rs"]
 mod checking_returns;
-#[path = "app_pages/checking_stack.rs"]
-mod checking_stack;
 #[path = "app_pages/checking_rows.rs"]
 mod checking_rows;
+#[path = "app_pages/checking_stack.rs"]
+mod checking_stack;
 #[path = "app_pages/checking_whole.rs"]
 mod checking_whole;
 #[path = "app_pages/checkrig.rs"]
@@ -398,6 +402,8 @@ mod store_rule;
 mod stubs;
 #[path = "app_pages/stubs_bodies.rs"]
 mod stubs_bodies;
+#[path = "app_pages/stubs_job.rs"]
+mod stubs_job;
 #[path = "app_pages/table.rs"]
 mod table;
 #[path = "app_pages/theorem_caps.rs"]
