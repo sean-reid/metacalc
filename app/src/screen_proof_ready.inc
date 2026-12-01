@@ -1,7 +1,12 @@
-; The proof screen's idle routine, the settling of the view, and the helpers all the phases share (screen_proof.inc has the phases and the variables).
+; The proof screen's idle routine, the settling of the view, and the helpers all the phases share (screen_proof.inc
+;   has the phases and the variables).
 
 #ifdef LIBRARY
-; Settles the view the frame names, as the model's refresh and Left do, and answers a redraw.
+; Settles the view the frame names, as the model's refresh and Left do: sets PS_G (the rows fm_rows gives the goal,
+;   1 when it
+; is no statement of the store), PS_VROWS, the selected subgoal, the goal flag, the scroll, and the mode in byte 8
+;   to 1
+; (settled), sets PS_PHASE to PH_READY and answers SCR_REDRAW with carry clear. Destroys AF BC DE HL IX.
 pi_ready:
 	ld b, 1
 	ld a, (PS_INSTORE)
@@ -158,7 +163,8 @@ proof_place:
 	ret
 
 ; In: IX = the frame, whose parent is known and is not 0. Goes to the parent: the place less 1 is the parent's less 1,
-; the parent is not known yet, byte 15 is the index of the node left, and the view is rebuilt as Left does. Destroys AF.
+; the parent is not known yet, byte 15 is the index of the node left, and the view is rebuilt as Left does.
+;   Destroys AF.
 proof_left_write:
 	ld a, (ix + 11)
 	sub 1

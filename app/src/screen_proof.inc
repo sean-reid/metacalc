@@ -1,53 +1,112 @@
-; Kind 10, the proof screen as Proof in crates/mcui/src/screens/proof.rs draws it: one node of a theorem's proof,
-; the goal, "by <label>" with the mark of what was applied, and the numbered subgoals. ENTER and RIGHT go into the
-; highlighted subgoal, LEFT and F2 go up, F1 folds or unfolds the goal, F3 opens the theorem the by row names,
-; UP and DOWN move through the goal's rows, the by row and the subgoals, CLEAR pops. The Why key of the theorem
-; screen pushes it. screen_proof_idle.inc has the work that builds a node, screen_proof_key.inc the keys and
-; screen_proof_draw.inc the draw.
+; Kind 10, the proof screen, as Proof in crates/mcui/src/screens/proof.rs draws it: one node of a theorem's
+; proof, the goal, "by <label>" with the mark of what was applied, and the numbered subgoals. ENTER and RIGHT go
+; into the highlighted subgoal, LEFT and F2 go up, F1 folds or unfolds the goal, F3 opens the theorem the by row
+; names (nothing on "by hyp N"), UP and DOWN move through the goal's rows, the by row and the subgoals, CLEAR
+; pops. The Why key of the theorem screen pushes it. The files: this one (variables, enter), screen_proof_idle.inc
+; (the idle routine, the open, the walk, the find), screen_proof_build.inc (the goal build, the node tables, the
+; fit), screen_proof_ready.inc (the settling of the view and the helpers), screen_proof_key.inc,
+;   screen_proof_draw.inc,
+; screen_proof_ram.inc (the `|-` id).
 ;
-; Frame: see screens.inc. The place is pw_find's, in reading order from 1, kept less 1 so that the frame the
-; theorem screen pushes (stage and assertion, the rest 0) is the root. Bytes 11 to 13 are the parent's place from 1,
-; 0 for the root and FFFFFFh while the find of this node has not run. The mode in bits 2 and 3 of byte 8 says how
-; the idle routine settles the view the frame names: 0 for a node ENTER went into, 1 for one the frame holds
-; settled (a pop back to this screen, a refresh after a power down), 2 for one LEFT went up to, 3 for one F1 refits.
+; Frame: screens.inc has the 16 bytes. The place is pw_find's, in reading order from 1, kept less 1 so that the
+; frame the theorem screen pushes (the stage and the assertion, the rest 0) is the root. Bytes 11 to 13 are the
+; parent's place from 1, 0 for the root and FFFFFFh while the find of this node has not run. The mode in bits 2 and
+; 3 of byte 8 (PS_MODE) says how the idle routine settles the view the frame names: 0 for a node ENTER went into,
+; 1 for one the frame holds settled (what the settling leaves, so a pop back to this screen and a refresh after a
+; power down keep the position), 2 for one LEFT went up to (the selected subgoal is then byte 15), 3 for one F1
+; refits (the scroll goes to 0). The high four bits of byte 8 count the Lefts asked before the find, up to 15.
+; Every enter, whether from Why, a pop, an eviction or a refresh, is the same code: it starts the open again from
+; the frame, which holds the whole position.
 ;
-; The work of an open is the idle routine's, in phases that PS_PHASE names and each idle call runs one of:
-;   PH_FM     fm_drop: 0 to PH_WALK0, 1 (fm closed) to PH_OPEN, else the error notice
+; The work of an open is the idle routine's, one call for each phase that PS_PHASE names. PH_READY is 0. Each
+; status and where it leads (a notice replaces this screen by the notice; the error notice carries the status as
+; its parameter byte):
+;   PH_FM     fm_drop: 0 to PH_WALK0, 1 (fm is closed) to PH_OPEN, else the error notice
 ;   PH_OPEN   fm_open: 0 to PH_WALK0, else the error notice
-;   PH_WALK0  the id of `|-` (none: the syntax notice), then pw_shape at PS_WALK_BUDGET; PH_WALK is the same with pw_more
-;   PH_WALK   45 stays in PH_WALK; 0 keeps the total and goes to PH_FIND; the refusals are notices (pi_refusals)
-;   PH_FIND   pw_find at the frame's place: 0 copies the node's goal number, what it applies, the subgoal count, the
-;             subgoals' numbers and places, the parent and the index, then acts on the Lefts asked, else PH_DROP
+;   PH_WALK0  proof_tc, then pw_shape at PS_WALK_BUDGET: a reader status from proof_tc is the error notice and no `|-`
+;             is the syntax notice; pw_shape answers 0 (the nodes of the proof go to PS_TOTAL, to PH_FIND), 45 (to
+;             PH_WALK), or a refusal; PH_WALK is the same with pw_more
+;   refusals  9 the axiom notice, 42 the syntax notice, 38 39 40 43 44 49 50 51 the too large notice, 32 to 37 and
+;             41 the does not verify notice, every other status the error notice (screen_proof_idle.inc's table)
+;   PH_FIND   pw_find at the frame's place: 0 copies the node's goal number, what it applies, the subgoal count,
+;             the subgoals' numbers and places, the parent's place and the node's index; with Lefts asked it takes
+;             one and, when there is a parent, goes up to it and to PH_FM, else (the root) clears them and goes on to
+;             PH_DROP; else PH_DROP; any other status is the error notice
 ;   PH_DROP   fm_drop: 0 to PH_BUILD, else the error notice
-;   PH_BUILD  pw_goal for the goal and then each subgoal, pw_goal_more while it answers 45, at PS_GOAL_BUDGET, and
-;             fm_put at once when it answers 0. fm_put 10, pw_goal 52 or 53: that statement and every later subgoal
-;             are ellipsis rows, and a goal that is refused is no row of the store
-;   PH_NODES  fm_select and fm_nodes for each statement of the store in turn; 10 trims the store at that statement
-;   PH_FIT    fm_fit_each (3 rows for the goal, 255 when unfolded, one line for every statement when the goal is not
-;             in the store), then the view is settled and the idle routine answers a redraw
-; PH_READY is 0. The statements are in fm's store in the order they were put: the goal first when PS_INSTORE is 1,
-; then the subgoals the caps take, PS_TAKEN of them. A row k of the view is store statement k + PS_INSTORE.
+;   PH_BUILD  one call is one pw_goal slice at PS_GOAL_BUDGET (PS_ST_MORE, 45, stays in PH_BUILD), with the fm_put of
+;             a finished goal in the same call; statement 0 is the goal, statement k the subgoal k - 1. pw_goal 0
+;                           then fm_put: 0 stores
+;             it, 10 (PS_FM_LIMIT) is the limit; pw_goal 52 (PS_ST_BIG) or 53 (PS_ST_FULL) is also the limit. At the
+;             limit on the goal the goal is no statement of the store (PS_INSTORE 0) and the build goes on with the
+;             subgoals; at the limit on a subgoal that subgoal and every later one are not built; after the last,
+;             PH_NODES. Any other status is the error notice
+;   PH_NODES  fm_select and fm_nodes for each statement of the store in turn (an idle call each): 0 goes on, 10
+;             (PS_FM_LIMIT) trims the store with fm_trim to the statements before it and goes to PH_FIT, else the
+;                           error
+;             notice; PH_FIT when all are done
+;   PH_FIT    fm_fit_each (the goal at PS_WIDTH in 3 rows, or in 255 when unfolded, each subgoal in the room its
+;                 number
+;             leaves, one line; one line for every statement when the goal is not in the store), nothing when the
+;                           store
+;             is empty, then the view is settled and the call answers a redraw; PH_READY follows
+; The statements are in fm's store in the order they were put: the goal first when PS_INSTORE is 1, then the
+; subgoals the caps take, PS_TAKEN of them, the first PS_TAKEN subgoals. Subgoal j (from 0) is the store's statement
+; j + PS_INSTORE, which fm_select takes as FFh for statement 0 and the statement less 1 otherwise (proof_fm_index):
+;   with
+; the goal in the store the goal is FFh and subgoal j is j; with the goal past a cap subgoal 0 is FFh and subgoal j
+; is j - 1. A subgoal j from PS_TAKEN on, and the goal when PS_INSTORE is 0, are drawn as an ellipsis row.
+; The display rows: the goal's PS_G rows (1 for an ellipsis), the by row, then one for each subgoal, PS_VROWS in all.
 ;
-; APP_TEXT, rebuilt by every enter and by the idle routine from the frame (a notice above this screen and an auto
-; power down lose it):
-;   PS_PHASE PS_FLAGS PS_COST PS_NOTES  the phase, bit 0 of the flags (a goal build under way), and the bytes kept
-;                  for the partial draws and the busy mark
-;   PS_I           the statement the build or the node tables are at
-;   PS_G PS_N PS_STORED PS_INSTORE PS_TAKEN  the goal's rows, the subgoals, the statements in fm's store, whether
-;                  the goal is one of them, the subgoals the store holds
-;   PS_GOAL PS_BY  the node's goal number and what it applies (8000h and more is the theorem's own hypothesis)
-;   PS_INDENT      the pixels a subgoal's number takes, "N." and 2, all rows alike
-;   PS_VROWS        the display rows of the view, PS_G + 1 + PS_N
-;   PS_TOTAL       the nodes of the whole proof tree, 3 bytes, for the title
-;   PS_FRAME       the frame the idle routine and the draw were given
-;   PS_OLD         the selected subgoal, on goal and first row, which the key keeps to see whether it moved anything
-;                  and the draw copies from the frame
-;   PS_TABLE       1 when the status table is this library's: the draw sets it
-;   PS_TEMP PS_ROWA  a loop counter and a screen row
-;   PS_RIGHT       the title's right text and the by row's
-;   PS_PLACES      the places of the subgoals, less 1, 3 bytes each
-;   PS_SUBS        the subgoals' goal numbers
-
+; Waiting behind a call. A key is looked at between calls. The walk and the goal build run in slices (PS_WALK_BUDGET
+; 24 steps, PS_GOAL_BUDGET 1; a slice keeps interrupts off for at most 110,470 T-states, pw.z80's header), but
+; fm_nodes (358,365 T-states at the most on ring, fm.z80), a cold fm_open (484,449) and fm_fit_each (3,157,826 on
+;   ring,
+; 526 ms at 6 MHz) run whole, and a key waits behind whichever is running. The pop that goes back to the theorem
+; screen runs its enter, which opens the theorem again: ring's median 296,770 and at most 1,784,609 T-states
+; (screen_theorem.inc), and a cold fm_open of up to 484,449 more when the walk was cut before PH_DROP, since fm then
+; holds the walk's mark and not its own open.
+;
+; Interrupts: the shell calls the enter, the key, the draw and the idle routine with interrupts on and each returns
+;   with
+; them on and the speed as it was; inside, every far call is a session that holds them off for its length and gives
+; them back. On the stub OS the longest stretch with interrupts off is 14,636 T-states in a walk slice, 41,784 in the
+; first walk call (the scan for `|-` and pw_shape) and 27,810 in a build slice (proof_depth.rs).
+; Stack, in bytes below the caller's, the return address counted, with interrupts off and on the stub OS: the enter 2;
+; the key 2 for CLEAR, 8 for F3 on a settled view (the call to the push, the call that makes the frame, its push),
+;   4 for
+; every other key; the draw 28; the idle call at most 8 in PH_FM, PH_OPEN, PH_DROP, PH_NODES, PH_FIT, 16 in
+;   PH_WALK0, 12 in
+; PH_WALK, PH_FIND and PH_BUILD, 14 when a notice replaces the screen, from the return address down. An interrupt
+;   adds its own two bytes.
+;
+; APP_TEXT is every screen's, and the enter of each screen starts it afresh. The proof screen's variables:
+;   PS_PHASE       the phase. Written by the enter, the idle routine and the keys
+;   PS_FLAGS       bit 0 set while a goal build is under way (pw_goal_more is next). The enter, PH_DROP, PH_BUILD
+;   PS_COST PS_NOTES  reserved for the partial draws and the busy mark; the enter zeroes PS_COST
+;   PS_I           the statement the goal build or the node tables are at. PH_DROP, PH_BUILD, PH_NODES
+;   PS_G PS_N      the goal's rows (PH_FIT, the settling) and the subgoals (PH_FIND)
+;   PS_STORED PS_INSTORE PS_TAKEN  the statements in fm's store, whether the goal is one, the subgoals the store
+;                 holds.
+;                  PH_DROP, PH_BUILD, PH_NODES write them
+;   PS_GOAL PS_BY  the node's goal number and what it applies (8000h and more is the theorem's own hypothesis).
+;                 PH_FIND
+;   PS_INDENT      the pixels a subgoal's number takes, "N." and 2, all rows alike. PH_FIND
+;   PS_VROWS       the display rows of the view, PS_G + 1 + PS_N. The settling
+;   PS_TOTAL       the nodes of the whole proof tree, 3 bytes, for the title. PH_WALK0 and PH_WALK
+;   PS_FRAME       the frame the idle routine and the draw were given. Written by both, read by the phases that
+;                 touch the frame and by the notices
+;   PS_OLD         the selected subgoal, on goal, and first row, 4 bytes, which the key keeps to see whether it moved
+;                  anything and the draw copies from the frame. The key and the draw
+;   PS_TABLE       1 when the status table is this library's. The draw
+;   PS_TEMP PS_ROWA  a loop counter and a screen row. The draw, and PS_TEMP the scan for `|-`
+;   PS_RIGHT       the title's right text and the by row's. The draw
+;   PS_PLACES      the places of the subgoals, less 1, 3 bytes each. PH_FIND; the key reads it
+;   PS_SUBS        the subgoals' goal numbers. PH_FIND
+; The frame's bytes the screen writes: PH_FIND bytes 11 to 14 (and 8 for the Lefts), the settling 7 to 10 and 8,
+; the key as its header says; nothing else writes them but the shell (scr_make, the push and pop).
+; PS_TCCRC, PS_TCOK and PS_TC are in SCR_VARS after the check job's (screen_proof_ram.inc): proof_tc alone writes
+;   them.
+;
 PS_WALK_BUDGET	.equ 24
 PS_GOAL_BUDGET	.equ 1
 PS_ST_MORE	.equ 45

@@ -3,6 +3,16 @@
 ; with the theorem's label and mark, an empty body and the keys. Every draw is a full one. Strings built here are
 ; in FM_SCRATCH and PS_RIGHT, the key labels are staged from proof_block. Every routine here may destroy AF BC DE HL
 ; and IX.
+; proof_draw: In: HL = the frame, interrupts on. Out: interrupts on and the speed as at entry. Stack 28
+; bytes from the return address down, a pending draw and a settled one alike. Writes, apart from the canvas (UI_VARS,
+; UI_FRAME, OP1) and the far calls' own memory (FAR_VARS, LIB_STATE, FM_SCRATCH, APP_CRC): APP_STAGE when the
+;   staged block
+; is not already proof_block, and PS_FRAME, PS_OLD (a copy of the frame's selected, on-goal bit and first row,
+;   which the
+; rows are placed by), PS_RIGHT, PS_TABLE, and in a settled draw PS_ROWA and PS_TEMP. The frame is not written.
+; A row k of the view is placed by proof_row from PS_OLD's first row: a row is drawn when it is within the window of
+; PS_WINDOW rows, so a view longer than the window shows the rows from the scroll on and the rows above it are not
+;   drawn.
 
 #ifdef LIBRARY
 ; In: HL = the frame.

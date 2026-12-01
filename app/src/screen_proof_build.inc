@@ -1,6 +1,9 @@
-; The proof screen's idle routine, the goal build, the node tables and the fit (screen_proof.inc has the phases and the variables).
+; The proof screen's idle routine, the goal build, the node tables and the fit (screen_proof.inc has the phases and
+;   the variables).
 
 #ifdef LIBRARY
+; Each phase here answers as proof_idle does and destroys AF BC DE HL IX; the variables each writes are in
+; screen_proof.inc. PH_DROP starts the build with PS_I and PS_STORED 0, PS_FLAGS 0 and PS_INSTORE 1.
 pi_drop:
 	call far_fm_drop
 	or a
@@ -13,6 +16,10 @@ pi_drop:
 	ld a, PH_BUILD
 	jp pi_goto
 
+; PH_BUILD: one pw_goal or pw_goal_more call for statement PS_I, then fm_put in the same call when it finished
+; the goal. 45 sets bit 0
+; of PS_FLAGS and stays; a goal finished or cut by a cap clears it. After a statement it goes on to PS_I + 1, and to
+; PH_NODES after PS_I = PS_N or a cap on a subgoal.
 pi_build:
 	ld a, (PS_I)
 	or a
@@ -87,6 +94,8 @@ pib_again:
 	scf
 	ret
 
+; PH_NODES: statement PS_I of the store, fm_select then fm_nodes; PS_I counts from 0 and the call after the last
+; statement only goes to PH_FIT.
 pi_nodes:
 	ld a, (PS_I)
 	ld hl, PS_STORED

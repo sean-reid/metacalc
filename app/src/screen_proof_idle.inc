@@ -1,9 +1,12 @@
-; The proof screen's idle routine: the dispatch, the open, the walk and the find (screen_proof.inc has the phases and the variables).
+; The proof screen's idle routine: the dispatch, the open, the walk and the find (screen_proof.inc has the phases
+;   and the variables).
 
 #ifdef LIBRARY
-; In: HL = the frame. Out: A and carry as scr_idle takes them: SCR_STAY with carry set while a phase is left,
-; SCR_REDRAW with carry clear when the view is settled or a notice has replaced the screen, SCR_STAY with carry
-; clear when nothing is pending.
+; In: HL = the frame, interrupts on. Out: A and carry as scr_idle takes them, interrupts on: SCR_STAY with carry set
+; while a phase is left, SCR_REDRAW with carry clear when the view is settled or a notice has replaced the screen,
+; SCR_STAY with carry clear when nothing is pending (PS_PHASE is 0: the routine reads it and returns, 2 bytes of
+; stack). Runs the one phase PS_PHASE names, each a routine below that ends the call by jumping to pi_goto, pi_notice,
+; pi_error or returning its own answer. Destroys AF BC DE HL IX. Writes PS_FRAME, then what its phase writes.
 proof_idle:
 	ld (PS_FRAME), hl
 	ld a, (PS_PHASE)
@@ -23,20 +26,25 @@ proof_idle:
 pi_phases:
 	.dw pi_fm, pi_open, pi_walk0, pi_walk, pi_find, pi_drop, pi_build, pi_nodes, pi_fit
 
-; In: A = the next phase. Out: SCR_STAY with carry set.
+; In: A = the next phase. Out: PS_PHASE = A, A = SCR_STAY (0) and carry set, returned to the idle call's caller.
+; Destroys AF.
 pi_goto:
 	ld (PS_PHASE), a
 	xor a
 	scf
 	ret
 
-; In: A = a status. Replaces the screen by the error notice.
+; In: A = a status. Replaces the screen by the error notice, the status its parameter byte, and returns to the idle
+; call's caller as pi_replace does. Destroys all.
 pi_error:
 	ld c, a
 	ld b, NOTICE_ERROR
 	jr pi_replace
 
-; In: B = a notice's number. Replaces the screen by it.
+; In: B = a notice's number. Replaces the screen by it with parameter byte 0 and returns to the idle call's caller:
+; screen_make writes the notice's frame over the proof frame, then scr_refresh runs, and the answer is
+; SCR_REDRAW with carry clear. Destroys all. The proof screen's frame is gone: the notice's CLEAR pops to the
+; theorem screen.
 pi_notice:
 	ld c, 0
 pi_replace:
@@ -129,6 +137,10 @@ pi_refusals:
 	.db 36, NOTICE_VERIFY, 37, NOTICE_VERIFY, 41, NOTICE_VERIFY
 	.db 0
 
+; PH_FIND. Out: SCR_STAY with carry set, or a notice. Writes the variables and frame bytes screen_proof.inc names
+;   for it,
+; and byte 8's high four bits and bytes 4 to 6, 11 to 13 and 15 when it goes up for a Left asked before it
+;   (proof_left_write).
 pi_find:
 	ld ix, (PS_FRAME)
 	call proof_place

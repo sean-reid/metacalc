@@ -1,11 +1,21 @@
 ; The proof screen's key (screen_proof.inc has the kind's header): the model's press of Proof, with the
 ; pending screen's rules while the idle routine has a phase left.
+; Interrupts are on at entry and exit. Stack: 2 bytes for CLEAR, 8 for F3 on a settled view, 4 for any other key.
+; Writes, with a settled view: UP and DOWN PS_OLD and bytes 7 to 10 of the frame (only 7, 8, 9 and 10 change);
+;   ENTER or
+; RIGHT bytes 4 to 8 and 11 to 14 and PS_PHASE; LEFT or F2 the bytes proof_left_write names and PS_PHASE; F1 byte 8
+;   and
+; PS_PHASE; F3 scr_new. While a phase is left only LEFT and F2 write, as LEFT does. The key does nothing else to RAM.
 
 #ifdef LIBRARY
-; In: A = the key, HL = the frame. Out: A = the action. While a phase is left CLEAR pops, LEFT and F2 go up (when
-; the find has not run they are only counted in the high four bits of byte 8, for the idle routine to act on
-; when it has) and every other key is dropped. Else UP, DOWN, ENTER, RIGHT, LEFT, F1, F2, F3 and CLEAR as the model.
-; SCR_REDRAW exactly when the picture changes, with scr_patch 0.
+; In: A = the key, HL = the frame. Out: A = the action, SCR_POP for CLEAR, SCR_PUSH for F3 when the by row names an
+; assertion. While a phase is left LEFT and F2 go up (when the find has not run they are only counted in the high four
+; bits of byte 8, for the idle routine to act on when it has, up to 15) and every other key is dropped. Else UP, DOWN,
+; ENTER, RIGHT, LEFT, F1, F2, F3 and CLEAR as the model. SCR_REDRAW exactly when the picture changes, with
+;   scr_patch 0.
+; F1 answers SCR_STAY: it sets the mode to refit, flips bit 1 of byte 8 and starts PH_FIT, whose idle call redraws. A
+; Left or F2 that goes up answers SCR_REDRAW only when the view was settled and starts the open again at PH_FM. At the
+; root they do nothing. Destroys AF BC DE HL IX.
 proof_key:
 	ld c, a
 	cp KEY_CLEAR
