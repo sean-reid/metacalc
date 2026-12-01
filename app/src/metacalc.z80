@@ -134,7 +134,6 @@ far_table .equ $
 #define FAR_STUBS
 #include "far_reader.inc"
 #undef FAR_STUBS
-far_table_end .equ $
 #include "far_draw.inc"
 #include "far_kernel.inc"
 #include "libpage.inc"

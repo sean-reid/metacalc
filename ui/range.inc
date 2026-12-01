@@ -1,5 +1,5 @@
 ; Row ranges: clearing text rows and moving them by one row. Assembled in the tail of the ui_tblk page
-; (glyph.inc).
+; (tables.inc).
 
 ; ui_clear_rows   in:  A = first text row, B = count
 ;                 zeroes rows A to A+B-1 of the frame, all eight scanlines of each, cut at row 7,

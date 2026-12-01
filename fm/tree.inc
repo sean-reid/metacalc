@@ -1,4 +1,5 @@
-; The tree reader, the node decoder and the shape lookups fm_nodes uses.
+; The tree reader, the node decoder and the shape lookups fm_nodes uses. tn_refill, which reads more
+; of the tree, is fm/tn_refill.inc.
 
 ; out: Z with B = 0 for a syntax index and 1 for a variable, DE = the index or the variable's
 ; symbol id, for the next node of the tree; NZ with A = a status. Reads FM_SCRATCH again when it
@@ -116,44 +117,6 @@ tnd_symbol:
 	jr c,tn_bad
 	ld b,1
 	xor a
-	ret
-
-; Reads the next 255 bytes of the tree, or what is left of it, into FM_SCRATCH.
-tn_refill:
-	ld hl,(fv_tl)
-	ld de,(fv_tleft)
-	or a
-	sbc hl,de
-	ld de,(fv_ts)
-	add hl,de
-	ld a,(fv_ts+2)
-	adc a,0
-	ld (fv_src),hl
-	ld (fv_src+2),a
-	ld bc,(fv_tleft)
-	ld a,b
-	or a
-	jr z,tr_held
-	ld bc,255
-tr_held:
-	ld a,c
-	ld (fv_tc),a
-	ld hl,FM_SCRATCH
-	ld (fv_tp),hl
-	ld de,FM_SCRATCH
-	ld hl,(fv_src)
-	ld a,(fv_src+2)
-	inc a
-	jr nz,tr_flash
-	ldir
-	xor a
-	ret
-tr_flash:
-	dec a
-	call lib_read
-	ret z
-	call fm_reader_status
-	or a
 	ret
 
 ; in: DE = a syntax index. out: HL = its shape in the copy, B = its length in bytes.

@@ -1,44 +1,6 @@
 ; The store: every statement of one assertion, loaded by fm_assertion, and fm_select, which makes one
-; of them the statement the other routines work on.
-
-; Drops what is loaded and points fv_hdr at fv_nohdr, a header of zeros, so that a routine that reads
-; the selected statement's header finds no node and no flag. Destroys AF HL.
-fm_clear:
-	ld hl,fv_gen
-	inc (hl)
-	ld hl,fv_nohdr
-	ld (fv_hdr),hl
-	xor a
-	ld (hl),a
-	inc hl
-	ld (hl),a
-	inc hl
-	ld (hl),a
-	inc hl
-	ld (hl),a
-	inc hl
-	ld (hl),a
-	inc hl
-	ld (hl),a
-	inc hl
-	ld (hl),a
-	inc hl
-	ld (hl),a
-	ld (fv_nhyps),a
-	ld (fv_nw),a
-	ld (fv_count),a
-	ld hl,FM_TREES
-	ld (fv_tre),hl
-	ld h,a
-	ld l,a
-	ld (fv_ntok),hl
-	ld (fv_nused),hl
-	dec a
-	ld (fv_last),a
-	ld (fv_curn),a
-	ld hl,FM_TOKENS
-	ld (fv_tokp),hl
-	ret
+; of them the statement the other routines work on. fm_select's body, select_body, is fm/select_body.inc
+; and fm_clear is fm/fm_clear.inc.
 
 ; in: A = a statement's index in the store, at most 31. out: A = 0, B = its token count. The first
 ; three bytes of the statement's header, its tokens and their count, are copied to fv_tok and
@@ -111,33 +73,3 @@ as_last:
 	ld b,a
 	xor a
 	jp fm_leave
-
-; in: E = the statement, as fm_statement numbers it.
-select_body:
-	call fm_need
-	jp nz,fm_fail
-	ld a,e
-	inc a
-	jr z,sl_conclusion
-	ld a,e
-	ld hl,fv_nhyps
-	cp (hl)
-	jr nc,sl_index
-	ld hl,fv_last
-	cp (hl)
-	jr c,sl_go
-	inc a
-	jr sl_go
-sl_conclusion:
-	ld a,(fv_last)
-	inc a
-	jr z,sl_index
-	dec a
-sl_go:
-	ld hl,fv_curn
-	ld (hl),$FF
-	call sel_index
-	jp fm_leave
-sl_index:
-	ld a,FM_ERR_INDEX
-	jp fm_fail
