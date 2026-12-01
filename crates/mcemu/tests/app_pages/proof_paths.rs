@@ -179,3 +179,22 @@ fn f3_on_an_assertion_pushes_with_eight_bytes_of_stack_and_writes_scr_new() {
         (set(&["SCR_VARS"]), set(&[]), Default::default())
     );
 }
+
+#[test]
+fn a_left_while_the_parent_is_unknown_adds_one_to_the_count_in_byte_8_and_changes_nothing_else() {
+    let mut p = parent_unknown();
+    let depth = p.w.list.run.depth() as u16;
+    let app = &mut p.w.list.run.shell.app;
+    let frame = app.label("SCR_STACK") + 16 * (depth - 1);
+    let before = app.peek(frame, 16);
+    assert_eq!(before[8] >> 4, 0, "no Left is asked yet");
+    p.w.list.run.run(1_000_000);
+    p.w.list.run.m().press_key(LEFT);
+    let w = wrote(&mut p, "proof_key");
+    assert_eq!(w.action, 0, "the key answers no redraw");
+    let after = p.w.list.run.shell.app.peek(frame, 16);
+    let mut want = before.clone();
+    want[8] += 0x10;
+    assert_eq!(after, want);
+    assert_eq!(p.w.list.run.byte("PVW_PHASE"), 1, "the phase is the same");
+}

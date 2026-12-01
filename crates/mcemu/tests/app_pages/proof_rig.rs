@@ -173,8 +173,12 @@ impl Prover {
     /// frame an idle call drew on its own, is the model's. Returns whether a frame was drawn.
     pub fn settle(&mut self) -> bool {
         self.w.list.run.shell.at_rest();
+        self.w.list.run.shell.app.poke(GATE_COUNT, &[0]);
+        self.w.list.run.run(20_000);
+        let start = self.w.list.run.blits();
         self.w.list.run.shell.app.poke(GATE_COUNT, &[255]);
         let list = &mut self.w.list;
+        let mut consumed = 0;
         let depth = list.ui.depth();
         let slow = list.run.byte("PVW_FLAGS") & 4 != 0;
         list.ui.set_slow(slow);
@@ -194,6 +198,7 @@ impl Prover {
             list.run.shell.expect_model(before, want.clone());
             list.run.shell.expect_idle_frame();
             let mut frame = list.run.next_blit();
+            consumed += 1;
             if !slow && list.run.top_kind() == KIND_PROOF && list.run.byte("PVW_PHASE") != 0 {
                 assert_eq!(
                     list.run.byte("PVW_FLAGS") & 4,
@@ -204,6 +209,7 @@ impl Prover {
                 list.run.shell.expect_model(pending.clone(), want.clone());
                 list.run.shell.expect_idle_frame();
                 frame = list.run.next_blit();
+                consumed += 1;
                 self.frames += 1;
                 self.slow_frames += 1;
             }
@@ -211,12 +217,11 @@ impl Prover {
             self.frames += 1;
         }
         list.run.run(20_000);
-        let blits = list.run.blits();
         list.run.run(300_000);
         assert_eq!(
             list.run.blits(),
-            blits,
-            "nothing is drawn after the view settled"
+            start + consumed,
+            "no frame is drawn but the ones the model drew"
         );
         assert_eq!(list.run.depth(), list.ui.depth());
         drew
@@ -329,6 +334,7 @@ impl Prover {
     fn press_with(&mut self, scan: u8, key: Key, settle: bool) {
         let was = self.at_model().filter(|w| !w.pending);
         let list = &mut self.w.list;
+        list.run.run(20_000);
         let mut blits = list.run.blits();
         let (before, depth) = (list.shown(), list.ui.depth());
         let on_proof = list.run.top_kind() == KIND_PROOF;
@@ -389,6 +395,11 @@ impl Prover {
                 &format!("after {scan:02X}, none drawn"),
                 &list.run.frame(),
                 &want,
+            );
+            assert_eq!(
+                list.run.blits(),
+                blits,
+                "{scan:02X}: a key that changes nothing blits nothing"
             );
         }
         assert_eq!(list.run.depth(), list.ui.depth(), "after {scan:02X}: depth");

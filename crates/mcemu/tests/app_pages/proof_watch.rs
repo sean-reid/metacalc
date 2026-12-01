@@ -29,7 +29,7 @@ fn variables(p: &mut Prover) -> Vec<(u16, String)> {
     let mut v: Vec<(u16, String)> = SCREEN
         .lines()
         .filter_map(|l| l.split_whitespace().next())
-        .filter(|n| n.starts_with("PVW_") && !n.ends_with("_END"))
+        .filter(|n| n.starts_with("PVW_"))
         .filter(|n| !["PVW_WALK_BUDGET", "PVW_GOAL_BUDGET", "PVW_FM_LIMIT"].contains(n))
         .filter(|n| n.chars().all(|c| c.is_ascii_uppercase() || c == '_'))
         .filter(|n| {
@@ -70,11 +70,24 @@ pub fn wrote(p: &mut Prover, label: &str) -> Wrote {
         ret
     };
     let app = &run.shell.app;
-    let regions: Vec<(&str, u16, u16)> = REGIONS
+    let mut regions: Vec<(&str, u16, u16)> = REGIONS
         .iter()
         .map(|&r| (r, app.label(r), region_size(app, r)))
         .collect();
+    let low = app.label("KERNEL_RAM_LOW");
+    regions.push(("KERNEL_RAM_LOW", low, app.label("KERNEL_RAM_LOW_END") - low));
+    regions.push(("FM_RAM", app.label("FM_RAM"), app.label("FM_RAM_SIZE")));
     let (stack, text) = (app.label("SCR_STACK"), app.label("APP_TEXT"));
+    let statics: Vec<(std::ops::Range<u16>, &str)> = [
+        ("PVW_TCCRC", 4),
+        ("PVW_TCOK", 1),
+        ("PVW_TC", 1),
+        ("PVW_TOK", 2),
+        ("PVW_GTOK", 1),
+    ]
+    .iter()
+    .map(|&(n, size)| (app.label(n)..app.label(n) + size, n))
+    .collect();
     run.m().take_writes();
     run.m().watch_writes(0x8000, 0x8000);
     if back >= 0x8000 {
@@ -110,14 +123,25 @@ pub fn wrote(p: &mut Prover, label: &str) -> Wrote {
                 .iter()
                 .rev()
                 .find(|(at, _)| *at <= a)
+                .filter(|(_, n)| n != "PVW_VARS_END")
                 .map_or_else(|| format!("APP_TEXT+{}", a - text), |(_, n)| n.clone());
             out.vars.insert(n);
+        }
+        if name == "SCR_VARS" {
+            if let Some((_, n)) = statics.iter().find(|(r, _)| r.contains(&a)) {
+                out.vars.insert(n.to_string());
+            }
         }
         if name == "SCR_STACK" {
             out.frames
                 .insert((usize::from(a - stack) / 16, usize::from(a - base) % 16));
         }
     }
+    assert!(
+        out.other.is_empty(),
+        "{label} wrote outside every region: {:x?}",
+        out.other
+    );
     out
 }
 
@@ -165,13 +189,20 @@ type Phase = (
 const WRITTEN: [Phase; 9] = [
     (
         1,
-        &["APP_TEXT", "FAR_VARS"],
+        &["APP_TEXT", "FAR_VARS", "FM_RAM", "KERNEL_RAM_LOW"],
         &["PVW_COST", "PVW_FRAME", "PVW_PHASE"],
         &[],
     ),
     (
         2,
-        &["APP_TEXT", "FAR_VARS", "FM_SCRATCH", "LIB_STATE"],
+        &[
+            "APP_TEXT",
+            "FAR_VARS",
+            "FM_RAM",
+            "FM_SCRATCH",
+            "KERNEL_RAM_LOW",
+            "LIB_STATE",
+        ],
         &["PVW_COST", "PVW_FRAME", "PVW_PHASE"],
         &[],
     ),
@@ -181,7 +212,9 @@ const WRITTEN: [Phase; 9] = [
             "APP_CRC",
             "APP_TEXT",
             "FAR_VARS",
+            "FM_RAM",
             "FM_SCRATCH",
+            "KERNEL_RAM_LOW",
             "LIB_STATE",
             "SCR_VARS",
         ],
@@ -189,6 +222,9 @@ const WRITTEN: [Phase; 9] = [
             "PVW_COST",
             "PVW_FRAME",
             "PVW_PHASE",
+            "PVW_TC",
+            "PVW_TCCRC",
+            "PVW_TCOK",
             "PVW_TEMP",
             "PVW_TOTAL",
         ],
@@ -196,7 +232,14 @@ const WRITTEN: [Phase; 9] = [
     ),
     (
         4,
-        &["APP_TEXT", "FAR_VARS", "FM_SCRATCH", "LIB_STATE"],
+        &[
+            "APP_TEXT",
+            "FAR_VARS",
+            "FM_RAM",
+            "FM_SCRATCH",
+            "KERNEL_RAM_LOW",
+            "LIB_STATE",
+        ],
         &["PVW_COST", "PVW_FRAME", "PVW_PHASE", "PVW_TOTAL"],
         &[],
     ),
@@ -206,6 +249,7 @@ const WRITTEN: [Phase; 9] = [
             "APP_TEXT",
             "FAR_VARS",
             "FM_SCRATCH",
+            "KERNEL_RAM_LOW",
             "LIB_STATE",
             "SCR_STACK",
         ],
@@ -224,15 +268,22 @@ const WRITTEN: [Phase; 9] = [
     ),
     (
         6,
-        &["APP_TEXT", "FAR_VARS", "SCR_VARS"],
         &[
-            "PVW_FLAGS",
+            "APP_TEXT",
+            "FAR_VARS",
+            "FM_RAM",
+            "KERNEL_RAM_LOW",
+            "SCR_VARS",
+        ],
+        &[
             "PVW_COST",
+            "PVW_FLAGS",
             "PVW_FRAME",
             "PVW_I",
             "PVW_INSTORE",
             "PVW_PHASE",
             "PVW_STORED",
+            "PVW_TOK",
         ],
         &[],
     ),
@@ -241,31 +292,47 @@ const WRITTEN: [Phase; 9] = [
         &[
             "APP_TEXT",
             "FAR_VARS",
+            "FM_RAM",
             "FM_SCRATCH",
+            "KERNEL_RAM_LOW",
             "LIB_STATE",
             "SCR_VARS",
         ],
         &[
-            "PVW_FLAGS",
             "PVW_COST",
+            "PVW_FLAGS",
             "PVW_FRAME",
+            "PVW_GTOK",
             "PVW_I",
             "PVW_PHASE",
             "PVW_STORED",
             "PVW_SUBS",
             "PVW_TAKEN",
+            "PVW_TOK",
         ],
         &[],
     ),
     (
         8,
-        &["APP_TEXT", "FAR_VARS", "FM_SCRATCH"],
+        &[
+            "APP_TEXT",
+            "FAR_VARS",
+            "FM_RAM",
+            "FM_SCRATCH",
+            "KERNEL_RAM_LOW",
+        ],
         &["PVW_COST", "PVW_FRAME", "PVW_I", "PVW_PHASE"],
         &[],
     ),
     (
         9,
-        &["APP_TEXT", "FAR_VARS", "SCR_STACK"],
+        &[
+            "APP_TEXT",
+            "FAR_VARS",
+            "FM_RAM",
+            "KERNEL_RAM_LOW",
+            "SCR_STACK",
+        ],
         &[
             "PVW_COST",
             "PVW_FLAGS",
@@ -281,7 +348,8 @@ const WRITTEN: [Phase; 9] = [
 #[test]
 fn each_phase_of_an_open_writes_the_regions_variables_and_frame_bytes_the_headers_name() {
     let (built, n) = with_subgoals();
-    let mut seen = BTreeSet::new();
+    type Union = (BTreeSet<String>, BTreeSet<String>, BTreeSet<usize>);
+    let mut union: BTreeMap<u8, Union> = BTreeMap::new();
     for (m, close) in [(n, true), (33, false)] {
         let built = if m == 33 {
             crate::list_rig::proofs_three()
@@ -295,30 +363,26 @@ fn each_phase_of_an_open_writes_the_regions_variables_and_frame_bytes_the_header
         }
         let depth = p.w.list.run.depth();
         for (phase, w) in open_writes(&mut p) {
-            let (_, regions, vars, bytes) = WRITTEN.iter().find(|r| r.0 == phase).unwrap();
-            let allowed = (
-                set(regions),
-                set(vars),
-                bytes.iter().copied().collect::<BTreeSet<_>>(),
-            );
             let got = (w.regions.clone(), w.vars.clone(), frame_bytes(&w, depth));
-            assert!(
-                got.0.is_subset(&allowed.0)
-                    && got.1.is_subset(&allowed.1)
-                    && got.2.is_subset(&allowed.2),
-                "phase {phase}: wrote {got:?}, the header names {allowed:?}"
-            );
-            if phase != 3 && phase != 4 {
-                assert_eq!(got, allowed, "phase {phase}");
-            }
-            seen.insert(phase);
+            let e = union.entry(phase).or_default();
+            e.0.extend(got.0);
+            e.1.extend(got.1);
+            e.2.extend(got.2);
         }
     }
     assert_eq!(
-        seen,
-        (1..=9).collect::<BTreeSet<u8>>(),
+        union.keys().copied().collect::<Vec<_>>(),
+        (1..=9).collect::<Vec<u8>>(),
         "every phase was watched"
     );
+    for (phase, regions, vars, bytes) in WRITTEN {
+        let want = (
+            set(regions),
+            set(vars),
+            bytes.iter().copied().collect::<BTreeSet<_>>(),
+        );
+        assert_eq!(union[&phase], want, "phase {phase}");
+    }
 }
 
 #[test]
@@ -477,7 +541,15 @@ fn every_partial_draw_writes_the_regions_and_variables_the_headers_name() {
         seen.push((case, w));
     }
     let canvas = ["APP_TEXT", "FAR_VARS", "UI_FRAME", "UI_VARS"];
-    let drawing = ["APP_TEXT", "FAR_VARS", "FM_SCRATCH", "UI_FRAME", "UI_VARS"];
+    let drawing = [
+        "APP_TEXT",
+        "FAR_VARS",
+        "FM_RAM",
+        "FM_SCRATCH",
+        "KERNEL_RAM_LOW",
+        "UI_FRAME",
+        "UI_VARS",
+    ];
     let highlights: (&[&str], &[&str]) = (&canvas, &["PVW_FRAME", "PVW_OLD"]);
     let a_row: (&[&str], &[&str]) = (&drawing, &["PVW_FRAME", "PVW_OLD", "PVW_ROWA"]);
     let a_sub_row: (&[&str], &[&str]) =
