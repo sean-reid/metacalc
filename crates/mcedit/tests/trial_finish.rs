@@ -90,7 +90,8 @@ fn an_unknown_none_fits_takes_the_earlier_one_back_and_the_next_choice_finishes(
         Counts {
             goals: 2,
             unknowns: 5,
-            heap: 18
+            heap: 18,
+            conditions: 1
         }
     );
     let done = t.export().unwrap();
@@ -221,4 +222,17 @@ fn saved_bytes_replay_the_same_assignments_and_undo_takes_them_away() {
     assert_eq!(t.session().store().unbound().collect::<Vec<_>>(), [1, 2]);
     assert_eq!(t.finish(), Finish::default());
     assert_eq!(snapshot(&t), before);
+}
+
+#[test]
+fn a_step_can_stop_before_its_finish_and_leaves_the_unknowns_it_would_bind() {
+    let source = src(0);
+    let cat = catalog(&source);
+    let mut t = before_the_finish(&cat, "t", "ax");
+    t.set_finish(false);
+    t.apply(1, id(&cat, "axv")).unwrap();
+    assert_eq!(t.finish(), Finish::default());
+    assert_eq!(t.session().store().unbound().count(), 2);
+    assert!(!t.finished());
+    assert_eq!(finished_t(&cat).session().store().unbound().count(), 0);
 }

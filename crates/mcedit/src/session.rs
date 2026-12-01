@@ -85,6 +85,7 @@ pub struct Checkpoint {
     pub(crate) metas: MetaId,
     pub(crate) goals: u32,
     pub(crate) conditions: u32,
+    pub(crate) done: usize,
     pub(crate) ops: usize,
 }
 
@@ -93,11 +94,15 @@ pub struct Session<'a> {
     pub(crate) theorem: StmtId,
     pub(crate) provable: Sym,
     pub(crate) open_dv: bool,
+    pub(crate) check_bounds: bool,
     pub(crate) vars: Vars,
     pub(crate) store: Store<'a>,
     pub(crate) hyps: Vec<(StmtId, TermId)>,
     pub(crate) goals: Vec<Goal>,
     pub(crate) dvs: Vec<DvCond>,
+    /// Which stored conditions a step found ground and held, and the order they were found in.
+    pub(crate) done: Vec<bool>,
+    pub(crate) done_trail: Vec<u32>,
     pub(crate) scope_dv: Vec<(Sym, Sym)>,
     pub(crate) ops: Vec<Op>,
     pub(crate) peak: Sizes,
@@ -112,6 +117,16 @@ impl<'a> Session<'a> {
     /// A theorem without a usable proof may get the pairs a dummy variable needs added; any other
     /// theorem keeps to the pairs it declares.
     pub fn start_in(catalog: Rc<Catalog<'a>>, theorem: StmtId) -> Result<Self, Error> {
+        Self::start_with(catalog, theorem, true)
+    }
+
+    /// As `start_in`; with `check_bounds` false the term bounds of `in_bounds` are not checked,
+    /// here or at any later operation, and the caller meters the store instead.
+    pub(crate) fn start_with(
+        catalog: Rc<Catalog<'a>>,
+        theorem: StmtId,
+        check_bounds: bool,
+    ) -> Result<Self, Error> {
         let db = catalog.db;
         let stmt = db.stmts.get(theorem as usize).ok_or(Error::NotATheorem)?;
         if stmt.kind != Kind::Theorem {
@@ -130,11 +145,14 @@ impl<'a> Session<'a> {
             theorem,
             provable: stmt.expr[0],
             open_dv,
+            check_bounds,
             vars,
             store,
             hyps: Vec::new(),
             goals: Vec::new(),
             dvs: Vec::new(),
+            done: Vec::new(),
+            done_trail: Vec::new(),
             scope_dv: stmt.scope_dv.clone(),
             ops: Vec::new(),
             peak: Sizes::default(),
@@ -156,7 +174,9 @@ impl<'a> Session<'a> {
             term,
             state: GoalState::Open,
         });
-        if !session.in_bounds() || !session.hyps.iter().all(|h| session.store.in_bounds(h.1)) {
+        if check_bounds
+            && (!session.in_bounds() || !session.hyps.iter().all(|h| session.store.in_bounds(h.1)))
+        {
             return Err(Error::TooLarge);
         }
         session.note_peak();
@@ -326,6 +346,7 @@ impl<'a> Session<'a> {
             metas: self.store.meta_count() as MetaId,
             goals: self.goals.len() as u32,
             conditions: self.dvs.len() as u32,
+            done: self.done_trail.len(),
             ops: self.ops.len(),
         }
     }
@@ -343,6 +364,12 @@ impl<'a> Session<'a> {
         self.store.rollback(checkpoint.mark);
         self.goals.truncate(checkpoint.goals as usize);
         self.dvs.truncate(checkpoint.conditions as usize);
+        for at in self.done_trail.drain(checkpoint.done..) {
+            if let Some(flag) = self.done.get_mut(at as usize) {
+                *flag = false;
+            }
+        }
+        self.done.truncate(checkpoint.conditions as usize);
     }
 
     /// The goals in tree order with their depth.
@@ -354,6 +381,20 @@ impl<'a> Session<'a> {
             stack.extend(self.children(goal).rev().map(|k| (k, depth + 1)));
         }
         out
+    }
+
+    /// Which stored conditions a step has found ground and held, oldest first.
+    #[doc(hidden)]
+    pub fn conditions_done(&self) -> Vec<bool> {
+        (0..self.dvs.len())
+            .map(|at| self.done.get(at) == Some(&true))
+            .collect()
+    }
+
+    /// The terms of each stored distinct variable condition, oldest first.
+    #[doc(hidden)]
+    pub fn condition_terms(&self) -> Vec<(TermId, TermId)> {
+        self.dvs.iter().map(|c| (c.a, c.b)).collect()
     }
 
     pub fn is_open(&self, goal: GoalId) -> bool {

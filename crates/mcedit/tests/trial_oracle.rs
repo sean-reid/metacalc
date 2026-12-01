@@ -57,6 +57,7 @@ fn counts(goals: usize, unknowns: usize, heap: usize) -> Counts {
         goals,
         unknowns,
         heap,
+        conditions: 0,
     }
 }
 

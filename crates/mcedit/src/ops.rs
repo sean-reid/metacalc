@@ -1,9 +1,17 @@
 use crate::dv::{Broken, DvCond};
 use crate::error::Error;
 use crate::session::{Checkpoint, GoalId, GoalState, Op, Outcome, Session};
-use crate::term::{MetaId, TermId};
+use crate::term::{Clash, MetaId, TermId};
 use mcpack::mm::{Kind, Parsed, StmtId, Sym};
 use std::rc::Rc;
+
+/// The error a failed unification is reported as.
+fn clash(e: Clash) -> Error {
+    match e {
+        Clash::Limit => Error::TooLarge,
+        other => Error::Unify(other),
+    }
+}
 
 impl Session<'_> {
     pub(crate) fn open_goal(&self, goal: GoalId) -> Result<(), Error> {
@@ -67,7 +75,7 @@ impl Session<'_> {
         let subst = self.rename(assertion);
         let conclusion = self.build(&parsed.conclusion, &subst);
         let target = self.goals[goal as usize].term;
-        self.store.unify(target, conclusion).map_err(Error::Unify)?;
+        self.store.unify(target, conclusion).map_err(clash)?;
         let first = self.goals.len() as GoalId;
         for tree in &parsed.hyps {
             let term = self.build(tree, &subst);
@@ -108,7 +116,7 @@ impl Session<'_> {
         let target = self.goals[goal as usize].term;
         if let Err(e) = self.store.unify(target, term) {
             self.abandon(undo, None);
-            return Err(Error::Unify(e));
+            return Err(clash(e));
         }
         self.goals[goal as usize].state = GoalState::Closed { hyp };
         self.commit(Op::Close { goal, hyp }, undo, Some(goal), &before)
@@ -194,10 +202,17 @@ impl Session<'_> {
         goal: Option<GoalId>,
         before: &Broken,
     ) -> Result<Outcome, Error> {
-        if !self.in_bounds() {
+        if self.check_bounds && !self.in_bounds() {
             self.abandon(undo, goal);
             return Err(Error::TooLarge);
         }
+        let held = match self.scan_conditions(&undo) {
+            Ok(held) => held,
+            Err(e) => {
+                self.abandon(undo, goal);
+                return Err(e);
+            }
+        };
         let violations = match self.newly_broken(before) {
             Ok(found) => found,
             Err(e) => {
@@ -210,6 +225,7 @@ impl Session<'_> {
             metas: undo.metas..self.store.meta_count() as MetaId,
             violations,
         };
+        self.mark_done(held);
         self.ops.push(op);
         self.note_peak();
         Ok(outcome)
