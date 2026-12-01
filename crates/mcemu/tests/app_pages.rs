@@ -394,6 +394,8 @@ mod stubs;
 mod table;
 #[path = "app_pages/theorem_caps.rs"]
 mod theorem_caps;
+#[path = "app_pages/theorem_cases.rs"]
+mod theorem_cases;
 #[path = "app_pages/theorem_depth.rs"]
 mod theorem_depth;
 #[path = "app_pages/theorem_errors.rs"]

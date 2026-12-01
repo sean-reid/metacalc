@@ -100,7 +100,7 @@ pub fn facts(lib: &Lib, i: usize) -> Facts {
 
 /// The text rows of the window a cursor on (`s`, `node`) is drawn on with the view at `scroll`: the
 /// pieces of the node, or the marker's row, which is the statement's first, for node 0.
-fn cursor_rows(mirror: &Mirror, s: usize, node: usize, scroll: usize) -> u8 {
+pub fn cursor_rows(mirror: &Mirror, s: usize, node: usize, scroll: usize) -> u8 {
     let (top, bottom) = if node == 0 {
         let (starts, _) = mirror.starts();
         (starts[s], starts[s] + 1)
