@@ -159,8 +159,8 @@ impl Every<'_> {
 
     fn arrows_from(&mut self, at: (usize, usize)) {
         for (scan, key) in ARROWS {
-            self.pressed.insert((at.0, at.1, scan));
             self.step(scan, key);
+            self.pressed.insert((at.0, at.1, scan));
             self.go(at);
         }
     }
@@ -169,13 +169,13 @@ impl Every<'_> {
     fn every_key_from(&mut self, at: (usize, usize)) {
         self.go(at);
         self.arrows_from(at);
-        self.pressed.insert((at.0, at.1, ENTER));
         let folds = |e: &Every| match e.walker.list.ui.state() {
             State::Theorem { folded, .. } => folded,
             other => panic!("{other:?}"),
         };
         let before = folds(self);
         self.step(ENTER, Key::Enter);
+        self.pressed.insert((at.0, at.1, ENTER));
         if folds(self) != before {
             self.arrows_from(at);
             self.step(ENTER, Key::Enter);

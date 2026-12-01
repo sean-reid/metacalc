@@ -123,7 +123,7 @@ fn a_move_from_a_statement_scrolled_out_of_the_window_draws_the_new_side_alone()
     println!(
         "scrolls {scrolls}, moves from out of the window by (down, up) x (left, right): {built_cases:?}"
     );
-    assert!(scrolls >= 1, "{scrolls} scrolls with the cursor kept");
+    assert_eq!(scrolls, 24, "scrolls with the cursor kept");
     assert_eq!(
         built_cases,
         [[0, 1], [1, 0]],
@@ -284,12 +284,12 @@ fn the_next_move_after_enter_flipped_the_flag_of_a_hidden_node_is_the_models_cur
     reset_kinds();
     let built = with_library();
     let (n, foldable) = most_hidden_foldable(&lib_of(built));
-    assert!(foldable >= 10, "{foldable} hidden nodes can be folded");
+    assert_eq!(foldable, 38, "hidden nodes that can be folded");
     let flipped = (0..13)
         .filter(|&skip| after_the_flip(built, n, skip))
         .count();
     println!("assertion {n}: {flipped} of 13 hidden nodes took Enter's flag with no frame");
-    assert!(flipped >= 5, "{flipped} hidden nodes took the flag");
+    assert_eq!(flipped, 6, "hidden nodes that took the flag");
     assert_theorem_walk(
         "the_next_move_after_enter_flipped_the_flag_of_a_hi",
         (734, 49, 26),

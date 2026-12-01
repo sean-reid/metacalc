@@ -72,25 +72,6 @@ pub struct Walk {
     pub label: String,
 }
 
-fn row_bit(row: usize, scroll: usize) -> u8 {
-    if (scroll..scroll + CONTENT_ROWS).contains(&row) {
-        1 << (1 + row - scroll)
-    } else {
-        0
-    }
-}
-
-/// The text rows of the window that the cursor at (s, n) is drawn on: the marker's row for node 0,
-/// else the rows of the node's pieces.
-fn cursor_rows(m: &Mirror, s: usize, n: usize, scroll: usize) -> u8 {
-    let (starts, _) = m.starts();
-    if n == 0 {
-        return row_bit(starts[s], scroll);
-    }
-    let (top, bottom) = m.span(s, n);
-    (top..bottom).fold(0, |mask, row| mask | row_bit(row, scroll))
-}
-
 /// The lines of statement s from its first to the last line of node n that a pass walks, cut at the
 /// window's last row.
 fn walked(m: &Mirror, s: usize, n: usize, scroll: usize) -> usize {
@@ -399,7 +380,13 @@ fn probe_the_kinds_of_theorem_move_over_ring() {
     assert_eq!(
         (equal, shared, none_old, none_new),
         (4595, 4507, 0, 0),
-        "the mask is the model's difference in 4595 of 4821; the other 226 hold a row both passes flip"
+        "the mask is the model's difference in 4595 of 4821"
+    );
+    // A row both passes flip is sent though the frames do not differ in it.
+    let sent_unchanged = cursor_only.len() - equal;
+    assert_eq!(
+        sent_unchanged, 226,
+        "moves whose mask holds a row the frames do not differ in"
     );
     println!(
         "CURSOR ONLY {}: diff inside the pieces' rows {within_mask}, equal {equal}, old rows none {none_old}, new rows none {none_new}, old and new share a row {shared}",

@@ -175,8 +175,7 @@ fn an_unrefused_cursor_only_draw_calls_each_stub_once_per_side() {
 #[test]
 fn a_refusal_at_each_stub_on_each_side_of_a_cursor_only_draw_sends_the_full_frame_and_the_next_move_is_cursor_only()
  {
-    let _forced = crate::frame_rig::expect_forced_at_least(1);
-    let mut cases = 0;
+    let (mut cases, mut forced) = (0, 0);
     for (slot, stub) in STUBS.iter().enumerate() {
         for side in [1u8, 2] {
             let (mut walker, scan, key, old, new) = ready();
@@ -210,10 +209,12 @@ fn a_refusal_at_each_stub_on_each_side_of_a_cursor_only_draw_sends_the_full_fram
             let (cursor_only, body, ..) = walk_frames();
             assert_eq!((cursor_only, body), (1, 0), "{at}: the next move's frame");
             assert_eq!(walker.var("scr_patch"), CURSOR, "{at}: cursor only again");
+            forced += crate::frame_rig::thread_counts().forced;
             cases += 1;
         }
     }
     assert_eq!(cases, 6);
+    assert_eq!(forced, 6, "forced full draws: one next move for each case");
 }
 
 /// The text rows of the model's window that statement `s` has a row in.
@@ -245,7 +246,7 @@ pub fn lefts_to_scroll() -> usize {
 
 #[test]
 fn a_refused_select_in_a_body_only_draw_leaves_that_statement_blank_and_sends_rows_1_to_6() {
-    let _forced = crate::frame_rig::expect_forced_at_least(1);
+    reset_kinds();
     let (built, n, _) = many();
     let lefts = lefts_to_scroll();
     let prepare = || {
@@ -284,4 +285,9 @@ fn a_refused_select_in_a_body_only_draw_leaves_that_statement_blank_and_sends_ro
     blank_rows(&mut blank, starts[s]..end, at);
     assert_ne!(blank, want, "the statement had rows to blank");
     same_frame("select refused in a body-only draw", &frame.frame, &blank);
+    assert_eq!(
+        crate::frame_rig::thread_counts().forced,
+        31,
+        "forced full draws"
+    );
 }
