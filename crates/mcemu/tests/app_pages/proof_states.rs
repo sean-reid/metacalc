@@ -4,6 +4,7 @@
 
 use crate::list_rig::proofs_three;
 use crate::proof_calls::is;
+use crate::proof_depth::close_fm;
 use crate::proof_rig::*;
 use crate::pw_rom::Ring;
 use crate::shellrig::*;
@@ -18,9 +19,11 @@ const DROP: u8 = 6;
 const BUILD: u8 = 7;
 const NODES: u8 = 8;
 const FIT: u8 = 9;
-const PHASES: [u8; 7] = [FM, WALK0, FIND, DROP, BUILD, NODES, FIT];
-/// The phases of the first idle calls of any open: FM, the walk, the find, the drop, the first goal.
-const FIRST: [u8; 5] = [FM, WALK0, FIND, DROP, BUILD];
+const OPEN: u8 = 2;
+const WALK: u8 = 4;
+/// Every phase an open can be cut in: fm's drop, its open, the walk's start and its slices, the find, the drop, the
+/// build, the node tables and the fit.
+const PHASES: [u8; 9] = [FM, OPEN, WALK0, WALK, FIND, DROP, BUILD, NODES, FIT];
 
 /// The first theorem of the fixture whose root has a subgoal, the model showing it.
 pub fn with_subgoals() -> (&'static crate::built::Built, usize) {
@@ -61,33 +64,61 @@ fn child_pending() -> Prover {
     p
 }
 
-/// The phase of each idle call of the first theorem's open, the phase before the first call first.
-fn root_phases() -> (&'static crate::built::Built, usize, Vec<u8>) {
-    let built = proofs_three();
-    let bytes = built.library.clone().unwrap();
-    let lib = lib_of(built);
-    let n = Ring::of(&bytes)
-        .theorems
-        .into_iter()
-        .find(|&n| lib.goals(n).is_ok())
-        .unwrap();
-    let mut p = Prover::theorem(built, n);
-    p.why();
-    let seq = p.phases();
-    (built, n, seq)
+/// The phase before each idle call of the child's open, and the one after the last.
+fn child_seq() -> Vec<u8> {
+    child_pending().phases()
 }
 
-#[test]
-fn clear_pops_at_each_phase_and_the_theorem_screen_draws_as_the_model_does() {
-    let (built, n, seq) = root_phases();
-    assert_eq!(seq[..5], FIRST, "the first calls of an open");
+/// Why on theorem `n` of `built`, with fm's open mark cleared when `close`, and the phase before each idle call
+/// of its open.
+fn open_phases(built: &'static crate::built::Built, n: usize, close: bool) -> Vec<u8> {
+    let mut p = Prover::theorem(built, n);
+    p.w.list.run.shell.app.poke(GATE_COUNT, &[0]);
+    p.why();
+    if close {
+        close_fm(&mut p);
+    }
+    p.phases()
+}
+
+/// The kernel's ready mark before the idle call that runs `phase`: fm's open mark, FM_WALKED from the walk's start
+/// until the drop takes it over (pw.z80), and 0 where fm was closed and its drop has not run.
+fn mark_before(phase: u8, close: bool) -> &'static str {
+    match phase {
+        FM if close => "ZERO",
+        FM | OPEN | WALK0 => "FM_OWNED",
+        WALK | FIND | DROP => "FM_WALKED",
+        _ => "FM_OWNED",
+    }
+}
+
+fn mark_is(p: &mut Prover, want: &str) -> bool {
+    if want == "ZERO" {
+        let app = &mut p.w.list.run.shell.app;
+        let at = usize::from(app.label("kv_ready") - 0xC000);
+        return app.m.ram_page(crate::support::SPARE_PAGE)[at..at + 2] == [0, 0];
+    }
+    is(&mut p.w.list.run.shell.app, "kv_ready", want)
+}
+
+/// CLEAR after each idle call of the open of `n`: the phase it interrupts, the walk's mark as pw.z80 states it, the
+/// theorem screen's frame as the model's, and fm the app's again. Returns the phases cut.
+fn clear_at_every_cut(built: &'static crate::built::Built, n: usize, close: bool) -> Vec<u8> {
+    let seq = open_phases(built, n, close);
     assert_eq!(*seq.last().unwrap(), 0, "the open ends settled");
-    let cuts = seq.len() - 1;
     let mut cut = Vec::new();
-    for (calls, &phase) in seq.iter().enumerate().take(cuts) {
+    for (calls, &phase) in seq.iter().enumerate().take(seq.len() - 1) {
         let mut p = Prover::theorem(built, n);
+        p.w.list.run.shell.app.poke(GATE_COUNT, &[0]);
         p.why();
+        if close {
+            close_fm(&mut p);
+        }
         p.allow(calls as u8);
+        assert!(
+            mark_is(&mut p, mark_before(phase, close)),
+            "the mark before phase {phase} after {calls} calls"
+        );
         let seen = p.tap_key(CLEAR);
         assert_eq!(
             seen, phase,
@@ -113,6 +144,21 @@ fn clear_pops_at_each_phase_and_the_theorem_screen_draws_as_the_model_does() {
         );
         cut.push(seen);
     }
+    cut
+}
+
+#[test]
+fn clear_pops_at_each_phase_and_the_theorem_screen_draws_as_the_model_does() {
+    let (built, n) = with_subgoals();
+    let first = open_phases(built, n, false);
+    assert_eq!(first[..3], [FM, WALK0, FIND], "the first calls of an open");
+    let mut cut = clear_at_every_cut(built, n, false);
+    cut.extend(clear_at_every_cut(built, n, true));
+    cut.extend(clear_at_every_cut(
+        crate::list_rig::proofs_three(),
+        33,
+        false,
+    ));
     for phase in PHASES {
         assert!(cut.contains(&phase), "phase {phase} was cut");
     }
@@ -120,7 +166,8 @@ fn clear_pops_at_each_phase_and_the_theorem_screen_draws_as_the_model_does() {
 
 #[test]
 fn left_is_remembered_through_the_first_phases_and_lands_on_the_parent_with_the_child_selected() {
-    for (calls, phase) in FIRST.into_iter().enumerate() {
+    let seq = child_seq();
+    for (calls, &phase) in seq.iter().enumerate().take(seq.len() - 1) {
         let mut p = child_pending();
         let child = p.at_model().unwrap();
         assert_eq!(child.path.len(), 1);
@@ -149,7 +196,8 @@ fn enter_the_arrows_and_the_folds_are_dropped_while_an_open_runs() {
         (F1, Key::F1),
         (F3, Key::F3),
     ];
-    for (calls, phase) in FIRST.into_iter().enumerate() {
+    let seq = child_seq();
+    for (calls, &phase) in seq.iter().enumerate().take(seq.len() - 1) {
         for (scan, key) in keys {
             let mut p = child_pending();
             p.allow(calls as u8);
