@@ -4,7 +4,6 @@
 use crate::app::{Built, DATA_PAGE, KERNEL_PAGE, around};
 use crate::mirror::Mirror;
 use crate::model_state::same_session;
-use crate::realos::BASE;
 use crate::rig::*;
 use crate::state::State;
 use crate::support::{pack_all, parse};

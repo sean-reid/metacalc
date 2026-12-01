@@ -14,11 +14,11 @@ mod engine;
 #[allow(dead_code)]
 #[path = "fm/fixture.rs"]
 mod fixture;
+#[allow(dead_code)]
 #[path = "eg/mirror.rs"]
 mod mirror;
 #[path = "common/model_state.rs"]
 mod model_state;
-#[allow(dead_code)]
 #[path = "common/realos.rs"]
 mod realos;
 #[path = "try_session/rig.rs"]

@@ -155,26 +155,6 @@ impl<'a, 'm> Both<'a, 'm> {
             let open = (0..session.goal_count() as u32)
                 .filter(|&g| session.goal(g).unwrap().state == GoalState::Open)
                 .count();
-            for g in 0..session.goal_count() {
-                let goal = session.goal(g as u32).unwrap();
-                let mut want = Vec::new();
-                self.mirror.resolved(store, goal.term, &mut want);
-                z80_resolves(&mut self.eg, ctx, st.goal(g).term, &want);
-                assert_eq!(
-                    self.eg.goal_at(g as u8),
-                    (OK, self.eg.base + (k("EG_GOALS") + 7 * g) as u16),
-                    "{ctx}: goal {g}'s entry"
-                );
-            }
-            for m in 0..store.meta_count() {
-                let (bound, _) = st.unknown(m);
-                if self.thorough && bound != 0 {
-                    let mut want = Vec::new();
-                    self.mirror
-                        .resolved(store, store.meta_term(m as u32).unwrap(), &mut want);
-                    z80_resolves(&mut self.eg, ctx, bound, &want);
-                }
-            }
             assert_eq!(
                 usize::from(out.de as u8),
                 open,
@@ -257,6 +237,26 @@ impl<'a, 'm> Both<'a, 'm> {
         let open = (0..session.goal_count() as u32)
             .filter(|&g| session.goal(g).unwrap().state == GoalState::Open)
             .count();
+        for g in 0..session.goal_count() {
+            let goal = session.goal(g as u32).unwrap();
+            let mut want = Vec::new();
+            self.mirror.resolved(store, goal.term, &mut want);
+            z80_resolves(&mut self.eg, ctx, st.goal(g).term, &want);
+            assert_eq!(
+                self.eg.goal_at(g as u8),
+                (OK, self.eg.base + (k("EG_GOALS") + 7 * g) as u16),
+                "{ctx}: goal {g}'s entry"
+            );
+        }
+        for m in 0..store.meta_count() {
+            let (bound, _) = st.unknown(m);
+            if self.thorough && bound != 0 {
+                let mut want = Vec::new();
+                self.mirror
+                    .resolved(store, store.meta_term(m as u32).unwrap(), &mut want);
+                z80_resolves(&mut self.eg, ctx, bound, &want);
+            }
+        }
         let (status, out) = self.eg.counts();
         let want = (
             session.goal_count(),

@@ -139,10 +139,7 @@ pub fn delete(c: &mut Caller, name: &str) {
 /// Makes a filler so that exactly `want` bytes are free.
 pub fn leave_free(c: &mut Caller, want: usize) {
     let now = free(c);
-    assert!(
-        now >= want + OVERHEAD + 1,
-        "{now} bytes free, {want} wanted"
-    );
+    assert!(now > want + OVERHEAD, "{now} bytes free, {want} wanted");
     make(c, "FILLER", now - want - OVERHEAD, 0xEE);
     assert_eq!(
         free(c),
