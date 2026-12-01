@@ -135,10 +135,10 @@ fn a_font_directory_without_font_inc_stops_the_build() {
 }
 
 /// The public routines of the reader and of the proof walk are the ones their headers list, and
-/// each is in far_reader.inc four times: a stub, an alias for fm's calls, its removal, and its
-/// FAR_CUT line. The nine routines fm calls come first in the first three lists, in one order, and
-/// are the only ones with a stub on the draw page; every other name has its cut line, and the nine
-/// are the lib_ and pw_ names the source of fm/ and ui/ calls.
+/// each is in far_reader.inc three times: a stub, an alias for fm's calls and its removal. The 24
+/// that fm does not call are there a fourth time, in FAR_CUT. The nine routines fm calls come first
+/// in the three lists, in one order, and are the only ones with a stub on the draw page, which
+/// `#ifndef FAR_ON_DRAW` ends; they are the lib_ and pw_ names the source of fm/ and ui/ calls.
 #[test]
 fn the_far_entries_of_the_reader_are_the_routines_its_header_lists() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -248,7 +248,20 @@ fn reader_names_used(root: &Path, dirs: &[&str]) -> Vec<String> {
 /// removal sections; every other name has a cut line; the nine and the cut names are exactly the
 /// stub lines; and fm's and the canvas's source calls those nine.
 fn far_reader_lists_keep_the_nine(root: &Path, far: &str) {
-    let stubs = names_after(&far_section(far, "FAR_STUBS"), "FAR_DATA_ENTRY(");
+    let stub_lines = far_section(far, "FAR_STUBS");
+    let stubs = names_after(&stub_lines, "FAR_DATA_ENTRY(");
+    let ninth = stub_lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.starts_with("FAR_DATA_ENTRY("))
+        .map(|(i, _)| i)
+        .nth(8)
+        .expect("the ninth stub line");
+    assert_eq!(
+        stub_lines[ninth + 1],
+        "#ifndef FAR_ON_DRAW",
+        "the draw page's stubs end after the ninth"
+    );
     assert_eq!(
         stubs.len(),
         33,
