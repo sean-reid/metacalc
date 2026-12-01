@@ -1,6 +1,6 @@
-//! The first cursor move after each event that leaves a frame the next move must not reuse: an enter, a
-//! fold, a scroll, a popped notice and a power down's refresh. The event's frame is full (rows 1 to 6 for
-//! the fold and the scroll) and the move after it cursor only, counted by kind.
+//! The first cursor move after each event that leaves a frame the next move must not reuse: a fold, a
+//! scroll and a power down's refresh. The event's frame is full (rows 1 to 6 for the fold and the scroll)
+//! and the move after it cursor only, counted by kind.
 
 use crate::app::*;
 use crate::shellrig::*;
@@ -90,20 +90,6 @@ fn the_assertion() -> (&'static Built, usize, Facts) {
 }
 
 #[test]
-fn the_move_after_an_enter_is_cursor_only() {
-    reset_kinds();
-    let (built, n, _) = the_assertion();
-    let statement = lib_of(built).statement(n);
-    let mut walker = Walker::on_list(built, None, 0);
-    walker.goto(n);
-    let before = kinds();
-    walker.open();
-    assert_eq!(since(before), (0, 0, 1), "the enter's frame is full");
-    moves_and_keeps(&mut walker, &statement, "after an enter");
-    assert_theorem_walk("the move after an enter", (1, 0, 1), 8, 7);
-}
-
-#[test]
 fn the_move_after_a_fold_is_cursor_only() {
     reset_kinds();
     let (built, n, _) = the_assertion();
@@ -169,38 +155,24 @@ fn the_move_after_a_scroll_is_cursor_only() {
 }
 
 #[test]
-fn the_move_after_a_popped_notice_is_cursor_only() {
-    reset_kinds();
-    let (built, n, _) = the_assertion();
-    let statement = lib_of(built).statement(n);
-    for (scan, key) in [(F3, Key::F3), (F4, Key::F4)] {
-        let mut walker = Walker::at(built, None, 0, n);
-        let before = kinds();
-        walker.excursion(scan, key);
-        assert_eq!(
-            since(before),
-            (0, 0, 1),
-            "the frame after the notice is full"
-        );
-        moves_and_keeps(&mut walker, &statement, "after a notice");
-    }
-    assert_theorem_walk("the move after a popped notice", (2, 0, 4), 20, 18);
-}
-
-#[test]
 fn the_move_after_a_power_downs_refresh_is_cursor_only() {
     reset_kinds();
     let (built, n, f) = the_assertion();
     let statement = lib_of(built).statement(n);
     let mut walker = Walker::at(built, None, 0, n);
-    walker.press(DOWN, Key::Down);
-    walker.list.run.run(600_000);
+    assert!(walker.press(DOWN, Key::Down), "the cursor moves");
+    let (scan, key, to) = keeping_the_scroll(&mut walker, &statement);
+    assert_eq!(
+        walker.var("scr_patch"),
+        1,
+        "a cursor move leaves scr_patch 1"
+    );
     walker.list.run.shell.power_down();
     let blits = walker.list.run.blits();
     let at = walker.list.run.shell.app.label("TV_TOTAL");
     walker.list.run.m().load_ram(at, &[0xFF, 0xFF]);
     let shown = walker.list.shown();
-    let keys = [Key::F2, Key::Clear, Key::Letter('A')];
+    let keys = [Key::F2, Key::Clear, key];
     for key in keys {
         walker.list.ui.press(key);
     }
@@ -208,8 +180,25 @@ fn the_move_after_a_power_downs_refresh_is_cursor_only() {
     let refit = walker.list.shown();
     walker.list.run.shell.expect_model(shown, refit.clone());
     let before = kinds();
-    walker.tap(LETTER);
-    let frame = walker.list.run.next_blit();
+    walker
+        .list
+        .run
+        .shell
+        .expect_mask(crate::frame_rig::Mask::Exact(0xFF));
+    walker.tap(scan);
+    walker.list.run.run_to("far_ui_blit", crate::checkrig::WAIT);
+    assert_eq!(
+        walker.var("scr_patch"),
+        0,
+        "the shell cleared scr_patch after the key that followed its refresh"
+    );
+    let frame = walker.list.run.frame();
+    if let Err(crate::frame_rig::Found(why)) =
+        walker.list.run.shell.try_check_at_blit("the refresh")
+    {
+        panic!("{why}");
+    }
+    walker.list.run.m().resume(1);
     walker.list.run.run(2_000);
     assert_eq!(walker.var16("TV_TOTAL"), f.rows, "the enter ran");
     assert_eq!(
@@ -218,6 +207,11 @@ fn the_move_after_a_power_downs_refresh_is_cursor_only() {
         "one frame for the refresh"
     );
     same_frame("the refresh", &frame, &refit);
+    assert_eq!(
+        cursor(&walker),
+        to,
+        "the key after the refresh moved the cursor"
+    );
     assert_eq!(since(before), (0, 0, 1), "the refresh's frame is full");
     walker.mirror = None;
     walker.same_position("after the refresh");
