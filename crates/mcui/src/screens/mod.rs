@@ -37,6 +37,7 @@ fn frame_of(screen: Screen) -> mcglyph::Bitmap {
     let ctx = Ctx {
         libs: &[],
         proofs: &proofs,
+        busy: false,
     };
     let mut canvas = Canvas::default();
     screen.draw(&ctx, &mut canvas);
@@ -47,6 +48,17 @@ fn frame_of(screen: Screen) -> mcglyph::Bitmap {
 pub struct Ctx<'a> {
     pub libs: &'a [Lib],
     pub proofs: &'a Proofs,
+    /// A pending screen shows that its work is taking long.
+    pub busy: bool,
+}
+
+/// What a screen's idle step did.
+pub enum Idle {
+    Nothing,
+    /// The frame changed.
+    Redrawn,
+    /// The screen is replaced by another.
+    Replace(Box<Screen>),
 }
 
 impl Ctx<'_> {
@@ -130,10 +142,14 @@ pub enum State {
     Proof {
         label: String,
         path: Vec<usize>,
+        /// The node's place in reading order, from 1.
+        place: u64,
         selected: usize,
         on_goal: bool,
         /// The first row shown, counting from the goal.
         scroll: usize,
+        /// The view is not built: the title alone is drawn until idle.
+        pending: bool,
     },
     Proving {
         label: String,
@@ -200,11 +216,18 @@ impl Screen {
         }
     }
 
-    /// Does the screen's pending work, and returns whether the frame changed.
-    pub(crate) fn idle(&mut self, ctx: &Ctx) -> bool {
+    /// Does the screen's pending work.
+    pub(crate) fn idle(&mut self, ctx: &Ctx) -> Idle {
         match self {
-            Screen::List(list) => list.idle(ctx),
-            _ => false,
+            Screen::List(list) => {
+                if list.idle(ctx) {
+                    Idle::Redrawn
+                } else {
+                    Idle::Nothing
+                }
+            }
+            Screen::Proof(proof) => proof.idle(ctx),
+            _ => Idle::Nothing,
         }
     }
 

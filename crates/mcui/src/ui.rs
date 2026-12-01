@@ -3,7 +3,7 @@ use crate::data::{Installed, Lib, LoadError, Stage, Statuses};
 use crate::edit::Editor;
 use crate::key::Key;
 use crate::proofs::{Proofs, RestoreError, SavedProof};
-use crate::screens::{Ctx, Nav, Screen, State};
+use crate::screens::{Ctx, Idle, Nav, Screen, State};
 use crate::status::Status;
 use mcglyph::Bitmap;
 
@@ -29,6 +29,7 @@ pub struct Ui {
     libs: Vec<Lib>,
     proofs: Proofs,
     stack: Vec<Screen>,
+    busy: bool,
 }
 
 impl Ui {
@@ -69,6 +70,7 @@ impl Ui {
             libs,
             proofs: Proofs::new(statuses.my_proofs),
             stack: vec![Screen::libraries()],
+            busy: false,
         })
     }
 
@@ -76,6 +78,7 @@ impl Ui {
         let ctx = Ctx {
             libs: &self.libs,
             proofs: &self.proofs,
+            busy: self.busy,
         };
         let top = self.stack.last_mut().expect("a screen is always open");
         let nav = top.press(&ctx, key);
@@ -118,15 +121,31 @@ impl Ui {
     }
 
     /// The step taken when no key is waiting: the open screen does its pending work, and the
-    /// answer is whether the frame changed. A theorem list fills its preview row; every other
-    /// screen has nothing pending.
+    /// answer is whether the frame changed. A theorem list fills its preview row, a proof screen
+    /// builds its view or is replaced by the notice that says why it cannot; every other screen
+    /// has nothing pending.
     pub fn idle(&mut self) -> bool {
         let ctx = Ctx {
             libs: &self.libs,
             proofs: &self.proofs,
+            busy: self.busy,
         };
         let top = self.stack.last_mut().expect("a screen is always open");
-        top.idle(&ctx)
+        match top.idle(&ctx) {
+            Idle::Nothing => false,
+            Idle::Redrawn => true,
+            Idle::Replace(screen) => {
+                *top = *screen;
+                true
+            }
+        }
+    }
+
+    /// Whether a pending screen shows that its work is taking long, as the calculator does when
+    /// its estimate passes the line.
+    #[doc(hidden)]
+    pub fn set_busy(&mut self, busy: bool) {
+        self.busy = busy;
     }
 
     /// How many previews the open list has computed; none for another screen.
@@ -198,6 +217,7 @@ impl Ui {
         let ctx = Ctx {
             libs: &self.libs,
             proofs: &self.proofs,
+            busy: self.busy,
         };
         match self.stack.last_mut() {
             Some(Screen::Checking(screen)) => screen.read_chunk(&ctx),
@@ -220,6 +240,7 @@ impl Ui {
         let ctx = Ctx {
             libs: &self.libs,
             proofs: &self.proofs,
+            busy: self.busy,
         };
         self.stack
             .last()
@@ -233,6 +254,7 @@ impl Ui {
         let ctx = Ctx {
             libs: &self.libs,
             proofs: &self.proofs,
+            busy: self.busy,
         };
         self.stack
             .last()
