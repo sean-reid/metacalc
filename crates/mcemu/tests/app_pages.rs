@@ -416,6 +416,8 @@ mod theorem_keys;
 mod theorem_mirror;
 #[path = "app_pages/theorem_nest.rs"]
 mod theorem_nest;
+#[path = "app_pages/theorem_part_cost.rs"]
+mod theorem_part_cost;
 #[path = "app_pages/theorem_parts.rs"]
 mod theorem_parts;
 #[path = "app_pages/theorem_paths.rs"]
