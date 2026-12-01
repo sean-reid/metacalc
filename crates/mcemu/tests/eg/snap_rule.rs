@@ -1,5 +1,8 @@
+use crate::caps::{apply, dv_src, lib, run};
 use crate::rig::*;
 use crate::snap::*;
+use crate::state::State;
+use mcedit::Step;
 
 const SAVED: u8 = 1;
 const VALID: u8 = 2;
@@ -182,4 +185,47 @@ fn a_workspace_moved_between_the_save_the_steps_and_the_restore_is_restored() {
     }
     println!("{moved} groups moved");
     assert_eq!(moved, 15);
+}
+
+fn held(b: &mut crate::oracle::Both) -> usize {
+    let st = State::read(&mut b.eg);
+    (0..st.conds()).filter(|&i| st.condition_done(i)).count()
+}
+
+/// The held bits are the last bytes of the copy: the copy ends where the arities begin, and the
+/// bits end there.
+#[test]
+fn the_copy_ends_at_the_arities_and_the_held_bits_end_there() {
+    assert_eq!(k("EG_SNAP_SIZE"), k("EG_ARITY"));
+    assert_eq!(k("EG_DONE") + k("EG_DONE_SIZE"), k("EG_ARITY"));
+}
+
+/// A group applying an assertion with distinct variable pairs sets held bits: the restore clears
+/// the ones the group set (the copy has none), and after an earlier such group, which the copy
+/// holds, puts back those and no more. Both are compared with the model after Trial::undo and
+/// with eg_undo and a replay.
+#[test]
+fn the_held_bits_come_back_with_the_copy() {
+    let l = lib(&dv_src());
+    run(&l, "t", WS_ACROSS, |b| {
+        let dvk = apply(b, "dvk");
+        assert_eq!(held(b), 0, "no held bit before the first group");
+        let before = b.eg.var("V_NCOND");
+        undo_both_ways_seen(b, &[Step { goal: 0, act: dvk }], "first group", |b| {
+            assert!(b.eg.var("V_NCOND") > before);
+            assert!(held(b) > 0, "the group set held bits");
+        });
+        let (conds, bits) = (b.eg.var("V_NCOND"), held(b));
+        assert!(conds > before && bits > 0, "the first group stayed");
+        let goal = b.trial.session().goal_count() as u32 - 1;
+        undo_both_ways_seen(b, &[Step { goal, act: dvk }], "second group", |b| {
+            assert!(b.eg.var("V_NCOND") > conds);
+            assert!(held(b) > bits, "the second group set more held bits");
+        });
+        assert_eq!(
+            (b.eg.var("V_NCOND"), held(b)),
+            (2 * conds, 2 * bits),
+            "the second group taken again"
+        );
+    });
 }

@@ -94,11 +94,23 @@ pub type Undone = (Vec<u8>, Vec<u8>);
 /// bytes the engine had before the group, and the two paths agree. The group is then taken once
 /// more, so the run goes on.
 pub fn undo_both_ways(b: &mut Both, steps: &[Step], ctx: &str) -> (Undone, Undone) {
+    undo_both_ways_seen(b, steps, ctx, |_| {})
+}
+
+/// As `undo_both_ways`, with `taken` called on the machine once the group is taken and compared,
+/// before the copy is used.
+pub fn undo_both_ways_seen(
+    b: &mut Both,
+    steps: &[Step],
+    ctx: &str,
+    taken: impl FnOnce(&mut Both),
+) -> (Undone, Undone) {
     let before = State::read(&mut b.eg).copied();
     let log_before = b.eg.log_bytes(b.log_at);
     assert_eq!(press(b, steps, ctx), Pressed::Done);
     b.compare(&format!("{ctx} taken"));
     assert_eq!(b.eg.var("V_SNAP"), 2, "{ctx}: the copy is valid");
+    taken(b);
 
     let out = b.eg.restore(b.log_at);
     assert_eq!(out.status(), OK, "{ctx}: restore");

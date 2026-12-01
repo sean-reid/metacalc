@@ -74,7 +74,7 @@ wn $a wff -. ph $.
 wal $a wff A. x ph $.
 ";
 
-fn dv_src() -> String {
+pub fn dv_src() -> String {
     format!(
         "{DV_HEAD}
 ${{ $d x y z w $. dvk.1 $e |- ( A. x A. y ph -> A. z A. w ph ) $.
@@ -97,18 +97,18 @@ ${{ t $p |- ps $= wps tax $. $}}
     )
 }
 
-struct Lib {
+pub struct Lib {
     db: Database,
     bytes: Vec<u8>,
 }
 
-fn lib(src: &str) -> Lib {
+pub fn lib(src: &str) -> Lib {
     let db = parse(src);
     let bytes = pack_all(&db);
     Lib { db, bytes }
 }
 
-fn run<R>(l: &Lib, theorem: &str, base: u16, f: impl Fn(&mut Both) -> R) -> R {
+pub fn run<R>(l: &Lib, theorem: &str, base: u16, f: impl Fn(&mut Both) -> R) -> R {
     both_interrupt_states(|| {
         let grammar = Grammar::new(&l.db, &[("|-", "wff")]).unwrap();
         let catalog = Catalog::new(&l.db, &grammar, crc(&l.bytes));
@@ -119,7 +119,7 @@ fn run<R>(l: &Lib, theorem: &str, base: u16, f: impl Fn(&mut Both) -> R) -> R {
     })
 }
 
-fn apply(b: &Both, label: &str) -> Act {
+pub fn apply(b: &Both, label: &str) -> Act {
     Act::Apply(b.mirror.db.find(label).unwrap())
 }
 
