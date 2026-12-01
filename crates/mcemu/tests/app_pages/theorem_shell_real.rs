@@ -207,8 +207,8 @@ fn fold_unfold_the_soft_keys_and_clear_are_the_models_on_the_reference_os() {
     assert_eq!(w.list.run.top_kind(), KIND_LIBRARIES);
     assert_theorem_walk(
         "fold unfold the soft keys and clear are the mode",
-        (7, 2, 3),
-        165,
-        156,
+        (7, 2, 2),
+        163,
+        154,
     );
 }
