@@ -92,49 +92,89 @@ fn the_check_job_on_page_3_is_the_bytes_its_sources_assemble_to_at_that_origin()
     );
 }
 
+/// The instruction of a line of source: the text after a leading `label:` and before a comment.
+fn instruction(line: &str) -> &str {
+    let code = line.split(';').next().unwrap().trim();
+    match code.split_once(':') {
+        Some((name, rest)) if name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') => {
+            rest.trim()
+        }
+        _ => code,
+    }
+}
+
 /// The label a line of source defines, if it does.
 fn defined(line: &str) -> Option<&str> {
-    let name = line.split_once(':')?.0;
+    let name = line.split(';').next().unwrap().split_once(':')?.0.trim();
     (!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
         .then_some(name)
 }
 
-/// The job calls the store and the reader only through its ckfar stubs and the kernel only by its
-/// entries: every call and jump in check.inc and check_step.inc names a label of those two files, a
-/// ckfar stub or a kernel entry.
+/// Lines of the job's two files (file, line number, the reason) allowed to jump through a register,
+/// restart or make a bcall. None is.
+const ALLOWED_JUMPS: [(&str, usize, &str); 0] = [];
+
+/// The job takes no jump it cannot name and no call off its page but through its stubs. In
+/// check.inc and check_step.inc, with a leading `label:` stripped, mnemonics in any case and comment
+/// text skipped, a `jp (hl)`, `jp (ix)`, `jp (iy)`, `rst` or bcall fails unless ALLOWED_JUMPS lists
+/// its line. Every other call, jump and djnz names a label of those two files, a ckfar stub or a
+/// kernel entry, and the build's label file puts that label on page 3's range, 4000h to 7FFFh and
+/// inside the bytes the page uses, or in RAM, 8000h and up.
 #[test]
 fn the_check_job_calls_nothing_off_its_page_but_through_its_stubs() {
     let built = with_library();
-    let text = format!("{}{}", source("check.inc"), source("check_step.inc"));
+    let files = [
+        ("check.inc", source("check.inc")),
+        ("check_step.inc", source("check_step.inc")),
+    ];
+    let text = format!("{}{}", files[0].1, files[1].1);
     let labels: BTreeSet<&str> = text.lines().filter_map(defined).collect();
     let stubs: BTreeSet<String> = JOB_STUBS.iter().map(|s| format!("ckfar_{}", s.0)).collect();
+    let page3_end = 0x4000 + built.used[usize::from(BASE - KERNEL_PAGE)] as u16;
     let mut scanned = 0;
     let mut through_stubs = BTreeSet::new();
-    for line in text.lines() {
-        let code = line.split(';').next().unwrap().trim();
-        let mut words = code.split_whitespace();
-        if !matches!(words.next(), Some("call" | "jp" | "jr" | "djnz")) {
-            continue;
-        }
-        let target = code
-            .rsplit(',')
-            .next()
-            .unwrap()
-            .split_whitespace()
-            .last()
-            .unwrap();
-        if target.starts_with('(') {
-            continue;
-        }
-        scanned += 1;
-        let ok =
-            labels.contains(target) || stubs.contains(target) || KERNEL_ENTRIES.contains(&target);
-        assert!(
-            ok,
-            "the job's `{code}` is not a label of the job, a stub or a kernel entry"
-        );
-        if stubs.contains(target) {
-            through_stubs.insert(target.to_string());
+    for (file, body) in &files {
+        for (n, line) in body.lines().enumerate() {
+            let code = instruction(line).to_ascii_lowercase();
+            let mut words = code.split_whitespace();
+            let Some(op) = words.next() else { continue };
+            let operands: String = words.collect();
+            let loose = op == "rst"
+                || op == "bcall"
+                || op == "b_call"
+                || (op == "jp" && matches!(operands.as_str(), "(hl)" | "(ix)" | "(iy)"));
+            if loose {
+                assert!(
+                    ALLOWED_JUMPS.iter().any(|a| (a.0, a.1) == (*file, n + 1)),
+                    "{file}:{}: `{code}` jumps where the scan cannot follow",
+                    n + 1
+                );
+                continue;
+            }
+            if !matches!(op, "call" | "jp" | "jr" | "djnz") {
+                continue;
+            }
+            let target = operands.rsplit(',').next().unwrap();
+            scanned += 1;
+            let named = labels.contains(target)
+                || stubs.contains(target)
+                || KERNEL_ENTRIES.contains(&target);
+            assert!(
+                named,
+                "{file}:{}: `{code}` is not a label of the job, a stub or a kernel entry",
+                n + 1
+            );
+            let at = built
+                .try_label(target)
+                .unwrap_or_else(|| panic!("{file}:{}: the build has no label {target}", n + 1));
+            assert!(
+                (0x4000..page3_end).contains(&at) || at >= 0x8000,
+                "{file}:{}: `{code}` goes to {at:04X}, outside page 3's {page3_end:04X} bytes and RAM",
+                n + 1
+            );
+            if stubs.contains(target) {
+                through_stubs.insert(target.to_string());
+            }
         }
     }
     assert!(scanned > 60, "{scanned} calls and jumps scanned");
