@@ -195,6 +195,19 @@ fn an_interrupt_at_a_deepest_instruction_of_each_idle_call_adds_what_its_handler
     without_kernel_hooks(forced_interrupts);
 }
 
+/// The replays above pass `usize::MAX` for no halt, which skips play's end-of-play assertions; the
+/// only use idle_calls_to makes of a halt is to stop at the call it numbers, so the samples are those
+/// of a run with none.
+#[test]
+fn the_sentinel_the_forced_replays_pass_for_no_halt_samples_what_none_samples() {
+    for kind in [Play::Full, Play::Paused, Play::OnAtIdle] {
+        let (_, none) = play(kind, 0, false, Fill::Odd, 0, None);
+        let (_, sentinel) = play(kind, 0, false, Fill::Odd, 0, Some(usize::MAX));
+        assert!(none.len() > 3, "{kind:?}: {} calls", none.len());
+        assert_eq!(none, sentinel, "{kind:?}");
+    }
+}
+
 fn forced_interrupts() {
     let mut waits: BTreeMap<Class, [(usize, usize); 2]> = BTreeMap::new();
     let mut masked_top = Vec::new();
