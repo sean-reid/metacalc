@@ -378,6 +378,8 @@ STAGE_COUNT .equ 0
 #include "screen_dist_draw.inc"
 #include "screen_proof.inc"
 #include "screen_proof_idle.inc"
+#include "screen_proof_build.inc"
+#include "screen_proof_ready.inc"
 #include "screen_proof_key.inc"
 #include "screen_proof_draw.inc"
 #ifdef LIBRARY
