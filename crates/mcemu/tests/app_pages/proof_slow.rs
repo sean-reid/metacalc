@@ -159,7 +159,8 @@ fn why_leaves_the_theorem_screen_up_with_the_account_at_0() {
 
 #[test]
 fn enter_right_left_and_f2_start_an_open_with_the_account_at_0_and_draw_nothing() {
-    let starts: [(&[(u8, Key)], u8, Key); 4] = [
+    type Start = (&'static [(u8, Key)], u8, Key);
+    let starts: [Start; 4] = [
         (&[], ENTER, Key::Enter),
         (&[], RIGHT, Key::Right),
         (&[(ENTER, Key::Enter)], LEFT, Key::Left),
