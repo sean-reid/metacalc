@@ -55,7 +55,7 @@ fn reopen(p: &mut Prover) {
 
 #[test]
 fn the_first_open_scans_the_names_and_the_second_open_of_the_same_library_does_not() {
-    let (mut p, pending) = counted();
+    let (mut p, _) = counted();
     let first = calls(&mut p);
     let (tc, ok, crc) = kept(&mut p);
     assert!(first >= 1, "the scan read {first} names");
@@ -72,7 +72,7 @@ fn the_first_open_scans_the_names_and_the_second_open_of_the_same_library_does_n
 
 #[test]
 fn an_id_kept_for_another_library_is_scanned_for_again_and_replaced() {
-    let (mut p, pending) = counted();
+    let (mut p, _) = counted();
     let first = calls(&mut p);
     let (tc, ok, crc) = kept(&mut p);
     let other: Vec<u8> = crc.iter().map(|b| !b).collect();

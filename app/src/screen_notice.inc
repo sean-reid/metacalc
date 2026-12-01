@@ -14,7 +14,9 @@
 ;                   itself with: "an axiom has no proof", "it proves a syntax statement" on two lines, "its proof
 ;                   is too large" and "the proof does not verify" on two lines. Their strings are in refuse_block,
 ;                   which notice_draw stages in place of notice_block for these numbers.
-; A number past NOTICE_VERIFY draws the error notice. F1, CLEAR and ENTER pop; every other key stays.
+; A number past NOTICE_VERIFY draws the error notice. F1, CLEAR and ENTER pop; every other key stays. notice_draw uses 22
+; bytes of stack from the return address down on the stub OS (proof_depth.rs), and takes the title's right text as the keys
+; table less 6, which strings.inc checks at assembly time for both blocks.
 
 NOTICE_LIST	.equ 0
 NOTICE_DAMAGED	.equ 1

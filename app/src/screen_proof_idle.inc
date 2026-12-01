@@ -106,16 +106,15 @@ pi_replace:
 
 pi_fm:
 	call far_fm_drop
-	ld b, a
 	or a
-	ld a, PH_WALK0
-	jr z, pi_goto
-	djnz pi_fm_bad
+	jr z, pi_fm_walk
+	cp 1
+	jr nz, pi_error
 	ld a, PH_OPEN
 	jr pi_goto
-pi_fm_bad:
-	ld a, b
-	jr pi_error
+pi_fm_walk:
+	ld a, PH_WALK0
+	jr pi_goto
 
 pi_open:
 	call far_fm_open

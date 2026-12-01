@@ -74,6 +74,9 @@ ns_back:
 ns_keys:
 	.dw STG_NOTICE_BACK, STG_NOTICE_NONE, STG_NOTICE_NONE, STG_NOTICE_NONE, STG_NOTICE_NONE
 notice_block_end:
+#if (ns_keys - ns_none) != 6
+ .error "notice_draw takes the title's right text as ns_none, the keys table less 6"
+#endif
 STG_NOTICE_VERIFY	.equ APP_STAGE_DATA + (ns_verify - notice_block)
 STG_NOTICE_ERROR	.equ APP_STAGE_DATA + (ns_error - notice_block)
 STG_NOTICE_PROOFS	.equ APP_STAGE_DATA + (ns_proofs - notice_block)
@@ -133,6 +136,9 @@ rf_back:
 rf_keys:
 	.dw STG_REFUSE_BACK, STG_REFUSE_NONE, STG_REFUSE_NONE, STG_REFUSE_NONE, STG_REFUSE_NONE
 refuse_block_end:
+#if (rf_keys - rf_none) != 6
+ .error "notice_draw takes the title's right text as rf_none, the keys table less 6"
+#endif
 STG_REFUSE_TITLE	.equ APP_STAGE_DATA + (rf_title - refuse_block)
 STG_REFUSE_AXIOM	.equ APP_STAGE_DATA + (rf_axiom - refuse_block)
 STG_REFUSE_SYNTAX_1	.equ APP_STAGE_DATA + (rf_syntax_1 - refuse_block)

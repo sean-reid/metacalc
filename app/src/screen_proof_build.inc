@@ -162,4 +162,6 @@ pi_fit_each:
 	call far_fm_fit_each
 	or a
 	jp nz, pi_error
+; Falls into pi_ready, the first routine of screen_proof_ready.inc, which metacalc.z80 includes next.
+pi_fit_end:
 #endif
