@@ -34,3 +34,7 @@ mod support;
 mod ui_support;
 #[path = "try_session/vars.rs"]
 mod vars;
+#[path = "try_session/vars_os.rs"]
+mod vars_os;
+#[path = "try_session/vars_rig.rs"]
+mod vars_rig;

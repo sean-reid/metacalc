@@ -86,6 +86,21 @@ impl Caller {
         watch: bool,
     ) -> Back {
         let target = self.app.label(label);
+        self.call_at(page, target, label, input, ix, ei, watch)
+    }
+
+    /// `call` for a routine at `target`, which `what` names in a failure.
+    #[allow(clippy::too_many_arguments)]
+    pub fn call_at(
+        &mut self,
+        page: u8,
+        target: u16,
+        what: &str,
+        input: In,
+        ix: u16,
+        ei: bool,
+        watch: bool,
+    ) -> Back {
         let stop = STOP;
         let [lo, hi] = target.to_le_bytes();
         let [slo, shi] = stop.to_le_bytes();
@@ -122,7 +137,7 @@ impl Caller {
             interrupts += 1;
             reached = m.run_to(page, stop, LIMIT);
         }
-        assert_eq!(reached, Reached::Target, "the call to {label}");
+        assert_eq!(reached, Reached::Target, "the call to {what}");
         let tstates = m.clock().wrapping_sub(start);
         let writes = if watch {
             m.unwatch_writes();

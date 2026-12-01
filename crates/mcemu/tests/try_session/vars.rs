@@ -1,184 +1,17 @@
-//! MCWORK and the proof's log on the reference OS: the routines of try_session.inc against the
-//! OS's own symbol table and free memory, by snapshots of every variable before and after.
+//! MCWORK and the proof's log: the routines of try_session.inc against the OS's own symbol table and
+//! free memory, by snapshots of every variable before and after. Each test body runs on the stub OS
+//! in the default suite and on the reference OS 2.43 when the ROM image is there, with the same
+//! asserts; the costs are of the reference OS.
 
-use crate::app::{Built, In, KERNEL_PAGE, around};
-use crate::realos::BASE;
+use crate::app::In;
 use crate::rig::*;
-use crate::support::{pack_all, parse};
-use std::sync::OnceLock;
+use crate::vars_rig::*;
 
-const OP1: u16 = 0x8478;
-const FPS: u16 = 0x9824;
-const OPS: u16 = 0x9828;
-const P_TEMP: u16 = 0x982E;
-const PROG_PTR: u16 = 0x9830;
-const SYM_TABLE: u16 = 0xFE66;
-const APPVAR: u8 = 0x15;
-const OVERHEAD: usize = 15;
-const NEW_NEEDS: usize = 7670 + 304 + 2 * OVERHEAD + 1;
-const SAVED_NEEDS: usize = 7670 + OVERHEAD + 1;
-
-fn built() -> &'static Built {
-    static BUILT: OnceLock<&'static Built> = OnceLock::new();
-    BUILT.get_or_init(|| {
-        around(
-            "try-vars",
-            &pack_all(&parse(
-                "$c wff |- $. $v ph $. wph $f wff ph $. ax $a |- ph $.",
-            )),
-        )
-    })
-}
-
-/// A variable as the OS holds it: its type, name, and the bytes after its size word.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Var {
-    pub ty: u8,
-    pub name: Vec<u8>,
-    pub data: Vec<u8>,
-}
-
-/// Every variable in the symbol table, in its order, and the free bytes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Snapshot {
-    pub vars: Vec<Var>,
-    pub free: usize,
-}
-
-fn word(c: &mut Caller, at: u16) -> u16 {
-    let b = c.m().read_ram(at, 2);
-    u16::from_le_bytes([b[0], b[1]])
-}
-
-pub fn free(c: &mut Caller) -> usize {
-    usize::from(word(c, OPS) + 1 - word(c, FPS))
-}
-
-/// The entry's top address, the type, the name and the data pointer of each entry.
-fn entries(c: &mut Caller) -> Vec<(u16, u8, Vec<u8>, u16)> {
-    let (named, low) = (word(c, PROG_PTR), word(c, P_TEMP));
-    let mut at = SYM_TABLE;
-    let mut out = Vec::new();
-    while at > low {
-        let b = c.m().read_ram(at - 6, 7);
-        if at > named {
-            at -= 9;
-            continue;
-        }
-        let len = u16::from(b[0]);
-        let mut name = c.m().read_ram(at - 6 - len, usize::from(len));
-        name.reverse();
-        out.push((at, b[6], name, u16::from_le_bytes([b[3], b[2]])));
-        at -= 7 + len;
-    }
-    assert_eq!(at, low, "the entries end at pTemp");
-    out
-}
-
-pub fn snapshot(c: &mut Caller) -> Snapshot {
-    let vars = entries(c)
-        .into_iter()
-        .map(|(_, ty, name, addr)| {
-            let size = usize::from(word(c, addr));
-            Var {
-                ty,
-                name,
-                data: c.m().read_ram(addr + 2, size),
-            }
-        })
-        .collect();
-    Snapshot {
-        vars,
-        free: free(c),
-    }
-}
-
-fn set_name(c: &mut Caller, name: &str) {
-    let mut b = vec![APPVAR];
-    b.extend(name.as_bytes());
-    b.push(0);
-    c.m().load_ram(OP1, &b);
-}
-
-fn entry_call(c: &mut Caller, label: &str, input: In) -> crate::rig::Back {
-    c.call(BASE, label, input, 0x1111, false, false)
-}
-
-/// Makes the AppVar `name` of `size` bytes through the entry page's thin routine.
-pub fn make(c: &mut Caller, name: &str, size: usize, fill: u8) {
-    set_name(c, name);
-    let back = entry_call(
-        c,
-        "ts_os_create",
-        In {
-            hl: size as u16,
-            ..In::default()
-        },
-    );
-    let de = back.regs.de;
-    c.m().load_ram(de + 2, &vec![fill; size]);
-}
-
-/// Deletes the AppVar `name` through the thin routines.
-pub fn delete(c: &mut Caller, name: &str) {
-    set_name(c, name);
-    let found = entry_call(c, "ts_os_find", In::default());
-    assert_eq!(found.regs.af & 1, 0, "{name} is there");
-    entry_call(
-        c,
-        "ts_os_delete",
-        In {
-            de: found.regs.de,
-            hl: found.regs.hl,
-            bc: found.regs.bc,
-            ..In::default()
-        },
-    );
-}
-
-/// Makes a filler so that exactly `want` bytes are free.
-pub fn leave_free(c: &mut Caller, want: usize) {
-    let now = free(c);
-    assert!(now > want + OVERHEAD, "{now} bytes free, {want} wanted");
-    make(c, "FILLER", now - want - OVERHEAD, 0xEE);
-    assert_eq!(
-        free(c),
-        want,
-        "the filler left exactly the free RAM asked for"
-    );
-}
-
-fn kernel_call(c: &mut Caller, label: &str, a: u8, hl: u16) -> crate::rig::Back {
-    let input = In {
-        a,
-        hl,
-        f: 0xFF,
-        bc: 0x1234,
-        de: 0x5678,
-    };
-    c.call(KERNEL_PAGE, label, input, 0x1111, false, false)
-}
-
-fn carry(b: &crate::rig::Back) -> bool {
-    b.regs.af & 1 == 1
-}
-
-/// A log of `len` bytes: a header whose count word says `steps`, then marker bytes.
-fn log_bytes(len: usize, steps: u16) -> Vec<u8> {
-    let mut b: Vec<u8> = (0..len).map(|i| 0x30 + (i % 7) as u8).collect();
-    b[12..14].copy_from_slice(&steps.to_le_bytes());
-    b
-}
-
-fn real() -> Caller {
-    Caller::on_real_os(built())
-}
-
-#[test]
-#[ignore = "needs the reference ROM image"]
-fn a_new_proof_is_made_at_exactly_8005_bytes_free_and_refused_at_8004_with_nothing_made() {
+fn a_new_proof_is_made_at_exactly_8005_bytes_free_and_refused_at_8004_with_nothing_made(
+    real: bool,
+) {
     for (want, ok) in [(NEW_NEEDS, true), (NEW_NEEDS - 1, false)] {
-        let mut c = real();
+        let mut c = caller(real);
         leave_free(&mut c, want);
         let before = snapshot(&mut c);
         let back = kernel_call(&mut c, "ts_open", 0xA5, 0x0001);
@@ -209,7 +42,9 @@ fn a_new_proof_is_made_at_exactly_8005_bytes_free_and_refused_at_8004_with_nothi
                 ],
                 "the workspace is made first and the log after it"
             );
-            println!("ts_open new: {} T-states", back.tstates);
+            if real {
+                pinned("ts_open new", back.tstates, 85_306);
+            }
         } else {
             assert_eq!(back.status(), 3, "no memory");
             assert!(carry(&back));
@@ -218,16 +53,16 @@ fn a_new_proof_is_made_at_exactly_8005_bytes_free_and_refused_at_8004_with_nothi
     }
 }
 
-#[test]
-#[ignore = "needs the reference ROM image"]
-fn a_saved_proof_needs_7686_bytes_free_and_a_short_log_is_grown_to_304_before_the_workspace() {
+fn a_saved_proof_needs_7686_bytes_free_and_a_short_log_is_grown_to_304_before_the_workspace(
+    real: bool,
+) {
     for (log_len, want, ok) in [
         (304, SAVED_NEEDS, true),
         (304, SAVED_NEEDS - 1, false),
         (100, SAVED_NEEDS + 204, true),
         (100, SAVED_NEEDS + 203, false),
     ] {
-        let mut c = real();
+        let mut c = caller(real);
         make(&mut c, "MP0002", log_len, 0);
         let bytes = log_bytes(log_len, 3);
         let log_at = entries(&mut c).iter().find(|e| e.2 == b"MP0002").unwrap().3;
@@ -249,7 +84,10 @@ fn a_saved_proof_needs_7686_bytes_free_and_a_short_log_is_grown_to_304_before_th
             let work = after.vars.iter().find(|v| v.name == b"MCWORK").unwrap();
             assert_eq!(work.data.len(), 7670);
             assert_eq!(after.free, 1);
-            println!("ts_open saved ({log_len}): {} T-states", back.tstates);
+            if real {
+                let header = if log_len == 304 { 50_591 } else { 473_908 };
+                pinned(&format!("ts_open saved ({log_len})"), back.tstates, header);
+            }
         } else {
             assert_eq!(back.status(), 3);
             assert_eq!(
@@ -260,28 +98,11 @@ fn a_saved_proof_needs_7686_bytes_free_and_a_short_log_is_grown_to_304_before_th
     }
 }
 
-fn entry_of(c: &mut Caller, name: &str) -> (u16, u8, Vec<u8>, u16) {
-    entries(c)
-        .into_iter()
-        .find(|e| e.2 == name.as_bytes())
-        .unwrap_or_else(|| panic!("{name} is there"))
-}
-
-/// A session open on theorem `n` over a free RAM of `free`, the log filled by `log_bytes`.
-fn opened(free_bytes: usize, n: u16, steps: u16) -> Caller {
-    let mut c = real();
-    leave_free(&mut c, free_bytes);
-    assert_eq!(kernel_call(&mut c, "ts_open", 0xA5, n).status(), 0);
-    let at = entry_of(&mut c, &format!("MP{n:04X}")).3;
-    c.m().load_ram(at + 2, &log_bytes(304, steps));
-    c
-}
-
-#[test]
-#[ignore = "needs the reference ROM image"]
-fn a_close_deletes_the_workspace_and_cuts_the_log_to_16_plus_3_a_step_and_twice_is_the_same() {
+fn a_close_deletes_the_workspace_and_cuts_the_log_to_16_plus_3_a_step_and_twice_is_the_same(
+    real: bool,
+) {
     for steps in [1u16, 2, 96] {
-        let mut c = opened(NEW_NEEDS + 5000, 0x0A3F, steps);
+        let mut c = opened(real, NEW_NEEDS + 5000, 0x0A3F, steps);
         let open = snapshot(&mut c);
         let back = kernel_call(&mut c, "ts_close", 0xA5, 0xBEEF);
         let done = snapshot(&mut c);
@@ -297,12 +118,17 @@ fn a_close_deletes_the_workspace_and_cuts_the_log_to_16_plus_3_a_step_and_twice_
             "the log is cut to its steps, bytes intact"
         );
         assert_eq!(done.free, open.free + 7670 + OVERHEAD + (304 - len));
-        println!("ts_close ({steps} steps): {} T-states", back.tstates);
+        if real {
+            let header = if steps == 96 { 54_603 } else { 86_422 };
+            pinned(&format!("ts_close ({steps} steps)"), back.tstates, header);
+        }
         let again = kernel_call(&mut c, "ts_close", 0xA5, 0xBEEF);
         assert_eq!(snapshot(&mut c), done, "a second close changes nothing");
-        println!("ts_close with no session: {} T-states", again.tstates);
+        if real {
+            pinned("ts_close again", again.tstates, 6_190);
+        }
     }
-    let mut c = opened(NEW_NEEDS + 5000, 7, 0);
+    let mut c = opened(real, NEW_NEEDS + 5000, 7, 0);
     kernel_call(&mut c, "ts_close", 0xA5, 0xBEEF);
     let done = snapshot(&mut c);
     assert!(
@@ -313,11 +139,10 @@ fn a_close_deletes_the_workspace_and_cuts_the_log_to_16_plus_3_a_step_and_twice_
     );
 }
 
-#[test]
-#[ignore = "needs the reference ROM image"]
-fn a_close_with_no_session_deletes_only_a_leftover_workspace_and_the_putaway_path_closes_a_session()
-{
-    let mut c = real();
+fn a_close_with_no_session_deletes_only_a_leftover_workspace_and_the_putaway_path_closes_a_session(
+    real: bool,
+) {
+    let mut c = caller(real);
     make(&mut c, "MP0009", 40, 0x11);
     make(&mut c, "MCWORK", 7670, 0x22);
     let before = snapshot(&mut c);
@@ -339,7 +164,7 @@ fn a_close_with_no_session_deletes_only_a_leftover_workspace_and_the_putaway_pat
         kept(&before),
         "nothing else changes, the log of no session included"
     );
-    let mut c = opened(NEW_NEEDS + 5000, 0x0A3F, 2);
+    let mut c = opened(real, NEW_NEEDS + 5000, 0x0A3F, 2);
     let back = entry_call(
         &mut c,
         "app_putaway",
@@ -360,19 +185,18 @@ fn a_close_with_no_session_deletes_only_a_leftover_workspace_and_the_putaway_pat
             .len(),
         22
     );
-    println!("app_putaway with a session: {} T-states", back.tstates);
+    if real {
+        pinned("app_putaway with a session", back.tstates, 92_578);
+    }
     let again = entry_call(&mut c, "app_putaway", In::default());
     assert_eq!(snapshot(&mut c), done, "putaway twice");
-    println!("app_putaway with none: {} T-states", again.tstates);
+    if real {
+        pinned("app_putaway with none", again.tstates, 12_346);
+    }
 }
 
-#[test]
-#[ignore = "needs the reference ROM image"]
-fn a_find_gives_the_moved_addresses_with_both_variables_unharmed() {
-    let mut c = real();
-    make(&mut c, "BELOW1", 50, 0x01);
-    let mut c2 = opened(NEW_NEEDS + 3000, 0x0102, 2);
-    let _ = &mut c;
+fn a_find_gives_the_moved_addresses_with_both_variables_unharmed(real: bool) {
+    let mut c2 = opened(real, NEW_NEEDS + 3000, 0x0102, 2);
     let (w_old, log_old) = (
         entry_of(&mut c2, "MCWORK").3 + 2,
         entry_of(&mut c2, "MP0102").3 + 2,
@@ -403,7 +227,9 @@ fn a_find_gives_the_moved_addresses_with_both_variables_unharmed() {
         log_bytes(304, 2),
         "and so is the log"
     );
-    println!("ts_find: {} T-states", moved.tstates);
+    if real {
+        pinned("ts_find", moved.tstates, 12_953);
+    }
     kernel_call(&mut c2, "ts_close", 0, 0);
     let none = kernel_call(&mut c2, "ts_find", 0, 0);
     assert_eq!(
@@ -413,48 +239,114 @@ fn a_find_gives_the_moved_addresses_with_both_variables_unharmed() {
     );
 }
 
-#[test]
-#[ignore = "needs the reference ROM image"]
-fn the_count_sees_appvars_named_mp_and_four_characters_and_no_look_alike() {
-    let mut c = real();
-    let mut want = 0;
-    let count = |c: &mut Caller| kernel_call(c, "ts_count", 0xA5, 0).status();
-    assert_eq!(count(&mut c), 0, "none");
-    for (name, counted) in [
-        ("MP0001", true),
-        ("MP000", false),
-        ("MQ0001", false),
-        ("MP00012", false),
-    ] {
+fn the_count_sees_appvars_named_mp_and_four_characters_and_no_look_alike(real: bool) {
+    let mut c = caller(real);
+    let count = |c: &mut Caller| kernel_call(c, "ts_count", 0xA5, 0);
+    let none = count(&mut c);
+    assert_eq!(none.status(), 0, "no proof yet");
+    if real {
+        pinned("ts_count at 0 proofs", none.tstates, 5_951);
+    }
+    for name in ["MP000", "MQ0001", "MP00012"] {
         make(&mut c, name, 20, 0);
-        want += usize::from(counted);
-        assert_eq!(usize::from(count(&mut c)), want, "after {name}");
+        assert_eq!(count(&mut c).status(), 0, "{name} is not a proof");
     }
     make(&mut c, "MP0AAA", 20, 0);
     let (top, _, _, _) = entry_of(&mut c, "MP0AAA");
     c.m().load_ram(top, &[0x05]);
     assert_eq!(
-        usize::from(count(&mut c)),
-        want,
+        count(&mut c).status(),
+        0,
         "a program named MP0AAA is not counted"
     );
     c.m().load_ram(top, &[APPVAR]);
-    want += 1;
-    for i in 0..15 {
-        make(
-            &mut c,
-            &format!("MP{i:04X}X").chars().take(6).collect::<String>(),
-            4,
-            0,
-        );
+    assert_eq!(count(&mut c).status(), 1, "an AppVar of that name is");
+    for i in 1..16u16 {
+        make(&mut c, &format!("MP{i:04X}"), 4, 0);
+        assert_eq!(count(&mut c).status(), i as u8 + 1, "after MP{i:04X}");
     }
-    let back = kernel_call(&mut c, "ts_count", 0xA5, 0);
-    println!("ts_count: {} T-states", back.tstates);
+    let back = count(&mut c);
     let all = entries(&mut c)
         .iter()
         .filter(|e| e.1 == APPVAR && e.2.len() == 6 && e.2.starts_with(b"MP"))
         .count();
-    assert_eq!(usize::from(back.status()), all);
-    assert!(all >= 16, "the sweep reached 16 or more: {all}");
-    let _ = want;
+    assert_eq!((usize::from(back.status()), all), (16, 16));
+    if real {
+        pinned("ts_count at 16 proofs", back.tstates, 12_111);
+    }
 }
+
+const FLAGS_AT: u16 = 0x89F0;
+const PORTS: [u8; 7] = [0, 1, 2, 3, 4, 5, 7];
+
+/// The ports the OS owns and its 40 flag bytes.
+fn os_state(c: &mut Caller) -> (Vec<u8>, Vec<u8>) {
+    let ports = PORTS.iter().map(|&p| c.m().in_port(p)).collect();
+    (ports, c.m().read_ram(FLAGS_AT, 40))
+}
+
+/// What every launch pays at app_start and every putaway at its first instruction: with nothing
+/// of a session there, one look-up of MCWORK in the symbol table, which finds nothing.
+fn a_close_with_nothing_to_close_is_one_lookup_and_leaves_the_os_as_it_found_it(real: bool) {
+    let mut c = caller(real);
+    let before = (snapshot(&mut c), os_state(&mut c));
+    let near = kernel_call(&mut c, "ts_close", 0xA5, 0xBEEF);
+    assert_eq!(
+        (snapshot(&mut c), os_state(&mut c)),
+        before,
+        "variables, free memory, the OS's ports and flags are as they were"
+    );
+    let input = In {
+        a: 0xA5,
+        f: 0xFF,
+        bc: 0x1234,
+        de: 0x5678,
+        hl: 0xBEEF,
+    };
+    let far = entry_call(&mut c, "far_ts_close", input);
+    assert_eq!(
+        (snapshot(&mut c), os_state(&mut c)),
+        before,
+        "through the far call too"
+    );
+    if real {
+        pinned("ts_close with no session", near.tstates, 5_228);
+        pinned("far_ts_close with no session", far.tstates, 5_465);
+    }
+}
+
+twin!(
+    a_close_with_nothing_to_close_is_one_lookup,
+    on_the_reference_os_a_close_with_nothing_to_close_is_one_lookup,
+    a_close_with_nothing_to_close_is_one_lookup_and_leaves_the_os_as_it_found_it
+);
+twin!(
+    a_new_proof_is_made_at_8005_bytes_free_and_refused_at_8004_with_nothing_made,
+    on_the_reference_os_a_new_proof_is_made_at_8005_bytes_free_and_refused_at_8004,
+    a_new_proof_is_made_at_exactly_8005_bytes_free_and_refused_at_8004_with_nothing_made
+);
+twin!(
+    a_saved_proof_needs_7686_bytes_free_and_a_short_log_is_grown_first,
+    on_the_reference_os_a_saved_proof_needs_7686_bytes_free,
+    a_saved_proof_needs_7686_bytes_free_and_a_short_log_is_grown_to_304_before_the_workspace
+);
+twin!(
+    a_close_cuts_the_log_to_16_plus_3_a_step_and_twice_is_the_same,
+    on_the_reference_os_a_close_cuts_the_log_to_16_plus_3_a_step,
+    a_close_deletes_the_workspace_and_cuts_the_log_to_16_plus_3_a_step_and_twice_is_the_same
+);
+twin!(
+    a_close_with_no_session_deletes_only_a_leftover_workspace,
+    on_the_reference_os_a_close_with_no_session_deletes_only_a_leftover_workspace,
+    a_close_with_no_session_deletes_only_a_leftover_workspace_and_the_putaway_path_closes_a_session
+);
+twin!(
+    a_find_gives_the_moved_addresses_of_both_variables,
+    on_the_reference_os_a_find_gives_the_moved_addresses,
+    a_find_gives_the_moved_addresses_with_both_variables_unharmed
+);
+twin!(
+    the_count_sees_only_appvars_named_mp_and_four_characters,
+    on_the_reference_os_the_count_sees_appvars_named_mp_and_four_characters,
+    the_count_sees_appvars_named_mp_and_four_characters_and_no_look_alike
+);
