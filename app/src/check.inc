@@ -73,7 +73,7 @@
 ;                      mark is not written, and every later call but check_begin and check_end is
 ;                      CK_BAD_STATE. A kernel status where the list should be, or a reader failure, is
 ;                      CK_REFUSED or CK_READER with B and stops it the same way. Costs besides the
-;                      verify, measured on ring: a median of 19,930 T-states and 68,805 at worst, for
+;                      verify, measured on ring: a median of 19,809 T-states and 68,684 at worst, for
 ;                      79 references.
 ; check_end       out: A = 0, or the status of writing "next". Writes the number of the next assertion to
 ;                      check, the first unverified one of a paused job and N of a finished one, when the
