@@ -62,8 +62,7 @@
 ; left them, which every scroll and fold keeps since the title is the enter's and the keys are fixed; the blit sends
 ; 7Eh. The body-only draw never falls back: a refused fm_select leaves that statement blank, as in the full draw. A
 ; status from fm_select, fm_cursor or fm_pass in the cursor-only draw stores 0 in scr_patch and draws everything from
-; the clear. In the emulator's T-states a full draw pays 30 once for the flag, 48 for each statement it draws and
-; 57 to 61 for each it skips: 78 on the first frame of a one statement assertion.
+; the clear. A full draw tests scr_patch once and calls theorem_seat for each statement.
 ;
 ; Registers: each routine below may destroy AF BC DE HL and IX.
 ; theorem_enter  in: HL = the frame. Asks the store whether the table is the library's, builds the title,
