@@ -212,6 +212,7 @@ pub fn sweep(name: &str, base: u16, range: Range<usize>, every: usize, quiet: bo
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
 fn a_sample_of_every_shipped_library_leaves_the_z80_equal_to_the_model() {
+    let mut seen = Vec::new();
     for (name, every, base) in [
         ("prop", 7, WS_BELOW),
         ("pred", 23, WS_ACROSS),
@@ -219,8 +220,9 @@ fn a_sample_of_every_shipped_library_leaves_the_z80_equal_to_the_model() {
     ] {
         let t = sweep(name, base, 0..usize::MAX, every, false);
         println!("{name}: {t:?}");
-        assert!(t.theorems > 0 && t.applies > 0 && t.closes > 0);
+        seen.push((t.theorems, t.applies, t.closes));
     }
+    assert_eq!(seen, [(108, 248, 80), (49, 143, 39), (51, 357, 61)]);
 }
 
 /// What a sweep of every theorem must have done, from the model's own counts: 2,474, 4,125 and
