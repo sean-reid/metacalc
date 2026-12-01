@@ -1,6 +1,7 @@
 ; The session every public routine runs in. The stub of a routine loads IX with its body and
 ; jumps to fm_enter; a body ends with A = status and B = its result, and C = a second result for fm_span,
 ; at fm_leave, or at fm_fail for a status with no result, which sets B to 0 and leaves C as the body had it.
+; fm_need and fm_reader_status, which the bodies call, are fm/fm_need.inc and fm/fm_reader_status.inc.
 
 fm_open:
 	ld ix,open_body
@@ -163,41 +164,3 @@ fl_off:
 fm_fail:
 	ld b,0
 	jr fm_leave
-
-; out: Z when fm is open, else NZ and A = FM_ERR_NOT_OPEN. Keeps BC, DE and HL.
-fm_need:
-	ld a,(fv_open)
-	cp FM_OPEN_MAGIC & $FF
-	jr nz,fn_closed
-	ld a,(fv_open+1)
-	cp FM_OPEN_MAGIC >> 8
-	ret z
-fn_closed:
-	ld a,FM_ERR_NOT_OPEN
-	or a
-	ret
-
-; in: A = a reader status. out: A = the fm status for it. Keeps BC, DE and HL.
-fm_reader_status:
-	cp LIB_ERR_CLOSED
-	jr z,fr_closed
-	cp LIB_ERR_INDEX
-	jr z,fr_index
-	cp LIB_ERR_NONE
-	jr z,fr_none
-	cp LIB_ERR_GLYPHS
-	jr z,fr_font
-	ld a,FM_ERR_READ
-	ret
-fr_closed:
-	ld a,FM_ERR_CLOSED
-	ret
-fr_index:
-	ld a,FM_ERR_INDEX
-	ret
-fr_none:
-	ld a,FM_ERR_NO_MAP
-	ret
-fr_font:
-	ld a,FM_ERR_FONT
-	ret

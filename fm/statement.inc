@@ -1,37 +1,7 @@
 ; fm_statement and the loader fm_assertion shares: a statement's symbols, each token's width and
-; spacing flags, and the statement's header in the store.
-
-; in: A = a symbol id below fv_nsyms. out: HL = the symbol's glyph codes, with a 0 written after
-; them over the byte that was there; fm_restore puts that byte back. Destroys AF BC DE.
-fm_codes:
-	ld l,a
-	ld h,0
-	add hl,hl
-	ld de,FM_GLYPHS+3
-	add hl,de
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	ld hl,FM_GLYPHS+1
-	add hl,de
-	ld c,(hl)
-	inc hl
-	push hl
-	ld b,0
-	add hl,bc
-	ld a,(hl)
-	ld (fv_byte),a
-	ld (hl),b
-	ld (fv_end),hl
-	pop hl
-	ret
-
-; Destroys AF HL.
-fm_restore:
-	ld hl,(fv_end)
-	ld a,(fv_byte)
-	ld (hl),a
-	ret
+; spacing flags, and the statement's header in the store. fm_codes and lt_limit are fm/fm_codes.inc,
+; fm_restore is in fm/fold_body.inc, lt_bad and lt_failed are in fm/fm_lay.inc and lt_measure is in
+; fm/cursor_body.inc.
 
 ; in: D = the previous token's spacing flags, C = this token's. out: E = the columns between
 ; them, 1 and FM_SPACE more when the flags ask for it. Destroys nothing else.
@@ -291,46 +261,4 @@ lt_done:
 	ld hl,fv_nw
 	inc (hl)
 	xor a
-	ret
-lt_bad:
-	ld a,FM_ERR_BAD
-lt_failed:
-	or a
-	ret
-lt_limit:
-	ld a,FM_ERR_LIMIT
-	or a
-	ret
-
-; Measures symbol fv_id once for the library: its token's width and spacing flags go to FM_SYMW and
-; FM_SYMF, the flags with bit 7 set. out: Z, or NZ with A = FM_ERR_BAD for a token wider than 255
-; pixels. Destroys all but IX and IY.
-lt_measure:
-	ld a,(fv_id)
-	call fm_codes
-	push hl
-	dec hl
-	dec hl
-	ld a,(hl)
-	ld (fv_tmp),a
-	pop hl
-	call ui_text_width
-	ex de,hl
-	call fm_restore
-	ld a,d
-	or a
-	jr nz,lt_unfit
-	ld a,(fv_id)
-	ld l,a
-	ld h,FM_SYMW>>8
-	ld (hl),e
-	inc h
-	ld a,(fv_tmp)
-	or $80
-	ld (hl),a
-	xor a
-	ret
-lt_unfit:
-	ld a,FM_ERR_BAD
-	or a
 	ret

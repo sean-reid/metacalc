@@ -1,4 +1,4 @@
-; The helpers of ui_clear_rows and ui_shift_rows. Assembled in the tail of the ui_tcol page (glyph.inc).
+; The helpers of ui_clear_rows and ui_shift_rows. Assembled in the tail of the ui_tcol page (tables.inc).
 
 ; ur_clip   in:  A = first text row, B = count
 ;           out: Z when there is nothing to do, a first row of 8 or more or a count of 0;

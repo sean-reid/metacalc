@@ -1,4 +1,4 @@
-; Rows: the row address, the margin marker and the inverted row. Assembled in the tail of the ui_tfit page (glyph.inc).
+; Rows: the row address, the margin marker and the inverted row. Assembled in the tail of the ui_tfit page (tables.inc).
 
 ; ui_row_addr   in:  A = text row 0 to 7
 ;               out: HL = frame address of the first byte of the row's first glyph scanline
