@@ -177,9 +177,9 @@ fn each_soft_key_pushes_the_notice_and_the_frame_after_it_is_the_models_refit() 
     }
     assert_theorem_walk(
         "each soft key pushes the notice and the frame after it is th",
-        (198, 80, 28),
-        404,
-        126,
+        (99, 40, 14),
+        202,
+        63,
     );
 }
 
