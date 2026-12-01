@@ -328,6 +328,8 @@ pub type Sizes64 = Vec<(u64, usize, usize)>;
 #[derive(Default)]
 pub struct Costs {
     pub whole: Sizes64,
+    /// Per view: its theorem, goal and the T-states of each entry.
+    pub spent: Vec<(usize, usize, Spent)>,
     pub drop: Vec<u64>,
     pub puts: Vec<u64>,
     pub trims: Vec<u64>,
@@ -394,6 +396,7 @@ pub fn every_goal(
             counts.nodes += run.nodes;
             sizes.push((run.tokens, n, g));
             costs.whole.push((run.spent.all(), n, g));
+            costs.spent.push((n, g, run.spent));
             costs.drop.push(run.spent.drop);
             costs.fit.push(run.spent.fit);
             costs

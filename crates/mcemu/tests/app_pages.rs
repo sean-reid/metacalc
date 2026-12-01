@@ -294,6 +294,8 @@ mod proof_busy;
 mod proof_calls;
 #[path = "app_pages/proof_caps.rs"]
 mod proof_caps;
+#[path = "app_pages/proof_cost_parts.rs"]
+mod proof_cost_parts;
 #[path = "app_pages/proof_cost_rom.rs"]
 mod proof_cost_rom;
 #[path = "app_pages/proof_depth.rs"]

@@ -68,6 +68,17 @@
 ; PS_FLAGS). The settled frame draws the title whole. F1's refit shows it over the old picture. The screen never reads
 ; the speed: at 15 MHz the same T-states take 2.5 times less time, so the mark shows early, which errs the way it should.
 ;
+; What an open costs. At 6 MHz on the reference OS, over the 1,043 opens of every 37th theorem of ring, key to the end of
+; the settled blit: median 1,011,642 T-states, 264 of the 1,043 over 1,800,000 (proof_cost_rom.rs prints and pins it).
+; Medians by part: the pending frame 121,226 (draw 47,439, blit 73,787), PH_FM 8,018 (fm was open at every open, no
+; PH_OPEN ran), the walk 171,649 in 6.7 calls (the scan for `|-` is 16,547 of the first), PH_FIND 11,105, PH_DROP 8,229,
+; PH_BUILD 222,322 in 33 calls, PH_NODES 95,182, PH_FIT 66,632, the settled frame 217,044 (draw 143,257, blit 73,787).
+; The same views called from a test, which have none of the screen's frames and no slices, cost a median of 575,518.
+; What is more is the price of the design: the two frames and their blits less the formulas' own drawing, about
+; 280,000, and the slicing, a call's fixed cost being about 6,000 T-states, which the 29 extra build calls, the 5.7
+; extra walk calls and the scan for `|-` of a mean open add up to about 245,000. PS_GOAL_BUDGET and PS_WALK_BUDGET are what a slice may keep interrupts off for (a tick),
+; not what an open may cost, so they stay.
+;
 ; Waiting behind a call. A key is looked at between calls. The walk and the goal build run in slices (PS_WALK_BUDGET
 ; 24 steps, PS_GOAL_BUDGET 1; a slice keeps interrupts off for at most 110,470 T-states, pw.z80's header), but
 ; fm_nodes (358,365 T-states at the most on ring, fm.z80), a cold fm_open (484,449) and fm_fit_each (3,157,826 on

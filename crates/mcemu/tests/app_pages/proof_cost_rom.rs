@@ -6,7 +6,10 @@
 
 use crate::app::*;
 use crate::list_real::RING;
+use crate::proof_calls::Spent;
+use crate::proof_cost_parts::{OpenParts, median_of, phase_name, print_parts, profile};
 use crate::proof_rig::KIND_PROOF;
+use crate::proof_view::{Costs, Env, Sizes, every_goal};
 use crate::pw_rom::Ring;
 use crate::theorem_real::{Rom, measure, timed_frame_split};
 use crate::theorem_rig::lib_of;
@@ -22,6 +25,21 @@ const OPEN_BUDGET: u32 = 1_800_000;
 /// 200 ms at 6 MHz.
 const LINE: u64 = 1_200_000;
 
+/// The median over the sample's 1,043 opens of what each part of an open cost, in T-states.
+const PHASES: [(&str, u64); 11] = [
+    ("pending draw", 47_439),
+    ("pending blit", 73_787),
+    ("FM", 8_018),
+    ("WALK0", 66_233),
+    ("FIND", 11_105),
+    ("DROP", 8_229),
+    ("BUILD", 222_322),
+    ("NODES", 95_182),
+    ("FIT", 66_632),
+    ("settled draw", 143_257),
+    ("settled blit", 73_787),
+];
+
 /// What one open cost and showed.
 struct Open {
     total: u64,
@@ -29,6 +47,8 @@ struct Open {
     account: u16,
     theorem: usize,
     place: u32,
+    goal: u16,
+    parts: Vec<(&'static str, u32)>,
 }
 
 #[derive(Default)]
@@ -41,6 +61,8 @@ struct Meter {
     calls: BTreeMap<u8, Vec<u32>>,
     pops: Vec<u32>,
     marks_drawn: usize,
+    /// The same theorems' views as proof_view.rs's sequence costs them.
+    views: BTreeMap<(usize, usize), Spent>,
 }
 
 fn read(rom: &mut Rom, name: &str, n: usize) -> Vec<u8> {
@@ -82,17 +104,32 @@ fn call(rom: &mut Rom, label: &str, a: u8) -> Done {
 }
 
 /// The idle calls of an open and the draws they ask for, until the view is settled.
-fn settle(rom: &mut Rom, m: &mut Meter, mut total: u64, theorem: usize) {
+fn settle(
+    rom: &mut Rom,
+    m: &mut Meter,
+    mut total: u64,
+    theorem: usize,
+    mut parts: Vec<(&'static str, u32)>,
+) {
     let mut marked = false;
     for _ in 0..2_000 {
         let phase = read(rom, "PS_PHASE", 1)[0];
         let d = call(rom, "proof_idle", 0);
         total += u64::from(d.tstates);
         m.calls.entry(phase).or_default().push(d.tstates);
+        parts.push((phase_name(phase), d.tstates));
         let (action, more) = (d.status(), d.regs.af & 1 == 1);
         if action == 1 {
             let patch = read(rom, "scr_patch", 1)[0];
-            total += u64::from(timed_frame_split(&mut rom.list.run.shell.app).0);
+            let (both, draw, blit) = timed_frame_split(&mut rom.list.run.shell.app);
+            total += u64::from(both);
+            let (dn, bn) = if patch == 2 {
+                ("mark draw", "mark blit")
+            } else {
+                ("settled draw", "settled blit")
+            };
+            parts.push((dn, draw));
+            parts.push((bn, blit));
             if patch == 2 {
                 assert!(!marked, "the mark is drawn once");
                 marked = true;
@@ -113,6 +150,8 @@ fn settle(rom: &mut Rom, m: &mut Meter, mut total: u64, theorem: usize) {
                 account,
                 theorem,
                 place,
+                goal: u16::from(read(rom, "PS_GOAL", 1)[0]),
+                parts,
             });
             return;
         }
@@ -131,12 +170,18 @@ fn open_root(rom: &mut Rom, m: &mut Meter, theorem: usize) {
     app.poke(rom.count, &[4]);
     app.poke(rom.tag, &[0, 0]);
     let entered = call(rom, "proof_enter", 0);
-    let pending = timed_frame_split(&mut rom.list.run.shell.app).0;
+    let (pending, draw, blit) = timed_frame_split(&mut rom.list.run.shell.app);
+    let parts = vec![
+        ("key or enter", entered.tstates),
+        ("pending draw", draw),
+        ("pending blit", blit),
+    ];
     settle(
         rom,
         m,
         u64::from(entered.tstates) + u64::from(pending),
         theorem,
+        parts,
     );
 }
 
@@ -144,8 +189,19 @@ fn open_root(rom: &mut Rom, m: &mut Meter, theorem: usize) {
 fn open_by(rom: &mut Rom, m: &mut Meter, key: u8, theorem: usize) {
     let d = call(rom, "proof_key", key);
     assert_eq!(d.status(), 1, "the key redraws");
-    let pending = timed_frame_split(&mut rom.list.run.shell.app).0;
-    settle(rom, m, u64::from(d.tstates) + u64::from(pending), theorem);
+    let (pending, draw, blit) = timed_frame_split(&mut rom.list.run.shell.app);
+    let parts = vec![
+        ("key or enter", d.tstates),
+        ("pending draw", draw),
+        ("pending blit", blit),
+    ];
+    settle(
+        rom,
+        m,
+        u64::from(d.tstates) + u64::from(pending),
+        theorem,
+        parts,
+    );
 }
 
 fn case_of(was: (u8, bool, u16), now: (u8, bool, u16)) -> String {
@@ -215,6 +271,12 @@ fn report(m: &Meter) {
         m.moves.values().map(Vec::len).sum::<usize>(),
         m.pops.len()
     );
+    let parts: Vec<OpenParts> = m
+        .opens
+        .iter()
+        .map(|o| (o.theorem, o.goal, o.parts.as_slice()))
+        .collect();
+    print_parts(&parts, &m.views);
     let mut all: Vec<u64> = m.opens.iter().map(|o| o.total).collect();
     all.sort_unstable();
     let worst = m.opens.iter().max_by_key(|o| o.total).unwrap();
@@ -303,7 +365,26 @@ fn theorems(rom: &Rom, start: usize, step: usize) -> Vec<usize> {
 fn walk(start: usize, step: usize) -> Meter {
     let mut rom = Rom::open(RING);
     let mut m = Meter::default();
-    for n in theorems(&rom, start, step) {
+    let list = theorems(&rom, start, step);
+    {
+        let mut other = Rom::open(RING);
+        let bytes = other.list.built.library.clone().unwrap();
+        let env = Env::new(&bytes);
+        let (mut sizes, mut costs) = (Sizes::new(), Costs::default());
+        for &n in &list {
+            every_goal(
+                &mut other.list.run.shell.app,
+                &env,
+                n..n + 1,
+                &mut sizes,
+                &mut costs,
+            );
+        }
+        for (n, g, s) in costs.spent {
+            m.views.insert((n, g), s);
+        }
+    }
+    for n in list {
         rom.open_at(n);
         open_root(&mut rom, &mut m, n);
         m.theorems += 1;
@@ -357,6 +438,18 @@ fn on_the_reference_os_every_open_and_move_of_a_sample_of_theorems_costs_this_mu
         assert!(worst < u64::from(MOVE_BUDGET), "{case}: {worst}");
         assert!(least > 15_000, "{case}: a draw of nothing is under {least}");
     }
+    let parts: Vec<OpenParts> = m
+        .opens
+        .iter()
+        .map(|o| (o.theorem, o.goal, o.parts.as_slice()))
+        .collect();
+    for (label, want) in PHASES {
+        let got = median_of(&parts, label);
+        assert!(
+            got.abs_diff(want) <= want / 50,
+            "{label}: median {got} against {want} within 2 percent"
+        );
+    }
     let marked = m.opens.iter().filter(|o| o.marked).count();
     assert!(
         (380..=410).contains(&marked),
@@ -382,4 +475,45 @@ fn on_the_reference_os_every_open_and_move_of_the_theorems_1_of_3_cost_this_much
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn on_the_reference_os_every_open_and_move_of_the_theorems_2_of_3_cost_this_much() {
     report(&walk(2, 3));
+}
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn on_the_reference_os_the_pending_and_the_settled_draw_and_the_scan_for_the_turnstile_cost_this_much()
+ {
+    let mut rom = Rom::open(RING);
+    let mut m = Meter::default();
+    let list = theorems(&rom, 0, 37);
+    let n = list[list.len() / 2];
+    rom.open_at(n);
+    let stage = rom.frame()[1];
+    let k = (n as u16).to_le_bytes();
+    let mut frame = [0u8; 16];
+    frame[..4].copy_from_slice(&[KIND_PROOF, stage, k[0], k[1]]);
+    let app = &mut rom.list.run.shell.app;
+    app.poke(rom.stack + 48, &frame);
+    app.poke(rom.count, &[4]);
+    app.poke(rom.tag, &[0, 0]);
+    call(&mut rom, "proof_enter", 0);
+    let tc = call(&mut rom, "proof_tc", 0).tstates;
+    println!("proof_tc alone: {tc}");
+    let at = rom.list.run.shell.app.label("scr_draw");
+    for what in ["the pending frame's draw", "the settled frame's draw"] {
+        if what.contains("settled") {
+            settle(&mut rom, &mut m, 0, n, Vec::new());
+        }
+        put(&mut rom, "scr_patch", &[0]);
+        if what.contains("settled") {
+            for label in ["app_error_open", "scr_idle"] {
+                let t = call(&mut rom, label, 0).tstates;
+                println!("the shell's {label} at rest: {t}");
+            }
+            put(&mut rom, "scr_patch", &[0]);
+        }
+        let app = &mut rom.list.run.shell.app;
+        println!("{what}:");
+        for (path, t, calls) in profile(app, at, In::default(), 2).iter().take(14) {
+            println!("  {path}: {t} T-states, {calls} calls");
+        }
+    }
 }
