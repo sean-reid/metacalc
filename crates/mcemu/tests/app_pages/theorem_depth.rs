@@ -101,7 +101,11 @@ pub fn trace_here(run: &mut Run, label: &str, mask: bool, speed: u8) -> Trace {
 fn trace_draw(walker: &mut Walker, patch: u8, mask: bool, speed: u8) -> Trace {
     walker.trace_after("theorem_draw", mask, speed, |run| {
         let at = run.shell.app.label("scr_patch");
-        assert_eq!(run.peek(at, 1)[0], patch, "scr_patch at the entry of the draw");
+        assert_eq!(
+            run.peek(at, 1)[0],
+            patch,
+            "scr_patch at the entry of the draw"
+        );
     })
 }
 
