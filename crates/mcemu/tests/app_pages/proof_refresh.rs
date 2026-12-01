@@ -129,7 +129,7 @@ fn cut_everywhere(built: &'static crate::built::Built, n: usize, cold: bool) -> 
         let mut p = start(built, n);
         let pending = p.pending_frame();
         p.allow(k as u8);
-        let phase = p.w.list.run.byte("PS_PHASE");
+        let phase = p.w.list.run.byte("PVW_PHASE");
         assert_eq!(phase, phases[k], "{k} calls in");
         assert_ne!(phase, 0, "the open is under way");
         cut.push(phase);
@@ -162,9 +162,9 @@ fn a_power_down_after_the_busy_mark_showed_draws_the_pending_frame_without_it_an
     let mut p = crate::proof_depth::held(built, n);
     p.gate_loud();
     let pending = p.pending_frame();
-    let line = p.w.list.run.shell.app.label("PS_BUSY_LINE");
-    let fm = p.w.list.run.shell.app.label("PS_C_FM");
-    let cost = p.w.list.run.shell.app.label("PS_COST");
+    let line = p.w.list.run.shell.app.label("PVW_BUSY_LINE");
+    let fm = p.w.list.run.shell.app.label("PVW_C_FM");
+    let cost = p.w.list.run.shell.app.label("PVW_COST");
     p.w.list.run.shell.finish_frame();
     p.w.list.run.run(200_000);
     p.w.list
@@ -174,7 +174,7 @@ fn a_power_down_after_the_busy_mark_showed_draws_the_pending_frame_without_it_an
         .poke(cost, &(line - fm + 1).to_le_bytes());
     p.allow(1);
     p.w.list.run.shell.finish_frame();
-    assert_eq!(p.w.list.run.byte("PS_FLAGS") & 2, 2, "the mark showed");
+    assert_eq!(p.w.list.run.byte("PVW_FLAGS") & 2, 2, "the mark showed");
     p.w.list.ui.set_busy(true);
     let busy = p.pending_frame();
     assert_ne!(busy, pending);
@@ -182,7 +182,11 @@ fn a_power_down_after_the_busy_mark_showed_draws_the_pending_frame_without_it_an
     p.gate();
     p.power_down_and_wake(&pending, false);
     p.same_position("after the mark");
-    assert_eq!(p.w.list.run.byte("PS_FLAGS") & 2, 0, "the open began again");
+    assert_eq!(
+        p.w.list.run.byte("PVW_FLAGS") & 2,
+        0,
+        "the open began again"
+    );
 }
 
 /// F3 on the by row, then Why, until the stack has evicted the first theorem and proof screens, and CLEAR back down.

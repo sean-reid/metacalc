@@ -57,7 +57,7 @@ fn child_pending() -> Prover {
     }
     assert!(!p.at_model().unwrap().on_goal, "a subgoal is highlighted");
     p.press_pending(ENTER, Key::Enter);
-    assert_eq!(p.w.list.run.byte("PS_PHASE"), FM);
+    assert_eq!(p.w.list.run.byte("PVW_PHASE"), FM);
     p
 }
 
@@ -136,7 +136,7 @@ fn left_is_remembered_through_the_first_phases_and_lands_on_the_parent_with_the_
         p.same_position("after Left");
         let up = p.at_model().unwrap();
         assert!(up.path.is_empty(), "the parent is the root");
-        assert_eq!(p.w.list.run.byte("PS_PHASE"), 0);
+        assert_eq!(p.w.list.run.byte("PVW_PHASE"), 0);
     }
 }
 

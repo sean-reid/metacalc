@@ -21,14 +21,14 @@ pub fn trace_open(p: &mut Prover, mask: bool, speed: u8) -> Idle {
         run.shell.app.poke(GATE_COUNT, &[1]);
         let at = run.shell.app.label("proof_idle");
         run.run_to_addr("proof_idle", at, WAIT);
-        let phase = run.byte("PS_PHASE");
+        let phase = run.byte("PVW_PHASE");
         let t = trace_here(run, "proof_idle", mask, speed);
         found.entry(phase).or_default().push(t);
         if t.action != 0 || phase == 0 {
             return found;
         }
         run.run(1_000);
-        if run.byte("PS_PHASE") == 0 && t.action == 1 {
+        if run.byte("PVW_PHASE") == 0 && t.action == 1 {
             return found;
         }
     }
@@ -73,7 +73,7 @@ pub fn stretch(p: &mut Prover) -> (u8, u32, u32) {
     run.shell.app.poke(GATE_COUNT, &[1]);
     let at = run.shell.app.label("proof_idle");
     run.run_to_addr("proof_idle", at, WAIT);
-    let phase = run.byte("PS_PHASE");
+    let phase = run.byte("PVW_PHASE");
     let m = run.m();
     let sp = m.regs().sp;
     let b = m.read_ram(sp, 2);
@@ -346,7 +346,7 @@ pub fn trace_partial(before: &[u8], scan: u8, mask: bool, speed: u8) -> (Trace, 
         1,
         "the key asks for a partial draw"
     );
-    let at = p.w.list.run.shell.app.label("PS_NOTES") + 1;
+    let at = p.w.list.run.shell.app.label("PVW_NOTES") + 1;
     let note = p.w.list.run.shell.app.peek(at, 1)[0];
     let draw = p.w.trace("proof_draw", mask, speed);
     (key, draw, note)
@@ -378,8 +378,8 @@ fn the_busy_marks_draw_keeps_interrupts_and_the_speed_and_uses_the_stack_the_hea
         for mask in [false, true] {
             let mut p = held(built, n);
             p.gate_loud();
-            let cost = p.w.list.run.shell.app.label("PS_COST");
-            let line = p.w.list.run.shell.app.label("PS_BUSY_LINE");
+            let cost = p.w.list.run.shell.app.label("PVW_COST");
+            let line = p.w.list.run.shell.app.label("PVW_BUSY_LINE");
             p.w.list.run.shell.at_rest();
             p.w.list.run.shell.app.poke(GATE_COUNT, &[1]);
             p.w.list.run.shell.app.poke(cost, &line.to_le_bytes());

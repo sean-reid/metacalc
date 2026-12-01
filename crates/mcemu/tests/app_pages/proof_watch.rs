@@ -29,22 +29,22 @@ fn variables(p: &mut Prover) -> Vec<(u16, String)> {
     let mut v: Vec<(u16, String)> = SCREEN
         .lines()
         .filter_map(|l| l.split_whitespace().next())
-        .filter(|n| n.starts_with("PS_") && !n.ends_with("_END"))
-        .filter(|n| !["PS_WALK_BUDGET", "PS_GOAL_BUDGET", "PS_FM_LIMIT"].contains(n))
+        .filter(|n| n.starts_with("PVW_") && !n.ends_with("_END"))
+        .filter(|n| !["PVW_WALK_BUDGET", "PVW_GOAL_BUDGET", "PVW_FM_LIMIT"].contains(n))
         .filter(|n| n.chars().all(|c| c.is_ascii_uppercase() || c == '_'))
         .filter(|n| {
-            !n.starts_with("PS_ST_")
-                && !n.starts_with("PS_C_")
+            !n.starts_with("PVW_ST_")
+                && !n.starts_with("PVW_C_")
                 && ![
-                    "PS_WIDTH",
-                    "PS_GUTTER",
-                    "PS_TEXT",
-                    "PS_WINDOW",
-                    "PS_MODE",
-                    "PS_FOLD",
-                    "PS_UNIT",
-                    "PS_BUSY_LINE",
-                    "PS_START",
+                    "PVW_WIDTH",
+                    "PVW_GUTTER",
+                    "PVW_TEXT",
+                    "PVW_WINDOW",
+                    "PVW_MODE",
+                    "PVW_FOLD",
+                    "PVW_UNIT",
+                    "PVW_BUSY_LINE",
+                    "PVW_START",
                 ]
                 .contains(n)
         })
@@ -125,7 +125,7 @@ pub fn wrote(p: &mut Prover, label: &str) -> Wrote {
 pub fn open_writes(p: &mut Prover) -> BTreeMap<u8, Wrote> {
     let mut found: BTreeMap<u8, Wrote> = BTreeMap::new();
     for _ in 0..200 {
-        let phase = p.w.list.run.byte("PS_PHASE");
+        let phase = p.w.list.run.byte("PVW_PHASE");
         p.w.list.run.shell.at_rest();
         p.w.list.run.shell.app.poke(GATE_COUNT, &[1]);
         let w = wrote(p, "proof_idle");
@@ -166,13 +166,13 @@ const WRITTEN: [Phase; 9] = [
     (
         1,
         &["APP_TEXT", "FAR_VARS"],
-        &["PS_COST", "PS_FRAME", "PS_PHASE"],
+        &["PVW_COST", "PVW_FRAME", "PVW_PHASE"],
         &[],
     ),
     (
         2,
         &["APP_TEXT", "FAR_VARS", "FM_SCRATCH", "LIB_STATE"],
-        &["PS_COST", "PS_FRAME", "PS_PHASE"],
+        &["PVW_COST", "PVW_FRAME", "PVW_PHASE"],
         &[],
     ),
     (
@@ -185,13 +185,19 @@ const WRITTEN: [Phase; 9] = [
             "LIB_STATE",
             "SCR_VARS",
         ],
-        &["PS_COST", "PS_FRAME", "PS_PHASE", "PS_TEMP", "PS_TOTAL"],
+        &[
+            "PVW_COST",
+            "PVW_FRAME",
+            "PVW_PHASE",
+            "PVW_TEMP",
+            "PVW_TOTAL",
+        ],
         &[],
     ),
     (
         4,
         &["APP_TEXT", "FAR_VARS", "FM_SCRATCH", "LIB_STATE"],
-        &["PS_COST", "PS_FRAME", "PS_PHASE", "PS_TOTAL"],
+        &["PVW_COST", "PVW_FRAME", "PVW_PHASE", "PVW_TOTAL"],
         &[],
     ),
     (
@@ -204,15 +210,15 @@ const WRITTEN: [Phase; 9] = [
             "SCR_STACK",
         ],
         &[
-            "PS_BY",
-            "PS_COST",
-            "PS_FRAME",
-            "PS_GOAL",
-            "PS_INDENT",
-            "PS_N",
-            "PS_PHASE",
-            "PS_PLACES",
-            "PS_SUBS",
+            "PVW_BY",
+            "PVW_COST",
+            "PVW_FRAME",
+            "PVW_GOAL",
+            "PVW_INDENT",
+            "PVW_N",
+            "PVW_PHASE",
+            "PVW_PLACES",
+            "PVW_SUBS",
         ],
         &[11, 12, 13, 14],
     ),
@@ -220,13 +226,13 @@ const WRITTEN: [Phase; 9] = [
         6,
         &["APP_TEXT", "FAR_VARS", "SCR_VARS"],
         &[
-            "PS_FLAGS",
-            "PS_COST",
-            "PS_FRAME",
-            "PS_I",
-            "PS_INSTORE",
-            "PS_PHASE",
-            "PS_STORED",
+            "PVW_FLAGS",
+            "PVW_COST",
+            "PVW_FRAME",
+            "PVW_I",
+            "PVW_INSTORE",
+            "PVW_PHASE",
+            "PVW_STORED",
         ],
         &[],
     ),
@@ -240,28 +246,33 @@ const WRITTEN: [Phase; 9] = [
             "SCR_VARS",
         ],
         &[
-            "PS_FLAGS",
-            "PS_COST",
-            "PS_FRAME",
-            "PS_I",
-            "PS_PHASE",
-            "PS_STORED",
-            "PS_SUBS",
-            "PS_TAKEN",
+            "PVW_FLAGS",
+            "PVW_COST",
+            "PVW_FRAME",
+            "PVW_I",
+            "PVW_PHASE",
+            "PVW_STORED",
+            "PVW_SUBS",
+            "PVW_TAKEN",
         ],
         &[],
     ),
     (
         8,
         &["APP_TEXT", "FAR_VARS", "FM_SCRATCH"],
-        &["PS_COST", "PS_FRAME", "PS_I", "PS_PHASE"],
+        &["PVW_COST", "PVW_FRAME", "PVW_I", "PVW_PHASE"],
         &[],
     ),
     (
         9,
         &["APP_TEXT", "FAR_VARS", "SCR_STACK"],
         &[
-            "PS_COST", "PS_FLAGS", "PS_FRAME", "PS_G", "PS_PHASE", "PS_VROWS",
+            "PVW_COST",
+            "PVW_FLAGS",
+            "PVW_FRAME",
+            "PVW_G",
+            "PVW_PHASE",
+            "PVW_VROWS",
         ],
         &[7, 8, 9, 10],
     ),
@@ -322,7 +333,7 @@ fn the_enter_the_draw_and_the_keys_write_the_regions_and_variables_the_headers_n
     );
     let enter = wrote(&mut p, "proof_enter");
     assert_eq!(enter.regions, set(&["APP_TEXT"]));
-    assert_eq!(enter.vars, set(&["PS_COST", "PS_FLAGS", "PS_PHASE"]));
+    assert_eq!(enter.vars, set(&["PVW_COST", "PVW_FLAGS", "PVW_PHASE"]));
     let all = [
         "APP_CRC",
         "APP_TEXT",
@@ -339,35 +350,35 @@ fn the_enter_the_draw_and_the_keys_write_the_regions_and_variables_the_headers_n
     assert_eq!(draw.regions, want, "the pending draw");
     assert_eq!(
         draw.vars,
-        set(&["PS_FRAME", "PS_OLD", "PS_RIGHT", "PS_TABLE"])
+        set(&["PVW_FRAME", "PVW_OLD", "PVW_RIGHT", "PVW_TABLE"])
     );
     for (name, scan, regions, vars, bytes) in [
         (
             "up",
             UP,
             &["APP_TEXT", "SCR_STACK", "SCR_VARS"][..],
-            &["PS_NOTES", "PS_OLD"][..],
+            &["PVW_NOTES", "PVW_OLD"][..],
             &[8][..],
         ),
         (
             "down",
             DOWN,
             &["APP_TEXT", "SCR_STACK", "SCR_VARS"],
-            &["PS_NOTES", "PS_OLD"],
+            &["PVW_NOTES", "PVW_OLD"],
             &[7],
         ),
         (
             "enter",
             ENTER,
             &["APP_TEXT", "SCR_STACK"],
-            &["PS_COST", "PS_FLAGS", "PS_PHASE"],
+            &["PVW_COST", "PVW_FLAGS", "PVW_PHASE"],
             &[4, 5, 6, 7, 8, 11, 12, 13, 14],
         ),
         (
             "f1",
             F1,
             &["APP_TEXT", "SCR_STACK"],
-            &["PS_COST", "PS_FLAGS", "PS_PHASE"],
+            &["PVW_COST", "PVW_FLAGS", "PVW_PHASE"],
             &[8],
         ),
         ("f3", F3, &["SCR_VARS"], &[], &[]),
@@ -392,7 +403,7 @@ fn the_enter_the_draw_and_the_keys_write_the_regions_and_variables_the_headers_n
                 set(&["APP_TEXT", "FAR_VARS", "UI_FRAME", "UI_VARS"]),
                 "the draw of a move in view"
             );
-            assert_eq!(w.vars, set(&["PS_FRAME", "PS_OLD"]));
+            assert_eq!(w.vars, set(&["PVW_FRAME", "PVW_OLD"]));
         }
     }
     for (name, scan) in [
@@ -446,9 +457,10 @@ fn every_partial_draw_writes_the_regions_and_variables_the_headers_name() {
     }
     let canvas = ["APP_TEXT", "FAR_VARS", "UI_FRAME", "UI_VARS"];
     let drawing = ["APP_TEXT", "FAR_VARS", "FM_SCRATCH", "UI_FRAME", "UI_VARS"];
-    let highlights: (&[&str], &[&str]) = (&canvas, &["PS_FRAME", "PS_OLD"]);
-    let a_row: (&[&str], &[&str]) = (&drawing, &["PS_FRAME", "PS_OLD", "PS_ROWA"]);
-    let a_sub_row: (&[&str], &[&str]) = (&drawing, &["PS_FRAME", "PS_OLD", "PS_ROWA", "PS_TEMP"]);
+    let highlights: (&[&str], &[&str]) = (&canvas, &["PVW_FRAME", "PVW_OLD"]);
+    let a_row: (&[&str], &[&str]) = (&drawing, &["PVW_FRAME", "PVW_OLD", "PVW_ROWA"]);
+    let a_sub_row: (&[&str], &[&str]) =
+        (&drawing, &["PVW_FRAME", "PVW_OLD", "PVW_ROWA", "PVW_TEMP"]);
     let want = [
         ("sub>sub", highlights),
         ("sub>goal, marker set", highlights),

@@ -1,4 +1,4 @@
-//! The proof screen's busy mark on the stub OS: the account the idle routine keeps in PS_COST decides, before each
+//! The proof screen's busy mark on the stub OS: the account the idle routine keeps in PVW_COST decides, before each
 //! call, whether the title gets the mark. The account is built by hand at each side of the line, the frame the mark
 //! draws is the model's busy frame, and the frames after it are whole.
 
@@ -26,16 +26,16 @@ fn equate(p: &Prover, name: &str) -> u16 {
 }
 
 fn cost(p: &mut Prover) -> u16 {
-    var(p, "PS_COST")
+    var(p, "PVW_COST")
 }
 
 fn set_cost(p: &mut Prover, to: u16) {
-    let at = equate(p, "PS_COST");
+    let at = equate(p, "PVW_COST");
     p.w.list.run.shell.app.poke(at, &to.to_le_bytes());
 }
 
 fn flags(p: &mut Prover) -> u8 {
-    p.w.list.run.byte("PS_FLAGS")
+    p.w.list.run.byte("PVW_FLAGS")
 }
 
 fn sent(p: &mut Prover) -> u8 {
@@ -62,8 +62,8 @@ fn call(p: &mut Prover) {
 fn the_line_is_two_hundred_milliseconds_at_6_mhz_in_units_of_256_t_states() {
     let p = pending();
     let (line, unit) = (
-        u64::from(equate(&p, "PS_BUSY_LINE")),
-        u64::from(equate(&p, "PS_UNIT")),
+        u64::from(equate(&p, "PVW_BUSY_LINE")),
+        u64::from(equate(&p, "PVW_UNIT")),
     );
     assert_eq!(unit, 256);
     assert!(
@@ -75,26 +75,26 @@ fn the_line_is_two_hundred_milliseconds_at_6_mhz_in_units_of_256_t_states() {
 
 #[test]
 fn an_account_that_ends_on_the_line_shows_no_mark_and_one_over_it_shows_it_once_before_the_call() {
-    let line = equate(&pending(), "PS_BUSY_LINE");
+    let line = equate(&pending(), "PVW_BUSY_LINE");
     for over in [false, true] {
         let mut p = pending();
-        let fm = equate(&p, "PS_C_FM");
+        let fm = equate(&p, "PVW_C_FM");
         p.w.list.run.shell.finish_frame();
         p.w.list.run.run(200_000);
         let blits = p.w.list.run.blits();
         let was = p.w.list.shown();
         set_cost(&mut p, line - fm + u16::from(over));
-        let phase = p.w.list.run.byte("PS_PHASE");
+        let phase = p.w.list.run.byte("PVW_PHASE");
         call(&mut p);
         assert_eq!(cost(&mut p), line + u16::from(over), "the account");
         assert_eq!(flags(&mut p) & 2, 2 * u8::from(over), "the mark is shown");
         if !over {
             assert_eq!(p.w.list.run.blits(), blits, "no frame under the line");
-            assert_ne!(p.w.list.run.byte("PS_PHASE"), phase, "the call ran");
+            assert_ne!(p.w.list.run.byte("PVW_PHASE"), phase, "the call ran");
             continue;
         }
         assert_eq!(
-            p.w.list.run.byte("PS_PHASE"),
+            p.w.list.run.byte("PVW_PHASE"),
             phase,
             "the mark came before the call"
         );
@@ -126,26 +126,26 @@ fn a_cold_fm_open_carries_the_account_over_the_line_before_it_runs() {
     let mut p = pending();
     close_fm(&mut p);
     let (line, fm, open) = (
-        equate(&p, "PS_BUSY_LINE"),
-        equate(&p, "PS_C_FM"),
-        equate(&p, "PS_C_OPEN"),
+        equate(&p, "PVW_BUSY_LINE"),
+        equate(&p, "PVW_C_FM"),
+        equate(&p, "PVW_C_OPEN"),
     );
     set_cost(&mut p, line - fm - open + 1);
     call(&mut p);
-    assert_eq!(p.w.list.run.byte("PS_PHASE"), 2, "fm_drop found fm closed");
+    assert_eq!(p.w.list.run.byte("PVW_PHASE"), 2, "fm_drop found fm closed");
     assert_eq!(flags(&mut p) & 2, 0, "no mark yet");
     assert_eq!(cost(&mut p), line - open + 1);
     call(&mut p);
     assert_eq!(cost(&mut p), line + 1, "the account with the open");
     assert_eq!(flags(&mut p) & 2, 2, "the mark");
-    assert_eq!(p.w.list.run.byte("PS_PHASE"), 2, "fm_open has not run");
+    assert_eq!(p.w.list.run.byte("PVW_PHASE"), 2, "fm_open has not run");
     assert_eq!(sent(&mut p), 0x01);
 }
 
 #[test]
 fn clear_after_the_mark_pops_to_the_theorem_screen_whole() {
     let mut p = pending();
-    let line = equate(&p, "PS_BUSY_LINE");
+    let line = equate(&p, "PVW_BUSY_LINE");
     set_cost(&mut p, line);
     call(&mut p);
     assert_eq!(flags(&mut p) & 2, 2);
@@ -159,7 +159,7 @@ fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture
     let busy_title = {
         let mut p = held(built, n);
         p.gate_loud();
-        let line = equate(&p, "PS_BUSY_LINE");
+        let line = equate(&p, "PVW_BUSY_LINE");
         set_cost(&mut p, line);
         call(&mut p);
         let frame = p.w.list.run.frame();
@@ -172,15 +172,15 @@ fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture
     let seen = p.tap_key(F1);
     assert_eq!(seen, 0, "F1 reached the settled screen");
     p.w.list.run.run(200_000);
-    assert_eq!(p.w.list.run.byte("PS_PHASE"), 9, "F1 started the refit");
+    assert_eq!(p.w.list.run.byte("PVW_PHASE"), 9, "F1 started the refit");
     assert_eq!(cost(&mut p), 0, "F1 starts the account over");
-    let line = equate(&p, "PS_BUSY_LINE");
-    let est = equate(&p, "PS_C_FM");
+    let line = equate(&p, "PVW_BUSY_LINE");
+    let est = equate(&p, "PVW_C_FM");
     let _ = est;
     set_cost(&mut p, line);
     call(&mut p);
     assert_eq!(flags(&mut p) & 2, 2, "the mark is shown");
-    assert_eq!(p.w.list.run.byte("PS_PHASE"), 9, "the refit has not run");
+    assert_eq!(p.w.list.run.byte("PVW_PHASE"), 9, "the refit has not run");
     let frame = p.w.list.run.frame();
     assert_eq!(&frame[..96], &busy_title[..], "the title row");
     assert_eq!(&frame[96..], &before[96..], "the rows of the old picture");
@@ -191,7 +191,7 @@ fn f1_on_a_view_whose_refit_is_over_the_line_shows_the_mark_over_the_old_picture
 
 fn at_phase(p: &mut Prover, phase: u8) {
     for _ in 0..200 {
-        if p.w.list.run.byte("PS_PHASE") == phase {
+        if p.w.list.run.byte("PVW_PHASE") == phase {
             return;
         }
         call(p);
@@ -205,18 +205,18 @@ fn byte(p: &mut Prover, name: &str) -> u8 {
 
 /// The estimate of the call phase 8 or 9 is about to make, from the tokens the build counted: 10 units a token
 /// of the statement fm_nodes does next, 24 a token of the store for fm_fit_each. The stub libraries hold no goal of
-/// hundreds of tokens, so the node case writes the count the estimate reads, PS_GTOK, and the call it then runs
+/// hundreds of tokens, so the node case writes the count the estimate reads, PVW_GTOK, and the call it then runs
 /// is the real fm_nodes on the small goal.
 fn estimate(p: &mut Prover, phase: u8) -> u16 {
     if phase == 9 {
-        return 24 * var(p, "PS_TOK");
+        return 24 * var(p, "PVW_TOK");
     }
-    let i = usize::from(byte(p, "PS_I"));
-    let instore = usize::from(byte(p, "PS_INSTORE"));
+    let i = usize::from(byte(p, "PVW_I"));
+    let instore = usize::from(byte(p, "PVW_INSTORE"));
     let tokens = if i == 0 && instore == 1 {
-        byte(p, "PS_GTOK")
+        byte(p, "PVW_GTOK")
     } else {
-        let at = equate(p, "PS_SUBS") + (i - instore) as u16;
+        let at = equate(p, "PVW_SUBS") + (i - instore) as u16;
         p.w.list.run.peek(at, 1)[0]
     };
     10 * u16::from(tokens)
@@ -225,13 +225,13 @@ fn estimate(p: &mut Prover, phase: u8) -> u16 {
 #[test]
 fn the_mark_comes_before_a_whole_call_whose_estimate_carries_the_account_over_the_line() {
     for (phase, name) in [(8u8, "fm_nodes"), (9, "fm_fit_each")] {
-        let line = equate(&pending(), "PS_BUSY_LINE");
+        let line = equate(&pending(), "PVW_BUSY_LINE");
         for over in [false, true] {
             let mut p = pending();
             at_phase(&mut p, phase);
             if phase == 8 {
-                assert_eq!((byte(&mut p, "PS_I"), byte(&mut p, "PS_INSTORE")), (0, 1));
-                let at = equate(&p, "PS_GTOK");
+                assert_eq!((byte(&mut p, "PVW_I"), byte(&mut p, "PVW_INSTORE")), (0, 1));
+                let at = equate(&p, "PVW_GTOK");
                 p.w.list.run.shell.app.poke(at, &[250]);
             }
             let est = estimate(&mut p, phase);
@@ -240,9 +240,9 @@ fn the_mark_comes_before_a_whole_call_whose_estimate_carries_the_account_over_th
             }
             assert!(est > 100, "{name}: the call is a large one, {est} units");
             if phase == 9 {
-                assert_eq!(var(&mut p, "PS_TOK"), 64, "fan31's tokens");
+                assert_eq!(var(&mut p, "PVW_TOK"), 64, "fan31's tokens");
             }
-            let i = byte(&mut p, "PS_I");
+            let i = byte(&mut p, "PVW_I");
             p.w.list.run.shell.finish_frame();
             p.w.list.run.run(200_000);
             let blits = p.w.list.run.blits();
@@ -252,13 +252,13 @@ fn the_mark_comes_before_a_whole_call_whose_estimate_carries_the_account_over_th
             assert_eq!(cost(&mut p), line + u16::from(over), "{name}: the account");
             assert_eq!(flags(&mut p) & 2, 2 * u8::from(over), "{name}: the mark");
             if over {
-                assert_eq!(byte(&mut p, "PS_PHASE"), phase, "{name}: not run yet");
-                assert_eq!(byte(&mut p, "PS_I"), i, "{name}: nothing built");
+                assert_eq!(byte(&mut p, "PVW_PHASE"), phase, "{name}: not run yet");
+                assert_eq!(byte(&mut p, "PVW_I"), i, "{name}: nothing built");
                 assert_eq!(p.w.list.run.blits(), blits + 1, "{name}: the mark's frame");
                 assert_eq!(sent(&mut p), 0x01, "{name}: the title row alone");
             } else {
                 assert_ne!(
-                    (byte(&mut p, "PS_PHASE"), byte(&mut p, "PS_I")),
+                    (byte(&mut p, "PVW_PHASE"), byte(&mut p, "PVW_I")),
                     (phase, i),
                     "{name}: the call ran"
                 );

@@ -231,13 +231,13 @@ impl Prover {
         let idle = list.run.shell.app.label("proof_idle");
         let [lo, hi] = idle.to_le_bytes();
         let [cl, ch] = GATE_COUNT.to_le_bytes();
-        let [pl, ph] = list.run.shell.app.label("PS_COST").to_le_bytes();
+        let [pl, ph] = list.run.shell.app.label("PVW_COST").to_le_bytes();
         let mut code = vec![0x3A, cl, ch, 0xB7, 0x28, 0x07, 0x3D, 0x32, cl, ch];
         if quiet {
             code[5] = 0x0F;
             let mut zero = vec![0xE5, 0x21, 0, 0, 0x22, pl, ph];
             if tokens {
-                let [tl, th] = list.run.shell.app.label("PS_TOK").to_le_bytes();
+                let [tl, th] = list.run.shell.app.label("PVW_TOK").to_le_bytes();
                 zero.extend([0x22, tl, th]);
             }
             zero.push(0xE1);
@@ -268,10 +268,10 @@ impl Prover {
     /// The idle phase the app is in after each idle call: the phase before the first, then one for each call
     /// until the view is settled.
     pub fn phases(&mut self) -> Vec<u8> {
-        let mut seen = vec![self.w.list.run.byte("PS_PHASE")];
+        let mut seen = vec![self.w.list.run.byte("PVW_PHASE")];
         for _ in 0..200 {
             self.allow(1);
-            seen.push(self.w.list.run.byte("PS_PHASE"));
+            seen.push(self.w.list.run.byte("PVW_PHASE"));
             if *seen.last().unwrap() == 0 {
                 return seen;
             }
@@ -293,7 +293,7 @@ impl Prover {
             }
             list.run.m().resume(1);
         }
-        let seen = list.run.byte("PS_PHASE");
+        let seen = list.run.byte("PVW_PHASE");
         list.run.release(scan);
         let mut waited = 0;
         while list.run.scr_keys() == before && waited < 20_000 {
@@ -481,7 +481,7 @@ impl Prover {
         let scroll = usize::from(u16::from_le_bytes([frame[9], frame[10]]));
         assert_eq!(scroll, now.scroll, "{at}: the scroll");
         assert_eq!(
-            self.w.list.run.byte("PS_PHASE"),
+            self.w.list.run.byte("PVW_PHASE"),
             0,
             "{at}: the screen has no phase left"
         );

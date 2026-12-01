@@ -31,8 +31,8 @@ fn tokens(e: &Expr) -> usize {
 
 fn app_taken(p: &mut Prover) -> (u8, u8) {
     (
-        p.w.list.run.byte("PS_TAKEN"),
-        p.w.list.run.byte("PS_INSTORE"),
+        p.w.list.run.byte("PVW_TAKEN"),
+        p.w.list.run.byte("PVW_INSTORE"),
     )
 }
 
@@ -153,9 +153,9 @@ pub fn entering(p: &mut Prover, was: &Where, now: &Where) -> Option<&'static str
     };
     let run = &mut p.w.list.run;
     let (g, taken, instore) = (
-        usize::from(run.byte("PS_G")),
-        usize::from(run.byte("PS_TAKEN")),
-        run.byte("PS_INSTORE") != 0,
+        usize::from(run.byte("PVW_G")),
+        usize::from(run.byte("PVW_TAKEN")),
+        run.byte("PVW_INSTORE") != 0,
     );
     assert!(instore);
     Some(if row < g {

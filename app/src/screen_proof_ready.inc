@@ -2,41 +2,41 @@
 ;   has the phases and the variables).
 
 #ifdef LIBRARY
-; Settles the view the frame names, as the model's refresh and Left do: sets PS_G (the rows fm_rows gives the goal,
+; Settles the view the frame names, as the model's refresh and Left do: sets PVW_G (the rows fm_rows gives the goal,
 ;   1 when it
-; is no statement of the store), PS_VROWS, the selected subgoal, the goal flag, the scroll, and the mode in byte 8
+; is no statement of the store), PVW_VROWS, the selected subgoal, the goal flag, the scroll, and the mode in byte 8
 ;   to 1
-; (settled), sets PS_PHASE to PH_READY and answers SCR_REDRAW with carry clear. Destroys AF BC DE HL IX.
+; (settled), sets PVW_PHASE to PH_READY and answers SCR_REDRAW with carry clear. Destroys AF BC DE HL IX.
 pi_ready:
 	ld b, 1
-	ld a, (PS_INSTORE)
+	ld a, (PVW_INSTORE)
 	or a
 	jr z, pir_rows
 	ld e, 0FFh
 	call far_fm_select
 	or a
 	jp nz, pi_error
-	ld d, PS_WIDTH
+	ld d, PVW_WIDTH
 	call far_fm_rows
 	or a
 	jp nz, pi_error
 pir_rows:
 	ld a, b
-	ld (PS_G), a
+	ld (PVW_G), a
 	ld l, b
 	ld h, 0
-	ld a, (PS_N)
+	ld a, (PVW_N)
 	inc a
 	ld e, a
 	ld d, 0
 	add hl, de
-	ld (PS_VROWS), hl
-	ld ix, (PS_FRAME)
+	ld (PVW_VROWS), hl
+	ld ix, (PVW_FRAME)
 	ld a, (ix + 8)
-	and PS_MODE
+	and PVW_MODE
 	cp 4
 	jr z, pir_keep
-	cp PS_MODE
+	cp PVW_MODE
 	jr z, pir_refit
 	ld a, (ix + 7)
 	call proof_clamp
@@ -47,7 +47,7 @@ pir_rows:
 	ld (ix + 10), a
 	call proof_follow
 	ld a, (ix + 8)
-	and PS_MODE
+	and PVW_MODE
 	cp 8
 	jr nz, pir_done
 	ld a, (ix + 15)
@@ -73,18 +73,18 @@ pir_done:
 	or 4
 	ld (ix + 8), a
 	xor a
-	ld (PS_PHASE), a
-	ld hl, PS_FLAGS
+	ld (PVW_PHASE), a
+	ld hl, PVW_FLAGS
 	res 1, (hl)
 	ld a, SCR_REDRAW
 	or a
 	ret
 
-; In: HL = the account to start from. Starts the busy account over for an open or a refit: PS_COST is HL and the
+; In: HL = the account to start from. Starts the busy account over for an open or a refit: PVW_COST is HL and the
 ; mark is not shown. Destroys HL.
 proof_account:
-	ld (PS_COST), hl
-	ld hl, PS_FLAGS
+	ld (PVW_COST), hl
+	ld hl, PVW_FLAGS
 	res 1, (hl)
 	ret
 
@@ -93,7 +93,7 @@ proof_goal_flag:
 	res 0, (ix + 8)
 ; In: IX = the frame. Out: bit 0 of byte 8 set when the node has no subgoal. Destroys AF.
 proof_goal_or:
-	ld a, (PS_N)
+	ld a, (PVW_N)
 	or a
 	ret nz
 	set 0, (ix + 8)
@@ -102,7 +102,7 @@ proof_goal_or:
 ; In: A = a subgoal. Out: A = the least of it and the last subgoal, 0 for none. Destroys BC.
 proof_clamp:
 	ld b, a
-	ld a, (PS_N)
+	ld a, (PVW_N)
 	or a
 	ret z
 	dec a
@@ -116,7 +116,7 @@ proof_clamp:
 proof_follow:
 	bit 0, (ix + 8)
 	jr nz, pif_clamp
-	ld a, (PS_G)
+	ld a, (PVW_G)
 	ld l, a
 	ld h, 0
 	inc hl
@@ -128,7 +128,7 @@ proof_follow:
 	or a
 	sbc hl, de
 	jr c, pif_above
-	ld bc, PS_WINDOW
+	ld bc, PVW_WINDOW
 	or a
 	sbc hl, bc
 	jr c, pif_clamp
@@ -141,8 +141,8 @@ pif_set:
 	ld (ix + 9), l
 	ld (ix + 10), h
 pif_clamp:
-	ld hl, (PS_VROWS)
-	ld bc, PS_WINDOW
+	ld hl, (PVW_VROWS)
+	ld bc, PVW_WINDOW
 	or a
 	sbc hl, bc
 	jr nc, pif_least
@@ -197,12 +197,12 @@ proof_left_write:
 	ld (ix + 8), a
 	ret
 
-; Sets PS_TAKEN to the statements of the store that are subgoals. Destroys AF HL.
+; Sets PVW_TAKEN to the statements of the store that are subgoals. Destroys AF HL.
 proof_taken:
-	ld hl, PS_INSTORE
-	ld a, (PS_STORED)
+	ld hl, PVW_INSTORE
+	ld a, (PVW_STORED)
 	sub (hl)
-	ld (PS_TAKEN), a
+	ld (PVW_TAKEN), a
 	ret
 
 ; In: A = a statement's place in fm's store, 0 the first put. Out: E = the number fm_select takes. Destroys AF.
@@ -222,17 +222,17 @@ proof_crc:
 	xor a
 	jp far_lib_read
 
-; Out: A = 0 and PS_TC the id of the constant `|-` (FFh when the library has none), found by reading the
+; Out: A = 0 and PVW_TC the id of the constant `|-` (FFh when the library has none), found by reading the
 ; names of the constants in order and kept with the library's CRC; or a reader status. Destroys all.
 proof_tc:
 	call proof_crc
 	or a
 	ret nz
-	ld a, (PS_TCOK)
+	ld a, (PVW_TCOK)
 	or a
 	jr z, ptc_scan
 	ld hl, APP_CRC
-	ld de, PS_TCCRC
+	ld de, PVW_TCCRC
 	ld b, 4
 ptc_same:
 	ld a, (de)
@@ -245,10 +245,10 @@ ptc_same:
 	ret
 ptc_scan:
 	xor a
-	ld (PS_TCOK), a
-	ld (PS_TEMP), a
+	ld (PVW_TCOK), a
+	ld (PVW_TEMP), a
 ptc_next:
-	ld a, (PS_TEMP)
+	ld a, (PVW_TEMP)
 	ld de, FM_SCRATCH
 	call far_lib_symbol_name
 	or a
@@ -265,22 +265,22 @@ ptc_next:
 	sbc hl, de
 	jr z, ptc_found
 ptc_step:
-	ld hl, PS_TEMP
+	ld hl, PVW_TEMP
 	inc (hl)
 	jr ptc_next
 ptc_found:
-	ld a, (PS_TEMP)
+	ld a, (PVW_TEMP)
 	jr ptc_keep
 ptc_none:
 	ld a, 0FFh
 ptc_keep:
-	ld (PS_TC), a
+	ld (PVW_TC), a
 	ld hl, APP_CRC
-	ld de, PS_TCCRC
+	ld de, PVW_TCCRC
 	ld bc, 4
 	ldir
 	ld a, 1
-	ld (PS_TCOK), a
+	ld (PVW_TCOK), a
 	xor a
 	ret
 #endif

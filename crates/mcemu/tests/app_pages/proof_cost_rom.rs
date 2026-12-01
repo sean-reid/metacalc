@@ -82,7 +82,7 @@ fn settle(
 ) {
     let mut marked = false;
     for _ in 0..2_000 {
-        let phase = read(rom, "PS_PHASE", 1)[0];
+        let phase = read(rom, "PVW_PHASE", 1)[0];
         let d = call(rom, "proof_idle", 0);
         total += u64::from(d.tstates);
         m.calls.entry(phase).or_default().push(d.tstates);
@@ -109,17 +109,17 @@ fn settle(
         }
         if !more {
             assert_eq!(action, 1, "an open ends in a redraw");
-            assert_eq!(read(rom, "PS_PHASE", 1)[0], 0, "settled");
+            assert_eq!(read(rom, "PVW_PHASE", 1)[0], 0, "settled");
             let f = rom.list.run.shell.app.peek(frame_of(rom), 16);
             let place = u32::from(f[4]) | u32::from(f[5]) << 8 | u32::from(f[6]) << 16;
-            let account = u16::from_le_bytes(read(rom, "PS_COST", 2).try_into().unwrap());
+            let account = u16::from_le_bytes(read(rom, "PVW_COST", 2).try_into().unwrap());
             m.opens.push(Open {
                 total,
                 marked,
                 account,
                 theorem,
                 place,
-                goal: u16::from(read(rom, "PS_GOAL", 1)[0]),
+                goal: u16::from(read(rom, "PVW_GOAL", 1)[0]),
                 parts,
             });
             return;
@@ -198,10 +198,10 @@ fn entering(rom: &mut Rom, was: (u8, bool, u16), now: (u8, bool, u16)) -> &'stat
         -1 => usize::from(now.2),
         d => panic!("a scroll of {d}"),
     };
-    let v = read(rom, "PS_G", 1)[0] as usize;
+    let v = read(rom, "PVW_G", 1)[0] as usize;
     let (in_store, taken) = (
-        read(rom, "PS_INSTORE", 1)[0] != 0,
-        read(rom, "PS_TAKEN", 1)[0] as usize,
+        read(rom, "PVW_INSTORE", 1)[0] != 0,
+        read(rom, "PVW_TAKEN", 1)[0] as usize,
     );
     match row.cmp(&v) {
         std::cmp::Ordering::Less if !in_store => ", ellipsis row enters",
@@ -234,7 +234,7 @@ fn moves(rom: &mut Rom, m: &mut Meter) {
 fn visit(rom: &mut Rom, m: &mut Meter, theorem: usize) {
     m.nodes += 1;
     moves(rom, m);
-    let n = usize::from(read(rom, "PS_N", 1)[0]);
+    let n = usize::from(read(rom, "PVW_N", 1)[0]);
     for k in 0..n {
         let at = frame_of(rom);
         let frame = rom.list.run.shell.app.peek(at, 16);

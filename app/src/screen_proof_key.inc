@@ -1,11 +1,11 @@
 ; The proof screen's key (screen_proof.inc has the kind's header): the model's press of Proof, with the
 ; pending screen's rules while the idle routine has a phase left.
 ; Interrupts are on at entry and exit. Stack: 2 bytes for CLEAR, 8 for F3 on a settled view, 4 for any other key.
-; Writes, with a settled view: UP and DOWN PS_OLD, PS_NOTES, scr_patch and bytes 7 to 10 of the frame (only 7, 8, 9 and 10 change);
+; Writes, with a settled view: UP and DOWN PVW_OLD, PVW_NOTES, scr_patch and bytes 7 to 10 of the frame (only 7, 8, 9 and 10 change);
 ;   ENTER or
-; RIGHT bytes 4 to 8 and 11 to 14 and PS_PHASE; LEFT or F2 the bytes proof_left_write names and PS_PHASE; F1 byte 8
+; RIGHT bytes 4 to 8 and 11 to 14 and PVW_PHASE; LEFT or F2 the bytes proof_left_write names and PVW_PHASE; F1 byte 8
 ;   and
-; PS_PHASE; F3 scr_new. While a phase is left only LEFT and F2 write, as LEFT does. The key does nothing else to RAM.
+; PVW_PHASE; F3 scr_new. While a phase is left only LEFT and F2 write, as LEFT does. The key does nothing else to RAM.
 
 #ifdef LIBRARY
 ; In: A = the key, HL = the frame. Out: A = the action, SCR_POP for CLEAR, SCR_PUSH for F3 when the by row names an
@@ -22,7 +22,7 @@ proof_key:
 	jr z, pky_pop
 	push hl
 	pop ix
-	ld a, (PS_PHASE)
+	ld a, (PVW_PHASE)
 	or a
 	jr nz, pky_pending
 	ld a, c
@@ -65,14 +65,14 @@ pky_left:
 	inc a
 	jr z, pky_ask
 	call proof_left_write
-	ld a, (PS_PHASE)
+	ld a, (PVW_PHASE)
 	ld b, a
 	ld a, PH_FM
-	ld (PS_PHASE), a
+	ld (PVW_PHASE), a
 	ld a, b
 	or a
 	jr nz, pky_stay
-	ld hl, PS_START
+	ld hl, PVW_START
 	call proof_account
 	ld a, SCR_REDRAW
 	ret
@@ -92,7 +92,7 @@ pky_enter:
 	add a, e
 	ld e, a
 	ld d, 0
-	ld hl, PS_PLACES
+	ld hl, PVW_PLACES
 	add hl, de
 	ld e, (ix + 4)
 	ld d, (ix + 5)
@@ -122,62 +122,62 @@ pky_enter:
 	and 0F3h
 	ld (ix + 8), a
 	ld a, PH_FM
-	ld (PS_PHASE), a
-	ld hl, PS_START
+	ld (PVW_PHASE), a
+	ld hl, PVW_START
 	call proof_account
 	ld a, SCR_REDRAW
 	ret
 
 pky_fold:
 	ld a, (ix + 8)
-	xor PS_FOLD
-	or PS_MODE
+	xor PVW_FOLD
+	or PVW_MODE
 	ld (ix + 8), a
 	ld a, PH_FIT
-	ld (PS_PHASE), a
+	ld (PVW_PHASE), a
 	ld hl, 0
 	call proof_account
 	xor a
 	ret
 
 pky_thm:
-	ld a, (PS_BY + 1)
+	ld a, (PVW_BY + 1)
 	bit 7, a
 	jp nz, pky_stay
 	ld b, (ix + 1)
-	ld a, (PS_BY)
+	ld a, (PVW_BY)
 	ld c, a
 	ld a, KIND_THEOREM
 	call screen_push_param
-	ld a, (PS_BY + 1)
+	ld a, (PVW_BY + 1)
 	ld (scr_new + 3), a
 	ld a, SCR_PUSH
 	ret
 
 pky_move:
 	ld a, (ix + 7)
-	ld (PS_OLD), a
+	ld (PVW_OLD), a
 	ld a, (ix + 8)
 	and 1
-	ld (PS_OLD + 1), a
+	ld (PVW_OLD + 1), a
 	ld l, (ix + 9)
 	ld h, (ix + 10)
-	ld (PS_OLD + 2), hl
+	ld (PVW_OLD + 2), hl
 	bit 0, (ix + 8)
 	jr z, pmv_sub
 	ld a, c
 	cp KEY_UP
 	jr z, pmv_goal_up
-	ld de, PS_WINDOW
+	ld de, PVW_WINDOW
 	add hl, de
-	ld a, (PS_G)
+	ld a, (PVW_G)
 	ld e, a
 	ld d, 0
 	or a
 	sbc hl, de
 	jr c, pmv_scroll
 	jr z, pmv_scroll
-	ld a, (PS_N)
+	ld a, (PVW_N)
 	or a
 	jr z, pmv_follow
 	res 0, (ix + 8)
@@ -211,14 +211,14 @@ pmv_dec:
 	jr pmv_follow
 pmv_down:
 	inc a
-	ld hl, PS_N
+	ld hl, PVW_N
 	cp (hl)
 	jr nc, pmv_follow
 	ld (ix + 7), a
 pmv_follow:
 	call proof_follow
 	ld a, (ix + 7)
-	ld hl, PS_OLD
+	ld hl, PVW_OLD
 	cp (hl)
 	jr nz, pmv_moved
 	ld a, (ix + 8)
@@ -238,28 +238,28 @@ pmv_follow:
 	ret
 pmv_moved:
 	xor a
-	ld (PS_NOTES), a
-	ld a, (PS_OLD + 1)
+	ld (PVW_NOTES), a
+	ld a, (PVW_OLD + 1)
 	or a
 	jr nz, pmn_scroll
-	ld a, (PS_G)
+	ld a, (PVW_G)
 	ld l, a
 	ld h, 0
-	ld a, (PS_OLD)
+	ld a, (PVW_OLD)
 	ld e, a
 	ld d, 0
 	add hl, de
 	inc hl
 	inc hl
-	ld de, (PS_OLD + 2)
+	ld de, (PVW_OLD + 2)
 	or a
 	sbc hl, de
 	ld a, l
-	ld (PS_NOTES), a
+	ld (PVW_NOTES), a
 pmn_scroll:
 	ld l, (ix + 9)
 	ld h, (ix + 10)
-	ld de, (PS_OLD + 2)
+	ld de, (PVW_OLD + 2)
 	or a
 	sbc hl, de
 	ld a, l
@@ -270,7 +270,7 @@ pmn_scroll:
 	jr z, pmn_done
 	inc a
 pmn_done:
-	ld (PS_NOTES + 1), a
+	ld (PVW_NOTES + 1), a
 	ld a, 1
 	ld (scr_patch), a
 	ld a, SCR_REDRAW

@@ -4,31 +4,31 @@
 #ifdef LIBRARY
 ; In: HL = the frame, interrupts on. Out: A and carry as scr_idle takes them, interrupts on: SCR_STAY with carry set
 ; while a phase is left, SCR_REDRAW with carry clear when the view is settled or a notice has replaced the screen,
-; SCR_STAY with carry clear when nothing is pending (PS_PHASE is 0: the routine reads it and returns, 2 bytes of
-; stack). Before a call while the mark is not shown it adds the call's estimate (screen_proof_cost.inc) to PS_COST and, when
-; that passes PS_BUSY_LINE, answers SCR_REDRAW with carry set and scr_patch 2 instead of running the phase: the mark, once. Runs the one phase PS_PHASE names, each a routine below that ends the call by jumping to pi_goto, pi_notice,
-; pi_error or returning its own answer. Destroys AF BC DE HL IX. Writes PS_FRAME, then what its phase writes.
+; SCR_STAY with carry clear when nothing is pending (PVW_PHASE is 0: the routine reads it and returns, 2 bytes of
+; stack). Before a call while the mark is not shown it adds the call's estimate (screen_proof_cost.inc) to PVW_COST and, when
+; that passes PVW_BUSY_LINE, answers SCR_REDRAW with carry set and scr_patch 2 instead of running the phase: the mark, once. Runs the one phase PVW_PHASE names, each a routine below that ends the call by jumping to pi_goto, pi_notice,
+; pi_error or returning its own answer. Destroys AF BC DE HL IX. Writes PVW_FRAME, then what its phase writes.
 proof_idle:
-	ld (PS_FRAME), hl
-	ld a, (PS_PHASE)
+	ld (PVW_FRAME), hl
+	ld a, (PVW_PHASE)
 	or a
 	ret z
-	ld hl, PS_FLAGS
+	ld hl, PVW_FLAGS
 	bit 1, (hl)
 	jr nz, pi_run
-	ld a, (PS_PHASE)
+	ld a, (PVW_PHASE)
 	call proof_estimate
-	ld de, (PS_COST)
+	ld de, (PVW_COST)
 	add hl, de
 	jr nc, pi_account
 	ld hl, 0FFFFh
 pi_account:
-	ld (PS_COST), hl
-	ld de, PS_BUSY_LINE + 1
+	ld (PVW_COST), hl
+	ld de, PVW_BUSY_LINE + 1
 	or a
 	sbc hl, de
 	jr c, pi_run
-	ld hl, PS_FLAGS
+	ld hl, PVW_FLAGS
 	set 1, (hl)
 	ld a, 2
 	ld (scr_patch), a
@@ -36,7 +36,7 @@ pi_account:
 	scf
 	ret
 pi_run:
-	ld a, (PS_PHASE)
+	ld a, (PVW_PHASE)
 	add a, a
 	ld l, a
 	ld h, 0
@@ -51,10 +51,10 @@ pi_run:
 pi_phases:
 	.dw pi_fm, pi_open, pi_walk0, pi_walk, pi_find, pi_drop, pi_build, pi_nodes, pi_fit
 
-; In: A = the next phase. Out: PS_PHASE = A, A = SCR_STAY (0) and carry set, returned to the idle call's caller.
+; In: A = the next phase. Out: PVW_PHASE = A, A = SCR_STAY (0) and carry set, returned to the idle call's caller.
 ; Destroys AF.
 pi_goto:
-	ld (PS_PHASE), a
+	ld (PVW_PHASE), a
 	xor a
 	scf
 	ret
@@ -73,7 +73,7 @@ pi_error:
 pi_notice:
 	ld c, 0
 pi_replace:
-	ld hl, (PS_FRAME)
+	ld hl, (PVW_FRAME)
 	ld a, KIND_NOTICE
 	call screen_make
 	call scr_refresh
@@ -105,32 +105,32 @@ pi_walk0:
 	call proof_tc
 	or a
 	jr nz, pi_error
-	ld a, (PS_TC)
+	ld a, (PVW_TC)
 	inc a
 	ld b, NOTICE_SYNTAX
 	jr z, pi_notice
-	ld ix, (PS_FRAME)
+	ld ix, (PVW_FRAME)
 	ld l, (ix + 2)
 	ld h, (ix + 3)
-	ld a, (PS_TC)
-	ld bc, PS_WALK_BUDGET
+	ld a, (PVW_TC)
+	ld bc, PVW_WALK_BUDGET
 	ld de, FM_SCRATCH
 	call far_pw_shape
 	jr pi_walked
 pi_walk:
-	ld bc, PS_WALK_BUDGET
+	ld bc, PVW_WALK_BUDGET
 	ld de, FM_SCRATCH
 	call far_pw_more
 pi_walked:
 	or a
 	jr z, pi_shaped
-	cp PS_ST_MORE
+	cp PVW_ST_MORE
 	jr nz, pi_refused
 	ld a, PH_WALK
 	jr pi_goto
 pi_shaped:
 	ld hl, FM_SCRATCH + 5
-	ld de, PS_TOTAL
+	ld de, PVW_TOTAL
 	ld bc, 3
 	ldir
 	ld a, PH_FIND
@@ -167,19 +167,19 @@ pi_refusals:
 ; and byte 8's high four bits and bytes 4 to 6, 11 to 13 and 15 when it goes up for a Left asked before it
 ;   (proof_left_write).
 pi_find:
-	ld ix, (PS_FRAME)
+	ld ix, (PVW_FRAME)
 	call proof_place
 	ld de, FM_SCRATCH
 	call far_pw_find
 	or a
 	jp nz, pi_error
-	ld ix, (PS_FRAME)
+	ld ix, (PVW_FRAME)
 	ld a, (FM_SCRATCH)
-	ld (PS_GOAL), a
+	ld (PVW_GOAL), a
 	ld hl, (FM_SCRATCH + 1)
-	ld (PS_BY), hl
+	ld (PVW_BY), hl
 	ld a, (FM_SCRATCH + 11)
-	ld (PS_N), a
+	ld (PVW_N), a
 	ld a, (FM_SCRATCH + 10)
 	ld (ix + 14), a
 	push ix
@@ -190,18 +190,18 @@ pi_find:
 	ld hl, FM_SCRATCH + 7
 	ld bc, 3
 	ldir
-	ld a, (PS_N)
+	ld a, (PVW_N)
 	or a
 	jr z, pif_copied
 	ld c, a
 	ld b, 0
 	ld hl, FM_SCRATCH + 16
-	ld de, PS_SUBS
+	ld de, PVW_SUBS
 	ldir
-	ld a, (PS_N)
+	ld a, (PVW_N)
 	ld b, a
 	ld hl, FM_SCRATCH + 47
-	ld de, PS_PLACES
+	ld de, PVW_PLACES
 pif_place:
 	ld a, (hl)
 	sub 1
@@ -220,7 +220,7 @@ pif_place:
 	inc de
 	djnz pif_place
 pif_copied:
-	ld a, (PS_N)
+	ld a, (PVW_N)
 	ld l, a
 	ld h, 0
 	ld de, FM_SCRATCH
@@ -234,8 +234,8 @@ pif_copied:
 	call far_ui_text_width
 	ld a, l
 	add a, 2
-	ld (PS_INDENT), a
-	ld ix, (PS_FRAME)
+	ld (PVW_INDENT), a
+	ld ix, (PVW_FRAME)
 	ld a, (ix + 8)
 	and 0F0h
 	jr z, pif_drop

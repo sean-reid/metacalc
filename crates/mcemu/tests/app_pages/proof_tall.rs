@@ -70,7 +70,7 @@ fn a_tall_unfolded_goal_scrolls_to_the_by_row_the_subgoals_and_back_with_partial
         let mut p = Prover::at_quiet(built, n);
         p.press(F1, Key::F1);
         p.same_position("unfolded");
-        let g = usize::from(p.w.list.run.byte("PS_G"));
+        let g = usize::from(p.w.list.run.byte("PVW_G"));
         assert!(
             g > 6,
             "the unfolded goal is taller than the window: {g} rows"
