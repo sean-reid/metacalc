@@ -27,6 +27,8 @@ fn the_stack_the_engine_uses_is_what_the_header_says() {
             let (status, error) = both.step(logged.step.goal, logged.step.act);
             assert_eq!((status, error), (OK, None));
             both.compare(label);
+            assert_eq!(both.eg.unbound().0, OK);
+            assert_eq!(both.eg.hyp(0).0, OK);
         }
         let log = both.eg.log_bytes(LOG_AT);
         assert_eq!(both.eg.restore(LOG_AT).status(), OK, "{label}: restore");
@@ -47,6 +49,7 @@ fn the_stack_the_engine_uses_is_what_the_header_says() {
         ("EG_COUNTS", 0),
         ("EG_FOLLOWING", 6),
         ("EG_GOAL", 2),
+        ("EG_HYP", 2),
         ("EG_LOG_APPEND", 2),
         ("EG_LOG_SCREEN", 2),
         ("EG_LOG_START", 6),
@@ -56,6 +59,7 @@ fn the_stack_the_engine_uses_is_what_the_header_says() {
         ("EG_RESTORE", 4),
         ("EG_SAVE", 2),
         ("EG_START", 12),
+        ("EG_UNBOUND", 2),
         ("EG_UNDO", 16),
     ];
     let want: Vec<(String, usize)> = want.iter().map(|&(k, v)| (k.to_string(), v)).collect();

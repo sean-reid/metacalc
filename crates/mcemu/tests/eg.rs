@@ -29,6 +29,8 @@ mod replay;
 #[allow(dead_code)]
 #[path = "eg/rig.rs"]
 mod rig;
+#[path = "eg/screen.rs"]
+mod screen;
 #[path = "eg/snap.rs"]
 mod snap;
 #[path = "eg/snap_cost.rs"]
