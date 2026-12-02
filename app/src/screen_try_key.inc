@@ -6,7 +6,8 @@
 ;   CLEAR       the Hyps view goes back to Candidates; Candidates closes the session and pops.
 ;   F2          the other view, with a goal on screen.
 ;   arrows      in the Hyps view the cursor moves one hypothesis (Up, Down) or a page of 5 less the goal's rows
-;               (Left, Right), kept inside the hypotheses and the top moved to show it. The count comes from eg_hyp.
+;               (Left, Right), kept inside the hypotheses and the top moved to show it. The count comes from eg_hyp and is stored in TY_NHYPS, and the move's
+;               scr_patch is stored (screen_try_part.inc): the old cursor's row when the top stays, else how far it moved.
 ;   Enter, F1   Candidates view with a goal: the notice "Apply". The Hyps view: Use (screen_try_step.inc).
 ;   F3          with a goal, the notice "Auto". F5 the notice "Tree".
 ;   F4          Undo (screen_try_step.inc), goal or not.
@@ -155,17 +156,64 @@ tya_moved:
 	jp z, tyk_stay
 	ld (ix + TYF_AT), a
 	ld c, a
-	ld d, (ix + TYF_TOP)
-	cp d
-	jr c, tya_top
-	ld a, d
+	ld a, b
+	ld (TY_NHYPS), a
+	ld b, (ix + TYF_TOP)
+	ld a, b
 	add a, e
-	ld b, a
+	ld h, a
 	ld a, c
 	cp b
-	jr c, tyk_redraw
+	jr c, tya_top
+	cp h
+	jr c, tya_within
 	sub e
 	inc a
 tya_top:
 	ld (ix + TYF_TOP), a
-	jr tyk_redraw
+	ld h, 0
+	sub b
+	jr nc, tya_dir
+	neg
+	ld h, TYP_DOWN
+tya_dir:
+	cp e
+	jr c, tya_scroll
+	ld a, TYP_LIST
+	jr tya_patch
+tya_scroll:
+	ld c, a
+	ld a, d
+	sub b
+	bit 6, h
+	jr nz, tya_back
+	sub c
+	jr c, tya_gone
+	inc a
+	jr tya_pack
+tya_back:
+	add a, c
+	cp e
+	jr nc, tya_gone
+	inc a
+	jr tya_pack
+tya_gone:
+	xor a
+tya_pack:
+	ld b, a
+	ld a, c
+	rlca
+	rlca
+	rlca
+	rlca
+	or h
+	or b
+	or TYP_SCROLL
+	jr tya_patch
+tya_within:
+	ld a, d
+	sub b
+	inc a
+tya_patch:
+	ld (scr_patch), a
+	jp tyk_redraw

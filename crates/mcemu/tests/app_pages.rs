@@ -462,6 +462,10 @@ mod try_mark;
 mod try_moves;
 #[path = "app_pages/try_open.rs"]
 mod try_open;
+#[path = "app_pages/try_part.rs"]
+mod try_part;
+#[path = "app_pages/try_part_frames.rs"]
+mod try_part_frames;
 #[path = "app_pages/try_pending.rs"]
 mod try_pending;
 #[path = "app_pages/try_sample.rs"]

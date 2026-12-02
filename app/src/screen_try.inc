@@ -30,8 +30,12 @@
 ;
 ; Key (screen_try_key.inc): CLEAR in the Hyps view goes back to Candidates, else closes the session with ts_close and
 ; pops, the log cut to its steps and a proof with none leaving no AppVar. F2 switches the view, and the arrows move the
-; hypothesis cursor in the Hyps view, each redrawing only when the cursor moved. While the frame replays only CLEAR acts. Enter and F1 in the Candidates view, F3
+; hypothesis cursor in the Hyps view, each redrawing only when the cursor moved. An arrow reaches 28 bytes of stack on the stub OS and 42 on the reference OS. While the frame replays only CLEAR acts. Enter and F1 in the Candidates view, F3
 ; and F5 push the notice of that key; Use and Undo are in screen_try_step.inc; every other key stays.
+;
+; Partial draws: in the Hyps view an arrow that moves the cursor stores a value in scr_patch (the kinds are in
+; screen_try_part.inc) and the draw changes only the rows that differ: the old and the new cursor's, or the list's. The key
+; stores the hypothesis count in TY_NHYPS for it. Any other key, a notice, a pop and a wake leave scr_patch 0.
 ;
 ; Draw: described in screen_try_draw.inc.
 ;
@@ -128,6 +132,10 @@ tyf_ui_invert_row:
 	FAR_JUMP_DRAW(ui_invert_row)
 tyf_ui_truncate:
 	FAR_JUMP_DRAW(ui_truncate)
+tyf_ui_clear_rows:
+	FAR_JUMP_DRAW(ui_clear_rows)
+tyf_ui_shift_rows:
+	FAR_JUMP_DRAW(ui_shift_rows)
 tyf_fm_open:
 	FAR_JUMP_DRAW(fm_open)
 tyf_fm_drop:
@@ -428,6 +436,7 @@ try_lines:
 #include "screen_try_replay.inc"
 #include "screen_try_draw.inc"
 #include "screen_try_hyps.inc"
+#include "screen_try_part.inc"
 #include "screen_try_goal.inc"
 #include "screen_try_strings.inc"
 #else

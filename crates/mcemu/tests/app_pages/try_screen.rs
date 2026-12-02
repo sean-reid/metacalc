@@ -45,8 +45,24 @@ pub fn word(m: &mut Machine, at: u16) -> u16 {
 
 pub type Vars = (Vec<(u8, Vec<u8>, Vec<u8>)>, u16);
 
-/// Every variable of the OS's symbol table with its bytes, and the free bytes.
+/// The bytes of the workspace the engine writes in every resolve and nothing reads between calls: its pointers
+/// and temporary (V_PA to V_FSP, V_TMP to V_BASE_ID) and the frame area. They hold what the last hypothesis
+/// resolved left, which a partial draw that resolves fewer hypotheses than a full one leaves differently.
+fn engine_scratch(w: &mut Walker) -> Vec<std::ops::Range<usize>> {
+    let app = &mut w.list.run.shell.app;
+    let at = |name: &str| usize::from(app.label(name));
+    let frames = at("EG_FRAMES");
+    vec![
+        at("V_PA")..at("V_FSP"),
+        at("V_TMP")..at("V_BASE_ID"),
+        frames..frames + at("EG_FRAMES_SIZE"),
+    ]
+}
+
+/// Every variable of the OS's symbol table with its bytes, and the free bytes; the workspace without the
+/// engine's scratch.
 pub fn variables(w: &mut Walker) -> Vars {
+    let scratch = engine_scratch(w);
     let m = w.list.run.m();
     let (named, low) = (word(m, 0x9830), word(m, 0x982E));
     let mut at = 0xFE66;
@@ -61,7 +77,13 @@ pub fn variables(w: &mut Walker) -> Vars {
         let name = m.read_ram(at - 6 - len, usize::from(len));
         let data = u16::from_le_bytes([b[3], b[2]]);
         let size = usize::from(word(m, data));
-        out.push((b[6], name, m.read_ram(data + 2, size)));
+        let mut bytes = m.read_ram(data + 2, size);
+        if name.iter().rev().eq(b"MCWORK") {
+            for r in &scratch {
+                bytes[r.clone()].fill(0);
+            }
+        }
+        out.push((b[6], name, bytes));
         at -= 7 + len;
     }
     let free = word(m, 0x9828) + 1 - word(m, 0x9824);

@@ -17,8 +17,8 @@ const FRAME_AT: usize = 7;
 const FRAME_TOP: usize = 8;
 const FRAME_ROWS: usize = 9;
 
-/// The fixture's syntax with theorems of no hypothesis, one, six, and five whose statements need two rows
-/// for the goal and more than one for each hypothesis.
+/// The fixture's syntax with theorems of no hypothesis, one, six, five whose statements need two rows for the
+/// goal and more than one for each hypothesis, then ten with a one row goal and nine with a two row goal.
 fn views_library() -> Vec<u8> {
     let wide = "WIDEA ph WIDEB ps WIDEC ch WIDED";
     let mut src = format!("$c WIDEA WIDEB WIDEC WIDED $.\nwq $a wff {wide} $.\n");
@@ -34,10 +34,32 @@ fn views_library() -> Vec<u8> {
         src += &format!("lng.{i} $e |- {wide} $.\n");
     }
     src += &format!("lng $p |- {wide} $= lng.0 $. $}}\n");
+    let more = [
+        "ph",
+        "ps",
+        "ch",
+        "th",
+        "ta",
+        "( ph -> ps )",
+        "( ps -> ch )",
+        "( ch -> th )",
+        "( th -> ta )",
+        "( ph -> ta )",
+    ];
+    src += "${\n";
+    for (i, h) in more.iter().enumerate() {
+        src += &format!("ten.{i} $e |- {h} $.\n");
+    }
+    src += "ten $p |- ph $= ten.0 $. $}\n${\n";
+    src += &format!("nine.0 $e |- {wide} $.\n");
+    for (i, h) in more[1..9].iter().enumerate() {
+        src += &format!("nine.{} $e |- {h} $.\n", i + 1);
+    }
+    src += &format!("nine $p |- {wide} $= nine.0 $. $}}\n");
     crate::fixture::custom(&src)
 }
 
-fn built() -> &'static Built {
+pub fn views_built() -> &'static Built {
     static BUILT: std::sync::OnceLock<&'static Built> = std::sync::OnceLock::new();
     BUILT.get_or_init(|| around("try-views", &views_library()))
 }
@@ -154,7 +176,7 @@ pub fn notice_and_back(w: &mut Walker, scan: u8, key: Key, what: &str) {
 }
 
 fn every_key_of_the_hyps_view(real: bool) {
-    let built = built();
+    let built = views_built();
     for case in walked(built) {
         let mut w = in_hyps(built, real, case.n);
         let last = case.hyps.saturating_sub(1);
@@ -227,7 +249,7 @@ fn hyps_view_real() {
 }
 
 fn the_candidates_view_pushes_a_notice_for_enter_f1_f3_f4_f5(real: bool) {
-    let built = built();
+    let built = views_built();
     let n = walked(built)[1].n;
     let mut w = opened(built, real, n);
     assert!(w.key(F4, Key::F4));
@@ -258,7 +280,7 @@ fn notices_real() {
 }
 
 /// A theorem of `built` whose hypothesis the model cannot fit on one row.
-fn one_too_long(built: &'static Built) -> Option<Case> {
+pub fn one_too_long(built: &'static Built) -> Option<Case> {
     let lib = lib_of(built);
     screens(built).into_iter().find(|c| {
         let st = lib.statement(c.n);
@@ -268,7 +290,7 @@ fn one_too_long(built: &'static Built) -> Option<Case> {
 }
 
 fn a_hypothesis_too_long_for_its_row_is_fitted_as_the_model_fits_it(real: bool) {
-    let built = built();
+    let built = views_built();
     let case = one_too_long(built).expect("the library has a hypothesis too long for one row");
     let mut w = in_hyps(built, real, case.n);
     let last = case.hyps - 1;
@@ -289,7 +311,7 @@ fn long_hypothesis_real() {
 }
 
 fn a_power_down_with_the_proving_screen_up_redraws_it_as_it_was(real: bool) {
-    let built = built();
+    let built = views_built();
     let case = walked(built)[2];
     for in_hyps in [false, true] {
         let mut w = opened(built, real, case.n);
@@ -355,7 +377,7 @@ pub fn timed_key(w: &mut Walker, scan: u8, key: Key, what: &str) -> u32 {
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
-    let built = built();
+    let built = views_built();
     let case = walked(built)[2];
     let mut w = opened(built, true, case.n);
     assert!(w.key(F4, Key::F4));
@@ -371,8 +393,8 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
     );
     for (what, got, measured) in [
         ("the view switch", switch, 291_376),
-        ("a cursor move", step, 303_471),
-        ("a page move", page, 349_752),
+        ("a cursor move", step, 22_206),
+        ("a page move", page, 176_992),
         ("a notice", notice, 46_347),
         ("CLEAR on the notice", back, 349_794),
     ] {

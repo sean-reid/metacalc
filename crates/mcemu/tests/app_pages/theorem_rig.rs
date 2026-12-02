@@ -334,8 +334,12 @@ impl Walker {
         let (before, depth) = (list.shown(), list.ui.depth());
         let was = crate::dist_rig::top_of(&list.ui.state());
         let state = list.ui.state();
+        let place = crate::try_part::place(list);
         tap(list, scan);
         list.ui.press(key);
+        if let Some(mask) = crate::try_part::mask(place, scan, &list.ui.state()) {
+            list.run.shell.expect_mask(mask);
+        }
         if let (Some(was), Some(now)) = (was, crate::dist_rig::top_of(&list.ui.state())) {
             list.run
                 .shell

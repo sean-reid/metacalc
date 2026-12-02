@@ -16,6 +16,7 @@
 ; to try_facts's last engine call. ts_find answering that no session is open draws "No open goals" and "Not valid
 ; yet" and no goal.
 ;
+; With scr_patch not 0 the draw is screen_try_part.inc's and writes only the rows the key changed.
 ; In: HL = the frame. Out: nothing. Destroys every register but IY. Interrupts and ports as the caller had them. Stack,
 ; the stub's return address counted, interrupts off: 30 bytes on the stub OS and 40 on the reference OS; an interrupt
 ; taken adds the handler's frame, 2 bytes on the stub and at most 10 on the reference OS.
@@ -50,6 +51,9 @@ try_draw:
 	jp z, try_draw_notice
 	jp try_draw_pending
 td_settled:
+	ld a, (scr_patch)
+	or a
+	jp nz, try_part
 	inc hl
 	inc hl
 	ld e, (hl)

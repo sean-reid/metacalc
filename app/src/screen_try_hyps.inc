@@ -20,22 +20,8 @@ try_hyps:
 	ld b, TH_NONE_ROW
 	jp tyf_ui_text_centered
 tyh_some:
-	ld l, a
-	ld h, 0
-	ld de, TY_R
-	call tyf_dec
-	call tyh_dot
-	ld hl, TY_R
-	call tyf_ui_text_width
-	ld a, l
-	add a, 2
-	ld (TY_INDENT), a
-	ld e, a
-	ld a, TH_WIDTH
-	sub e
-	ld (TY_FWIDTH), a
-	ld a, 1
-	ld (TY_FROWS), a
+	call try_hyps_geometry
+tyh_rows:
 	ld hl, (TY_FRAME)
 	ld de, TYF_TOP
 	add hl, de
@@ -58,6 +44,27 @@ tyh_loop:
 	pop bc
 	inc c
 	djnz tyh_loop
+	ret
+
+; In: TY_NHYPS, not 0. Sets TY_INDENT, TY_FWIDTH and TY_FROWS, and leaves "N." in TY_R. Destroys every register but IY.
+try_hyps_geometry:
+	ld a, (TY_NHYPS)
+	ld l, a
+	ld h, 0
+	ld de, TY_R
+	call tyf_dec
+	call tyh_dot
+	ld hl, TY_R
+	call tyf_ui_text_width
+	ld a, l
+	add a, 2
+	ld (TY_INDENT), a
+	ld e, a
+	ld a, TH_WIDTH
+	sub e
+	ld (TY_FWIDTH), a
+	ld a, 1
+	ld (TY_FROWS), a
 	ret
 
 ; In: DE = after a number's digits. Writes "." and the 0.
