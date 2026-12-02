@@ -1,8 +1,8 @@
 ; The tree reader, the node decoder and the shape lookups fm_nodes uses. tn_refill, which reads more
 ; of the tree, is fm/tn_refill.inc.
 
-; out: Z with B = 0 for a syntax index and 1 for a variable, DE = the index or the variable's
-; symbol id, for the next node of the tree; NZ with A = a status. Reads FM_SCRATCH again when it
+; out: Z with B = 0 for a syntax index and 1 for a variable or an unknown, DE = the index, the variable's
+; symbol id or the unknown's number, for the next node of the tree; NZ with A = a status. Reads FM_SCRATCH again when it
 ; holds fewer than 2 bytes and more of the tree is left.
 tn_next:
 	ld a,(fv_tc)
@@ -50,7 +50,9 @@ tn_bad:
 ; index and 1 for a variable, DE = the index or the variable's symbol id, HL past the node, C = bytes
 ; left; NZ with A = FM_ERR_TREE for no byte left or an escape byte with no second byte, with HL and
 ; C as they came in, and for an index past fv_ns or a symbol past fv_nsyms. A variable is the byte,
-; or the escape and its second byte, plus fv_consts.
+; or the escape and its second byte, plus fv_consts. In a put statement that holds an unknown the
+; escape FFh is tnd_ff's (fm/unk_tree.inc): B = 1 and DE = the second byte, an unknown's number, with
+; nothing added, and a second byte of FFh is refused as a cut off escape is.
 fm_tree_node:
 	ld a,c
 	or a

@@ -41,7 +41,7 @@ dw_unk_live:
 
 ; Puts the codes of the unknown whose number is on the stack at the end of the run, DE, after the cut
 ; dw_put makes. out: DE = past the codes, the shadow registers active again with HL' at the next
-; record, jumped on to dw_next. Destroys AF BC HL. Pushes 2 bytes while dw_flush runs and 4 in un_codes.
+; record, jumped on to dw_next. Destroys AF BC HL. Pushes 4 bytes while dw_flush runs and 4 in un_codes.
 dw_unk_put:
 	ld hl,-FM_SCRATCH-FM_RUN_MAX
 	add hl,de

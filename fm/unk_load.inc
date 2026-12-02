@@ -4,7 +4,8 @@
 ; statement is the unknown whose number is the byte at IX, the trailer fm_put's caller wrote after the
 ; tree, and IX moves on one. Its record is the number, the width of "?N", the gap as for a variable
 ; and FM_UNK_FLAGS. Any other byte, FFh in a statement of a library, a number FFh and a trailer past the
-; tree store end the load as lt_bad and lt_limit do. Pushes 4 bytes, interrupts as the session leaves them.
+; tree store end the load as lt_bad and lt_limit do. Pushes 6 bytes besides
+; what ui_text_width pushes, interrupts as the session leaves them.
 lt_unk:
 	cp $FF
 	jp nz,lt_bad
@@ -53,7 +54,7 @@ lt_unk:
 	jp lt_next
 
 ; in: A = a number 0 to 254. out: A = the width in pixels ui_text_width gives "?" and the number's digits,
-; built in fv_ub. Destroys BC DE HL.
+; built in fv_ub. Destroys BC DE HL. Pushes 4 bytes besides what ui_text_width pushes.
 un_width:
 	ld hl,fv_ub
 	call un_codes
