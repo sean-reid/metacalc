@@ -526,8 +526,11 @@ fn undo_after_refusal_real() {
     an_undo_after_a_refused_use_takes_back_the_step_before_it(true);
 }
 
+/// The log's bytes and the model's saved form of the same proof.
+type Kept = (Vec<u8>, Option<Vec<u8>>);
+
 /// A session on `one` left by 2nd+QUIT, with a step taken or not: the free RAM afterwards and the log if there is one.
-fn put_away_after(real: bool, step: bool) -> (u16, Option<(Vec<u8>, Option<Vec<u8>>)>) {
+fn put_away_after(real: bool, step: bool) -> (u16, Option<Kept>) {
     let n = number("one");
     let mut w = opened(built(), real, n);
     assert!(w.key(F4, Key::F4));
