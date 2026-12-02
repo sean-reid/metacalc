@@ -1,14 +1,17 @@
 ; Kind 10, the proving screen as Proving in crates/mcui/src/screens/proving.rs draws it with set_listless(true):
 ; the goal in up to two rows, "hyps: N" under it, a blank list area and the keys Aply, Hyp, Auto, Undo and Tree.
 ; The Try key of the theorem screen pushes it. The routines run on the kernel page beside the engine (eg/) and
-; the session's AppVars (try_session.inc); the entry page has a stub for each. Built so far: the open of a theorem
-; with no saved proof, the Candidates view's frame, the Hyps view (screen_try_hyps.inc), the keys that push a
-; notice and CLEAR, Use and Undo (screen_try_step.inc); a saved proof and the open's other refusals are not built.
+; the session's AppVars (try_session.inc); the entry page has a stub for each. Built: the open of a theorem with no
+; saved proof and of one with a saved proof, which replays in idle slices behind a pending frame
+; (screen_try_replay.inc), the Candidates view's frame, the Hyps view (screen_try_hyps.inc), the keys that push a
+; notice and CLEAR, Use and Undo (screen_try_step.inc). Not built: the refusal of a theorem that failed its check.
 ;
 ; Frame: byte 1 the stage, bytes 2 and 3 the assertion, as the theorem screen pushes it with theorem_push_kind;
-; byte 4 is 1 once an enter has opened the session; byte 5 the goal on screen, FFh for none; byte 6 the view, 0
+; byte 4 is 0 before the enter, 1 once the session is open and settled, 2 while a saved proof or an Undo replays, 3 while
+; it replays with the busy mark up and 4 for a notice this screen draws itself, byte 5 then its text; byte 5 the goal on screen, FFh for none; byte 6 the view, 0
 ; Candidates or 1 Hyps; byte 7 the hypothesis under the cursor and byte 8 the first one shown; byte 9 the rows the
-; goal takes, which every draw writes and the cursor's page reads. Position only: the derived state is the engine's,
+; goal takes, which every draw writes and the cursor's page reads; bytes 10 and 11 the log's length before the open grew
+; it, which the replay's failure cuts it back to. Position only: the derived state is the engine's,
 ; kept in MCWORK, and every draw and key finds MCWORK and the log again with ts_find and uses the addresses at once.
 ;
 ; Enter, for a frame whose byte 4 is 0, in the model's order: an axiom, a statement past the caps (the theorem
@@ -18,13 +21,16 @@
 ; theorem: the axiom, "its statement is too large" (also for EG_CAP_HEAP), "it proves a syntax statement" (every
 ; other status of eg_start), "Not enough memory" for TS_NO_RAM and "the saved proof is damaged" for a log that is
 ; there, which ts_close closes again. A session that was opened is closed again by every refusal after ts_open.
-; A frame whose byte 4 is 1 is entered again after a power down or an uncovering: it builds nothing.
+; A frame whose byte 4 is not 0 is entered again after a power down or an uncovering: it builds nothing.
+; Stack, the stub's return address counted, interrupts off: the enter 28 bytes on the stub OS and 42 on the reference
+; OS, a key 8 and CLEAR 24 and 38; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on
+; the reference OS.
 ; A status a reader call answers and the status of ts_find or eg_log_start are the enter's, which the shell shows as
 ; the error notice.
 ;
 ; Key (screen_try_key.inc): CLEAR in the Hyps view goes back to Candidates, else closes the session with ts_close and
 ; pops, the log cut to its steps and a proof with none leaving no AppVar. F2 switches the view, and the arrows move the
-; hypothesis cursor in the Hyps view, each redrawing only when the cursor moved. Enter and F1 in the Candidates view, F3
+; hypothesis cursor in the Hyps view, each redrawing only when the cursor moved. While the frame replays only CLEAR acts. Enter and F1 in the Candidates view, F3
 ; and F5 push the notice of that key; Use and Undo are in screen_try_step.inc; every other key stays.
 ;
 ; Draw: described in screen_try_draw.inc.

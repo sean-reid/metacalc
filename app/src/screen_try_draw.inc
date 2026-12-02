@@ -16,7 +16,9 @@
 ; to try_facts's last engine call. ts_find answering that no session is open draws "No open goals" and "Not valid
 ; yet" and no goal.
 ;
-; In: HL = the frame. Out: nothing. Destroys every register but IY.
+; In: HL = the frame. Out: nothing. Destroys every register but IY. Interrupts and ports as the caller had them. Stack,
+; the stub's return address counted, interrupts off: 30 bytes on the stub OS and 40 on the reference OS; an interrupt
+; taken adds the handler's frame, 2 bytes on the stub and at most 10 on the reference OS.
 
 TY_WIDTH	.equ 92
 TY_RIGHT	.equ TY_R

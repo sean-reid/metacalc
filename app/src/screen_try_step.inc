@@ -11,15 +11,15 @@
 ; over the one that was valid, so the next undo replays.
 ;
 ; Undo, F4, in either view with or without a goal: eg_restore puts the copy back and cuts the log by its last group. With
-; no valid copy (a refused Use in between) eg_undo cuts the log and starts a fresh session, and eg_replay with no limit
-; replays what is left: the steps a session of this screen holds are few. The goal shown is the one the group began on,
+; no valid copy (a refused Use in between) eg_undo cuts the log and starts a fresh session and the frame goes to TYF_REPLAY,
+; which try_idle (screen_try_replay.inc) replays one step a call. The goal shown is the one the group began on,
 ; which is open again. A log with no step answers "Nothing to undo" before any engine call, which leaves the workspace's
 ; bytes as they were, and so does a status of eg_restore or eg_undo that is not 0.
 ;
 ; In: E = the frame's goal byte for Use, TY_FRAME. Out: A = SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_STAY.
-; Interrupts and ports as the caller had them. Stack, the stub's return address counted: 26 bytes on the stub OS (28 for
-; Undo by replay) and 40 on the reference OS, each plus 2 and the handler's for an interrupt taken. Destroys every
-; register but IY.
+; Interrupts and ports as the caller had them. Stack, the stub's return address counted, interrupts off: 26 bytes on the
+; stub OS (28 for Undo by replay) and 40 on the reference OS; an interrupt taken adds the handler's frame, 2 bytes on the
+; stub and at most 10 on the reference OS. Destroys every register but IY.
 
 tyu_stay:
 	ld a, SCR_STAY
