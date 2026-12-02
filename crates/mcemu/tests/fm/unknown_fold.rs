@@ -29,9 +29,8 @@ pub enum St {
 pub fn states(expr: &Expr, folds: &Folds) -> Vec<St> {
     let mut out = vec![St::Shown; expr.tokens().len()];
     let table = spans(expr);
-    for node in 0..expr.len() {
+    for (node, &(first, last, _)) in table.iter().enumerate() {
         if folds.is_folded(node) && !hidden(expr, folds, node) {
-            let (first, last, _) = table[node];
             let first = first + usize::from(node == 0);
             out[first] = St::Ellipsis;
             out[first + 1..=last].fill(St::Hidden);
