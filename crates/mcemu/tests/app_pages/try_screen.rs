@@ -38,7 +38,7 @@ pub fn opened_on(built: &'static Built, real: bool, stage: usize, n: usize) -> W
     walker
 }
 
-fn word(m: &mut Machine, at: u16) -> u16 {
+pub fn word(m: &mut Machine, at: u16) -> u16 {
     let b = m.read_ram(at, 2);
     u16::from_le_bytes([b[0], b[1]])
 }

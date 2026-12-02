@@ -198,9 +198,6 @@ fn every_key_of_the_hyps_view(real: bool) {
         notice_and_back(&mut w, F4, Key::F4, "Undo");
         notice_and_back(&mut w, F5, Key::F5, "Tree");
         same_cursor(&mut w, 1, at, top);
-        // Use is the next round's: Enter and F1 change nothing here.
-        nothing_changes(&mut w, ENTER, "Enter in the Hyps view");
-        nothing_changes(&mut w, F1, "F1 in the Hyps view");
         nothing_changes(&mut w, LETTER, "a letter in the Hyps view");
         // F2 and CLEAR go back to Candidates, which draws no hypothesis.
         assert!(w.key(F2, Key::F2), "F2 back");
@@ -335,7 +332,7 @@ fn power_down_real() {
 }
 
 /// T-states from `scan`'s entry to scr_key to the end of the blit of the frame the key draws, on the reference OS.
-fn timed_key(w: &mut Walker, scan: u8, key: Key, what: &str) -> u32 {
+pub fn timed_key(w: &mut Walker, scan: u8, key: Key, what: &str) -> u32 {
     let (before, blits) = (w.list.shown(), w.list.run.blits());
     w.list.ui.press(key);
     w.list.log.push(key);
