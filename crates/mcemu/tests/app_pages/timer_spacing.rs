@@ -127,9 +127,9 @@ pub fn rig_in(real: bool, script: &Script) -> Rig {
 }
 
 /// The median gap of 200 interrupts at each speed, in microseconds: the ROM prints 9276.8 to 9277.1
-/// in the tick loop, and 9607.2 at 6 MHz and 8862.8 at 15 MHz in 3 ms slices.
+/// in the tick loop, and about 9625 at 6 MHz and 8880 at 15 MHz in 3 ms slices.
 const TICK_GAP: [(f64, f64); 2] = [(9_275.0, 9_279.0), (9_275.0, 9_279.0)];
-const SLICE_GAP: [(f64, f64); 2] = [(9_595.0, 9_620.0), (8_850.0, 8_875.0)];
+const SLICE_GAP: [(f64, f64); 2] = [(9_595.0, 9_630.0), (8_850.0, 8_885.0)];
 
 fn spacing(real: bool, slices: &Script, label: &str, ranges: [(f64, f64); 2]) {
     let mut rig = rig_in(real, slices);

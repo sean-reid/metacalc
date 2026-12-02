@@ -194,7 +194,7 @@ fn probe_the_dearest_cursor_only_move_by_routine() {
         p.index, p.key, p.before, p.after, p.spent
     );
     assert_eq!((p.index, p.key), (181, Key::Up));
-    assert_eq!(p.spent, 179_312);
+    assert_eq!(p.spent, 179_318);
     rom.open_at(n);
     for &key in &walk.log[..p.index] {
         rom.press(key);

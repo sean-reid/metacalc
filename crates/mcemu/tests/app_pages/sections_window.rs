@@ -340,7 +340,7 @@ fn measure(list: &mut Lister, name: &str, title: usize, passes: usize) -> Span {
     let os_writes = |from: u32, to: u32| {
         writes
             .iter()
-            .filter(|w| w.pc < 0x4000 && w.addr < 0xFF00)
+            .filter(|w| w.pc < crate::shellrig::HOOKS.0 && w.addr < 0xFF00)
             .filter(|w| w.clock > from && w.clock < to)
             .count()
     };
