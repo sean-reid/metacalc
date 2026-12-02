@@ -149,7 +149,7 @@ fn assert_free(built: &Built) {
             .iter()
             .map(|&(a, b)| ("the driver".to_string(), a, b)),
     );
-    busy.push(("the rig's counters".to_string(), COUNTERS.0, COUNTERS.1));
+    busy.push(("the rig's hooks".to_string(), HOOKS.0, HOOKS.1));
     for (what, from, to) in busy {
         assert!(
             to <= IDLE || END <= from,

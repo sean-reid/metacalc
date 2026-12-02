@@ -37,15 +37,17 @@ pub const NOTICE_PROOFS: u8 = 3;
 pub const NOTICE_PICK: u8 = 4;
 
 const TAP: u32 = 120_000;
-/// The rig's counters: bytes 8F00h to 8F18h of bank B, in the stretch of the OS's system RAM between 8E2Bh
-/// and 90D3h that neither OS writes across a launch, keys, an auto power down, a Try session and the
-/// putaway (the write watch in try_screen.rs), below the heap, which starts at 9D95h, and outside every
-/// region of the app's RAM map. GUARD bytes on each side hold a value no run of the OS's or the app's
-/// writes leaves in place, and every stop asserts them.
-pub const COUNTER_BLOCK: (u16, u16) = (0x8EF8, 0x28);
-pub const COUNTERS: (u16, u16) = (0x8F00, 0x8F18);
-const GUARD: usize = 8;
+/// The rig's hooks and counters live at 8E40h to 9000h with guard bytes of A6h on each side, in the run
+/// 8E2Bh to 90D2h: the graph, sequence and finance parameters of ti83plus.inc (Xmin to cal_PY), below the
+/// heap (9D95h) and outside the app's RAM map. That the OS leaves it alone is a measurement, not a
+/// construction: on the reference OS 2.43 a write watch over the block saw no write across a launch,
+/// keys, CLEAR, a power down and wake at home and in the app, and the putaway (rig_block.rs), and on the
+/// stub only the hooks write it across a Try session, CLEAR and the putaway.
+pub const HOOK_BLOCK: (u16, u16) = (0x8E38, 0x1D0);
+pub const HOOKS: (u16, u16) = (0x8E40, 0x9000);
+const GUARD: u16 = 8;
 const GUARD_BYTE: u8 = 0xA6;
+pub const COUNTERS: (u16, u16) = (0x8F00, 0x8F18);
 pub const BLITS: u16 = 0x8F00;
 const ENTERS: u16 = 0x8F02;
 pub const FLAG: u16 = 0x8F0E;
@@ -53,39 +55,33 @@ pub const SCR_KEYS: u16 = 0x8F10;
 const WAITING: u16 = 0x8F12;
 pub const IDLES: u16 = 0x8F14;
 const ARMS: u16 = 0x8F16;
-/// The hooks are code in the erased tail of flash page 0, which both OSes keep mapped at 0000h to 3FFFh
-/// and nothing writes: the stub's page ends erased from 096Dh and the reference OS's from 3E3Eh. Each
-/// instruction fetched from flash costs one T-state more than from RAM.
-pub const HOOKS: (u16, u16) = (0x3F00, 0x4000);
-const BLIT_HOOK: u16 = 0x3F00;
-pub const ARM_HOOK: u16 = 0x3F10;
+const BLIT_HOOK: u16 = 0x8E40;
+pub const ARM_HOOK: u16 = 0x8E60;
 /// The bytes of the hook on app_arm: the counter's five instructions, `ld a,(APP_SENTINEL_FRAME)` and `jp`.
 pub const ARM_HOOK_LEN: u16 = 15;
-const KEY_HOOK: u16 = 0x3F20;
-const WAITING_HOOK: u16 = 0x3F38;
-const IDLE_HOOK: u16 = 0x3F48;
-pub const ENTER_HOOK: u16 = 0x3F60;
+const KEY_HOOK: u16 = 0x8EC0;
+pub const ENTER_HOOK: u16 = 0x8F60;
+const WAITING_HOOK: u16 = 0x8FD8;
+pub const IDLE_HOOK: u16 = 0x8FE8;
 pub const SAVE_SCREEN: u16 = 0x86EC;
 
-/// Loads a hook into flash page 0 at `at`, which must end by `limit`, where the next hook or the end of
-/// the page begins, over bytes the OS left erased.
+/// Loads a hook at `at`, which must end by `limit`, where the next hook or the end of the rig's RAM
+/// begins.
 fn put(m: &mut Machine, at: u16, limit: u16, code: &[u8]) {
     assert!(
         usize::from(at) + code.len() <= usize::from(limit),
         "the {} byte hook at {at:04X} runs past {limit:04X}",
         code.len()
     );
-    let old = m.read_flash(0, usize::from(at), code.len());
-    assert!(
-        old.iter().all(|&b| b == 0xFF),
-        "flash page 0 is not erased at {at:04X}: {old:02X?}"
-    );
-    m.load_flash(0, usize::from(at), code);
+    m.load_ram(at, code);
 }
 
-/// The bytes of the rig's hooks as flash page 0 holds them.
-pub fn hook_image(m: &mut Machine) -> Vec<u8> {
-    m.read_flash(0, usize::from(HOOKS.0), usize::from(HOOKS.1 - HOOKS.0))
+/// The rig's block as RAM holds it, the counters read as zero.
+pub fn block_image(m: &mut Machine) -> Vec<u8> {
+    let mut image = m.read_ram(HOOK_BLOCK.0, usize::from(HOOK_BLOCK.1));
+    let (from, to) = (COUNTERS.0 - HOOK_BLOCK.0, COUNTERS.1 - HOOK_BLOCK.0);
+    image[usize::from(from)..usize::from(to)].fill(0);
+    image
 }
 
 /// The bytes scr_key and scr_idle start with: `ld c,id`, `ld hl,scr_patch`, `ld (hl),0`, `call scr_on_top`.
@@ -190,9 +186,10 @@ pub enum Enter {
 /// the counters of blits, of scr_key calls, of each kind's enter, of app_key_waiting and of
 /// scr_idle, and the failing enters `enter` asks for.
 pub fn install_hooks(m: &mut Machine, built: &Built, enter: Enter) {
-    let mut block = vec![GUARD_BYTE; usize::from(COUNTER_BLOCK.1)];
-    block[GUARD..usize::from(COUNTER_BLOCK.1) - GUARD].fill(0);
-    m.load_ram(COUNTER_BLOCK.0, &block);
+    let mut block = vec![GUARD_BYTE; usize::from(HOOK_BLOCK.1)];
+    let (from, to) = (COUNTERS.0 - HOOK_BLOCK.0, COUNTERS.1 - HOOK_BLOCK.0);
+    block[usize::from(from)..usize::from(to)].fill(0);
+    m.load_ram(HOOK_BLOCK.0, &block);
     // scr_key starts `ld c,SCR_AT_KEY`, `ld hl,scr_patch`, `ld (hl),0`, `call scr_on_top`: ten bytes the
     // hook runs itself, after it has checked that the routine starts that way.
     let key = built.label("scr_key");
@@ -201,7 +198,7 @@ pub fn install_hooks(m: &mut Machine, built: &Built, enter: Enter) {
     let mut hook = vec![0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0xE1];
     hook.extend(entry_of(m, built, key, 0x04));
     hook.extend([0xC3, r0, r1]);
-    put(m, KEY_HOOK, ENTER_HOOK, &hook);
+    put(m, KEY_HOOK, BLITS - GUARD, &hook);
     let [h0, h1] = KEY_HOOK.to_le_bytes();
     m.load_flash(BASE, usize::from(key - 0x4000), &[0xC3, h0, h1]);
     count_idle_point(m, built);
@@ -233,7 +230,7 @@ pub fn install_hooks(m: &mut Machine, built: &Built, enter: Enter) {
             }
             _ => counting_hook(counter, real),
         };
-        put(m, at, at + 0x20, &hook);
+        put(m, at, (at + 0x20).min(WAITING_HOOK), &hook);
         patch_enter(m, built, kind, at);
     }
 }
@@ -254,9 +251,8 @@ pub struct Shell {
     pub checked: Option<u16>,
     /// What the frame checks remember between frames.
     pub notes: crate::frame_rig::Notes,
-    /// The hooks' bytes as the rig wrote them and the counter block as it stood when the shell was made;
-    /// every stop checks flash page 0 still holds the hooks and the counter block's guards are as they were.
-    hooks: Vec<u8>,
+    /// The rig's block as it stood when the shell was made, the counters read as zero; every stop checks
+    /// the hooks' bytes and the guards are as they were.
     block: Vec<u8>,
 }
 
@@ -340,16 +336,12 @@ impl Shell {
 
     /// A shell on an app whose machine `install_hooks` has been run on.
     pub fn over(mut app: App) -> Shell {
-        let hooks = hook_image(&mut app.m);
-        let block = app
-            .m
-            .read_ram(COUNTER_BLOCK.0, usize::from(COUNTER_BLOCK.1));
+        let block = block_image(&mut app.m);
         Shell {
             app,
             patience: 1,
             checked: None,
             notes: Default::default(),
-            hooks,
             block,
         }
     }
@@ -378,32 +370,22 @@ impl Shell {
                 rest.steps
             );
         }
-        assert!(
-            hook_image(&mut self.app.m) == self.hooks,
-            "flash page 0 no longer holds the bytes of the rig's hooks"
-        );
-        self.assert_counters_hold();
+        self.assert_block_holds();
         rest
     }
 
-    /// The counter block's guards are as they were: a fill or a copy over the block from anything else
-    /// would break them. The counters themselves can go back, as a restored snapshot does.
-    fn assert_counters_hold(&mut self) {
-        let now = self
-            .app
-            .m
-            .read_ram(COUNTER_BLOCK.0, usize::from(COUNTER_BLOCK.1));
-        let end = now.len() - GUARD;
-        assert_eq!(
-            now[..GUARD],
-            self.block[..GUARD],
-            "the block's low guard was written"
-        );
-        assert_eq!(
-            now[end..],
-            self.block[end..],
-            "the block's high guard was written"
-        );
+    /// The rig's block is as it was: the first byte that differs is named with the byte found and the
+    /// byte expected. The counters themselves can go back, as a restored snapshot does.
+    fn assert_block_holds(&mut self) {
+        let now = block_image(&mut self.app.m);
+        if let Some(i) = now.iter().zip(&self.block).position(|(a, b)| a != b) {
+            panic!(
+                "the rig's block was written at {:04X}: found {:02X}, expected {:02X}",
+                usize::from(HOOK_BLOCK.0) + i,
+                now[i],
+                self.block[i]
+            );
+        }
     }
 
     /// `len` bytes of RAM at `at`, read once the CPU is outside any reader, fm or kernel call that maps
