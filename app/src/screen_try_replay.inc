@@ -1,10 +1,13 @@
 ; The Try screen's replay (screen_try.inc has the kind's header): the open of a saved proof and Undo with no valid copy
-; both leave the engine's session started and the log's steps still to apply, and the frame's byte 4 at TYF_REPLAY or
-; TYF_MARK. Each idle call then looks up the workspace and the log again with ts_find and applies one step with
-; eg_replay, so the shell looks for a key between every two steps; the draw of such a frame is the title with the
-; label and an empty body (screen_try_draw.inc), with an ellipsis after the label for TYF_MARK, which ty_phase picks
-; when the estimate of the whole replay passes 200 ms. Frame bytes 10 and 11 hold the log's length as it was before the
-; open grew it, which a replay that fails cuts it back to; 0 for an Undo, whose log is cut and kept.
+; both leave the engine's session started and the log's steps still to apply, and the frame's byte 4 at TYF_REPLAY.
+; Each idle call then looks up the workspace and the log again with ts_find and applies one step with eg_replay, so the
+; shell looks for a key between every two steps; the draw of such a frame is the title with the label and an empty body
+; (screen_try_draw.inc), so the pending frame comes first and has no mark. The first idle call of a TYF_REPLAY frame
+; asks ty_phase: when the estimate of the whole replay passes 200 ms it sets byte 4 to TYF_MARK and answers SCR_REDRAW
+; with carry set without running a step, which draws the title with an ellipsis after the label, once. The screen never
+; reads the speed: at 15 MHz the same T-states take 2.5 times less time, so the mark shows early. Frame bytes 10 and 11
+; hold the log's length as it was before the open grew it, which a replay that fails cuts it back to; 0 for an Undo,
+; whose log is cut and kept.
 ;
 ; The estimate, in units of 256 T-states: 183 for the start and 3 for each syntax axiom (46,900 + 790 each) and 469 for
 ; each step (120,000), over TY_BUSY_LINE = 4688 (1,200,000, 200 ms at 6 MHz). It reads the steps from the log's header
@@ -17,7 +20,8 @@
 ; workspace deleted and the log cut back to the length in bytes 10 and 11, or closed when they are 0.
 ;
 ; try_idle  In: HL = the frame. Out: SCR_STAY with carry clear when nothing is pending; SCR_STAY with carry set while
-;           steps are left; SCR_REDRAW with carry clear when the replay ended or failed. Destroys every register but IY.
+;           steps are left; SCR_REDRAW with carry set once, for the mark; SCR_REDRAW with carry clear when the replay
+;           ended or failed. Destroys every register but IY.
 ;           Interrupts and ports as the caller had them; no OS call but the lookups.
 ; ty_phase  In: A = the log's step count, IX = the workspace. Out: A = TYF_REPLAY or TYF_MARK. Destroys BC DE HL.
 
@@ -89,7 +93,24 @@ try_idle:
 	jr c, ti_bad
 	ld (TY_BASE), hl
 	ld (TY_LOG), de
-	ex de, hl
+	ld ix, (TY_FRAME)
+	ld a, (ix + TYF_OPEN)
+	cp TYF_REPLAY
+	jr nz, ti_step
+	ld hl, TS_STEPS
+	add hl, de
+	ld a, (hl)
+	ld ix, (TY_BASE)
+	call ty_phase
+	cp TYF_MARK
+	jr nz, ti_step
+	ld ix, (TY_FRAME)
+	ld (ix + TYF_OPEN), a
+	ld a, SCR_REDRAW
+	scf
+	ret
+ti_step:
+	ld hl, (TY_LOG)
 	ld bc, 1
 	ld ix, (TY_BASE)
 	call eg_replay

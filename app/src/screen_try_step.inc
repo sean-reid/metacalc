@@ -141,14 +141,8 @@ tyk_undo:
 	xor a
 	ld (ix + TYF_LEN), a
 	ld (ix + TYF_LEN + 1), a
-	ld hl, (TY_LOG)
-	ld bc, TS_STEPS
-	add hl, bc
-	ld a, (hl)
-	ld ix, (TY_BASE)
-	call ty_phase
 	ld ix, (TY_FRAME)
-	ld (ix + TYF_OPEN), a
+	ld (ix + TYF_OPEN), TYF_REPLAY
 	ld a, SCR_REDRAW
 	ret
 tyu_began:
