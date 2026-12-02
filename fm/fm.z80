@@ -188,7 +188,8 @@
 ; interrupt state, which are the caller's again on every exit. The private stack is 256 bytes, FM_STACK
 ; to FM_STACK_TOP, and the fm variables lie right below it. The tests measure 14 bytes pushed,
 ; fm_fit included, the deepest of any session they run on a store with no unknown, and 24 for fm_fit on
-; a store that holds one, whose fold pass goes through au_loop and un_width; 4 for fm_step, 6 for fm_span with no fold
+; a store that holds one, whose fold pass goes through au_loop and un_width, where fm_clip pushes 14
+; and fm_span 12; 4 for fm_step, 6 for fm_span with no fold
 ; and 10 for fm_span with a node hidden inside a fold or with stale folds, which go through cu_prepare,
 ; fo_effective, fo_row and fo_fresh; that is a measurement and not a bound, since the reader alone may push
 ; 16 bytes below its return address.
