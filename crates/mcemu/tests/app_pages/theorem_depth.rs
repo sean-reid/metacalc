@@ -88,11 +88,13 @@ pub fn trace_here(run: &mut Run, label: &str, mask: bool, speed: u8) -> Trace {
     assert_eq!(regs.sp, sp + 2, "{label}: the stack is balanced");
     let after = run.m().read_ram(sp - 256, 256);
     run.m().load_ram(sp - 256, &kept);
+    // The stack is written in words, and the low byte of the deepest may equal the fill's.
     let lowest = after
         .iter()
         .zip(&fill)
         .position(|(a, f)| a != f)
-        .map_or(0, |i| 256 - i as u16);
+        .map_or(0, |i| 256 - i as u16)
+        .next_multiple_of(2);
     let trace = Trace {
         depth: lowest + 2,
         iff: (before.0, regs.iff1),
