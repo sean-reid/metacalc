@@ -172,6 +172,7 @@ pub fn show(what: &str, frame: &[u8]) {
 fn engine(w: &mut Walker, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> u8 {
     let app = &mut w.list.run.shell.app;
     let saved = app.m.regs();
+    let bank = app.m.in_port(0x06);
     let (driver, stack) = (app.driver, app.stack);
     let [ixl, ixh] = ix.to_le_bytes();
     let [tl, th] = app.label(entry).to_le_bytes();
@@ -203,7 +204,7 @@ fn engine(w: &mut Walker, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> u8 {
         "{entry}"
     );
     let status = (m.regs().af >> 8) as u8;
-    m.out_port(0x06, BASE);
+    m.out_port(0x06, bank);
     m.set_regs(&saved);
     status
 }
