@@ -161,6 +161,7 @@ fn saved_proofs_open_by_replay_and_end_on_the_models_frame(real: bool) {
         ("one", 0xFF, vec![(0x80, 0x4000)]),
         ("pick", 0xFF, vec![(0x80, 0x4001)]),
         ("two", 2, vec![(0x80, ax_mp)]),
+        ("two", 1, vec![(0x80, ax_mp)]),
         ("two", 1, vec![(0x80, ax_mp), (0x82, 0x4001)]),
         (
             "two",
@@ -174,11 +175,18 @@ fn saved_proofs_open_by_replay_and_end_on_the_models_frame(real: bool) {
         let before = variables(&mut w);
         let frames = try_settled(&mut w, &format!("Try on {name} with {} steps", steps.len()));
         assert!(frames.len() >= 2, "{name}: the pending frame comes first");
-        if i == 0 || i == 5 {
+        if i == 0 || i == 6 {
             show("the pending frame", &frames[0]);
             show("the settled frame", frames.last().unwrap());
         }
         assert_eq!(w.frame()[PHASE], 1, "{name}: the screen is settled");
+        if name == "two" && steps.len() == 1 {
+            assert_eq!(
+                w.frame()[FRAME_GOAL],
+                goal,
+                "the saved goal is open and is where the replay lands"
+            );
+        }
         let (_, held) = appvar(&mut w, &log_name(n)).expect("the log");
         assert_eq!(
             held[..bytes.len()],
