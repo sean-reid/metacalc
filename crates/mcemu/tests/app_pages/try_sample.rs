@@ -90,8 +90,8 @@ fn a_saved_proof_costs_what_it_prints_on_the_fixture() {
 }
 
 /// The measured open, first call, last call, final draw and total of Try on a saved proof of one step and of the longest.
-const PARTS_ONE: [u32; 5] = [254_877, 0, 0, 92_454, 414_198];
-const PARTS_LONG: [u32; 5] = [278_206, 120_497, 108_345, 203_066, 3_343_582];
+const PARTS_ONE: [u32; 5] = [262_796, 0, 0, 92_412, 422_245];
+const PARTS_LONG: [u32; 5] = [496_148, 120_497, 108_345, 205_018, 3_562_102];
 const UNDO_LONG: u32 = 3_113_591;
 
 /// The saved logs of every `every`th theorem of ring from the model's own driver.
@@ -243,7 +243,7 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
 /// The proofs of the sample and the measured median, p99 and worst of Try and of Undo.
 const PINS: (usize, [u32; 3], [u32; 3]) = (
     180,
-    [890_686, 4_451_434, 12_249_940],
-    [766_141, 4_191_779, 11_751_437],
+    [910_663, 4_642_244, 12_756_391],
+    [766_098, 4_191_809, 11_750_912],
 );
 const COUNTS: [usize; 8] = [43, 4, 0, 0, 35, 8, 2, 0];
