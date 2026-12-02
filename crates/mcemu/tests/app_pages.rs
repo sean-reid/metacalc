@@ -464,6 +464,8 @@ mod try_moves;
 mod try_open;
 #[path = "app_pages/try_part.rs"]
 mod try_part;
+#[path = "app_pages/try_part_cost.rs"]
+mod try_part_cost;
 #[path = "app_pages/try_part_frames.rs"]
 mod try_part_frames;
 #[path = "app_pages/try_pending.rs"]

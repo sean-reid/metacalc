@@ -90,8 +90,17 @@ pub struct Names {
 }
 
 fn labels_in(dir: &Path, into: &mut HashSet<String>) {
+    labels_in_files(dir, "", into);
+}
+
+/// The labels of the files of `dir` whose names start with `prefix`.
+fn labels_in_files(dir: &Path, prefix: &str, into: &mut HashSet<String>) {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
+        let file = path.file_name().and_then(|f| f.to_str()).unwrap_or("");
+        if !file.starts_with(prefix) {
+            continue;
+        }
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         if ext != "inc" && ext != "z80" {
             continue;
@@ -127,6 +136,8 @@ impl Names {
         labels_in(&root.join("lib"), &mut sets[2]);
         labels_in(&root.join("pw"), &mut sets[2]);
         labels_in(&root.join("kernel"), &mut sets[3]);
+        labels_in(&root.join("eg"), &mut sets[3]);
+        labels_in_files(&root.join("app/src"), "screen_try", &mut sets[3]);
         let far: Vec<String> = [
             "FAR_JUMP",
             "FAR_PAGE0",
