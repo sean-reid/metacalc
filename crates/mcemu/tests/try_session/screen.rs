@@ -418,3 +418,115 @@ twin!(
     hyps_real,
     the_hyps_view_and_the_notice_keys_leave_the_machine_and_use_the_stack_they_print
 );
+
+const KEY_LEFT: u8 = 3;
+const KEY_RIGHT: u8 = 4;
+
+fn ten_source() -> String {
+    let mut src = format!("{SRC}\n${{\n");
+    for i in 0..10 {
+        src += &format!("ten.{i} $e |- ph $.\n");
+    }
+    src + "ten $p |- ph $= ten.0 $. $}\n"
+}
+
+fn ten_fixture() -> &'static Built {
+    static BUILT: OnceLock<&'static Built> = OnceLock::new();
+    BUILT.get_or_init(|| around("try-ten", &pack_all(&parse(&ten_source()))))
+}
+
+/// The keys that move the cursor in a page of 4, from the first of ten hypotheses, with the scr_patch each stores
+/// (the header's rules: inside the page the old row in it plus 1, a scroll 80h with 40h for rows moving down, the
+/// number of rows times 10h and the row the old cursor is left in plus 1 or 0, a page or more 5) and where the
+/// cursor and the first shown are after it.
+const MOVES: [(u8, u8, u8, u8); 11] = [
+    (KEY_DOWN, 0x01, 1, 0),
+    (KEY_DOWN, 0x02, 2, 0),
+    (KEY_DOWN, 0x03, 3, 0),
+    (KEY_DOWN, 0x93, 4, 1),
+    (KEY_UP, 0x04, 3, 1),
+    (KEY_UP, 0x03, 2, 1),
+    (KEY_UP, 0x02, 1, 1),
+    (KEY_UP, 0xD2, 0, 0),
+    (KEY_RIGHT, 0x90, 4, 1),
+    (KEY_RIGHT, 0x05, 8, 5),
+    (KEY_LEFT, 0xD0, 4, 4),
+];
+
+fn the_partial_draws_and_the_keys_that_ask_for_them_leave_the_machine_and_use_the_stack_they_print(
+    real: bool,
+) {
+    let n = number_in(&ten_source(), "ten");
+    let mut seen = Vec::new();
+    for ei in [false, true] {
+        let mut c = caller_on(ten_fixture(), real);
+        let at = put_frame(&mut c, n);
+        let before = (c.m().in_port(5), c.m().in_port(0x20), c.m().in_port(7));
+        assert_eq!(stub(&mut c, "try_enter_far", 0xA5, at, ei).status(), 0);
+        assert_eq!(stub(&mut c, "try_key_far", KEY_F2, at, ei).status(), REDRAW);
+        let full = stub(&mut c, "try_draw_far", 0xA5, at, ei);
+        leaves_the_machine(&mut c, "the full draw", &full, ei, before);
+        let patch = c.app.label("scr_patch");
+        let stays = stub(&mut c, "try_key_far", KEY_UP, at, ei);
+        assert_eq!(stays.status(), 0, "Up at the first stays");
+        assert_eq!(c.m().read_ram(patch, 1), [0], "and stores no patch");
+        let mut depths = vec![(depth(&full), depth(&stays))];
+        for (key, want, cursor, top) in MOVES {
+            let what = format!("key {key} to {cursor}");
+            let moved = stub(&mut c, "try_key_far", key, at, ei);
+            assert_eq!(moved.status(), REDRAW, "{what}");
+            leaves_the_machine(&mut c, &what, &moved, ei, before);
+            assert_eq!(c.m().read_ram(patch, 1), [want], "{what}: scr_patch");
+            assert_eq!(frame_bytes(&mut c, at)[7..9], [cursor, top], "{what}");
+            let drawn = stub(&mut c, "try_draw_far", 0xA5, at, ei);
+            leaves_the_machine(
+                &mut c,
+                &format!("the draw after {what}"),
+                &drawn,
+                ei,
+                before,
+            );
+            assert_eq!(
+                c.m().read_ram(patch, 1),
+                [want],
+                "{what}: the draw keeps scr_patch"
+            );
+            depths.push((depth(&moved), depth(&drawn)));
+        }
+        seen.push(depths);
+    }
+    println!(
+        "{}: stack of the full draw and the key that stays, then of each move's key and draw: {seen:?}",
+        os_name(real)
+    );
+    let (off, on) = (&seen[0], &seen[1]);
+    let slack = if real {
+        caller_on(ten_fixture(), true).interrupt_frame().0
+    } else {
+        2
+    };
+    for (a, b) in off.iter().zip(on) {
+        for (low, high) in [(a.0, b.0), (a.1, b.1)] {
+            assert!(
+                (low..=low + slack).contains(&high),
+                "{low} with interrupts off, {high} on, the handler's frame {slack}"
+            );
+        }
+    }
+    let (full, key, scroll) = if real { (46, 42, 46) } else { (32, 28, 32) };
+    assert_eq!(off[0], (full, key), "the full draw and the key that stays");
+    for (&(moving, draw), (_, want, ..)) in off.iter().skip(1).zip(MOVES) {
+        assert_eq!(moving, key, "every moving key reaches the stay's depth");
+        let inside = want < 5;
+        assert_eq!(
+            draw,
+            if inside { 16 } else { scroll },
+            "the draw for scr_patch {want:02X}"
+        );
+    }
+}
+twin!(
+    partial_stub,
+    partial_real,
+    the_partial_draws_and_the_keys_that_ask_for_them_leave_the_machine_and_use_the_stack_they_print
+);
