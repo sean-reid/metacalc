@@ -1,5 +1,5 @@
-; The Try screen's constant strings as glyph codes ended by 0, on the kernel page: the notices' lines, which
-; try_notice_text copies to NT_LINE and NT_MORE, and the draw's block, which try_stage copies to TY_TEXT.
+; The Try screen's constant strings as glyph codes ended by 0, on the kernel page: the notices' titles and lines, which
+; try_notice_text copies to NT_TITLE, NT_LINE and NT_MORE, and the draw's block, which try_stage copies to TY_TEXT.
 try_prove:
 	.db UI_FONT_CH_50, UI_FONT_CH_72, UI_FONT_CH_6F, UI_FONT_CH_76, UI_FONT_CH_65, 0
 try_axiom:
@@ -18,9 +18,23 @@ try_damaged1:
 	.db UI_FONT_CH_74, UI_FONT_CH_68, UI_FONT_CH_65, UI_FONT_CH_20, UI_FONT_CH_73, UI_FONT_CH_61, UI_FONT_CH_76, UI_FONT_CH_65, UI_FONT_CH_64, UI_FONT_CH_20, UI_FONT_CH_70, UI_FONT_CH_72, UI_FONT_CH_6F, UI_FONT_CH_6F, UI_FONT_CH_66, UI_FONT_CH_20, UI_FONT_CH_69, UI_FONT_CH_73, 0
 try_damaged2:
 	.db UI_FONT_CH_64, UI_FONT_CH_61, UI_FONT_CH_6D, UI_FONT_CH_61, UI_FONT_CH_67, UI_FONT_CH_65, UI_FONT_CH_64, 0
+try_t_apply:
+	.db UI_FONT_CH_41, UI_FONT_CH_70, UI_FONT_CH_70, UI_FONT_CH_6C, UI_FONT_CH_79, 0
+try_t_auto:
+	.db UI_FONT_CH_41, UI_FONT_CH_75, UI_FONT_CH_74, UI_FONT_CH_6F, 0
+try_t_tree:
+	.db UI_FONT_CH_54, UI_FONT_CH_72, UI_FONT_CH_65, UI_FONT_CH_65, 0
+try_t_undo:
+	.db UI_FONT_CH_55, UI_FONT_CH_6E, UI_FONT_CH_64, UI_FONT_CH_6F, 0
+try_unavailable:
+	.db UI_FONT_CH_4E, UI_FONT_CH_6F, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_61, UI_FONT_CH_76, UI_FONT_CH_61, UI_FONT_CH_69, UI_FONT_CH_6C, UI_FONT_CH_61, UI_FONT_CH_62, UI_FONT_CH_6C, UI_FONT_CH_65, UI_FONT_CH_20, UI_FONT_CH_79, UI_FONT_CH_65, UI_FONT_CH_74, 0
+try_nothing:
+	.db UI_FONT_CH_4E, UI_FONT_CH_6F, UI_FONT_CH_74, UI_FONT_CH_68, UI_FONT_CH_69, UI_FONT_CH_6E, UI_FONT_CH_67, UI_FONT_CH_20, UI_FONT_CH_74, UI_FONT_CH_6F, UI_FONT_CH_20, UI_FONT_CH_75, UI_FONT_CH_6E, UI_FONT_CH_64, UI_FONT_CH_6F, 0
 try_block:
 tb_aply:
 	.db UI_KEY_FONT_CH_41, UI_KEY_FONT_CH_70, UI_KEY_FONT_CH_6C, UI_KEY_FONT_CH_79, 0
+tb_use:
+	.db UI_KEY_FONT_CH_55, UI_KEY_FONT_CH_73, UI_KEY_FONT_CH_65, 0
 tb_hyp:
 	.db UI_KEY_FONT_CH_48, UI_KEY_FONT_CH_79, UI_KEY_FONT_CH_70, 0
 tb_auto:
@@ -41,15 +55,20 @@ tb_invalid:
 	.db UI_FONT_CH_4E, UI_FONT_CH_6F, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_76, UI_FONT_CH_61, UI_FONT_CH_6C, UI_FONT_CH_69, UI_FONT_CH_64, UI_FONT_CH_20, UI_FONT_CH_79, UI_FONT_CH_65, UI_FONT_CH_74, 0
 tb_blank:
 	.db 0
+tb_none_hyps:
+	.db UI_FONT_CH_6E, UI_FONT_CH_6F, UI_FONT_CH_6E, UI_FONT_CH_65, 0
 tb_ellipsis:
 	.db UI_FONT_CH_2026, 0
 tb_keys:
 	.dw STY_APLY, STY_HYP, STY_AUTO, STY_UNDO, STY_TREE
+tb_keys_hyps:
+	.dw STY_USE, STY_HYP, STY_AUTO, STY_UNDO, STY_TREE
 tb_keys_none:
 	.dw STY_BLANK, STY_BLANK, STY_BLANK, STY_UNDO, STY_TREE
 try_block_end:
 TB_SIZE		.equ try_block_end - try_block
 STY_APLY	.equ TY_TEXT + (tb_aply - try_block)
+STY_USE		.equ TY_TEXT + (tb_use - try_block)
 STY_HYP		.equ TY_TEXT + (tb_hyp - try_block)
 STY_AUTO	.equ TY_TEXT + (tb_auto - try_block)
 STY_UNDO	.equ TY_TEXT + (tb_undo - try_block)
@@ -62,6 +81,8 @@ STY_INVALID	.equ TY_TEXT + (tb_invalid - try_block)
 STY_BLANK	.equ TY_TEXT + (tb_blank - try_block)
 STY_ELLIPSIS	.equ TY_TEXT + (tb_ellipsis - try_block)
 STY_KEYS	.equ TY_TEXT + (tb_keys - try_block)
+STY_NO_HYPS	.equ TY_TEXT + (tb_none_hyps - try_block)
+STY_KEYS_HYPS	.equ TY_TEXT + (tb_keys_hyps - try_block)
 STY_KEYS_NONE	.equ TY_TEXT + (tb_keys_none - try_block)
 #if TB_SIZE > (TY_TOP - TY_TEXT)
  .error "the Try screen's strings are longer than the room in APP_BUF"

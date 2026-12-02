@@ -22,6 +22,8 @@
 ;   KIND_SECTIONS   byte 1 the stage, bytes 2 and 3 the cursor's title, 4 and 5 the first title shown
 ;   KIND_DIST       byte 1 the stage, bytes 2 and 3 the assertion, 4 and 5 the first row shown
 ;   KIND_TRY        byte 1 the stage, bytes 2 and 3 the assertion, 4 1 once the session is open, 5 the goal on screen
+;                   (FFh for none), 6 the view (0 Candidates, 1 Hyps), 7 the hypothesis under the cursor, 8 the first
+;                   one shown, 9 the rows the goal takes, which each draw writes
 ;
 ; The routines run on this page, and so do their constant strings, which the canvas cannot read: a
 ; draw copies its screen's block (strings.inc) to APP_STAGE with app_stage_block and hands the canvas

@@ -1,7 +1,9 @@
 ; The Try screen's draw (screen_try.inc has the kind's header). The title is the theorem's label cut to the room
 ; "N open" leaves and that text; the goal in up to two rows from row 1 as the model's fitted(goal, STATEMENT_WIDTH, 2)
 ; at x = THM_GUTTER, or one row of the ellipsis when the goal holds an unknown, does not fit TY_TERM_ROOM or TY_TOK_ROOM,
-; or fm refuses it; "hyps: N" on the row under it, nothing under that, and the keys. With no goal open: "Proof
+; or fm refuses it; "hyps: N" on the row under it, and under that the Hyps view's rows (screen_try_hyps.inc) when
+; the frame's view is 1, else nothing, and the keys. Every draw writes the goal's rows to the frame's byte 9, since the
+; hypothesis cursor's page is 5 less them. With no goal open: "Proof
 ; finished" and the conclusion in up to four rows from row 2 when no unknown is unbound, else "No open goals" and "Not
 ; valid yet", with the keys blank, blank, blank, Undo, Tree.
 ;
@@ -45,6 +47,10 @@ try_draw:
 	ld a, 1
 	ld (TY_ROWS), a
 	ld (TY_UNBOUND), a
+	inc a
+	ld (TY_FROWS), a
+	ld a, TY_WIDTH
+	ld (TY_FWIDTH), a
 	call ts_find
 	jr c, td_lost
 	ld (TY_BASE), hl
@@ -63,6 +69,11 @@ td_lost:
 td_goal:
 	call try_goal
 td_paint:
+	ld a, (TY_ROWS)
+	ld hl, (TY_FRAME)
+	ld de, TYF_ROWS
+	add hl, de
+	ld (hl), a
 	call tyf_ui_clear
 	call try_stage
 	ld hl, TY_RIGHT
@@ -98,8 +109,18 @@ td_hyps:
 	ld hl, TY_HYPS
 	ld de, 1
 	call tyf_ui_text
+	ld hl, (TY_FRAME)
+	ld de, TYF_VIEW
+	add hl, de
+	ld a, (hl)
+	or a
+	jr nz, td_view
 	ld hl, STY_KEYS
 	jp tyf_ui_soft_keys
+td_view:
+	ld hl, STY_KEYS_HYPS
+	call tyf_ui_soft_keys
+	jp try_hyps
 td_none:
 	ld a, (TY_UNBOUND)
 	or a

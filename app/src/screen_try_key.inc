@@ -1,0 +1,156 @@
+; The Try screen's key (screen_try.inc has the kind's header): the model's Proving::press with its candidate search
+; off, over the frame's view, hypothesis cursor and top. A key that changes nothing the model draws answers SCR_STAY.
+;
+; In: A = the key, HL = the frame. Out: A = SCR_STAY, SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_POP.
+; Destroys every register but IY.
+;   CLEAR       the Hyps view goes back to Candidates; Candidates closes the session and pops.
+;   F2          the other view, with a goal on screen.
+;   arrows      in the Hyps view the cursor moves one hypothesis (Up, Down) or a page of 5 less the goal's rows
+;               (Left, Right), kept inside the hypotheses and the top moved to show it. The count comes from eg_hyp.
+;   Enter, F1   Candidates view with a goal: the notice "Apply". The Hyps view's Use changes nothing yet and the
+;               next round replaces that.
+;   F3          with a goal, the notice "Auto". F5 the notice "Tree" and F4 "Nothing to undo", goal or not.
+
+try_key:
+	ld (TY_FRAME), hl
+	push hl
+	pop ix
+	ld c, a
+	ld b, (ix + TYF_VIEW)
+	ld e, (ix + TYF_GOAL)
+	or a
+	jr z, tyk_stay
+	cp KEY_CLEAR
+	jr z, tyk_clear
+	cp KEY_F5
+	jr z, tyk_tree
+	cp KEY_F4
+	jr z, tyk_undo
+	cp KEY_F3
+	jr z, tyk_auto
+	cp KEY_F2
+	jr z, tyk_view
+	cp KEY_F1
+	jr z, tyk_apply
+	cp KEY_ENTER
+	jr z, tyk_apply
+	jr c, tyk_arrow
+tyk_stay:
+	ld a, SCR_STAY
+	ret
+tyk_apply:
+	ld a, b
+	or a
+	jr nz, tyk_stay
+	ld a, TYT_APPLY
+	jr tyk_goal
+tyk_auto:
+	ld a, TYT_AUTO
+tyk_goal:
+	inc e
+	jr z, tyk_stay
+	jr tyk_notice
+tyk_tree:
+	ld a, TYT_TREE
+	jr tyk_notice
+tyk_undo:
+	ld a, TYT_UNDO
+tyk_notice:
+	ld c, a
+	ld b, NOTICE_TRY
+	ld a, KIND_NOTICE
+	jp tyf_push
+tyk_view:
+	inc e
+	jr z, tyk_stay
+	ld a, b
+	xor 1
+	jr tyk_set
+tyk_clear:
+	ld a, b
+	or a
+	jr z, tyk_close
+	xor a
+tyk_set:
+	ld (ix + TYF_VIEW), a
+tyk_redraw:
+	ld a, SCR_REDRAW
+	ret
+tyk_close:
+	call ts_close
+	ld a, SCR_POP
+	ret
+tyk_arrow:
+	ld a, b
+	or a
+	jr z, tyk_stay
+	push bc
+	call ts_find
+	jr nc, tya_found
+	pop bc
+	jr tyk_stay
+tya_found:
+	ld (TY_BASE), hl
+	ld ix, (TY_BASE)
+	xor a
+	call eg_hyp
+	pop hl
+	cp EG_NO_SESSION
+	jr z, tyk_stay
+	ld a, b
+	or a
+	jr z, tyk_stay
+	ld ix, (TY_FRAME)
+	ld a, 5
+	sub (ix + TYF_ROWS)
+	ld e, a
+	ld d, (ix + TYF_AT)
+	ld a, l
+	dec a
+	jr z, tya_up
+	dec a
+	jr z, tya_down
+	dec a
+	jr z, tya_left
+	ld a, d
+	add a, e
+	jr tya_cap
+tya_down:
+	ld a, d
+	inc a
+tya_cap:
+	cp b
+	jr c, tya_moved
+	ld a, b
+	dec a
+	jr tya_moved
+tya_up:
+	ld a, d
+	or a
+	jr z, tya_moved
+	dec a
+	jr tya_moved
+tya_left:
+	ld a, d
+	sub e
+	jr nc, tya_moved
+	xor a
+tya_moved:
+	cp d
+	jp z, tyk_stay
+	ld (ix + TYF_AT), a
+	ld c, a
+	ld d, (ix + TYF_TOP)
+	cp d
+	jr c, tya_top
+	ld a, d
+	add a, e
+	ld b, a
+	ld a, c
+	cp b
+	jr c, tyk_redraw
+	sub e
+	inc a
+tya_top:
+	ld (ix + TYF_TOP), a
+	jr tyk_redraw

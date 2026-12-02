@@ -2,13 +2,15 @@
 ; the goal in up to two rows, "hyps: N" under it, a blank list area and the keys Aply, Hyp, Auto, Undo and Tree.
 ; The Try key of the theorem screen pushes it. The routines run on the kernel page beside the engine (eg/) and
 ; the session's AppVars (try_session.inc); the entry page has a stub for each. Built so far: the open of a theorem
-; with no saved proof, the Candidates view's frame and CLEAR. The Hyps view, Use, Undo, a saved proof, the
-; step log and the open's other refusals are not built: every other key stays and draws nothing.
+; with no saved proof, the Candidates view's frame, the Hyps view (screen_try_hyps.inc), the keys that push a
+; notice and CLEAR. Use (Enter and F1 in the Hyps view) changes nothing and the next round replaces that, as it does
+; Undo's refusal; a saved proof, the step log and the open's other refusals are not built.
 ;
 ; Frame: byte 1 the stage, bytes 2 and 3 the assertion, as the theorem screen pushes it with theorem_push_kind;
-; byte 4 is 1 once an enter has opened the session; byte 5 the goal on screen, FFh for none. Position only: the
-; derived state is the engine's, kept in MCWORK, and every draw and key finds MCWORK and the log again with
-; ts_find and uses the addresses at once.
+; byte 4 is 1 once an enter has opened the session; byte 5 the goal on screen, FFh for none; byte 6 the view, 0
+; Candidates or 1 Hyps; byte 7 the hypothesis under the cursor and byte 8 the first one shown; byte 9 the rows the
+; goal takes, which every draw writes and the cursor's page reads. Position only: the derived state is the engine's,
+; kept in MCWORK, and every draw and key finds MCWORK and the log again with ts_find and uses the addresses at once.
 ;
 ; Enter, for a frame whose byte 4 is 0, in the model's order: an axiom, a statement past the caps (the theorem
 ; screen's TV_LARGE, which it left in APP_TEXT and nothing has written since), a conclusion whose first symbol is
@@ -21,8 +23,10 @@
 ; A status a reader call answers and the status of ts_find or eg_log_start are the enter's, which the shell shows as
 ; the error notice.
 ;
-; Key: CLEAR closes the session with ts_close and pops, a fresh proof with no step leaving no AppVar; every other
-; key stays.
+; Key (screen_try_key.inc): CLEAR in the Hyps view goes back to Candidates, else closes the session with ts_close and
+; pops, a fresh proof with no step leaving no AppVar. F2 switches the view, and the arrows move the hypothesis cursor
+; in the Hyps view, each redrawing only when the cursor moved. Enter and F1 in the Candidates view, F3 and F5 push the
+; notice of that key, F4 the one for nothing to undo; every other key stays.
 ;
 ; Draw: described in screen_try_draw.inc.
 ;
@@ -36,6 +40,10 @@
 
 TYF_OPEN	.equ 4
 TYF_GOAL	.equ 5
+TYF_VIEW	.equ 6
+TYF_AT		.equ 7
+TYF_TOP		.equ 8
+TYF_ROWS	.equ 9
 
 TY_R		.equ APP_STAGE_DATA
 TY_R_END	.equ APP_STAGE + APP_STAGE_SIZE
@@ -60,8 +68,11 @@ TY_P5		.equ TY_VARS + 25
 TY_IFF		.equ TY_VARS + 26
 TY_NTOK		.equ TY_VARS + 27
 TY_CLEN		.equ TY_VARS + 28
+TY_FROWS	.equ TY_VARS + 29
+TY_FWIDTH	.equ TY_VARS + 30
+TY_INDENT	.equ TY_VARS + 31
 TY_KID0		.equ TY_P5
-TY_VARS_USED	.equ TY_VARS + 29
+TY_VARS_USED	.equ TY_VARS + 32
 #if (TY_VARS_USED - TY_VARS) > TRY_VARS_SIZE
  .error "the Try screen's variables run past TRY_VARS_SIZE"
 #endif
@@ -77,6 +88,10 @@ TYT_LARGE	.equ 1
 TYT_SYNTAX	.equ 2
 TYT_MEMORY	.equ 3
 TYT_DAMAGED	.equ 4
+TYT_APPLY	.equ 5
+TYT_AUTO	.equ 6
+TYT_TREE	.equ 7
+TYT_UNDO	.equ 8
 
 #ifdef LIBRARY
 tyf_ui_clear:
@@ -89,6 +104,10 @@ tyf_ui_text_centered:
 	FAR_JUMP_DRAW(ui_text_centered)
 tyf_ui_soft_keys:
 	FAR_JUMP_DRAW(ui_soft_keys)
+tyf_ui_text_width:
+	FAR_JUMP_DRAW(ui_text_width)
+tyf_ui_invert_row:
+	FAR_JUMP_DRAW(ui_invert_row)
 tyf_ui_truncate:
 	FAR_JUMP_DRAW(ui_truncate)
 tyf_fm_open:
@@ -121,6 +140,8 @@ tyf_room:
 	FAR_JUMP_ENTRY(list_room)
 tyf_dec:
 	FAR_JUMP_ENTRY(app_dec16)
+tyf_push:
+	FAR_JUMP_ENTRY(screen_push_param)
 
 ; In: HL = the frame. Out: A = 0, or a status.
 try_enter:
@@ -245,10 +266,17 @@ te_notice:
 ; Out: A = 0. Destroys AF BC DE HL.
 try_notice_text:
 	push af
-	ld hl, try_prove
+	add a, a
+	ld e, a
+	ld d, 0
+	ld hl, try_titles
+	add hl, de
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	ex de, hl
 	ld de, NT_TITLE
-	ld bc, 6
-	ldir
+	call try_copy
 	pop af
 	add a, a
 	add a, a
@@ -284,20 +312,17 @@ try_copy:
 	jr nz, try_copy
 	ret
 
+try_titles:
+	.dw try_prove, try_prove, try_prove, try_prove, try_prove
+	.dw try_t_apply, try_t_auto, try_t_tree, try_t_undo
 try_lines:
 	.dw try_axiom, tb_blank, try_large1, try_large2, try_syntax1, try_syntax2
 	.dw try_memory, tb_blank, try_damaged1, try_damaged2
+	.dw try_unavailable, tb_blank, try_unavailable, tb_blank, try_unavailable, tb_blank, try_nothing, tb_blank
 
-; In: A = the key, HL = the frame.
-try_key:
-	cp KEY_CLEAR
-	ld a, SCR_STAY
-	ret nz
-	call ts_close
-	ld a, SCR_POP
-	ret
-
+#include "screen_try_key.inc"
 #include "screen_try_draw.inc"
+#include "screen_try_hyps.inc"
 #include "screen_try_goal.inc"
 #include "screen_try_strings.inc"
 #else

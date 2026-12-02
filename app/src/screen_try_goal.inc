@@ -6,8 +6,11 @@
 ; ellipsis. The tokens come from the term in display order: the first symbol of the theorem's conclusion, then each syntax
 ; node's shape (lib_shape: 0 for a constant, else a child) read with the constants of the axiom's conclusion
 ; (lib_conclusion, its first symbol being the typecode). A work stack in APP_BUF, from TY_STACK_TOP down, holds what is left
-; to emit: a constant's symbol id or FFh for the next subterm of the term; the tokens grow up from TY_TOK and the two
-; share the room. The tree is the term's bytes.
+; to emit: a constant's symbol id below FDh or FFh for the next subterm of the term; the tokens grow up from TY_TOK and the two
+; share the room. The tree is the term's bytes. A node's children come in the order of the axiom's hypotheses and the
+; shape's k + 1 says where child k stands, so a shape that is not 1, 2, 3 in order (A. x ph) is expanded by tt_permute:
+; each child a jump (FEh and the offset) to its start, found with the engine's arity table, under a seek (FDh and the
+; offset) that leaves the term's cursor at the node's end. The workspace is read there, which no fm call has preceded.
 ; A term that does not fit the room, a shape the reader refuses, one whose parts are not the conclusion's symbols after the
 ; typecode, a term that is not used up and any fm status make the goal the ellipsis row.
 
@@ -34,6 +37,10 @@ try_facts:
 	inc hl
 	ld d, (hl)
 	ex de, hl
+
+; In: HL = a term's offset (a goal entry's first word, or what eg_hyp answers), TY_BASE. Out: A = 0 or a status,
+; TY_TLEN, the bytes of the term in TY_TERM, 0 when it holds an unbound unknown. Destroys every register but IY.
+try_term:
 	ld de, TY_TERM
 	ld bc, TY_TERM_ROOM
 	ld ix, (TY_BASE)
@@ -245,6 +252,8 @@ tt_parts:
 	ld hl, FM_SCRATCH + 1
 	add hl, de
 	ld a, (hl)
+	cp $FD
+	jp nc, tt_fail
 	jr tt_ppush
 tt_kid:
 	ld a, $FF
@@ -388,7 +397,8 @@ tsk_more:
 	jr nz, tsk_next
 	ret
 
-; Empties fm's store, then puts the tokens and the tree and fits the statement to two rows: sets TY_ROWS. Out: Z when done.
+; Empties fm's store, then puts the tokens and the tree and fits the statement to TY_FROWS rows of TY_FWIDTH pixels:
+; sets TY_ROWS. Out: Z when done.
 try_put:
 	ld e, 0
 	call tyf_fm_trim
@@ -423,14 +433,18 @@ tp_reset:
 	call tyf_fm_put
 	or a
 	ret nz
-	ld b, 2
-	ld d, TY_WIDTH
-	ld e, TY_WIDTH
+	ld a, (TY_FROWS)
+	ld b, a
+	ld a, (TY_FWIDTH)
+	ld d, a
+	ld e, a
 	call tyf_fm_fit
 	or a
 	ret nz
-	ld b, 2
-	ld d, TY_WIDTH
+	ld a, (TY_FROWS)
+	ld b, a
+	ld a, (TY_FWIDTH)
+	ld d, a
 	call tyf_fm_clip
 	or a
 	ret nz
