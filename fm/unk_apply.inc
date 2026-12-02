@@ -9,7 +9,10 @@
 ; through ap_loop alone. An unknown goes through it with the width of "?N" and FM_PAD_VAR in the symbol
 ; tables' entries for its number, put back after, so it is shown with that width, hidden with width 0 or
 ; made the ellipsis as a token of its place is; then its flags are FM_UNK_FLAGS, or the ellipsis flags with
-; bit 5 set. out: as ap_loop. Destroys all but IX, IY. Pushes 8 bytes besides what ap_loop, fo_find and un_width push.
+; bit 5 set. The entries hold the unknown's values for that one call of ap_loop with B = 1, which has no exit
+; but its return and reads the tables for this record alone, and interrupts are off for the session, so
+; nothing else reads them before they are put back. out: as ap_loop. Destroys all but IX, IY. Pushes 8
+; bytes besides what ap_loop, fo_find and un_width push.
 au_loop:
 	ld a,b
 	or a
