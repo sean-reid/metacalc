@@ -12,6 +12,7 @@ pub const STACK_TOP: u16 = 0x89CB;
 pub const STACK_ROOM: u16 = 59;
 const FLAGS: u16 = 0x89F0;
 const LIMIT: u32 = 200_000_000;
+const WAITS: u8 = 64;
 /// Where the driver jumps to when the call returns: an address near the end of every page that no
 /// code of the app runs at, so the run stops there with the callee's page still mapped.
 const STOP: u16 = 0x7FE0;
@@ -155,6 +156,57 @@ impl Caller {
             writes,
             interrupts,
         }
+    }
+}
+
+impl Caller {
+    /// The stack the OS's interrupt handler uses: a driver that enables interrupts and halts WAITS times runs until
+    /// each is taken and handled; the most the handler wrote below the stack's top, the return address of the
+    /// interrupted halt counted, and the interrupts taken.
+    pub fn interrupt_frame(&mut self) -> (u16, u32) {
+        let [slo, shi] = STOP.to_le_bytes();
+        let (driver, sp) = (self.app.driver, self.app.stack);
+        let m = &mut self.app.m;
+        m.load_ram(
+            driver,
+            &[0x06, WAITS, 0xFB, 0x76, 0x10, 0xFC, 0xC3, slo, shi],
+        );
+        m.out_port(0x06, BASE);
+        m.set_regs(&Regs {
+            af: 0xFF,
+            bc: 0x1234,
+            de: 0x5678,
+            hl: 0x9ABC,
+            ix: 0x1234,
+            iy: FLAGS,
+            sp,
+            pc: driver,
+            af2: 0x2222,
+            bc2: 0x3333,
+            de2: 0x4444,
+            hl2: 0x5555,
+            i: 0xFF,
+            iff1: 1,
+            iff2: 1,
+            im: 1,
+        });
+        m.watch_writes(0x8000, 0x8000);
+        let mut interrupts = 0;
+        let mut reached = m.run_to(BASE, STOP, LIMIT);
+        while reached == Reached::Vector38 {
+            interrupts += 1;
+            reached = m.run_to(BASE, STOP, LIMIT);
+        }
+        assert_eq!(reached, Reached::Target, "the wait for an interrupt");
+        m.unwatch_writes();
+        let lowest = m
+            .take_writes()
+            .iter()
+            .map(|w| w.addr)
+            .filter(|a| (sp - STACK_ROOM..sp).contains(a))
+            .min()
+            .expect("the handler used the stack");
+        (sp - lowest, interrupts)
     }
 }
 

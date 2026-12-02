@@ -150,11 +150,23 @@ fn the_enter_the_draw_and_the_key_leave_the_machine_as_they_found_it(real: bool)
         os_name(real)
     );
     if real {
-        assert_eq!(
-            seen,
-            [(42, 40, 8, 38), (48, 40, 8, 38)],
-            "the OS's own calls and its interrupt add to the header's figures"
+        let (frame, taken) = caller_on(fixture(), true).interrupt_frame();
+        println!(
+            "the reference OS's interrupt handler: {frame} bytes of stack, {taken} interrupts taken"
         );
+        assert_eq!(taken, 64, "every wait ends by an interrupt");
+        let (off, on) = (seen[0], seen[1]);
+        assert_eq!(
+            off,
+            (42, 40, 8, 38),
+            "interrupts off, the OS's own calls included"
+        );
+        for (low, high) in [(off.0, on.0), (off.1, on.1), (off.2, on.2), (off.3, on.3)] {
+            assert!(
+                (low..=low + frame).contains(&high),
+                "{low} with interrupts off, {high} on, the handler's frame {frame}"
+            );
+        }
     } else {
         assert_eq!(seen[0], (28, 30, 8, 24), "the header's figures");
         let (off, on) = (seen[0], seen[1]);
