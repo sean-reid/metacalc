@@ -9,6 +9,9 @@
 ; saved proof; a log with no step is deleted. Both are AppVars in RAM, so they show only in the
 ; memory menu's AppVars.
 ;
+; A new log holds a step count of 0 from the moment it exists, and nothing else is set until eg_log_start writes
+; the header: a close before that deletes it, whatever the heap held under it.
+;
 ; Session. ts_open makes both and notes the theorem's number in ts_flag and ts_num, three bytes at
 ; the end of SCR_VARS that the check job's variables stop short of, which survive a key wait and
 ; are zeroed by app_putaway. ts_close ends the session and is the only thing that does. One session
@@ -21,7 +24,7 @@
 ; engine's, which make none.
 ;
 ; Status, in A, with carry clear for 0 and 1 and set for the rest:
-TS_NEW          .equ 0      ; open: both made, the log's bytes are not set
+TS_NEW          .equ 0      ; open: both made, the log's step count is 0 and its other bytes are the heap's
 TS_SAVED        .equ 1      ; open: the log was there, grown to EG_LOG_MAX; the caller checks its header
 TS_DAMAGED      .equ 2      ; open: the log is archived, shorter than a header or longer than EG_LOG_MAX
 TS_NO_RAM       .equ 3      ; open: not enough free RAM, nothing made or changed
@@ -49,7 +52,7 @@ TS_NONE         .equ 4      ; find: no session is open, or a variable of it is m
 ; ts_count    out: A = how many AppVars named MP and four more characters the symbol table holds,
 ;                  mod 256. Reads RAM only. Destroys every register but IY.
 ; Cost in T-states on the reference OS at 6 MHz, pinned by the tests of tests/try_session/vars.rs:
-; ts_open 85,306 new, 50,591 saved with a 304 byte log, 473,908 saved with a 100 byte log (the
+; ts_open 85,354 new, 50,591 saved with a 304 byte log, 473,908 saved with a 100 byte log (the
 ; insert moves what lies above it); ts_find 12,953; ts_close 86,422 with 1 or 2 steps, 54,603 with
 ; 96 (nothing to cut), 5,228 with no session open (5,465 through far_ts_close, which every launch
 ; and putaway pays); ts_count 5,951 with no proof, 12,111 with 16.
@@ -202,7 +205,12 @@ ts_make:
 	call ts_name_log
 	ld hl, EG_LOG_MAX
 	call ts_far_create
+	ld hl, TS_STEPS + 2
+	add hl, de
 	ld bc, 0
+	ld (hl), c
+	inc hl
+	ld (hl), b
 	ld a, TS_NEW
 ts_opened:
 	push af

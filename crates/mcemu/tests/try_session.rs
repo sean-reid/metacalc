@@ -14,6 +14,8 @@ mod engine;
 #[allow(dead_code)]
 #[path = "fm/fixture.rs"]
 mod fixture;
+#[path = "try_session/leftover.rs"]
+mod leftover;
 #[allow(dead_code)]
 #[path = "eg/mirror.rs"]
 mod mirror;

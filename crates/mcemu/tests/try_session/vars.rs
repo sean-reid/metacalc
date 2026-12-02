@@ -43,7 +43,7 @@ fn a_new_proof_is_made_at_exactly_8005_bytes_free_and_refused_at_8004_with_nothi
                 "the workspace is made first and the log after it"
             );
             if real {
-                pinned("ts_open new", back.tstates, 85_306);
+                pinned("ts_open new", back.tstates, 85_354);
             }
         } else {
             assert_eq!(back.status(), 3, "no memory");
