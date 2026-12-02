@@ -7,6 +7,7 @@ use crate::app::*;
 use crate::list_rig::within;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
+use crate::try_pending::*;
 use crate::try_screen::*;
 use crate::try_views::*;
 use crate::ui_support::same_frame;
@@ -214,34 +215,6 @@ const STOP: u16 = 0x7FE0;
 fn frame_addr(w: &mut Walker) -> u16 {
     let depth = w.list.run.depth() as u16;
     w.list.run.shell.app.label("SCR_STACK") + 16 * (depth - 1)
-}
-
-/// The blits from a key's tap until the one that equals `want`, the model's frame, which is the last of them and is
-/// checked; a replay draws its pending frame first.
-pub fn settled(w: &mut Walker, want: &[u8], what: &str) -> Vec<Vec<u8>> {
-    let mut frames = Vec::new();
-    for _ in 0..200 {
-        let frame = w.list.run.next_blit();
-        let done = frame == want;
-        frames.push(frame);
-        if done {
-            break;
-        }
-    }
-    same_frame(what, frames.last().expect("a frame"), want);
-    w.list.run.run(300_000);
-    assert_eq!(w.list.run.depth(), w.list.ui.depth(), "{what}: depth");
-    frames
-}
-
-/// Undo for the app and the model, which waits for the replay to settle. Returns how many frames the app drew.
-#[track_caller]
-pub fn undo_settled(w: &mut Walker, what: &str) -> usize {
-    w.list.ui.press(Key::F4);
-    w.list.log.push(Key::F4);
-    let want = w.list.shown();
-    w.tap(F4);
-    settled(w, &want, what).len()
 }
 
 /// Waits for the frame a tap draws and lets the blit finish.

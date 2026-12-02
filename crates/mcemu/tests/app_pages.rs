@@ -458,6 +458,8 @@ mod tick;
 mod timer_spacing;
 #[path = "app_pages/try_open.rs"]
 mod try_open;
+#[path = "app_pages/try_pending.rs"]
+mod try_pending;
 #[path = "app_pages/try_screen.rs"]
 mod try_screen;
 #[path = "app_pages/try_use.rs"]

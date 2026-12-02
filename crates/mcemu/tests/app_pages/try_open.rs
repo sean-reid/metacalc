@@ -6,6 +6,7 @@
 
 use crate::shellrig::*;
 use crate::theorem_rig::*;
+use crate::try_pending::*;
 use crate::try_screen::*;
 use crate::try_use::*;
 use crate::try_views::*;
@@ -13,7 +14,6 @@ use crate::ui_support::same_frame;
 use mcemu::Reached;
 use mcui::{Key, SavedProof};
 
-const PHASE: usize = 4;
 const OP1: u16 = 0x8478;
 const STOP: u16 = 0x7FE0;
 
@@ -110,14 +110,6 @@ fn try_settled(w: &mut Walker, what: &str) -> Vec<Vec<u8>> {
     let want = w.list.shown();
     w.tap(F4);
     settled(w, &want, what)
-}
-
-/// The top frame, read without running the machine on to rest.
-fn live_frame(w: &mut Walker) -> Vec<u8> {
-    let app = &mut w.list.run.shell.app;
-    let stack = app.label("SCR_STACK");
-    let count = app.peek(app.label("scr_count"), 1)[0];
-    app.m.read_ram(stack + 16 * u16::from(count - 1), 16)
 }
 
 /// The steps that apply `rule` to the newest goal `n` times: each leaves a goal that holds an unknown.
@@ -270,10 +262,14 @@ fn a_key_during_the_replay_is_dropped_and_clear_leaves_with_the_log_as_it_was(re
     let (mut w, n, bytes) = kept(real, "nv", k as u8, &chain(k));
     let before = variables(&mut w);
     w.tap(F4);
+    let pending = w.list.run.next_blit();
+    assert_eq!(live_frame(&mut w)[PHASE], REPLAYING);
+    same_frame("pending", &pending, &pending_frame(n, false));
     let first = w.list.run.next_blit();
     let lf = live_frame(&mut w);
     show("the busy mark", &first);
-    assert_eq!(lf[PHASE], 3, "replaying with the mark: {lf:?}");
+    assert_eq!(lf[PHASE], MARKED, "replaying with the mark: {lf:?}");
+    same_frame("the mark", &first, &pending_frame(n, true));
     for (scan, name) in [
         (ENTER, "Enter"),
         (F4, "Undo"),
@@ -284,7 +280,7 @@ fn a_key_during_the_replay_is_dropped_and_clear_leaves_with_the_log_as_it_was(re
         w.tap(scan);
         let now = live_frame(&mut w);
         assert!(
-            now[PHASE] == 3,
+            now[PHASE] == MARKED,
             "{name} came during the replay, which is still going"
         );
         assert_eq!(now[..4], live_frame(&mut w)[..4]);
