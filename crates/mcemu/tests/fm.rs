@@ -93,6 +93,8 @@ mod unknown;
 mod unknown_caps;
 #[path = "fm/unknown_clip.rs"]
 mod unknown_clip;
+#[path = "fm/unknown_cost.rs"]
+mod unknown_cost;
 #[path = "fm/unknown_cursor.rs"]
 mod unknown_cursor;
 #[path = "fm/unknown_draw.rs"]
