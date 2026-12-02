@@ -305,7 +305,7 @@ fn a_store_of_768_tokens_with_unknowns_is_taken_and_the_769th_is_refused_with_th
         let before = store(&mut fm);
         let (picked, unk) = (selection(&mut fm), fm.memory("FV_UNK", 1));
         let regs = fm.stage_unknowns(&two.tokens, &two.tree, &two.trailer);
-        let allowed = put_regions(&mut fm, two.tokens.len());
+        let allowed = cap_regions(&mut fm);
         let out = called(&mut fm, "FM_PUT", regs, &allowed, "the 769th token");
         assert_eq!(out.status(), code("FM_ERR_LIMIT"), "{over} tokens");
         assert_eq!(count(out), 0);
@@ -373,7 +373,7 @@ fn the_tree_with_the_most_unknown_leaves_fills_the_store_to_its_last_byte_and_on
         let out = if status == 0 {
             fm.rig.call("FM_PUT", regs)
         } else {
-            let allowed = put_regions(&mut fm, tokens.len());
+            let allowed = put_regions(&mut fm, &tokens);
             called(&mut fm, "FM_PUT", regs, &allowed, what)
         };
         assert_eq!(out.status(), status, "{what}");

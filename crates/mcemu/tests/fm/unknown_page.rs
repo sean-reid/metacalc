@@ -6,13 +6,22 @@ use crate::putwatch_put::load_temps;
 use crate::rig::*;
 use crate::support::*;
 
-/// What a put refused for a symbol or a token that is too wide may write, which is what every put
-/// of `tokens` tokens writes before it can refuse: the session's, the counters it moves and puts
-/// back, fv_gen, a load's temporaries and the unknowns' buffer, the header slot and the records
-/// it wrote past the used ones, and the width cache with the glyph copy a measure patches.
-pub fn put_regions(fm: &mut Fm, tokens: usize) -> Vec<Region> {
+/// What a put refused while its tokens load may write: the session's, the counters it moves and puts
+/// back, fv_gen, a load's temporaries and the unknowns' buffer, the header slot and the records of
+/// `tokens` past the used ones as far as FM_TOKENS goes, and the width cache of its symbols with the
+/// glyph copy a measure patches.
+pub fn put_regions(fm: &mut Fm, tokens: &[u8]) -> Vec<Region> {
     let nw = u16::from(fm.memory("FV_NW", 1)[0]);
     let tokp = fm.word("FV_TOKP");
+    let end = fm.rig.label("FM_TOKENS") + 4 * 768;
+    let records = (4 * tokens.len()).min(usize::from(end - tokp));
+    let (w, f) = (fm.rig.label("FM_SYMW"), fm.rig.label("FM_SYMF"));
+    let cache = tokens.iter().filter(|&&i| i != 0xFF).flat_map(|&i| {
+        [
+            spot("symw", w + u16::from(i), 1),
+            spot("symf", f + u16::from(i), 1),
+        ]
+    });
     [
         session(fm),
         load_temps(fm, true),
@@ -22,10 +31,24 @@ pub fn put_regions(fm: &mut Fm, tokens: usize) -> Vec<Region> {
             var(fm, "FV_GEN", 1),
             var(fm, "FV_UB", 5),
             spot("the header slot", fm.rig.label("FM_HDR") + 8 * nw, 8),
-            spot("the records", tokp, 4 * tokens),
-            var(fm, "FM_SYMW", 0x100),
-            var(fm, "FM_SYMF", 0x100),
+            spot("the records", tokp, records),
             glyph_copy(fm),
+        ],
+        cache.collect(),
+    ]
+    .concat()
+}
+
+/// What a put refused for the token cap may write, which ld_statement tells before it writes a
+/// header or a record: the session's, the token count and the records' end fm_put puts back, and
+/// fv_gen.
+pub fn cap_regions(fm: &mut Fm) -> Vec<Region> {
+    [
+        session(fm),
+        vec![
+            var(fm, "FV_NTOK", 2),
+            var(fm, "FV_TOKP", 2),
+            var(fm, "FV_GEN", 1),
         ],
     ]
     .concat()

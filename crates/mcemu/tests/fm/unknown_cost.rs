@@ -379,4 +379,9 @@ fn an_unknown_costs_what_the_pins_say_on_a_statement_the_size_of_rings_largest()
     }
     let (_, unknown) = pair(&bytes, n, k);
     cursor_frame("ring's largest statement", &bytes, &unknown, RING_CURSOR);
+    assert_eq!(
+        heaviest_six_row_statements(&bytes, 1),
+        [(n, k)],
+        "ring's largest statement is the one whose six rows cost most to draw"
+    );
 }

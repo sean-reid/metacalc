@@ -64,7 +64,7 @@ fn refused_put(what: &str, fm: &mut Fm, tokens: &[u8], tree: &[u8], trailer: &[u
     let regs = fm.stage_unknowns(tokens, tree, trailer);
     seed(fm, "FV_UM", &[1]);
     let before = whole(fm, false);
-    let allowed = put_regions(fm, tokens.len());
+    let allowed = put_regions(fm, tokens);
     let out = called(fm, "FM_PUT", regs, &allowed, what);
     assert_eq!(out.status(), status, "{what}");
     assert_eq!(out.bc >> 8, 0, "{what}: B");
