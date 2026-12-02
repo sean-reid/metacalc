@@ -106,7 +106,9 @@
 ; and with a node hidden inside a fold 33,335 and 16,808. The ignored tests that measure them assert each
 ; figure. fm_fit takes 1,273,426 T-states (212 ms) at worst over ring, 76,212 at
 ; the median, and 27,285,530 (4.5 s) on the fixture's statement of 253 nested operators, whose every
-; level takes a pass over 255 tokens; interrupts stay off throughout. fm_rows first asks whether a
+; level takes a pass over 255 tokens; interrupts stay off throughout. On a store that holds an unknown
+; the pass that applies folds calls ap_loop once a record: with unknowns for the variables of ring's
+; largest statement that pass takes 105,906 against 33,621 and fm_fit 1,364,905 against 638,540. fm_rows first asks whether a
 ; line count is kept for the statement and its width, which costs 136 T-states when none is: 33,154
 ; before and 33,290 after on the fixture's longest statement. fm_rows and fm_draw first run the
 ; pass that applies folds when the statement is stale, so the call after an fm_fold costs its figure
@@ -185,7 +187,8 @@
 ; routine destroys all registers but IY and keeps the reader's rule for ports 5 and 7 and for the
 ; interrupt state, which are the caller's again on every exit. The private stack is 256 bytes, FM_STACK
 ; to FM_STACK_TOP, and the fm variables lie right below it. The tests measure 14 bytes pushed,
-; fm_fit included, the deepest of any session they run, and 4 for fm_step, 6 for fm_span with no fold
+; fm_fit included, the deepest of any session they run on a store with no unknown, and 24 for fm_fit on
+; a store that holds one, whose fold pass goes through au_loop and un_width; 4 for fm_step, 6 for fm_span with no fold
 ; and 10 for fm_span with a node hidden inside a fold or with stale folds, which go through cu_prepare,
 ; fo_effective, fo_row and fo_fresh; that is a measurement and not a bound, since the reader alone may push
 ; 16 bytes below its return address.
