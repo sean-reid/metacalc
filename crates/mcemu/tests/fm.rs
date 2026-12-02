@@ -86,6 +86,8 @@ mod treenode;
 mod ui_support;
 #[path = "fm/unknown.rs"]
 mod unknown;
+#[path = "fm/unknown_caps.rs"]
+mod unknown_caps;
 #[path = "fm/unknown_clip.rs"]
 mod unknown_clip;
 #[path = "fm/unknown_cursor.rs"]
