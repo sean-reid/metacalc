@@ -94,8 +94,10 @@ mod labels;
 mod numbering;
 mod pack;
 mod read;
+mod replace;
 mod sections;
 mod stages;
+mod walk;
 
 pub use check::{CheckError, HOST_LIMITS, check};
 pub use export::{Export, ExportError, export, export_accepted, export_within};
@@ -104,6 +106,7 @@ pub use pack::{PackError, pack, pack_kernel};
 pub use read::{
     Assertion, Hypothesis, Library, ReadError, Reference, Step, Variable, decode, read,
 };
+pub use replace::{Arg, Built, Context, Fault, Proof, Rebuild, Saved, Trace};
 pub use sections::{
     AXIOM_CAPACITY, ENTRY_LEN, Entry, GLYPHS, GlyphMap, Glyphs, KINDS, Kinds, LABEL_ORDER,
     LabelOrder, Node, Part, SHAPE_CAPACITY, SHAPES, SectionCheckError, SectionError, Sections,
@@ -111,6 +114,10 @@ pub use sections::{
     Trees, VARIABLE_CAPACITY, locate as locate_sections, titles_in_order, verify_sections,
 };
 pub use stages::{Stage, StagesError, parse as parse_stages, render as render_stages, stages};
+pub use walk::{
+    Caps, MAX_ENTRIES, MAX_GOALS, MAX_HYPS, MAX_LINKS, MAX_REFS, MAX_SAVED, MAX_SUBGOALS, Refusal,
+    Row, Table, proof_base, walk, walk_within,
+};
 
 pub const MAGIC: &[u8; 4] = b"MCL1";
 pub const CHUNK: usize = 1 << 14;

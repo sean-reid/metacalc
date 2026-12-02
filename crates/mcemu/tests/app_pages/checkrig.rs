@@ -222,7 +222,17 @@ impl Run {
     /// Runs to the next blit and returns the frame about to be shown, which stands in UI_FRAME;
     /// the machine moves one instruction past the blit's entry.
     pub fn next_blit(&mut self) -> Vec<u8> {
+        self.reach_blit();
+        self.pass_blit()
+    }
+
+    /// Runs to the entry of the next blit and stops there, so the app's state can be read before the frame is checked.
+    pub fn reach_blit(&mut self) {
         self.run_to("far_ui_blit", WAIT);
+    }
+
+    /// Checks the frame of the blit `reach_blit` stopped at against what the shell was told, and moves on.
+    pub fn pass_blit(&mut self) -> Vec<u8> {
         let frame = self.peek(UI_FRAME, FRAME_LEN);
         let what = format!("the frame of blit {}", self.blits());
         if let Err(crate::frame_rig::Found(why)) = self.shell.try_check_at_blit(&what) {

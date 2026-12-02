@@ -72,12 +72,16 @@
 ;                 has titles, CLEAR ends a find and then goes back (screen_list.inc, screen_list_key.inc,
 ;                 screen_list_kind.inc, screen_list_find.inc, screen_list_land.inc)
 ;   7 theorem     an assertion's statements folded to six rows, with a cursor that moves by
-;                 subexpression and folds on ENTER and F1; F2 pushes the Dist screen, F3 and F4 a
-;                 notice, CLEAR goes back (screen_theorem.inc)
+;                 subexpression and folds on ENTER and F1; F2 pushes the Dist screen, F3 the proof
+;                 screen, F4 a notice, CLEAR goes back (screen_theorem.inc)
 ;   8 sections    the section titles of a stage, six rows from the first shown, indented by depth; Go and
 ;                 ENTER jump the list to the cursor's section, CLEAR goes back (screen_sections.inc, screen_sections_draw.inc)
 ;   9 dist        an assertion's distinct-variable pairs wrapped over six rows from the first shown;
 ;                 UP and DOWN scroll a row, CLEAR goes back (screen_dist.inc)
+;  10 proof       one node of a theorem's proof: the goal, the rule it applies and its numbered subgoals; ENTER and
+;                 RIGHT go into the highlighted subgoal, LEFT and F2 go up, F1 folds the goal, F3 opens the theorem
+;                 the rule names, UP and DOWN move, CLEAR goes back; the idle routine builds the view in slices
+;                 (screen_proof.inc and the files it names)
 ; Stages. With LIBRARY the build's stage table (stages.inc, from app/Makefile) says what the rows
 ; are; STAGE_COUNT is 0 without one. The table is on this page, so the screens that draw it copy
 ; the strings they need to APP_TEXT. The status table store (store.inc) is linked in on this page,
@@ -377,9 +381,18 @@ STAGE_COUNT .equ 0
 #include "screen_sections_draw.inc"
 #include "screen_dist.inc"
 #include "screen_dist_draw.inc"
+#include "screen_proof.inc"
+#include "screen_proof_idle.inc"
+#include "screen_proof_build.inc"
+#include "screen_proof_ready.inc"
+#include "screen_proof_key.inc"
+#include "screen_proof_draw.inc"
+#include "screen_proof_part.inc"
+#include "screen_proof_cost.inc"
 #ifdef LIBRARY
 #include "store.inc"
 #include "check_ram.inc"
+#include "screen_proof_ram.inc"
 #include "check.inc"
 #endif
 

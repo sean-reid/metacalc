@@ -517,12 +517,21 @@ fn with_one_rejected_assertion_why_reads_the_proof_of_an_unrelated_theorem() {
     }
 }
 
+const DOES_NOT_VERIFY: [(usize, &str); 2] = [(3, "the proof does not"), (4, "verify")];
+
+fn why_arrives_at_the_notice(ui: &mut mcui::Ui) {
+    ui.press(F3);
+    assert!(matches!(ui.state(), State::Proof { pending: true, .. }));
+    assert!(ui.idle());
+    assert_eq!(notice_title(ui), "Proof");
+    assert!(support::notice_says(&ui.frame(), &DOES_NOT_VERIFY));
+}
+
 #[test]
-fn why_on_the_rejected_theorem_says_its_proof_failed() {
+fn why_on_the_rejected_theorem_says_the_proof_does_not_verify() {
     let mut ui = support::rejected_ui();
     open(&mut ui, "a1i");
-    ui.press_settled(F3);
-    assert_eq!(notice_title(&ui), "Proof");
+    why_arrives_at_the_notice(&mut ui);
     ui.press_settled(Clear);
     assert!(matches!(ui.state(), State::Theorem { ref label, .. } if label == "a1i"));
 }
@@ -584,8 +593,7 @@ fn a_table_that_calls_a_rejected_theorem_checked_does_not_get_a_check_mark() {
     assert_eq!(lib.mark(index_in(&lib, "a2i")), mcui::Mark::Checked);
     let mut ui = support::ui_over(bytes, &[], &[]);
     open(&mut ui, "a1i");
-    ui.press_settled(F3);
-    assert_eq!(notice_title(&ui), "Proof");
+    why_arrives_at_the_notice(&mut ui);
 }
 
 #[test]

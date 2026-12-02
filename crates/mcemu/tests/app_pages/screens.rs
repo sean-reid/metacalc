@@ -111,6 +111,7 @@ fn names_and_titles(build: &str, library: &[u8], edge_required: bool) {
     let names = [too_wide.as_str(), "i", "mmmmm", &above, &below, "x-y.z_1"];
     let stages: Vec<mcui::Stage> = names.iter().enumerate().map(|(i, n)| stage(i, n)).collect();
     let built = staged_with(build, &library, &stages);
+    println!("{build}: code pages {:?} of 16384 bytes", built.used);
     let data = crate::table::of(&library, &crate::table::values(built, &status));
     let mut shell = booted(built, Some(&data));
     shell.patience = if count > 10_000 { 4 } else { 1 };

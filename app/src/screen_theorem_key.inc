@@ -25,6 +25,8 @@ tk_main:
 	cp KEY_F2
 	jr c, tk_work
 	jr z, tk_dist
+	cp KEY_F3
+	jr z, tk_why
 	cp KEY_F5
 	jr c, tk_notice
 tk_quiet:
@@ -45,6 +47,9 @@ tk_pop:
 	ret
 tk_dist:
 	ld a, KIND_DIST
+	jp theorem_push_kind
+tk_why:
+	ld a, KIND_PROOF
 	jp theorem_push_kind
 tk_notice:
 	inc hl

@@ -161,6 +161,9 @@ impl Run {
     fn press(&mut self, key: Key) {
         let before = self.ui.depth();
         self.ui.press(key);
+        while matches!(self.ui.state(), State::Proof { pending: true, .. }) {
+            self.ui.idle();
+        }
         let after = self.ui.depth();
         let act = if after == before + 1 || (before == mcui::MAX_DEPTH && key == Key::F3) {
             let serial = self.pushed.len();
