@@ -1,13 +1,12 @@
 //! What an unknown costs fm: fm_put, fm_nodes, fm_draw of a full window, fm_fit and the pass that
 //! applies a fold, for a statement whose every variable is an unknown against the same statement
-//! with its variables, and the bytes of fm's stack the entries reach on such a statement.
+//! with its variables, and the six-row frame with the cursor on the dearest node.
 
 use crate::fixture;
 use crate::put::*;
 use crate::rig::*;
 use crate::support::*;
 use crate::unknown::*;
-use crate::unknown_fold::fold_cases;
 use mcui::canvas::{GUTTER, STATEMENT_WIDTH};
 
 /// A statement as fm_put takes it: the symbol ids, the tree and the numbers after it.
@@ -19,7 +18,7 @@ pub struct Raw {
 }
 
 impl Raw {
-    fn of(b: &Built) -> Raw {
+    pub fn of(b: &Built) -> Raw {
         Raw {
             tokens: b.tokens.clone(),
             tree: b.tree.clone(),
@@ -27,7 +26,7 @@ impl Raw {
         }
     }
 
-    fn stage(&self, fm: &mut Fm) -> Regs {
+    pub fn stage(&self, fm: &mut Fm) -> Regs {
         fm.stage_unknowns(&self.tokens, &self.tree, &self.trailer)
     }
 }
@@ -35,7 +34,7 @@ impl Raw {
 /// A library statement as its tokens and tree give it, and the same with each variable an unknown
 /// of a number of its own. A variable is a token with an id past the constants and a tree byte of
 /// 80h and over; the number is the variable's own, so a tree and its tokens agree in any order.
-fn pair(bytes: &[u8], n: u16, k: u8) -> (Raw, Raw) {
+pub fn pair(bytes: &[u8], n: u16, k: u8) -> (Raw, Raw) {
     let constants = decoded(bytes).constants.len();
     let (ids, tree) = Fm::new(bytes)
         .parts(n, k)
@@ -251,116 +250,68 @@ fn an_unknown_costs_what_the_pins_say_on_the_fixtures_longest_statement() {
     measure(&bytes, number_of(&bytes, "longest"), 0xFF, &LONGEST);
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Entry {
-    Put,
-    Fold,
-    Draw,
-    Fit,
-}
+/// The budget of one frame, 50 ms at 6 MHz.
+const BUDGET: u32 = 300_000;
 
-/// The bytes of fm's stack an entry reaches on each statement, put alone in the store, found by
-/// filling the stack with a mark first and counting what the call overwrote, with two marks.
-fn reached(bytes: &[u8], raws: &[Raw], entry: Entry) -> usize {
-    let mut deepest = 0;
-    for mark in [0xA5u8, 0x5A] {
-        let mut fm = Fm::new(bytes);
-        let top = fm.rig.label("FM_STACK_TOP") - SPARE_BASE;
-        let low = usize::from(fm.rig.label("FM_STACK") - SPARE_BASE);
-        let fill = |fm: &mut Fm| fm.rig.m.ram_page(SPARE_PAGE)[low..usize::from(top)].fill(mark);
-        let used = |fm: &mut Fm| {
-            let page = fm.rig.m.ram_page(SPARE_PAGE);
-            let unused = page[low..usize::from(top)]
-                .iter()
-                .take_while(|&&b| b == mark)
-                .count();
-            usize::from(top) - low - unused
-        };
-        for raw in raws {
-            assert_eq!(fm.drop_all().status(), 0);
-            let regs = raw.stage(&mut fm);
-            if entry == Entry::Put {
-                fill(&mut fm);
-                assert_eq!(fm.rig.call("FM_PUT", regs).status(), 0);
-                deepest = deepest.max(used(&mut fm));
-                continue;
-            }
-            assert_eq!(fm.rig.call("FM_PUT", regs).status(), 0);
-            assert_eq!(fm.select(0xFF).status(), 0);
-            let nodes = count(fm.nodes());
-            let some = |fm: &mut Fm, every: usize| {
-                for node in (0..nodes.min(120)).step_by(every) {
-                    assert_eq!(fm.fold(node, 2).status(), 0);
-                }
-            };
-            match entry {
-                Entry::Fold => {
-                    fill(&mut fm);
-                    some(&mut fm, 1);
-                }
-                Entry::Draw => {
-                    some(&mut fm, 3);
-                    fill(&mut fm);
-                    for (x, row, width, window) in [(GUTTER, 1, 94, (1, 7)), (1, 0, 30, (0, 8))] {
-                        assert_eq!(fm.draw(x, row, width, window).status(), 0);
-                    }
-                }
-                _ => {
-                    fill(&mut fm);
-                    assert_eq!(fm.fit(2, 94, 94).status(), 0);
-                    assert_eq!(fm.fit(1, 30, 30).status(), 0);
-                }
-            }
-            deepest = deepest.max(used(&mut fm));
+/// fm_draw of the six content rows with the cursor on each node of `raw` in turn, put alone: asserts
+/// the draw with the cursor on the dearest node is within a ceiling 2 percent over `pin` and the
+/// budget, and costs more than with no cursor.
+fn cursor_frame(name: &str, bytes: &[u8], raw: &Raw, pin: u32) {
+    let mut fm = Fm::new(bytes);
+    assert_eq!(fm.drop_all().status(), 0);
+    let zero = fm.rig.call("CALL_NOP", Regs::default()).tstates;
+    let regs = raw.stage(&mut fm);
+    assert_eq!(fm.rig.call("FM_PUT", regs).status(), 0);
+    assert_eq!(fm.select(0xFF).status(), 0);
+    let nodes = count(fm.nodes());
+    assert!(
+        count(fm.rows(STATEMENT_WIDTH)) >= 6,
+        "a statement of six rows"
+    );
+    fm.clear();
+    let plain = fm.draw(GUTTER, 1, STATEMENT_WIDTH, (1, 7));
+    assert_eq!(plain.status(), 0);
+    let plain = plain.tstates - zero;
+    let mut worst = (0, 0);
+    for node in 0..nodes {
+        assert_eq!(fm.cursor(node as u8).status(), 0);
+        fm.clear();
+        let drawn = fm.draw(GUTTER, 1, STATEMENT_WIDTH, (1, 7));
+        assert_eq!(drawn.status(), 0);
+        if drawn.tstates - zero > worst.1 {
+            worst = (node, drawn.tstates - zero);
         }
     }
-    deepest
+    println!(
+        "unknown cost, {name}: fm_draw of six rows with the cursor on node {} of {nodes}: {} \
+         against {plain} with none",
+        worst.0, worst.1
+    );
+    assert!(worst.1 > plain, "{name}: the cursor adds to the draw");
+    assert!(
+        worst.1 <= ceiling(pin),
+        "{name}: {} over {}",
+        worst.1,
+        ceiling(pin)
+    );
+    assert!(worst.1 < BUDGET, "{name}: {} against {BUDGET}", worst.1);
 }
 
-fn stack_figures(bytes: &[u8], raws: &[Raw]) -> (usize, usize, usize, usize) {
-    (
-        reached(bytes, raws, Entry::Put),
-        reached(bytes, raws, Entry::Fold),
-        reached(bytes, raws, Entry::Fit),
-        reached(bytes, raws, Entry::Draw),
-    )
-}
+const LONGEST_CURSOR: u32 = 171240;
 
 #[test]
-fn the_entries_reach_this_much_of_fms_stack_on_a_statement_with_unknowns() {
+fn a_six_row_frame_with_the_cursor_on_the_dearest_node_of_a_statement_with_unknowns_is_in_budget() {
     let bytes = fixture::nodes_library();
-    let (plain, long) = pair(&bytes, number_of(&bytes, "longest"), 0xFF);
-    let lab = lab();
-    let cases: Vec<Raw> = fold_cases()
-        .iter()
-        .map(|(_, t)| Raw::of(&lab.build(t)))
-        .collect();
-    let (long_got, case_got) = (
-        stack_figures(&bytes, &[long]),
-        stack_figures(&lab.bytes, &cases),
+    let (_, unknown) = pair(&bytes, number_of(&bytes, "longest"), 0xFF);
+    cursor_frame(
+        "the fixture's longest statement",
+        &bytes,
+        &unknown,
+        LONGEST_CURSOR,
     );
-    let variables = stack_figures(&bytes, &[plain]);
-    println!(
-        "fm's stack, bytes reached by fm_put, fm_fold, fm_fit, fm_draw: {long_got:?} on the longest \
-         statement with unknowns, {case_got:?} on the fold cases, {variables:?} on the longest \
-         with variables; the header says {}",
-        header_figure("The tests measure")
-    );
-    assert_eq!(
-        long_got,
-        (14, 8, 20, 12),
-        "the longest statement with unknowns"
-    );
-    assert_eq!(case_got, (14, 8, 24, 12), "the fold cases");
-    assert_eq!(
-        variables,
-        (14, 8, 14, 12),
-        "the longest statement with variables"
-    );
-    for got in [long_got, case_got, variables] {
-        assert!(got.0.max(got.1).max(got.2).max(got.3) < 256);
-    }
 }
+
+const RING_CURSOR: u32 = 154949;
 
 const RING: Pins = Pins {
     name: "ring's largest statement",
@@ -401,4 +352,31 @@ fn an_unknown_costs_what_the_pins_say_on_a_statement_the_size_of_rings_largest()
         tokens.len()
     );
     measure(&bytes, n, k, &RING);
+    let fixed = [
+        (
+            "the pass with unknowns",
+            "ring's largest statement that pass takes",
+            RING.unknowns.fold,
+        ),
+        (
+            "the pass with variables",
+            "105,906 against",
+            RING.variables.fold,
+        ),
+        (
+            "fm_fit with unknowns",
+            "33,621 and fm_fit",
+            RING.unknowns.fit,
+        ),
+        (
+            "fm_fit with variables",
+            "1,364,905 against",
+            RING.variables.fit,
+        ),
+    ];
+    for (what, after, pin) in fixed {
+        assert_eq!(header_figure(after), pin, "the header's {what}");
+    }
+    let (_, unknown) = pair(&bytes, n, k);
+    cursor_frame("ring's largest statement", &bytes, &unknown, RING_CURSOR);
 }

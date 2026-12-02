@@ -107,5 +107,7 @@ mod unknown_page;
 mod unknown_refuse;
 #[path = "fm/unknown_replay.rs"]
 mod unknown_replay;
+#[path = "fm/unknown_stack.rs"]
+mod unknown_stack;
 #[path = "fm/unknown_store.rs"]
 mod unknown_store;
