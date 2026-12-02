@@ -212,8 +212,13 @@ fn open_saved_real() {
 
 /// A refusal: `bytes` is the log of `theorem`'s AppVar, the notice is the model's own for `text`.
 fn refused(real: bool, theorem: &str, bytes: &[u8], text: &str) {
+    let (w, n) = kept_bytes(real, theorem, bytes, false);
+    refused_in(w, n, bytes, text);
+}
+
+/// `refused` on the theorem screen of `n` in `w`, whose AppVar already holds `bytes`.
+pub fn refused_in(mut w: Walker, n: usize, bytes: &[u8], text: &str) {
     println!("refusal: {text}");
-    let (mut w, n) = kept_bytes(real, theorem, bytes, false);
     let before = variables(&mut w);
     w.tap(F4);
     let want = model::notice("Prove", text);

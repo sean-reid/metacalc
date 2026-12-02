@@ -18,9 +18,13 @@ pub const SETTLED: u8 = 1;
 
 /// The model's pending frame of `theorem`'s proving screen, with the busy mark or without.
 pub fn pending_frame(theorem: usize, mark: bool) -> Vec<u8> {
-    let lib = lib_of(built());
+    pending_titled(lib_of(built()).label(theorem), mark)
+}
+
+/// `pending_frame` of the theorem labelled `label`.
+pub fn pending_titled(label: &str, mark: bool) -> Vec<u8> {
     let mut canvas = Canvas::default();
-    canvas.title(lib.label(theorem), if mark { "\u{2026}" } else { "" });
+    canvas.title(label, if mark { "\u{2026}" } else { "" });
     canvas.soft_keys([""; 5]);
     pack(&canvas.into_bitmap())
 }
@@ -42,6 +46,18 @@ pub fn live_frame(w: &mut Walker) -> Vec<u8> {
 /// each was drawn in. A frame before the last is the composed pending frame of its phase.
 #[track_caller]
 pub fn settled_phases(w: &mut Walker, want: &[u8], what: &str) -> (Vec<Vec<u8>>, Vec<u8>) {
+    let lib = lib_of(built());
+    settled_phases_of(w, want, what, &|n| lib.label(n).to_string())
+}
+
+/// `settled_phases` for a library whose theorem `n` is labelled `label(n)`.
+#[track_caller]
+pub fn settled_phases_of(
+    w: &mut Walker,
+    want: &[u8],
+    what: &str,
+    label: &dyn Fn(usize) -> String,
+) -> (Vec<Vec<u8>>, Vec<u8>) {
     let (mut frames, mut phases) = (Vec::new(), Vec::new());
     for _ in 0..40 {
         let frame = w.list.run.next_blit();
@@ -54,7 +70,7 @@ pub fn settled_phases(w: &mut Walker, want: &[u8], what: &str) -> (Vec<Vec<u8>>,
             same_frame(
                 &format!("{what}: pending frame, phase {phase}"),
                 &frame,
-                &pending_frame(n, mark),
+                &pending_titled(&label(n), mark),
             );
         }
         assert!(

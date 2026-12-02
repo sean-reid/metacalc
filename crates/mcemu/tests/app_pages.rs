@@ -470,6 +470,8 @@ mod try_part_cost;
 mod try_part_frames;
 #[path = "app_pages/try_pending.rs"]
 mod try_pending;
+#[path = "app_pages/try_refuse.rs"]
+mod try_refuse;
 #[path = "app_pages/try_sample.rs"]
 mod try_sample;
 #[path = "app_pages/try_screen.rs"]
