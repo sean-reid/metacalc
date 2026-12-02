@@ -53,8 +53,8 @@ pub fn list_rows(rows: usize) -> u8 {
     (rows + 2..=6).fold(0, |m, r| m | 1 << r)
 }
 
-/// The mask the blit of the key must send, given where the app was and the model after the key: None when
-/// the key is not an arrow in the Hyps view or moved nothing.
+/// The mask the blit of the key must send, given where the app was and the model after the key. It is None
+/// when the key is not an arrow in the Hyps view or moved nothing.
 pub fn mask(before: Option<Place>, scan: u8, after: &State) -> Option<Mask> {
     let before = before?;
     if ![UP, DOWN, LEFT, RIGHT].contains(&scan) {
