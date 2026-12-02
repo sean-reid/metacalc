@@ -486,6 +486,8 @@ mod try_sweeps_ship;
 mod try_use;
 #[path = "app_pages/try_views.rs"]
 mod try_views;
+#[path = "app_pages/try_watch.rs"]
+mod try_watch;
 #[path = "app_pages/try_wake.rs"]
 mod try_wake;
 #[path = "app_pages/wide_cost.rs"]
