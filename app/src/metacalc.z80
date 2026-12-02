@@ -126,6 +126,7 @@
 #endif
 
 #define APP_NAME "metacalc"
+#define APP_SCREENS
 #include "pages.inc"
 #include "header.inc"
 	jp app_start

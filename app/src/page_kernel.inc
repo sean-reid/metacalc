@@ -3,7 +3,8 @@
 ; engine reads the library through six stubs of this page, one for each reader entry it calls, which
 ; load IX and go through far_page2; EG_CALL loads IX again from EG_BASE. A screen on this page calls
 ; the engine directly, so the entry page has no stub for any engine entry. Included at the app's
-; page 3 by metacalc.z80; see pages.inc.
+; page 3 by metacalc.z80; see pages.inc. The Try screen is on the page only where APP_SCREENS is
+; defined: metacalc.z80 defines it, and a build with no canvas and no formula drawer does not.
 	APP_PAGE(PAGE_KERNEL)
 #include "farcall.inc"
 #define KERNEL_EMBEDDED
@@ -25,7 +26,9 @@ eg_begin:
 #include "eg/eg.z80"
 eg_end:
 #include "try_session.inc"
+#ifdef APP_SCREENS
 #include "screen_try.inc"
+#endif
 #ifdef LIBRARY
 	APP_PAGE_END(PAGE_KERNEL)
 #else
