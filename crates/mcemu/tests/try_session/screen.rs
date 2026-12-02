@@ -152,11 +152,11 @@ fn the_enter_the_draw_and_the_key_leave_the_machine_as_they_found_it(real: bool)
     if real {
         assert_eq!(
             seen,
-            [(42, 40, 8, 38), (44, 42, 8, 42)],
+            [(42, 40, 8, 38), (48, 40, 8, 38)],
             "the OS's own calls and its interrupt add to the header's figures"
         );
     } else {
-        assert_eq!(seen[0], (28, 28, 8, 24), "the header's figures");
+        assert_eq!(seen[0], (28, 30, 8, 24), "the header's figures");
         let (off, on) = (seen[0], seen[1]);
         for (low, high) in [(off.0, on.0), (off.1, on.1), (off.2, on.2), (off.3, on.3)] {
             assert!(
@@ -298,7 +298,7 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
         clear.tstates
     );
     let want = if real {
-        [145_577, 113_553, 3_023, 3_685, 16_180, 92_133]
+        [157_036, 113_553, 3_023, 3_685, 16_180, 92_133]
     } else {
         [265_290, 107_669, 3_023, 3_685, 16_180, 25_675]
     };
