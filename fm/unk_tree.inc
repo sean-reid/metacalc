@@ -5,7 +5,7 @@
 ; statement (header byte 6 is FM_PUT_TREE) the two bytes are a leaf, the unknown of the second byte's
 ; number: B = 1, DE = the number. The number FFh is NZ with A = FM_ERR_TREE and HL and C as they came
 ; in to fm_tree_node. A library statement and a put statement without an unknown read the escape as
-; a variable, 127 plus the byte, 71 T-states from tnd_escape's jump to tnd_symbol. Pushes 2 bytes.
+; a variable, 127 plus the byte, 71 T-states from tnd_escape's jump to tnd_symbol with fv_um clear. Pushes 2 bytes.
 tnd_ff:
 	ld a,(fv_um)
 	or a
