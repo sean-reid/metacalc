@@ -32,7 +32,8 @@ TY_TEXT_END	.equ TY_CUT + LIST_LABEL_MAX + 2
 #endif
 
 TN_TITLE	.equ TY_R
-TN_L1		.equ TY_R + 8
+TN_TITLE_SIZE	.equ 8
+TN_L1		.equ TN_TITLE + TN_TITLE_SIZE
 TN_STRIDE	.equ 24
 TN_L2		.equ TN_L1 + TN_STRIDE
 TN_L3		.equ TN_L2 + TN_STRIDE

@@ -462,6 +462,8 @@ mod timer_spacing;
 mod try_mark;
 #[path = "app_pages/try_moves.rs"]
 mod try_moves;
+#[path = "app_pages/try_notices.rs"]
+mod try_notices;
 #[path = "app_pages/try_open.rs"]
 mod try_open;
 #[path = "app_pages/try_part.rs"]

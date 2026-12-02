@@ -11,8 +11,8 @@
 ;   NOTICE_PROOFS   "My proofs", "Not available yet"
 ;   NOTICE_PICK     "Verify", "Pick a library"
 ;   NOTICE_TRY      "Prove" and one or two lines the Try screen's refusals have, which try_notice_text
-;                   (kernel page, screen_try.inc) builds in NT_TITLE, NT_LINE and NT_MORE; the parameter
-;                   is the text's number
+;                   (kernel page, screen_try.inc) builds in NT_TITLE, NT_LINE and NT_MORE, whose sizes
+;                   screen_try_strings.inc checks every string against; the parameter is the text's number
 ; A number past NOTICE_PICK draws the error notice. F1, CLEAR and ENTER pop; every other key stays.
 
 NOTICE_LIST	.equ 0
@@ -27,9 +27,9 @@ NOTICE_ROW	.equ 3
 NT_TITLE	.equ APP_TEXT
 NT_TITLE_SIZE	.equ 17
 NT_LINE		.equ NT_TITLE + NT_TITLE_SIZE
-NT_LINE_SIZE	.equ 22
+NT_LINE_SIZE	.equ 23
 NT_MORE		.equ NT_LINE + NT_LINE_SIZE
-NT_MORE_SIZE	.equ 10
+NT_MORE_SIZE	.equ 14
 NT_END		.equ NT_MORE + NT_MORE_SIZE
 #if NT_END > (APP_TEXT + APP_TEXT_SIZE)
  .error "the notice's variables are longer than APP_TEXT"

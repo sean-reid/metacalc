@@ -63,6 +63,45 @@ try_failed2:
 	.db UI_FONT_CH_61, UI_FONT_CH_20, UI_FONT_CH_74, UI_FONT_CH_68, UI_FONT_CH_65, UI_FONT_CH_6f, UI_FONT_CH_72, UI_FONT_CH_65, UI_FONT_CH_6d, UI_FONT_CH_20, UI_FONT_CH_74, UI_FONT_CH_68, UI_FONT_CH_61, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_66, UI_FONT_CH_61, UI_FONT_CH_69, UI_FONT_CH_6c, UI_FONT_CH_65, UI_FONT_CH_64, 0
 try_failed3:
 	.db UI_FONT_CH_69, UI_FONT_CH_74, UI_FONT_CH_73, UI_FONT_CH_20, UI_FONT_CH_63, UI_FONT_CH_68, UI_FONT_CH_65, UI_FONT_CH_63, UI_FONT_CH_6b, 0
+; Every string a notice copies fits its buffer, a size in bytes with the 0: NT_TITLE_SIZE, NT_LINE_SIZE and NT_MORE_SIZE for the
+; texts try_notice_text builds (0 to TYT_REFUSED), TN_TITLE_SIZE and TN_STRIDE for the notice the screen draws itself (TYT_LIBRARY
+; to TYT_FAILED). A string runs to the label of the one after it.
+#macro TRY_FITS(string, after, size)
+#if (after - string) > size
+ .error "a notice string is longer than the buffer it is copied to"
+#endif
+#endmacro
+TRY_FITS(try_prove, try_axiom, TN_TITLE_SIZE)
+TRY_FITS(try_axiom, try_large1, NT_LINE_SIZE)
+TRY_FITS(try_large1, try_large2, NT_LINE_SIZE)
+TRY_FITS(try_large2, try_syntax1, NT_MORE_SIZE)
+TRY_FITS(try_syntax1, try_syntax2, NT_LINE_SIZE)
+TRY_FITS(try_syntax2, try_memory, NT_MORE_SIZE)
+TRY_FITS(try_memory, try_damaged1, NT_LINE_SIZE)
+TRY_FITS(try_damaged1, try_damaged2, NT_LINE_SIZE)
+TRY_FITS(try_damaged2, try_t_apply, NT_MORE_SIZE)
+TRY_FITS(try_t_apply, try_t_auto, NT_TITLE_SIZE)
+TRY_FITS(try_t_auto, try_t_tree, NT_TITLE_SIZE)
+TRY_FITS(try_t_tree, try_t_undo, NT_TITLE_SIZE)
+TRY_FITS(try_t_undo, try_unavailable, NT_TITLE_SIZE)
+TRY_FITS(try_unavailable, try_nothing, NT_LINE_SIZE)
+TRY_FITS(try_nothing, try_t_use, NT_LINE_SIZE)
+TRY_FITS(try_t_use, try_nomatch, NT_TITLE_SIZE)
+TRY_FITS(try_nomatch, try_distinct1, NT_LINE_SIZE)
+TRY_FITS(try_distinct1, try_distinct2, NT_LINE_SIZE)
+TRY_FITS(try_distinct2, try_big, NT_MORE_SIZE)
+TRY_FITS(try_big, try_refused, NT_LINE_SIZE)
+TRY_FITS(try_refused, try_library1, NT_LINE_SIZE)
+TRY_FITS(try_library1, try_library2, TN_STRIDE)
+TRY_FITS(try_library2, try_other1, TN_STRIDE)
+TRY_FITS(try_other1, try_other2, TN_STRIDE)
+TRY_FITS(try_other2, try_full1, TN_STRIDE)
+TRY_FITS(try_full1, try_full2, TN_STRIDE)
+TRY_FITS(try_full2, try_full3, TN_STRIDE)
+TRY_FITS(try_full3, try_failed1, TN_STRIDE)
+TRY_FITS(try_failed1, try_failed2, TN_STRIDE)
+TRY_FITS(try_failed2, try_failed3, TN_STRIDE)
+TRY_FITS(try_failed3, try_block, TN_STRIDE)
 try_block:
 tb_aply:
 	.db UI_KEY_FONT_CH_41, UI_KEY_FONT_CH_70, UI_KEY_FONT_CH_6C, UI_KEY_FONT_CH_79, 0
