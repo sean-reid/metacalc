@@ -102,7 +102,7 @@
 ; fm_cursor alone takes 726; fm_step takes 1,282 at the median and 6,393 at worst over every node of
 ; ring's largest statement, and 1,282 and 3,254 over prop's. fm_span with no fold takes 25,147 for every
 ; node of ring's largest statement, a pass over its tokens, and 13,252 for prop's; with two outermost folds
-; stale it takes 66,926 at worst there and 33,241 over prop's, which includes the pass that applies them,
+; stale it takes 66,956 at worst there and 33,271 over prop's, which includes the pass that applies them,
 ; and with a node hidden inside a fold 33,335 and 16,808. The ignored tests that measure them assert each
 ; figure. fm_fit takes 1,273,426 T-states (212 ms) at worst over ring, 76,212 at
 ; the median, and 27,285,530 (4.5 s) on the fixture's statement of 253 nested operators, whose every
