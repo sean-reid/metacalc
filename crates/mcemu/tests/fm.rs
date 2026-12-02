@@ -86,8 +86,14 @@ mod treenode;
 mod ui_support;
 #[path = "fm/unknown.rs"]
 mod unknown;
+#[path = "fm/unknown_clip.rs"]
+mod unknown_clip;
+#[path = "fm/unknown_cursor.rs"]
+mod unknown_cursor;
 #[path = "fm/unknown_draw.rs"]
 mod unknown_draw;
+#[path = "fm/unknown_fold.rs"]
+mod unknown_fold;
 #[path = "fm/unknown_refuse.rs"]
 mod unknown_refuse;
 #[path = "fm/unknown_store.rs"]
