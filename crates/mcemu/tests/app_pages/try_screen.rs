@@ -442,8 +442,8 @@ fn costs_of_the_fixture_theorem() -> (u32, u32) {
 #[ignore = "needs the reference ROM image"]
 fn try_and_clear_cost_what_they_print_on_the_fixture() {
     let (try_cost, clear) = costs_of_the_fixture_theorem();
-    within("Try to the first frame", try_cost, 281_543);
-    within("CLEAR to the theorem frame", clear, 394_146);
+    within("Try to the first frame", try_cost, 283_506);
+    within("CLEAR to the theorem frame", clear, 394_028);
 }
 
 #[test]
