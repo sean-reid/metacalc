@@ -5,7 +5,6 @@
 
 use crate::app::*;
 use crate::list_rig::within;
-use crate::realos::BASE;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_screen::*;
