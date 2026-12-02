@@ -162,9 +162,6 @@ pub fn watched(list: &mut Lister, label: &str, vars: &[(&str, u16)]) -> Wrote {
         if a >= sp.wrapping_sub(512) && a < sp {
             continue;
         }
-        if (crate::shellrig::HOOKS.0..crate::shellrig::HOOKS.1).contains(&w.pc) {
-            continue;
-        }
         if w.pc < 0x4000 {
             wrote.os.insert(a);
             continue;
@@ -220,10 +217,7 @@ fn idle_os_writes(site: &Site) -> BTreeSet<u16> {
         seen.extend(
             writes
                 .iter()
-                .filter(|w| {
-                    w.pc < crate::shellrig::HOOKS.0
-                        && !(w.addr >= sp.wrapping_sub(512) && w.addr < sp)
-                })
+                .filter(|w| w.pc < 0x4000 && !(w.addr >= sp.wrapping_sub(512) && w.addr < sp))
                 .map(|w| w.addr),
         );
         if let Some(scan) = held {
