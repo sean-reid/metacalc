@@ -10,21 +10,21 @@ use crate::support::{pack_all, parse};
 use crate::vars_rig::*;
 use std::sync::OnceLock;
 
-const KIND_TRY: u8 = 10;
-const KIND_NOTICE: u8 = 2;
-const NOTICE_TRY: u8 = 5;
-const KEY_CLEAR: u8 = 6;
-const KEY_UP: u8 = 1;
-const KEY_DOWN: u8 = 2;
-const KEY_ENTER: u8 = 5;
-const KEY_F1: u8 = 7;
-const KEY_F2: u8 = 8;
-const KEY_F3: u8 = 9;
-const KEY_F4: u8 = 10;
-const KEY_F5: u8 = 11;
-const REDRAW: u8 = 1;
-const PUSH: u8 = 2;
-const POP: u8 = 3;
+pub const KIND_TRY: u8 = 10;
+pub const KIND_NOTICE: u8 = 2;
+pub const NOTICE_TRY: u8 = 5;
+pub const KEY_CLEAR: u8 = 6;
+pub const KEY_UP: u8 = 1;
+pub const KEY_DOWN: u8 = 2;
+pub const KEY_ENTER: u8 = 5;
+pub const KEY_F1: u8 = 7;
+pub const KEY_F2: u8 = 8;
+pub const KEY_F3: u8 = 9;
+pub const KEY_F4: u8 = 10;
+pub const KEY_F5: u8 = 11;
+pub const REDRAW: u8 = 1;
+pub const PUSH: u8 = 2;
+pub const POP: u8 = 3;
 const AXIOM: u8 = 0;
 const SYNTAX: u8 = 2;
 const MEMORY: u8 = 3;
@@ -39,7 +39,7 @@ fn syntax_fixture() -> &'static Built {
     BUILT.get_or_init(|| around("try-syntax", &pack_all(&parse(&syntax_source()))))
 }
 
-fn caller_on(built: &'static Built, real: bool) -> Caller {
+pub fn caller_on(built: &'static Built, real: bool) -> Caller {
     if real {
         Caller::on_real_os(built)
     } else {
@@ -51,16 +51,16 @@ fn number_of(label: &str) -> u16 {
     with_model(SRC, "idi", |m| m.mirror.number(label) as u16)
 }
 
-fn number_in(src: &str, label: &str) -> u16 {
+pub fn number_in(src: &str, label: &str) -> u16 {
     with_model(src, "idi", |m| m.mirror.number(label) as u16)
 }
 
-fn frame_at(c: &mut Caller) -> u16 {
+pub fn frame_at(c: &mut Caller) -> u16 {
     c.app.label("SCR_STACK") + 16
 }
 
 /// The frame the theorem screen's Try pushes for assertion `n`, written at the second frame of the stack.
-fn put_frame(c: &mut Caller, n: u16) -> u16 {
+pub fn put_frame(c: &mut Caller, n: u16) -> u16 {
     let at = frame_at(c);
     let mut b = vec![KIND_TRY, 0];
     b.extend(n.to_le_bytes());
@@ -71,7 +71,7 @@ fn put_frame(c: &mut Caller, n: u16) -> u16 {
     at
 }
 
-fn stub(c: &mut Caller, label: &str, a: u8, hl: u16, ei: bool) -> Back {
+pub fn stub(c: &mut Caller, label: &str, a: u8, hl: u16, ei: bool) -> Back {
     let input = In {
         a,
         hl,
@@ -83,7 +83,7 @@ fn stub(c: &mut Caller, label: &str, a: u8, hl: u16, ei: bool) -> Back {
 }
 
 /// The bytes below the stack's top the call wrote, the caller's return address counted.
-fn depth(back: &Back) -> u16 {
+pub fn depth(back: &Back) -> u16 {
     let low = STACK_TOP - STACK_ROOM;
     let lowest = back
         .writes
@@ -95,7 +95,7 @@ fn depth(back: &Back) -> u16 {
     STACK_TOP - lowest
 }
 
-fn frame_bytes(c: &mut Caller, at: u16) -> Vec<u8> {
+pub fn frame_bytes(c: &mut Caller, at: u16) -> Vec<u8> {
     c.m().read_ram(at, 16)
 }
 
@@ -108,7 +108,7 @@ fn names(c: &mut Caller) -> Vec<Vec<u8>> {
         .collect()
 }
 
-fn leaves_the_machine(c: &mut Caller, what: &str, back: &Back, ei: bool, before: (u8, u8, u8)) {
+pub fn leaves_the_machine(c: &mut Caller, what: &str, back: &Back, ei: bool, before: (u8, u8, u8)) {
     assert_eq!(back.regs.iff1 != 0, ei, "{what}: interrupts");
     assert_eq!(back.ports.0, before.0, "{what}: port 5");
     assert_eq!(back.ports.1, BASE, "{what}: the entry page is mapped");
@@ -325,7 +325,7 @@ twin!(
 );
 
 /// The notice a key pushed, from the frame the framework is to push.
-fn pushed(c: &mut Caller) -> Vec<u8> {
+pub fn pushed(c: &mut Caller) -> Vec<u8> {
     let at = c.app.label("scr_new");
     c.m().read_ram(at, 16)
 }
