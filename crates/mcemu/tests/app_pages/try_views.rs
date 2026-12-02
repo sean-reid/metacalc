@@ -176,7 +176,7 @@ fn every_key_of_the_hyps_view(real: bool) {
         }
         let top = usize::from(w.frame()[FRAME_TOP]);
         same_cursor(&mut w, 1, last, top);
-        assert!(last + 1 <= top + page, "the last hypothesis is shown");
+        assert!(last < top + page, "the last hypothesis is shown");
         assert!(!w.key(DOWN, Key::Down), "Down at the last stays");
         assert!(!w.key(RIGHT, Key::Right), "Right at the last stays");
         if last > 0 {
