@@ -12,18 +12,24 @@ use mcui::canvas::STATEMENT_WIDTH;
 use mcui::fold::{fit_one, layout};
 
 pub const KIND_TRY: u8 = 10;
-const KEYS: [u8; 11] = [UP, DOWN, LEFT, RIGHT, ENTER, F1, F2, F3, F4, F5, LETTER];
+/// The keys the Candidates view ignores; the others push a notice or switch the view (try_views.rs).
+const KEYS: [u8; 5] = [UP, DOWN, LEFT, RIGHT, LETTER];
 
-/// The app and the model on the theorem screen of assertion `n`, the model listless.
+/// The app and the model on the theorem screen of assertion `n` of stage 0, the model listless.
 pub fn opened(built: &'static Built, real: bool, n: usize) -> Walker {
+    opened_on(built, real, 0, n)
+}
+
+/// `opened` for the list of `stage`.
+pub fn opened_on(built: &'static Built, real: bool, stage: usize, n: usize) -> Walker {
     let mut walker = if real {
-        let mut list = Lister::on_rom_of(built, 0);
+        let mut list = Lister::on_rom_of(built, stage);
         list.open_on_rom();
-        let mut walker = Walker::new(list, 0, built);
+        let mut walker = Walker::new(list, stage, built);
         walker.gap = 600_000;
         walker
     } else {
-        Walker::on_list(built, None, 0)
+        Walker::on_list(built, None, stage)
     };
     walker.mirrored = false;
     walker.list.ui.set_listless(true);
@@ -37,10 +43,10 @@ fn word(m: &mut Machine, at: u16) -> u16 {
     u16::from_le_bytes([b[0], b[1]])
 }
 
-type Vars = (Vec<(u8, Vec<u8>, Vec<u8>)>, u16);
+pub type Vars = (Vec<(u8, Vec<u8>, Vec<u8>)>, u16);
 
 /// Every variable of the OS's symbol table with its bytes, and the free bytes.
-fn variables(w: &mut Walker) -> Vars {
+pub fn variables(w: &mut Walker) -> Vars {
     let m = w.list.run.m();
     let (named, low) = (word(m, 0x9830), word(m, 0x982E));
     let mut at = 0xFE66;
@@ -64,7 +70,7 @@ fn variables(w: &mut Walker) -> Vars {
 
 /// `a` equals `b`, or the first variable and the offsets where its bytes differ are named.
 #[track_caller]
-fn same_vars(what: &str, a: &Vars, b: &Vars) {
+pub fn same_vars(what: &str, a: &Vars, b: &Vars) {
     assert_eq!(a.0.len(), b.0.len(), "{what}: the count of variables");
     for (x, y) in a.0.iter().zip(&b.0) {
         let at: Vec<usize> = (0..x.2.len().min(y.2.len()))
@@ -83,7 +89,7 @@ fn same_vars(what: &str, a: &Vars, b: &Vars) {
     assert_eq!(a.1, b.1, "{what}: free bytes");
 }
 
-fn names(w: &mut Walker) -> Vec<Vec<u8>> {
+pub fn names(w: &mut Walker) -> Vec<Vec<u8>> {
     variables(w)
         .0
         .into_iter()
@@ -95,7 +101,7 @@ fn names(w: &mut Walker) -> Vec<Vec<u8>> {
 /// The regions the screen's keys must not change, by the label file. In SCR_VARS the framework's scratch
 /// (scr_status, scr_vec, scr_de: the last dispatch's status, routine and DE) is zeroed, since it holds
 /// whichever routine ran last.
-fn regions(w: &mut Walker) -> Vec<Vec<u8>> {
+pub fn regions(w: &mut Walker) -> Vec<Vec<u8>> {
     let app = &mut w.list.run.shell.app;
     let scratch: Vec<u16> = ["scr_status", "scr_vec", "scr_de"]
         .iter()
@@ -119,7 +125,7 @@ fn regions(w: &mut Walker) -> Vec<Vec<u8>> {
 }
 
 /// The rows the model's fit gives the root goal, and whether it folds.
-fn shape(lib: &mcui::data::Lib, n: usize) -> (usize, bool) {
+pub fn shape(lib: &mcui::data::Lib, n: usize) -> (usize, bool) {
     let statement = lib.statement(n);
     let all = statement.all();
     let goal = all[statement.hyps.len()];
@@ -141,9 +147,9 @@ pub struct Counts {
 
 /// Try on each assertion of `ns`, then CLEAR: every frame is the model's, the session's two variables are
 /// there while the screen is, and nothing is left, nor any byte of free RAM taken, once it is gone.
-pub fn every(built: &'static Built, real: bool, ns: &[usize]) -> Counts {
+pub fn every(built: &'static Built, real: bool, stage: usize, ns: &[usize]) -> Counts {
     let lib = lib_of(built);
-    let mut walker = opened(built, real, ns[0]);
+    let mut walker = opened_on(built, real, stage, ns[0]);
     let mut counts = Counts::default();
     for (i, &n) in ns.iter().enumerate() {
         if i > 0 {
@@ -193,7 +199,7 @@ pub fn every(built: &'static Built, real: bool, ns: &[usize]) -> Counts {
 fn the_root_frame_of_every_assertion_of_the_proofs_fixtures_first_stage_is_the_models(real: bool) {
     let built = proofs_three();
     let end = built.stages[0].end;
-    let counts = every(built, real, &(0..end).collect::<Vec<_>>());
+    let counts = every(built, real, 0, &(0..end).collect::<Vec<_>>());
     println!("fixture of {end}: {counts:?}");
     assert_eq!(counts.screens + counts.notices, end);
     assert_eq!(
@@ -334,8 +340,8 @@ fn timed_try(walker: &mut Walker) -> u32 {
 
 /// The cost of Try to the first frame over `ns`, with the assertion each belongs to, for those that open
 /// the screen and not a notice.
-pub fn costs(built: &'static Built, real: bool, ns: &[usize]) -> Vec<(u32, usize)> {
-    let mut walker = opened(built, real, ns[0]);
+pub fn costs(built: &'static Built, real: bool, stage: usize, ns: &[usize]) -> Vec<(u32, usize)> {
+    let mut walker = opened_on(built, real, stage, ns[0]);
     let mut out = Vec::new();
     for (i, &n) in ns.iter().enumerate() {
         if i > 0 {
@@ -360,12 +366,23 @@ fn sample(first: usize, step: usize) -> Vec<usize> {
     (first..3326).step_by(step).collect()
 }
 
+/// Ring's list of the stage that holds all of it: every 97th assertion from the third, the goals of which are one
+/// row, two rows and, for one of them, folded.
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn the_root_frame_of_a_sample_of_the_shipped_library_is_the_models() {
-    let counts = every(shipped_staged(), true, &sample(3, 97));
+    let counts = every(shipped_staged(), true, 2, &sample(3, 97));
     println!("shipped sample: {counts:?}");
-    assert_eq!(counts, Counts::default());
+    assert_eq!(
+        counts,
+        Counts {
+            screens: 29,
+            notices: 6,
+            one_row: 19,
+            two_rows: 10,
+            folded: 1
+        }
+    );
 }
 
 #[test]
@@ -377,13 +394,16 @@ fn try_to_the_first_frame_costs_what_it_prints_on_ring() {
         .into_iter()
         .filter(|&n| lib.is_theorem(n) && !facts(&lib, n).large)
         .collect();
-    let mut all = costs(built, true, &ns);
+    let mut all = costs(built, true, 2, &ns);
     all.sort();
     let (median, worst) = (all[all.len() / 2], all[all.len() - 1]);
     println!(
         "ring sample of {}: median {median:?}, worst {worst:?}",
         all.len()
     );
+    assert_eq!((all.len(), median.1, worst.1), (29, 488, 2622));
+    within("ring median", median.0, 502_717);
+    within("ring worst", worst.0, 820_151);
 }
 
 /// T-states from CLEAR's key to the end of the blit of the theorem frame it draws, on the reference OS.

@@ -413,7 +413,11 @@ impl Walker {
                 () if at >= n + 5 => (LEFT, Key::Left),
                 () => (UP, Key::Up),
             };
-            assert!(self.key(scan, key), "the list moves");
+            assert!(
+                self.key(scan, key),
+                "the list moves: cursor {at}, asked for {n}, key {scan:02X}, at {:?}",
+                self.list.pos()
+            );
             self.hold_preview();
         }
     }

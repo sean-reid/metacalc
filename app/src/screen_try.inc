@@ -60,6 +60,7 @@ TY_P5		.equ TY_VARS + 25
 TY_IFF		.equ TY_VARS + 26
 TY_NTOK		.equ TY_VARS + 27
 TY_CLEN		.equ TY_VARS + 28
+TY_KID0		.equ TY_P5
 TY_VARS_USED	.equ TY_VARS + 29
 #if (TY_VARS_USED - TY_VARS) > TRY_VARS_SIZE
  .error "the Try screen's variables run past TRY_VARS_SIZE"

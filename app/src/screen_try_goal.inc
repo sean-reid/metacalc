@@ -110,8 +110,22 @@ tt_loop:
 	ld (TY_STK), hl
 	cp $FF
 	jr z, tt_child
+	cp $FD
+	jr nc, tt_jump
 	call tt_emit
 	ret nz
+	jr tt_loop
+tt_jump:
+	ld c, a
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	inc hl
+	ld (TY_STK), hl
+	ld (TY_TP), de
+	ld a, c
+	cp $FE
+	jr z, tt_child
 	jr tt_loop
 tt_done:
 	ld hl, (TY_TP)
@@ -213,6 +227,9 @@ tt_expand:
 	ld a, (TY_CLEN)
 	cp b
 	jr nz, tt_fail
+	call tt_order
+	jr z, tt_parts
+	jp tt_permute
 tt_parts:
 	ld a, b
 	or a
@@ -237,6 +254,139 @@ tt_ppush:
 	pop bc
 	ret nz
 	jr tt_parts
+
+; In: B = the parts of a shape in FM_SCRATCH + 128. Out: Z when its children come in the order of the term's
+; subterms, which is when child k stands at the k-th place; TY_CLEN = the children. Destroys AF CD E HL.
+tt_order:
+	ld hl, FM_SCRATCH + 128
+	ld c, b
+	ld d, 0
+	ld e, 0
+to_loop:
+	ld a, (hl)
+	inc hl
+	or a
+	jr z, to_next
+	inc d
+	cp d
+	jr z, to_next
+	ld e, 1
+to_next:
+	dec c
+	jr nz, to_loop
+	ld a, d
+	ld (TY_CLEN), a
+	ld a, e
+	or a
+	ret
+
+; In: B = the parts, TY_CLEN = the children, TY_TP just past the node's byte. The term holds the children in the
+; order of the axiom's hypotheses and the shape says where each stands, so each is pushed as a jump to its
+; start, last place first, under a seek to the node's end, which the node's parent finds the next subterm at.
+; Out: Z when pushed. Destroys every register but IY.
+tt_permute:
+	ld a, b
+	ld (TY_SYN), a
+	ld hl, (TY_TP)
+	ld (TY_KID0), hl
+	ld a, (TY_CLEN)
+	call tt_kidat
+	ld a, $FD
+	call tt_pushw
+	ret nz
+tp_loop:
+	ld a, (TY_SYN)
+	or a
+	ret z
+	dec a
+	ld (TY_SYN), a
+	ld e, a
+	ld d, 0
+	ld hl, FM_SCRATCH + 128
+	add hl, de
+	ld a, (hl)
+	or a
+	jr nz, tp_kid
+	ld hl, FM_SCRATCH + 1
+	add hl, de
+	ld a, (hl)
+	cp $FD
+	jp nc, tt_fail
+	call tt_push
+	ret nz
+	jr tp_loop
+tp_kid:
+	dec a
+	call tt_kidat
+	ld a, $FE
+	call tt_pushw
+	ret nz
+	jr tp_loop
+
+; In: A = a marker, HL = an offset. Pushes the marker over the offset's low byte over its high byte, so the marker
+; is popped first. Out: Z when pushed.
+tt_pushw:
+	push af
+	ld a, h
+	push hl
+	call tt_push
+	pop hl
+	jr nz, tw_fail
+	ld a, l
+	push hl
+	call tt_push
+	pop hl
+	jr nz, tw_fail
+	pop af
+	jp tt_push
+tw_fail:
+	pop af
+	or 1
+	ret
+
+; In: A = k, TY_KID0. Out: HL = where child k of the node starts, the end of the node for its last child plus one.
+; Destroys AF BC DE.
+tt_kidat:
+	ld hl, (TY_KID0)
+	or a
+	ret z
+	ld b, a
+tk_skip:
+	push bc
+	call tt_skip
+	pop bc
+	djnz tk_skip
+	ret
+
+; In: HL = the start of a subterm. Out: HL = its end. The arity of a syntax index is the engine's table in the
+; workspace, which the draw's ts_find found and no fm call has come after. Destroys AF BC DE.
+tt_skip:
+	ld c, 1
+tsk_next:
+	ld a, (hl)
+	inc hl
+	cp $80
+	jr nc, tsk_leaf
+	push hl
+	ld hl, (TY_BASE)
+	ld de, EG_ARITY
+	add hl, de
+	ld e, a
+	ld d, 0
+	add hl, de
+	ld a, (hl)
+	pop hl
+	add a, c
+	dec a
+	ld c, a
+	jr tsk_more
+tsk_leaf:
+	dec c
+tsk_more:
+	ld a, c
+	or a
+	jr nz, tsk_next
+	ret
 
 ; Empties fm's store, then puts the tokens and the tree and fits the statement to two rows: sets TY_ROWS. Out: Z when done.
 try_put:
