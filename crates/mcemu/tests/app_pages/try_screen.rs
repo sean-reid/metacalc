@@ -442,3 +442,41 @@ fn a_workspace_over_the_old_hook_addresses_leaves_the_rigs_hooks_and_counters() 
         "the counter counts on"
     );
 }
+
+/// A Try session and its CLEAR, with a write watch over the rig's counter block: every write is one of
+/// the rig's hooks bumping a counter, none is the OS's or the app's.
+fn only_the_hooks_write_the_counter_block(real: bool) {
+    let mut walker = opened(proofs_three(), real, 6);
+    let m = &mut walker.list.run.shell.app.m;
+    m.watch_writes(COUNTER_BLOCK.0, COUNTER_BLOCK.1);
+    assert!(walker.key(F4, Key::F4), "a frame is drawn");
+    assert_eq!(walker.list.run.top_kind(), KIND_TRY);
+    assert!(walker.key(CLEAR, Key::Clear), "CLEAR comes back");
+    let writes = walker.list.run.shell.app.m.take_writes();
+    assert!(
+        writes.len() >= 4,
+        "the hooks counted: {} writes",
+        writes.len()
+    );
+    let counters = COUNTERS.0..COUNTERS.1;
+    let hooks = HOOKS.0..HOOKS.1;
+    for w in &writes {
+        assert!(
+            counters.contains(&w.addr) && hooks.contains(&w.pc),
+            "a write to {:04X} by the instruction at {:04X}, not one of the rig's hooks",
+            w.addr,
+            w.pc
+        );
+    }
+}
+
+#[test]
+fn counters_written_by_hooks_only_stub() {
+    only_the_hooks_write_the_counter_block(false);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn counters_written_by_hooks_only_real() {
+    only_the_hooks_write_the_counter_block(true);
+}

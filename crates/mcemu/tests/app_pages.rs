@@ -316,6 +316,8 @@ mod real;
 mod realos;
 #[path = "common/regions.rs"]
 mod regions;
+#[path = "app_pages/rig_guards.rs"]
+mod rig_guards;
 #[path = "app_pages/rig_rest.rs"]
 mod rig_rest;
 #[path = "app_pages/room.rs"]
