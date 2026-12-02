@@ -23,6 +23,8 @@ mod model_state;
 mod realos;
 #[path = "try_session/rig.rs"]
 mod rig;
+#[path = "try_session/scan.rs"]
+mod scan;
 #[path = "try_session/screen.rs"]
 mod screen;
 #[allow(dead_code)]
@@ -33,6 +35,9 @@ mod step;
 #[allow(dead_code)]
 #[path = "reader/support.rs"]
 mod support;
+#[allow(dead_code)]
+#[path = "app_pages/table.rs"]
+mod table;
 #[allow(dead_code)]
 #[path = "ui/support.rs"]
 mod ui_support;

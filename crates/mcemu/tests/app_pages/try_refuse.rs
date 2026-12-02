@@ -8,10 +8,10 @@
 //! rules differ (see `opened_over`).
 
 use crate::app::Built;
+use crate::list_kind_rig::{count, table_of};
 use crate::list_rig::*;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
-use crate::list_kind_rig::{count, table_of};
 use crate::try_open::*;
 use crate::try_pending::{PHASE, settled_phases_of};
 use crate::try_screen::*;
@@ -117,7 +117,10 @@ fn opened_over(real: bool, model: &'static Built, marks: &[(&str, u8)]) -> Walke
         let n = number_in(built, label);
         let (at, shift) = (data + 2 + 10 + (n / 4) as u16, 2 * (n % 4));
         let byte = w.list.run.m().read_ram(at, 1)[0];
-        w.list.run.m().load_ram(at, &[byte & !(3 << shift) | (value << shift)]);
+        w.list
+            .run
+            .m()
+            .load_ram(at, &[byte & !(3 << shift) | (value << shift)]);
     }
     w
 }
@@ -127,14 +130,25 @@ fn opened_over(real: bool, model: &'static Built, marks: &[(&str, u8)]) -> Walke
 /// theorem the kernel rejected; where it does not, it holds the log and opens it.
 fn refuses(real: bool, labels: &[&str], marks: &[(&str, u8)], model_refuses: bool) {
     let bytes = log_for(rejecting(), &applying(labels));
-    let mut w = opened_over(real, if model_refuses { rejecting() } else { sound() }, marks);
+    let mut w = opened_over(
+        real,
+        if model_refuses { rejecting() } else { sound() },
+        marks,
+    );
     let theirs = SavedProof {
         library: 0,
-        bytes: log_for(if model_refuses { rejecting() } else { sound() }, &applying(labels)),
+        bytes: log_for(
+            if model_refuses { rejecting() } else { sound() },
+            &applying(labels),
+        ),
     };
     let model = w.list.ui.restore_proof(theirs);
     if model_refuses {
-        assert_eq!(model, Err(RestoreError::Unreadable(FAILED_TEXT)), "{labels:?}");
+        assert_eq!(
+            model,
+            Err(RestoreError::Unreadable(FAILED_TEXT)),
+            "{labels:?}"
+        );
     } else {
         assert_eq!(model, Ok(()), "the model opens {labels:?}");
     }
@@ -167,7 +181,11 @@ fn opens(real: bool, model: &'static Built, steps: &[(u8, u16)], marks: &[(&str,
     assert_eq!(w.frame()[PHASE], 1, "settled");
     let (_, held) = appvar(&mut w, &log_name(n)).expect("the log");
     assert_eq!(held[..9], ours[..9], "the open leaves the header");
-    assert_eq!(held[16..ours.len()], ours[16..], "the open leaves the steps");
+    assert_eq!(
+        held[16..ours.len()],
+        ours[16..],
+        "the open leaves the steps"
+    );
     assert!(w.key(CLEAR, Key::Clear));
     if steps.is_empty() {
         assert!(appvar(&mut w, &log_name(n)).is_none(), "no step, no AppVar");
@@ -178,8 +196,18 @@ fn opens(real: bool, model: &'static Built, steps: &[(u8, u16)], marks: &[(&str,
 
 fn a_proof_applying_a_failed_theorem_is_refused(real: bool) {
     refuses(real, &["bad"], &[("bad", FAILED)], true);
-    refuses(real, &["tw", "bad2"], &[("tw", CHECKED), ("bad2", FAILED)], true);
-    refuses(real, &["tw", "bad2"], &[("tw", FAILED), ("bad2", CHECKED)], true);
+    refuses(
+        real,
+        &["tw", "bad2"],
+        &[("tw", CHECKED), ("bad2", FAILED)],
+        true,
+    );
+    refuses(
+        real,
+        &["tw", "bad2"],
+        &[("tw", FAILED), ("bad2", CHECKED)],
+        true,
+    );
     refuses(real, &["good"], &[("good", FAILED)], false);
 }
 
@@ -195,13 +223,28 @@ fn refused_real() {
 }
 
 fn a_proof_with_no_failed_theorem_opens(real: bool) {
-    let all = [("good", FAILED), ("bad", FAILED), ("bad2", FAILED), ("tw", FAILED)];
+    let all = [
+        ("good", FAILED),
+        ("bad", FAILED),
+        ("bad2", FAILED),
+        ("tw", FAILED),
+    ];
     for value in [UNCHECKED, CHECKED, RESTING] {
         let marks = [("bad", value)];
         opens(real, sound(), &applying(&["bad"]), &marks);
     }
-    opens(real, sound(), &applying(&["tw", "bad2"]), &[("tw", CHECKED), ("bad2", UNCHECKED)]);
-    opens(real, rejecting(), &applying(&["good"]), &[("bad", FAILED), ("bad2", FAILED)]);
+    opens(
+        real,
+        sound(),
+        &applying(&["tw", "bad2"]),
+        &[("tw", CHECKED), ("bad2", UNCHECKED)],
+    );
+    opens(
+        real,
+        rejecting(),
+        &applying(&["good"]),
+        &[("bad", FAILED), ("bad2", FAILED)],
+    );
     opens(real, rejecting(), &[(0x80, 0x4000)], &all);
     opens(real, rejecting(), &[], &all);
 }
