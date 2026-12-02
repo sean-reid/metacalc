@@ -1,0 +1,128 @@
+; The Try screen's replay (screen_try.inc has the kind's header): the open of a saved proof and Undo with no valid copy
+; both leave the engine's session started and the log's steps still to apply, and the frame's byte 4 at TYF_REPLAY or
+; TYF_MARK. Each idle call then looks up the workspace and the log again with ts_find and applies one step with
+; eg_replay, so the shell looks for a key between every two steps; the draw of such a frame is the title with the
+; label and an empty body (screen_try_draw.inc), with an ellipsis after the label for TYF_MARK, which ty_phase picks
+; when the estimate of the whole replay passes 200 ms. Frame bytes 10 and 11 hold the log's length as it was before the
+; open grew it, which a replay that fails cuts it back to; 0 for an Undo, whose log is cut and kept.
+;
+; The estimate, in units of 256 T-states: 183 for the start and 3 for each syntax axiom (46,900 + 790 each) and 469 for
+; each step (120,000), over TY_BUSY_LINE = 4688 (1,200,000, 200 ms at 6 MHz). It reads the steps from the log's header
+; and the syntax axioms from the workspace, which the start has set.
+;
+; The replay ends when eg_replay answers 0. The goal is then the frame's byte 5, the log header's goal for an open and
+; the goal the undone group began on for an Undo, if that goal is open, else eg_following; eg_log_screen writes it to the
+; log and the frame is the settled Candidates view of it, as tyu_land leaves it. A log whose step does not replay (the
+; open's eg_open does not run the steps) is the notice "the saved proof is damaged", drawn by the screen itself, with the
+; workspace deleted and the log cut back to the length in bytes 10 and 11, or closed when they are 0.
+;
+; try_idle  In: HL = the frame. Out: SCR_STAY with carry clear when nothing is pending; SCR_STAY with carry set while
+;           steps are left; SCR_REDRAW with carry clear when the replay ended or failed. Destroys every register but IY.
+;           Interrupts and ports as the caller had them; no OS call but the lookups.
+; ty_phase  In: A = the log's step count, IX = the workspace. Out: A = TYF_REPLAY or TYF_MARK. Destroys BC DE HL.
+
+TY_BUSY_LINE	.equ 4688
+TY_START	.equ 183
+TY_PER_SYNTAX	.equ 3
+TY_PER_STEP	.equ 469
+
+ty_phase:
+	ld c, a
+	ld a, (ix + V_NSYN)
+	ld e, a
+	ld d, 0
+	ld h, d
+	ld l, e
+	add hl, hl
+	add hl, de
+	ld de, TY_START
+	add hl, de
+	ld de, TY_PER_STEP
+	ld a, c
+	or a
+	jr z, tp_sum
+	ld b, a
+tp_add:
+	add hl, de
+	djnz tp_add
+tp_sum:
+	ld de, TY_BUSY_LINE + 1
+	or a
+	sbc hl, de
+	ld a, TYF_MARK
+	ret nc
+	ld a, TYF_REPLAY
+	ret
+
+; In: A = a goal, FFh for none, TY_BASE. Out: A = that goal when it is open, else the first open goal, FFh for none.
+; Destroys every register but IY.
+ty_land:
+	ld c, a
+	ld ix, (TY_BASE)
+	call eg_goal
+	or a
+	jr nz, tl_after
+	inc hl
+	inc hl
+	ld a, (hl)
+	and 3
+	jr nz, tl_after
+	ld a, c
+	ret
+tl_after:
+	ld ix, (TY_BASE)
+	ld a, $FF
+	call eg_following
+	ld a, e
+	ret
+
+try_idle:
+	ld (TY_FRAME), hl
+	push hl
+	pop ix
+	ld a, (ix + TYF_OPEN)
+	cp TYF_REPLAY
+	jr c, ti_none
+	cp TYF_NOTICE
+	jr nc, ti_none
+	call ts_find
+	jr c, ti_bad
+	ld (TY_BASE), hl
+	ld (TY_LOG), de
+	ex de, hl
+	ld bc, 1
+	ld ix, (TY_BASE)
+	call eg_replay
+	cp EG_MORE
+	jr z, ti_more
+	or a
+	jr nz, ti_bad
+	ld ix, (TY_FRAME)
+	ld a, (ix + TYF_GOAL)
+	call ty_land
+	ld (TY_GOAL), a
+	jp tyu_land
+ti_more:
+	ld a, SCR_STAY
+	scf
+	ret
+ti_none:
+	xor a
+	ret
+ti_bad:
+	ld ix, (TY_FRAME)
+	ld l, (ix + TYF_LEN)
+	ld h, (ix + TYF_LEN + 1)
+	ld a, h
+	or l
+	jr z, ti_close
+	call ts_abort
+	jr ti_notice
+ti_close:
+	call ts_close
+ti_notice:
+	ld a, TYT_DAMAGED
+	call te_tnotice
+	ld a, SCR_REDRAW
+	or a
+	ret

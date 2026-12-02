@@ -28,8 +28,26 @@ TY_TEXT_END	.equ TY_CUT + LIST_LABEL_MAX + 2
  .error "the Try screen's title and counts do not fit R"
 #endif
 
+TN_TITLE	.equ TY_R
+TN_L1		.equ TY_R + 8
+TN_STRIDE	.equ 24
+TN_L2		.equ TN_L1 + TN_STRIDE
+TN_L3		.equ TN_L2 + TN_STRIDE
+#if (TN_L3 + TN_STRIDE) > TY_R_END
+ .error "the Try screen's notice does not fit R"
+#endif
+
 try_draw:
 	ld (TY_FRAME), hl
+	push hl
+	pop ix
+	ld a, (ix + TYF_OPEN)
+	cp TYF_REPLAY
+	jr c, td_settled
+	cp TYF_NOTICE
+	jp z, try_draw_notice
+	jp try_draw_pending
+td_settled:
 	inc hl
 	inc hl
 	ld e, (hl)
@@ -76,15 +94,7 @@ td_paint:
 	ld (hl), a
 	call tyf_ui_clear
 	call try_stage
-	ld hl, TY_RIGHT
-	call tyf_room
-	ld hl, TY_LABEL
-	ld de, TY_CUT
-	ld b, LIST_LABEL_MAX + 2
-	call tyf_ui_truncate
-	ld hl, TY_CUT
-	ld de, TY_RIGHT
-	call tyf_ui_title
+	call try_title
 	ld a, (TY_GOAL)
 	cp $FF
 	jr z, td_none
@@ -143,6 +153,130 @@ td_open:
 td_blank:
 	ld hl, STY_KEYS_NONE
 	jp tyf_ui_soft_keys
+
+; The title: the label of TY_LABEL cut to the room TY_RIGHT leaves, then TY_RIGHT. Destroys every register but IY.
+try_title:
+	ld hl, TY_RIGHT
+	call tyf_room
+	ld hl, TY_LABEL
+	ld de, TY_CUT
+	ld b, LIST_LABEL_MAX + 2
+	call tyf_ui_truncate
+	ld hl, TY_CUT
+	ld de, TY_RIGHT
+	jp tyf_ui_title
+
+; The frame of a replay under way: the label, an ellipsis after it when the frame is TYF_MARK, an empty body and blank
+; keys. In: IX = the frame.
+try_draw_pending:
+	ld e, (ix + TYF_OPEN)
+	ld l, (ix + 2)
+	ld h, (ix + 3)
+	ld (TY_NUM), hl
+	ld hl, 0
+	ld (APP_STAGE_TAG), hl
+	ld (TY_NOPEN), hl
+	ld a, e
+	push af
+	call tyf_ui_clear
+	call try_stage
+	pop af
+	ld hl, TY_RIGHT
+	ld (hl), 0
+	cp TYF_MARK
+	jr nz, tp_title
+	ld (hl), UI_FONT_CH_2026
+	inc hl
+	ld (hl), 0
+tp_title:
+	call try_title
+	ld hl, STY_KEYS_WAIT
+	jp tyf_ui_soft_keys
+
+; The notice this screen draws itself, the frame's byte 5 its text's number: the title, up to three lines centred from
+; row 2 for three and row 3 for fewer, and Back. In: IX = the frame.
+try_draw_notice:
+	ld hl, 0
+	ld (APP_STAGE_TAG), hl
+	ld a, (ix + TYF_GOAL)
+	push af
+	call tyf_ui_clear
+	ld hl, try_block
+	ld de, TY_TEXT
+	ld bc, TB_SIZE
+	ldir
+	pop af
+	ld c, a
+	add a, a
+	ld e, a
+	ld d, 0
+	ld hl, try_titles
+	add hl, de
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	ex de, hl
+	ld de, TN_TITLE
+	call try_copy
+	ld a, c
+	ld e, a
+	add a, a
+	add a, e
+	add a, a
+	ld e, a
+	ld d, 0
+	ld hl, try_lines
+	add hl, de
+	ld b, 3
+	ld de, TN_L1
+tn_copy:
+	push bc
+	push de
+	ld c, (hl)
+	inc hl
+	ld b, (hl)
+	inc hl
+	push hl
+	ld h, b
+	ld l, c
+	call try_copy
+	pop hl
+	pop de
+	ld bc, TN_STRIDE
+	ex de, hl
+	add hl, bc
+	ex de, hl
+	pop bc
+	djnz tn_copy
+	ld a, (TN_L3)
+	or a
+	ld a, 3
+	jr z, tn_rows
+	dec a
+tn_rows:
+	ld (TY_ROWS), a
+	ld hl, TN_L1
+	call tn_line
+	ld hl, TN_L2
+	call tn_line
+	ld hl, TN_L3
+	call tn_line
+	ld hl, TN_TITLE
+	ld de, STY_BLANK
+	call tyf_ui_title
+	ld hl, STY_KEYS_BACK
+	jp tyf_ui_soft_keys
+
+; In: HL = a line, TY_ROWS = its row. Draws it when it is not empty and moves TY_ROWS on.
+tn_line:
+	ld a, (hl)
+	or a
+	ret z
+	ld a, (TY_ROWS)
+	ld b, a
+	inc a
+	ld (TY_ROWS), a
+	jp tyf_ui_text_centered
 
 ; Copies the constant strings to TY_TEXT and builds TY_RIGHT ("N open"), TY_HYPS ("hyps: N") and the label of the
 ; theorem in TY_LABEL, which is empty when the reader refuses it. Destroys every register but IY.

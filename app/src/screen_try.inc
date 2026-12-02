@@ -43,6 +43,12 @@ TYF_VIEW	.equ 6
 TYF_AT		.equ 7
 TYF_TOP		.equ 8
 TYF_ROWS	.equ 9
+TYF_LEN		.equ 10
+TYF_READY	.equ 1
+TYF_REPLAY	.equ 2
+TYF_MARK	.equ 3
+TYF_NOTICE	.equ 4
+TY_KEPT		.equ 16
 
 TY_R		.equ APP_STAGE_DATA
 TY_R_END	.equ APP_STAGE + APP_STAGE_SIZE
@@ -95,6 +101,9 @@ TYT_NOMATCH	.equ 9
 TYT_DISTINCT	.equ 10
 TYT_BIG		.equ 11
 TYT_REFUSED	.equ 12
+TYT_LIBRARY	.equ 13
+TYT_FULL	.equ 14
+TYT_OTHER	.equ 15
 
 #ifdef LIBRARY
 tyf_ui_clear:
@@ -191,22 +200,97 @@ te_fresh:
 	jr z, te_open
 te_syntax:
 	ld a, TYT_SYNTAX
-	jr te_notice
+	jp te_notice
 te_open:
+	ld hl, (TY_NUM)
+	call ts_name_log
+	call ts_far_find
+	jr nc, te_go
+	call ts_count
+	cp TY_KEPT
+	ld a, TYT_FULL
+	jp nc, te_tnotice
+te_go:
 	ld hl, (TY_NUM)
 	call ts_open
 	or a
-	jr z, te_new
+	jp z, te_new
 	cp TS_SAVED
 	jr z, te_saved
 	cp TS_NO_RAM
 	ld a, TYT_MEMORY
-	jr z, te_notice
+	jp z, te_notice
 	ld a, TYT_DAMAGED
-	jr te_notice
+	jp te_notice
 te_saved:
-	call ts_close
+	ld ix, (TY_FRAME)
+	ld (ix + TYF_LEN), c
+	ld (ix + TYF_LEN + 1), b
+	call ts_find
+	jp c, te_lost
+	ld (TY_BASE), hl
+	ld (TY_LOG), de
+	ex de, hl
+	ld ix, (TY_FRAME)
+	ld c, (ix + TYF_LEN)
+	ld b, (ix + TYF_LEN + 1)
+	ld ix, (TY_BASE)
+	call eg_open
+	or a
+	jr z, te_opened
+	cp EG_BAD_LOG
+	jr nz, te_refused
+	ld a, b
+	cp EG_LOG_LIBRARY
+	ld a, TYT_LIBRARY
+	jr z, te_abort
+te_damaged:
 	ld a, TYT_DAMAGED
+	jr te_abort
+te_refused:
+	cp EG_CAP_HEAP
+	ld a, TYT_LARGE
+	jr z, te_abort
+	jr te_damaged
+te_opened:
+	ld hl, (TY_LOG)
+	ld bc, 9
+	add hl, bc
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	ld hl, (TY_NUM)
+	or a
+	sbc hl, de
+	ld a, TYT_OTHER
+	jr nz, te_abort
+	ld hl, (TY_LOG)
+	ld bc, 11
+	add hl, bc
+	ld e, (hl)
+	ld ix, (TY_FRAME)
+	ld (ix + TYF_GOAL), e
+	ld hl, (TY_LOG)
+	ld bc, TS_STEPS
+	add hl, bc
+	ld a, (hl)
+	ld ix, (TY_BASE)
+	call ty_phase
+	ld ix, (TY_FRAME)
+	ld (ix + TYF_OPEN), a
+	xor a
+	ret
+te_abort:
+	push af
+	ld ix, (TY_FRAME)
+	ld l, (ix + TYF_LEN)
+	ld h, (ix + TYF_LEN + 1)
+	call ts_abort
+	pop af
+	cp TYT_LIBRARY
+	jr z, te_tnotice
+	cp TYT_OTHER
+	jr z, te_tnotice
 	jr te_notice
 te_new:
 	call ts_find
@@ -265,6 +349,15 @@ te_notice:
 	xor a
 	ret
 
+; In: A = the notice text's number, TY_FRAME. Makes the frame this screen's own notice, which its draw puts up in up
+; to three lines. Out: A = 0. Destroys AF IX.
+te_tnotice:
+	ld ix, (TY_FRAME)
+	ld (ix + TYF_GOAL), a
+	ld (ix + TYF_OPEN), TYF_NOTICE
+	xor a
+	ret
+
 ; In: A = a text's number. Builds the notice's title, line and second line from the strings below.
 ; Out: A = 0. Destroys AF BC DE HL.
 try_notice_text:
@@ -281,7 +374,9 @@ try_notice_text:
 	ld de, NT_TITLE
 	call try_copy
 	pop af
+	ld e, a
 	add a, a
+	add a, e
 	add a, a
 	ld e, a
 	ld d, 0
@@ -319,14 +414,18 @@ try_titles:
 	.dw try_prove, try_prove, try_prove, try_prove, try_prove
 	.dw try_t_apply, try_t_auto, try_t_tree, try_t_undo
 	.dw try_t_use, try_t_use, try_t_use, try_t_use
+	.dw try_prove, try_prove, try_prove
 try_lines:
-	.dw try_axiom, tb_blank, try_large1, try_large2, try_syntax1, try_syntax2
-	.dw try_memory, tb_blank, try_damaged1, try_damaged2
-	.dw try_unavailable, tb_blank, try_unavailable, tb_blank, try_unavailable, tb_blank, try_nothing, tb_blank
-	.dw try_nomatch, tb_blank, try_distinct1, try_distinct2, try_big, tb_blank, try_refused, tb_blank
+	.dw try_axiom, tb_blank, tb_blank, try_large1, try_large2, tb_blank, try_syntax1, try_syntax2, tb_blank
+	.dw try_memory, tb_blank, tb_blank, try_damaged1, try_damaged2, tb_blank
+	.dw try_unavailable, tb_blank, tb_blank, try_unavailable, tb_blank, tb_blank, try_unavailable, tb_blank, tb_blank
+	.dw try_nothing, tb_blank, tb_blank, try_nomatch, tb_blank, tb_blank, try_distinct1, try_distinct2, tb_blank
+	.dw try_big, tb_blank, tb_blank, try_refused, tb_blank, tb_blank
+	.dw try_library1, try_library2, tb_blank, try_full1, try_full2, try_full3, try_other1, try_other2, tb_blank
 
 #include "screen_try_key.inc"
 #include "screen_try_step.inc"
+#include "screen_try_replay.inc"
 #include "screen_try_draw.inc"
 #include "screen_try_hyps.inc"
 #include "screen_try_goal.inc"
@@ -342,6 +441,9 @@ try_draw:
 	xor a
 	ret
 try_key:
+	xor a
+	ret
+try_idle:
 	xor a
 	ret
 #endif

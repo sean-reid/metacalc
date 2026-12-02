@@ -16,6 +16,23 @@ try_key:
 	push hl
 	pop ix
 	ld c, a
+	ld a, (ix + TYF_OPEN)
+	cp TYF_REPLAY
+	jr c, tyk_live
+	ld a, c
+	cp KEY_CLEAR
+	jr z, tyk_close
+	ld a, (ix + TYF_OPEN)
+	cp TYF_NOTICE
+	jr nz, tyk_stay
+	ld a, c
+	cp KEY_F1
+	jr z, tyk_close
+	cp KEY_ENTER
+	jr z, tyk_close
+	jr tyk_stay
+tyk_live:
+	ld a, c
 	ld b, (ix + TYF_VIEW)
 	ld e, (ix + TYF_GOAL)
 	or a

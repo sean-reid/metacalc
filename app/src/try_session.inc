@@ -318,6 +318,7 @@ ts_cut:
 	ld bc, EG_LOG_HEADER
 	add hl, bc
 	pop bc
+ts_cut_to:
 	ex de, hl
 	or a
 	sbc hl, de
@@ -334,6 +335,35 @@ ts_cut:
 	ld (hl), d
 	dec hl
 	ld (hl), e
+	ret
+
+ts_abort:
+	push hl
+	call ts_name_work
+	call ts_far_find
+	call nc, ts_far_delete
+	xor a
+	ld (ts_flag), a
+	ld hl, (ts_num)
+	call ts_name_log
+	call ts_far_find
+	jr c, ts_abort_end
+	ld a, b
+	or a
+	jr nz, ts_abort_end
+	ex de, hl
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	inc hl
+	pop bc
+	push hl
+	ld h, b
+	ld l, c
+	pop bc
+	jr ts_cut_to
+ts_abort_end:
+	pop hl
 	ret
 
 ts_count:

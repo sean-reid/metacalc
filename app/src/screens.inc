@@ -5,8 +5,8 @@
 ; theorem list, in screen_list.inc, kind 7, the theorem, in screen_theorem.inc, kind 8, the sections of a
 ; stage, in screen_sections.inc, and kind 9, the theorem's distinct-variable conditions, in screen_dist.inc, and kind 10, the proving screen Try opens, in
 ; screen_try.inc on the kernel page. Only
-; kind 6 has a land, list_land in screen_list_land.inc, and every other row's land is screen_ret. Kinds 5 and 6
-; have an idle routine, checking_idle and list_idle; the idle of the others is screen_idle.
+; kind 6 has a land, list_land in screen_list_land.inc, and every other row's land is screen_ret. Kinds 5, 6 and 10
+; have an idle routine, checking_idle, list_idle and try_idle_far; the idle of the others is screen_idle.
 ;
 ; Frames, 16 bytes: byte 0 the kind, the rest 0 but what the kind keeps there.
 ;   KIND_LIBRARIES  byte 1 the cursor, byte 2 the first row shown
@@ -52,7 +52,7 @@ screen_kinds:
 	.dw theorem_enter, theorem_draw, theorem_key, screen_ret, screen_idle
 	.dw sections_enter, sections_draw, sections_key, screen_ret, screen_idle
 	.dw dist_enter, dist_draw, dist_key, screen_ret, screen_idle
-	.dw try_enter_far, try_draw_far, try_key_far, screen_ret, screen_idle
+	.dw try_enter_far, try_draw_far, try_key_far, screen_ret, try_idle_far
 
 try_enter_far:
 	FAR_JUMP_KERNEL(try_enter)
@@ -60,6 +60,8 @@ try_draw_far:
 	FAR_JUMP_KERNEL(try_draw)
 try_key_far:
 	FAR_JUMP_KERNEL(try_key)
+try_idle_far:
+	FAR_JUMP_KERNEL(try_idle)
 
 screen_first:
 	.db KIND_LIBRARIES

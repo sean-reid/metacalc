@@ -78,7 +78,7 @@ tyk_use:
 	call eg_following
 	ld a, e
 	ld (TY_GOAL), a
-	jr tyu_land
+	jp tyu_land
 
 tyu_big:
 	ld c, TYT_BIG
@@ -108,7 +108,7 @@ tyu_push:
 
 tyk_undo:
 	call ts_find
-	jr c, tyu_nothing
+	jp c, tyu_nothing
 	ld (TY_BASE), hl
 	ld (TY_LOG), de
 	ex de, hl
@@ -117,7 +117,7 @@ tyk_undo:
 	ld a, (hl)
 	inc hl
 	or (hl)
-	jr z, tyu_nothing
+	jp z, tyu_nothing
 	ld hl, (TY_LOG)
 	ld ix, (TY_BASE)
 	call eg_restore
@@ -133,10 +133,24 @@ tyk_undo:
 	ld a, e
 	ld (TY_GOAL), a
 	ld hl, (TY_LOG)
-	ld bc, 0
 	ld ix, (TY_BASE)
-	call eg_replay
-	jr tyu_land
+	call eg_log_screen
+	ld ix, (TY_FRAME)
+	ld a, (TY_GOAL)
+	ld (ix + TYF_GOAL), a
+	xor a
+	ld (ix + TYF_LEN), a
+	ld (ix + TYF_LEN + 1), a
+	ld hl, (TY_LOG)
+	ld bc, TS_STEPS
+	add hl, bc
+	ld a, (hl)
+	ld ix, (TY_BASE)
+	call ty_phase
+	ld ix, (TY_FRAME)
+	ld (ix + TYF_OPEN), a
+	ld a, SCR_REDRAW
+	ret
 tyu_began:
 	ld a, e
 	ld (TY_GOAL), a
@@ -149,6 +163,9 @@ tyu_land:
 	ld a, (TY_GOAL)
 	ld (ix + TYF_GOAL), a
 	xor a
+	ld (ix + TYF_OPEN), TYF_READY
+	ld (ix + TYF_LEN), a
+	ld (ix + TYF_LEN + 1), a
 	ld (ix + TYF_VIEW), a
 	ld (ix + TYF_AT), a
 	ld (ix + TYF_TOP), a
@@ -156,4 +173,4 @@ tyu_land:
 	ret
 tyu_nothing:
 	ld c, TYT_UNDO
-	jr tyu_push
+	jp tyu_push
