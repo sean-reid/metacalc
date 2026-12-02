@@ -16,7 +16,6 @@ use mcui::{Key, SavedProof};
 
 pub const NOTICE_TRY: u8 = 5;
 const OVERHEAD: usize = 15;
-const TEXT_DAMAGED: u8 = 4;
 
 fn use_library() -> Vec<u8> {
     let mut src = String::new();
@@ -27,6 +26,11 @@ fn use_library() -> Vec<u8> {
     src += "${ rule.1 $e |- ( ph -> ps ) $. rule $a |- ps $. $}\n";
     src += "ax-id2 $a |- ( ph -> ( ps -> ps ) ) $.\n";
     src += "nv $p |- ( ch -> ch ) $= wch wch ax-id2 $.\n";
+    src +=
+        "${ unk.1 $e |- ( ph -> ( ch -> ch ) ) $. unk $p |- ( ch -> ch ) $= wch wch ax-id2 $. $}\n";
+    for k in 0..17 {
+        src += &format!("${{ k{k}.1 $e |- ph $. k{k} $p |- ph $= k{k}.1 $. $}}\n");
+    }
     crate::fixture::custom(&src)
 }
 
@@ -36,14 +40,14 @@ pub fn built() -> &'static Built {
 }
 
 /// The assertion number of the label `name`.
-fn number(name: &str) -> usize {
+pub fn number(name: &str) -> usize {
     let lib = lib_of(built());
     (0..lib.len())
         .find(|&i| lib.label(i) == name)
         .unwrap_or_else(|| panic!("the library has no {name}"))
 }
 
-fn log_name(n: usize) -> String {
+pub fn log_name(n: usize) -> String {
     format!("MP{n:04X}")
 }
 
@@ -74,7 +78,7 @@ pub fn appvar(w: &mut Walker, name: &str) -> Option<(u16, Vec<u8>)> {
     None
 }
 
-fn sum(bytes: &[u8]) -> u16 {
+pub fn sum(bytes: &[u8]) -> u16 {
     bytes
         .iter()
         .fold(0u16, |a, &b| a.wrapping_add(u16::from(b)))
@@ -98,14 +102,14 @@ pub fn saved(header: &[u8], n: usize, goal: u8, steps: &[(u8, u16)]) -> Vec<u8> 
 }
 
 /// The model's saved form of the proof in progress, or None when it holds none.
-fn model_bytes(w: &Walker) -> Option<Vec<u8>> {
+pub fn model_bytes(w: &Walker) -> Option<Vec<u8>> {
     w.list.ui.saved_proofs().next().map(|p| p.bytes.clone())
 }
 
 /// The log's bytes in the AppVar are the model's saved form for the same keys, and the rest of the AppVar, which
 /// is as long as the log can grow, is not read.
 #[track_caller]
-fn same_log(w: &mut Walker, n: usize, what: &str) {
+pub fn same_log(w: &mut Walker, n: usize, what: &str) {
     let (_, bytes) = appvar(w, &log_name(n)).expect("the log is there");
     assert_eq!(bytes.len(), 304, "{what}: the log is made whole");
     let steps = usize::from(u16::from_le_bytes([bytes[12], bytes[13]]));
@@ -122,7 +126,7 @@ fn same_log(w: &mut Walker, n: usize, what: &str) {
 }
 
 /// The bytes a refused step leaves as they were, by the label file: the session's tables and variables.
-fn session(w: &mut Walker) -> Vec<u8> {
+pub fn session(w: &mut Walker) -> Vec<u8> {
     let (_, work) = appvar(w, "MCWORK").expect("the workspace");
     let app = &mut w.list.run.shell.app;
     let at = |name: &str| usize::from(app.label(name));
@@ -147,7 +151,7 @@ fn session(w: &mut Walker) -> Vec<u8> {
 }
 
 /// The frame as text, for the one who reads the run.
-fn show(what: &str, frame: &[u8]) {
+pub fn show(what: &str, frame: &[u8]) {
     println!("{what}");
     for y in 0..64 {
         let row: String = (0..96)
@@ -212,8 +216,36 @@ fn frame_addr(w: &mut Walker) -> u16 {
     w.list.run.shell.app.label("SCR_STACK") + 16 * (depth - 1)
 }
 
+/// The blits from a key's tap until the one that equals `want`, the model's frame, which is the last of them and is
+/// checked; a replay draws its pending frame first.
+pub fn settled(w: &mut Walker, want: &[u8], what: &str) -> Vec<Vec<u8>> {
+    let mut frames = Vec::new();
+    for _ in 0..200 {
+        let frame = w.list.run.next_blit();
+        let done = frame == want;
+        frames.push(frame);
+        if done {
+            break;
+        }
+    }
+    same_frame(what, frames.last().expect("a frame"), want);
+    w.list.run.run(300_000);
+    assert_eq!(w.list.run.depth(), w.list.ui.depth(), "{what}: depth");
+    frames
+}
+
+/// Undo for the app and the model, which waits for the replay to settle. Returns how many frames the app drew.
+#[track_caller]
+pub fn undo_settled(w: &mut Walker, what: &str) -> usize {
+    w.list.ui.press(Key::F4);
+    w.list.log.push(Key::F4);
+    let want = w.list.shown();
+    w.tap(F4);
+    settled(w, &want, what).len()
+}
+
 /// Waits for the frame a tap draws and lets the blit finish.
-fn settle(w: &mut Walker) {
+pub fn settle(w: &mut Walker) {
     w.list.run.next_blit();
     w.list.run.run(300_000);
 }
@@ -270,7 +302,7 @@ pub fn seeded(real: bool, theorem: &str, steps: &[(u8, u16)], goal: u8) -> (Walk
 
 /// Enter or F1 on the hypothesis `hyp`, in the Hyps view, compared with the model.
 #[track_caller]
-fn use_hyp(w: &mut Walker, hyp: usize, scan: u8, key: Key) {
+pub fn use_hyp(w: &mut Walker, hyp: usize, scan: u8, key: Key) {
     assert!(w.key(F2, Key::F2), "the Hyps view");
     for _ in 0..hyp {
         assert!(w.key(DOWN, Key::Down));
@@ -342,11 +374,14 @@ fn use_finishes_a_theorem_whose_conclusion_is_a_hypothesis_and_undo_takes_it_bac
         "the free RAM is what it was less the AppVar"
     );
     assert!(appvar(&mut w, "MCWORK").is_none(), "the workspace is gone");
-    // A theorem with a saved log still gives the notice it gave.
+    // The proof Use saved opens by replay, finished, and leaves the log as it was.
+    w.list.ui.press(Key::F4);
+    w.list.log.push(Key::F4);
+    let want = w.list.shown();
     w.tap(F4);
-    w.list.run.run(3_000_000);
-    assert_eq!(w.list.run.top_kind(), KIND_NOTICE);
-    assert_eq!(w.frame()[..3], [KIND_NOTICE, NOTICE_TRY, TEXT_DAMAGED]);
+    assert!(settled(&mut w, &want, "Try on the saved proof").len() > 1);
+    assert_eq!(w.frame()[FRAME_GOAL], 0xFF, "the proof is finished");
+    assert!(w.key(CLEAR, Key::Clear));
     same_vars("the saved log is left as it is", &variables(&mut w), &after);
 }
 
@@ -453,7 +488,7 @@ fn boundary_real() {
 }
 
 /// The goals ax-mp's apply on the goal 0 of `two` leaves, as the engine and the model number them.
-const APPLY: fn(usize) -> (u8, u16) = |ax_mp| (0x80, ax_mp as u16);
+pub const APPLY: fn(usize) -> (u8, u16) = |ax_mp| (0x80, ax_mp as u16);
 
 fn two_goals_use_use_and_undo_follow_the_model_and_the_save_is_taken_each_time(real: bool) {
     let steps = [APPLY(number("ax-mp"))];
@@ -474,10 +509,13 @@ fn two_goals_use_use_and_undo_follow_the_model_and_the_save_is_taken_each_time(r
     );
     show("after the first Undo", &w.list.run.frame());
     same_log(&mut w, n, "after the first Undo");
-    assert!(w.key(F4, Key::F4), "Undo by replay, the copy being used");
+    assert!(
+        undo_settled(&mut w, "Undo by replay") > 1,
+        "a replay draws its pending frame"
+    );
     assert_eq!(w.frame()[FRAME_GOAL], 2);
     same_log(&mut w, n, "after the second Undo");
-    assert!(w.key(F4, Key::F4), "Undo of the seeded apply");
+    assert!(undo_settled(&mut w, "Undo of the seeded apply") > 1);
     assert_eq!(w.frame()[FRAME_GOAL], 0);
     same_log(&mut w, n, "after the third Undo");
     notice_and_back(&mut w, F4, Key::F4, "nothing left");
@@ -508,7 +546,7 @@ fn an_undo_after_a_refused_use_takes_back_the_step_before_it(real: bool) {
     assert_eq!(w.list.run.top_kind(), KIND_NOTICE);
     assert!(w.key(CLEAR, Key::Clear));
     let (session_was, vars) = (session(&mut w), variables(&mut w));
-    assert!(w.key(F4, Key::F4), "Undo with the copy gone replays");
+    assert!(undo_settled(&mut w, "Undo with the copy gone replays") > 1);
     assert_eq!(w.frame()[FRAME_GOAL], 2);
     same_log(&mut w, n, "after the Undo");
     assert_ne!(session(&mut w), session_was, "the step is taken back");
@@ -608,8 +646,8 @@ fn use_and_undo_cost_what_they_print() {
     }
 }
 
-const FRAME_GOAL: usize = 5;
-const FRAME_VIEW: usize = 6;
+pub const FRAME_GOAL: usize = 5;
+pub const FRAME_VIEW: usize = 6;
 
 fn the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the_goals_again(
     real: bool,
@@ -640,7 +678,7 @@ fn the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the
     assert_eq!(w.frame()[FRAME_GOAL], 1);
     show("after Undo", &w.list.run.frame());
     same_log(&mut w, n, "after the first Undo");
-    assert!(w.key(F4, Key::F4), "Undo by replay");
+    assert!(undo_settled(&mut w, "Undo by replay") > 1);
     assert_eq!(w.frame()[FRAME_GOAL], 0);
     same_log(&mut w, n, "after the second Undo");
 }

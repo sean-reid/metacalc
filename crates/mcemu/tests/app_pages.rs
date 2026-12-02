@@ -456,6 +456,8 @@ mod theorem_watch;
 mod tick;
 #[path = "app_pages/timer_spacing.rs"]
 mod timer_spacing;
+#[path = "app_pages/try_open.rs"]
+mod try_open;
 #[path = "app_pages/try_screen.rs"]
 mod try_screen;
 #[path = "app_pages/try_use.rs"]
