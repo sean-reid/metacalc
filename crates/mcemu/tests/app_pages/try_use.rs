@@ -503,19 +503,36 @@ fn undo_after_refusal_real() {
     an_undo_after_a_refused_use_takes_back_the_step_before_it(true);
 }
 
-fn the_putaway_with_a_step_taken_keeps_the_log_and_gives_the_workspace_back(real: bool) {
+/// A session on `one` left by 2nd+QUIT, with a step taken or not: the free RAM afterwards and the log if there is one.
+fn put_away_after(real: bool, step: bool) -> (u16, Option<(Vec<u8>, Option<Vec<u8>>)>) {
     let n = number("one");
     let mut w = opened(built(), real, n);
-    let before = variables(&mut w);
     assert!(w.key(F4, Key::F4));
-    use_hyp(&mut w, 0, ENTER, Key::Enter);
-    let want = model_bytes(&w).expect("the model holds the proof");
+    if step {
+        use_hyp(&mut w, 0, ENTER, Key::Enter);
+    }
+    let want = model_bytes(&w);
     put_away(&mut w.list.run, real);
     assert!(appvar(&mut w, "MCWORK").is_none(), "2nd+QUIT closes the session");
-    let (_, kept) = appvar(&mut w, &log_name(n)).expect("the log stays");
-    assert_eq!(kept, want, "the log is cut to the saved proof");
-    let after = variables(&mut w);
-    assert_eq!(usize::from(before.1 - after.1), OVERHEAD + want.len(), "free RAM");
+    let kept = appvar(&mut w, &log_name(n)).map(|(_, bytes)| (bytes, want));
+    (variables(&mut w).1, kept)
+}
+
+fn the_putaway_with_a_step_taken_keeps_the_log_and_gives_the_workspace_back(real: bool) {
+    let (bare, none) = put_away_after(real, false);
+    assert!(none.is_none(), "a proof with no step leaves no AppVar");
+    let (free, kept) = put_away_after(real, true);
+    let (bytes, want) = kept.expect("the log stays");
+    assert_eq!(Some(bytes.clone()), want, "the log is cut to the saved proof");
+    if real {
+        // After the reference OS has left the app its free memory pointers do not hold what they held in it.
+        return;
+    }
+    assert_eq!(
+        usize::from(bare - free),
+        OVERHEAD + bytes.len(),
+        "the free RAM is what the same putaway with no step leaves, less the AppVar"
+    );
 }
 
 #[test]
@@ -549,7 +566,11 @@ fn use_and_undo_cost_what_they_print() {
     assert!(w.key(ENTER, Key::Enter));
     let leave = cost(&mut w, CLEAR, Key::Clear, "CLEAR with a step taken");
     println!("Use {used}, Undo {undone}, CLEAR with a step {leave} T-states");
-    for (what, got, measured) in [("Use", used, 0), ("Undo", undone, 0), ("CLEAR", leave, 0)] {
+    for (what, got, measured) in [
+        ("Use", used, 219_404),
+        ("Undo", undone, 217_432),
+        ("CLEAR with a step", leave, 247_283),
+    ] {
         within(what, got, measured);
     }
 }
