@@ -227,7 +227,7 @@ fn same_with_variables(s: &T) -> T {
 /// A statement of `nodes` nodes in the model's count, holding unknowns: a chain of equalities.
 fn of_nodes(lab: &Lab, nodes: usize) -> Built {
     let leaf = |i: usize| {
-        if i % 3 == 0 {
+        if i.is_multiple_of(3) {
             T::U((i % 255) as u8)
         } else {
             T::V("ph")
