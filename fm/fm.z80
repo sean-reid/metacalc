@@ -451,7 +451,7 @@
 ; fm/step_body.inc is at the head of the draw page when FM_AT_PAGE_HEAD is defined (page_draw.inc)
 ; and is included here otherwise. fm/cu_prepare.inc and fm/trim.inc are in the normal flow below.
 ; fm/put.inc ends the file, and fm/unk_load.inc, fm/unk_draw.inc and fm/unk_tree.inc, the routines of
-; an unknown, follow it.
+; an unknown, and fm/unk_apply.inc, the fold of one, follow it.
 #include "fm/ram.inc"
 #include "fm/session.inc"
 #include "fm/open.inc"
@@ -478,3 +478,4 @@
 #include "fm/unk_load.inc"
 #include "fm/unk_draw.inc"
 #include "fm/unk_tree.inc"
+#include "fm/unk_apply.inc"

@@ -11,9 +11,17 @@ dw_unk_first:
 	jr dw_unk_put
 
 ; dw_ell for an unknown. in: the shadow registers active with HL' at the record's flags byte, D' = its
-; gap, AF' = its id byte in A. Starts a run as dw_ell does when the gap is not 1, then goes on to
+; gap, AF' = its id byte in A. A gap of 0 is a hidden unknown: it is passed over as dw_split passes a
+; hidden token. Otherwise starts a run as dw_ell does when the gap is not 1, then goes on to
 ; dw_unk_put.
 dw_unk_ell:
+	ld a,d
+	or a
+	jr nz,dw_unk_live
+	inc hl
+	dec b
+	jp dw_next
+dw_unk_live:
 	ex af,af'
 	push af
 	inc hl

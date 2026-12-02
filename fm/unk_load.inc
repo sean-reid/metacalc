@@ -31,12 +31,8 @@ lt_unk:
 	jp z,lt_bad
 	dec a
 	ld (fv_id),a
-	ld hl,fv_ub
-	call un_codes
-	ld (hl),0
-	ld hl,fv_ub
-	call ui_text_width
-	ld b,l
+	call un_width
+	ld b,a
 	ld a,(fv_prev)
 	ld d,a
 	ld c,FM_PAD_VAR
@@ -55,6 +51,17 @@ lt_unk:
 	inc hl
 	ld (fv_tokp),hl
 	jp lt_next
+
+; in: A = a number 0 to 254. out: A = the width in pixels ui_text_width gives "?" and the number's digits,
+; built in fv_ub. Destroys BC DE HL.
+un_width:
+	ld hl,fv_ub
+	call un_codes
+	ld (hl),0
+	ld hl,fv_ub
+	call ui_text_width
+	ld a,l
+	ret
 
 ; in: A = a number 0 to 254, HL = where to write. out: HL past the glyph codes of "?" and the number's
 ; decimal digits, with no leading zero. Destroys AF BC DE. Pushes 2 bytes.
