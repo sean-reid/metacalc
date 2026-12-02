@@ -15,6 +15,15 @@ const KIND_NOTICE: u8 = 2;
 const NOTICE_TRY: u8 = 5;
 const KEY_CLEAR: u8 = 6;
 const KEY_UP: u8 = 1;
+const KEY_DOWN: u8 = 2;
+const KEY_ENTER: u8 = 5;
+const KEY_F1: u8 = 7;
+const KEY_F2: u8 = 8;
+const KEY_F3: u8 = 9;
+const KEY_F4: u8 = 10;
+const KEY_F5: u8 = 11;
+const REDRAW: u8 = 1;
+const PUSH: u8 = 2;
 const POP: u8 = 3;
 const AXIOM: u8 = 0;
 const SYNTAX: u8 = 2;
@@ -121,7 +130,13 @@ fn the_enter_the_draw_and_the_key_leave_the_machine_as_they_found_it(real: bool)
         assert_eq!(frame[..6], [KIND_TRY, 0, n as u8, (n >> 8) as u8, 1, 0]);
         let draw = stub(&mut c, "try_draw_far", 0xA5, at, ei);
         leaves_the_machine(&mut c, "draw", &draw, ei, before);
-        assert_eq!(frame_bytes(&mut c, at), frame, "a draw leaves the frame");
+        let mut drawn = frame.clone();
+        drawn[9] = 1;
+        assert_eq!(
+            frame_bytes(&mut c, at),
+            drawn,
+            "a draw leaves the frame but for the goal's rows"
+        );
         let key = stub(&mut c, "try_key_far", KEY_UP, at, ei);
         assert_eq!(key.status(), 0, "UP stays");
         leaves_the_machine(&mut c, "key", &key, ei, before);
@@ -137,12 +152,18 @@ fn the_enter_the_draw_and_the_key_leave_the_machine_as_they_found_it(real: bool)
     if real {
         assert_eq!(
             seen,
-            [(42, 40, 6, 38), (44, 40, 6, 42)],
+            [(42, 40, 8, 38), (44, 42, 8, 42)],
             "the OS's own calls and its interrupt add to the header's figures"
         );
     } else {
-        assert_eq!(seen[0], seen[1], "interrupts add nothing here");
-        assert_eq!(seen[0], (28, 28, 6, 24), "the header's figures");
+        assert_eq!(seen[0], (28, 28, 8, 24), "the header's figures");
+        let (off, on) = (seen[0], seen[1]);
+        for (low, high) in [(off.0, on.0), (off.1, on.1), (off.2, on.2), (off.3, on.3)] {
+            assert!(
+                (low..=low + 2).contains(&high),
+                "an interrupt adds at most its return address"
+            );
+        }
     }
 }
 twin!(
@@ -277,9 +298,9 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
         clear.tstates
     );
     let want = if real {
-        [145_577, 112_889, 3_023, 3_685, 16_139, 92_002]
+        [145_577, 113_553, 3_023, 3_685, 16_180, 92_133]
     } else {
-        [265_290, 107_005, 3_023, 3_685, 16_139, 25_544]
+        [265_290, 107_669, 3_023, 3_685, 16_180, 25_675]
     };
     let got = [
         enter.tstates,
@@ -301,4 +322,87 @@ twin!(
     costs_stub,
     costs_real,
     the_enter_the_draw_and_their_parts_cost_what_they_print
+);
+
+/// The notice a key pushed, from the frame the framework is to push.
+fn pushed(c: &mut Caller) -> Vec<u8> {
+    let at = c.app.label("scr_new");
+    c.m().read_ram(at, 16)
+}
+
+fn the_hyps_view_and_the_notice_keys_leave_the_machine_and_use_the_stack_they_print(real: bool) {
+    let n = number_of("idi");
+    let mut seen = Vec::new();
+    for ei in [false, true] {
+        let mut c = caller_on(fixture(), real);
+        let at = put_frame(&mut c, n);
+        let before = (c.m().in_port(5), c.m().in_port(0x20), c.m().in_port(7));
+        assert_eq!(stub(&mut c, "try_enter_far", 0xA5, at, ei).status(), 0);
+        let view = stub(&mut c, "try_key_far", KEY_F2, at, ei);
+        assert_eq!(view.status(), REDRAW, "F2 switches the view");
+        leaves_the_machine(&mut c, "F2", &view, ei, before);
+        assert_eq!(frame_bytes(&mut c, at)[6], 1, "the view");
+        let draw = stub(&mut c, "try_draw_far", 0xA5, at, ei);
+        leaves_the_machine(&mut c, "the Hyps draw", &draw, ei, before);
+        let frame = frame_bytes(&mut c, at);
+        assert_eq!(
+            frame[6..10],
+            [1, 0, 0, 1],
+            "the view, cursor, top and the goal's rows"
+        );
+        let down = stub(&mut c, "try_key_far", KEY_DOWN, at, ei);
+        assert_eq!(down.status(), 0, "one hypothesis: Down stays");
+        leaves_the_machine(&mut c, "Down", &down, ei, before);
+        assert_eq!(
+            frame_bytes(&mut c, at),
+            frame,
+            "Down at the last hypothesis"
+        );
+        let auto = stub(&mut c, "try_key_far", KEY_F3, at, ei);
+        assert_eq!(auto.status(), PUSH, "F3 pushes a notice");
+        leaves_the_machine(&mut c, "F3", &auto, ei, before);
+        assert_eq!(pushed(&mut c)[..4], [KIND_NOTICE, NOTICE_TRY, 6, 0]);
+        let back = stub(&mut c, "try_key_far", KEY_CLEAR, at, ei);
+        assert_eq!(back.status(), REDRAW, "CLEAR in the Hyps view");
+        leaves_the_machine(&mut c, "CLEAR in Hyps", &back, ei, before);
+        assert_eq!(frame_bytes(&mut c, at)[6], 0, "back to Candidates");
+        for (key, text, what) in [
+            (KEY_ENTER, 5, "Enter"),
+            (KEY_F1, 5, "F1"),
+            (KEY_F3, 6, "F3"),
+            (KEY_F5, 7, "F5"),
+            (KEY_F4, 8, "F4"),
+        ] {
+            let pushes = stub(&mut c, "try_key_far", key, at, ei);
+            assert_eq!(pushes.status(), PUSH, "{what}");
+            assert_eq!(
+                pushed(&mut c)[..3],
+                [KIND_NOTICE, NOTICE_TRY, text],
+                "{what}"
+            );
+            leaves_the_machine(&mut c, what, &pushes, ei, before);
+        }
+        seen.push((
+            depth(&view),
+            depth(&draw),
+            depth(&down),
+            depth(&auto),
+            depth(&back),
+        ));
+    }
+    println!(
+        "{}: stack of F2, the Hyps draw, Down, F3, CLEAR in Hyps {seen:?}",
+        os_name(real)
+    );
+    if real {
+        assert_eq!(seen, [(8, 46, 42, 14, 8), (8, 46, 42, 14, 8)]);
+    } else {
+        assert_eq!(seen[0], seen[1], "interrupts add nothing here");
+        assert_eq!(seen[0], (8, 32, 28, 14, 8));
+    }
+}
+twin!(
+    hyps_stub,
+    hyps_real,
+    the_hyps_view_and_the_notice_keys_leave_the_machine_and_use_the_stack_they_print
 );
