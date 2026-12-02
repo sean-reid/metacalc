@@ -34,7 +34,7 @@ fn rank(phase: u8) -> u8 {
 pub fn live_frame(w: &mut Walker) -> Vec<u8> {
     let app = &mut w.list.run.shell.app;
     let stack = app.label("SCR_STACK");
-    let count = app.peek(app.label("scr_count"), 1)[0];
+    let count = app.m.read_ram(app.label("scr_count"), 1)[0].max(1);
     app.m.read_ram(stack + 16 * u16::from(count - 1), 16)
 }
 
@@ -94,4 +94,55 @@ pub fn undo_phases(w: &mut Walker, what: &str) -> Vec<u8> {
 #[track_caller]
 pub fn undo_settled(w: &mut Walker, what: &str) -> usize {
     undo_phases(w, what).len()
+}
+
+/// What a key to the settled frame cost on the reference OS at 6 MHz: the T-states from the tap's entry to scr_key to the
+/// phase turning settled, to the blit counter of the settled frame, and the phases of the frames drawn on the way.
+pub struct Replayed {
+    pub settled: u32,
+    pub total: u32,
+    pub phases: Vec<u8>,
+}
+
+/// The model has pressed `key`; the wait is on the phase byte, polled every 2,000 T-states.
+pub fn timed_replay(w: &mut Walker, scan: u8, key: Key) -> Replayed {
+    let (before, mut blits) = (w.list.shown(), w.list.run.blits());
+    w.list.ui.press(key);
+    w.list.log.push(key);
+    let want = w.list.shown();
+    w.list.run.shell.expect_model(before, want.clone());
+    let entered = crate::theorem_rig::tap(&mut w.list, scan);
+    let (mut phases, mut settled, mut replaying) = (Vec::new(), None, false);
+    for _ in 0..8_000 {
+        w.list.run.run(2_000);
+        let live = live_frame(w);
+        let phase = if live[0] == crate::try_screen::KIND_TRY {
+            live[PHASE]
+        } else {
+            0
+        };
+        let now = w.list.run.blits();
+        replaying |= phase == REPLAYING || phase == MARKED;
+        if phase == SETTLED && replaying && settled.is_none() {
+            settled = Some(w.list.run.m().clock());
+            blits = now;
+        }
+        if now > blits && phases.last() != Some(&phase) {
+            phases.push(phase);
+        }
+        if settled.is_some() && now > blits {
+            break;
+        }
+        if settled.is_none() {
+            blits = now;
+        }
+    }
+    let (settled, end) = (settled.expect("settled"), w.list.run.m().clock());
+    w.list.run.run(300_000);
+    same_frame("the settled frame", &w.list.run.frame(), &want);
+    Replayed {
+        settled: settled.wrapping_sub(entered.clock),
+        total: end.wrapping_sub(entered.clock),
+        phases,
+    }
 }
