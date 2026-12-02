@@ -68,7 +68,7 @@ done
 # Libraries whose apps hash to each signature trailer form (01 01 to 01 03, then 00), and to a
 # signature of 63 bytes, the signer's output being a function of the app's bytes alone. Length,
 # signature bytes, trailer.
-for entry in 45:63:01\ 01 4:64:00 5:64:01\ 01 6:64:01\ 02 10:64:01\ 03; do
+for entry in 7:63:00 6:64:00 4:64:01\ 01 2:64:01\ 02 3:64:01\ 03; do
 	len=${entry%%:*}
 	rest=${entry#*:}
 	want=${rest%%:*}
