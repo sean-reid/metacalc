@@ -486,6 +486,8 @@ mod try_screen;
 mod try_sweeps;
 #[path = "app_pages/try_sweeps_ship.rs"]
 mod try_sweeps_ship;
+#[path = "app_pages/try_undo_bad.rs"]
+mod try_undo_bad;
 #[path = "app_pages/try_use.rs"]
 mod try_use;
 #[path = "app_pages/try_views.rs"]
