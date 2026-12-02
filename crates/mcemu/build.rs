@@ -22,7 +22,7 @@ const ROUTINES: &[(&str, &str, &[&str])] = &[
     (
         "idle_script.z80",
         "idle_script.bin",
-        &["ENTRY=$B700", "STATE=$B800", "BLITS=$B500", "KEYS=$B530"],
+        &["ENTRY=$B700", "STATE=$B800", "BLITS=$BF80", "KEYS=$BF90"],
     ),
 ];
 

@@ -37,37 +37,55 @@ pub const NOTICE_PROOFS: u8 = 3;
 pub const NOTICE_PICK: u8 = 4;
 
 const TAP: u32 = 120_000;
-/// The rig's counters and hooks sit above the heap the stub OS gives a status table; boot_with
-/// asserts the heap ends below BLIT_HOOK, the lowest of them. The 12,012 assertion fixture ends
-/// it at A95Ch.
-pub const BLITS: u16 = 0xB500;
-const ENTERS: u16 = 0xB510;
-pub const FLAG: u16 = 0xB520;
-pub const SCR_KEYS: u16 = 0xB530;
-const WAITING: u16 = 0xB540;
-pub const IDLES: u16 = 0xB542;
-const ARMS: u16 = 0xB544;
-pub const ARM_HOOK: u16 = 0xB460;
+/// The rig's counters sit in RAM at the top of bank B, above anything the app's variables reach: the
+/// largest set is the workspace and the log, 8,100 bytes, on the end of the heap, and `at_rest` asserts
+/// the heap ends that far below them. A saveSScreen address would not do: a power down overwrites it. The
+/// hooks are code in the erased tail of the entry page's flash, which nothing can write.
+pub const COUNTERS: (u16, u16) = (0xBF80, 0xBF98);
+const SESSION_BYTES: u16 = 8_100;
+pub const BLITS: u16 = 0xBF80;
+const ENTERS: u16 = 0xBF82;
+pub const FLAG: u16 = 0xBF8E;
+pub const SCR_KEYS: u16 = 0xBF90;
+const WAITING: u16 = 0xBF92;
+pub const IDLES: u16 = 0xBF94;
+const ARMS: u16 = 0xBF96;
+/// The hooks' room: the last 448 bytes of the entry page, from `BLIT_HOOK` to the end of bank A.
+pub const HOOKS: (u16, u16) = (0x7E40, 0x8000);
+const BLIT_HOOK: u16 = 0x7E40;
+pub const ARM_HOOK: u16 = 0x7E60;
 /// The bytes of the hook on app_arm: the counter's five instructions, `ld a,(APP_SENTINEL_FRAME)` and `jp`.
 pub const ARM_HOOK_LEN: u16 = 15;
-const KEY_HOOK: u16 = 0xB4C0;
-const BLIT_HOOK: u16 = 0xB440;
-pub const ENTER_HOOK: u16 = 0xB560;
-const WAITING_HOOK: u16 = 0xB5D8;
-const IDLE_HOOK: u16 = 0xB5E8;
-/// The first and the end of the RAM the rig's counters and hooks use.
-pub const HOOKS: (u16, u16) = (BLIT_HOOK, 0xB600);
+const KEY_HOOK: u16 = 0x7EC0;
+pub const ENTER_HOOK: u16 = 0x7F60;
+const WAITING_HOOK: u16 = 0x7FD8;
+const IDLE_HOOK: u16 = 0x7FE8;
 pub const SAVE_SCREEN: u16 = 0x86EC;
 
-/// Loads a hook at `at`, which must end by `limit`, where the next hook or the end of the rig's RAM
-/// begins.
+/// Loads a hook into the entry page's flash at `at`, which must end by `limit`, where the next hook or
+/// the end of the page begins, over bytes the build left erased.
 fn put(m: &mut Machine, at: u16, limit: u16, code: &[u8]) {
     assert!(
         usize::from(at) + code.len() <= usize::from(limit),
         "the {} byte hook at {at:04X} runs past {limit:04X}",
         code.len()
     );
-    m.load_ram(at, code);
+    let off = usize::from(at - 0x4000);
+    let old = m.read_flash(BASE, off, code.len());
+    assert!(
+        old.iter().all(|&b| b == old[0]),
+        "the entry page is not blank at {at:04X}: the app has grown into the rig's hooks: {old:02X?}"
+    );
+    m.load_flash(BASE, off, code);
+}
+
+/// The bytes of the rig's hooks as the entry page holds them.
+pub fn hook_image(m: &mut Machine) -> Vec<u8> {
+    m.read_flash(
+        BASE,
+        usize::from(HOOKS.0 - 0x4000),
+        usize::from(HOOKS.1 - HOOKS.0),
+    )
 }
 
 /// The bytes scr_key and scr_idle start with: `ld c,id`, `ld hl,scr_patch`, `ld (hl),0`, `call scr_on_top`.
@@ -172,7 +190,7 @@ pub enum Enter {
 /// the counters of blits, of scr_key calls, of each kind's enter, of app_key_waiting and of
 /// scr_idle, and the failing enters `enter` asks for.
 pub fn install_hooks(m: &mut Machine, built: &Built, enter: Enter) {
-    m.load_ram(BLITS, &[0; (ENTER_HOOK - BLITS) as usize]);
+    m.load_ram(COUNTERS.0, &[0; (COUNTERS.1 - COUNTERS.0) as usize]);
     // scr_key starts `ld c,SCR_AT_KEY`, `ld hl,scr_patch`, `ld (hl),0`, `call scr_on_top`: ten bytes the
     // hook runs itself, after it has checked that the routine starts that way.
     let key = built.label("scr_key");
@@ -181,7 +199,7 @@ pub fn install_hooks(m: &mut Machine, built: &Built, enter: Enter) {
     let mut hook = vec![0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0xE1];
     hook.extend(entry_of(m, built, key, 0x04));
     hook.extend([0xC3, r0, r1]);
-    put(m, KEY_HOOK, BLITS, &hook);
+    put(m, KEY_HOOK, ENTER_HOOK, &hook);
     let [h0, h1] = KEY_HOOK.to_le_bytes();
     m.load_flash(BASE, usize::from(key - 0x4000), &[0xC3, h0, h1]);
     count_idle_point(m, built);
@@ -234,6 +252,8 @@ pub struct Shell {
     pub checked: Option<u16>,
     /// What the frame checks remember between frames.
     pub notes: crate::frame_rig::Notes,
+    /// The hooks' bytes as the rig wrote them; every stop checks the entry page still holds them.
+    hooks: Vec<u8>,
 }
 
 pub fn patch_slot(m: &mut Machine, built: &Built, kind: u8, slot: usize, to: u16) {
@@ -311,33 +331,24 @@ impl Shell {
             setup(m);
             let heap = m.heap_end();
             assert!(
-                heap < BLIT_HOOK,
-                "the stub heap ends at {heap:04X}, not below the rig's hooks at {BLIT_HOOK:04X}"
+                u32::from(heap) + u32::from(SESSION_BYTES) < u32::from(COUNTERS.0),
+                "the heap ends at {heap:04X}: a session's variables could reach the rig's counters"
             );
             install_hooks(m, built, enter);
         });
+        Shell::over(app)
+    }
+
+    /// A shell on an app whose machine `install_hooks` has been run on.
+    pub fn over(mut app: App) -> Shell {
+        let hooks = hook_image(&mut app.m);
         Shell {
             app,
             patience: 1,
             checked: None,
             notes: Default::default(),
+            hooks,
         }
-    }
-
-    /// Makes a variable over the RAM the rig's counters and hooks use, so that variables the app makes
-    /// later lie above them, and puts the hooks' bytes back. The stub OS fills a new variable's data with
-    /// A5h and puts it at the end of the heap, which a 7,700 byte workspace carries past `HOOKS.0`.
-    pub fn reserve_hooks(&mut self) {
-        self.at_rest();
-        let m = &mut self.app.m;
-        let end = m.heap_end();
-        assert!(end < HOOKS.0, "the heap ends at {end:04X}, over the hooks");
-        let hooks = m.read_ram(HOOKS.0, usize::from(HOOKS.1 - HOOKS.0));
-        let size = usize::from(HOOKS.1 - end) - 2;
-        m.create_var("RIGHOOKS", &vec![0; size])
-            .expect("the stub has room for the rig's reservation");
-        assert_eq!(m.heap_end(), HOOKS.1);
-        m.load_ram(HOOKS.0, &hooks);
     }
 
     /// Whether the CPU is inside a reader, fm or kernel call, where bank B can show the library's flash
@@ -364,6 +375,10 @@ impl Shell {
                 rest.steps
             );
         }
+        assert!(
+            hook_image(&mut self.app.m) == self.hooks,
+            "the entry page no longer holds the bytes of the rig's hooks"
+        );
         rest
     }
 

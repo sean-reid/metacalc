@@ -16,15 +16,6 @@ const KEYS: [u8; 11] = [UP, DOWN, LEFT, RIGHT, ENTER, F1, F2, F3, F4, F5, LETTER
 
 /// The app and the model on the theorem screen of assertion `n`, the model listless.
 pub fn opened(built: &'static Built, real: bool, n: usize) -> Walker {
-    let mut walker = opened_bare(built, real, n);
-    if !real {
-        walker.list.run.shell.reserve_hooks();
-    }
-    walker
-}
-
-/// `opened` with the rig's hooks open to the heap, as the shell tests had them.
-pub fn opened_bare(built: &'static Built, real: bool, n: usize) -> Walker {
     let mut walker = if real {
         let mut list = Lister::on_rom_of(built, 0);
         list.open_on_rom();
@@ -48,9 +39,7 @@ fn word(m: &mut Machine, at: u16) -> u16 {
 
 type Vars = (Vec<(u8, Vec<u8>, Vec<u8>)>, u16);
 
-/// Every variable of the OS's symbol table with its bytes, and the free bytes, but for the rig's own
-/// reservation (`Shell::reserve_hooks`), which holds its counters. A variable's bytes that lie over the
-/// rig's counters and hooks, which the reference OS's workspace does, read as zero.
+/// Every variable of the OS's symbol table with its bytes, and the free bytes.
 fn variables(w: &mut Walker) -> Vars {
     let m = w.list.run.m();
     let (named, low) = (word(m, 0x9830), word(m, 0x982E));
@@ -66,17 +55,7 @@ fn variables(w: &mut Walker) -> Vars {
         let name = m.read_ram(at - 6 - len, usize::from(len));
         let data = u16::from_le_bytes([b[3], b[2]]);
         let size = usize::from(word(m, data));
-        if name != b"SKOOHGIR" {
-            let mut bytes = m.read_ram(data + 2, size);
-            for at in HOOKS.0..HOOKS.1 {
-                if let Some(i) = usize::from(at).checked_sub(usize::from(data) + 2)
-                    && i < bytes.len()
-                {
-                    bytes[i] = 0;
-                }
-            }
-            out.push((b[6], name, bytes));
-        }
+        out.push((b[6], name, m.read_ram(data + 2, size)));
         at -= 7 + len;
     }
     let free = word(m, 0x9828) + 1 - word(m, 0x9824);
@@ -441,4 +420,25 @@ fn try_and_clear_cost_what_they_print_on_the_fixture() {
     let (try_cost, clear) = costs_of_the_fixture_theorem();
     within("Try to the first frame", try_cost, 281_543);
     within("CLEAR to the theorem frame", clear, 394_146);
+}
+
+#[test]
+fn a_workspace_over_the_old_hook_addresses_leaves_the_rigs_hooks_and_counters() {
+    let mut walker = opened(proofs_three(), false, 6);
+    let before = walker.list.run.blits();
+    assert!(walker.key(F4, Key::F4), "a frame is drawn");
+    assert_eq!(walker.list.run.top_kind(), KIND_TRY);
+    let m = &mut walker.list.run.shell.app.m;
+    let work = m.read_var("MCWORK").expect("the workspace exists");
+    let end = usize::from(work.pointer) + 2 + work.data.len();
+    assert!(
+        work.pointer < 0xB440 && end > 0xB600,
+        "MCWORK {:04X} to {end:04X} lies over where the hooks were",
+        work.pointer
+    );
+    assert!(walker.key(CLEAR, Key::Clear), "CLEAR comes back");
+    assert!(
+        walker.list.run.blits() >= before + 2,
+        "the counter counts on"
+    );
 }

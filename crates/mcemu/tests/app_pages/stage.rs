@@ -67,12 +67,7 @@ fn watched(built: &'static Built) -> Shell {
             hook_stub(m, built, stub, at);
         }
     });
-    Shell {
-        app,
-        patience: 1,
-        checked: None,
-        notes: Default::default(),
-    }
+    Shell::over(app)
 }
 
 fn key(shell: &mut Shell, scan: u8) {
