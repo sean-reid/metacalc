@@ -101,6 +101,8 @@ mod unknown_cursor;
 mod unknown_draw;
 #[path = "fm/unknown_fold.rs"]
 mod unknown_fold;
+#[path = "fm/unknown_page.rs"]
+mod unknown_page;
 #[path = "fm/unknown_refuse.rs"]
 mod unknown_refuse;
 #[path = "fm/unknown_replay.rs"]

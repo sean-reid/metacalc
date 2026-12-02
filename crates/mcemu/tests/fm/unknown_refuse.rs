@@ -8,6 +8,7 @@ use crate::putwatch::seed;
 use crate::rig::*;
 use crate::support::*;
 use crate::unknown::*;
+use crate::unknown_page::*;
 
 /// Everything of fm's store a refused call must leave: the counters, the tree store and the node
 /// rows in use as `store` has them, the selection, fv_nohdr and the headers.
@@ -63,7 +64,8 @@ fn refused_put(what: &str, fm: &mut Fm, tokens: &[u8], tree: &[u8], trailer: &[u
     let regs = fm.stage_unknowns(tokens, tree, trailer);
     seed(fm, "FV_UM", &[1]);
     let before = whole(fm, false);
-    let out = fm.rig.call("FM_PUT", regs);
+    let allowed = put_regions(fm, tokens.len());
+    let out = called(fm, "FM_PUT", regs, &allowed, what);
     assert_eq!(out.status(), status, "{what}");
     assert_eq!(out.bc >> 8, 0, "{what}: B");
     assert_eq!(whole(fm, false), before, "{what}: the store");
@@ -243,9 +245,14 @@ fn fm_nodes_refuses_a_leaf_of_ffh_a_leaf_cut_off_and_a_leaf_of_another_number() 
         let mut fm = one_leaf(&tree, &trailer);
         seed(&mut fm, "FV_UM", &[0]);
         let before = whole(&mut fm, true);
-        let out = fm.nodes();
+        let out = nodes_called(&mut fm, what);
         assert_eq!(out.status(), TREE, "{what}");
         assert_eq!(out.bc >> 8, 0, "{what}: B");
+        assert_eq!(
+            fm.memory("FV_UM", 1),
+            [1],
+            "{what}: the build began on a put statement with an unknown"
+        );
         let after = whole(&mut fm, true);
         assert_same(what, &after, &before);
         assert_eq!(fm.header().nodes, 0, "{what}: no table is built");
@@ -270,8 +277,13 @@ fn a_leaf_cut_off_after_a_good_tree_is_refused_too() {
     let regs = fm.stage_unknowns(&b.tokens, cut, &b.trailer);
     assert_eq!(fm.rig.call("FM_PUT", regs).status(), 0);
     assert_eq!(fm.select(0xFF).status(), 0);
+    seed(&mut fm, "FV_UM", &[0]);
     let before = whole(&mut fm, true);
-    assert_eq!(fm.nodes().status(), TREE);
+    assert_eq!(
+        nodes_called(&mut fm, "a cut leaf after a good tree").status(),
+        TREE
+    );
+    assert_eq!(fm.memory("FV_UM", 1), [1], "the build began on an unknown");
     let after = whole(&mut fm, true);
     assert_same("a cut leaf after a good tree", &after, &before);
 }

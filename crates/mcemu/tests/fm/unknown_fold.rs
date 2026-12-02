@@ -43,17 +43,6 @@ pub fn ellipsis_width() -> u8 {
     Font::builtin().glyph("ellipsis").unwrap().width() as u8
 }
 
-fn pad_of(token: &str) -> Pad {
-    let font = Font::builtin();
-    match (font.token_width(token), font.token_pad(token)) {
-        (Some(_), Some(pad)) => pad,
-        _ => Pad {
-            var: is_unknown(token),
-            ..Pad::default()
-        },
-    }
-}
-
 /// How many records of unknowns each state held.
 #[derive(Default, Clone, Copy, Debug)]
 pub struct Found {

@@ -91,7 +91,7 @@ impl Lab {
     }
 
     /// The byte or bytes of a syntax axiom in a tree.
-    fn index_bytes(&self, label: &str) -> Vec<u8> {
+    pub fn index_bytes(&self, label: &str) -> Vec<u8> {
         match self.syntax(label) {
             i if i < 127 => vec![i as u8],
             i => vec![0x7F, (i - 127) as u8],
@@ -130,6 +130,7 @@ fn pattern(label: &str) -> Vec<P> {
         "wn" => vec![C("-."), S(0)],
         "wal" => vec![C("A."), S(1), S(0)],
         "wceq" => vec![S(0), C("="), S(1)],
+        "cv" => vec![S(0)],
         _ => panic!("no pattern for {label}"),
     }
 }
@@ -151,6 +152,7 @@ fn shape(t: &T) -> Shape {
 }
 
 /// A statement as the host model has it and as the builder hands it to fm_put.
+#[derive(Clone)]
 pub struct Built {
     pub expr: Expr,
     pub tokens: Vec<u8>,
@@ -245,7 +247,7 @@ pub fn spans(expr: &Expr) -> Table {
 }
 
 /// The pad the model gives a token: the font's, or var for an unknown, as fold.rs's item does.
-fn pad_of(token: &str) -> Pad {
+pub fn pad_of(token: &str) -> Pad {
     let font = Font::builtin();
     match (font.token_width(token), font.token_pad(token)) {
         (Some(_), Some(pad)) => pad,
@@ -341,8 +343,8 @@ pub fn load_one(fm: &mut Fm, b: &Built, what: &str) {
     assert_eq!(out.status(), 0, "{what}: put");
     assert_eq!(count(out), 1, "{what}: B");
     assert_eq!(
-        fm.memory("FV_UNK", 1),
-        [0x80 | (b.tree.len() >> 8) as u8],
+        fm.memory("FV_UNK", 1)[0] != 0,
+        !b.trailer.is_empty(),
         "{what}: fv_unk"
     );
     assert_eq!(fm.select(0xFF).status(), 0, "{what}: select");
@@ -353,7 +355,7 @@ pub fn load_one(fm: &mut Fm, b: &Built, what: &str) {
 fn seed_unknown_state(fm: &mut Fm) {
     crate::putwatch::seed(fm, "FV_UM", &[1]);
     crate::putwatch::seed(fm, "FV_UB", &[0x5A; 5]);
-    crate::putwatch::seed(fm, "FV_UNK", &[0x7F]);
+    crate::putwatch::seed(fm, "FV_UNK", &[0]);
 }
 
 pub fn check_loaded(fm: &mut Fm, b: &Built, what: &str) {
