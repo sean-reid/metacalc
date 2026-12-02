@@ -2,11 +2,9 @@
 //! frame the app has, and the blit sends exactly the rows the partial draw wrote (all three are the rig's checks on
 //! every frame, with the mask from try_part.rs), and scr_patch holds the value the header gives the move.
 
-use crate::app::*;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_part::*;
-use crate::try_screen::*;
 use crate::try_views::{in_hyps, notice_and_back, same_cursor, screens, views_built};
 use mcui::Key;
 use std::collections::BTreeMap;
