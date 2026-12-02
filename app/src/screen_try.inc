@@ -21,6 +21,11 @@
 ; theorem: the axiom, "its statement is too large" (also for EG_CAP_HEAP), "it proves a syntax statement" (every
 ; other status of eg_start), "Not enough memory" for TS_NO_RAM and "the saved proof is damaged" for a log that is
 ; there, which ts_close closes again. A session that was opened is closed again by every refusal after ts_open.
+; A saved proof is scanned once eg_open has accepted the log and the theorem is the frame's, before the first slice: ty_failed
+; (screen_try_replay.inc) asks the status table, one lookup a step, and a step that applies a theorem marked failed is the
+; notice "the saved proof uses a theorem that failed its check", the log as it was. The model refuses on the library's own record
+; that the kernel rejected the theorem at export; the calculator knows only what a check marked, so a proof resting on a
+; rejected theorem no check has visited opens.
 ; A frame whose byte 4 is not 0 is entered again after a power down or an uncovering: it builds nothing.
 ; Stack, the stub's return address counted, interrupts off: the enter 28 bytes on the stub OS and 42 on the reference
 ; OS, a key 8 and CLEAR 24 and 38; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on
@@ -114,6 +119,7 @@ TYT_REFUSED	.equ 12
 TYT_LIBRARY	.equ 13
 TYT_FULL	.equ 14
 TYT_OTHER	.equ 15
+TYT_FAILED	.equ 16
 
 #ifdef LIBRARY
 tyf_ui_clear:
@@ -168,6 +174,8 @@ tyf_dec:
 	FAR_JUMP_ENTRY(app_dec16)
 tyf_push:
 	FAR_JUMP_ENTRY(screen_push_param)
+tyf_store_get:
+	FAR_JUMP_ENTRY(store_get)
 
 ; In: HL = the frame. Out: A = 0, or a status.
 try_enter:
@@ -278,6 +286,9 @@ te_opened:
 	sbc hl, de
 	ld a, TYT_OTHER
 	jr nz, te_abort
+	call ty_failed
+	ld a, TYT_FAILED
+	jr c, te_abort
 	ld hl, (TY_LOG)
 	ld bc, 11
 	add hl, bc
@@ -296,9 +307,7 @@ te_abort:
 	call ts_abort
 	pop af
 	cp TYT_LIBRARY
-	jr z, te_tnotice
-	cp TYT_OTHER
-	jr z, te_tnotice
+	jr nc, te_tnotice
 	jr te_notice
 te_new:
 	call ts_find
@@ -422,7 +431,7 @@ try_titles:
 	.dw try_prove, try_prove, try_prove, try_prove, try_prove
 	.dw try_t_apply, try_t_auto, try_t_tree, try_t_undo
 	.dw try_t_use, try_t_use, try_t_use, try_t_use
-	.dw try_prove, try_prove, try_prove
+	.dw try_prove, try_prove, try_prove, try_prove
 try_lines:
 	.dw try_axiom, tb_blank, tb_blank, try_large1, try_large2, tb_blank, try_syntax1, try_syntax2, tb_blank
 	.dw try_memory, tb_blank, tb_blank, try_damaged1, try_damaged2, tb_blank
@@ -430,6 +439,7 @@ try_lines:
 	.dw try_nothing, tb_blank, tb_blank, try_nomatch, tb_blank, tb_blank, try_distinct1, try_distinct2, tb_blank
 	.dw try_big, tb_blank, tb_blank, try_refused, tb_blank, tb_blank
 	.dw try_library1, try_library2, tb_blank, try_full1, try_full2, try_full3, try_other1, try_other2, tb_blank
+	.dw try_failed1, try_failed2, try_failed3
 
 #include "screen_try_key.inc"
 #include "screen_try_step.inc"

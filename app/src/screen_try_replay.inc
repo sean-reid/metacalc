@@ -32,6 +32,42 @@ TY_START	.equ 183
 TY_PER_SYNTAX	.equ 3
 TY_PER_STEP	.equ 625
 
+; In: TY_LOG, a log eg_open accepted. Out: carry set when a step applies an assertion the status table marks failed,
+; found one step at a time with store_get through tyf_store_get; a step that closes by a hypothesis is out of the
+; table's range, and a table that is absent or damaged marks nothing. Destroys every register but IY.
+ty_failed:
+	ld hl, (TY_LOG)
+	ld de, TS_STEPS
+	add hl, de
+	ld b, (hl)
+	inc b
+	ld de, EG_LOG_HEADER - TS_STEPS
+	add hl, de
+	jr tf_test
+tf_next:
+	inc hl
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	inc hl
+	push hl
+	push bc
+	ex de, hl
+	call tyf_store_get
+	ld e, b
+	pop bc
+	pop hl
+	or a
+	jr nz, tf_test
+	ld a, e
+	cp 2
+	scf
+	ret z
+tf_test:
+	djnz tf_next
+	or a
+	ret
+
 ty_phase:
 	ld c, a
 	ld a, (ix + V_NSYN)
