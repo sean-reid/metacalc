@@ -379,9 +379,8 @@ fn undo_replay_real() {
 fn the_seventeenth_proof_is_refused_and_a_kept_one_opens_whatever_the_count(real: bool) {
     let h = header();
     let log = |k: usize| saved(&h, number(&format!("k{k}")), 0xFF, &[(0x80, 0x4000)]);
-    for kept_proofs in [16usize, 15] {
-        let new = number(&format!("k{}", 16));
-        let mut w = opened(built(), real, new);
+    for (kept_proofs, opens) in [(16usize, 16usize), (15, 16), (16, 3)] {
+        let mut w = opened(built(), real, number(&format!("k{opens}")));
         for k in 0..kept_proofs {
             let bytes = log(k);
             plant(&mut w, &log_name(number(&format!("k{k}"))), &bytes);
@@ -391,17 +390,27 @@ fn the_seventeenth_proof_is_refused_and_a_kept_one_opens_whatever_the_count(real
                 .expect("the model holds it");
         }
         let before = variables(&mut w);
-        if kept_proofs == 16 {
-            assert!(w.key(F4, Key::F4), "the notice is drawn");
-            assert_eq!(w.list.run.top_kind(), KIND_TRY, "the screen's own notice");
-            assert_eq!(w.frame()[PHASE], 4);
-            same_vars("the 17th proof", &variables(&mut w), &before);
-            assert!(w.key(CLEAR, Key::Clear));
-            same_vars("back", &variables(&mut w), &before);
-        } else {
-            let frames = try_settled(&mut w, "the 16th proof opens");
-            assert_eq!(frames.len(), 1, "a new proof has no replay");
-            assert!(w.key(CLEAR, Key::Clear));
+        match (kept_proofs, opens) {
+            (16, 16) => {
+                assert!(w.key(F4, Key::F4), "the notice is drawn");
+                assert_eq!(w.list.run.top_kind(), KIND_TRY, "the screen's own notice");
+                assert_eq!(w.frame()[PHASE], 4);
+                same_vars("the 17th proof", &variables(&mut w), &before);
+                assert!(w.key(CLEAR, Key::Clear));
+                same_vars("back", &variables(&mut w), &before);
+            }
+            (15, _) => {
+                let frames = try_settled(&mut w, "the 16th proof opens");
+                assert_eq!(frames.len(), 1, "a new proof has no replay");
+                assert!(w.key(CLEAR, Key::Clear));
+            }
+            _ => {
+                let frames = try_settled(&mut w, "a kept proof opens at the limit");
+                assert!(frames.len() >= 2, "it replays: the pending frame first");
+                assert_eq!(w.frame()[PHASE], 1, "the screen is settled");
+                assert!(w.key(CLEAR, Key::Clear));
+                same_vars("closed", &variables(&mut w), &before);
+            }
         }
     }
 }
