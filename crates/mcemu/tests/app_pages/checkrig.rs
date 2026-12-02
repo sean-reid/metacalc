@@ -20,14 +20,14 @@ pub use scans_count::Scans;
 
 /// The counters of the kernel's entries and the code that counts them, in RAM the rig's hooks leave
 /// free. A hook keeps HL in `SAVED_HL`, so it writes nothing to the app's stack.
-pub const VERIFIES: u16 = 0xBE00;
-const CRC_BEGINS: u16 = 0xBE02;
-const CRC_CHUNKS: u16 = 0xBE04;
-const INITS: u16 = 0xBE06;
-const RESETS: u16 = 0xBE08;
-const REFS: u16 = 0xBE0A;
-const SAVED_HL: u16 = 0xBE0E;
-const HOOKS_AT: u16 = 0xBE10;
+pub const VERIFIES: u16 = 0xBB20;
+const CRC_BEGINS: u16 = 0xBB22;
+const CRC_CHUNKS: u16 = 0xBB24;
+const INITS: u16 = 0xBB26;
+const RESETS: u16 = 0xBB28;
+const REFS: u16 = 0xBB2A;
+const SAVED_HL: u16 = 0xBB2E;
+const HOOKS_AT: u16 = 0xBB30;
 /// The bytes of one hook: the count in 13 bytes and the 7 of the entry it replaced.
 const HOOK_LEN: u16 = 20;
 const KERNEL_ENTRIES: [(&str, u16); 6] = [
@@ -41,7 +41,7 @@ const KERNEL_ENTRIES: [(&str, u16); 6] = [
 /// The RAM the rig's counters and hooks occupy: the counters, the saved HL, the six hooks and the
 /// hook `fail_chunk` puts after them.
 pub const RIG_RAM: (u16, u16) = (VERIFIES, FAIL_CHUNK_AT + FAIL_CHUNK_LEN - VERIFIES);
-const FAIL_CHUNK_AT: u16 = 0xBE90;
+const FAIL_CHUNK_AT: u16 = 0xBBB0;
 const FAIL_CHUNK_LEN: u16 = 28;
 const _: () = assert!(HOOKS_AT + 6 * HOOK_LEN <= FAIL_CHUNK_AT);
 /// The byte of the OS flags that holds onInterrupt.
