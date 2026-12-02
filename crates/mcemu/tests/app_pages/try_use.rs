@@ -672,8 +672,8 @@ fn the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the
     }
     notice_and_back(&mut w, F5, Key::F5, "Tree with no goal");
     assert!(
-        w.key(F4, Key::F4),
-        "Undo opens goal 1 again, which holds the unknown"
+        undo_settled(&mut w, "Undo opens goal 1 again, which holds the unknown") > 1,
+        "a replay draws its pending frame"
     );
     assert_eq!(w.frame()[FRAME_GOAL], 1);
     show("after Undo", &w.list.run.frame());
