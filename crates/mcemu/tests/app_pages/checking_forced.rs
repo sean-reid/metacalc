@@ -170,20 +170,24 @@ pub fn force_class(
     (found, d.unreachable)
 }
 
-/// For each class at speed 0 and 1, how many of its deepest instructions have the timer's interrupt pending
-/// without running the clock on, and how many only after it.
-const WAITS: [(Class, [(usize, usize); 2]); 11] = [
-    (Class::StepStays, [(0, 36), (0, 36)]),
-    (Class::StepRedraws, [(36, 0), (0, 36)]),
-    (Class::Chunk, [(3, 7), (3, 7)]),
-    (Class::EndsCrcRun, [(1, 0), (1, 0)]),
-    (Class::Finishing, [(36, 0), (0, 36)]),
-    (Class::AfterFinish, [(0, 21), (0, 21)]),
-    (Class::StopOn, [(11, 0), (0, 11)]),
-    (Class::PausedStep, [(11, 0), (0, 11)]),
-    (Class::PausedRead, [(11, 0), (11, 0)]),
-    (Class::FailedStep, [(0, 36), (0, 36)]),
-    (Class::Damaged, [(10, 0), (10, 0)]),
+/// For each class, how many deepest instructions it has and, at speed 0 and 1, the fewest of them that have
+/// the timer's interrupt pending without running the clock on. Both outcomes are the same behaviour: the
+/// timer ticks on a fixed grid of the clock (55,666 T-states at speed 0), so where a tick falls in a call
+/// depends on every T-state run since the boot, and the rig's hooks, which cost a T-state more per
+/// instruction in flash than in RAM, move it. The floors are the instructions that follow a kernel call,
+/// which runs with interrupts off for longer than the grid's period, so a tick is always pending there.
+const WAITS: [(Class, usize, [usize; 2]); 11] = [
+    (Class::StepStays, 36, [0, 0]),
+    (Class::StepRedraws, 36, [0, 0]),
+    (Class::Chunk, 10, [3, 3]),
+    (Class::EndsCrcRun, 1, [1, 1]),
+    (Class::Finishing, 36, [0, 0]),
+    (Class::AfterFinish, 21, [0, 0]),
+    (Class::StopOn, 11, [0, 0]),
+    (Class::PausedStep, 11, [0, 0]),
+    (Class::PausedRead, 11, [11, 11]),
+    (Class::FailedStep, 36, [0, 0]),
+    (Class::Damaged, 10, [10, 10]),
 ];
 
 /// The classes whose every deepest instruction runs with interrupts off.
@@ -226,8 +230,22 @@ fn an_interrupt_at_a_deepest_instruction_of_each_idle_call_adds_what_its_handler
         "classes whose masked depth is their top: {masked_top:?}"
     );
     assert_eq!(
-        waits,
-        WAITS.into_iter().collect::<BTreeMap<_, _>>(),
-        "the deepest instructions with the timer pending by itself and after the clock ran on"
+        waits.keys().copied().collect::<Vec<_>>(),
+        WAITS.map(|c| c.0).to_vec(),
+        "every class has deepest instructions"
     );
+    for (class, total, floors) in WAITS {
+        for (speed, floor) in floors.into_iter().enumerate() {
+            let (pending, waited) = waits[&class][speed];
+            assert_eq!(
+                pending + waited,
+                total,
+                "{class:?} at speed {speed}: the deepest instructions"
+            );
+            assert!(
+                pending >= floor,
+                "{class:?} at speed {speed}: {pending} have the timer pending by itself, at least {floor} follow a kernel call"
+            );
+        }
+    }
 }
