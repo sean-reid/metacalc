@@ -134,9 +134,11 @@ fn replay(real: bool, steps: usize, marked: bool, down: Option<usize>) -> (Vec<u
 
 fn a_power_down_in_a_replay_ends_where_an_undisturbed_one_does(real: bool) {
     let long = longest();
+    let under = crate::try_mark::line_steps(real) - 1;
+    assert!(under > 2, "a replay of several steps has no mark: {under}");
     for (steps, marked, down) in [
-        (8, false, 0),
-        (8, false, 2),
+        (under, false, 0),
+        (under, false, 2),
         (long, true, 0),
         (long, true, 9),
     ] {

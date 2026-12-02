@@ -9,8 +9,8 @@
 ; hold the log's length as it was before the open grew it, which a replay that fails cuts it back to; 0 for an Undo,
 ; whose log is cut and kept.
 ;
-; The estimate, in units of 256 T-states: 183 for the start and 3 for each syntax axiom (46,900 + 790 each) and 469 for
-; each step (120,000), over TY_BUSY_LINE = 4688 (1,200,000, 200 ms at 6 MHz). It reads the steps from the log's header
+; The estimate, in units of 256 T-states: 183 for the start and 3 for each syntax axiom (46,900 + 790 each) and 625 for
+; each step (160,000), over TY_BUSY_LINE = 4688 (1,200,000, 200 ms at 6 MHz). It reads the steps from the log's header
 ; and the syntax axioms from the workspace, which the start has set.
 ;
 ; The replay ends when eg_replay answers 0. The goal is then the frame's byte 5, the log header's goal for an open and
@@ -30,7 +30,7 @@
 TY_BUSY_LINE	.equ 4688
 TY_START	.equ 183
 TY_PER_SYNTAX	.equ 3
-TY_PER_STEP	.equ 469
+TY_PER_STEP	.equ 625
 
 ty_phase:
 	ld c, a

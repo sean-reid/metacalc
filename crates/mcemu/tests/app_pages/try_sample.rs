@@ -172,6 +172,7 @@ fn figures(what: &str, mut all: Vec<Sample>, design: [f64; 3]) -> [u32; 3] {
 }
 
 const LINE: u32 = 1_200_000;
+const EARLY: u32 = 900_000;
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding ring.mclib and ring.mm>"]
@@ -224,13 +225,14 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
         counted.push(all.iter().filter(|s| s.total > LINE).count());
         counted.push(all.iter().filter(|s| s.total > LINE && !s.marked).count());
         counted.push(all.iter().filter(|s| s.total <= LINE && s.marked).count());
+        counted.push(all.iter().filter(|s| s.total <= EARLY && s.marked).count());
     }
     let got = figures("Try on a saved proof", tries, [151.0, 1243.0, 2679.0]);
     let undone = figures("Undo by replay", undos, [144.0, 1236.0, 2672.0]);
     assert_eq!(count, PINS.0, "the proofs of the sample");
     assert_eq!(
         counted, COUNTS,
-        "over 200 ms, without the mark, marked under 200 ms: Try and Undo"
+        "over 200 ms, without the mark, marked under 200 ms, marked under 150 ms: Try and Undo"
     );
     for (i, what) in ["median", "p99", "worst"].iter().enumerate() {
         within(&format!("Try {what}"), got[i], PINS.1[i]);
@@ -244,4 +246,4 @@ const PINS: (usize, [u32; 3], [u32; 3]) = (
     [890_686, 4_451_434, 12_249_940],
     [766_141, 4_191_779, 11_751_437],
 );
-const COUNTS: [usize; 6] = [40, 16, 0, 33, 12, 0];
+const COUNTS: [usize; 8] = [43, 4, 0, 0, 35, 8, 2, 0];
