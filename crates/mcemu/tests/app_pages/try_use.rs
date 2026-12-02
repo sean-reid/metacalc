@@ -169,7 +169,7 @@ pub fn show(what: &str, frame: &[u8]) {
 
 /// An engine entry called on the kernel page with the workspace at `ix`, from the machine where the shell waits for a
 /// key, which keeps its registers.
-fn engine(w: &mut Walker, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> u8 {
+pub fn engine(w: &mut Walker, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> u8 {
     let app = &mut w.list.run.shell.app;
     let saved = app.m.regs();
     let bank = app.m.in_port(0x06);

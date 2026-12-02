@@ -16,18 +16,33 @@ use mcui::{Key, SavedProof};
 
 const OP1: u16 = 0x8478;
 const STOP: u16 = 0x7FE0;
+/// The driver and the stack of an OS call: the 69 bytes of saveSScreen the screens leave free. The app's own driver
+/// and stack lie inside the variables' heap, which a call that deletes a variable moves under the stack.
+const CALL_DRIVER: u16 = 0x8986;
+const CALL_STACK: u16 = 0x89CB;
 
 /// Runs the app's own entry-page routines `labels` in turn with HL = `hl` and OP1 = the AppVar `name`, from the machine
 /// where the shell waits for a key, which keeps its registers. Returns DE of the last.
-fn os_calls(w: &mut Walker, labels: &[&str], name: &str, hl: u16) -> u16 {
+pub fn os_calls(w: &mut Walker, labels: &[&str], name: &str, hl: u16) -> u16 {
     w.list.run.shell.at_rest();
+    os_calls_here(w, labels, name, hl)
+}
+
+/// `os_calls` from wherever the machine is stopped, with the registers and the bank in port 6 as it found them.
+pub fn os_calls_here(w: &mut Walker, labels: &[&str], name: &str, hl: u16) -> u16 {
+    os_run(w, labels, name, [0x1234, 0x1234, hl]).de
+}
+
+/// The routines `labels` in turn from the registers `[bc, de, hl]`; the registers the last one left.
+pub fn os_run(w: &mut Walker, labels: &[&str], name: &str, [bc, de, hl]: [u16; 3]) -> mcemu::Regs {
     let app = &mut w.list.run.shell.app;
     let mut op1 = vec![0x15u8];
     op1.extend(name.bytes());
     op1.push(0);
     app.poke(OP1, &op1);
     let saved = app.m.regs();
-    let (driver, stack) = (app.driver, app.stack);
+    let bank = app.m.in_port(0x06);
+    let (driver, stack) = (CALL_DRIVER, CALL_STACK);
     let mut code = Vec::new();
     for label in labels {
         let [l, h] = app.label(label).to_le_bytes();
@@ -39,8 +54,8 @@ fn os_calls(w: &mut Walker, labels: &[&str], name: &str, hl: u16) -> u16 {
     m.out_port(0x06, crate::realos::BASE);
     m.set_regs(&mcemu::Regs {
         af: 0xFF,
-        bc: 0x1234,
-        de: 0x1234,
+        bc,
+        de,
         hl,
         ix: 0x1234,
         iy: 0x89F0,
@@ -55,31 +70,33 @@ fn os_calls(w: &mut Walker, labels: &[&str], name: &str, hl: u16) -> u16 {
         iff2: 0,
         im: 1,
     });
+    let start = m.clock();
     let mut reached = m.run_to(crate::realos::BASE, STOP, 200_000_000);
     while reached == Reached::Vector38 {
         reached = m.run_to(crate::realos::BASE, STOP, 200_000_000);
     }
     assert_eq!(reached, Reached::Target);
-    let de = m.regs().de;
-    m.out_port(0x06, crate::realos::BASE);
+    println!("{labels:?}: {} T-states", m.clock().wrapping_sub(start));
+    let back = m.regs();
+    m.out_port(0x06, bank);
     m.set_regs(&saved);
-    de
+    back
 }
 
 /// The AppVar `name` holding `data`.
-fn plant(w: &mut Walker, name: &str, data: &[u8]) {
+pub fn plant(w: &mut Walker, name: &str, data: &[u8]) {
     let de = os_calls(w, &["ts_os_create"], name, data.len() as u16);
     w.list.run.shell.app.m.load_ram(de + 2, data);
 }
 
-fn header() -> Vec<u8> {
+pub fn header() -> Vec<u8> {
     let mut h = lib_of(built()).crc().to_le_bytes().to_vec();
     h.splice(0..0, *b"MCTP\x01");
     h
 }
 
 /// The theorem screen of `theorem` with the log `bytes` in its AppVar, and the model holding the same proof.
-fn kept_bytes(real: bool, theorem: &str, bytes: &[u8], model: bool) -> (Walker, usize) {
+pub fn kept_bytes(real: bool, theorem: &str, bytes: &[u8], model: bool) -> (Walker, usize) {
     let n = number(theorem);
     let mut w = opened(built(), real, n);
     plant(&mut w, &log_name(n), bytes);
@@ -95,7 +112,7 @@ fn kept_bytes(real: bool, theorem: &str, bytes: &[u8], model: bool) -> (Walker, 
     (w, n)
 }
 
-fn kept(real: bool, theorem: &str, goal: u8, steps: &[(u8, u16)]) -> (Walker, usize, Vec<u8>) {
+pub fn kept(real: bool, theorem: &str, goal: u8, steps: &[(u8, u16)]) -> (Walker, usize, Vec<u8>) {
     let n = number(theorem);
     let bytes = saved(&header(), n, goal, steps);
     let (w, n) = kept_bytes(real, theorem, &bytes, true);
@@ -104,7 +121,7 @@ fn kept(real: bool, theorem: &str, goal: u8, steps: &[(u8, u16)]) -> (Walker, us
 
 /// Try for the app and the model, waiting for the replay to settle: the frames the app drew.
 #[track_caller]
-fn try_settled(w: &mut Walker, what: &str) -> Vec<Vec<u8>> {
+pub fn try_settled(w: &mut Walker, what: &str) -> Vec<Vec<u8>> {
     w.list.ui.press(Key::F4);
     w.list.log.push(Key::F4);
     let want = w.list.shown();
@@ -113,14 +130,14 @@ fn try_settled(w: &mut Walker, what: &str) -> Vec<Vec<u8>> {
 }
 
 /// The steps that apply `rule` to the newest goal `n` times: each leaves a goal that holds an unknown.
-fn chain(n: usize) -> Vec<(u8, u16)> {
+pub fn chain(n: usize) -> Vec<(u8, u16)> {
     (0..n)
         .map(|i| (0x80 | i as u8, number("rule") as u16))
         .collect()
 }
 
 /// The most steps of the chain on `nv` that the model takes.
-fn longest() -> usize {
+pub fn longest() -> usize {
     let n = number("nv");
     (1..=96)
         .take_while(|&k| {

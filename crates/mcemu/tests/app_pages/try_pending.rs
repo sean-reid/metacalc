@@ -6,10 +6,10 @@
 
 use crate::shellrig::*;
 use crate::theorem_rig::*;
-use crate::try_use::{built, number};
+use crate::try_use::built;
 use crate::ui_support::{pack, same_frame};
-use mcui::canvas::Canvas;
 use mcui::Key;
+use mcui::canvas::Canvas;
 
 pub const PHASE: usize = 4;
 pub const REPLAYING: u8 = 2;

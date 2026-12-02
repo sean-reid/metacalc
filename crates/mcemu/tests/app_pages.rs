@@ -456,6 +456,10 @@ mod theorem_watch;
 mod tick;
 #[path = "app_pages/timer_spacing.rs"]
 mod timer_spacing;
+#[path = "app_pages/try_mark.rs"]
+mod try_mark;
+#[path = "app_pages/try_moves.rs"]
+mod try_moves;
 #[path = "app_pages/try_open.rs"]
 mod try_open;
 #[path = "app_pages/try_pending.rs"]
@@ -466,6 +470,8 @@ mod try_screen;
 mod try_use;
 #[path = "app_pages/try_views.rs"]
 mod try_views;
+#[path = "app_pages/try_wake.rs"]
+mod try_wake;
 #[path = "app_pages/wide_cost.rs"]
 mod wide_cost;
 
