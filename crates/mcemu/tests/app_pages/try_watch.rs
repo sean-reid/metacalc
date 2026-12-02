@@ -93,8 +93,11 @@ fn labels_of(built: &Built, page: u8) -> Vec<(u16, String)> {
     out
 }
 
+/// A page's number, its role and its labels.
+type Table<'a> = (u8, &'a str, Vec<(u16, String)>);
+
 /// The page and the routine the write's instruction is in.
-fn writer(tables: &[(u8, &str, Vec<(u16, String)>)], w: &Write) -> String {
+fn writer(tables: &[Table], w: &Write) -> String {
     let page = (w.pc_physical >> 14) as u8;
     for (p, role, labels) in tables {
         if *p == page {
