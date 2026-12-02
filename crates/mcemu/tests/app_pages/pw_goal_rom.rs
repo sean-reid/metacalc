@@ -56,7 +56,13 @@ struct Survey {
     start: (u32, String),
     more: (u32, String),
     cut: usize,
+    /// The same at the screen's budget, over every goal.
+    start_screen: (u32, String),
+    more_screen: (u32, String),
 }
+
+/// The goal budget the proof screen runs a build slice at.
+const SCREEN_BUDGET: u16 = 4;
 
 fn percentile(sorted: &[u64], per: usize) -> u64 {
     sorted[(sorted.len() - 1) * per / 100]
@@ -133,6 +139,26 @@ fn survey(stage: usize, every: usize) -> Survey {
             }
             assert_eq!(out.status(), 0);
         }
+        for g in 0..goals {
+            let mut out = goal(app, g as u8, SCREEN_BUDGET);
+            if out.tstates > s.start_screen.0 {
+                s.start_screen = (out.tstates, name(g));
+            }
+            let mut calls = 0;
+            while out.status() == MORE {
+                calls += 1;
+                assert!(
+                    calls <= 1_000,
+                    "{}: still at status {MORE} after 1,000 continues",
+                    name(g)
+                );
+                out = goal_more(app, SCREEN_BUDGET);
+                if out.tstates > s.more_screen.0 {
+                    s.more_screen = (out.tstates, name(g));
+                }
+            }
+            assert_eq!(out.status(), 0);
+        }
     }
     s
 }
@@ -187,11 +213,25 @@ fn report(name: &str, s: &Survey, below: usize) {
         "{name}: slices at budget 1 over {} goals: worst start {} ({}), worst continue {} ({})",
         s.cut, s.start.0, s.start.1, s.more.0, s.more.1
     );
+    println!(
+        "{name}: slices at budget {SCREEN_BUDGET} over every goal: worst start {} ({}), worst continue {} ({})",
+        s.start_screen.0, s.start_screen.1, s.more_screen.0, s.more_screen.1
+    );
     within("median goal", med.0, 63_281);
     within("worst goal", worst.0, 1_685_218);
     within("a unit all over all", (t / u as u64) as u32, 6_369);
     within("worst start", s.start.0, 30_880);
     within("worst continue", s.more.0, 110_470);
+    within(
+        "worst start at the screen's budget",
+        s.start_screen.0,
+        61_811,
+    );
+    within(
+        "worst continue at the screen's budget",
+        s.more_screen.0,
+        121_429,
+    );
     report_views(name, s, below);
 }
 
@@ -253,4 +293,5 @@ fn what_the_goal_builds_cost_through_their_far_entries_on_the_reference_os_are_p
         report(name, &s, below);
     }
     assert!(s.start.0 < SLICE_CEILING && s.more.0 < SLICE_CEILING);
+    assert!(s.start_screen.0.max(s.more_screen.0) < 600_000);
 }

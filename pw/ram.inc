@@ -228,7 +228,8 @@ pt_ntok             .equ PW_VARS + $5A
 pt_arg              .equ pt_tp
 
 ; What a find writes in the caller's block.
-PW_FIND_SIZE        .equ 16 + PW_MAX_SUBGOALS
+PW_FIND_PLACES      .equ 16 + PW_MAX_SUBGOALS
+PW_FIND_SIZE        .equ PW_FIND_PLACES + 3 * PW_MAX_SUBGOALS
 
 ; The budget an idle hook passes: its worst slice is within a tenth of 100,000 T-states.
 PW_IDLE_BUDGET      .equ 24

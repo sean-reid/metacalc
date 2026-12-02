@@ -72,9 +72,7 @@ fn f2_on_a_theorem_opens_dist_and_clear_goes_back_to_the_models_refit() {
     ] {
         walker.press(scan, key);
     }
-    for (scan, key) in [(F3, Key::F3), (F4, Key::F4)] {
-        walker.excursion(scan, key);
-    }
+    walker.excursion(F4, Key::F4);
 }
 
 #[test]

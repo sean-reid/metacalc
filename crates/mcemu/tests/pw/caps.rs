@@ -5,7 +5,7 @@ use crate::proofs::*;
 use crate::rig::*;
 use crate::state::PRIVATE_DEPTH;
 use crate::support::*;
-use mcpack::library::decode;
+use mcpack::library::{decode, walk};
 
 /// Every table of the walk with its first address and the bytes of it a walk at the caps writes,
 /// by the labels the build gives: the variables are the used ones only.
@@ -172,6 +172,13 @@ pub fn boundary(case: &Case, status: u8) -> (Option<Table>, Rig) {
         (Some(z), rig)
     } else {
         assert_eq!(rig.result_bytes(), [MARK; 8], "the block");
+        let tc = provable(&case.bytes).unwrap();
+        let refused = walk(&case.bytes, usize::from(case.n), tc);
+        assert_eq!(
+            refused.map_err(Refusal::status),
+            Err(status),
+            "the host walk"
+        );
         (None, rig)
     }
 }
@@ -214,9 +221,7 @@ pub fn fanout(arities: &[usize]) -> Case {
 
 fn links_of(case: &Case) -> usize {
     let library = decode(&case.bytes).unwrap();
-    mirror(&library, &case.bytes, usize::from(case.n))
-        .unwrap()
-        .links as usize
+    unbounded(&library, &case.bytes, usize::from(case.n)).links as usize
 }
 
 #[test]
@@ -354,7 +359,7 @@ fn a_goal_that_is_the_256th_is_refused_as_that_when_its_subgoals_add_up_to_16777
         let (case, goals) = crowded(chain);
         assert_eq!(goals, 256, "the precondition");
         let library = decode(&case.bytes).unwrap();
-        let table = mirror(&library, &case.bytes, usize::from(case.n)).unwrap();
+        let table = unbounded(&library, &case.bytes, usize::from(case.n));
         assert_eq!(table.rows.len(), 256, "the precondition: the host's count");
         let root = table.rows.last().unwrap();
         let sum: u32 = root

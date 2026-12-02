@@ -111,9 +111,13 @@ pub struct Found {
     pub step: u16,
     pub begin: u16,
     pub subgoals: Vec<u8>,
+    /// The place of each subgoal, from +47.
+    pub places: Vec<u32>,
 }
 
-pub const FIND_SIZE: usize = 47;
+pub const FIND_SIZE: usize = 140;
+/// Where the subgoals' places start in the block.
+pub const FIND_PLACES: usize = 47;
 
 pub fn found(b: &[u8]) -> Found {
     let count = usize::from(b[11]);
@@ -127,6 +131,12 @@ pub fn found(b: &[u8]) -> Found {
         step: u16::from_le_bytes([b[12], b[13]]),
         begin: u16::from_le_bytes([b[14], b[15]]),
         subgoals: b[16..16 + count].to_vec(),
+        places: (0..count)
+            .map(|k| {
+                let at = FIND_PLACES + 3 * k;
+                u32::from_le_bytes([b[at], b[at + 1], b[at + 2], 0])
+            })
+            .collect(),
     }
 }
 

@@ -10,6 +10,8 @@ mod cost;
 mod figures;
 #[path = "pw/find.rs"]
 mod find;
+#[path = "pw/findplaces.rs"]
+mod findplaces;
 #[path = "pw/fmwalk.rs"]
 mod fmwalk;
 #[path = "pw/goal.rs"]
@@ -40,6 +42,8 @@ mod guard;
 mod heads;
 #[path = "pw/host.rs"]
 mod host;
+#[path = "pw/hostwalk.rs"]
+mod hostwalk;
 #[path = "pw/layout.rs"]
 mod layout;
 #[path = "pw/libs.rs"]

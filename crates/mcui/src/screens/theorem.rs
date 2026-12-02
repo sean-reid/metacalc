@@ -1,10 +1,4 @@
-use super::{
-    Ctx, Nav, Screen, State,
-    dist::Dist,
-    notice::{self, Notice},
-    proof::Proof,
-    proving::Proving,
-};
+use super::{Ctx, Nav, Screen, State, dist::Dist, notice, proof::Proof, proving::Proving};
 use crate::canvas::{CONTENT_ROWS, Canvas, GUTTER, STATEMENT_WIDTH, text_width};
 use crate::caps;
 use crate::data::Statement;
@@ -168,11 +162,8 @@ impl Theorem {
         scroll.min(self.rows.saturating_sub(CONTENT_ROWS))
     }
 
-    fn proof(&self, ctx: &Ctx) -> Nav {
-        Nav::push(match Proof::open(ctx, self.library, self.index) {
-            Ok(screen) => screen,
-            Err(why) => Notice::screen("Proof", &[why]),
-        })
+    fn proof(&self) -> Nav {
+        Nav::push(Proof::open(self.library, self.index))
     }
 
     pub fn press(&mut self, ctx: &Ctx, key: Key) -> Nav {
@@ -231,7 +222,7 @@ impl Theorem {
                 }
             }
             Key::F2 => return Nav::push(Dist::open(self.library, self.index)),
-            Key::F3 => return self.proof(ctx),
+            Key::F3 => return self.proof(),
             Key::F4 => return Nav::push(Proving::open(ctx, self.library, self.index)),
             Key::Clear => return Nav::Pop,
             _ => {}
