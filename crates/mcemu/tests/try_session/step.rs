@@ -2,7 +2,7 @@
 //! reference OS 2.43: the stack each exit uses, what each leaves of the machine, a step with no free RAM, and what
 //! the step, its parts and Undo cost.
 
-use crate::app::{Built, KERNEL_PAGE, In, around};
+use crate::app::{Built, In, KERNEL_PAGE, around};
 use crate::engine::SRC;
 use crate::rig::*;
 use crate::screen::*;
@@ -63,10 +63,7 @@ fn log_of(header: &[u8], n: u16, goal: u8, steps: &[(u8, u16)]) -> Vec<u8> {
         out.push(goal);
         out.extend(word.to_le_bytes());
     }
-    let sum = |b: &[u8]| {
-        b.iter()
-            .fold(0u16, |a, &x| a.wrapping_add(u16::from(x)))
-    };
+    let sum = |b: &[u8]| b.iter().fold(0u16, |a, &x| a.wrapping_add(u16::from(x)));
     let check = sum(&out[..14]).wrapping_add(sum(&out[16..]));
     out[14..16].copy_from_slice(&check.to_le_bytes());
     out
@@ -99,10 +96,20 @@ fn a_step_with_no_bytes_free_succeeds_since_it_makes_no_call_to_the_os(real: boo
     c.m().load_ram(FPS, &fps.to_le_bytes());
     assert_eq!(free(&mut c), 0, "no byte is free");
     let before = snapshot(&mut c);
-    assert_eq!(stub(&mut c, "try_key_far", KEY_F2, at, false).status(), REDRAW);
-    assert_eq!(stub(&mut c, "try_key_far", KEY_ENTER, at, false).status(), REDRAW);
+    assert_eq!(
+        stub(&mut c, "try_key_far", KEY_F2, at, false).status(),
+        REDRAW
+    );
+    assert_eq!(
+        stub(&mut c, "try_key_far", KEY_ENTER, at, false).status(),
+        REDRAW
+    );
     let frame = frame_bytes(&mut c, at);
-    assert_eq!(frame[5..7], [0xFF, 0], "the goal is closed, back to Candidates");
+    assert_eq!(
+        frame[5..7],
+        [0xFF, 0],
+        "the goal is closed, back to Candidates"
+    );
     let after = snapshot(&mut c);
     assert_eq!(after.free, 0, "no OS call took or gave a byte");
     assert_eq!(after.vars.len(), before.vars.len());
@@ -112,7 +119,11 @@ fn a_step_with_no_bytes_free_succeeds_since_it_makes_no_call_to_the_os(real: boo
         .find(|v| v.name == format!("MP{n:04X}").as_bytes())
         .expect("the log");
     assert_eq!(log.data[12..14], [1, 0], "the step is in the AppVar");
-    assert_eq!(log.data[16..19], [0x80, 0, 0x40], "as the group's first step, a close by hypothesis 0");
+    assert_eq!(
+        log.data[16..19],
+        [0x80, 0, 0x40],
+        "as the group's first step, a close by hypothesis 0"
+    );
 }
 twin!(
     no_ram_stub,
@@ -165,7 +176,11 @@ fn use_and_undo_use_the_stack_they_print_and_leave_the_machine(real: bool) {
         let (mut c, at) = after_the_apply(real);
         let replayed = stub(&mut c, "try_key_far", KEY_F4, at, ei);
         assert_eq!(replayed.status(), REDRAW, "Undo by replay");
-        assert_eq!(frame_bytes(&mut c, at)[5..9], [0, 0, 0, 0], "back to the first goal");
+        assert_eq!(
+            frame_bytes(&mut c, at)[5..9],
+            [0, 0, 0, 0],
+            "back to the first goal"
+        );
         leaves_the_machine(&mut c, "Undo by replay", &replayed, ei, before);
         row.push(depth(&replayed));
         seen.push(row);
@@ -265,5 +280,9 @@ twin!(
     what_a_step_its_parts_and_undo_cost
 );
 
-const STUB_COSTS: [u32; 9] = [96_057, 80_505, 4_996, 665, 1_300, 106_202, 89_715, 22_034, 21_842];
-const REAL_COSTS: [u32; 9] = [101_941, 80_505, 4_996, 665, 1_300, 112_086, 95_599, 84_993, 84_801];
+const STUB_COSTS: [u32; 9] = [
+    96_057, 80_505, 4_996, 665, 1_300, 106_202, 89_715, 22_034, 21_842,
+];
+const REAL_COSTS: [u32; 9] = [
+    101_941, 80_505, 4_996, 665, 1_300, 112_086, 95_599, 84_993, 84_801,
+];

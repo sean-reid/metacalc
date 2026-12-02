@@ -5,12 +5,12 @@
 
 use crate::app::*;
 use crate::list_rig::within;
+use crate::realos::BASE;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_screen::*;
 use crate::try_views::*;
 use crate::ui_support::same_frame;
-use crate::realos::BASE;
 use mcemu::{Reached, Regs};
 use mcui::{Key, SavedProof};
 
@@ -114,7 +114,10 @@ fn same_log(w: &mut Walker, n: usize, what: &str) {
             assert_eq!(want.len(), 16 + 3 * steps, "{what}: the model's steps");
             assert_eq!(&bytes[..want.len()], &want[..], "{what}: the log");
         }
-        None => assert_eq!(steps, 0, "{what}: the model keeps no proof, the log no step"),
+        None => assert_eq!(
+            steps, 0,
+            "{what}: the model keeps no proof, the log no step"
+        ),
     }
 }
 
@@ -170,10 +173,7 @@ fn engine(w: &mut Walker, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> u8 {
     let [tl, th] = app.label(entry).to_le_bytes();
     let [sl, sh] = STOP.to_le_bytes();
     let m = &mut app.m;
-    m.load_ram(
-        driver,
-        &[0xDD, 0x21, ixl, ixh, 0xCD, tl, th, 0xC3, sl, sh],
-    );
+    m.load_ram(driver, &[0xDD, 0x21, ixl, ixh, 0xCD, tl, th, 0xC3, sl, sh]);
     m.out_port(0x06, KERNEL_PAGE);
     m.set_regs(&Regs {
         af: u16::from(a) << 8 | 0xFF,
@@ -193,7 +193,11 @@ fn engine(w: &mut Walker, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> u8 {
         iff2: 0,
         im: 1,
     });
-    assert_eq!(m.run_to(KERNEL_PAGE, STOP, 200_000_000), Reached::Target, "{entry}");
+    assert_eq!(
+        m.run_to(KERNEL_PAGE, STOP, 200_000_000),
+        Reached::Target,
+        "{entry}"
+    );
     let status = (m.regs().af >> 8) as u8;
     m.out_port(0x06, BASE);
     m.set_regs(&saved);
@@ -240,7 +244,11 @@ pub fn seeded(real: bool, theorem: &str, steps: &[(u8, u16)], goal: u8) -> (Walk
     assert_eq!(w.list.run.top_kind(), KIND_TRY);
     let (work, _) = appvar(&mut w, "MCWORK").expect("the workspace");
     let (log, was) = appvar(&mut w, &log_name(n)).expect("the log");
-    assert_eq!(&was[..9], &header[..9], "the library's checksum is the app's");
+    assert_eq!(
+        &was[..9],
+        &header[..9],
+        "the library's checksum is the app's"
+    );
     w.list.run.shell.app.poke(log + 2, &bytes);
     let len = bytes.len() as u16;
     assert_eq!(engine(&mut w, "eg_open", 0, log + 2, len, work + 2), 0);
@@ -316,10 +324,18 @@ fn use_finishes_a_theorem_whose_conclusion_is_a_hypothesis_and_undo_takes_it_bac
     assert!(w.key(CLEAR, Key::Clear), "CLEAR leaves with a step taken");
     assert_eq!(w.list.run.top_kind(), KIND_THEOREM);
     let (_, kept) = appvar(&mut w, &log_name(n)).expect("the log stays");
-    assert_eq!(Some(kept.clone()), model_bytes(&w), "the log is the saved proof");
+    assert_eq!(
+        Some(kept.clone()),
+        model_bytes(&w),
+        "the log is the saved proof"
+    );
     assert_eq!(kept.len(), 16 + 3);
     let after = variables(&mut w);
-    assert_eq!(after.0.len(), before.0.len() + 1, "the log is the one variable more");
+    assert_eq!(
+        after.0.len(),
+        before.0.len() + 1,
+        "the log is the one variable more"
+    );
     assert_eq!(
         usize::from(before.1 - after.1),
         OVERHEAD + kept.len(),
@@ -451,7 +467,11 @@ fn two_goals_use_use_and_undo_follow_the_model_and_the_save_is_taken_each_time(r
     show("Proof finished after two Uses", &w.list.run.frame());
     same_log(&mut w, n, "after the second Use");
     assert!(w.key(F4, Key::F4), "Undo");
-    assert_eq!(w.frame()[FRAME_GOAL], 1, "the second Use is taken back, not the first");
+    assert_eq!(
+        w.frame()[FRAME_GOAL],
+        1,
+        "the second Use is taken back, not the first"
+    );
     show("after the first Undo", &w.list.run.frame());
     same_log(&mut w, n, "after the first Undo");
     assert!(w.key(F4, Key::F4), "Undo by replay, the copy being used");
@@ -481,7 +501,10 @@ fn an_undo_after_a_refused_use_takes_back_the_step_before_it(real: bool) {
     assert_eq!(w.frame()[FRAME_GOAL], 1);
     assert!(w.key(F2, Key::F2));
     assert!(w.key(DOWN, Key::Down));
-    assert!(w.key(ENTER, Key::Enter), "ph does not match the second hypothesis");
+    assert!(
+        w.key(ENTER, Key::Enter),
+        "ph does not match the second hypothesis"
+    );
     assert_eq!(w.list.run.top_kind(), KIND_NOTICE);
     assert!(w.key(CLEAR, Key::Clear));
     let (session_was, vars) = (session(&mut w), variables(&mut w));
@@ -513,7 +536,10 @@ fn put_away_after(real: bool, step: bool) -> (u16, Option<(Vec<u8>, Option<Vec<u
     }
     let want = model_bytes(&w);
     put_away(&mut w.list.run, real);
-    assert!(appvar(&mut w, "MCWORK").is_none(), "2nd+QUIT closes the session");
+    assert!(
+        appvar(&mut w, "MCWORK").is_none(),
+        "2nd+QUIT closes the session"
+    );
     let kept = appvar(&mut w, &log_name(n)).map(|(_, bytes)| (bytes, want));
     (variables(&mut w).1, kept)
 }
@@ -523,7 +549,11 @@ fn the_putaway_with_a_step_taken_keeps_the_log_and_gives_the_workspace_back(real
     assert!(none.is_none(), "a proof with no step leaves no AppVar");
     let (free, kept) = put_away_after(real, true);
     let (bytes, want) = kept.expect("the log stays");
-    assert_eq!(Some(bytes.clone()), want, "the log is cut to the saved proof");
+    assert_eq!(
+        Some(bytes.clone()),
+        want,
+        "the log is cut to the saved proof"
+    );
     if real {
         // After the reference OS has left the app its free memory pointers do not hold what they held in it.
         return;
@@ -578,9 +608,14 @@ fn use_and_undo_cost_what_they_print() {
 const FRAME_GOAL: usize = 5;
 const FRAME_VIEW: usize = 6;
 
-fn the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the_goals_again(real: bool) {
+fn the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the_goals_again(
+    real: bool,
+) {
     // rule on the goal 0 leaves ( ?1 -> ( ch -> ch ) ), and ax-id2 closes goal 1 and leaves ?1 unbound.
-    let steps = [(0x80, number("rule") as u16), (0x81, number("ax-id2") as u16)];
+    let steps = [
+        (0x80, number("rule") as u16),
+        (0x81, number("ax-id2") as u16),
+    ];
     let (mut w, n) = seeded(real, "nv", &steps, 0xFF);
     assert_eq!(w.frame()[FRAME_GOAL], 0xFF);
     show("No open goals, Not valid yet", &w.list.run.frame());
@@ -595,7 +630,10 @@ fn the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the
         assert!(!w.key(scan, key), "{key:?} with no goal draws nothing");
     }
     notice_and_back(&mut w, F5, Key::F5, "Tree with no goal");
-    assert!(w.key(F4, Key::F4), "Undo opens goal 1 again, which holds the unknown");
+    assert!(
+        w.key(F4, Key::F4),
+        "Undo opens goal 1 again, which holds the unknown"
+    );
     assert_eq!(w.frame()[FRAME_GOAL], 1);
     show("after Undo", &w.list.run.frame());
     same_log(&mut w, n, "after the first Undo");
@@ -606,7 +644,9 @@ fn the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the
 
 #[test]
 fn not_valid_yet_stub() {
-    the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the_goals_again(false);
+    the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the_goals_again(
+        false,
+    );
 }
 
 #[test]

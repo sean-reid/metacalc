@@ -28,14 +28,14 @@ mod screen;
 #[allow(dead_code)]
 #[path = "eg/state.rs"]
 mod state;
+#[path = "try_session/step.rs"]
+mod step;
 #[allow(dead_code)]
 #[path = "reader/support.rs"]
 mod support;
 #[allow(dead_code)]
 #[path = "ui/support.rs"]
 mod ui_support;
-#[path = "try_session/step.rs"]
-mod step;
 #[path = "try_session/vars.rs"]
 mod vars;
 #[path = "try_session/vars_os.rs"]
