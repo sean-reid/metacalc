@@ -25,11 +25,12 @@
 ; (screen_try_replay.inc) asks the status table, one lookup a step, and a step that applies a theorem marked failed is the
 ; notice "the saved proof uses a theorem that failed its check", the log as it was. The model refuses on the library's own record
 ; that the kernel rejected the theorem at export; the calculator knows only what a check marked, so a proof resting on a
-; rejected theorem no check has visited opens.
+; rejected theorem no check has visited opens. The scan costs 7,125 T-states a step and 143 more on the reference OS
+; (4,217 and 143 on the stub OS): the open of 96 steps takes 872,950 before its first slice.
 ; A frame whose byte 4 is not 0 is entered again after a power down or an uncovering: it builds nothing.
-; Stack, the stub's return address counted, interrupts off: the enter 28 bytes on the stub OS and 42 on the reference
-; OS, a key 8 and CLEAR 24 and 38; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on
-; the reference OS.
+; Stack, the stub's return address counted, interrupts off: the enter of a new proof 28 bytes on the stub OS and 42 on the
+; reference OS, of a saved proof 32 and 46 whether the scan refuses it or not, a key 8 and CLEAR 24 and
+; 38; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the reference OS.
 ; A status a reader call answers and the status of ts_find or eg_log_start are the enter's, which the shell shows as
 ; the error notice.
 ;
