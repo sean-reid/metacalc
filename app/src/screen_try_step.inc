@@ -7,7 +7,7 @@
 ; (eg_close), eg_log_append with the group mark (the AppVar's data is the log, made EG_LOG_MAX long at the open, so
 ; the append is an in-place write and the step needs no free RAM), eg_following, eg_log_screen. The frame then holds
 ; that goal, the Candidates view and the first hypothesis. An engine refusal is the notice of the model's refusal, titled
-; "Use", and changes the session, the log and the AppVar's bytes not at all; eg_save has put the copy before the step
+; "Use", and leaves the session's tables and variables and the log as they were; eg_save has put the copy before the step
 ; over the one that was valid, so the next undo replays.
 ;
 ; Undo, F4, in either view with or without a goal: eg_restore puts the copy back and cuts the log by its last group. With
@@ -16,8 +16,10 @@
 ; which is open again. A log with no step answers "Nothing to undo" before any engine call, which leaves the workspace's
 ; bytes as they were, and so does a status of eg_restore or eg_undo that is not 0.
 ;
-; In: TY_FRAME, IX = the frame (Use) or the frame at TY_FRAME (Undo). Out: A = SCR_REDRAW, SCR_PUSH with the notice in
-; scr_new, or SCR_STAY. Destroys every register but IY.
+; In: E = the frame's goal byte for Use, TY_FRAME. Out: A = SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_STAY.
+; Interrupts and ports as the caller had them. Stack, the stub's return address counted: 26 bytes on the stub OS (28 for
+; Undo by replay) and 40 on the reference OS, each plus 2 and the handler's for an interrupt taken. Destroys every
+; register but IY.
 
 tyu_stay:
 	ld a, SCR_STAY
