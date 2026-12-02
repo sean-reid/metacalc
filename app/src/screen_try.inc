@@ -4,7 +4,8 @@
 ; the session's AppVars (try_session.inc); the entry page has a stub for each. Built: the open of a theorem with no
 ; saved proof and of one with a saved proof, which replays in idle slices behind a pending frame
 ; (screen_try_replay.inc), the Candidates view's frame, the Hyps view (screen_try_hyps.inc), the keys that push a
-; notice and CLEAR, Use and Undo (screen_try_step.inc). Not built: the refusal of a theorem that failed its check.
+; notice and CLEAR, Use and Undo (screen_try_step.inc), and the refusal of a saved proof that uses a theorem marked
+; failed.
 ;
 ; Frame: byte 1 the stage, bytes 2 and 3 the assertion, as the theorem screen pushes it with theorem_push_kind;
 ; byte 4 is 0 before the enter, 1 once the session is open and settled, 2 while a saved proof or an Undo replays, 3 while
