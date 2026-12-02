@@ -36,8 +36,11 @@
 ;               254, in the id byte, the width of "?N" in the font in use, its gap as a variable's
 ;               and flags 94h: bit 4 marks it and bit 7 sends it down the ellipsis's path in the
 ;               draw, which puts the codes of "?" and N's digits in the run in place of the
-;               ellipsis. The folds and the clip do not yet know it. A record's symbol id is kept
-;               from load: the folds and the clip never
+;               ellipsis. While fv_unk is set a fold or a clip keeps that: a hidden unknown has width 0, gap 0
+;               and flags 94h, a shown one the width of "?N" again, and the ellipsis that takes
+;               an unknown's record, a fold's first token or the clip's cut, has flags A4h, bit 5
+;               standing for bit 4 so the next rewrite finds the unknown. A record's symbol id is
+;               kept from load: the folds and the clip never
 ;               write it, and it is reread whenever the folds are reapplied. A hidden token's
 ;               width and gap add up to 0, so ly_scan and ly_draw always fit it on the line it
 ;               follows, at any width and after a first token wider than the width, and a line
@@ -449,9 +452,9 @@
 ; ui/tables.inc), not in the files below: each is in a small file of fm/ (fm/drop.inc, fm/fm_clear.inc
 ; and the like) that says which block it sits in and lists its routines in its first lines.
 ; fm/step_body.inc is at the head of the draw page when FM_AT_PAGE_HEAD is defined (page_draw.inc)
-; and is included here otherwise. fm/cu_prepare.inc and fm/trim.inc are in the normal flow below.
+; and is included here otherwise. fm/clip_apply.inc, fm/cu_prepare.inc and fm/trim.inc are in the normal flow below.
 ; fm/put.inc ends the file, and fm/unk_load.inc, fm/unk_draw.inc and fm/unk_tree.inc, the routines of
-; an unknown, and fm/unk_apply.inc, the fold of one, follow it.
+; an unknown, and fm/unk_apply.inc, the fold and clip of one, follow it.
 #include "fm/ram.inc"
 #include "fm/session.inc"
 #include "fm/open.inc"
@@ -461,6 +464,7 @@
 #include "fm/layout.inc"
 #include "fm/fold.inc"
 #include "fm/fit.inc"
+#include "fm/clip_apply.inc"
 #include "fm/clip.inc"
 #include "fm/cu_prepare.inc"
 #include "fm/cursor.inc"

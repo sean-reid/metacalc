@@ -1,7 +1,8 @@
-; Sits in the padding of the head of the one byte form block ui_tw3 (ui/jumpblocks.inc).
+; clip_apply, which fm/fm.z80 includes in the normal flow before fm/clip.inc.
 
 ; Rewrites the records from the cut on and sets the header: the line count kept for the width, the
-; counted bit and the clipped bit. Destroys all but IX and IY.
+; counted bit and the clipped bit. With fv_unk set the flags of the ellipsis and of the hidden records are
+; cu_unk's (fm/unk_apply.inc). Destroys all but IX and IY.
 clip_apply:
 	ld a,(fv_kp)
 	ld d,a
@@ -14,6 +15,9 @@ clip_apply:
 	inc hl
 	ld (hl),e
 	inc hl
+	ld a,(fv_unk)
+	or a
+	jp nz,cu_unk
 	ld (hl),FM_PAD_VAR | (1<<FM_ELLIPSIS)
 	inc hl
 	push hl

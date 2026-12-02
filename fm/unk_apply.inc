@@ -1,7 +1,8 @@
-; The fold over a statement that holds an unknown: the loop fo_apply runs when fv_unk is set. An unknown's
-; record keeps its bit FM_UNKNOWN while it is shown or hidden. The ellipsis that takes an unknown's
-; record, a fold's first token, keeps its number in the id byte and holds bit 5 of the flags in place of
-; FM_UNKNOWN, which the draw does not read, so the next rewrite finds the unknown again.
+; The fold and the clip over a statement that holds an unknown: the loop fo_apply and the tail of
+; clip_apply run when fv_unk is set. An unknown's record keeps its bit FM_UNKNOWN while it is shown or
+; hidden. The ellipsis that takes an unknown's record, a fold's first token or the clip's cut, keeps its
+; number in the id byte and holds bit 5 of the flags in place of FM_UNKNOWN, which the draw does not
+; read, so the next rewrite finds the unknown again.
 
 ; fo_apply's loop for a statement that holds an unknown. in: HL = the first record, B = the records,
 ; fv_ta, fv_prev and the fold state set up as fo_apply sets them. A record that is not an unknown goes
@@ -68,3 +69,52 @@ au_next:
 	pop bc
 	dec b
 	jr au_loop
+
+; clip_apply's tail for a statement that holds an unknown. in: HL = the flags byte of the record that
+; becomes the ellipsis, with its width and gap written, fv_kb, fv_count and fv_tok as clip_apply has
+; them. Writes the ellipsis flags, with bit 5 set when the record was an unknown, and hides every later
+; record, an unknown's flags FM_UNK_FLAGS and any other's its symbol's, then jumps to ca_done.
+cu_unk:
+	ld a,(hl)
+	and (1<<FM_UNKNOWN) | $20
+	ld a,FM_PAD_VAR | (1<<FM_ELLIPSIS)
+	jr z,cu_ell
+	or $20
+cu_ell:
+	ld (hl),a
+	inc hl
+	push hl
+	ld a,(fv_count)
+	ld l,a
+	ld h,0
+	add hl,hl
+	add hl,hl
+	ld de,(fv_tok)
+	add hl,de
+	ex de,hl
+	pop hl
+cu_hide:
+	ld a,l
+	cp e
+	jr nz,cu_one
+	ld a,h
+	cp d
+	jp z,ca_done
+cu_one:
+	ld c,(hl)
+	inc hl
+	ld (hl),0
+	inc hl
+	ld (hl),0
+	inc hl
+	ld a,(hl)
+	and (1<<FM_UNKNOWN) | $20
+	ld a,FM_UNK_FLAGS
+	jr nz,cu_set
+	ld b,FM_SYMF>>8
+	ld a,(bc)
+	and $0F
+cu_set:
+	ld (hl),a
+	inc hl
+	jr cu_hide
