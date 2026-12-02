@@ -56,6 +56,9 @@ FM_FOLDS             .equ FM_DEPTH + FM_PLANE
 FM_LOW_USED         .equ FM_FOLDS + FM_PLANE - FM_LOW
 FM_TREES            .equ FM_LOW + FM_LOW_USED
 FM_TREES_SIZE       .equ $300
+#if ((FM_TREES + FM_TREES_SIZE) & $FF) != 0
+ .error "lt_unk tells the end of the tree store by its high byte: it must end on a page"
+#endif
 RAM_DISJOINT(FM_HDR, FM_HDR_SIZE, KSTACK, KSTACK_TOP - KSTACK, "the statement headers must stay off the kernel's stack page, which a refused kernel call writes")
 #if (FM_LOW_USED + FM_TREES_SIZE) > FM_LOW_SIZE
  .error "FM_LOW_SIZE in ram_map.inc is smaller than what fm lays out"
