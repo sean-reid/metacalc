@@ -36,6 +36,9 @@ mod kernel;
 mod layout;
 #[path = "fm/libraries.rs"]
 mod libraries;
+#[allow(dead_code)]
+#[path = "eg/mirror.rs"]
+mod mirror;
 #[path = "fm/nodes.rs"]
 mod nodes;
 #[path = "fm/pass.rs"]
@@ -98,5 +101,7 @@ mod unknown_draw;
 mod unknown_fold;
 #[path = "fm/unknown_refuse.rs"]
 mod unknown_refuse;
+#[path = "fm/unknown_replay.rs"]
+mod unknown_replay;
 #[path = "fm/unknown_store.rs"]
 mod unknown_store;
