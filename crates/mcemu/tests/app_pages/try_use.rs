@@ -24,6 +24,9 @@ fn use_library() -> Vec<u8> {
     src += "${ one.1 $e |- ph $. one $p |- ph $= one.1 $. $}\n";
     src += "${ two.1 $e |- ph $. two.2 $e |- ( ph -> ps ) $. two $p |- ps $= wph wps two.1 two.2 ax-mp $. $}\n";
     src += "${ pick.1 $e |- ph $. pick.2 $e |- ps $. pick $p |- ps $= pick.2 $. $}\n";
+    src += "${ rule.1 $e |- ( ph -> ps ) $. rule $a |- ps $. $}\n";
+    src += "ax-id2 $a |- ( ph -> ( ps -> ps ) ) $.\n";
+    src += "nv $p |- ( ch -> ch ) $= wch wch ax-id2 $.\n";
     crate::fixture::custom(&src)
 }
 
@@ -211,11 +214,11 @@ fn settle(w: &mut Walker) {
     w.list.run.run(300_000);
 }
 
-/// The proving screen of `two` in the Candidates view, in both the app and the model, after `steps` that the
+/// The proving screen of `theorem` in the Candidates view, in both the app and the model, after `steps` that the
 /// engine took from the start: the model opens the saved proof, the app is given the same bytes and replays them.
 /// The goal on screen is `goal`.
-pub fn seeded(real: bool, steps: &[(u8, u16)], goal: u8) -> (Walker, usize) {
-    let n = number("two");
+pub fn seeded(real: bool, theorem: &str, steps: &[(u8, u16)], goal: u8) -> (Walker, usize) {
+    let n = number(theorem);
     let mut w = opened(built(), real, n);
     let header = {
         let mut h = lib_of(built()).crc().to_le_bytes().to_vec();
@@ -244,8 +247,9 @@ pub fn seeded(real: bool, steps: &[(u8, u16)], goal: u8) -> (Walker, usize) {
     assert_eq!(engine(&mut w, "eg_replay", 0, log + 2, 0, work + 2), 0);
     let at = frame_addr(&mut w);
     w.list.run.shell.app.poke(at + 5, &[goal]);
-    for _ in 0..2 {
-        w.tap(F2);
+    let redraw = if goal == 0xFF { [F5, CLEAR] } else { [F2, F2] };
+    for scan in redraw {
+        w.tap(scan);
         settle(&mut w);
     }
     same_frame(
@@ -437,7 +441,7 @@ const APPLY: fn(usize) -> (u8, u16) = |ax_mp| (0x80, ax_mp as u16);
 
 fn two_goals_use_use_and_undo_follow_the_model_and_the_save_is_taken_each_time(real: bool) {
     let steps = [APPLY(number("ax-mp"))];
-    let (mut w, n) = seeded(real, &steps, 2);
+    let (mut w, n) = seeded(real, "two", &steps, 2);
     assert_eq!(w.frame()[FRAME_GOAL], 2);
     use_hyp(&mut w, 1, ENTER, Key::Enter);
     assert_eq!(w.frame()[FRAME_GOAL], 1, "the goal that is left");
@@ -472,7 +476,7 @@ fn two_goals_real() {
 
 fn an_undo_after_a_refused_use_takes_back_the_step_before_it(real: bool) {
     let steps = [APPLY(number("ax-mp"))];
-    let (mut w, n) = seeded(real, &steps, 2);
+    let (mut w, n) = seeded(real, "two", &steps, 2);
     use_hyp(&mut w, 1, ENTER, Key::Enter);
     assert_eq!(w.frame()[FRAME_GOAL], 1);
     assert!(w.key(F2, Key::F2));
@@ -552,3 +556,40 @@ fn use_and_undo_cost_what_they_print() {
 
 const FRAME_GOAL: usize = 5;
 const FRAME_VIEW: usize = 6;
+
+fn the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the_goals_again(real: bool) {
+    // rule on the goal 0 leaves ( ?1 -> ( ch -> ch ) ), and ax-id2 closes goal 1 and leaves ?1 unbound.
+    let steps = [(0x80, number("rule") as u16), (0x81, number("ax-id2") as u16)];
+    let (mut w, n) = seeded(real, "nv", &steps, 0xFF);
+    assert_eq!(w.frame()[FRAME_GOAL], 0xFF);
+    show("No open goals, Not valid yet", &w.list.run.frame());
+    for (scan, key) in [
+        (ENTER, Key::Enter),
+        (F1, Key::F1),
+        (F2, Key::F2),
+        (F3, Key::F3),
+        (UP, Key::Up),
+        (RIGHT, Key::Right),
+    ] {
+        assert!(!w.key(scan, key), "{key:?} with no goal draws nothing");
+    }
+    notice_and_back(&mut w, F5, Key::F5, "Tree with no goal");
+    assert!(w.key(F4, Key::F4), "Undo opens goal 1 again, which holds the unknown");
+    assert_eq!(w.frame()[FRAME_GOAL], 1);
+    show("after Undo", &w.list.run.frame());
+    same_log(&mut w, n, "after the first Undo");
+    assert!(w.key(F4, Key::F4), "Undo by replay");
+    assert_eq!(w.frame()[FRAME_GOAL], 0);
+    same_log(&mut w, n, "after the second Undo");
+}
+
+#[test]
+fn not_valid_yet_stub() {
+    the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the_goals_again(false);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn not_valid_yet_real() {
+    the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the_goals_again(true);
+}
