@@ -417,16 +417,9 @@ impl Shell {
         let draw = self.app.label("scr_draw");
         let real = self.on_real_os();
         let was = (self.app.driver, self.app.stack, self.app.scratch.clone());
-        let (driver, stack) = free_ram_driver(&mut self.app);
-        if !real {
-            self.app.driver = driver;
-        }
-        self.app.stack = stack;
-        self.app.scratch = if real {
-            vec![(was.0, was.0 + 0x10), (stack - 0x40, stack)]
-        } else {
-            vec![(driver, stack)]
-        };
+        let (driver, stack) = clear_of_the_heap(&mut self.app);
+        (self.app.driver, self.app.stack) = (driver, stack);
+        self.app.scratch = vec![(driver, driver + 6), (stack - 0x40, stack)];
         if real {
             self.app.timed(BASE, draw, In::default());
         } else {
@@ -445,19 +438,20 @@ impl Shell {
     }
 }
 
-/// A driver (for the stub OS, which runs code anywhere) and a stack clear of the heap, where the call's own addresses
-/// lie and a workspace that spans them has its bytes written under the draw: in the free RAM between the heap's end
-/// and the symbol table when 256 bytes of it lie below C000h, else in the 69 bytes of saveSScreen the screens leave
-/// free (the stack of a Try draw is 46 bytes at most).
-fn free_ram_driver(app: &mut App) -> (u16, u16) {
+/// A driver and a stack clear of the heap, where the call's own addresses lie and a workspace that spans them has its
+/// bytes written under the draw. The driver is in the 69 bytes of saveSScreen the screens leave free, which both OSes
+/// run code in; the stack is in the free RAM between the heap's end and the symbol table when 256 bytes of it lie below
+/// C000h, else in the same 69 bytes (a Try draw's stack is 46 bytes at most).
+fn clear_of_the_heap(app: &mut App) -> (u16, u16) {
+    const DRIVER_AT: u16 = 0x8986;
     let word = |app: &mut App, at: u16| {
         let b = app.m.read_ram(at, 2);
         u16::from_le_bytes([b[0], b[1]])
     };
     let (low, top) = (word(app, 0x9824), word(app, 0x9828));
     if top.wrapping_sub(low) >= 0x100 && low + 0x100 <= 0xC000 {
-        (low, low + 0x100)
+        (DRIVER_AT, low + 0x100)
     } else {
-        (0x8986, 0x89CB)
+        (DRIVER_AT, 0x89CB)
     }
 }
