@@ -141,11 +141,14 @@ fn longest() -> usize {
         .expect("one step is taken")
 }
 
+/// A theorem's label, the goal on screen and the saved steps.
+type Case = (&'static str, u8, Vec<(u8, u16)>);
+
 fn saved_proofs_open_by_replay_and_end_on_the_models_frame(real: bool) {
     let (ax_mp, k) = (number("ax-mp") as u16, longest());
     println!("the longest chain the model takes: {k} steps");
     assert!(k > 20, "a long proof: {k}");
-    let cases: Vec<(&str, u8, Vec<(u8, u16)>)> = vec![
+    let cases: Vec<Case> = vec![
         ("one", 0xFF, vec![(0x80, 0x4000)]),
         ("pick", 0xFF, vec![(0x80, 0x4001)]),
         ("two", 2, vec![(0x80, ax_mp)]),
