@@ -190,14 +190,29 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
             .restore_proof(SavedProof { library: 0, bytes })
             .expect("the model takes the log");
         let r = timed_replay(&mut w, F4, Key::F4);
+        let (_, work) = appvar(&mut w, "MCWORK").expect("the workspace");
+        let syntax = work[usize::from(w.list.run.shell.app.label("V_NSYN"))];
+        println!(
+            "replay try {} {syntax} {} {}",
+            steps.len(),
+            r.total,
+            r.phases.contains(&MARKED)
+        );
         tries.push(Sample {
             steps: steps.len(),
             total: r.total,
             marked: r.phases.contains(&MARKED),
         });
         let r = timed_replay(&mut w, F4, Key::F4);
+        let (_, kept) = appvar(&mut w, &log_name(*n)).expect("the log");
+        let replayed = usize::from(u16::from_le_bytes([kept[12], kept[13]]));
+        println!(
+            "replay undo {replayed} {syntax} {} {}",
+            r.total,
+            r.phases.contains(&MARKED)
+        );
         undos.push(Sample {
-            steps: steps.len(),
+            steps: replayed,
             total: r.total,
             marked: r.phases.contains(&MARKED),
         });
