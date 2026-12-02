@@ -7,9 +7,9 @@
 ;   F2          the other view, with a goal on screen.
 ;   arrows      in the Hyps view the cursor moves one hypothesis (Up, Down) or a page of 5 less the goal's rows
 ;               (Left, Right), kept inside the hypotheses and the top moved to show it. The count comes from eg_hyp.
-;   Enter, F1   Candidates view with a goal: the notice "Apply". The Hyps view's Use changes nothing yet and the
-;               next round replaces that.
-;   F3          with a goal, the notice "Auto". F5 the notice "Tree" and F4 "Nothing to undo", goal or not.
+;   Enter, F1   Candidates view with a goal: the notice "Apply". The Hyps view: Use (screen_try_step.inc).
+;   F3          with a goal, the notice "Auto". F5 the notice "Tree".
+;   F4          Undo (screen_try_step.inc), goal or not.
 
 try_key:
 	ld (TY_FRAME), hl
@@ -25,7 +25,7 @@ try_key:
 	cp KEY_F5
 	jr z, tyk_tree
 	cp KEY_F4
-	jr z, tyk_undo
+	jp z, tyk_undo
 	cp KEY_F3
 	jr z, tyk_auto
 	cp KEY_F2
@@ -41,7 +41,7 @@ tyk_stay:
 tyk_apply:
 	ld a, b
 	or a
-	jr nz, tyk_stay
+	jp nz, tyk_use
 	ld a, TYT_APPLY
 	jr tyk_goal
 tyk_auto:
@@ -53,8 +53,6 @@ tyk_goal:
 tyk_tree:
 	ld a, TYT_TREE
 	jr tyk_notice
-tyk_undo:
-	ld a, TYT_UNDO
 tyk_notice:
 	ld c, a
 	ld b, NOTICE_TRY

@@ -3,8 +3,7 @@
 ; The Try key of the theorem screen pushes it. The routines run on the kernel page beside the engine (eg/) and
 ; the session's AppVars (try_session.inc); the entry page has a stub for each. Built so far: the open of a theorem
 ; with no saved proof, the Candidates view's frame, the Hyps view (screen_try_hyps.inc), the keys that push a
-; notice and CLEAR. Use (Enter and F1 in the Hyps view) changes nothing and the next round replaces that, as it does
-; Undo's refusal; a saved proof, the step log and the open's other refusals are not built.
+; notice and CLEAR, Use and Undo (screen_try_step.inc); a saved proof and the open's other refusals are not built.
 ;
 ; Frame: byte 1 the stage, bytes 2 and 3 the assertion, as the theorem screen pushes it with theorem_push_kind;
 ; byte 4 is 1 once an enter has opened the session; byte 5 the goal on screen, FFh for none; byte 6 the view, 0
@@ -24,9 +23,9 @@
 ; the error notice.
 ;
 ; Key (screen_try_key.inc): CLEAR in the Hyps view goes back to Candidates, else closes the session with ts_close and
-; pops, a fresh proof with no step leaving no AppVar. F2 switches the view, and the arrows move the hypothesis cursor
-; in the Hyps view, each redrawing only when the cursor moved. Enter and F1 in the Candidates view, F3 and F5 push the
-; notice of that key, F4 the one for nothing to undo; every other key stays.
+; pops, the log cut to its steps and a proof with none leaving no AppVar. F2 switches the view, and the arrows move the
+; hypothesis cursor in the Hyps view, each redrawing only when the cursor moved. Enter and F1 in the Candidates view, F3
+; and F5 push the notice of that key; Use and Undo are in screen_try_step.inc; every other key stays.
 ;
 ; Draw: described in screen_try_draw.inc.
 ;
@@ -92,6 +91,10 @@ TYT_APPLY	.equ 5
 TYT_AUTO	.equ 6
 TYT_TREE	.equ 7
 TYT_UNDO	.equ 8
+TYT_NOMATCH	.equ 9
+TYT_DISTINCT	.equ 10
+TYT_BIG		.equ 11
+TYT_REFUSED	.equ 12
 
 #ifdef LIBRARY
 tyf_ui_clear:
@@ -315,12 +318,15 @@ try_copy:
 try_titles:
 	.dw try_prove, try_prove, try_prove, try_prove, try_prove
 	.dw try_t_apply, try_t_auto, try_t_tree, try_t_undo
+	.dw try_t_use, try_t_use, try_t_use, try_t_use
 try_lines:
 	.dw try_axiom, tb_blank, try_large1, try_large2, try_syntax1, try_syntax2
 	.dw try_memory, tb_blank, try_damaged1, try_damaged2
 	.dw try_unavailable, tb_blank, try_unavailable, tb_blank, try_unavailable, tb_blank, try_nothing, tb_blank
+	.dw try_nomatch, tb_blank, try_distinct1, try_distinct2, try_big, tb_blank, try_refused, tb_blank
 
 #include "screen_try_key.inc"
+#include "screen_try_step.inc"
 #include "screen_try_draw.inc"
 #include "screen_try_hyps.inc"
 #include "screen_try_goal.inc"
