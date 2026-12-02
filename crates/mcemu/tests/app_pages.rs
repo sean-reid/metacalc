@@ -474,6 +474,8 @@ mod try_part_frames;
 mod try_pending;
 #[path = "app_pages/try_refuse.rs"]
 mod try_refuse;
+#[path = "app_pages/try_ring_cost.rs"]
+mod try_ring_cost;
 #[path = "app_pages/try_sample.rs"]
 mod try_sample;
 #[path = "app_pages/try_screen.rs"]
@@ -486,10 +488,10 @@ mod try_sweeps_ship;
 mod try_use;
 #[path = "app_pages/try_views.rs"]
 mod try_views;
-#[path = "app_pages/try_watch.rs"]
-mod try_watch;
 #[path = "app_pages/try_wake.rs"]
 mod try_wake;
+#[path = "app_pages/try_watch.rs"]
+mod try_watch;
 #[path = "app_pages/wide_cost.rs"]
 mod wide_cost;
 
