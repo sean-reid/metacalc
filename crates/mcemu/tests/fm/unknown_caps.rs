@@ -150,7 +150,7 @@ pub fn tree_nodes(b: &Built) -> usize {
 }
 
 fn some_unknowns(i: usize) -> S {
-    if i % 9 == 0 {
+    if i.is_multiple_of(9) {
         S::U((i * 7 % 255) as u8)
     } else {
         S::V("ph")
@@ -191,7 +191,7 @@ fn a_statement_of_255_tokens_and_254_nodes_with_unknowns_is_put_built_and_drawn_
     let lab = lab();
     let mut fm = open(&lab.bytes);
     let every_third = |i: usize| {
-        if i % 3 == 0 {
+        if i.is_multiple_of(3) {
             S::U((i * 2 % 255) as u8)
         } else {
             S::V("ph")
