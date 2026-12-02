@@ -394,6 +394,8 @@ mod store_pages;
 mod store_rule;
 #[path = "app_pages/stubs.rs"]
 mod stubs;
+#[path = "app_pages/sweep_rig.rs"]
+mod sweep_rig;
 #[path = "app_pages/table.rs"]
 mod table;
 #[path = "app_pages/theorem_caps.rs"]
@@ -476,6 +478,10 @@ mod try_refuse;
 mod try_sample;
 #[path = "app_pages/try_screen.rs"]
 mod try_screen;
+#[path = "app_pages/try_sweeps.rs"]
+mod try_sweeps;
+#[path = "app_pages/try_sweeps_ship.rs"]
+mod try_sweeps_ship;
 #[path = "app_pages/try_use.rs"]
 mod try_use;
 #[path = "app_pages/try_views.rs"]

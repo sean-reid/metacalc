@@ -340,7 +340,7 @@ fn putaway_real() {
 }
 
 /// T-states from the key's entry to scr_key to the end of the blit of the frame it draws, on the reference OS.
-fn timed_try(walker: &mut Walker) -> u32 {
+pub fn timed_try(walker: &mut Walker) -> u32 {
     let before = walker.list.shown();
     let blits = walker.list.run.blits();
     walker.list.ui.press(Key::F4);

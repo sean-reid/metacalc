@@ -17,7 +17,8 @@ use mcui::{Key, SavedProof};
 pub const NOTICE_TRY: u8 = 5;
 const OVERHEAD: usize = 15;
 
-fn use_library() -> Vec<u8> {
+/// The statements of the library of these tests, after the fixture's header.
+pub fn use_statements() -> String {
     let mut src = String::new();
     src += "${ min $e |- ph $. maj $e |- ( ph -> ps ) $. ax-mp $a |- ps $. $}\n";
     src += "${ one.1 $e |- ph $. one $p |- ph $= one.1 $. $}\n";
@@ -31,12 +32,12 @@ fn use_library() -> Vec<u8> {
     for k in 0..17 {
         src += &format!("${{ k{k}.1 $e |- ph $. k{k} $p |- ph $= k{k}.1 $. $}}\n");
     }
-    crate::fixture::custom(&src)
+    src
 }
 
 pub fn built() -> &'static Built {
     static BUILT: std::sync::OnceLock<&'static Built> = std::sync::OnceLock::new();
-    BUILT.get_or_init(|| around("try-use", &use_library()))
+    BUILT.get_or_init(|| around("try-use", &crate::fixture::custom(&use_statements())))
 }
 
 /// The assertion number of the label `name`.
