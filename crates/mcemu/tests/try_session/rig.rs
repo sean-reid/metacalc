@@ -28,6 +28,8 @@ pub fn k(name: &str) -> usize {
 
 pub struct Caller {
     pub app: App,
+    /// The addresses and the length a watched call records the writes to.
+    pub watch: (u16, u16),
 }
 
 /// What a call came back with.
@@ -59,7 +61,10 @@ impl Caller {
             (DRIVER_AT, DRIVER_AT + 8),
             (STACK_TOP - STACK_ROOM, STACK_TOP),
         ];
-        Caller { app }
+        Caller {
+            app,
+            watch: (0x8000, 0x8000),
+        }
     }
 
     /// The app started from the APPS menu of the reference OS and left at its key wait.
@@ -71,7 +76,10 @@ impl Caller {
             (DRIVER_AT, DRIVER_AT + 8),
             (STACK_TOP - STACK_ROOM, STACK_TOP),
         ];
-        Caller { app }
+        Caller {
+            app,
+            watch: (0x8000, 0x8000),
+        }
     }
 
     pub fn m(&mut self) -> &mut Machine {
@@ -111,6 +119,7 @@ impl Caller {
         let [slo, shi] = stop.to_le_bytes();
         let driver = self.app.driver;
         let sp = self.app.stack;
+        let watched = self.watch;
         let m = &mut self.app.m;
         m.load_ram(driver, &[0xCD, lo, hi, 0xC3, slo, shi]);
         m.out_port(0x06, page);
@@ -133,7 +142,7 @@ impl Caller {
             im: 1,
         });
         if watch {
-            m.watch_writes(0x8000, 0x8000);
+            m.watch_writes(watched.0, watched.1);
         }
         let start = m.clock();
         let mut interrupts = 0;

@@ -3,8 +3,7 @@
 //! Hyps view's draw, Use, Undo, leaving and the open again, on a ring theorem whose workspace crosses C000h. Every writer
 //! is named by the page it runs on and the routine it is in, from the build's labels and the sources each page holds.
 
-use crate::app::{Built, DATA_PAGE, DRAW_PAGE, KERNEL_PAGE, TRY_PAGE};
-use crate::realos::BASE;
+use crate::page_labels::{tables_of, writer};
 use crate::shellrig::*;
 use crate::sweep_rig::*;
 use crate::theorem_rig::*;
@@ -12,99 +11,11 @@ use crate::try_open::*;
 use crate::try_pending::*;
 use crate::try_screen::*;
 use crate::try_use::*;
-use mcemu::Write;
 use mcui::{Key, SavedProof};
 use std::collections::BTreeSet;
-use std::path::Path;
 
 /// Bytes of another variable ahead of the log, which move the workspace over C000h.
 const PAD: usize = 1_000;
-
-/// The directories each page's sources are in, and the files of app/src it holds besides.
-fn sources(page: u8) -> (&'static [&'static str], &'static [&'static str]) {
-    match page {
-        p if p == KERNEL_PAGE => (&["kernel", "eg"], &[]),
-        p if p == TRY_PAGE => (&[], &["try_session.inc", "try_os.inc", "screen_try"]),
-        p if p == DATA_PAGE => (&["lib", "pw"], &[]),
-        p if p == DRAW_PAGE => (&["ui", "fm"], &[]),
-        _ => (&[], &[]),
-    }
-}
-
-fn defined(dir: &Path, only: &[&str], skip: &[&str], out: &mut BTreeSet<String>) {
-    for entry in std::fs::read_dir(dir).expect("a directory") {
-        let path = entry.expect("an entry").path();
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        if path.is_dir() {
-            defined(&path, only, skip, out);
-        } else if (name.ends_with(".z80") || name.ends_with(".inc"))
-            && (only.is_empty() || only.iter().any(|o| name.starts_with(o)))
-            && !skip.iter().any(|o| name.starts_with(o))
-        {
-            for line in std::fs::read_to_string(&path).unwrap().lines() {
-                let Some((label, _)) = line.split_once(':') else {
-                    continue;
-                };
-                let ok = !label.is_empty()
-                    && !label.starts_with(|c: char| c.is_ascii_digit())
-                    && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-                if ok {
-                    out.insert(label.to_ascii_uppercase());
-                }
-            }
-        }
-    }
-}
-
-/// The labels of `page` with their addresses, in address order.
-fn labels_of(built: &Built, page: u8) -> Vec<(u16, String)> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let (dirs, files) = sources(page);
-    let mut names = BTreeSet::new();
-    for dir in dirs {
-        defined(&root.join(dir), &[], &[], &mut names);
-    }
-    if page == BASE {
-        defined(
-            &root.join("app/src"),
-            &[],
-            &["screen_try", "try_", "page_", "far_"],
-            &mut names,
-        );
-    } else if !files.is_empty() {
-        defined(&root.join("app/src"), files, &[], &mut names);
-    }
-    let mut out: Vec<(u16, String)> = built
-        .labels
-        .lines()
-        .filter_map(|line| {
-            let (name, at) = line.split_once(" = ")?;
-            names.contains(&name.to_ascii_uppercase()).then(|| {
-                (
-                    u16::from_str_radix(&at[1..], 16).unwrap(),
-                    name.to_ascii_lowercase(),
-                )
-            })
-        })
-        .collect();
-    out.sort();
-    out
-}
-
-/// A page's number, its role and its labels.
-type Table<'a> = (u8, &'a str, Vec<(u16, String)>);
-
-/// The page and the routine the write's instruction is in.
-fn writer(tables: &[Table], w: &Write) -> String {
-    let page = (w.pc_physical >> 14) as u8;
-    for (p, role, labels) in tables {
-        if *p == page {
-            let at = labels.iter().rev().find(|l| l.0 <= w.pc);
-            return format!("{role}:{}", at.map_or("?", |l| l.1.as_str()));
-        }
-    }
-    format!("other page {page:02X}")
-}
 
 /// The writes to `range` by each routine, over the scenario, and the machine's report of whether it hit the cap.
 fn writers(real: bool, range: (u16, u16)) -> (BTreeSet<String>, [usize; 6]) {
@@ -126,13 +37,7 @@ fn writers(real: bool, range: (u16, u16)) -> (BTreeSet<String>, [usize; 6]) {
             bytes: c.prefix.clone(),
         })
         .expect("the model takes the prefix");
-    let tables = [
-        (KERNEL_PAGE, "kernel", labels_of(sweep.built, KERNEL_PAGE)),
-        (TRY_PAGE, "try", labels_of(sweep.built, TRY_PAGE)),
-        (DATA_PAGE, "reader", labels_of(sweep.built, DATA_PAGE)),
-        (DRAW_PAGE, "draw", labels_of(sweep.built, DRAW_PAGE)),
-        (BASE, "entry", labels_of(sweep.built, BASE)),
-    ];
+    let tables = tables_of(sweep.built);
     let label = |k: usize| lib.label(k).to_string();
     let mut seen = BTreeSet::new();
     let mut drain = |w: &mut Walker, what: &str| {

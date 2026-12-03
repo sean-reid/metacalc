@@ -21,6 +21,8 @@ mod leftover;
 mod mirror;
 #[path = "common/model_state.rs"]
 mod model_state;
+#[path = "common/page_labels.rs"]
+mod page_labels;
 #[path = "common/realos.rs"]
 mod realos;
 #[path = "try_session/rig.rs"]
@@ -29,6 +31,14 @@ mod rig;
 mod scan;
 #[path = "try_session/screen.rs"]
 mod screen;
+#[path = "try_session/stack_chain.rs"]
+mod stack_chain;
+#[path = "try_session/stack_entry.rs"]
+mod stack_entry;
+#[path = "try_session/stack_ring.rs"]
+mod stack_ring;
+#[path = "try_session/stack_table.rs"]
+mod stack_table;
 #[allow(dead_code)]
 #[path = "eg/state.rs"]
 mod state;

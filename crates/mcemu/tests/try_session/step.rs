@@ -14,25 +14,25 @@ const TEXT_NOMATCH: u8 = 9;
 const TEXT_BIG: u8 = 11;
 const TEXT_UNDO: u8 = 8;
 
-fn source() -> String {
+pub fn source() -> String {
     format!(
         "{SRC}\n${{ min $e |- ph $. maj $e |- ( ph -> ps ) $. ax-mp $a |- ps $. $}}\n\
          ${{ two.1 $e |- ph $. two.2 $e |- ( ph -> ps ) $. two $p |- ps $= wph wps two.1 two.2 ax-mp $. $}}\n"
     )
 }
 
-fn built() -> &'static Built {
+pub fn built() -> &'static Built {
     static BUILT: OnceLock<&'static Built> = OnceLock::new();
     BUILT.get_or_init(|| around("try-step", &pack_all(&parse(&source()))))
 }
 
 /// The workspace's and the log's data addresses of the session on theorem `n`.
-fn bases(c: &mut Caller, n: u16) -> (u16, u16) {
+pub fn bases(c: &mut Caller, n: u16) -> (u16, u16) {
     let work = entry_of(c, "MCWORK").3 + 2;
     (work, entry_of(c, &format!("MP{n:04X}")).3 + 2)
 }
 
-fn engine(c: &mut Caller, entry: &str, a: u8, hl: u16, bc: u16, de: u16, ix: u16) -> Back {
+pub fn engine(c: &mut Caller, entry: &str, a: u8, hl: u16, bc: u16, de: u16, ix: u16) -> Back {
     let input = In {
         a,
         hl,
@@ -44,7 +44,7 @@ fn engine(c: &mut Caller, entry: &str, a: u8, hl: u16, bc: u16, de: u16, ix: u16
 }
 
 /// The app's frame for theorem `n` on a caller, entered, with the session open.
-fn entered(real: bool, built: &'static Built, n: u16) -> (Caller, u16) {
+pub fn entered(real: bool, built: &'static Built, n: u16) -> (Caller, u16) {
     let mut c = caller_on(built, real);
     let at = put_frame(&mut c, n);
     assert_eq!(stub(&mut c, "try_enter_far", 0, at, false).status(), 0);
@@ -53,7 +53,7 @@ fn entered(real: bool, built: &'static Built, n: u16) -> (Caller, u16) {
 }
 
 /// A log as Trial::save writes it: the header's first 9 bytes, the theorem, the goal on screen and the steps.
-fn log_of(header: &[u8], n: u16, goal: u8, steps: &[(u8, u16)]) -> Vec<u8> {
+pub fn log_of(header: &[u8], n: u16, goal: u8, steps: &[(u8, u16)]) -> Vec<u8> {
     let mut out = header[..9].to_vec();
     out.extend(n.to_le_bytes());
     out.push(goal);
@@ -70,7 +70,7 @@ fn log_of(header: &[u8], n: u16, goal: u8, steps: &[(u8, u16)]) -> Vec<u8> {
 }
 
 /// The session of theorem `two` after ax-mp was applied to its goal, goal 2 on screen, as a replay leaves it.
-fn after_the_apply(real: bool) -> (Caller, u16) {
+pub fn after_the_apply(real: bool) -> (Caller, u16) {
     let n = number_in(&source(), "two");
     let ax_mp = number_in(&source(), "ax-mp");
     let (mut c, at) = entered(real, built(), n);

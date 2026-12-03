@@ -48,7 +48,7 @@ pub fn caller_on(built: &'static Built, real: bool) -> Caller {
     }
 }
 
-fn number_of(label: &str) -> u16 {
+pub fn number_of(label: &str) -> u16 {
     with_model(SRC, "idi", |m| m.mirror.number(label) as u16)
 }
 
@@ -477,10 +477,10 @@ twin!(
     the_hyps_view_and_the_notice_keys_leave_the_machine_and_use_the_stack_they_print
 );
 
-const KEY_LEFT: u8 = 3;
-const KEY_RIGHT: u8 = 4;
+pub const KEY_LEFT: u8 = 3;
+pub const KEY_RIGHT: u8 = 4;
 
-fn ten_source() -> String {
+pub fn ten_source() -> String {
     let mut src = format!("{SRC}\n${{\n");
     for i in 0..10 {
         src += &format!("ten.{i} $e |- ph $.\n");
@@ -488,7 +488,7 @@ fn ten_source() -> String {
     src + "ten $p |- ph $= ten.0 $. $}\n"
 }
 
-fn ten_fixture() -> &'static Built {
+pub fn ten_fixture() -> &'static Built {
     static BUILT: OnceLock<&'static Built> = OnceLock::new();
     BUILT.get_or_init(|| around("try-ten", &pack_all(&parse(&ten_source()))))
 }
@@ -497,7 +497,7 @@ fn ten_fixture() -> &'static Built {
 /// (the header's rules: inside the page the old row in it plus 1, a scroll 80h with 40h for rows moving down, the
 /// number of rows times 10h and the row the old cursor is left in plus 1 or 0, a page or more 5) and where the
 /// cursor and the first shown are after it.
-const MOVES: [(u8, u8, u8, u8); 11] = [
+pub const MOVES: [(u8, u8, u8, u8); 11] = [
     (KEY_DOWN, 0x01, 1, 0),
     (KEY_DOWN, 0x02, 2, 0),
     (KEY_DOWN, 0x03, 3, 0),

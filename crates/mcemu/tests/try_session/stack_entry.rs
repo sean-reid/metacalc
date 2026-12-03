@@ -1,0 +1,203 @@
+//! The stack of each entry and path of the Try screen, interrupts off, called through the entry page's stubs as the shell
+//! calls them, on the stub OS and, ignored, on the reference OS 2.43: the bytes below the stack pointer the call is made
+//! with, the caller's return address counted, and the chain the stack holds at its deepest write.
+
+use crate::app::Built;
+use crate::engine::{SRC, fixture};
+use crate::rig::*;
+use crate::scan::{CHECKED, FAILED, log_of as saved_log, table_with};
+use crate::screen::*;
+use crate::step::{after_the_apply, built as step_built, entered, log_of, source as step_source};
+use crate::table;
+use crate::vars_rig::*;
+
+/// One measured call: what it was and what it came back with.
+pub struct Entry {
+    pub name: String,
+    pub back: Back,
+}
+
+fn narrow(c: &mut Caller) {
+    c.watch = (STACK_TOP - STACK_ROOM, STACK_ROOM);
+}
+
+fn caller(built: &'static Built, real: bool) -> Caller {
+    let mut c = caller_on(built, real);
+    narrow(&mut c);
+    c
+}
+
+fn keep(out: &mut Vec<Entry>, name: &str, back: Back) {
+    out.push(Entry {
+        name: name.to_string(),
+        back,
+    });
+}
+
+/// A call of one of the screen's stubs with interrupts off.
+fn off(c: &mut Caller, label: &str, a: u8, at: u16) -> Back {
+    stub(c, label, a, at, false)
+}
+
+fn new_proof(real: bool, out: &mut Vec<Entry>) {
+    let n = number_of("idi");
+    let mut c = caller(fixture(), real);
+    let at = put_frame(&mut c, n);
+    keep(
+        out,
+        "enter, a new proof",
+        off(&mut c, "try_enter_far", 0xA5, at),
+    );
+    keep(
+        out,
+        "draw, Candidates",
+        off(&mut c, "try_draw_far", 0xA5, at),
+    );
+    keep(out, "key, F2", off(&mut c, "try_key_far", KEY_F2, at));
+    keep(out, "draw, Hyps", off(&mut c, "try_draw_far", 0xA5, at));
+    keep(
+        out,
+        "key, Down at the last",
+        off(&mut c, "try_key_far", KEY_DOWN, at),
+    );
+    keep(
+        out,
+        "key, F3 notice",
+        off(&mut c, "try_key_far", KEY_F3, at),
+    );
+    keep(
+        out,
+        "key, CLEAR in Hyps",
+        off(&mut c, "try_key_far", KEY_CLEAR, at),
+    );
+    keep(out, "key, CLEAR", off(&mut c, "try_key_far", KEY_CLEAR, at));
+}
+
+fn partial(real: bool, out: &mut Vec<Entry>) {
+    let n = number_in(&ten_source(), "ten");
+    let mut c = caller(ten_fixture(), real);
+    let at = put_frame(&mut c, n);
+    off(&mut c, "try_enter_far", 0xA5, at);
+    off(&mut c, "try_key_far", KEY_F2, at);
+    keep(
+        out,
+        "draw, Hyps, ten",
+        off(&mut c, "try_draw_far", 0xA5, at),
+    );
+    for (key, want, ..) in MOVES {
+        let moved = off(&mut c, "try_key_far", key, at);
+        let drawn = off(&mut c, "try_draw_far", 0xA5, at);
+        let kind = match want {
+            1..=4 => "inside the page",
+            5 => "a page",
+            _ => "a scroll",
+        };
+        keep(out, &format!("key, arrow {kind}"), moved);
+        keep(out, &format!("draw, {kind}"), drawn);
+    }
+}
+
+fn saved_proofs(real: bool, out: &mut Vec<Entry>) {
+    let n = number_in(SRC, "idi");
+    let ax = number_in(SRC, "ax-1");
+    let crc = table::header_of(fixture().library.as_ref().unwrap()).0;
+    for (steps, mark, name) in [
+        (1, CHECKED, "enter, a saved proof of 1 step"),
+        (96, CHECKED, "enter, a saved proof of 96 steps"),
+        (1, FAILED, "enter, a saved proof refused, 1 step"),
+        (96, FAILED, "enter, a saved proof refused, 96 steps"),
+    ] {
+        let mut c = caller(fixture(), real);
+        let stat = table_with(mark, ax);
+        make(&mut c, table::VAR, stat.len(), 0);
+        let at = entry_of(&mut c, table::VAR).3;
+        c.m().load_ram(at + 2, &stat);
+        let log = saved_log(crc, n, steps, ax);
+        let var = format!("MP{n:04X}");
+        make(&mut c, &var, log.len(), 0);
+        let at = entry_of(&mut c, &var).3;
+        c.m().load_ram(at + 2, &log);
+        let frame = put_frame(&mut c, n);
+        keep(out, name, off(&mut c, "try_enter_far", 0xA5, frame));
+    }
+}
+
+fn steps(real: bool, out: &mut Vec<Entry>) {
+    let one = number_in(&step_source(), "idi");
+    let (mut c, at) = entered(real, step_built(), one);
+    narrow(&mut c);
+    off(&mut c, "try_key_far", KEY_F2, at);
+    keep(out, "key, Use", off(&mut c, "try_key_far", KEY_ENTER, at));
+    keep(
+        out,
+        "draw, after Use",
+        off(&mut c, "try_draw_far", 0xA5, at),
+    );
+    keep(
+        out,
+        "key, Undo by restore",
+        off(&mut c, "try_key_far", KEY_F4, at),
+    );
+    keep(
+        out,
+        "key, Undo with nothing",
+        off(&mut c, "try_key_far", KEY_F4, at),
+    );
+    let (mut c, at) = after_the_apply(real);
+    narrow(&mut c);
+    keep(
+        out,
+        "key, Undo by replay",
+        off(&mut c, "try_key_far", KEY_F4, at),
+    );
+}
+
+/// The log of `two` as the open of its session writes it, with `steps` after the header.
+fn two_log(real: bool, n: u16, steps: &[(u8, u16)]) -> Vec<u8> {
+    let (mut c, _) = entered(real, step_built(), n);
+    let (_, log) = crate::step::bases(&mut c, n);
+    let header = c.m().read_ram(log, 16);
+    log_of(&header, n, 0xFF, steps)
+}
+
+/// Saved proofs of `two`, entered, and each idle call after the enter until the replay is done: one of a single step, whose
+/// slice lands, and one of two steps, ax-mp and the close of its first hypothesis.
+fn idle_slices(real: bool, out: &mut Vec<Entry>) {
+    let n = number_in(&step_source(), "two");
+    let ax_mp = number_in(&step_source(), "ax-mp");
+    for (steps, name) in [
+        (vec![(0x80, ax_mp)], "idle, a replay of 1 step"),
+        (
+            vec![(0x80, ax_mp), (0x81, 0x4000)],
+            "idle, a replay of 2 steps",
+        ),
+    ] {
+        let bytes = two_log(real, n, &steps);
+        let mut c = caller_on(step_built(), real);
+        let var = format!("MP{n:04X}");
+        make(&mut c, &var, bytes.len(), 0);
+        let at = entry_of(&mut c, &var).3;
+        c.m().load_ram(at + 2, &bytes);
+        narrow(&mut c);
+        let frame = put_frame(&mut c, n);
+        assert_eq!(off(&mut c, "try_enter_far", 0xA5, frame).status(), 0);
+        assert_eq!(frame_bytes(&mut c, frame)[4], 2, "the frame replays");
+        for slice in 1..=steps.len() {
+            let back = off(&mut c, "try_idle_far", 0xA5, frame);
+            assert_eq!(carry(&back), slice < steps.len(), "{name}, slice {slice}");
+            keep(out, &format!("{name}, slice {slice}"), back);
+        }
+        assert_eq!(frame_bytes(&mut c, frame)[4], 1, "the replay is done");
+    }
+}
+
+/// Every entry and path, on the stub OS or the reference OS.
+pub fn entries(real: bool) -> Vec<Entry> {
+    let mut out = Vec::new();
+    new_proof(real, &mut out);
+    partial(real, &mut out);
+    saved_proofs(real, &mut out);
+    steps(real, &mut out);
+    idle_slices(real, &mut out);
+    out
+}

@@ -7,8 +7,8 @@ use crate::screen::*;
 use crate::table;
 use crate::vars_rig::*;
 
-const FAILED: u8 = 2;
-const CHECKED: u8 = 1;
+pub const FAILED: u8 = 2;
+pub const CHECKED: u8 = 1;
 
 fn sum(bytes: &[u8]) -> u16 {
     bytes
@@ -17,7 +17,7 @@ fn sum(bytes: &[u8]) -> u16 {
 }
 
 /// A saved log of theorem `n` whose every step applies assertion `word`, laid out as the app reads it.
-fn log_of(crc: [u8; 4], n: u16, steps: u16, word: u16) -> Vec<u8> {
+pub fn log_of(crc: [u8; 4], n: u16, steps: u16, word: u16) -> Vec<u8> {
     let mut out = b"MCTP\x01".to_vec();
     out.extend(crc);
     out.extend(n.to_le_bytes());
@@ -34,7 +34,7 @@ fn log_of(crc: [u8; 4], n: u16, steps: u16, word: u16) -> Vec<u8> {
 }
 
 /// The status table with `mark` on every assertion the library has but `ax-1`, which holds `on_ax`.
-fn table_with(on_ax: u8, ax: u16) -> Vec<u8> {
+pub fn table_with(on_ax: u8, ax: u16) -> Vec<u8> {
     let library = fixture().library.as_ref().unwrap();
     let (crc, count) = table::header_of(library);
     let mut values = vec![CHECKED; usize::from(count)];

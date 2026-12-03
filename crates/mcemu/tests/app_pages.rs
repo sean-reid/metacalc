@@ -297,6 +297,8 @@ mod list_wait;
 mod numbers;
 #[path = "common/refs.rs"]
 mod oracle;
+#[path = "common/page_labels.rs"]
+mod page_labels;
 #[path = "app_pages/patch_cost.rs"]
 mod patch_cost;
 #[path = "app_pages/patch_flag.rs"]
