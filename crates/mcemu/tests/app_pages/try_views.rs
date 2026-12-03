@@ -3,6 +3,7 @@
 //! reference OS.
 
 use crate::app::*;
+use crate::handled::{Handled, run_counting};
 use crate::list_rig::within;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
@@ -373,7 +374,47 @@ pub fn timed_key(w: &mut Walker, scan: u8, key: Key, what: &str) -> u32 {
     end.wrapping_sub(entered.clock)
 }
 
-/// What the Hyps view's keys cost on the reference OS at 6 MHz, for the six hypotheses of a one row goal.
+/// A key's window on the reference OS: the T-states from the entry of scr_key to the end of the blit, and the
+/// interrupts that were handled inside it.
+#[derive(Clone, Copy)]
+pub struct Window {
+    pub whole: u32,
+    pub handled: Handled,
+}
+
+impl Window {
+    /// The window less the handlers' time, which does not depend on where the interrupt clock stood.
+    pub fn bare(&self) -> u32 {
+        self.whole - self.handled.tstates
+    }
+}
+
+/// The window of `key`, tapped as `scan`, to the shell's arming of the sentinel that follows the blit's return,
+/// of the one frame it draws.
+pub fn timed_to_the_end_of_the_blit(w: &mut Walker, scan: u8, key: Key) -> Window {
+    let (before, blits) = (w.list.shown(), w.list.run.blits());
+    w.list.ui.press(key);
+    w.list.log.push(key);
+    let want = w.list.shown();
+    w.list.run.shell.expect_model(before, want);
+    let entered = tap_counting(&mut w.list, scan);
+    let arm = w.list.run.shell.app.label("app_arm");
+    let mut handled = entered.handled;
+    assert!(
+        run_counting(w.list.run.m(), arm, 20_000_000, &mut handled),
+        "the blit's end was not reached"
+    );
+    let end = w.list.run.m().clock();
+    assert_eq!(w.list.run.blits(), blits + 1, "one frame was drawn");
+    w.list.run.run(300_000);
+    Window {
+        whole: end.wrapping_sub(entered.clock),
+        handled,
+    }
+}
+
+/// What the Hyps view's keys cost on the reference OS at 6 MHz, for the six hypotheses of a one row goal, each
+/// pinned without the time its interrupt handlers took inside the window.
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
@@ -381,23 +422,30 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
     let case = walked(built)[2];
     let mut w = opened(built, true, case.n);
     assert!(w.key(F4, Key::F4));
-    let switch = timed_key(&mut w, F2, Key::F2, "the view switch");
+    let switch = timed_to_the_end_of_the_blit(&mut w, F2, Key::F2);
     same_cursor(&mut w, 1, 0, 0);
-    let step = timed_key(&mut w, DOWN, Key::Down, "a cursor move");
-    let page = timed_key(&mut w, RIGHT, Key::Right, "a page move");
+    let step = timed_to_the_end_of_the_blit(&mut w, DOWN, Key::Down);
+    let page = timed_to_the_end_of_the_blit(&mut w, RIGHT, Key::Right);
     same_cursor(&mut w, 1, 5, 2);
-    let notice = timed_key(&mut w, F3, Key::F3, "a notice");
-    let back = timed_key(&mut w, CLEAR, Key::Clear, "CLEAR on the notice");
-    println!(
-        "{case:?}: F2 {switch}, Down {step}, a page {page}, a notice {notice}, CLEAR {back} T-states"
-    );
-    for (what, got, measured) in [
-        ("the view switch", switch, 291_376),
-        ("a cursor move", step, 22_206),
-        ("a page move", page, 176_992),
-        ("a notice", notice, 46_347),
-        ("CLEAR on the notice", back, 349_794),
-    ] {
-        within(what, got, measured);
+    let notice = timed_to_the_end_of_the_blit(&mut w, F3, Key::F3);
+    let back = timed_to_the_end_of_the_blit(&mut w, CLEAR, Key::Clear);
+    let keys = [
+        ("the view switch", switch, 359_994),
+        ("a cursor move", step, 44_546),
+        ("a page move", page, 212_180),
+        ("a notice", notice, 118_612),
+        ("CLEAR on the notice", back, 416_298),
+    ];
+    for (what, got, _) in keys {
+        println!(
+            "{case:?}: {what} {} T-states, {} interrupts took {}, {} without",
+            got.whole,
+            got.handled.taken,
+            got.handled.tstates,
+            got.bare()
+        );
+    }
+    for (what, got, measured) in keys {
+        within(what, got.bare(), measured);
     }
 }

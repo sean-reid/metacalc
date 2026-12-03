@@ -4,6 +4,7 @@
 
 use crate::app::*;
 use crate::frame_rig::Mask;
+use crate::handled::{Handled, run_counting};
 use crate::idlerig_watch::KBD_SCAN;
 use crate::list_rig::*;
 use crate::shellrig::*;
@@ -258,16 +259,27 @@ fn wait_for_blits(list: &mut Lister, want: u16) {
     panic!("the blit was never counted");
 }
 
-/// Where scr_key was entered: the clock, and the address it returns to.
+/// Where scr_key was entered: the clock, and the address it returns to, and the interrupts the tap's own
+/// running on took after the entry.
 #[derive(Clone, Copy)]
 pub struct Entered {
     pub clock: u32,
     pub ret: u16,
+    pub handled: Handled,
 }
 
 /// `Lister::tap` that waits for scr_key's counter, which an interrupt taken in the 100 T-states after
 /// the key is let go can delay. Returns where scr_key was entered.
 pub fn tap(list: &mut Lister, scan: u8) -> Entered {
+    tap_with(list, scan, false)
+}
+
+/// `tap` that counts the interrupts taken after the entry, in `Entered::handled`.
+pub fn tap_counting(list: &mut Lister, scan: u8) -> Entered {
+    tap_with(list, scan, true)
+}
+
+fn tap_with(list: &mut Lister, scan: u8, counting: bool) -> Entered {
     let code = u16::from(code_of(scan));
     let before = list.run.scr_keys();
     let scans = list.run.scans_since_release();
@@ -300,21 +312,27 @@ pub fn tap(list: &mut Lister, scan: u8) -> Entered {
         Entered {
             clock: m.clock(),
             ret: u16::from_le_bytes([at[0], at[1]]),
+            handled: Handled::default(),
         }
     };
+    let mut handled = Handled::default();
     list.run.release(scan);
     for _ in 0..200 {
         if list.run.scr_keys() > before {
             break;
         }
-        list.run.m().resume(100);
+        if counting {
+            run_counting(list.run.m(), 0x4000, 100, &mut handled);
+        } else {
+            list.run.m().resume(100);
+        }
     }
     assert_eq!(
         list.run.scr_keys(),
         before + 1,
         "{scan:02X} reached scr_key"
     );
-    entered
+    Entered { handled, ..entered }
 }
 
 impl Walker {

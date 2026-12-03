@@ -160,6 +160,8 @@ mod frame_rig;
 #[allow(dead_code)]
 #[path = "common/guard.rs"]
 mod guard;
+#[path = "app_pages/handled.rs"]
+mod handled;
 #[path = "app_pages/idle.rs"]
 mod idle;
 #[path = "app_pages/idle_appon.rs"]
