@@ -1,4 +1,4 @@
-; The metacalc app. Four code pages (pages.inc) and, when built with a library, the library after
+; The metacalc app. Five code pages (pages.inc) and, when built with a library, the library after
 ; them. This file is the entry page: the header, the shell and every call into the OS. Everything
 ; it needs from the canvas, fm, the kernel and the reader it reaches through a far entry.
 ;

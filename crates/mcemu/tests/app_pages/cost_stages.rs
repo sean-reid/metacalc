@@ -6,15 +6,15 @@ use crate::builds::*;
 use crate::realos::BASE;
 use crate::shell_cost::*;
 
-/// The most bytes the four code pages (entry, draw, data and kernel) may use in the builds around
-/// the fixture library as three and as six stages, and around ring as its shipped three.
-const PAGES_THREE: [u32; 4] = [15_440, 14_779, 11_904, 16_134];
-const PAGES_SIX: [u32; 4] = [15_517, 14_779, 11_904, 16_134];
-const PAGES_RING: [u32; 4] = [15_464, 14_779, 11_904, 16_134];
+/// The most bytes the five code pages (entry, draw, data, kernel and try) may use in the builds
+/// around the fixture library as three and as six stages, and around ring as its shipped three.
+const PAGES_THREE: [u32; 5] = [15_455, 14_779, 11_919, 16_149, 224];
+const PAGES_SIX: [u32; 5] = [15_532, 14_779, 11_919, 16_149, 224];
+const PAGES_RING: [u32; 5] = [15_479, 14_779, 11_919, 16_149, 224];
 
-fn fits(name: &str, built: &Built, ceilings: [u32; 4]) {
+fn fits(name: &str, built: &Built, ceilings: [u32; 5]) {
     println!("{name}: code pages {:?} of 16384 bytes", built.used);
-    assert_eq!(built.used.len(), 4);
+    assert_eq!(built.used.len(), 5);
     for (page, (used, ceiling)) in built.used.iter().zip(ceilings).enumerate() {
         assert!(
             *used <= ceiling,

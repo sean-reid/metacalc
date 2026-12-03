@@ -1,4 +1,4 @@
-//! The real metacalc.8xk, four code pages and a library, started through `launch` on the stub OS
+//! The real metacalc.8xk, five code pages and a library, started through `launch` on the stub OS
 //! and called from the entry page and from the draw page. Nothing stands in for a routine: the
 //! pages are what `make -C app` builds, the frames are compared with the host model's canvas, and
 //! the reader's answers with the library's own contents.

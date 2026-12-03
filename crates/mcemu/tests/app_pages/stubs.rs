@@ -11,7 +11,7 @@ use mcui::expr::Expr;
 use mcui::fold::{Fit, Folds, fit, fit_one, fitted, layout};
 
 /// The far call's own labels, which are not stubs.
-const FAR_CALL_NAMES: [&str; 18] = [
+const FAR_CALL_NAMES: [&str; 19] = [
     "a",
     "call",
     "cross",
@@ -24,6 +24,7 @@ const FAR_CALL_NAMES: [&str; 18] = [
     "page1",
     "page2",
     "page3",
+    "page4",
     "pg",
     "ram_declared",
     "table",

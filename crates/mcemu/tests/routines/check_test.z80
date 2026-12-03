@@ -1,7 +1,7 @@
 #include "equates.inc"
 
 ; The check job (app/src/check.inc) in an app the host drives one call at a time. The app is the
-; probe's four pages (probe/jobhead.inc) with the kernel, the reader and the store linked as the
+; probe's five pages (probe/jobhead.inc) with the kernel, the reader and the store linked as the
 ; app links them, and no library: the test loads the library into the flash pages after the app's
 ; and launches. The app starts, opens the reader, and halts. The test then sets the program counter
 ; to one of the entries below, with the arguments in T_IN, and the entry halts with the registers

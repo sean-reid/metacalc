@@ -1,4 +1,4 @@
-//! The cross-page call (app/src/farcall.inc) on the page check app's four pages. The callees
+//! The cross-page call (app/src/farcall.inc) on the page check app's five pages. The callees
 //! are the check app's own routines, which record what they were called with in RAM and return
 //! what the test put there, so what the routine delivers is compared with the test's values and
 //! never with the routine's own.
@@ -21,12 +21,12 @@ const KBD_SCAN_CODE: u16 = 0x843F;
 /// The address the include is placed at and the pages' constants, written here and not read from
 /// the app.
 const FAR_CALL: u16 = 0x4083;
-const K: [u8; 4] = [0x30, 0x11, 0x22, 0x44];
+const K: [u8; 5] = [0x30, 0x11, 0x22, 0x44, 0x55];
 /// The constants the nesting routines read after their inner call has returned.
-const NEST_K: [u8; 4] = [!0x30, !0x11, !0x22, !0x44];
+const NEST_K: [u8; 5] = [!0x30, !0x11, !0x22, !0x44, !0x55];
 /// The code pages, and the bytes of far code each carries.
-const PAGES: usize = 4;
-const FAR_CODE: usize = 78;
+const PAGES: usize = 5;
+const FAR_CODE: usize = 93;
 const HANDLER: u16 = 0x9200;
 const MARK: u16 = 0x9400;
 
@@ -64,7 +64,7 @@ fn launched(base: u8) -> Machine {
 /// Runs `far_init` with port 6 at `page`, after clearing the table it fills.
 fn run_far_init(m: &mut Machine, page: u8) {
     let [i0, i1] = label("far_init").to_le_bytes();
-    m.load_ram(label("far_a"), &[0xEE; 6]);
+    m.load_ram(label("far_a"), &[0xEE; 7]);
     m.load_ram(DRIVER, &[0xCD, i0, i1, 0x76, 0x18, 0xFD]);
     m.out_port(0x06, page);
     m.set_regs(&regs(0, 0, 0, 0, 0));
@@ -212,8 +212,9 @@ impl Snoop {
     }
 }
 
-/// A call of `p1_nest`, or of `p3_nest`, which calls `p1_nest` from page 3, entered from page
-/// `from` through the entry for page `via`, with B and C.
+/// A call of `p1_nest`, of `p3_nest`, which calls `p1_nest` from page 3, or of `p4_nest`, which
+/// calls `p3_nest` from page 4, entered from page `from` through the entry for page `via`, with B
+/// and C.
 struct Nest {
     from: usize,
     via: usize,
@@ -261,12 +262,20 @@ impl Nest {
             u16::from(NEST_K[2]),
             "page 2's constant, read after its inner call returned, {msg}"
         );
-        if self.via == 3 {
+        if self.via >= 3 {
             let seen = m.read_ram(label("pc_p3"), 2);
             assert_eq!(seen[0], leaf(K[3]), "page 3's leaf, {msg}");
             assert_eq!(
                 seen[1], NEST_K[3],
                 "page 3's constant, read after its inner call returned, {msg}"
+            );
+        }
+        if self.via == 4 {
+            let seen = m.read_ram(label("pc_p4"), 2);
+            assert_eq!(seen[0], leaf(K[4]), "page 4's leaf, {msg}");
+            assert_eq!(
+                seen[1], NEST_K[4],
+                "page 4's constant, read after its inner call returned, {msg}"
             );
         }
         assert_eq!(m.in_port(0x06), BASE - self.from as u8, "{msg}");
@@ -317,9 +326,9 @@ fn registers_and_every_flag_survive_in_both_directions_from_any_page_to_any_page
 }
 
 #[test]
-fn a_call_nests_three_and_four_deep_and_returns_through_every_page() {
+fn a_call_nests_three_four_and_five_deep_and_returns_through_every_page() {
     for from in 0..PAGES {
-        for via in [1, 3] {
+        for via in [1, 3, 4] {
             for (b, c) in [(3u8, 4u8), (0xFE, 0x05), (0x80, 0x80)] {
                 let call = Nest { from, via, b, c };
                 let (mut m, halt) = call.setup();
@@ -381,13 +390,13 @@ fn a_callee_that_maps_another_code_page_itself_still_brings_the_caller_back() {
 }
 
 #[test]
-fn far_init_stores_the_page_it_was_entered_on_and_the_three_below_it() {
+fn far_init_stores_the_page_it_was_entered_on_and_the_four_below_it() {
     for page in [BASE, 0x50, 0x2C] {
         let mut m = launched(page);
         run_far_init(&mut m, page);
         assert_eq!(
-            m.read_ram(label("far_pg"), 4),
-            [page, page - 1, page - 2, page - 3],
+            m.read_ram(label("far_pg"), 5),
+            [page, page - 1, page - 2, page - 3, page - 4],
             "entered on page {page:02X}"
         );
         assert_eq!(
@@ -396,7 +405,7 @@ fn far_init_stores_the_page_it_was_entered_on_and_the_three_below_it() {
             "far_a is not far_init's"
         );
         assert_eq!(
-            m.read_ram(label("far_pg") + 4, 1),
+            m.read_ram(label("far_pg") + 5, 1),
             [0xEE],
             "the byte after far_pg is not far_init's"
         );
@@ -423,20 +432,22 @@ fn a_crossing_uses_four_bytes_of_stack_below_the_return_address_through_every_en
 }
 
 #[test]
-fn four_open_crossings_use_four_bytes_each_and_the_calls_that_opened_them() {
-    let mut m = machine(0);
-    let halt = driver(&mut m, label("p3_nest"), entry(3));
-    m.load_ram(STACK - 64, &[FILL; 64]);
-    m.set_regs(&regs(0, 0x0102, 0, 0, 0));
-    finish(&mut m, halt, "four deep");
-    let below = m.read_ram(STACK - 64, 64);
-    let lowest = below
-        .iter()
-        .position(|&b| b != FILL)
-        .expect("the stack was used");
-    let used = 64 - lowest;
-    println!("stack used four deep: {used} bytes");
-    assert_eq!(used, 4 * (2 + 4));
+fn open_crossings_use_four_bytes_each_and_the_calls_that_opened_them() {
+    for (deep, via) in [(4, 3), (5, 4)] {
+        let mut m = machine(0);
+        let halt = driver(&mut m, label(&format!("p{via}_nest")), entry(via));
+        m.load_ram(STACK - 64, &[FILL; 64]);
+        m.set_regs(&regs(0, 0x0102, 0, 0, 0));
+        finish(&mut m, halt, "nested");
+        let below = m.read_ram(STACK - 64, 64);
+        let lowest = below
+            .iter()
+            .position(|&b| b != FILL)
+            .expect("the stack was used");
+        let used = 64 - lowest;
+        println!("stack used {deep} deep: {used} bytes");
+        assert_eq!(used, deep * (2 + 4), "{deep} crossings open");
+    }
 }
 
 #[test]
@@ -497,8 +508,8 @@ fn tstates(target: u16, entry: Option<u16>, from: usize, waits: bool) -> u32 {
 /// The T-states a crossing costs over a plain call, `ld ix` included, per entry: counted by hand
 /// without wait states, and measured with the OS's wait-state ports. The window is the figure
 /// and the 2 T-states a different instruction mix could add.
-const WITHOUT_WAITS: [u32; 4] = [198, 198, 186, 198];
-const WITH_WAITS: [u32; 4] = [224, 224, 211, 224];
+const WITHOUT_WAITS: [u32; 5] = [198, 198, 186, 198, 198];
+const WITH_WAITS: [u32; 5] = [224, 224, 211, 224, 224];
 const WINDOW: u32 = 2;
 
 #[test]

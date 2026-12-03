@@ -39,36 +39,36 @@ if [ -n "$find" ]; then
 		make_library "$len"
 		rm -rf "$dir/build"
 		make -s -C "$app" SPASM="$spasm" BUILD="$dir/build" LIBRARY="$dir/lib" VERSION="$version" > /dev/null
-		out=$(sh "$app/scripts/check-8xk.sh" -p 4 -l "$dir/lib" "$dir/build/metacalc.8xk")
+		out=$(sh "$app/scripts/check-8xk.sh" -p 5 -l "$dir/lib" "$dir/build/metacalc.8xk")
 		echo "$len $(echo "$out" | sed 's/.*bytes, //')"
 		len=$((len + 1))
 	done
 	exit 0
 fi
 
-# Library length, then the app's pages: the four code pages, the chunks, and one more when the
+# Library length, then the app's pages: the five code pages, the chunks, and one more when the
 # last chunk leaves under 96 bytes.
-for entry in 32768:7 32673:7 32672:6 32671:6 16385:6 17311:6 17312:6; do
+for entry in 32768:8 32673:8 32672:7 32671:7 16385:7 17311:7 17312:7; do
 	len=${entry%:*}
 	want=${entry#*:}
 	make_library "$len"
 	rm -rf "$dir/build"
 	make -s -C "$app" SPASM="$spasm" BUILD="$dir/build" LIBRARY="$dir/lib" > /dev/null
-	out=$(sh "$app/scripts/check-8xk.sh" -p 4 -l "$dir/lib" "$dir/build/metacalc.8xk")
+	out=$(sh "$app/scripts/check-8xk.sh" -p 5 -l "$dir/lib" "$dir/build/metacalc.8xk")
 	case $out in
 		*" $want pages,"*) ;;
 		*) echo "test-library-pages: $len bytes: want $want pages: $out" >&2; exit 1 ;;
 	esac
 	echo "test-library-pages: $len bytes: $want pages"
 	case $len in
-		32673 | 32671 | 17311) sh "$app/scripts/test-check-8xk.sh" -p 4 -l "$dir/lib" "$dir/build/metacalc.8xk" ;;
+		32673 | 32671 | 17311) sh "$app/scripts/test-check-8xk.sh" -p 5 -l "$dir/lib" "$dir/build/metacalc.8xk" ;;
 	esac
 done
 
 # Libraries whose apps hash to each signature trailer form (01 01 to 01 03, then 00), and to a
 # signature of 63 bytes, the signer's output being a function of the app's bytes alone. Length,
 # signature bytes, trailer.
-for entry in 10:64:00 3:64:01\ 01 8:64:01\ 02 1:64:01\ 03 345:63:00; do
+for entry in 5:64:00 1:64:01\ 01 4:64:01\ 02 2:64:01\ 03 167:63:00; do
 	len=${entry%%:*}
 	rest=${entry#*:}
 	want=${rest%%:*}
@@ -76,7 +76,7 @@ for entry in 10:64:00 3:64:01\ 01 8:64:01\ 02 1:64:01\ 03 345:63:00; do
 	make_library "$len"
 	rm -rf "$dir/build"
 	make -s -C "$app" SPASM="$spasm" BUILD="$dir/build" LIBRARY="$dir/lib" VERSION="$version" > /dev/null
-	out=$(sh "$app/scripts/check-8xk.sh" -p 4 -l "$dir/lib" "$dir/build/metacalc.8xk")
+	out=$(sh "$app/scripts/check-8xk.sh" -p 5 -l "$dir/lib" "$dir/build/metacalc.8xk")
 	case $out in
 		*", $want-byte signature, trailer $form)") ;;
 		*) echo "test-library-pages: $len bytes: want a $want-byte signature and trailer $form: $out" >&2; exit 1 ;;
@@ -91,18 +91,18 @@ make -s -C "$app" SPASM="$spasm" BUILD="$dir/build" LIBRARY="$dir/lib" VERSION="
 	echo "test-library-pages: 1035 bytes: the header has no 0Ah byte" >&2
 	exit 1
 }
-sh "$app/scripts/check-8xk.sh" -p 4 -l "$dir/lib" "$dir/build/metacalc.8xk" > /dev/null
+sh "$app/scripts/check-8xk.sh" -p 5 -l "$dir/lib" "$dir/build/metacalc.8xk" > /dev/null
 echo "test-library-pages: 1035 bytes: 0Ah in the header"
 
 rm -rf "$dir/build"
 make -s -C "$app" SPASM="$spasm" BUILD="$dir/build" > /dev/null
-sh "$app/scripts/test-check-8xk.sh" -p 4 "$dir/build/metacalc.8xk"
+sh "$app/scripts/test-check-8xk.sh" -p 5 "$dir/build/metacalc.8xk"
 
 mkdir "$dir/with space"
 make_library 20000
 mv "$dir/lib" "$dir/with space/my library.mclib"
 make -s -C "$app" SPASM="$spasm" BUILD="$dir/with space/build dir" LIBRARY="$dir/with space/my library.mclib" > /dev/null
-sh "$app/scripts/check-8xk.sh" -p 4 -l "$dir/with space/my library.mclib" "$dir/with space/build dir/metacalc.8xk" > /dev/null
+sh "$app/scripts/check-8xk.sh" -p 5 -l "$dir/with space/my library.mclib" "$dir/with space/build dir/metacalc.8xk" > /dev/null
 echo "test-library-pages: paths with spaces"
 
 # Both scripts refuse a code page count that is not a positive number, and say how to call them.

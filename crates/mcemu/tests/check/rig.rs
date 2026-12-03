@@ -1,5 +1,5 @@
 //! The check job in the app of routines/check_test.z80, called one routine at a time. The library
-//! is in the flash pages after the app's four, as it is on the calculator.
+//! is in the flash pages after the app's five, as it is on the calculator.
 
 use crate::layout::{self, Table};
 use mcemu::{Machine, Reached, STUB_ROM, Stop};
@@ -12,8 +12,8 @@ use std::path::Path;
 pub const APP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/check_test.8xk"));
 const LABELS: &str = include_str!(concat!(env!("OUT_DIR"), "/check_test.lab"));
 pub const BASE: u8 = 0x6F;
-/// The page of library chunk 0: the app has four code pages.
-pub const LIB_PAGE: u8 = BASE - 4;
+/// The page of library chunk 0: the app has five code pages.
+pub const LIB_PAGE: u8 = BASE - 5;
 /// The flash page of the kernel, the fourth code page.
 pub const KERNEL_PAGE: u8 = BASE - 3;
 /// T-states one slice of a run to a label may take.
