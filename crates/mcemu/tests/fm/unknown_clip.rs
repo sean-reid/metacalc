@@ -276,3 +276,81 @@ fn an_ordinary_statement_put_after_an_unknown_one_is_clipped_as_the_model_clips_
     );
     assert!(tally.runs - tally.fits >= 80, "clipped runs");
 }
+
+#[test]
+fn a_statement_with_an_unknown_is_folded_and_clipped_after_nodes_were_built_for_a_plain_one() {
+    let lab = lab();
+    let mut fm = open(&lab.bytes);
+    let plain = lab.build(&n("wi", vec![v("ph"), v("ps")]));
+    assert!(plain.trailer.is_empty());
+    let (mut folded, mut clipped) = (0, 0);
+    for (_, t) in clip_cases() {
+        let b = lab.build(&t);
+        let expr = &b.expr;
+        let sets = fold_sets(expr, 0x51DE + b.tokens.len() as u64, false);
+        for (_, folds) in sets.iter().take(3) {
+            let what = format!("{:?}", b.tokens);
+            assert_eq!(fm.drop_all().status(), 0);
+            assert_eq!(fm.put_built(&plain).status(), 0);
+            assert_eq!(fm.put_built(&b).status(), 0);
+            assert_eq!(fm.select(0).status(), 0);
+            assert_eq!(fm.nodes().status(), 0);
+            assert_eq!(fm.select(0xFF).status(), 0);
+            assert_eq!(fm.nodes().status(), 0);
+            assert_eq!(fm.select(0).status(), 0);
+            assert_eq!(
+                fm.memory("FV_UM", 1),
+                [0],
+                "{what}: the last nodes were plain"
+            );
+            put(&mut fm, expr, &Folds::none(expr), folds);
+            let width = 20;
+            assert_eq!(fm.rows(width).status(), 0, "{what}: fm_rows");
+            check_records(&mut fm, &b, &states(expr, folds), &what);
+            folded += 1;
+            let want = layout(expr, folds, width).clipped(width, 1);
+            assert_eq!(fm.clip(1, width).status(), 0, "{what}: fm_clip");
+            if fm.header_flags() & 4 != 0 {
+                assert_eq!(fm.rows(width).status(), 0);
+                let st = states(expr, folds);
+                let cut = cut_record(&st, want.pieces.len() - 1);
+                check_records(&mut fm, &b, &after_cut(&st, cut), &what);
+                fm.clear();
+                assert_eq!(fm.draw(GUTTER, 0, width, (0, 8)).status(), 0);
+                same_frame(&what, &fm.frame(), &clip_frame(&want));
+                clipped += 1;
+            }
+        }
+    }
+    assert_eq!(folded, 18);
+    assert!(clipped >= 5, "clipped: {clipped}");
+}
+
+#[test]
+fn a_clip_of_a_statement_with_an_unknown_leaves_the_records_of_the_statements_after_it() {
+    let lab = lab();
+    let mut fm = open(&lab.bytes);
+    let cases = clip_cases();
+    let a = lab.build(&cases[0].1);
+    let c = lab.build(&cases[1].1);
+    assert!(!a.trailer.is_empty() && !c.trailer.is_empty());
+    let own = 4 * a.tokens.len();
+    let mut clipped = 0;
+    for (rows, width) in [(1, 20), (2, 20), (1, 12), (2, 30)] {
+        assert_eq!(fm.drop_all().status(), 0);
+        assert_eq!(fm.put_built(&a).status(), 0);
+        assert_eq!(fm.put_built(&c).status(), 0);
+        assert_eq!(fm.select(0xFF).status(), 0);
+        assert_eq!(fm.nodes().status(), 0);
+        let before = fm.memory("FM_TOKENS", own + 4 * c.tokens.len() + 256);
+        assert_eq!(fm.clip(rows, width).status(), 0);
+        clipped += usize::from(fm.header_flags() & 4 != 0);
+        let after = fm.memory("FM_TOKENS", own + 4 * c.tokens.len() + 256);
+        assert_eq!(
+            after[own..],
+            before[own..],
+            "rows {rows}, width {width}: what follows the clipped statement"
+        );
+    }
+    assert!(clipped >= 3, "clipped runs: {clipped}");
+}

@@ -287,3 +287,27 @@ fn a_leaf_cut_off_after_a_good_tree_is_refused_too() {
     let after = whole(&mut fm, true);
     assert_same("a cut leaf after a good tree", &after, &before);
 }
+
+#[test]
+fn fm_tree_node_reads_ffh_and_a_number_as_a_leaf_and_refuses_the_number_ffh() {
+    const AT: u16 = 0xA200;
+    let mut fm = one_leaf(&[0xFF, 5], &[5]);
+    seed(&mut fm, "FV_UM", &[1]);
+    let mut leaves = 0;
+    for number in [0u8, 1, 5, 126, 127, 128, 129, 200, 254] {
+        let got = fm.rig.node(&[0xFF, number, 0x55], AT);
+        assert_eq!(
+            got,
+            (0, 1, u16::from(number), AT + 2, 1),
+            "the unknown {number}"
+        );
+        leaves += 1;
+    }
+    assert_eq!(leaves, 9);
+    let (status, _, _, after, left) = fm.rig.node(&[0xFF, 0xFF, 0x55], AT);
+    assert_eq!(
+        (status, after, left),
+        (TREE, AT, 3),
+        "the number FFh leaves HL and C as they came in"
+    );
+}

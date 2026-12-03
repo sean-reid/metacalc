@@ -185,3 +185,27 @@ fn the_cursor_and_fm_span_on_an_unknown_and_every_other_node_are_the_models() {
     assert_eq!(on_unknown, 2 * 16, "cursors on a node that is an unknown");
     assert!(cursors > on_unknown);
 }
+
+#[test]
+fn an_unknown_after_a_run_of_8_codes_is_drawn_as_the_model_does_on_runs_cut_after_8() {
+    let lab = lab();
+    let mut fm = Fm::short_runs(&lab.bytes);
+    let mut drawn = 0;
+    for depth in 1..=12 {
+        let mut t = T::U(depth as u8);
+        for _ in 0..depth {
+            t = n("wa", vec![t, v("ps")]);
+        }
+        let b = lab.build(&t);
+        let what = format!("{depth} parentheses before ?{depth}");
+        load_one(&mut fm, &b, &what);
+        for width in [TEXT_WIDTH, 60, 40] {
+            fm.clear();
+            assert_eq!(fm.draw(1, 0, width, (0, 8)).status(), 0, "{what}");
+            let want = frame_of(&b.expr, width, 1, 0, (0, 8), None);
+            same_frame(&format!("{what} at {width}"), &fm.frame(), &want);
+            drawn += 1;
+        }
+    }
+    assert_eq!(drawn, 36);
+}

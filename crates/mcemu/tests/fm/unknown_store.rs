@@ -223,3 +223,22 @@ fn fm_drop_and_fm_trim_to_nothing_clear_the_mark_of_an_unknown_and_a_put_without
     assert_eq!(fm.open().status(), 0);
     assert_eq!(fm.memory("FV_UNK", 1), [0], "fm_open");
 }
+
+#[test]
+fn fv_unk_is_byte_4_of_the_header_of_zeros_and_the_other_seven_bytes_stay_zero() {
+    let lab = lab();
+    let mut fm = open(&lab.bytes);
+    assert_eq!(fm.memory("FV_NOHDR", 8), [0; 8]);
+    let b = lab.build(&n("wi", vec![v("ph"), T::U(7)]));
+    assert_eq!(fm.put_built(&b).status(), 0);
+    assert_eq!(
+        fm.rig.label("FV_UNK"),
+        fm.rig.label("FV_NOHDR") + 4,
+        "the address"
+    );
+    let nohdr = fm.memory("FV_NOHDR", 8);
+    assert_ne!(nohdr[4], 0, "fv_unk is set");
+    let mut rest = nohdr.clone();
+    rest[4] = 0;
+    assert_eq!(rest, [0; 8], "the rest of the header of zeros");
+}
