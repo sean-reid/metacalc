@@ -256,6 +256,44 @@ twin!(
     a_statement_the_theorem_screen_did_not_lay_out_is_refused_as_too_large
 );
 
+fn many_hypotheses_source() -> String {
+    let hyps: String = (1..=40)
+        .map(|i| format!("  big.{i} $e |- ph $.\n"))
+        .collect();
+    format!("{SRC}\n${{\n{hyps}  big $p |- ph $= big.1 $.\n$}}\n")
+}
+
+fn many_hypotheses_fixture() -> &'static Built {
+    static BUILT: OnceLock<&'static Built> = OnceLock::new();
+    BUILT.get_or_init(|| around("try-hyps", &pack_all(&parse(&many_hypotheses_source()))))
+}
+
+fn an_engine_refusal_after_the_open_closes_the_session(real: bool) {
+    let n = number_in(&many_hypotheses_source(), "big");
+    let mut c = caller_on(many_hypotheses_fixture(), real);
+    let at = put_frame(&mut c, n);
+    let before = snapshot(&mut c);
+    assert_eq!(stub(&mut c, "try_enter_far", 0, at, false).status(), 0);
+    assert_eq!(
+        frame_bytes(&mut c, at)[..3],
+        [KIND_NOTICE, NOTICE_TRY, SYNTAX]
+    );
+    assert!(
+        !names(&mut c).contains(&b"MCWORK".to_vec()),
+        "the workspace is deleted"
+    );
+    assert_eq!(
+        snapshot(&mut c),
+        before,
+        "no workspace and no log is left, and the free RAM is as before"
+    );
+}
+twin!(
+    engine_refusal_stub,
+    engine_refusal_real,
+    an_engine_refusal_after_the_open_closes_the_session
+);
+
 fn short_ram_is_refused_one_byte_under_the_need_and_opens_at_it(real: bool) {
     let n = number_of("idi");
     for (free_bytes, ok) in [(NEW_NEEDS - 1, false), (NEW_NEEDS, true)] {
