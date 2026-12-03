@@ -110,7 +110,7 @@ pub fn play(
         }
         Play::OnAtIdle => {
             let mut run = boot(built, Some(&empty_table(built)));
-            let verifies = std::cell::Cell::new(None);
+            let calls = std::cell::Cell::new(None);
             let all = idle_calls_to(
                 "ON at the idle point",
                 &mut run,
@@ -120,7 +120,7 @@ pub fn play(
                 halt,
                 |r, n| {
                     if n == 4 {
-                        verifies.set(Some(r.verifies()));
+                        calls.set(Some(r.kernel_calls()));
                     }
                 },
                 |r, _, n| {
@@ -133,9 +133,9 @@ pub fn play(
             if halt.is_none() {
                 assert_stop_path("ON at the idle point", &all, true);
                 assert_eq!(
-                    Some(run.verifies()),
-                    verifies.get(),
-                    "ON at the idle point: no kernel call was made"
+                    Some(run.kernel_calls()),
+                    calls.get().map(ended),
+                    "ON at the idle point: no kernel call was made but check_end's reset"
                 );
                 assert_eq!(
                     all.last().map(|s| (s.action, s.carry)),
@@ -147,7 +147,7 @@ pub fn play(
         }
         Play::Paused => {
             let mut run = boot(built, Some(&empty_table(built)));
-            let verifies = std::cell::Cell::new(None);
+            let calls = std::cell::Cell::new(None);
             let all = idle_calls_to(
                 "CK_PAUSED",
                 &mut run,
@@ -157,7 +157,7 @@ pub fn play(
                 halt,
                 |r, n| {
                     if n == 4 {
-                        verifies.set(Some(r.verifies()));
+                        calls.set(Some(r.kernel_calls()));
                         r.m().press_key(Machine::KEY_ON);
                     }
                 },
@@ -166,9 +166,12 @@ pub fn play(
             if halt.is_none() {
                 assert_stop_path("CK_PAUSED", &all, false);
                 assert_eq!(
-                    Some(run.verifies()),
-                    verifies.get().map(|v| v + 1),
-                    "CK_PAUSED: the kernel was called and stopped"
+                    Some(run.kernel_calls()),
+                    calls.get().map(|mut c| {
+                        c[0] += 1;
+                        ended(c)
+                    }),
+                    "CK_PAUSED: the verify was called and stopped, check_end reset the kernel"
                 );
                 assert_eq!(
                     all.last().map(|s| (s.action, s.carry)),

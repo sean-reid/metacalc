@@ -85,9 +85,10 @@
 ; Stages. With LIBRARY the build's stage table (stages.inc, from app/Makefile) says what the rows
 ; are; STAGE_COUNT is 0 without one. The table is on this page, so the screens that draw it copy
 ; the strings they need to APP_TEXT. The status table store (store.inc) is linked in on this page,
-; since it makes OS calls, and so is the check job: Libraries and the stage About only read the
-; table, since libs_counts asks store_has and never opens one, and the checking screen's job creates
-; it once the library's CRC has been read. The store destroys OP1 to
+; since it makes OS calls. The check job is on the kernel's page and the checking screen reaches it
+; through far_check.inc. Libraries and the stage About only read the table, since libs_counts asks
+; store_has and never opens one, and the checking screen's job creates it once the library's CRC
+; has been read. The store destroys OP1 to
 ; OP5 and needs IY, the OS flags pointer.
 ; Sentinel. The OS writes the screen's pixels over saveSScreen when auto power down fires in
 ; _GetKey. The frame buffer is plotSScreen, which the copy leaves, so it keeps the last frame; what the
@@ -140,6 +141,9 @@ far_table .equ $
 #undef FAR_STUBS
 #include "far_draw.inc"
 #include "far_kernel.inc"
+#ifdef LIBRARY
+#include "far_check.inc"
+#endif
 #include "libpage.inc"
 
 #define SCR_EMBEDDED
@@ -393,7 +397,7 @@ STAGE_COUNT .equ 0
 #include "store.inc"
 #include "check_ram.inc"
 #include "screen_proof_ram.inc"
-#include "check.inc"
+#define CHECK_JOB
 #endif
 
 #define KEYS_SET_FONT far_ui_set_font

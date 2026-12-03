@@ -134,6 +134,8 @@ fn a_theorem_opened_after_a_check_of_prop_shows_the_marks_the_check_left() {
     let unchecked = (0..779)
         .find(|&i| lib.is_theorem(i) && !settled(i))
         .expect("a theorem the check did not reach");
+    assert_eq!(done, 61, "the check stopped after 61 assertions");
+    assert_eq!(unchecked, 61, "the first assertion the check did not reach");
     let mut w = Walker::new(list, PROP, shipped_staged());
     w.gap = 600_000;
     let mut marks = Vec::new();
@@ -165,8 +167,8 @@ fn a_theorem_opened_after_a_check_of_prop_shows_the_marks_the_check_left() {
     assert_theorem_walk(
         "a theorem opened after a check of prop shows the",
         (0, 0, 3),
-        21,
-        21,
+        20,
+        20,
     );
 }
 

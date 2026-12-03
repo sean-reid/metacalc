@@ -17,6 +17,14 @@ mod checking_chunks;
 mod checking_cost;
 #[path = "app_pages/checking_depth.rs"]
 mod checking_depth;
+#[path = "app_pages/checking_entries.rs"]
+mod checking_entries;
+#[path = "app_pages/checking_entries_begin.rs"]
+mod checking_entries_begin;
+#[path = "app_pages/checking_entries_end.rs"]
+mod checking_entries_end;
+#[path = "app_pages/checking_entries_step.rs"]
+mod checking_entries_step;
 #[path = "app_pages/checking_errors.rs"]
 mod checking_errors;
 #[path = "app_pages/checking_exits.rs"]
@@ -49,6 +57,8 @@ mod checking_real_forced;
 mod checking_returns;
 #[path = "app_pages/checking_rows.rs"]
 mod checking_rows;
+#[path = "app_pages/checking_stack.rs"]
+mod checking_stack;
 #[path = "app_pages/checking_whole.rs"]
 mod checking_whole;
 #[path = "app_pages/checkrig.rs"]
@@ -367,6 +377,8 @@ mod real;
 mod realos;
 #[path = "common/regions.rs"]
 mod regions;
+#[path = "app_pages/rig_ram.rs"]
+mod rig_ram;
 #[path = "app_pages/rig_rest.rs"]
 mod rig_rest;
 #[path = "app_pages/room.rs"]
@@ -441,6 +453,10 @@ mod store_pages;
 mod store_rule;
 #[path = "app_pages/stubs.rs"]
 mod stubs;
+#[path = "app_pages/stubs_bodies.rs"]
+mod stubs_bodies;
+#[path = "app_pages/stubs_job.rs"]
+mod stubs_job;
 #[path = "app_pages/table.rs"]
 mod table;
 #[path = "app_pages/theorem_caps.rs"]
