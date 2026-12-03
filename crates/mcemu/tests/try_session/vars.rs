@@ -230,6 +230,13 @@ fn a_find_gives_the_moved_addresses_with_both_variables_unharmed(real: bool) {
     if real {
         pinned("ts_find", moved.tstates, 12_953);
     }
+    delete(&mut c2, "MP0102");
+    let no_log = kernel_call(&mut c2, "ts_find", 0, 0);
+    assert_eq!(
+        (no_log.status(), carry(&no_log)),
+        (4, true),
+        "the workspace without its log is no session"
+    );
     kernel_call(&mut c2, "ts_close", 0, 0);
     let none = kernel_call(&mut c2, "ts_find", 0, 0);
     assert_eq!(
