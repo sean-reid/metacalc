@@ -19,7 +19,8 @@
 ; open's eg_open does not run the steps) is the notice "the saved proof is damaged", drawn by the screen itself, with the
 ; workspace deleted and the log cut back to the length in bytes 10 and 11, or closed when they are 0.
 ;
-; The mark decision of try_idle and ty_phase stand in for proof_idle's busy account in screen_proof_idle.inc on the proof screen's branch.
+; The mark decision of try_idle and ty_phase stand in for proof_idle's busy account (screen_proof_idle.inc), whose mark is
+; scr_patch 2, a redraw of row 0 by ppt_busy (screen_proof_part.inc); this screen redraws the whole pending frame instead.
 ;
 ; try_idle  In: HL = the frame. Out: SCR_STAY with carry clear when nothing is pending; SCR_STAY with carry set while
 ;           steps are left; SCR_REDRAW with carry set once, for the mark; SCR_REDRAW with carry clear when the replay
