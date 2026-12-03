@@ -13,6 +13,8 @@ use mcui::Key;
 use mcui::canvas::{TEXT_WIDTH, text_width};
 use mcui::fold::fit_one;
 
+/// What one far call to the engine adds to a window: the crossing, measured with the site's load of IX gone.
+pub const CROSSING: u32 = 248;
 const FRAME_VIEW: usize = 6;
 const FRAME_AT: usize = 7;
 const FRAME_TOP: usize = 8;
@@ -374,12 +376,13 @@ pub fn timed_key(w: &mut Walker, scan: u8, key: Key, what: &str) -> u32 {
     end.wrapping_sub(entered.clock)
 }
 
-/// A key's window on the reference OS: the T-states from the entry of scr_key to the end of the blit, and the
-/// interrupts that were handled inside it.
+/// A key's window on the reference OS: the T-states from the entry of scr_key to the end of the blit, the
+/// interrupts that were handled inside it and the far calls from page 4 to the engine's page it made.
 #[derive(Clone, Copy)]
 pub struct Window {
     pub whole: u32,
     pub handled: Handled,
+    pub calls: u32,
 }
 
 impl Window {
@@ -398,6 +401,8 @@ pub fn timed_to_the_end_of_the_blit(w: &mut Walker, scan: u8, key: Key) -> Windo
     let want = w.list.shown();
     w.list.run.shell.expect_model(before, want);
     let entered = tap_counting(&mut w.list, scan);
+    w.list.run.count_far_calls(TRY_PAGE, "far_page3");
+    let first = w.list.run.far_calls();
     let arm = w.list.run.shell.app.label("app_arm");
     let mut handled = entered.handled;
     assert!(
@@ -406,10 +411,12 @@ pub fn timed_to_the_end_of_the_blit(w: &mut Walker, scan: u8, key: Key) -> Windo
     );
     let end = w.list.run.m().clock();
     assert_eq!(w.list.run.blits(), blits + 1, "one frame was drawn");
+    let calls = w.list.run.far_calls() - first;
     w.list.run.run(300_000);
     Window {
         whole: end.wrapping_sub(entered.clock),
         handled,
+        calls,
     }
 }
 
@@ -438,13 +445,17 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
         ("a notice", notice, 118_612),
         ("CLEAR on the notice", back, 417_513),
     ];
-    for (what, got, _) in keys {
+    for (what, got, measured) in keys {
         println!(
-            "{case:?}: {what} {} T-states, {} interrupts took {}, {} without",
+            "{case:?}: {what} {} T-states, {} interrupts took {}, {} without; old {measured}, {} engine calls, difference less calls times {CROSSING}: {}",
             got.whole,
             got.handled.taken,
             got.handled.tstates,
-            got.bare()
+            got.bare(),
+            got.calls,
+            i64::from(got.bare())
+                - i64::from(measured)
+                - i64::from(got.calls) * i64::from(CROSSING)
         );
     }
     for (what, got, measured) in keys {

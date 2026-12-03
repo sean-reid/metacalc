@@ -242,6 +242,17 @@ fn what_a_step_its_parts_and_undo_cost(real: bool) {
     stub(&mut c, "try_key_far", KEY_F2, at3, false);
     stub(&mut c, "try_key_far", KEY_ENTER, at3, false);
     let putaway = entry_call(&mut c, "far_ts_close", In::default());
+    let calls = [
+        c.engine_calls(&used),
+        c.engine_calls(&draw),
+        c.engine_calls(&undone),
+        c.engine_calls(&clear),
+    ];
+    assert_eq!(
+        calls,
+        [6, 3, 2, 0],
+        "the engine calls of Use, the draw after it, Undo and CLEAR"
+    );
     let _ = at;
     println!(
         "{}: Use {}, of it save {save}, close {close}, append {append}, following {following}, log screen {screen}; draw after Use {}; Undo {}; CLEAR with a step {}; putaway with a step {}",
@@ -289,8 +300,8 @@ twin!(
 );
 
 const STUB_COSTS: [u32; 9] = [
-    96_057, 80_505, 4_996, 665, 1_300, 106_202, 89_715, 22_034, 21_842,
+    97_656, 80_505, 4_996, 665, 1_300, 107_659, 90_330, 22_081, 21_842,
 ];
 const REAL_COSTS: [u32; 9] = [
-    101_941, 80_505, 4_996, 665, 1_300, 112_086, 95_599, 84_993, 84_801,
+    103_540, 80_505, 4_996, 665, 1_300, 113_543, 96_214, 85_040, 84_801,
 ];

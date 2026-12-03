@@ -2,6 +2,7 @@
 //! one-step and longest proofs with the parts of the replay, and over a sample of ring's own proofs, each saved as the log
 //! the model's driver takes for it. Printed, and pinned within the allowance of `within`.
 
+use crate::app::TRY_PAGE;
 use crate::built::shipped_staged;
 use crate::checkrig::WAIT;
 use crate::list_rig::within;
@@ -19,31 +20,40 @@ use mcui::{Key, SavedProof};
 const MS: f64 = 6000.0;
 
 /// The parts of Try on the saved proof of `steps` steps of the chain, in T-states: the open (the key to the first idle
-/// call), the first and the last idle call, the final draw and the whole.
-fn parts(steps: usize) -> [u32; 5] {
+/// call), the first and the last idle call, the final draw and the whole, and the far calls from page 4 to the engine's
+/// page in the open, the final draw and the whole.
+fn parts(steps: usize) -> ([u32; 5], [u32; 3]) {
     let run = |count: usize| {
         let (mut w, _, _) = kept(true, "nv", steps as u8, &chain(steps));
+        w.list.run.count_far_calls(TRY_PAGE, "far_page3");
         w.list.ui.press(Key::F4);
         w.list.log.push(Key::F4);
         let entered = tap(&mut w.list, F4);
+        let before = w.list.run.far_calls();
         let mut hits = Vec::new();
+        let mut open_calls = None;
         while hits.len() < count {
             w.list.run.run_to("try_idle_far", WAIT);
             if live_frame(&mut w)[PHASE] == SETTLED {
                 break;
             }
             hits.push(w.list.run.m().clock().wrapping_sub(entered.clock));
+            open_calls.get_or_insert(w.list.run.far_calls() - before);
             w.list.run.m().resume(1);
         }
-        hits
+        (hits, open_calls.expect("an idle call"))
     };
-    let hits = run(usize::MAX);
+    let (hits, open_calls) = run(usize::MAX);
     let (mut w, _, _) = kept(true, "nv", steps as u8, &chain(steps));
+    w.list.run.count_far_calls(TRY_PAGE, "far_page3");
     let r = timed_replay(&mut w, F4, Key::F4);
     let n = hits.len();
     let first = if n > 1 { hits[1] - hits[0] } else { 0 };
     let last = if n > 1 { hits[n - 1] - hits[n - 2] } else { 0 };
-    [hits[0], first, last, r.total - r.settled, r.total]
+    (
+        [hits[0], first, last, r.total - r.settled, r.total],
+        [open_calls, r.calls.1 - r.calls.0, r.calls.1],
+    )
 }
 
 /// Undo by replay on the reopened proof of `steps` steps of the chain: the T-states and the phases of its frames.
@@ -58,16 +68,23 @@ fn undo_of(steps: usize) -> (u32, Vec<u8>) {
 #[ignore = "needs the reference ROM image"]
 fn a_saved_proof_costs_what_it_prints_on_the_fixture() {
     let long = longest();
-    for (steps, pin) in [(1, PARTS_ONE), (long, PARTS_LONG)] {
-        let p = parts(steps);
+    for (steps, pin, pin_calls) in [(1, PARTS_ONE, CALLS_ONE), (long, PARTS_LONG, CALLS_LONG)] {
+        let (p, calls) = parts(steps);
         println!(
-            "Try on a saved proof of {steps} steps: open {} first call {} last call {} final draw {} total {} ({:.0} ms)",
+            "Try on a saved proof of {steps} steps: open {} first call {} last call {} final draw {} total {} ({:.0} ms); engine calls in the open {}, the final draw {}, the whole {}",
             p[0],
             p[1],
             p[2],
             p[3],
             p[4],
-            f64::from(p[4]) / MS
+            f64::from(p[4]) / MS,
+            calls[0],
+            calls[1],
+            calls[2]
+        );
+        assert_eq!(
+            calls, pin_calls,
+            "{steps} steps: the engine calls in the open, the final draw and the whole"
         );
         for (what, (got, want)) in ["open", "first call", "last call", "final draw", "total"]
             .iter()
@@ -93,6 +110,9 @@ fn a_saved_proof_costs_what_it_prints_on_the_fixture() {
 const PARTS_ONE: [u32; 5] = [263_044, 0, 0, 94_466, 424_169];
 const PARTS_LONG: [u32; 5] = [496_148, 120_497, 108_345, 205_018, 3_562_102];
 const UNDO_LONG: u32 = 3_113_591;
+/// The engine calls in the open, the final draw and the whole of Try on a saved proof of one step and of the longest.
+const CALLS_ONE: [u32; 3] = [1, 4, 8];
+const CALLS_LONG: [u32; 3] = [1, 4, 40];
 
 /// The saved logs of every `every`th theorem of ring from the model's own driver.
 fn ring_logs(every: usize) -> Vec<(usize, Vec<(u8, u16)>)> {

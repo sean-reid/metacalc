@@ -47,6 +47,7 @@ struct Open {
     stack: u16,
     tstates: u32,
     scan: u32,
+    calls: u32,
     scan_carry: bool,
     frame: Vec<u8>,
 }
@@ -91,6 +92,7 @@ fn open(real: bool, steps: u16, mark: u8) -> Open {
         stack: depth(&enter),
         tstates: enter.tstates,
         scan: scan.tstates,
+        calls: c.engine_calls(&enter),
         scan_carry: scan.regs.af & 1 != 0,
         frame,
     }
@@ -122,15 +124,15 @@ twin!(
 fn the_scan_costs_what_it_prints_a_step(real: bool) {
     let want = if real {
         [
-            (1, 7_268, 162_812),
-            (33, 235_268, 412_828),
-            (96, 684_143, 872_950),
+            (1, 7_268, 163_060),
+            (33, 235_268, 413_076),
+            (96, 684_143, 873_198),
         ]
     } else {
         [
-            (1, 4_360, 270_231),
-            (33, 139_304, 427_191),
-            (96, 404_975, 732_632),
+            (1, 4_360, 270_479),
+            (33, 139_304, 427_439),
+            (96, 404_975, 732_880),
         ]
     };
     for (steps, scan, enter) in want {
@@ -142,6 +144,7 @@ fn the_scan_costs_what_it_prints_a_step(real: bool) {
             o.tstates
         );
         assert!(!o.scan_carry);
+        assert_eq!(o.calls, 1, "the open's one engine call");
         pinned("the scan", o.scan, scan);
         pinned("the enter", o.tstates, enter);
     }

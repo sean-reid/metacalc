@@ -118,6 +118,8 @@ pub struct Replayed {
     pub settled: u32,
     pub total: u32,
     pub phases: Vec<u8>,
+    /// The far calls counted to the settled phase and to the settled frame's blit, 0 unless the run counts them.
+    pub calls: (u32, u32),
 }
 
 /// The model has pressed `key`; the wait is on the phase byte, polled every 2,000 T-states.
@@ -128,7 +130,9 @@ pub fn timed_replay(w: &mut Walker, scan: u8, key: Key) -> Replayed {
     let want = w.list.shown();
     w.list.run.shell.expect_model(before, want.clone());
     let entered = crate::theorem_rig::tap(&mut w.list, scan);
+    let first = w.list.run.far_calls();
     let (mut phases, mut settled, mut replaying) = (Vec::new(), None, false);
+    let mut settled_calls = 0;
     for _ in 0..8_000 {
         w.list.run.run(2_000);
         let live = live_frame(w);
@@ -141,6 +145,7 @@ pub fn timed_replay(w: &mut Walker, scan: u8, key: Key) -> Replayed {
         replaying |= phase == REPLAYING || phase == MARKED;
         if phase == SETTLED && replaying && settled.is_none() {
             settled = Some(w.list.run.m().clock());
+            settled_calls = w.list.run.far_calls() - first;
             blits = now;
         }
         if now > blits && phases.last() != Some(&phase) {
@@ -154,11 +159,13 @@ pub fn timed_replay(w: &mut Walker, scan: u8, key: Key) -> Replayed {
         }
     }
     let (settled, end) = (settled.expect("settled"), w.list.run.m().clock());
+    let calls = (settled_calls, w.list.run.far_calls() - first);
     w.list.run.run(300_000);
     same_frame("the settled frame", &w.list.run.frame(), &want);
     Replayed {
         settled: settled.wrapping_sub(entered.clock),
         total: end.wrapping_sub(entered.clock),
         phases,
+        calls,
     }
 }

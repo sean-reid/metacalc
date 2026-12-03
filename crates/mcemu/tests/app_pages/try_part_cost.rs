@@ -2,7 +2,7 @@
 //! and a two row goal and for ring's theorem with the most hypotheses. The design's budget is 4.5 ms (27,000
 //! T-states) for a move that keeps the first shown hypothesis and 45 ms (270,000) for one that changes it, the
 //! whole window counted, interrupt handlers included. A scrolling move on the fixtures is asserted under its
-//! budget. The budget is missed by decision where a move stays inside the page (about 45,100 T-states, 7.5 ms,
+//! budget. The budget is missed by decision where a move stays inside the page (about 45,300 T-states, 7.5 ms,
 //! of which the blit of two rows is 22,676) and by the two scrolls on ovmpodxf that bring its heaviest row into
 //! view (screen_try_part.inc's header); those are asserted over the budget and under a ceiling a little above
 //! what they measure. The pins are the cost less the handlers' time.
@@ -13,12 +13,14 @@ use crate::list_rig::within;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_screen::*;
-use crate::try_views::{Window, in_hyps, timed_to_the_end_of_the_blit, views_built, walked};
+use crate::try_views::{
+    CROSSING, Window, in_hyps, timed_to_the_end_of_the_blit, views_built, walked,
+};
 use mcui::Key;
 
 const STILL: u32 = 27_000;
 const SCROLL: u32 = 270_000;
-/// What a move inside the page may take, whole window: the measured 45,772 and a little over.
+/// What a move inside the page may take, whole window: the measured 45,984 and a little over.
 const IN_PAGE: u32 = 46_000;
 
 /// One timed key, named by the key and where it left the first shown hypothesis.
@@ -102,6 +104,15 @@ fn whole_window(name: &str, m: &Move, misses: &[(&str, u32)]) {
 fn pinned(name: &str, got: &[Move], pins: &[u32], misses: &[(&str, u32)]) {
     assert_eq!(got.len(), pins.len(), "{name}: one pin for each move");
     for (m, &pin) in got.iter().zip(pins) {
+        println!(
+            "MOVE {name}: {} old {pin} new {} engine calls {} difference less calls times {CROSSING}: {}",
+            m.what,
+            m.cost.bare(),
+            m.cost.calls,
+            i64::from(m.cost.bare())
+                - i64::from(pin)
+                - i64::from(m.cost.calls) * i64::from(CROSSING)
+        );
         within(&format!("{name}: {}", m.what), m.cost.bare(), pin);
         whole_window(name, m, misses);
     }

@@ -173,6 +173,19 @@ impl Caller {
 }
 
 impl Caller {
+    /// The far calls from the Try page to the engine's page a watched call made: the writes to far_a by the first
+    /// instruction of far_page3 on the Try page, where every stub of the engine's calls jumps.
+    pub fn engine_calls(&self, back: &Back) -> u32 {
+        let (at, far_a) = (self.app.label("far_page3"), self.app.label("far_a"));
+        let page = TRY_PAGE;
+        let taken = back
+            .writes
+            .iter()
+            .filter(|w| w.addr == far_a && w.pc == at && (w.pc_physical >> 14) as u8 == page)
+            .count();
+        taken as u32
+    }
+
     /// The stack the OS's interrupt handler uses: a driver that enables interrupts and halts WAITS times runs until
     /// each is taken and handled; the most the handler wrote below the stack's top, the return address of the
     /// interrupted halt counted, and the interrupts taken.

@@ -360,6 +360,16 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
     };
     let (facts, tokens, put) = (part("try_facts"), part("try_tokens"), part("try_put"));
     let clear = stub(&mut c, "try_key_far", KEY_CLEAR, at, false);
+    let calls = [
+        c.engine_calls(&enter),
+        c.engine_calls(&draw),
+        c.engine_calls(&clear),
+    ];
+    assert_eq!(
+        calls,
+        [3, 4, 0],
+        "the engine calls of the enter, the draw and CLEAR"
+    );
     println!(
         "{}: enter {}, draw {}, of it facts {facts}, tokens {tokens}, fm {put}; CLEAR {}",
         os_name(real),
@@ -368,9 +378,9 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
         clear.tstates
     );
     let want = if real {
-        [157_780, 114_545, 4_015, 3_685, 16_180, 92_133]
+        [157_828, 115_501, 4_015, 3_685, 16_423, 92_180]
     } else {
-        [266_034, 108_661, 4_015, 3_685, 16_180, 25_675]
+        [268_958, 109_617, 4_015, 3_685, 16_423, 25_722]
     };
     let got = [
         enter.tstates,
