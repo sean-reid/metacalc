@@ -144,6 +144,9 @@ mod dist_then;
 mod dist_watch;
 #[path = "app_pages/draw.rs"]
 mod draw;
+#[allow(dead_code)]
+#[path = "try_session/rig.rs"]
+mod eg_caller;
 #[path = "common/exit_kit.rs"]
 mod exit_kit;
 #[allow(dead_code)]
@@ -461,6 +464,10 @@ mod store_rule;
 mod stubs;
 #[path = "app_pages/stubs_bodies.rs"]
 mod stubs_bodies;
+#[path = "app_pages/stubs_eg.rs"]
+mod stubs_eg;
+#[path = "app_pages/stubs_eg_run.rs"]
+mod stubs_eg_run;
 #[path = "app_pages/stubs_job.rs"]
 mod stubs_job;
 #[path = "app_pages/sweep_rig.rs"]

@@ -673,6 +673,25 @@ fn assemble_kernel(out: &Path) {
             "../../ui",
         ],
     );
+    println!("cargo:rerun-if-changed=tests/routines/eg_placed.z80");
+    for entry in fs::read_dir("../../eg").unwrap().flatten() {
+        println!("cargo:rerun-if-changed={}", entry.path().display());
+    }
+    spasm(
+        Path::new("tests/routines/eg_placed.z80"),
+        &out.join("eg_placed.bin"),
+        &[],
+        &[
+            "-I",
+            include,
+            "-I",
+            "../../app/src",
+            "-I",
+            "../..",
+            "-I",
+            "../../ui",
+        ],
+    );
     let assemble = |defines: &[&str]| {
         spasm_try(
             &dir.join("kernel.z80"),
