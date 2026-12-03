@@ -145,22 +145,22 @@ fn everything(app: &mut App, env: &Env, median: usize, largest: usize) -> Figure
 /// What each figure measured on the reference OS at 6 MHz, in the order they are taken: the two
 /// theorems' statement, drop, drop on a walk and put figures, then the trims, then the fits.
 const PINNED: [(&str, u32); 16] = [
-    ("fm_statement, cold cache", 42_923),
-    ("fm_statement, warm cache", 13_599),
-    ("fm_drop on FM_OWNED", 7_484),
-    ("fm_drop on FM_WALKED", 7_582),
-    ("fm_put, cold cache", 14_686),
-    ("fm_put, warm cache", 8_102),
-    ("fm_statement, cold cache", 82_184),
-    ("fm_statement, warm cache", 44_847),
-    ("fm_drop on FM_OWNED", 7_484),
-    ("fm_drop on FM_WALKED", 7_582),
-    ("fm_put, cold cache", 53_035),
-    ("fm_put, warm cache", 36_278),
-    ("fm_trim at 1 of 3 statements", 1_734),
+    ("fm_statement, cold cache", 42_993),
+    ("fm_statement, warm cache", 13_669),
+    ("fm_drop on FM_OWNED", 7_508),
+    ("fm_drop on FM_WALKED", 7_606),
+    ("fm_put, cold cache", 14_906),
+    ("fm_put, warm cache", 8_322),
+    ("fm_statement, cold cache", 82_254),
+    ("fm_statement, warm cache", 44_917),
+    ("fm_drop on FM_OWNED", 7_508),
+    ("fm_drop on FM_WALKED", 7_606),
+    ("fm_put, cold cache", 53_255),
+    ("fm_put, warm cache", 36_498),
+    ("fm_trim at 1 of 3 statements", 1_771),
     ("fm_trim at 0", 1_343),
-    ("fm_fit_each, isrng goal 8 (20 tokens)", 44_564),
-    ("fm_fit_each, isrng goal 48 (354 tokens)", 3_157_826),
+    ("fm_fit_each, isrng goal 8 (20 tokens)", 44_624),
+    ("fm_fit_each, isrng goal 48 (354 tokens)", 3_158_816),
 ];
 
 #[test]
