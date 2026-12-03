@@ -34,7 +34,8 @@ const FAR_CALL_NAMES: [&str; 19] = [
 ];
 
 /// The entries the app names `far_<routine>` for: the canvas and fm on the draw page, the reader and
-/// the proof walk on the data page, the kernel and the check job on the kernel page. Every other
+/// the proof walk on the data page, the kernel and the check job on the kernel page, the session's ts_close and the Try
+/// notice text on the Try page. Every other
 /// `far_` label must be one of the far call's own.
 fn stubs(built: &Built) -> Vec<(String, &'static str)> {
     let mut found = Vec::new();
@@ -49,7 +50,8 @@ fn stubs(built: &Built) -> Vec<(String, &'static str)> {
         let far = match routine.split('_').next().unwrap() {
             "ui" | "fm" => "far_page1",
             "lib" | "pw" => "far_page2",
-            "kernel" | "check" | "ts" | "try" => "far_page3",
+            "kernel" | "check" => "far_page3",
+            "ts" | "try" => "far_page4",
             _ if FAR_CALL_NAMES.contains(&routine) => continue,
             _ => panic!("the label {name} is neither a stub nor one of the far call's own"),
         };
@@ -78,16 +80,18 @@ fn listed() -> usize {
 }
 
 /// The routines the entry page reaches through far_page3, written here and not read from
-/// far_kernel.inc and far_check.inc: the kernel's, the check job's, the Try notice text and the session's ts_close.
-const KERNEL_STUBS: [&str; 7] = [
+/// far_kernel.inc and far_check.inc: the kernel's and the check job's.
+const KERNEL_STUBS: [&str; 5] = [
     "check_begin",
     "check_crc_step",
     "check_end",
     "check_step",
     "kernel_reset",
-    "try_notice_text",
-    "ts_close",
 ];
+
+/// The routines the entry page reaches through far_page4, written here and not read from far_try.inc: the Try notice
+/// text and the session's ts_close.
+const TRY_STUBS: [&str; 2] = ["try_notice_text", "ts_close"];
 
 /// The kernel assembled with the cross-page call before it and no other page, from the same
 /// source and the same origin as the app's page 3 (tests/routines/kernel_placed.z80). Equal bytes
@@ -116,11 +120,18 @@ fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
         let expected: &[&str] = if built.library.is_some() {
             &KERNEL_STUBS
         } else {
-            &["kernel_reset", "try_notice_text", "ts_close"]
+            &["kernel_reset"]
         };
         assert_eq!(named, expected, "the stubs that go through far_page3");
+        let mut through_try: Vec<&str> = all
+            .iter()
+            .filter(|(_, far)| *far == "far_page4")
+            .map(|(routine, _)| routine.as_str())
+            .collect();
+        through_try.sort_unstable();
+        assert_eq!(through_try, TRY_STUBS, "the stubs that go through far_page4");
         assert_eq!(
-            all.len() - expected.len(),
+            all.len() - expected.len() - TRY_STUBS.len(),
             listed(),
             "a stub for every line of the draw and data lists"
         );

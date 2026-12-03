@@ -4,6 +4,7 @@
 //! of the line, and a replay a step under the line and one a step over it are watched through the shell. Each body runs
 //! on the stub OS and, ignored, on the reference OS.
 
+use crate::app::TRY_PAGE;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_open::*;
@@ -53,7 +54,7 @@ fn phase(w: &mut Walker, steps: u8, syntax: u8) -> u8 {
     let slot = at + 2 + w.list.run.shell.app.label("V_NSYN");
     let kept = bytes[usize::from(w.list.run.shell.app.label("V_NSYN"))];
     w.list.run.shell.app.poke(slot, &[syntax]);
-    let a = engine(w, "ty_phase", steps, 0x1234, 0x1234, at + 2);
+    let a = engine(w, TRY_PAGE, "ty_phase", steps, 0x1234, 0x1234, at + 2);
     w.list.run.shell.app.poke(slot, &[kept]);
     a
 }

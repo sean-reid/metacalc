@@ -214,8 +214,8 @@ impl Caller {
     }
 }
 
-/// The engine's entries take the workspace in IX and are called on the kernel page, as the
-/// screen on that page will call them.
+/// The engine's entries take the workspace in IX and are called on the kernel page, which the
+/// screen reaches through the wrappers of eg_wrappers.inc.
 pub struct Eg {
     pub caller: Caller,
     pub base: u16,

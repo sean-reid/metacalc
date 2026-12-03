@@ -212,7 +212,7 @@ twin!(
     use_and_undo_use_the_stack_they_print_and_leave_the_machine
 );
 
-const STUB_STACK: [u16; 6] = [26, 26, 26, 26, 26, 28];
+const STUB_STACK: [u16; 6] = [26, 26, 26, 26, 26, 32];
 const REAL_STACK: [u16; 6] = [40; 6];
 
 fn what_a_step_its_parts_and_undo_cost(real: bool) {

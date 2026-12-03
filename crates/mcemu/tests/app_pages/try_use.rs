@@ -168,9 +168,9 @@ pub fn show(what: &str, frame: &[u8]) {
     }
 }
 
-/// An engine entry called on the kernel page with the workspace at `ix`, from the machine where the shell waits for a
-/// key, which keeps its registers.
-pub fn engine(w: &mut Walker, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> u8 {
+/// A routine called on `page` with the workspace at `ix`, from the machine where the shell waits for a key, which keeps
+/// its registers.
+pub fn engine(w: &mut Walker, page: u8, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> u8 {
     let app = &mut w.list.run.shell.app;
     let saved = app.m.regs();
     let bank = app.m.in_port(0x06);
@@ -180,7 +180,7 @@ pub fn engine(w: &mut Walker, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> 
     let [sl, sh] = STOP.to_le_bytes();
     let m = &mut app.m;
     m.load_ram(driver, &[0xDD, 0x21, ixl, ixh, 0xCD, tl, th, 0xC3, sl, sh]);
-    m.out_port(0x06, KERNEL_PAGE);
+    m.out_port(0x06, page);
     m.set_regs(&Regs {
         af: u16::from(a) << 8 | 0xFF,
         bc,
@@ -200,7 +200,7 @@ pub fn engine(w: &mut Walker, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> 
         im: 1,
     });
     assert_eq!(
-        m.run_to(KERNEL_PAGE, STOP, 200_000_000),
+        m.run_to(page, STOP, 200_000_000),
         Reached::Target,
         "{entry}"
     );
@@ -257,8 +257,8 @@ pub fn seeded(real: bool, theorem: &str, steps: &[(u8, u16)], goal: u8) -> (Walk
     );
     w.list.run.shell.app.poke(log + 2, &bytes);
     let len = bytes.len() as u16;
-    assert_eq!(engine(&mut w, "eg_open", 0, log + 2, len, work + 2), 0);
-    assert_eq!(engine(&mut w, "eg_replay", 0, log + 2, 0, work + 2), 0);
+    assert_eq!(engine(&mut w, KERNEL_PAGE, "eg_open", 0, log + 2, len, work + 2), 0);
+    assert_eq!(engine(&mut w, KERNEL_PAGE, "eg_replay", 0, log + 2, 0, work + 2), 0);
     let at = frame_addr(&mut w);
     w.list.run.shell.app.poke(at + 5, &[goal]);
     let redraw = if goal == 0xFF { [F5, CLEAR] } else { [F2, F2] };

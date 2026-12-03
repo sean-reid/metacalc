@@ -14,7 +14,7 @@ fn a_new_proof_is_made_at_exactly_8005_bytes_free_and_refused_at_8004_with_nothi
         let mut c = caller(real);
         leave_free(&mut c, want);
         let before = snapshot(&mut c);
-        let back = kernel_call(&mut c, "ts_open", 0xA5, 0x0001);
+        let back = session_call(&mut c, "ts_open", 0xA5, 0x0001);
         let after = snapshot(&mut c);
         if ok {
             assert_eq!(back.status(), 0, "new");
@@ -69,7 +69,7 @@ fn a_saved_proof_needs_7686_bytes_free_and_a_short_log_is_grown_to_304_before_th
         c.m().load_ram(log_at + 2, &bytes);
         leave_free(&mut c, want);
         let before = snapshot(&mut c);
-        let back = kernel_call(&mut c, "ts_open", 0xA5, 0x0002);
+        let back = session_call(&mut c, "ts_open", 0xA5, 0x0002);
         let after = snapshot(&mut c);
         if ok {
             assert_eq!(back.status(), 1, "saved");
@@ -104,7 +104,7 @@ fn a_close_deletes_the_workspace_and_cuts_the_log_to_16_plus_3_a_step_and_twice_
     for steps in [1u16, 2, 96] {
         let mut c = opened(real, NEW_NEEDS + 5000, 0x0A3F, steps);
         let open = snapshot(&mut c);
-        let back = kernel_call(&mut c, "ts_close", 0xA5, 0xBEEF);
+        let back = session_call(&mut c, "ts_close", 0xA5, 0xBEEF);
         let done = snapshot(&mut c);
         let len = 16 + 3 * usize::from(steps);
         assert!(
@@ -122,14 +122,14 @@ fn a_close_deletes_the_workspace_and_cuts_the_log_to_16_plus_3_a_step_and_twice_
             let header = if steps == 96 { 54_603 } else { 86_422 };
             pinned(&format!("ts_close ({steps} steps)"), back.tstates, header);
         }
-        let again = kernel_call(&mut c, "ts_close", 0xA5, 0xBEEF);
+        let again = session_call(&mut c, "ts_close", 0xA5, 0xBEEF);
         assert_eq!(snapshot(&mut c), done, "a second close changes nothing");
         if real {
             pinned("ts_close again", again.tstates, 6_190);
         }
     }
     let mut c = opened(real, NEW_NEEDS + 5000, 7, 0);
-    kernel_call(&mut c, "ts_close", 0xA5, 0xBEEF);
+    session_call(&mut c, "ts_close", 0xA5, 0xBEEF);
     let done = snapshot(&mut c);
     assert!(
         done.vars
@@ -146,7 +146,7 @@ fn a_close_with_no_session_deletes_only_a_leftover_workspace_and_the_putaway_pat
     make(&mut c, "MP0009", 40, 0x11);
     make(&mut c, "MCWORK", 7670, 0x22);
     let before = snapshot(&mut c);
-    kernel_call(&mut c, "ts_close", 0xA5, 0xBEEF);
+    session_call(&mut c, "ts_close", 0xA5, 0xBEEF);
     let after = snapshot(&mut c);
     assert!(
         after.vars.iter().all(|v| v.name != b"MCWORK"),
@@ -202,7 +202,7 @@ fn a_find_gives_the_moved_addresses_with_both_variables_unharmed(real: bool) {
         entry_of(&mut c2, "MP0102").3 + 2,
     );
     c2.m().load_ram(w_old, &vec![0x6C; 7670]);
-    let found = kernel_call(&mut c2, "ts_find", 0, 0);
+    let found = session_call(&mut c2, "ts_find", 0, 0);
     assert_eq!((found.status(), carry(&found)), (0, false));
     assert_eq!(
         (found.regs.hl, found.regs.de, found.regs.bc),
@@ -210,7 +210,7 @@ fn a_find_gives_the_moved_addresses_with_both_variables_unharmed(real: bool) {
     );
     make(&mut c2, "ABOVE1", 30, 0x02);
     delete(&mut c2, "FILLER");
-    let moved = kernel_call(&mut c2, "ts_find", 0, 0);
+    let moved = session_call(&mut c2, "ts_find", 0, 0);
     assert_ne!(
         moved.regs.hl, w_old,
         "deleting a variable below moved the workspace"
@@ -231,14 +231,14 @@ fn a_find_gives_the_moved_addresses_with_both_variables_unharmed(real: bool) {
         pinned("ts_find", moved.tstates, 12_953);
     }
     delete(&mut c2, "MP0102");
-    let no_log = kernel_call(&mut c2, "ts_find", 0, 0);
+    let no_log = session_call(&mut c2, "ts_find", 0, 0);
     assert_eq!(
         (no_log.status(), carry(&no_log)),
         (4, true),
         "the workspace without its log is no session"
     );
-    kernel_call(&mut c2, "ts_close", 0, 0);
-    let none = kernel_call(&mut c2, "ts_find", 0, 0);
+    session_call(&mut c2, "ts_close", 0, 0);
+    let none = session_call(&mut c2, "ts_find", 0, 0);
     assert_eq!(
         (none.status(), carry(&none)),
         (4, true),
@@ -248,7 +248,7 @@ fn a_find_gives_the_moved_addresses_with_both_variables_unharmed(real: bool) {
 
 fn the_count_sees_appvars_named_mp_and_four_characters_and_no_look_alike(real: bool) {
     let mut c = caller(real);
-    let count = |c: &mut Caller| kernel_call(c, "ts_count", 0xA5, 0);
+    let count = |c: &mut Caller| session_call(c, "ts_count", 0xA5, 0);
     let none = count(&mut c);
     assert_eq!(none.status(), 0, "no proof yet");
     if real {
@@ -297,7 +297,7 @@ fn os_state(c: &mut Caller) -> (Vec<u8>, Vec<u8>) {
 fn a_close_with_nothing_to_close_is_one_lookup_and_leaves_the_os_as_it_found_it(real: bool) {
     let mut c = caller(real);
     let before = (snapshot(&mut c), os_state(&mut c));
-    let near = kernel_call(&mut c, "ts_close", 0xA5, 0xBEEF);
+    let near = session_call(&mut c, "ts_close", 0xA5, 0xBEEF);
     assert_eq!(
         (snapshot(&mut c), os_state(&mut c)),
         before,

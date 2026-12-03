@@ -1,7 +1,7 @@
 //! The open of a saved proof: the scan for a step that applies a theorem the status table marks failed, the stack
 //! the enter uses with it and what it costs a step.
 
-use crate::app::{In, KERNEL_PAGE};
+use crate::app::{In, TRY_PAGE};
 use crate::engine::{SRC, fixture};
 use crate::screen::*;
 use crate::table;
@@ -85,7 +85,7 @@ fn open(real: bool, steps: u16, mark: u8) -> Open {
         de: 0x5678,
         hl: frame_at,
     };
-    let scan = c.call(KERNEL_PAGE, "ty_failed", input, 0x1111, false, false);
+    let scan = c.call(TRY_PAGE, "ty_failed", input, 0x1111, false, false);
     Open {
         status: enter.status(),
         stack: depth(&enter),

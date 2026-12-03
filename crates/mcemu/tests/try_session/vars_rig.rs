@@ -2,7 +2,7 @@
 //! and free memory read through its pointers, snapshots of every variable, and a caller on the
 //! reference OS or on the stub, which holds the same layout.
 
-use crate::app::{Built, In, KERNEL_PAGE, around};
+use crate::app::{Built, In, TRY_PAGE, around};
 use crate::realos::BASE;
 use crate::rig::*;
 use crate::support::{pack_all, parse};
@@ -149,7 +149,7 @@ pub fn leave_free(c: &mut Caller, want: usize) {
     );
 }
 
-pub fn kernel_call(c: &mut Caller, label: &str, a: u8, hl: u16) -> crate::rig::Back {
+pub fn session_call(c: &mut Caller, label: &str, a: u8, hl: u16) -> crate::rig::Back {
     let input = In {
         a,
         hl,
@@ -157,7 +157,7 @@ pub fn kernel_call(c: &mut Caller, label: &str, a: u8, hl: u16) -> crate::rig::B
         bc: 0x1234,
         de: 0x5678,
     };
-    c.call(KERNEL_PAGE, label, input, 0x1111, false, false)
+    c.call(TRY_PAGE, label, input, 0x1111, false, false)
 }
 
 pub fn carry(b: &crate::rig::Back) -> bool {
@@ -220,7 +220,7 @@ pub fn entry_of(c: &mut Caller, name: &str) -> (u16, u8, Vec<u8>, u16) {
 pub fn opened(real: bool, free_bytes: usize, n: u16, steps: u16) -> Caller {
     let mut c = caller(real);
     leave_free(&mut c, free_bytes);
-    assert_eq!(kernel_call(&mut c, "ts_open", 0xA5, n).status(), 0);
+    assert_eq!(session_call(&mut c, "ts_open", 0xA5, n).status(), 0);
     let at = entry_of(&mut c, &format!("MP{n:04X}")).3;
     c.m().load_ram(at + 2, &log_bytes(304, steps));
     c

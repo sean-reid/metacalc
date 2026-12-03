@@ -2,7 +2,7 @@
 //! them, on the stub OS and, ignored, on the reference OS 2.43: what each leaves of the machine, the
 //! stack it uses, the variables it makes and gives back, and what it costs.
 
-use crate::app::{Built, In, KERNEL_PAGE, around};
+use crate::app::{Built, In, TRY_PAGE, around};
 use crate::engine::{SRC, fixture, with_model};
 use crate::realos::BASE;
 use crate::rig::*;
@@ -356,7 +356,7 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
             de: 0x5678,
             hl: at,
         };
-        c.call(KERNEL_PAGE, label, input, 0x1111, false, false)
+        c.call(TRY_PAGE, label, input, 0x1111, false, false)
             .tstates
     };
     let (facts, tokens, put) = (part("try_facts"), part("try_tokens"), part("try_put"));
@@ -369,9 +369,9 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
         clear.tstates
     );
     let want = if real {
-        [157_036, 113_553, 3_023, 3_685, 16_180, 92_133]
+        [157_780, 114_545, 4_015, 3_685, 16_180, 92_133]
     } else {
-        [265_290, 107_669, 3_023, 3_685, 16_180, 25_675]
+        [266_034, 108_661, 4_015, 3_685, 16_180, 25_675]
     };
     let got = [
         enter.tstates,

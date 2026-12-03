@@ -3,7 +3,7 @@
 //! Hyps view's draw, Use, Undo, leaving and the open again, on a ring theorem whose workspace crosses C000h. Every writer
 //! is named by the page it runs on and the routine it is in, from the build's labels and the sources each page holds.
 
-use crate::app::{Built, DATA_PAGE, DRAW_PAGE, KERNEL_PAGE};
+use crate::app::{Built, DATA_PAGE, DRAW_PAGE, KERNEL_PAGE, TRY_PAGE};
 use crate::realos::BASE;
 use crate::shellrig::*;
 use crate::sweep_rig::*;
@@ -23,10 +23,8 @@ const PAD: usize = 1_000;
 /// The directories each page's sources are in, and the files of app/src it holds besides.
 fn sources(page: u8) -> (&'static [&'static str], &'static [&'static str]) {
     match page {
-        p if p == KERNEL_PAGE => (
-            &["kernel", "eg"],
-            &["try_session.inc", "try_os.inc", "screen_try"],
-        ),
+        p if p == KERNEL_PAGE => (&["kernel", "eg"], &[]),
+        p if p == TRY_PAGE => (&[], &["try_session.inc", "try_os.inc", "screen_try"]),
         p if p == DATA_PAGE => (&["lib", "pw"], &[]),
         p if p == DRAW_PAGE => (&["ui", "fm"], &[]),
         _ => (&[], &[]),
@@ -130,6 +128,7 @@ fn writers(real: bool, range: (u16, u16)) -> (BTreeSet<String>, [usize; 6]) {
         .expect("the model takes the prefix");
     let tables = [
         (KERNEL_PAGE, "kernel", labels_of(sweep.built, KERNEL_PAGE)),
+        (TRY_PAGE, "try", labels_of(sweep.built, TRY_PAGE)),
         (DATA_PAGE, "reader", labels_of(sweep.built, DATA_PAGE)),
         (DRAW_PAGE, "draw", labels_of(sweep.built, DRAW_PAGE)),
         (BASE, "entry", labels_of(sweep.built, BASE)),

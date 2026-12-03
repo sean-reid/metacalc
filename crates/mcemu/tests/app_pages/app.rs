@@ -36,6 +36,7 @@ const BOOT: u32 = 3_000_000;
 pub const DRAW_PAGE: u8 = BASE - 1;
 pub const DATA_PAGE: u8 = BASE - 2;
 pub const KERNEL_PAGE: u8 = BASE - 3;
+pub const TRY_PAGE: u8 = BASE - 4;
 /// The library's chunk 0 follows the five code pages.
 pub const LIBRARY_PAGE: u8 = BASE - 5;
 
