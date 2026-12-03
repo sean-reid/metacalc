@@ -17,7 +17,7 @@ pub const CROSSING: u32 = 248;
 
 /// One window the move of the screen to its own page changed: what main (0c2aa26f) measures in it, what the branch
 /// (78458929) measures, the engine calls it holds and the interrupts taken in it on the branch, all less the interrupt
-/// handlers and their acceptance. A window that takes another count of interrupts on main is not exact by that method.
+/// handlers and their acceptance. Main's count may differ: each run's own handlers are taken out of its figure.
 #[derive(Clone, Copy)]
 pub struct Account {
     pub main: u32,

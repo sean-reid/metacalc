@@ -75,9 +75,9 @@ struct Series {
     leave: Vec<Sample>,
 }
 
-/// Polled: all eight series end at the first 2,000 T-state poll after the blit, banded by `within` (2% below and 1% above
+/// Polled: all eight series end at the first 2,000 T-state poll after the blit starts, with the blit not in the window, banded by `within` (2% below and 1% above
 /// the pin, for median, p99 and worst). `the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_calls_times_the_crossing` is the exact test of the same keys, for the sample at the median and
-/// the worst of each series; for the final draw (series 3) it holds the last frame's window, and no exact window starts
+/// the worst of each series; for the final draw it holds the last frame's window (the third series, `all[2]`), and no exact window starts
 /// at the settled phase.
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
