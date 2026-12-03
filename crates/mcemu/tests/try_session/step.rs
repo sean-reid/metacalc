@@ -148,9 +148,16 @@ fn use_and_undo_use_the_stack_they_print_and_leave_the_machine(real: bool) {
         assert_eq!(undone.status(), REDRAW, "Undo");
         assert_eq!(frame_bytes(&mut c, at)[5..9], [0, 0, 0, 0]);
         leaves_the_machine(&mut c, "Undo", &undone, ei, before);
+        let (base, _) = bases(&mut c, one);
+        let workspace = c.m().read_ram(base, 7670);
         let nothing = stub(&mut c, "try_key_far", KEY_F4, at, ei);
         assert_eq!(nothing.status(), PUSH, "Undo with nothing");
         assert_eq!(pushed(&mut c)[..3], [KIND_NOTICE, NOTICE_TRY, TEXT_UNDO]);
+        assert_eq!(
+            c.m().read_ram(base, 7670),
+            workspace,
+            "Undo with nothing makes no engine call"
+        );
         leaves_the_machine(&mut c, "Undo with nothing", &nothing, ei, before);
         row.extend([depth(&used), depth(&undone), depth(&nothing)]);
         // A Use the engine refuses.
