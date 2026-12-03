@@ -8,9 +8,9 @@ use crate::shell_cost::*;
 
 /// The most bytes the four code pages (entry, draw, data and kernel) may use in the builds around
 /// the fixture library as three and as six stages, and around ring as its shipped three.
-const PAGES_THREE: [u32; 4] = [15_344, 14_240, 11_910, 5_281];
-const PAGES_SIX: [u32; 4] = [15_421, 14_240, 11_910, 5_281];
-const PAGES_RING: [u32; 4] = [15_368, 14_240, 11_910, 5_281];
+const PAGES_THREE: [u32; 4] = [15_440, 14_234, 11_904, 16_134];
+const PAGES_SIX: [u32; 4] = [15_517, 14_234, 11_904, 16_134];
+const PAGES_RING: [u32; 4] = [15_464, 14_234, 11_904, 16_134];
 
 fn fits(name: &str, built: &Built, ceilings: [u32; 4]) {
     println!("{name}: code pages {:?} of 16384 bytes", built.used);

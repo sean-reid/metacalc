@@ -115,7 +115,7 @@ fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
         let expected: &[&str] = if built.library.is_some() {
             &KERNEL_STUBS
         } else {
-            &["kernel_reset"]
+            &["kernel_reset", "try_notice_text", "ts_close"]
         };
         assert_eq!(named, expected, "the stubs that go through far_page3");
         assert_eq!(
