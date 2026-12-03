@@ -314,7 +314,7 @@ fn the_title_carries_each_of_the_four_marks_and_thm_or_ax() {
 }
 
 #[test]
-fn the_title_is_rebuilt_by_the_enter_after_a_notice_and_after_an_auto_power_down() {
+fn the_title_is_rebuilt_by_the_enter_after_the_try_key_and_after_an_auto_power_down() {
     let built = proofs_three();
     let (data, status) = marked_table(built);
     let mut walker = Walker::on_list(built, Some((&data, &status)), 2);

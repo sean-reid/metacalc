@@ -10,7 +10,7 @@ use crate::theorem_rig::*;
 use crate::ui_support::same_frame;
 use mcui::{Key, State};
 
-/// The states a notice has to give back.
+/// The states the Try screen has to give back.
 pub const HOWS: [&str; 7] = [
     "conclusion",
     "hypothesis",
@@ -21,7 +21,7 @@ pub const HOWS: [&str; 7] = [
     "conclusion folded",
 ];
 
-/// Opens `n` of the fixture and brings the screen to one of the states a notice has to give back.
+/// Opens `n` of the fixture and brings the screen to one of the states the Try screen has to give back.
 pub fn prepared(n: usize, how: &str) -> Walker {
     let mut walker = Walker::at(with_library(), None, 0, n);
     match how {
@@ -99,7 +99,7 @@ pub fn prepared(n: usize, how: &str) -> Walker {
     walker
 }
 
-/// Asserts the state `how` names, before a notice or a power down takes it away: the cursor's statement,
+/// Asserts the state `how` names, before the Try screen or a power down takes it away: the cursor's statement,
 /// the folds against a fresh fit's, and where the view is.
 pub fn is_in_state(walker: &mut Walker, n: usize, hyps: usize, how: &str) {
     let State::Theorem {
