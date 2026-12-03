@@ -185,6 +185,8 @@ jobs:
       - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --locked -p mcemu --test fm -- --ignored --exact store::every_statement_of_every_assertion_of_prop_selects_in_any_order_and_draws_as_the_model_does --nocapture
       - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --locked -p mcemu --test fm -- --ignored --exact store::every_statement_of_every_assertion_of_pred_and_ring_selects_in_any_order_and_the_tall_ones_draw --nocapture
       - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --locked -p mcemu --test fm -- --ignored --exact store::the_shipped_libraries_load_every_assertion_and_select_every_statement_within_the_ceilings --nocapture
+      - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --locked -p mcemu --test fm -- --ignored --exact unknown_replay::goals_with_unknowns_from_every_replay_of_the_shipped_libraries_are_put_and_drawn_as_the_model_has_them --nocapture
+      - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --locked -p mcemu --test fm -- --ignored --exact unknown_cost::an_unknown_costs_what_the_pins_say_on_a_statement_the_size_of_rings_largest --nocapture
       - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --locked -p mcemu --test fm -- --ignored --exact kernel::the_kernel_gives_the_same_verdicts_and_crc_on_prop_after_fm_and_a_write_over_its_regions --nocapture
 
   library-exports:

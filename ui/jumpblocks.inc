@@ -77,9 +77,6 @@ ui_w2:	TAIL1(2)
 	.fill (256-($&255))&255,0
 ui_tw3:	HEAD1(3)
 	jr ui_w3
-#ifdef FM_EMBEDDED
-#include "fm/clip_apply.inc"
-#endif
 #if ($-ui_tw3) > 128
  .error "the code in the head of the one byte form block ui_tw3 outgrew its 128 bytes"
 #endif

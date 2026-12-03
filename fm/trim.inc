@@ -98,6 +98,7 @@ ta_loop:
 	ld e,(hl)
 	inc hl
 	ld d,(hl)
+	res 7,d
 	inc hl
 	add hl,de
 	pop de
