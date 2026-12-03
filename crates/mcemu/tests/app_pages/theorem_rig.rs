@@ -646,7 +646,16 @@ impl Walker {
         let blits = self.list.run.blits();
         self.list.ui.set_listless(true);
         assert!(self.key(F4, Key::F4), "the Try key draws a screen");
-        assert_ne!(self.list.run.top_kind(), KIND_THEOREM, "a screen is pushed");
+        let want = match self.list.ui.state() {
+            State::Proving { .. } => crate::try_screen::KIND_TRY,
+            State::Notice { .. } => KIND_NOTICE,
+            other => panic!("the model's Try is on {other:?}"),
+        };
+        assert_eq!(
+            self.list.run.top_kind(),
+            want,
+            "the app is on the screen the model's Try opened"
+        );
         assert_eq!(self.list.run.depth(), depth + 1);
         assert_eq!(self.list.ui.depth(), depth + 1, "the model pushed a screen");
         assert_eq!(self.list.run.blits(), blits + 1);
