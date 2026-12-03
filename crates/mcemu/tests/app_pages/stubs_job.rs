@@ -32,7 +32,7 @@ const KERNEL_ENTRIES: [&str; 6] = [
     "kernel_refs",
 ];
 
-fn source(name: &str) -> String {
+pub fn source(name: &str) -> String {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/src");
     std::fs::read_to_string(dir.join(name)).unwrap()
 }
@@ -93,7 +93,7 @@ fn the_check_job_on_page_3_is_the_bytes_its_sources_assemble_to_at_that_origin()
 }
 
 /// The instruction of a line of source: the text after a leading `label:` and before a comment.
-fn instruction(line: &str) -> &str {
+pub fn instruction(line: &str) -> &str {
     let code = line.split(';').next().unwrap().trim();
     match code.split_once(':') {
         Some((name, rest)) if name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') => {
@@ -104,7 +104,7 @@ fn instruction(line: &str) -> &str {
 }
 
 /// The label a line of source defines, if it does.
-fn defined(line: &str) -> Option<&str> {
+pub fn defined(line: &str) -> Option<&str> {
     let name = line.split(';').next().unwrap().split_once(':')?.0.trim();
     (!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
         .then_some(name)

@@ -470,6 +470,8 @@ mod stubs_eg;
 mod stubs_eg_run;
 #[path = "app_pages/stubs_job.rs"]
 mod stubs_job;
+#[path = "app_pages/stubs_scan.rs"]
+mod stubs_scan;
 #[path = "app_pages/sweep_rig.rs"]
 mod sweep_rig;
 #[path = "app_pages/table.rs"]
