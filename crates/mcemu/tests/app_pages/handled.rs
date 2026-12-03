@@ -30,7 +30,7 @@ fn through_handler(m: &mut Machine, handled: &mut Handled) {
     handled.tstates += m.clock().wrapping_sub(start);
 }
 
-/// Runs on until the instruction at `at` is next or `limit` T-states have passed, which is false, with every
+/// Runs on until the instruction at `at` is next, which an interrupt taken at that instruction's boundary may be, or `limit` T-states have passed, which is false, with every
 /// interrupt taken on the way counted in `handled`.
 pub fn run_counting(m: &mut Machine, at: u16, limit: u32, handled: &mut Handled) -> bool {
     let start = m.clock();
@@ -42,7 +42,12 @@ pub fn run_counting(m: &mut Machine, at: u16, limit: u32, handled: &mut Handled)
         match m.run_to(BASE, at, left) {
             Reached::Target => return true,
             Reached::Limit => return false,
-            Reached::Vector38 => through_handler(m, handled),
+            Reached::Vector38 => {
+                through_handler(m, handled);
+                if m.pc() == at && m.in_port(6) == BASE {
+                    return true;
+                }
+            }
         }
     }
 }

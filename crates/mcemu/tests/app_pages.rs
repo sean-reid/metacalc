@@ -538,6 +538,8 @@ mod theorem_watch;
 mod tick;
 #[path = "app_pages/timer_spacing.rs"]
 mod timer_spacing;
+#[path = "app_pages/try_exact.rs"]
+mod try_exact;
 #[path = "app_pages/try_mark.rs"]
 mod try_mark;
 #[path = "app_pages/try_moves.rs"]

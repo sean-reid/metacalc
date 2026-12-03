@@ -33,19 +33,22 @@ impl Account {
     /// cost the head's figure.
     #[track_caller]
     pub fn holds(&self, what: &str, window: &Window) {
+        self.holds_figures(what, window.exact(), window.calls);
+    }
+
+    #[track_caller]
+    pub fn holds_figures(&self, what: &str, cost: u32, calls: u32) {
         println!(
-            "{what}: {} T-states exact, main {}, {} calls",
-            window.exact(),
-            self.main,
-            window.calls
+            "{what}: {cost} T-states exact, main {}, {calls} calls",
+            self.main
         );
-        assert_eq!(window.calls, self.calls, "{what}: the engine calls");
+        assert_eq!(calls, self.calls, "{what}: the engine calls");
         assert_eq!(
             self.head - self.main,
             self.calls * CROSSING,
             "{what}: the head less main is the calls times {CROSSING}"
         );
-        assert_eq!(window.exact(), self.head, "{what}: T-states");
+        assert_eq!(cost, self.head, "{what}: T-states");
     }
 }
 
