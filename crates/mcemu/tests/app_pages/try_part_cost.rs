@@ -1,7 +1,11 @@
 //! What the Hyps view's moves cost on the reference OS at 6 MHz, key entry to the end of the blit, for a one row
 //! and a two row goal and for ring's theorem with the most hypotheses. The design's budget is 4.5 ms (27,000
 //! T-states) for a move that keeps the first shown hypothesis and 45 ms (270,000) for one that changes it, the
-//! whole window counted, interrupt handlers included. The pins are the cost less the handlers' time.
+//! whole window counted, interrupt handlers included. A scrolling move on the fixtures is asserted under its
+//! budget. The budget is missed by decision where a move stays inside the page (about 45,100 T-states, 7.5 ms,
+//! of which the blit of two rows is 22,676) and by the two scrolls on ovmpodxf that bring its heaviest row into
+//! view (screen_try_part.inc's header); those are asserted over the budget and under a ceiling a little above
+//! what they measure. The pins are the cost less the handlers' time.
 
 use crate::app::*;
 use crate::built::shipped_staged;
@@ -14,6 +18,8 @@ use mcui::Key;
 
 const STILL: u32 = 27_000;
 const SCROLL: u32 = 270_000;
+/// What a move inside the page may take, whole window: the measured 45,772 and a little over.
+const IN_PAGE: u32 = 46_000;
 
 /// One timed key, named by the key and where it left the first shown hypothesis.
 struct Move {
@@ -68,10 +74,36 @@ fn report(name: &str, got: &[Move]) {
     }
 }
 
-fn pinned(name: &str, got: &[Move], pins: &[u32]) {
+/// The whole window against the budget it has: under it where the budget is met, which is every scroll but the
+/// `misses` (by name, with a ceiling), and over it and under `IN_PAGE` for a move inside the page.
+#[track_caller]
+fn whole_window(name: &str, m: &Move, misses: &[(&str, u32)]) {
+    let whole = m.cost.whole;
+    let what = format!("{name}: {}", m.what);
+    let ceiling = match (m.scrolls, misses.iter().find(|(n, _)| *n == m.what)) {
+        (false, _) => IN_PAGE,
+        (true, Some(&(_, ceiling))) => ceiling,
+        (true, None) => {
+            assert!(whole <= SCROLL, "{what}: {whole} T-states, budget {SCROLL}");
+            return;
+        }
+    };
+    let budget = if m.scrolls { SCROLL } else { STILL };
+    assert!(
+        whole > budget,
+        "{what}: {whole} T-states now meets {budget}"
+    );
+    assert!(
+        whole <= ceiling,
+        "{what}: {whole} T-states, ceiling {ceiling}"
+    );
+}
+
+fn pinned(name: &str, got: &[Move], pins: &[u32], misses: &[(&str, u32)]) {
     assert_eq!(got.len(), pins.len(), "{name}: one pin for each move");
     for (m, &pin) in got.iter().zip(pins) {
         within(&format!("{name}: {}", m.what), m.cost.bare(), pin);
+        whole_window(name, m, misses);
     }
 }
 
@@ -102,7 +134,7 @@ fn the_moves_of_the_hyps_view_cost_what_they_print() {
         all.push((name, got, pins));
     }
     for (name, got, pins) in all {
-        pinned(&name, &got, pins);
+        pinned(&name, &got, pins, &[]);
     }
 }
 
@@ -131,6 +163,7 @@ fn the_moves_over_ring_theorem_with_most_hypotheses_cost_what_they_print() {
         &[
             44_534, 44_600, 44_666, 230_308, 44_646, 44_595, 44_544, 314_773, 227_396, 311_853,
         ],
+        &[("Up 8", 322_500), ("Left 10", 320_000)],
     );
 }
 
