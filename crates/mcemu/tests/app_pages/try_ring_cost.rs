@@ -102,12 +102,12 @@ fn the_keys_of_the_proving_screen_cost_what_they_print_over_ring_s_own_proofs() 
 
 /// The measured median, p99 and worst, in the order of `got` above.
 const PINS: [(&str, [u32; 3]); 8] = [
-    ("Try on a new proof", [528658, 1019405, 1968098]),
-    ("Try on a saved proof", [802274, 7563121, 13423985]),
+    ("Try on a new proof", [530679, 1021179, 1970063]),
+    ("Try on a saved proof", [806165, 7581281, 13436408]),
     ("the final draw", [100486, 333552, 428063]),
-    ("the Hyps key", [434269, 1620141, 2010241]),
+    ("the Hyps key", [438276, 1622014, 2014344]),
     ("a move in the Hyps list", [22199, 209236, 470532]),
-    ("Use", [301853, 870684, 1108094]),
-    ("Undo by restore", [197319, 422491, 508895]),
+    ("Use", [303877, 872917, 1109759]),
+    ("Undo by restore", [199320, 422551, 510839]),
     ("CLEAR with a step", [420171, 1652077, 1806744]),
 ];

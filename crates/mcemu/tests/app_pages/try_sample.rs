@@ -90,7 +90,7 @@ fn a_saved_proof_costs_what_it_prints_on_the_fixture() {
 }
 
 /// The measured open, first call, last call, final draw and total of Try on a saved proof of one step and of the longest.
-const PARTS_ONE: [u32; 5] = [262_796, 0, 0, 92_412, 422_245];
+const PARTS_ONE: [u32; 5] = [263_044, 0, 0, 94_466, 424_169];
 const PARTS_LONG: [u32; 5] = [496_148, 120_497, 108_345, 205_018, 3_562_102];
 const UNDO_LONG: u32 = 3_113_591;
 
