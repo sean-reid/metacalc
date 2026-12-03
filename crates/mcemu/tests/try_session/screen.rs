@@ -26,6 +26,7 @@ pub const REDRAW: u8 = 1;
 pub const PUSH: u8 = 2;
 pub const POP: u8 = 3;
 const AXIOM: u8 = 0;
+const LARGE: u8 = 1;
 const SYNTAX: u8 = 2;
 const MEMORY: u8 = 3;
 const DAMAGED: u8 = 4;
@@ -233,6 +234,26 @@ twin!(
     refusals_stub,
     refusals_real,
     a_refusal_writes_the_notice_over_the_frame_and_makes_nothing
+);
+
+fn a_statement_the_theorem_screen_did_not_lay_out_is_refused_as_too_large(real: bool) {
+    let n = number_of("idi");
+    let mut c = caller_on(fixture(), real);
+    let at = put_frame(&mut c, n);
+    let large = c.app.label("TV_LARGE");
+    c.m().load_ram(large, &[1]);
+    let before = snapshot(&mut c);
+    assert_eq!(stub(&mut c, "try_enter_far", 0, at, false).status(), 0);
+    assert_eq!(
+        frame_bytes(&mut c, at)[..3],
+        [KIND_NOTICE, NOTICE_TRY, LARGE]
+    );
+    assert_eq!(snapshot(&mut c), before, "nothing is made");
+}
+twin!(
+    large_stub,
+    large_real,
+    a_statement_the_theorem_screen_did_not_lay_out_is_refused_as_too_large
 );
 
 fn short_ram_is_refused_one_byte_under_the_need_and_opens_at_it(real: bool) {
