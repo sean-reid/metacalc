@@ -414,7 +414,9 @@ pub fn timed_to_the_end_of_the_blit(w: &mut Walker, scan: u8, key: Key) -> Windo
 }
 
 /// What the Hyps view's keys cost on the reference OS at 6 MHz, for the six hypotheses of a one row goal, each
-/// pinned without the time its interrupt handlers took inside the window.
+/// pinned without the time its interrupt handlers took inside the window. A window runs from scr_key's entry to
+/// app_arm, the first instruction after the blit returns, so the blit is in it; timed_key stops at the first
+/// 2,000 T-state step after the blit starts.
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
