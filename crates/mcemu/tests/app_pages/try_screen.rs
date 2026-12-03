@@ -409,6 +409,9 @@ fn the_root_frame_of_a_sample_of_the_shipped_library_is_the_models() {
     );
 }
 
+/// Polled and banded by `within` (2% below, 1% above): the median and the worst of Try over the sample of 29 theorems.
+/// The exact test of the same key, over theorems 488 and 2622 which are that median and worst, is
+/// `try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing`.
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn try_to_the_first_frame_costs_what_it_prints_on_ring() {
@@ -463,6 +466,8 @@ fn costs_of_the_fixture_theorem() -> (u32, u32) {
     (try_cost, clear)
 }
 
+/// Polled and banded by `within` (2% below, 1% above): Try and CLEAR on the fixture. The exact test of the same keys is
+/// `try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing`.
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn try_and_clear_cost_what_they_print_on_the_fixture() {

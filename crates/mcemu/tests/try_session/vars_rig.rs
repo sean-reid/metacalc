@@ -199,7 +199,8 @@ macro_rules! twin {
 }
 pub(crate) use twin;
 
-/// A measured cost is within 2 percent of the figure the routine's header gives.
+/// A measured cost is within 2 percent of the figure the routine's header gives. Banded: a regression under 2% passes, and
+/// none of these routines has an exact account.
 #[track_caller]
 pub fn pinned(what: &str, measured: u32, header: u32) {
     println!("{what}: {measured} T-states ({header} in the header)");

@@ -85,6 +85,10 @@ fn undo_of(steps: usize) -> (u32, Vec<u8>) {
     (r.total, r.phases)
 }
 
+/// The open, the first and the last idle call are exact, as the accounts say. Polled: the final draw and the total, and
+/// Undo by replay of the longest, end at the first 2,000 T-state poll after the blit and are banded by `within` (2% below,
+/// 1% above). `the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing` is the exact test of Try's
+/// total and Undo's total for the same proofs, and of the last frame, which holds the final draw.
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn a_saved_proof_costs_what_it_prints_on_the_fixture() {
@@ -275,6 +279,10 @@ fn figures(what: &str, mut all: Vec<Sample>, design: [f64; 3]) -> [u32; 3] {
 const LINE: u32 = 1_200_000;
 const EARLY: u32 = 900_000;
 
+/// Polled and banded: the median, p99 and worst of the sample of 180 proofs end at the first 2,000 T-state poll after the
+/// blit and are banded by `within` (2% below, 1% above). No exact test covers this sample: the same keys are exact on the
+/// fixture's proofs in `the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing` and on two proofs of
+/// ring's sweep (series 1 and 2) in try_ring_cost.
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding ring.mclib and ring.mm>"]
 fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
