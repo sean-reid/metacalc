@@ -19,5 +19,8 @@
 #else
 	APP_PAGE_LAST(PAGE_TRY)
 ; The exporter refuses a last page of under 1024 bytes with its signature, which this page is without a library.
+#if $ > (4000h + 928)
+ .error "the Try page is past 928 bytes with no library: the pad to the exporter's 1024 byte last page (928 and the 96 byte signature) has nothing left to add, so take the .fill out"
+#endif
 	.fill 4000h + 928 - $, 0
 #endif

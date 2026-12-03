@@ -25,13 +25,13 @@
 ; other status of eg_start), "Not enough memory" for TS_NO_RAM and "the saved proof is damaged" for a log that is
 ; there, which ts_close closes again. A session that was opened is closed again by every refusal after ts_open.
 ; A fresh Try shows no pending frame however long it takes: the frame before the key stays until the goal is drawn,
-; 340 ms at 6 MHz at the worst over ring's theorems on the reference OS.
+; 328 ms at 6 MHz at the worst of 162 of ring's theorems on the reference OS.
 ; A saved proof is scanned once eg_open has accepted the log and the theorem is the frame's, before the first slice: ty_failed
 ; (screen_try_replay.inc) asks the status table, one lookup a step, and a step that applies a theorem marked failed is the
 ; notice "the saved proof uses a theorem that failed its check", the log as it was. The model refuses on the library's own record
 ; that the kernel rejected the theorem at export; the calculator knows only what a check marked, so a proof resting on a
 ; rejected theorem no check has visited opens. The scan costs 7,125 T-states a step and 143 more on the reference OS
-; (4,217 and 143 on the stub OS): the open of 96 steps takes 872,950 before its first slice.
+; (4,217 and 143 on the stub OS): the open of 96 steps takes 873,198 before its first slice.
 ; A frame whose byte 4 is not 0 is entered again after a power down or an uncovering: it builds nothing.
 ; Stack, the stub's return address counted, interrupts off: the enter of a new proof 28 bytes on the stub OS and 42 on the
 ; reference OS, of a saved proof 32 and 46 whether the scan refuses it or not, F2 or CLEAR in the Hyps view 8, CLEAR 24 and
