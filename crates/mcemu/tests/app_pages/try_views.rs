@@ -16,33 +16,41 @@ use mcui::fold::fit_one;
 pub const CROSSING: u32 = 248;
 
 /// One window the move of the screen to its own page changed: what main (0c2aa26f) measures in it, what the branch
-/// (78458929) measures, and the engine calls it holds, all less the interrupt handlers and their acceptance.
+/// (78458929) measures, the engine calls it holds and the interrupts taken in it on the branch, all less the interrupt
+/// handlers and their acceptance. A window that takes another count of interrupts on main is not exact by that method.
 #[derive(Clone, Copy)]
 pub struct Account {
     pub main: u32,
     pub head: u32,
     pub calls: u32,
+    pub interrupts: u32,
 }
 
 impl Account {
-    pub const fn new(main: u32, head: u32, calls: u32) -> Self {
-        Account { main, head, calls }
+    pub const fn new(main: u32, head: u32, calls: u32, interrupts: u32) -> Self {
+        Account {
+            main,
+            head,
+            calls,
+            interrupts,
+        }
     }
 
-    /// The head less main is the calls times the crossing, the window made the calls the account states, and it
-    /// cost the head's figure.
+    /// The head less main is the calls times the crossing, the window made the calls and took the interrupts the
+    /// account states, and it cost the head's figure.
     #[track_caller]
     pub fn holds(&self, what: &str, window: &Window) {
-        self.holds_figures(what, window.exact(), window.calls);
+        self.holds_figures(what, window.exact(), window.calls, window.handled.taken);
     }
 
     #[track_caller]
-    pub fn holds_figures(&self, what: &str, cost: u32, calls: u32) {
+    pub fn holds_figures(&self, what: &str, cost: u32, calls: u32, interrupts: u32) {
         println!(
-            "{what}: {cost} T-states exact, main {}, {calls} calls",
+            "{what}: {cost} T-states exact, main {}, {calls} calls, {interrupts} interrupts",
             self.main
         );
         assert_eq!(calls, self.calls, "{what}: the engine calls");
+        assert_eq!(interrupts, self.interrupts, "{what}: the interrupts taken");
         assert_eq!(
             self.head - self.main,
             self.calls * CROSSING,
@@ -484,15 +492,15 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
         (
             "the view switch",
             switch,
-            Account::new(361_119, 364_095, 12),
+            Account::new(361_119, 364_095, 12, 6),
         ),
-        ("a cursor move", step, Account::new(44_531, 44_779, 1)),
-        ("a page move", page, Account::new(212_576, 213_816, 5)),
-        ("a notice", notice, Account::new(118_567, 118_567, 0)),
+        ("a cursor move", step, Account::new(44_531, 44_779, 1, 1)),
+        ("a page move", page, Account::new(212_576, 213_816, 5, 6)),
+        ("a notice", notice, Account::new(118_567, 118_567, 0, 3)),
         (
             "CLEAR on the notice",
             back,
-            Account::new(417_393, 420_369, 12),
+            Account::new(417_393, 420_369, 12, 8),
         ),
     ];
     for (what, got, account) in keys {

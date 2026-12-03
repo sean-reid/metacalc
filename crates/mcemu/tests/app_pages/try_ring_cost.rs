@@ -222,26 +222,31 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
     }
     for (series, ord, account) in EXACT {
         let (_, e) = all[series][ord];
-        account.holds_figures(&format!("{} sample {ord}", SERIES[series]), e.cost, e.calls);
+        account.holds_figures(
+            &format!("{} sample {ord}", SERIES[series]),
+            e.cost,
+            e.calls,
+            e.interrupts,
+        );
     }
 }
 
 /// The series, the sample (as `figures` prints it for the median and the worst), and the account of its exact window.
 const EXACT: [(usize, usize, Account); 16] = [
-    (0, 33, Account::new(590_439, 592_175, 7)),
-    (0, 148, Account::new(2_009_232, 2_010_968, 7)),
-    (1, 98, Account::new(859_399, 861_879, 10)),
-    (1, 147, Account::new(13_211_714, 13_224_610, 52)),
-    (2, 118, Account::new(1_165_303, 1_167_287, 8)),
-    (2, 159, Account::new(4_016_393, 4_026_809, 42)),
-    (3, 5, Account::new(498_252, 500_732, 10)),
-    (3, 146, Account::new(2_045_663, 2_048_639, 12)),
-    (4, 32, Account::new(44_534, 44_782, 1)),
-    (4, 86, Account::new(501_299, 502_043, 3)),
-    (5, 19, Account::new(367_777, 370_257, 10)),
-    (5, 126, Account::new(1_159_013, 1_161_493, 10)),
-    (6, 112, Account::new(265_736, 267_224, 6)),
-    (6, 118, Account::new(569_910, 571_398, 6)),
-    (7, 53, Account::new(484_883, 484_883, 0)),
-    (7, 157, Account::new(1_869_087, 1_869_087, 0)),
+    (0, 33, Account::new(590_439, 592_175, 7, 11)),
+    (0, 148, Account::new(2_009_232, 2_010_968, 7, 28)),
+    (1, 98, Account::new(859_399, 861_879, 10, 15)),
+    (1, 147, Account::new(13_211_714, 13_224_610, 52, 241)),
+    (2, 118, Account::new(1_165_303, 1_167_287, 8, 21)),
+    (2, 159, Account::new(4_016_393, 4_026_809, 42, 74)),
+    (3, 5, Account::new(498_252, 500_732, 10, 11)),
+    (3, 146, Account::new(2_045_663, 2_048_639, 12, 35)),
+    (4, 32, Account::new(44_534, 44_782, 1, 1)),
+    (4, 86, Account::new(501_299, 502_043, 3, 10)),
+    (5, 19, Account::new(367_777, 370_257, 10, 8)),
+    (5, 126, Account::new(1_159_013, 1_161_493, 10, 20)),
+    (6, 112, Account::new(265_736, 267_224, 6, 6)),
+    (6, 118, Account::new(569_910, 571_398, 6, 12)),
+    (7, 53, Account::new(484_883, 484_883, 0, 9)),
+    (7, 157, Account::new(1_869_087, 1_869_087, 0, 11)),
 ];

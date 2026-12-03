@@ -504,26 +504,36 @@ fn try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing() {
     let cleared = exact_key(&mut walker, CLEAR, Key::Clear);
     assert_eq!(walker.list.run.top_kind(), KIND_THEOREM);
     println!("EXACT fixture: Try {tried:?}, CLEAR {cleared:?}");
-    FIXTURE_TRY.holds_figures("fixture Try", tried.cost, tried.calls);
-    FIXTURE_CLEAR.holds_figures("fixture CLEAR", cleared.cost, cleared.calls);
+    FIXTURE_TRY.holds_figures("fixture Try", tried.cost, tried.calls, tried.interrupts);
+    FIXTURE_CLEAR.holds_figures(
+        "fixture CLEAR",
+        cleared.cost,
+        cleared.calls,
+        cleared.interrupts,
+    );
     let built = shipped_staged();
     for (n, account) in [(488, RING_MEDIAN), (2622, RING_WORST)] {
         let mut walker = opened_on(built, true, 2, n);
         let tried = exact_key(&mut walker, F4, Key::F4);
         assert_eq!(walker.list.run.top_kind(), KIND_TRY);
         println!("EXACT ring theorem {n}: Try {tried:?}");
-        account.holds_figures(&format!("ring theorem {n}"), tried.cost, tried.calls);
+        account.holds_figures(
+            &format!("ring theorem {n}"),
+            tried.cost,
+            tried.calls,
+            tried.interrupts,
+        );
     }
 }
 
-const FIXTURE_TRY: Account = Account::new(362_253, 363_989, 7);
-const FIXTURE_CLEAR: Account = Account::new(459_327, 459_327, 0);
-const RING_MEDIAN: Account = Account::new(577_568, 579_304, 7);
-const RING_WORST: Account = Account::new(889_704, 891_440, 7);
+const FIXTURE_TRY: Account = Account::new(362_253, 363_989, 7, 6);
+const FIXTURE_CLEAR: Account = Account::new(459_327, 459_327, 0, 8);
+const RING_MEDIAN: Account = Account::new(577_568, 579_304, 7, 11);
+const RING_WORST: Account = Account::new(889_704, 891_440, 7, 15);
 
 /// The same window less handlers and acceptance: main's figure, the head's and the engine calls (main's whole window
 /// is 2,042,441 T-states, 340 ms).
-const ISMND: Account = Account::new(2_009_288, 2_011_024, 7);
+const ISMND: Account = Account::new(2_009_288, 2_011_024, 7, 28);
 const SCREEN: &str = include_str!("../../../../app/src/screen_try.inc");
 
 /// A fresh Try on ismnd, assertion 3243 of ring and its slowest theorem to open, from the key to the end of the blit on
@@ -535,7 +545,7 @@ fn the_header_states_the_slowest_fresh_try_over_ring() {
     let tried = exact_key(&mut walker, F4, Key::F4);
     assert_eq!(walker.list.run.top_kind(), KIND_TRY);
     println!("EXACT ismnd: {tried:?}");
-    ISMND.holds_figures("ismnd", tried.cost, tried.calls);
+    ISMND.holds_figures("ismnd", tried.cost, tried.calls, tried.interrupts);
     let ms = (f64::from(tried.whole) / 6000.0).round() as u32;
     let sentence = format!(
         "{ms} ms at 6 MHz from the key to the end of the blit, ismnd's, the slowest of ring's theorems on the reference OS."

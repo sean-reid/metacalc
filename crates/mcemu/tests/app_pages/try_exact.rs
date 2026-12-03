@@ -9,19 +9,50 @@ use crate::try_pending::*;
 use crate::try_screen::KIND_TRY;
 use mcui::Key;
 
-/// What a window cost, with its handlers and less them and their acceptance, and the far calls from page 4 to the engine's page in it.
+/// What a window cost, with its handlers and less them and their acceptance, the far calls from page 4 to the engine's page
+/// in it and the interrupts taken in it.
 #[derive(Clone, Copy, Debug)]
 pub struct Exact {
     pub whole: u32,
     pub cost: u32,
     pub calls: u32,
+    pub interrupts: u32,
 }
 
-fn cost_of(start: u32, end: u32, handled: &Handled) -> u32 {
-    end.wrapping_sub(start) - handled.tstates - ACCEPTANCE * handled.taken
+/// A point of a run: the clock, the handlers run and the far calls counted since the key's delivery.
+#[derive(Clone, Copy, Debug)]
+pub struct Mark {
+    pub clock: u32,
+    pub handled: Handled,
+    pub calls: u32,
 }
 
-fn start_counting(w: &mut Walker) -> u32 {
+impl Mark {
+    /// The key's delivery.
+    pub fn at(clock: u32) -> Mark {
+        Mark {
+            clock,
+            handled: Handled::default(),
+            calls: 0,
+        }
+    }
+
+    /// The window from here to `end`, less the handlers and the acceptance of each interrupt taken in it.
+    pub fn to(&self, end: &Mark) -> Exact {
+        let taken = end.handled.taken - self.handled.taken;
+        let handlers = end.handled.tstates - self.handled.tstates;
+        let whole = end.clock.wrapping_sub(self.clock);
+        Exact {
+            whole,
+            cost: whole - handlers - ACCEPTANCE * taken,
+            calls: end.calls - self.calls,
+            interrupts: taken,
+        }
+    }
+}
+
+/// Starts counting the far calls and returns the count so far.
+pub fn start_counting(w: &mut Walker) -> u32 {
     w.list.run.count_far_calls(TRY_PAGE, "far_page3");
     w.list.run.far_calls()
 }
@@ -41,15 +72,14 @@ pub fn exact_key(w: &mut Walker, scan: u8, key: Key) -> Exact {
         run_counting(w.list.run.m(), arm, 20_000_000, &mut handled),
         "the blit's end was not reached"
     );
-    let end = w.list.run.m().clock();
+    let end = Mark {
+        clock: w.list.run.m().clock(),
+        handled,
+        calls: w.list.run.far_calls() - first,
+    };
     assert_eq!(w.list.run.blits(), blits + 1, "one frame was drawn");
-    let calls = w.list.run.far_calls() - first;
     w.list.run.run(300_000);
-    Exact {
-        whole: end.wrapping_sub(entered.clock),
-        cost: cost_of(entered.clock, end, &handled),
-        calls,
-    }
+    Mark::at(entered.clock).to(&end)
 }
 
 /// The window of a key that replays a saved proof, to the end of the blit of the first frame the live frame's phase
@@ -64,35 +94,24 @@ pub fn exact_replay(w: &mut Walker, scan: u8, key: Key) -> (Exact, Exact) {
     let first = start_counting(w);
     let arm = w.list.run.shell.app.label("app_arm");
     let mut handled = entered.handled;
-    let (mut from, mut from_handled, mut from_calls) = (entered.clock, handled, 0);
+    let (entry, mut from) = (Mark::at(entered.clock), Mark::at(entered.clock));
     for _ in 0..200 {
         assert!(
             run_counting(w.list.run.m(), arm, 20_000_000, &mut handled),
             "a blit's end was not reached"
         );
-        let (now, calls) = (w.list.run.m().clock(), w.list.run.far_calls() - first);
+        let now = Mark {
+            clock: w.list.run.m().clock(),
+            handled,
+            calls: w.list.run.far_calls() - first,
+        };
         let live = live_frame(w);
         let phase = if live[0] == KIND_TRY { live[PHASE] } else { 0 };
         if phase == SETTLED {
             w.list.run.run(300_000);
-            let last = Handled {
-                taken: handled.taken - from_handled.taken,
-                tstates: handled.tstates - from_handled.tstates,
-            };
-            return (
-                Exact {
-                    whole: now.wrapping_sub(entered.clock),
-                    cost: cost_of(entered.clock, now, &handled),
-                    calls,
-                },
-                Exact {
-                    whole: now.wrapping_sub(from),
-                    cost: cost_of(from, now, &last),
-                    calls: calls - from_calls,
-                },
-            );
+            return (entry.to(&now), from.to(&now));
         }
-        (from, from_handled, from_calls) = (now, handled, calls);
+        from = now;
     }
     panic!("the replay never settled");
 }
