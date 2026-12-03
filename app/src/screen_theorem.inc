@@ -2,8 +2,8 @@
 ; mark and "thm" or "ax" in the title bar, the hypotheses numbered and the conclusion laid out in six
 ; rows, folded by subexpression until they fit, a cursor that moves by subexpression, and the keys Fold,
 ; Dist, Why, Try and a blank. Dist pushes the Dist screen of the assertion (screen_dist.inc), Why the proof screen
-; of it (screen_proof.inc) and Try the stage's "Not available yet" notice. An assertion past the caps is the model's too large screen: the
-; sentence and the keys Dist and Try. screen_theorem_draw.inc has the draw.
+; of it (screen_proof.inc) and Try the proving screen (screen_try.inc). An assertion past the caps is the model's
+; too large screen: the sentence and the keys Dist and Try, which refuses with a notice. screen_theorem_draw.inc has the draw.
 ;
 ; Frame: byte 1 the stage, bytes 2 and 3 the assertion, as the list's cursor holds it, byte 4 the
 ; cursor's statement as the model counts them (the hypotheses from 0, the conclusion last), byte 5 its
@@ -80,7 +80,7 @@
 ;                and to the nodes of its statement, and follow it when the frame says the view was
 ;                following, else clamp the scroll. Then they write byte 8.
 ; theorem_key    UP, DOWN, LEFT, RIGHT, ENTER and F1 as the model's press; F2 pushes the Dist screen, F3 the proof
-;                screen, F4 the notice NOTICE_LIST; CLEAR pops. F5, the letters and KEY_NONE are the model's no-op press: the frame is
+;                screen, F4 the proving screen (KIND_TRY); CLEAR pops. F5, the letters and KEY_NONE are the model's no-op press: the frame is
 ;                left as it is when the view is following, else the view follows the cursor. On the too
 ;                large screen only F2, F4 and CLEAR act. Answers SCR_REDRAW exactly when the picture changes:
 ;                the statement, the scroll, a fold of a node that is not hidden, or the node drawn as the
@@ -107,7 +107,7 @@
 ; stub OS and 34 on the reference OS, whose lookup of the table is deeper, for a push and for an uncovering,
 ; with a status table installed and without; theorem_draw 18 for a full draw, with the marker and with the cursor's
 ; rectangles, whether a statement is skipped or not, and for a cursor only draw that falls back to it, 16 for a cursor
-; only draw and for a body only one. theorem_key by path: CLEAR 2; F2 and F3 8; F4 6; F5, a letter
+; only draw and for a body only one. theorem_key by path: CLEAR 2; F2, F3 and F4 8; F5, a letter
 ; and KEY_NONE 4 while byte 8 is 1 and 12 while it is 0; Left and Right 14 to a sibling, 12 across
 ; statements, 10 where there is no statement to go to; Up 12 to node 0 and 14 to a parent that is not node
 ; 0, 10 at the root of a statement of several nodes; Down 14 to a first child and 10 at a leaf or at a

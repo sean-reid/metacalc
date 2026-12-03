@@ -1,5 +1,5 @@
 //! F2 from the theorem screen and from the too large screen, CLEAR back to each, the keys the Dist
-//! screen ignores and the notice F3 still pushes, and F4 on the too large screen, which Try refuses.
+//! screen ignores, and F4 on the too large screen, which Try refuses.
 
 use crate::app::*;
 use crate::dist_rig::*;
