@@ -3,8 +3,7 @@
 //! reference OS.
 
 use crate::app::*;
-use crate::handled::{Handled, run_counting};
-use crate::list_rig::within;
+use crate::handled::{ACCEPTANCE, Handled, run_counting};
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_screen::*;
@@ -15,6 +14,41 @@ use mcui::fold::fit_one;
 
 /// What one far call to the engine adds to a window: the crossing, measured with the site's load of IX gone.
 pub const CROSSING: u32 = 248;
+
+/// One window the move of the screen to its own page changed: what main (0c2aa26f) measures in it, what the branch
+/// (78458929) measures, and the engine calls it holds, all less the interrupt handlers and their acceptance.
+#[derive(Clone, Copy)]
+pub struct Account {
+    pub main: u32,
+    pub head: u32,
+    pub calls: u32,
+}
+
+impl Account {
+    pub const fn new(main: u32, head: u32, calls: u32) -> Self {
+        Account { main, head, calls }
+    }
+
+    /// The head less main is the calls times the crossing, the window made the calls the account states, and it
+    /// cost the head's figure.
+    #[track_caller]
+    pub fn holds(&self, what: &str, window: &Window) {
+        println!(
+            "{what}: {} T-states exact, main {}, {} calls",
+            window.exact(),
+            self.main,
+            window.calls
+        );
+        assert_eq!(window.calls, self.calls, "{what}: the engine calls");
+        assert_eq!(
+            self.head - self.main,
+            self.calls * CROSSING,
+            "{what}: the head less main is the calls times {CROSSING}"
+        );
+        assert_eq!(window.exact(), self.head, "{what}: T-states");
+    }
+}
+
 const FRAME_VIEW: usize = 6;
 const FRAME_AT: usize = 7;
 const FRAME_TOP: usize = 8;
@@ -390,6 +424,11 @@ impl Window {
     pub fn bare(&self) -> u32 {
         self.whole - self.handled.tstates
     }
+
+    /// The window less the handlers and the acceptance of each interrupt: what its instructions cost.
+    pub fn exact(&self) -> u32 {
+        self.bare() - ACCEPTANCE * self.handled.taken
+    }
 }
 
 /// The window of `key`, tapped as `scan`, to the shell's arming of the sentinel that follows the blit's return,
@@ -421,7 +460,7 @@ pub fn timed_to_the_end_of_the_blit(w: &mut Walker, scan: u8, key: Key) -> Windo
 }
 
 /// What the Hyps view's keys cost on the reference OS at 6 MHz, for the six hypotheses of a one row goal, each
-/// pinned without the time its interrupt handlers took inside the window. A window runs from scr_key's entry to
+/// accounted without the time its interrupt handlers took inside the window and the acceptance of each. A window runs from scr_key's entry to
 /// app_arm, the first instruction after the blit returns, so the blit is in it; timed_key stops at the first
 /// 2,000 T-state step after the blit starts.
 #[test]
@@ -439,26 +478,28 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
     let notice = timed_to_the_end_of_the_blit(&mut w, F3, Key::F3);
     let back = timed_to_the_end_of_the_blit(&mut w, CLEAR, Key::Clear);
     let keys = [
-        ("the view switch", switch, 361_209),
-        ("a cursor move", step, 44_546),
-        ("a page move", page, 212_666),
-        ("a notice", notice, 118_612),
-        ("CLEAR on the notice", back, 417_513),
+        (
+            "the view switch",
+            switch,
+            Account::new(361_119, 364_095, 12),
+        ),
+        ("a cursor move", step, Account::new(44_531, 44_779, 1)),
+        ("a page move", page, Account::new(212_576, 213_816, 5)),
+        ("a notice", notice, Account::new(118_567, 118_567, 0)),
+        (
+            "CLEAR on the notice",
+            back,
+            Account::new(417_393, 420_369, 12),
+        ),
     ];
-    for (what, got, measured) in keys {
+    for (what, got, account) in keys {
         println!(
-            "{case:?}: {what} {} T-states, {} interrupts took {}, {} without; old {measured}, {} engine calls, difference less calls times {CROSSING}: {}",
+            "{case:?}: {what} {} T-states, {} interrupts took {}, {} without their acceptance",
             got.whole,
             got.handled.taken,
             got.handled.tstates,
-            got.bare(),
-            got.calls,
-            i64::from(got.bare())
-                - i64::from(measured)
-                - i64::from(got.calls) * i64::from(CROSSING)
+            got.exact(),
         );
-    }
-    for (what, got, measured) in keys {
-        within(what, got.bare(), measured);
+        account.holds(what, &got);
     }
 }
