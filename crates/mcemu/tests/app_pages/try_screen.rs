@@ -11,7 +11,7 @@ use mcui::Key;
 use mcui::canvas::STATEMENT_WIDTH;
 use mcui::fold::{fit_one, layout};
 
-pub const KIND_TRY: u8 = 10;
+pub const KIND_TRY: u8 = 11;
 /// The keys the Candidates view ignores; the others push a notice or switch the view (try_views.rs).
 const KEYS: [u8; 5] = [UP, DOWN, LEFT, RIGHT, LETTER];
 

@@ -10,9 +10,9 @@ use crate::support::{pack_all, parse};
 use crate::vars_rig::*;
 use std::sync::OnceLock;
 
-pub const KIND_TRY: u8 = 10;
+pub const KIND_TRY: u8 = 11;
 pub const KIND_NOTICE: u8 = 2;
-pub const NOTICE_TRY: u8 = 5;
+pub const NOTICE_TRY: u8 = 9;
 pub const KEY_CLEAR: u8 = 6;
 pub const KEY_UP: u8 = 1;
 pub const KEY_DOWN: u8 = 2;

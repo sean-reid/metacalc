@@ -14,7 +14,7 @@ use crate::ui_support::same_frame;
 use mcemu::{Reached, Regs};
 use mcui::{Key, SavedProof};
 
-pub const NOTICE_TRY: u8 = 5;
+pub const NOTICE_TRY: u8 = 9;
 const OVERHEAD: usize = 15;
 
 /// The statements of the library of these tests, after the fixture's header.
