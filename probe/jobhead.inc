@@ -33,3 +33,4 @@
 #endif
 #include "far_check.inc"
 #include "libpage.inc"
+#include "try_os.inc"

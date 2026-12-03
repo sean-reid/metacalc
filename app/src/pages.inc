@@ -5,14 +5,17 @@
 ;              far entries of the other three
 ;   1  draw    the canvas (ui/) and fm (fm/); the far entries of the reader
 ;   2  data    the reader (lib/) and the walk (pw/)
-;   3  kernel  the proof kernel (kernel/) and, in a build with CHECK_JOB, the check job (check.inc)
+;   3  kernel  the proof kernel (kernel/), the editor's engine (eg/), the session's variables, the Try screen and, in
+;              a build with CHECK_JOB, the check job (check.inc)
 ; A routine on one page calls a routine on another through its far entry, a stub on the caller's
 ; page that loads IX and jumps to farcall.inc's far_pageN for the callee's page N. FAR_JUMP_ENTRY,
 ; FAR_JUMP_DRAW, FAR_JUMP_DATA and FAR_JUMP_KERNEL are the only places a page number is written next
 ; to a routine, and APP_PAGE refuses a page that is not assembled in its turn. The canvas, the reader
 ; and the kernel call nothing off their page. The check job, on the kernel's page, calls the store
 ; and the reader through the stubs of far_job.inc and the entry page calls it through those of
-; far_check.inc. No routine off the entry page makes an OS call.
+; far_check.inc. No routine off the entry page makes an OS call: the session's variables
+; (try_session.inc) reach the OS through one thin routine each on the entry page (try_os.inc), and
+; the kernel page's stubs to them are FAR_JUMP_ENTRY.
 ;
 ; A far call destroys IX, which the reader's own contract keeps: a caller across pages holds
 ; nothing in IX over the call.

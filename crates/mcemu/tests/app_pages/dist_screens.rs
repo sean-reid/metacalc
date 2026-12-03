@@ -1,5 +1,5 @@
 //! F2 from the theorem screen and from the too large screen, CLEAR back to each, the keys the Dist
-//! screen ignores and the notices F3 and F4 still push.
+//! screen ignores, and F4 on the too large screen, which Try refuses.
 
 use crate::app::*;
 use crate::dist_rig::*;
@@ -72,7 +72,7 @@ fn f2_on_a_theorem_opens_dist_and_clear_goes_back_to_the_models_refit() {
     ] {
         walker.press(scan, key);
     }
-    walker.excursion(F4, Key::F4);
+    walker.excursion();
 }
 
 #[test]
@@ -100,7 +100,11 @@ fn f2_on_the_too_large_screen_opens_dist_and_clear_goes_back() {
             1,
             "{label}: the too large screen again"
         );
-        walker.excursion(F4, Key::F4);
+        assert!(
+            walker.key(F4, Key::F4),
+            "{label}: Try says the statement is too large"
+        );
+        assert!(walker.key(CLEAR, Key::Clear), "{label}: CLEAR comes back");
         walker.back();
     }
     assert_eq!(large, 4, "four ways past a cap");

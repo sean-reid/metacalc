@@ -102,7 +102,7 @@ eg_log_start:
 	ld hl,4
 	ld bc,4
 	ld de,EG_ITEM
-	EG_CALL(lib_read)
+	EG_CALL(eg_lib_read)
 	pop de
 	ret nz
 	ld a,(ix+V_STATE)

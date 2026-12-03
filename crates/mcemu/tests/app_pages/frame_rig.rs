@@ -415,11 +415,17 @@ impl Shell {
         let patch = self.app.label("scr_patch");
         self.app.poke(patch, &[0]);
         let draw = self.app.label("scr_draw");
-        if self.on_real_os() {
+        let real = self.on_real_os();
+        let was = (self.app.driver, self.app.stack, self.app.scratch.clone());
+        let (driver, stack) = clear_of_the_heap(&mut self.app);
+        (self.app.driver, self.app.stack) = (driver, stack);
+        self.app.scratch = vec![(driver, driver + 6), (stack - 0x40, stack)];
+        if real {
             self.app.timed(BASE, draw, In::default());
         } else {
             self.app.call(BASE, draw, In::default());
         }
+        (self.app.driver, self.app.stack, self.app.scratch) = was;
         let forced = self.app.m.read_ram(UI_FRAME, FRAME_LEN);
         self.app.m.restore(&snapshot);
         match (0..64).find(|&y| forced[y * 12..(y + 1) * 12] != frame[y * 12..(y + 1) * 12]) {
@@ -429,5 +435,26 @@ impl Shell {
                 y / 8
             ))),
         }
+    }
+}
+
+/// The 69 bytes of saveSScreen the screens leave free, 8986h to 89CAh: the driver of a call is at the first and the
+/// stack grows down from the end (89CBh is the Try screen's TRY_VARS).
+pub const CALL_RAM: (u16, u16) = (0x8986, 69);
+
+/// A driver and a stack clear of the heap, where the call's own addresses lie and a workspace that spans them has its
+/// bytes written under the draw. The driver is in the 69 bytes of saveSScreen the screens leave free, which both OSes
+/// run code in; the stack is in the free RAM between the heap's end and the symbol table when 256 bytes of it lie below
+/// C000h, else in the same 69 bytes (a Try draw's stack is 46 bytes at most).
+fn clear_of_the_heap(app: &mut App) -> (u16, u16) {
+    let word = |app: &mut App, at: u16| {
+        let b = app.m.read_ram(at, 2);
+        u16::from_le_bytes([b[0], b[1]])
+    };
+    let (low, top) = (word(app, 0x9824), word(app, 0x9828));
+    if top.wrapping_sub(low) >= 0x100 && low + 0x100 <= 0xC000 {
+        (CALL_RAM.0, low + 0x100)
+    } else {
+        (CALL_RAM.0, CALL_RAM.0 + CALL_RAM.1)
     }
 }

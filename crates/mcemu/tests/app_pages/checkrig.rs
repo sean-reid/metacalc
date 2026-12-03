@@ -124,12 +124,7 @@ impl Run {
             }
         });
         Run {
-            shell: Shell {
-                app,
-                patience: 1,
-                checked: None,
-                notes: Default::default(),
-            },
+            shell: Shell::over(app),
             built,
             real: false,
             scans: Arc::default(),

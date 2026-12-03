@@ -160,6 +160,8 @@ mod frame_rig;
 #[allow(dead_code)]
 #[path = "common/guard.rs"]
 mod guard;
+#[path = "app_pages/handled.rs"]
+mod handled;
 #[path = "app_pages/idle.rs"]
 mod idle;
 #[path = "app_pages/idle_appon.rs"]
@@ -377,6 +379,10 @@ mod real;
 mod realos;
 #[path = "common/regions.rs"]
 mod regions;
+#[path = "app_pages/rig_block.rs"]
+mod rig_block;
+#[path = "app_pages/rig_guards.rs"]
+mod rig_guards;
 #[path = "app_pages/rig_ram.rs"]
 mod rig_ram;
 #[path = "app_pages/rig_rest.rs"]
@@ -457,6 +463,8 @@ mod stubs;
 mod stubs_bodies;
 #[path = "app_pages/stubs_job.rs"]
 mod stubs_job;
+#[path = "app_pages/sweep_rig.rs"]
+mod sweep_rig;
 #[path = "app_pages/table.rs"]
 mod table;
 #[path = "app_pages/theorem_caps.rs"]
@@ -519,6 +527,44 @@ mod theorem_watch;
 mod tick;
 #[path = "app_pages/timer_spacing.rs"]
 mod timer_spacing;
+#[path = "app_pages/try_mark.rs"]
+mod try_mark;
+#[path = "app_pages/try_moves.rs"]
+mod try_moves;
+#[path = "app_pages/try_notices.rs"]
+mod try_notices;
+#[path = "app_pages/try_open.rs"]
+mod try_open;
+#[path = "app_pages/try_part.rs"]
+mod try_part;
+#[path = "app_pages/try_part_cost.rs"]
+mod try_part_cost;
+#[path = "app_pages/try_part_frames.rs"]
+mod try_part_frames;
+#[path = "app_pages/try_pending.rs"]
+mod try_pending;
+#[path = "app_pages/try_refuse.rs"]
+mod try_refuse;
+#[path = "app_pages/try_ring_cost.rs"]
+mod try_ring_cost;
+#[path = "app_pages/try_sample.rs"]
+mod try_sample;
+#[path = "app_pages/try_screen.rs"]
+mod try_screen;
+#[path = "app_pages/try_sweeps.rs"]
+mod try_sweeps;
+#[path = "app_pages/try_sweeps_ship.rs"]
+mod try_sweeps_ship;
+#[path = "app_pages/try_undo_bad.rs"]
+mod try_undo_bad;
+#[path = "app_pages/try_use.rs"]
+mod try_use;
+#[path = "app_pages/try_views.rs"]
+mod try_views;
+#[path = "app_pages/try_wake.rs"]
+mod try_wake;
+#[path = "app_pages/try_watch.rs"]
+mod try_watch;
 #[path = "app_pages/wide_cost.rs"]
 mod wide_cost;
 

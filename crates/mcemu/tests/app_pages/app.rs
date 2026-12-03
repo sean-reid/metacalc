@@ -220,7 +220,8 @@ impl App {
     }
 
     /// Calls `target` from the page numbered `page`, as port 6 reads there, by a driver in RAM that
-    /// calls it and halts, with interrupts off, and puts port 6 back on the entry page.
+    /// calls it and halts, with interrupts off, and puts port 6 back as it found it. The registers are left as the
+    /// call ended: every call sets them all, and a machine is not resumed after one.
     pub fn call(&mut self, page: u8, target: u16, input: In) -> Done {
         let [lo, hi] = target.to_le_bytes();
         self.run_driver(page, &[0xCD, lo, hi, 0x76, 0x18, 0xFD], 3, input)
@@ -238,6 +239,7 @@ impl App {
     /// Runs the driver `code`, which halts at its byte `halt`, from the page numbered `page`.
     fn run_driver(&mut self, page: u8, code: &[u8], halt: u16, input: In) -> Done {
         self.assert_scratch_is_free();
+        let found = self.m.in_port(0x06);
         self.m.load_ram(self.driver, code);
         self.m.out_port(0x06, page);
         self.m.set_regs(&Regs {
@@ -275,14 +277,14 @@ impl App {
             tstates: run.tstates,
             page: self.m.in_port(0x06),
         };
-        self.m.out_port(0x06, BASE);
+        self.m.out_port(0x06, found);
         done
     }
 
     /// `call` for the reference OS, where the driver's HALT with interrupts off never ends a run:
     /// the driver jumps to the entry page's `screen_ret` instead, the run stops there, and the
     /// T-states are those from the driver's first instruction to it, less what the same driver takes
-    /// to call a plain `ret`. Interrupts are off, so no handler's time is in it.
+    /// to call a plain `ret`. Interrupts are off, so no handler's time is in it. Port 6 is put back as `call` does.
     pub fn timed(&mut self, page: u8, target: u16, input: In) -> Done {
         let overhead = self
             .run_timed(BASE, self.label("screen_ret"), In::default())
@@ -294,6 +296,7 @@ impl App {
 
     fn run_timed(&mut self, page: u8, target: u16, input: In) -> (Done, u32) {
         self.assert_scratch_is_free();
+        let found = self.m.in_port(0x06);
         let stop = self.label("screen_ret");
         let [lo, hi] = target.to_le_bytes();
         let [slo, shi] = stop.to_le_bytes();
@@ -328,7 +331,7 @@ impl App {
             tstates,
             page: self.m.in_port(0x06),
         };
-        self.m.out_port(0x06, BASE);
+        self.m.out_port(0x06, found);
         (done, tstates)
     }
 

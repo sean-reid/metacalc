@@ -14,7 +14,11 @@
 ;                   itself with: "an axiom has no proof", "it proves a syntax statement" on two lines, "its proof
 ;                   is too large" and "the proof does not verify" on two lines. Their strings are in refuse_block,
 ;                   which notice_draw stages in place of notice_block for these numbers.
-; A number past NOTICE_VERIFY draws the error notice. F1, CLEAR and ENTER pop; every other key stays. notice_draw uses 22
+;   NOTICE_TRY      "Prove" and one or two lines the Try screen's refusals have, which try_notice_text
+;                   (kernel page, screen_try.inc) builds in NT_TITLE, NT_LINE and NT_MORE, whose sizes
+;                   screen_try_strings.inc checks every string against; the parameter is the text's number;
+;                   the keys are refuse_block's
+; A number past NOTICE_TRY draws the error notice. F1, CLEAR and ENTER pop; every other key stays. notice_draw uses 22
 ; bytes of stack from the return address down on the stub OS (proof_depth.rs), and takes the title's right text as the keys
 ; table less 6, which strings.inc checks at assembly time for both blocks.
 
@@ -27,27 +31,30 @@ NOTICE_AXIOM	.equ 5
 NOTICE_SYNTAX	.equ 6
 NOTICE_LARGE	.equ 7
 NOTICE_VERIFY	.equ 8
-NOTICE_LAST	.equ NOTICE_VERIFY
+NOTICE_TRY	.equ 9
+NOTICE_LAST	.equ NOTICE_TRY
 NOTICE_ROW	.equ 3
 
 NT_TITLE	.equ APP_TEXT
 NT_TITLE_SIZE	.equ 17
 NT_LINE		.equ NT_TITLE + NT_TITLE_SIZE
-NT_LINE_SIZE	.equ 10
-NT_END		.equ NT_LINE + NT_LINE_SIZE
+NT_LINE_SIZE	.equ 23
+NT_MORE		.equ NT_LINE + NT_LINE_SIZE
+NT_MORE_SIZE	.equ 14
+NT_END		.equ NT_MORE + NT_MORE_SIZE
 #if NT_END > (APP_TEXT + APP_TEXT_SIZE)
  .error "the notice's variables are longer than APP_TEXT"
 #endif
 
 notice_titles:
 	.dw NT_TITLE, STG_NOTICE_VERIFY, STG_NOTICE_ERROR, STG_NOTICE_PROOFS, STG_NOTICE_VERIFY
-	.dw STG_REFUSE_TITLE, STG_REFUSE_TITLE, STG_REFUSE_TITLE, STG_REFUSE_TITLE
+	.dw STG_REFUSE_TITLE, STG_REFUSE_TITLE, STG_REFUSE_TITLE, STG_REFUSE_TITLE, NT_TITLE
 notice_lines:
 	.dw STG_NOTICE_UNAVAILABLE, STG_NOTICE_DAMAGED, NT_LINE, STG_NOTICE_UNAVAILABLE, STG_NOTICE_PICK
-	.dw STG_REFUSE_AXIOM, STG_REFUSE_SYNTAX_1, STG_REFUSE_LARGE, STG_REFUSE_VERIFY_1
+	.dw STG_REFUSE_AXIOM, STG_REFUSE_SYNTAX_1, STG_REFUSE_LARGE, STG_REFUSE_VERIFY_1, NT_LINE
 notice_more:
 	.dw 0, STG_NOTICE_AGAIN, 0, 0, 0
-	.dw 0, STG_REFUSE_SYNTAX_2, 0, STG_REFUSE_VERIFY_2
+	.dw 0, STG_REFUSE_SYNTAX_2, 0, STG_REFUSE_VERIFY_2, NT_MORE
 #if (notice_lines - notice_titles) != (2 * (NOTICE_LAST + 1))
  .error "notice_titles needs a title for every NOTICE_ number"
 #endif
@@ -70,6 +77,8 @@ notice_enter:
 	jr z, notice_stage
 	cp NOTICE_ERROR
 	jr z, notice_status_line
+	cp NOTICE_TRY
+	jr z, notice_far
 	cp NOTICE_LAST + 1
 	jr c, notice_built
 notice_status_line:
@@ -86,6 +95,10 @@ notice_status_line:
 notice_built:
 	xor a
 	ret
+notice_far:
+	inc hl
+	ld a, (hl)
+	jp far_try_notice_text
 notice_stage:
 #ifdef LIBRARY
 	inc hl

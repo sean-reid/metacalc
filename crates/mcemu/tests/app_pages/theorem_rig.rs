@@ -4,6 +4,7 @@
 
 use crate::app::*;
 use crate::frame_rig::Mask;
+use crate::handled::{Handled, run_counting};
 use crate::idlerig_watch::KBD_SCAN;
 use crate::list_rig::*;
 use crate::shellrig::*;
@@ -258,16 +259,27 @@ fn wait_for_blits(list: &mut Lister, want: u16) {
     panic!("the blit was never counted");
 }
 
-/// Where scr_key was entered: the clock, and the address it returns to.
+/// Where scr_key was entered: the clock, and the address it returns to, and the interrupts the tap's own
+/// running on took after the entry.
 #[derive(Clone, Copy)]
 pub struct Entered {
     pub clock: u32,
     pub ret: u16,
+    pub handled: Handled,
 }
 
 /// `Lister::tap` that waits for scr_key's counter, which an interrupt taken in the 100 T-states after
 /// the key is let go can delay. Returns where scr_key was entered.
 pub fn tap(list: &mut Lister, scan: u8) -> Entered {
+    tap_with(list, scan, false)
+}
+
+/// `tap` that counts the interrupts taken after the entry, in `Entered::handled`.
+pub fn tap_counting(list: &mut Lister, scan: u8) -> Entered {
+    tap_with(list, scan, true)
+}
+
+fn tap_with(list: &mut Lister, scan: u8, counting: bool) -> Entered {
     let code = u16::from(code_of(scan));
     let before = list.run.scr_keys();
     let scans = list.run.scans_since_release();
@@ -300,21 +312,27 @@ pub fn tap(list: &mut Lister, scan: u8) -> Entered {
         Entered {
             clock: m.clock(),
             ret: u16::from_le_bytes([at[0], at[1]]),
+            handled: Handled::default(),
         }
     };
+    let mut handled = Handled::default();
     list.run.release(scan);
     for _ in 0..200 {
         if list.run.scr_keys() > before {
             break;
         }
-        list.run.m().resume(100);
+        if counting {
+            run_counting(list.run.m(), 0x4000, 100, &mut handled);
+        } else {
+            list.run.m().resume(100);
+        }
     }
     assert_eq!(
         list.run.scr_keys(),
         before + 1,
         "{scan:02X} reached scr_key"
     );
-    entered
+    Entered { handled, ..entered }
 }
 
 impl Walker {
@@ -334,8 +352,12 @@ impl Walker {
         let (before, depth) = (list.shown(), list.ui.depth());
         let was = crate::dist_rig::top_of(&list.ui.state());
         let state = list.ui.state();
+        let place = crate::try_part::place(list);
         tap(list, scan);
         list.ui.press(key);
+        if let Some(mask) = crate::try_part::mask(place, scan, &list.ui.state()) {
+            list.run.shell.expect_mask(mask);
+        }
         if let (Some(was), Some(now)) = (was, crate::dist_rig::top_of(&list.ui.state())) {
             list.run
                 .shell
@@ -413,7 +435,11 @@ impl Walker {
                 () if at >= n + 5 => (LEFT, Key::Left),
                 () => (UP, Key::Up),
             };
-            assert!(self.key(scan, key), "the list moves");
+            assert!(
+                self.key(scan, key),
+                "the list moves: cursor {at}, asked for {n}, key {scan:02X}, at {:?}",
+                self.list.pos()
+            );
             self.hold_preview();
         }
     }
@@ -630,30 +656,32 @@ impl Walker {
         self.list.var(name)
     }
 
-    /// F2, F3 or F4: the app pushes the stage's notice and the model its own screen; then CLEAR pops
-    /// both and the frames after are compared, the app's after its enter and the model's after its
-    /// refit.
-    pub fn excursion(&mut self, scan: u8, key: Key) {
+    /// F4: the app pushes the Try screen, or its notice when the theorem cannot be proved there, and the model its
+    /// own with no candidates list, which the app does not have yet, every frame compared; then CLEAR pops both and
+    /// the frames after are compared, the app's after its enter and the model's after its refit.
+    pub fn excursion(&mut self) {
         let depth = self.list.run.depth();
         let blits = self.list.run.blits();
-        let notice = model::unavailable(self.built.stage_name(self.stage));
-        let before = self.list.shown();
-        self.list.run.shell.expect_model(before, notice.clone());
-        self.tap(scan);
-        let frame = self.list.run.next_blit();
-        wait_for_blits(&mut self.list, blits + 1);
-        self.list.run.run(2_000);
-        same_frame(&format!("{scan:02X}"), &frame, &notice);
+        self.list.ui.set_listless(true);
+        assert!(self.key(F4, Key::F4), "the Try key draws a screen");
+        let want = match self.list.ui.state() {
+            State::Proving { .. } => crate::try_screen::KIND_TRY,
+            State::Notice { .. } => KIND_NOTICE,
+            other => panic!("the model's Try is on {other:?}"),
+        };
+        assert_eq!(
+            self.list.run.top_kind(),
+            want,
+            "the app is on the screen the model's Try opened"
+        );
         assert_eq!(self.list.run.depth(), depth + 1);
-        assert_eq!(self.list.run.top_kind(), KIND_NOTICE);
-        assert_eq!(self.list.run.blits(), blits + 1);
-        self.list.ui.press(key);
-        self.list.log.push(key);
         assert_eq!(self.list.ui.depth(), depth + 1, "the model pushed a screen");
+        assert_eq!(self.list.run.blits(), blits + 1);
         assert!(self.key(CLEAR, Key::Clear), "the screen comes back");
+        self.list.ui.set_listless(false);
         assert_eq!(self.list.run.top_kind(), KIND_THEOREM);
         assert_eq!(self.list.run.depth(), depth);
         self.mirror = None;
-        self.same_position("after the notice");
+        self.same_position("after the Try screen");
     }
 }

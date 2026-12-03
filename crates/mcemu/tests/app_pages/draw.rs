@@ -4,7 +4,6 @@
 
 use crate::app::*;
 use crate::fixture;
-use crate::realos::BASE;
 use crate::rig::{model_frame, model_rows, statements};
 use crate::support::decoded;
 use crate::ui_support::same_frame;
@@ -47,6 +46,7 @@ pub fn draw(app: &mut App, x: usize, row: i16, width: usize, window: (u8, u8)) -
 /// `app`, which is opened on the fixture library, for every `every`th assertion; returns the
 /// number of frames compared with the model's.
 pub fn frames_on_the_draw_page(app: &mut App, every: usize) -> usize {
+    let found = app.m.in_port(0x06);
     let bytes = fixture::library();
     let all = statements(&decoded(&bytes));
     let open = on_draw_page(app, "fm_open", In::default());
@@ -112,7 +112,11 @@ pub fn frames_on_the_draw_page(app: &mut App, every: usize) -> usize {
             "fm_nodes of the selected statement of {n}"
         );
     }
-    assert_eq!(app.m.in_port(0x06), BASE);
+    assert_eq!(
+        app.m.in_port(0x06),
+        found,
+        "the calls put port 6 back as they found it"
+    );
     drawn
 }
 

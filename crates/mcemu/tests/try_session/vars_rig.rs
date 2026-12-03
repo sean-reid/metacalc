@@ -1,0 +1,227 @@
+//! What the session tests of `vars` and the OS tests of `vars_os` share: the OS's own symbol table
+//! and free memory read through its pointers, snapshots of every variable, and a caller on the
+//! reference OS or on the stub, which holds the same layout.
+
+use crate::app::{Built, In, KERNEL_PAGE, around};
+use crate::realos::BASE;
+use crate::rig::*;
+use crate::support::{pack_all, parse};
+use std::sync::OnceLock;
+
+pub const OP1: u16 = 0x8478;
+pub const FPS: u16 = 0x9824;
+pub const OPS: u16 = 0x9828;
+pub const P_TEMP: u16 = 0x982E;
+pub const PROG_PTR: u16 = 0x9830;
+pub const SYM_TABLE: u16 = 0xFE66;
+pub const APPVAR: u8 = 0x15;
+pub const OVERHEAD: usize = 15;
+pub const NEW_NEEDS: usize = 7670 + 304 + 2 * OVERHEAD + 1;
+pub const SAVED_NEEDS: usize = 7670 + OVERHEAD + 1;
+
+pub fn built() -> &'static Built {
+    static BUILT: OnceLock<&'static Built> = OnceLock::new();
+    BUILT.get_or_init(|| {
+        around(
+            "try-vars",
+            &pack_all(&parse(
+                "$c wff |- $. $v ph $. wph $f wff ph $. ax $a |- ph $.",
+            )),
+        )
+    })
+}
+
+/// A variable as the OS holds it: its type, name, and the bytes after its size word.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Var {
+    pub ty: u8,
+    pub name: Vec<u8>,
+    pub data: Vec<u8>,
+}
+
+/// Every variable in the symbol table, in its order, and the free bytes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Snapshot {
+    pub vars: Vec<Var>,
+    pub free: usize,
+}
+
+pub fn word(c: &mut Caller, at: u16) -> u16 {
+    let b = c.m().read_ram(at, 2);
+    u16::from_le_bytes([b[0], b[1]])
+}
+
+pub fn free(c: &mut Caller) -> usize {
+    usize::from(word(c, OPS) + 1 - word(c, FPS))
+}
+
+/// The entry's top address, the type, the name and the data pointer of each entry.
+pub fn entries(c: &mut Caller) -> Vec<(u16, u8, Vec<u8>, u16)> {
+    let (named, low) = (word(c, PROG_PTR), word(c, P_TEMP));
+    let mut at = SYM_TABLE;
+    let mut out = Vec::new();
+    while at > low {
+        let b = c.m().read_ram(at - 6, 7);
+        if at > named {
+            at -= 9;
+            continue;
+        }
+        let len = u16::from(b[0]);
+        let mut name = c.m().read_ram(at - 6 - len, usize::from(len));
+        name.reverse();
+        out.push((at, b[6], name, u16::from_le_bytes([b[3], b[2]])));
+        at -= 7 + len;
+    }
+    assert_eq!(at, low, "the entries end at pTemp");
+    out
+}
+
+pub fn snapshot(c: &mut Caller) -> Snapshot {
+    let vars = entries(c)
+        .into_iter()
+        .map(|(_, ty, name, addr)| {
+            let size = usize::from(word(c, addr));
+            Var {
+                ty,
+                name,
+                data: c.m().read_ram(addr + 2, size),
+            }
+        })
+        .collect();
+    Snapshot {
+        vars,
+        free: free(c),
+    }
+}
+
+pub fn set_name(c: &mut Caller, name: &str) {
+    let mut b = vec![APPVAR];
+    b.extend(name.as_bytes());
+    b.push(0);
+    c.m().load_ram(OP1, &b);
+}
+
+pub fn entry_call(c: &mut Caller, label: &str, input: In) -> crate::rig::Back {
+    c.call(BASE, label, input, 0x1111, false, false)
+}
+
+/// Makes the AppVar `name` of `size` bytes through the entry page's thin routine.
+pub fn make(c: &mut Caller, name: &str, size: usize, fill: u8) {
+    set_name(c, name);
+    let back = entry_call(
+        c,
+        "ts_os_create",
+        In {
+            hl: size as u16,
+            ..In::default()
+        },
+    );
+    let de = back.regs.de;
+    c.m().load_ram(de + 2, &vec![fill; size]);
+}
+
+/// Deletes the AppVar `name` through the thin routines.
+pub fn delete(c: &mut Caller, name: &str) {
+    set_name(c, name);
+    let found = entry_call(c, "ts_os_find", In::default());
+    assert_eq!(found.regs.af & 1, 0, "{name} is there");
+    entry_call(
+        c,
+        "ts_os_delete",
+        In {
+            de: found.regs.de,
+            hl: found.regs.hl,
+            bc: found.regs.bc,
+            ..In::default()
+        },
+    );
+}
+
+/// Makes a filler so that exactly `want` bytes are free.
+pub fn leave_free(c: &mut Caller, want: usize) {
+    let now = free(c);
+    assert!(now > want + OVERHEAD, "{now} bytes free, {want} wanted");
+    make(c, "FILLER", now - want - OVERHEAD, 0xEE);
+    assert_eq!(
+        free(c),
+        want,
+        "the filler left exactly the free RAM asked for"
+    );
+}
+
+pub fn kernel_call(c: &mut Caller, label: &str, a: u8, hl: u16) -> crate::rig::Back {
+    let input = In {
+        a,
+        hl,
+        f: 0xFF,
+        bc: 0x1234,
+        de: 0x5678,
+    };
+    c.call(KERNEL_PAGE, label, input, 0x1111, false, false)
+}
+
+pub fn carry(b: &crate::rig::Back) -> bool {
+    b.regs.af & 1 == 1
+}
+
+/// A log of `len` bytes: a header whose count word says `steps`, then marker bytes.
+pub fn log_bytes(len: usize, steps: u16) -> Vec<u8> {
+    let mut b: Vec<u8> = (0..len).map(|i| 0x30 + (i % 7) as u8).collect();
+    b[12..14].copy_from_slice(&steps.to_le_bytes());
+    b
+}
+
+/// The app on the reference OS started from the APPS menu, or on the stub OS.
+pub fn caller(real: bool) -> Caller {
+    if real {
+        Caller::on_real_os(built())
+    } else {
+        Caller::boot(built())
+    }
+}
+
+pub fn os_name(real: bool) -> &'static str {
+    if real { "reference" } else { "stub" }
+}
+
+macro_rules! twin {
+    ($stub:ident, $real:ident, $body:ident) => {
+        #[test]
+        fn $stub() {
+            $body(false);
+        }
+        #[test]
+        #[ignore = "needs the reference ROM image"]
+        fn $real() {
+            $body(true);
+        }
+    };
+}
+pub(crate) use twin;
+
+/// A measured cost is within 2 percent of the figure the routine's header gives.
+#[track_caller]
+pub fn pinned(what: &str, measured: u32, header: u32) {
+    println!("{what}: {measured} T-states ({header} in the header)");
+    assert!(
+        measured.abs_diff(header) * 50 <= header,
+        "{what}: {measured} T-states, the header says {header}"
+    );
+}
+
+pub fn entry_of(c: &mut Caller, name: &str) -> (u16, u8, Vec<u8>, u16) {
+    entries(c)
+        .into_iter()
+        .find(|e| e.2 == name.as_bytes())
+        .unwrap_or_else(|| panic!("{name} is there"))
+}
+
+/// A session open on theorem `n` over a free RAM of `free`, the log filled by `log_bytes`.
+pub fn opened(real: bool, free_bytes: usize, n: u16, steps: u16) -> Caller {
+    let mut c = caller(real);
+    leave_free(&mut c, free_bytes);
+    assert_eq!(kernel_call(&mut c, "ts_open", 0xA5, n).status(), 0);
+    let at = entry_of(&mut c, &format!("MP{n:04X}")).3;
+    c.m().load_ram(at + 2, &log_bytes(304, steps));
+    c
+}

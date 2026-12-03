@@ -1,13 +1,17 @@
-//! The RAM of bank B each rig of this target puts counters and hooks in: no two share an address.
+//! The RAM each rig of this target puts counters, hooks and call drivers in: no two share an address. The shell rig's
+//! hook block and the 69 bytes of saveSScreen the drivers and stacks of the OS calls and the forced draw use lie below
+//! bank B and above the screens' variables.
 
 use crate::checking_real_exit::{KEY_WAIT_COUNTER, KEY_WAIT_HOOK};
 use crate::checkrig::RIG_RAM;
+use crate::frame_rig::CALL_RAM;
 use crate::idlerig_script::{END, IDLE};
 use crate::list_rig::{COUNTERS, FAIL_COUNTERS, FAIL_HOOKS, HOOKS};
 use crate::proof_rig::{GATE, GATE_COUNT};
+use crate::shellrig::HOOK_BLOCK;
 
 /// Start and length of each block.
-const BLOCKS: [(u16, u16); 8] = [
+const BLOCKS: [(u16, u16); 10] = [
     RIG_RAM,
     (COUNTERS, 10),
     (HOOKS, 5 * 0x10),
@@ -16,6 +20,8 @@ const BLOCKS: [(u16, u16); 8] = [
     (KEY_WAIT_COUNTER, KEY_WAIT_HOOK - KEY_WAIT_COUNTER + 0x10),
     (IDLE, END - IDLE),
     (GATE, GATE_COUNT - GATE + 1),
+    HOOK_BLOCK,
+    CALL_RAM,
 ];
 
 const fn disjoint(blocks: &[(u16, u16)]) -> bool {

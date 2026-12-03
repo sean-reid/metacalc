@@ -1,0 +1,472 @@
+; Kind 10, the proving screen as Proving in crates/mcui/src/screens/proving.rs draws it with set_listless(true):
+; the goal in up to two rows, "hyps: N" under it, a blank list area and the keys Aply, Hyp, Auto, Undo and Tree.
+; The Try key of the theorem screen pushes it. The routines run on the kernel page beside the engine (eg/) and
+; the session's AppVars (try_session.inc); the entry page has a stub for each. Built: the open of a theorem with no
+; saved proof and of one with a saved proof, which replays in idle slices behind a pending frame
+; (screen_try_replay.inc), the Candidates view's frame, the Hyps view (screen_try_hyps.inc), the keys that push a
+; notice and CLEAR, Use and Undo (screen_try_step.inc), and the refusal of a saved proof that uses a theorem marked
+; failed.
+;
+; Frame: byte 1 the stage, bytes 2 and 3 the assertion, as the theorem screen pushes it with theorem_push_kind;
+; byte 4 is 0 before the enter, 1 once the session is open and settled, 2 while a saved proof or an Undo replays, 3 while
+; it replays with the busy mark up and 4 for a notice this screen draws itself, byte 5 then its text; byte 5 the goal on screen, FFh for none; byte 6 the view, 0
+; Candidates or 1 Hyps; byte 7 the hypothesis under the cursor and byte 8 the first one shown; byte 9 the rows the
+; goal takes, which every draw writes and the cursor's page reads; bytes 10 and 11 the log's length before the open grew
+; it, which the replay's failure cuts it back to. Position only: the derived state is the engine's,
+; kept in MCWORK, and every draw and key finds MCWORK and the log again with ts_find and uses the addresses at once.
+;
+; Enter, for a frame whose byte 4 is 0, in the model's order: an axiom, a statement past the caps (the theorem
+; screen's TV_LARGE, which it left in APP_TEXT and nothing has written since), a conclusion whose first symbol is
+; not "|-", then ts_open and eg_start, eg_log_start and eg_following. Each refusal writes a notice frame
+; (KIND_NOTICE, NOTICE_TRY and the text's number) over the screen's own and answers 0, so the notice is on top of the
+; theorem: the axiom, "its statement is too large" (also for EG_CAP_HEAP), "it proves a syntax statement" (every
+; other status of eg_start), "Not enough memory" for TS_NO_RAM and "the saved proof is damaged" for a log that is
+; there, which ts_close closes again. A session that was opened is closed again by every refusal after ts_open.
+; A fresh Try shows no pending frame however long it takes: the frame before the key stays until the goal is drawn,
+; 340 ms at 6 MHz at the worst over ring's theorems on the reference OS.
+; A saved proof is scanned once eg_open has accepted the log and the theorem is the frame's, before the first slice: ty_failed
+; (screen_try_replay.inc) asks the status table, one lookup a step, and a step that applies a theorem marked failed is the
+; notice "the saved proof uses a theorem that failed its check", the log as it was. The model refuses on the library's own record
+; that the kernel rejected the theorem at export; the calculator knows only what a check marked, so a proof resting on a
+; rejected theorem no check has visited opens. The scan costs 7,125 T-states a step and 143 more on the reference OS
+; (4,217 and 143 on the stub OS): the open of 96 steps takes 872,950 before its first slice.
+; A frame whose byte 4 is not 0 is entered again after a power down or an uncovering: it builds nothing.
+; Stack, the stub's return address counted, interrupts off: the enter of a new proof 28 bytes on the stub OS and 42 on the
+; reference OS, of a saved proof 32 and 46 whether the scan refuses it or not, a key 8 and CLEAR 24 and
+; 38; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the reference OS.
+; A status a reader call answers and the status of ts_find or eg_log_start are the enter's, which the shell shows as
+; the error notice.
+;
+; Key (screen_try_key.inc): CLEAR in the Hyps view goes back to Candidates, else closes the session with ts_close and
+; pops, the log cut to its steps and a proof with none leaving no AppVar. F2 switches the view, and the arrows move the
+; hypothesis cursor in the Hyps view, each redrawing only when the cursor moved. An arrow reaches 28 bytes of stack on the stub OS and 42 on the reference OS. While the frame replays only CLEAR acts. Enter and F1 in the Candidates view, F3
+; and F5 push the notice of that key; Use and Undo are in screen_try_step.inc; every other key stays.
+;
+; Partial draws: in the Hyps view an arrow that moves the cursor stores a value in scr_patch (the kinds are in
+; screen_try_part.inc) and the draw changes only the rows that differ: the old and the new cursor's, or the list's. The key
+; stores the hypothesis count in TY_NHYPS for it. Any other key, a notice, a pop and a wake leave scr_patch 0.
+;
+; Draw: described in screen_try_draw.inc.
+;
+; Variables. The frame holds the position. What a call works on lies in three places, all in saveSScreen, which the OS
+; overwrites at an auto power down, so nothing here outlives a call but the frame: R, the 126 bytes of APP_STAGE's data
+; (the term, then the title's strings); the top 238 bytes of APP_BUF, the room of APP_TEXT (the tokens from the bottom, the
+; work stack from the top, and after fm_put the constant strings of the draw); and the 32 bytes at TY_VARS, the end of the
+; 101 bytes ram_map.inc left unassigned, TRY_VARS. A draw clears the tag of APP_STAGE, since R lies over
+; the staged strings, and stages nothing of the entry page. The other 69 bytes of the unassigned 101, from
+; APP_SENTINEL less 101, are left free for the tests' call driver (crates/mcemu/tests/try_session/rig.rs).
+
+TYF_OPEN	.equ 4
+TYF_GOAL	.equ 5
+TYF_VIEW	.equ 6
+TYF_AT		.equ 7
+TYF_TOP		.equ 8
+TYF_ROWS	.equ 9
+TYF_LEN		.equ 10
+TYF_READY	.equ 1
+TYF_REPLAY	.equ 2
+TYF_MARK	.equ 3
+TYF_NOTICE	.equ 4
+TY_KEPT		.equ 16
+
+TY_R		.equ APP_STAGE_DATA
+TY_R_END	.equ APP_STAGE + APP_STAGE_SIZE
+TY_VARS		.equ TRY_VARS
+TY_FRAME	.equ TY_VARS
+TY_BASE		.equ TY_VARS + 2
+TY_NUM		.equ TY_VARS + 4
+TY_LOG		.equ TY_VARS + 6
+TY_GOAL		.equ TY_VARS + 8
+TY_NOPEN	.equ TY_VARS + 9
+TY_NHYPS	.equ TY_VARS + 10
+TY_UNBOUND	.equ TY_VARS + 11
+TY_TLEN		.equ TY_VARS + 12
+TY_ROWS		.equ TY_VARS + 14
+TY_TP		.equ TY_VARS + 15
+TY_TEND		.equ TY_VARS + 17
+TY_OUT		.equ TY_VARS + 19
+TY_STK		.equ TY_VARS + 21
+TY_CONSTS	.equ TY_VARS + 23
+TY_SYN		.equ TY_VARS + 24
+TY_P5		.equ TY_VARS + 25
+TY_IFF		.equ TY_VARS + 26
+TY_NTOK		.equ TY_VARS + 27
+TY_CLEN		.equ TY_VARS + 28
+TY_FROWS	.equ TY_VARS + 29
+TY_FWIDTH	.equ TY_VARS + 30
+TY_INDENT	.equ TY_VARS + 31
+TY_KID0		.equ TY_P5
+TY_VARS_USED	.equ TY_VARS + 32
+#if (TY_VARS_USED - TY_VARS) > TRY_VARS_SIZE
+ .error "the Try screen's variables run past TRY_VARS_SIZE"
+#endif
+TY_TEXT		.equ APP_BUF
+TY_TOP		.equ APP_TEXT + APP_TEXT_SIZE
+TY_TERM		.equ TY_R
+TY_TERM_ROOM	.equ TY_R_END - TY_R
+TY_TOK		.equ APP_BUF
+TY_STACK_TOP	.equ TY_TOP
+
+TYT_AXIOM	.equ 0
+TYT_LARGE	.equ 1
+TYT_SYNTAX	.equ 2
+TYT_MEMORY	.equ 3
+TYT_DAMAGED	.equ 4
+TYT_APPLY	.equ 5
+TYT_AUTO	.equ 6
+TYT_TREE	.equ 7
+TYT_UNDO	.equ 8
+TYT_NOMATCH	.equ 9
+TYT_DISTINCT	.equ 10
+TYT_BIG		.equ 11
+TYT_REFUSED	.equ 12
+TYT_LIBRARY	.equ 13
+TYT_FULL	.equ 14
+TYT_OTHER	.equ 15
+TYT_FAILED	.equ 16
+
+#ifdef LIBRARY
+tyf_ui_clear:
+	FAR_JUMP_DRAW(ui_clear)
+tyf_ui_title:
+	FAR_JUMP_DRAW(ui_title)
+tyf_ui_text:
+	FAR_JUMP_DRAW(ui_text)
+tyf_ui_text_centered:
+	FAR_JUMP_DRAW(ui_text_centered)
+tyf_ui_soft_keys:
+	FAR_JUMP_DRAW(ui_soft_keys)
+tyf_ui_text_width:
+	FAR_JUMP_DRAW(ui_text_width)
+tyf_ui_invert_row:
+	FAR_JUMP_DRAW(ui_invert_row)
+tyf_ui_truncate:
+	FAR_JUMP_DRAW(ui_truncate)
+tyf_ui_clear_rows:
+	FAR_JUMP_DRAW(ui_clear_rows)
+tyf_ui_shift_rows:
+	FAR_JUMP_DRAW(ui_shift_rows)
+tyf_fm_open:
+	FAR_JUMP_DRAW(fm_open)
+tyf_fm_drop:
+	FAR_JUMP_DRAW(fm_drop)
+tyf_fm_trim:
+	FAR_JUMP_DRAW(fm_trim)
+tyf_fm_put:
+	FAR_JUMP_DRAW(fm_put)
+tyf_fm_fit:
+	FAR_JUMP_DRAW(fm_fit)
+tyf_fm_clip:
+	FAR_JUMP_DRAW(fm_clip)
+tyf_fm_draw:
+	FAR_JUMP_DRAW(fm_draw)
+tyf_fm_statement:
+	FAR_JUMP_DRAW(fm_statement)
+tyf_lib_syntax:
+	FAR_JUMP_DATA(lib_syntax)
+tyf_lib_shape:
+	FAR_JUMP_DATA(lib_shape)
+tyf_lib_conclusion:
+	FAR_JUMP_DATA(lib_conclusion)
+tyf_lib_symbol_name:
+	FAR_JUMP_DATA(lib_symbol_name)
+tyf_label:
+	FAR_JUMP_ENTRY(list_label_text)
+tyf_room:
+	FAR_JUMP_ENTRY(list_room)
+tyf_dec:
+	FAR_JUMP_ENTRY(app_dec16)
+tyf_push:
+	FAR_JUMP_ENTRY(screen_push_param)
+tyf_store_get:
+	FAR_JUMP_ENTRY(store_get)
+
+; In: HL = the frame. Out: A = 0, or a status.
+try_enter:
+	ld (TY_FRAME), hl
+	push hl
+	pop ix
+	ld a, (ix + TYF_OPEN)
+	or a
+	jr z, te_fresh
+	xor a
+	ret
+te_fresh:
+	ld l, (ix + 2)
+	ld h, (ix + 3)
+	ld (TY_NUM), hl
+	call eg_lib_record
+	or a
+	ret nz
+	ld a, (lr_dkind)
+	or a
+	ld a, TYT_AXIOM
+	jp z, te_notice
+	ld a, (TV_LARGE)
+	or a
+	ld a, TYT_LARGE
+	jp nz, te_notice
+	ld hl, (TY_NUM)
+	ld de, FM_SCRATCH
+	call tyf_lib_conclusion
+	or a
+	ret nz
+	ld a, (FM_SCRATCH)
+	ld de, FM_SCRATCH
+	call tyf_lib_symbol_name
+	or a
+	ret nz
+	ld a, b
+	cp 2
+	jr nz, te_syntax
+	ld hl, (FM_SCRATCH)
+	ld de, '|' | ('-' << 8)
+	or a
+	sbc hl, de
+	jr z, te_open
+te_syntax:
+	ld a, TYT_SYNTAX
+	jp te_notice
+te_open:
+	ld hl, (TY_NUM)
+	call ts_name_log
+	call ts_far_find
+	jr nc, te_go
+	call ts_count
+	cp TY_KEPT
+	ld a, TYT_FULL
+	jp nc, te_tnotice
+te_go:
+	ld hl, (TY_NUM)
+	call ts_open
+	or a
+	jp z, te_new
+	cp TS_SAVED
+	jr z, te_saved
+	cp TS_NO_RAM
+	ld a, TYT_MEMORY
+	jp z, te_notice
+	ld a, TYT_DAMAGED
+	jp te_notice
+te_saved:
+	ld ix, (TY_FRAME)
+	ld (ix + TYF_LEN), c
+	ld (ix + TYF_LEN + 1), b
+	call ts_find
+	jp c, te_lost
+	ld (TY_BASE), hl
+	ld (TY_LOG), de
+	ex de, hl
+	ld ix, (TY_FRAME)
+	ld c, (ix + TYF_LEN)
+	ld b, (ix + TYF_LEN + 1)
+	ld ix, (TY_BASE)
+	call eg_open
+	or a
+	jr z, te_opened
+	cp EG_BAD_LOG
+	jr nz, te_refused
+	ld a, b
+	cp EG_LOG_LIBRARY
+	ld a, TYT_LIBRARY
+	jr z, te_abort
+te_damaged:
+	ld a, TYT_DAMAGED
+	jr te_abort
+te_refused:
+	cp EG_CAP_HEAP
+	ld a, TYT_LARGE
+	jr z, te_abort
+	jr te_damaged
+te_opened:
+	ld hl, (TY_LOG)
+	ld bc, 9
+	add hl, bc
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	ld hl, (TY_NUM)
+	or a
+	sbc hl, de
+	ld a, TYT_OTHER
+	jr nz, te_abort
+	call ty_failed
+	ld a, TYT_FAILED
+	jr c, te_abort
+	ld hl, (TY_LOG)
+	ld bc, 11
+	add hl, bc
+	ld e, (hl)
+	ld ix, (TY_FRAME)
+	ld (ix + TYF_GOAL), e
+	ld ix, (TY_FRAME)
+	ld (ix + TYF_OPEN), TYF_REPLAY
+	xor a
+	ret
+te_abort:
+	push af
+	ld ix, (TY_FRAME)
+	ld l, (ix + TYF_LEN)
+	ld h, (ix + TYF_LEN + 1)
+	call ts_abort
+	pop af
+	cp TYT_LIBRARY
+	jr nc, te_tnotice
+	jr te_notice
+te_new:
+	call ts_find
+	jr c, te_lost
+	ld (TY_BASE), hl
+	ld (TY_LOG), de
+	ld hl, (TY_NUM)
+	ld ix, (TY_BASE)
+	call eg_start
+	or a
+	jr z, te_started
+	cp EG_CAP_HEAP
+	ld a, TYT_LARGE
+	jr z, te_closed
+	ld a, TYT_SYNTAX
+	jr te_closed
+te_started:
+	ld hl, (TY_LOG)
+	ld ix, (TY_BASE)
+	call eg_log_start
+	or a
+	jr nz, te_lost
+	ld ix, (TY_BASE)
+	ld a, $FF
+	call eg_following
+	or a
+	jr nz, te_lost
+	ld hl, (TY_FRAME)
+	ld bc, TYF_OPEN
+	add hl, bc
+	ld (hl), 1
+	inc hl
+	ld (hl), e
+	xor a
+	ret
+te_lost:
+	push af
+	call ts_close
+	pop af
+	ret
+te_closed:
+	push af
+	call ts_close
+	pop af
+
+; In: A = the notice text's number, TY_FRAME. Writes the notice frame over the screen's own and builds
+; its text. Out: A = 0.
+te_notice:
+	ld hl, (TY_FRAME)
+	ld (hl), KIND_NOTICE
+	inc hl
+	ld (hl), NOTICE_TRY
+	inc hl
+	ld (hl), a
+	call try_notice_text
+	xor a
+	ret
+
+; In: A = the notice text's number, TY_FRAME. Makes the frame this screen's own notice, which its draw puts up in up
+; to three lines. Out: A = 0. Destroys AF IX.
+te_tnotice:
+	ld ix, (TY_FRAME)
+	ld (ix + TYF_GOAL), a
+	ld (ix + TYF_OPEN), TYF_NOTICE
+	xor a
+	ret
+
+; In: A = a text's number. Builds the notice's title, line and second line from the strings below.
+; Out: A = 0. Destroys AF BC DE HL.
+try_notice_text:
+	push af
+	add a, a
+	ld e, a
+	ld d, 0
+	ld hl, try_titles
+	add hl, de
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	ex de, hl
+	ld de, NT_TITLE
+	call try_copy
+	pop af
+	ld e, a
+	add a, a
+	add a, e
+	add a, a
+	ld e, a
+	ld d, 0
+	ld hl, try_lines
+	add hl, de
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	inc hl
+	push hl
+	ex de, hl
+	ld de, NT_LINE
+	call try_copy
+	pop hl
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	ex de, hl
+	ld de, NT_MORE
+	call try_copy
+	xor a
+	ret
+
+; In: HL = a string, DE = where. Copies it and its 0.
+try_copy:
+	ld a, (hl)
+	ld (de), a
+	inc hl
+	inc de
+	or a
+	jr nz, try_copy
+	ret
+
+try_titles:
+	.dw try_prove, try_prove, try_prove, try_prove, try_prove
+	.dw try_t_apply, try_t_auto, try_t_tree, try_t_undo
+	.dw try_t_use, try_t_use, try_t_use, try_t_use
+	.dw try_prove, try_prove, try_prove, try_prove
+try_lines:
+	.dw try_axiom, tb_blank, tb_blank, try_large1, try_large2, tb_blank, try_syntax1, try_syntax2, tb_blank
+	.dw try_memory, tb_blank, tb_blank, try_damaged1, try_damaged2, tb_blank
+	.dw try_unavailable, tb_blank, tb_blank, try_unavailable, tb_blank, tb_blank, try_unavailable, tb_blank, tb_blank
+	.dw try_nothing, tb_blank, tb_blank, try_nomatch, tb_blank, tb_blank, try_distinct1, try_distinct2, tb_blank
+	.dw try_big, tb_blank, tb_blank, try_refused, tb_blank, tb_blank
+	.dw try_library1, try_library2, tb_blank, try_full1, try_full2, try_full3, try_other1, try_other2, tb_blank
+	.dw try_failed1, try_failed2, try_failed3
+
+#include "screen_try_key.inc"
+#include "screen_try_step.inc"
+#include "screen_try_replay.inc"
+#include "screen_try_draw.inc"
+#include "screen_try_hyps.inc"
+#include "screen_try_part.inc"
+#include "screen_try_goal.inc"
+#include "screen_try_strings.inc"
+#else
+try_notice_text:
+	xor a
+	ret
+try_enter:
+	xor a
+	ret
+try_draw:
+	xor a
+	ret
+try_key:
+	xor a
+	ret
+try_idle:
+	xor a
+	ret
+#endif

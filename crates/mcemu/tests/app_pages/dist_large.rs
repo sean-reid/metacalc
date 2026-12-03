@@ -84,7 +84,11 @@ fn f2_on_a_too_large_screen_with_pairs_shows_the_models_rows_and_clear_comes_bac
             1,
             "{label}: the too large screen again"
         );
-        walker.excursion(F4, Key::F4);
+        assert!(
+            walker.key(F4, Key::F4),
+            "{label}: Try says the statement is too large"
+        );
+        assert!(walker.key(CLEAR, Key::Clear), "{label}: CLEAR comes back");
         walker.back();
         shown += 1;
     }

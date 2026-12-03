@@ -52,6 +52,7 @@ pub struct Lister {
 }
 
 /// What the model's list says about itself.
+#[derive(Debug)]
 pub struct Pos {
     pub cursor: usize,
     pub top: usize,

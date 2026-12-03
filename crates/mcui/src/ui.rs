@@ -185,6 +185,12 @@ impl Ui {
         self.proofs.iter()
     }
 
+    /// Whether the proving screen runs without candidates, Apply, Auto and Tree, as the
+    /// calculator's does for now. Set it before opening a proof.
+    pub fn set_listless(&mut self, on: bool) {
+        self.proofs.set_listless(on);
+    }
+
     /// Hands back a proof saved earlier; the proving screen of its theorem opens on it. The
     /// status table's count of proofs is taken to include it already.
     pub fn restore_proof(&mut self, proof: SavedProof) -> Result<(), RestoreError> {
@@ -198,7 +204,8 @@ impl Ui {
         if theorem >= lib.len() {
             return Err(RestoreError::NoSuchTheorem);
         }
-        Editor::start(lib, theorem, Some(&proof)).map_err(RestoreError::Unreadable)?;
+        Editor::start(lib, theorem, Some(&proof), self.proofs.listless())
+            .map_err(RestoreError::Unreadable)?;
         self.proofs.restore(proof)
     }
 

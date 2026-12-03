@@ -258,7 +258,7 @@ fn f5_with_the_view_scrolled_away_brings_it_back_as_the_model_does() {
 }
 
 #[test]
-fn a_scroll_key_that_keeps_the_cursor_in_view_leaves_following_on_through_a_fold_and_a_notice() {
+fn a_scroll_key_that_keeps_the_cursor_in_view_leaves_following_on_through_a_fold_and_the_try_key() {
     reset_kinds();
     let built = with_library();
     let lib = lib_of(built);
@@ -300,7 +300,7 @@ fn a_scroll_key_that_keeps_the_cursor_in_view_leaves_following_on_through_a_fold
         let (scan, key) = keys.next().expect("a fold is made");
         walker.press(scan, key);
     }
-    walker.excursion(F4, Key::F4);
+    walker.excursion();
     assert_theorem_walk(
         "a scroll key that keeps the cursor in view leaves following ",
         (12, 5, 2),
@@ -310,7 +310,7 @@ fn a_scroll_key_that_keeps_the_cursor_in_view_leaves_following_on_through_a_fold
 }
 
 /// Takes the cursor through the nodes in preorder, unfolding as it goes, to the `skip`th one a refit would
-/// fold over, then pushes a notice and pops it: the cursor is on a node an ellipsis hides.
+/// fold over, then opens the Try screen and pops it: the cursor is on a node an ellipsis hides.
 pub fn onto_a_hidden_node(walker: &mut Walker, skip: usize) {
     let frame = walker.frame();
     let n = usize::from(u16::from_le_bytes([frame[2], frame[3]]));
@@ -332,7 +332,7 @@ pub fn onto_a_hidden_node(walker: &mut Walker, skip: usize) {
             );
         }
     }
-    walker.excursion(F4, Key::F4);
+    walker.excursion();
     let (s, node) = cursor(walker);
     assert!(
         walker.mirror().hides(s, node),

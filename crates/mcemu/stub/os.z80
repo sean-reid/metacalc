@@ -10,6 +10,9 @@ _ClrLCDFull       .equ $4540
 _GrBufCpy         .equ $486A
 _PutC             .equ $4504
 _ChkFindSym       .equ $42F1
+_MemChk           .equ $42E5
+_InsertMem        .equ $42F7
+_DelMem           .equ $4357
 _EnoughMem        .equ $42FD
 _CreateAppVar     .equ $4E6A
 _DelVarArc        .equ $4FC6
@@ -400,6 +403,9 @@ bcall_table:
 	.dw _EnoughMem, enough_mem
 	.dw _CreateAppVar, create_app_var
 	.dw _DelVarArc, del_var_arc
+	.dw _MemChk, mem_chk
+	.dw _InsertMem, insert_mem
+	.dw _DelMem, del_mem
 	.dw _Arc_Unarc, arc_unarc
 	.dw _CreateRList, create_r_list
 	.dw _LoadDEIndPaged, load_de_ind_paged
@@ -531,8 +537,12 @@ key_alpha:
 	.db $99,$B2,$AD,$A8,$A3,$9E,$9B,$B4,0,$B1,$AC,$A7,$A2,$9D,$9A,0
 	.db $44,$5A,$2E,$48,$49,0,$45,$0A
 
-; In: HL = the six context vectors. Loads them into cxMain to cxSizeWind and nothing else.
+; In: HL = the six context vectors. Loads them into cxMain to cxSizeWind and starts the variable
+; store if it is not started; nothing else.
 app_init:
+	push hl
+	call vs_init
+	pop hl
 	ld de,cxMain
 	ld bc,CX_VECTORS
 	ldir

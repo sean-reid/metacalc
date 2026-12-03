@@ -36,7 +36,7 @@ ea_unbarred:
 	ld a,(hl)
 	and 3
 	jp nz,ea_not_open
-	EG_CALL(lib_assertion_count)
+	EG_CALL(eg_lib_assertion_count)
 	ret nz
 	ld e,(ix+V_ANUM)
 	ld d,(ix+V_ANUM+1)
@@ -46,7 +46,7 @@ ea_unbarred:
 	jp c,ea_not_assertion
 	ld l,e
 	ld h,d
-	EG_CALL(lib_record)
+	EG_CALL(eg_lib_record)
 	ret nz
 	ld hl,(lr_dnpairs)
 	ld e,(ix+V_NCOND)
@@ -262,7 +262,7 @@ ca_chunk:
 	jr nz,ca_big
 	ld a,(ix+V_PAIRCNT)
 	or a
-	jr z,ca_done
+	jr z,eg_ca_done
 	cp 97
 	jr c,ca_have
 ca_big:
@@ -284,7 +284,7 @@ ca_have:
 	push bc
 	call eg_toff_get
 	ld de,EG_ITEM
-	EG_CALL(lib_read)
+	EG_CALL(eg_lib_read)
 	pop bc
 	ret nz
 	call eg_toff_add
@@ -325,7 +325,7 @@ ca_bad:
 	pop hl
 	pop bc
 	ret
-ca_done:
+eg_ca_done:
 	xor a
 	ret
 

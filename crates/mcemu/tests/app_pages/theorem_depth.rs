@@ -345,7 +345,7 @@ pub fn depths(enter: u16, draw: u16, partial: [u16; 3]) -> BTreeMap<String, u16>
         ("key at the root of a short statement", 14),
         ("key clear", 2),
         ("key f3", 8),
-        ("key f4", 6),
+        ("key f4", 8),
         ("key f5", 4),
         ("key f5 while byte 8 is 0", 12),
         ("key letter", 4),

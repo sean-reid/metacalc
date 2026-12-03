@@ -47,7 +47,12 @@ fn longest() -> String {
 
 /// The fixture's header and syntax axioms followed by `extra`, packed with a glyph map and trees.
 pub fn custom(extra: &str) -> Vec<u8> {
-    pack_all(&parse(&format!("{HEAD}{extra}")))
+    pack_all(&parse(&custom_source(extra)))
+}
+
+/// The source of `custom(extra)`.
+pub fn custom_source(extra: &str) -> String {
+    format!("{HEAD}{extra}")
 }
 
 /// Statements of set.mm's shapes: short and long, many hypotheses, a token wider than a narrow

@@ -18,7 +18,7 @@ EG_MAX_PAIRS        .equ 40
 EG_ITEM_SIZE        .equ 192
 EG_MAX_STEPS        .equ 96
 EG_LOG_HEADER       .equ 16
-EG_LOG_MAX          .equ EG_LOG_HEADER + 3 * EG_MAX_STEPS
+EG_LOG_MAX          .equ EG_LOG_HEADER + (3 * EG_MAX_STEPS)
 EG_GOAL_SIZE        .equ 7
 
 ; The workspace, in order. The first group is the session; it is what a refused step leaves as
@@ -60,17 +60,10 @@ EG_SNAP_SIZE        .equ EG_ARITY
 EG_SIZE             .equ EG_SNAP + EG_SNAP_SIZE
 
 ; The fixed block, in bank B: the base of the current call and the buffer lib_read fills.
-#ifndef EG_FIXED
-EG_FIXED            .equ $B000
-#endif
 EG_BASE             .equ EG_FIXED
 EG_ITEM             .equ EG_FIXED + 2
-EG_FIXED_SIZE       .equ 2 + EG_ITEM_SIZE
-#if (EG_ITEM & $FF) + EG_ITEM_SIZE > $100
- .error "the item buffer must not cross a page: the copy loop compares the low byte of its end"
-#endif
-#if EG_FIXED < $8000 || EG_FIXED + EG_FIXED_SIZE > $C000
- .error "the engine's fixed block must lie in bank B"
+#if EG_FIXED_SIZE != (2 + EG_ITEM_SIZE)
+ .error "EG_FIXED_SIZE in ram_map.inc is not the base word and the item buffer"
 #endif
 
 ; The variables, offsets from IX.

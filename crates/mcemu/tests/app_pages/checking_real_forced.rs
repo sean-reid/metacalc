@@ -56,8 +56,14 @@ fn forced_interrupts() {
     let mut waits = std::collections::BTreeMap::new();
     for (class, masked) in MASKED {
         let (n, k, sample) = firsts[&class];
-        let (found, off) =
-            force_class(replays[n], 0, class, (k, sample), (masked, REFERENCE_STACK));
+        let (found, off) = force_class(
+            replays[n],
+            0,
+            class,
+            (k, sample),
+            (masked, REFERENCE_STACK),
+            false,
+        );
         println!(
             "{class:?}: {} forced, {off} deepest off or after an EI",
             found.len()

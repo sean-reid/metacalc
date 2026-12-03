@@ -37,26 +37,32 @@ pub const NOTICE_PROOFS: u8 = 3;
 pub const NOTICE_PICK: u8 = 4;
 
 const TAP: u32 = 120_000;
-/// The rig's counters and hooks sit above the heap the stub OS gives a status table; boot_with
-/// asserts the heap ends below BLIT_HOOK, the lowest of them. The 12,012 assertion fixture ends
-/// it at A95Ch.
-pub const BLITS: u16 = 0xB500;
-const ENTERS: u16 = 0xB510;
-pub const FLAG: u16 = 0xB520;
-pub const SCR_KEYS: u16 = 0xB530;
-const WAITING: u16 = 0xB540;
-pub const IDLES: u16 = 0xB542;
-const ARMS: u16 = 0xB544;
-pub const ARM_HOOK: u16 = 0xB460;
+/// The rig's hooks and counters live at 8E40h to 9000h with guard bytes of A6h on each side, in the run
+/// 8E2Bh to 90D2h: the graph, sequence and finance parameters of ti83plus.inc (Xmin to cal_PY), below the
+/// heap (9D95h) and outside the app's RAM map. That the OS leaves it alone is a measurement, not a
+/// construction: on the reference OS 2.43 a write watch over the block saw no write across a launch,
+/// keys, CLEAR, a power down and wake at home and in the app, and the putaway (rig_block.rs), and on the
+/// stub only the hooks write it across a Try session, CLEAR and the putaway.
+pub const HOOK_BLOCK: (u16, u16) = (0x8E38, 0x1D0);
+pub const HOOKS: (u16, u16) = (0x8E40, 0x9000);
+const GUARD: u16 = 8;
+const GUARD_BYTE: u8 = 0xA6;
+pub const COUNTERS: (u16, u16) = (0x8F00, 0x8F18);
+pub const BLITS: u16 = 0x8F00;
+const ENTERS: u16 = 0x8F02;
+pub const FLAG: u16 = 0x8F0E;
+pub const SCR_KEYS: u16 = 0x8F10;
+const WAITING: u16 = 0x8F12;
+pub const IDLES: u16 = 0x8F14;
+const ARMS: u16 = 0x8F16;
+const BLIT_HOOK: u16 = 0x8E40;
+pub const ARM_HOOK: u16 = 0x8E60;
 /// The bytes of the hook on app_arm: the counter's five instructions, `ld a,(APP_SENTINEL_FRAME)` and `jp`.
 pub const ARM_HOOK_LEN: u16 = 15;
-const KEY_HOOK: u16 = 0xB4C0;
-const BLIT_HOOK: u16 = 0xB440;
-const ENTER_HOOK: u16 = 0xB560;
-const WAITING_HOOK: u16 = 0xB5D8;
-const IDLE_HOOK: u16 = 0xB5E8;
-/// The first and the end of the RAM the rig's counters and hooks use.
-pub const HOOKS: (u16, u16) = (BLIT_HOOK, 0xB600);
+const KEY_HOOK: u16 = 0x8EC0;
+pub const ENTER_HOOK: u16 = 0x8F60;
+const WAITING_HOOK: u16 = 0x8FD8;
+pub const IDLE_HOOK: u16 = 0x8FE8;
 pub const SAVE_SCREEN: u16 = 0x86EC;
 
 /// Loads a hook at `at`, which must end by `limit`, where the next hook or the end of the rig's RAM
@@ -68,6 +74,14 @@ fn put(m: &mut Machine, at: u16, limit: u16, code: &[u8]) {
         code.len()
     );
     m.load_ram(at, code);
+}
+
+/// The rig's block as RAM holds it, the counters read as zero.
+pub fn block_image(m: &mut Machine) -> Vec<u8> {
+    let mut image = m.read_ram(HOOK_BLOCK.0, usize::from(HOOK_BLOCK.1));
+    let (from, to) = (COUNTERS.0 - HOOK_BLOCK.0, COUNTERS.1 - HOOK_BLOCK.0);
+    image[usize::from(from)..usize::from(to)].fill(0);
+    image
 }
 
 /// The bytes scr_key and scr_idle start with: `ld c,id`, `ld hl,scr_patch`, `ld (hl),0`, `call scr_on_top`.
@@ -172,7 +186,10 @@ pub enum Enter {
 /// the counters of blits, of scr_key calls, of each kind's enter, of app_key_waiting and of
 /// scr_idle, and the failing enters `enter` asks for.
 pub fn install_hooks(m: &mut Machine, built: &Built, enter: Enter) {
-    m.load_ram(BLITS, &[0; (ENTER_HOOK - BLITS) as usize]);
+    let mut block = vec![GUARD_BYTE; usize::from(HOOK_BLOCK.1)];
+    let (from, to) = (COUNTERS.0 - HOOK_BLOCK.0, COUNTERS.1 - HOOK_BLOCK.0);
+    block[usize::from(from)..usize::from(to)].fill(0);
+    m.load_ram(HOOK_BLOCK.0, &block);
     // scr_key starts `ld c,SCR_AT_KEY`, `ld hl,scr_patch`, `ld (hl),0`, `call scr_on_top`: ten bytes the
     // hook runs itself, after it has checked that the routine starts that way.
     let key = built.label("scr_key");
@@ -181,7 +198,7 @@ pub fn install_hooks(m: &mut Machine, built: &Built, enter: Enter) {
     let mut hook = vec![0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0xE1];
     hook.extend(entry_of(m, built, key, 0x04));
     hook.extend([0xC3, r0, r1]);
-    put(m, KEY_HOOK, BLITS, &hook);
+    put(m, KEY_HOOK, BLITS - GUARD, &hook);
     let [h0, h1] = KEY_HOOK.to_le_bytes();
     m.load_flash(BASE, usize::from(key - 0x4000), &[0xC3, h0, h1]);
     count_idle_point(m, built);
@@ -234,6 +251,9 @@ pub struct Shell {
     pub checked: Option<u16>,
     /// What the frame checks remember between frames.
     pub notes: crate::frame_rig::Notes,
+    /// The rig's block as it stood when the shell was made, the counters read as zero; every stop checks
+    /// the hooks' bytes and the guards are as they were.
+    block: Vec<u8>,
 }
 
 pub fn patch_slot(m: &mut Machine, built: &Built, kind: u8, slot: usize, to: u16) {
@@ -309,18 +329,20 @@ impl Shell {
     ) -> Shell {
         let app = App::boot_with(built, |m| {
             setup(m);
-            let heap = m.heap_end();
-            assert!(
-                heap < BLIT_HOOK,
-                "the stub heap ends at {heap:04X}, not below the rig's hooks at {BLIT_HOOK:04X}"
-            );
             install_hooks(m, built, enter);
         });
+        Shell::over(app)
+    }
+
+    /// A shell on an app whose machine `install_hooks` has been run on.
+    pub fn over(mut app: App) -> Shell {
+        let block = block_image(&mut app.m);
         Shell {
             app,
             patience: 1,
             checked: None,
             notes: Default::default(),
+            block,
         }
     }
 
@@ -348,7 +370,22 @@ impl Shell {
                 rest.steps
             );
         }
+        self.assert_block_holds();
         rest
+    }
+
+    /// The rig's block is as it was: the first byte that differs is named with the byte found and the
+    /// byte expected. The counters themselves can go back, as a restored snapshot does.
+    fn assert_block_holds(&mut self) {
+        let now = block_image(&mut self.app.m);
+        if let Some(i) = now.iter().zip(&self.block).position(|(a, b)| a != b) {
+            panic!(
+                "the rig's block was written at {:04X}: found {:02X}, expected {:02X}",
+                usize::from(HOOK_BLOCK.0) + i,
+                now[i],
+                self.block[i]
+            );
+        }
     }
 
     /// `len` bytes of RAM at `at`, read once the CPU is outside any reader, fm or kernel call that maps

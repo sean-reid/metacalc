@@ -5,14 +5,14 @@
 ; In: A = the key, HL = the frame.
 theorem_key:
 	ld c, a
+	cp KEY_F4
+	jr z, tk_try
 	ld a, (TV_LARGE)
 	or a
 	jr z, tk_main
 	ld a, c
 	cp KEY_F2
 	jr z, tk_dist
-	cp KEY_F4
-	jr z, tk_notice
 	cp KEY_CLEAR
 	jr z, tk_pop
 	jr tk_stay
@@ -47,6 +47,9 @@ tk_pop:
 	ret
 tk_dist:
 	ld a, KIND_DIST
+	jp theorem_push_kind
+tk_try:
+	ld a, KIND_TRY
 	jp theorem_push_kind
 tk_why:
 	ld a, KIND_PROOF

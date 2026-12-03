@@ -48,7 +48,7 @@ fn stubs(built: &Built) -> Vec<(String, &'static str)> {
         let far = match routine.split('_').next().unwrap() {
             "ui" | "fm" => "far_page1",
             "lib" | "pw" => "far_page2",
-            "kernel" | "check" => "far_page3",
+            "kernel" | "check" | "ts" | "try" => "far_page3",
             _ if FAR_CALL_NAMES.contains(&routine) => continue,
             _ => panic!("the label {name} is neither a stub nor one of the far call's own"),
         };
@@ -77,13 +77,15 @@ fn listed() -> usize {
 }
 
 /// The routines the entry page reaches through far_page3, written here and not read from
-/// far_kernel.inc and far_check.inc.
-const KERNEL_STUBS: [&str; 5] = [
+/// far_kernel.inc and far_check.inc: the kernel's, the check job's, the Try notice text and the session's ts_close.
+const KERNEL_STUBS: [&str; 7] = [
     "check_begin",
     "check_crc_step",
     "check_end",
     "check_step",
     "kernel_reset",
+    "try_notice_text",
+    "ts_close",
 ];
 
 /// The kernel assembled with the cross-page call before it and no other page, from the same
@@ -113,7 +115,7 @@ fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
         let expected: &[&str] = if built.library.is_some() {
             &KERNEL_STUBS
         } else {
-            &["kernel_reset"]
+            &["kernel_reset", "try_notice_text", "ts_close"]
         };
         assert_eq!(named, expected, "the stubs that go through far_page3");
         assert_eq!(
@@ -130,7 +132,7 @@ fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
                 [0xDD, 0x21, t0, t1, 0xC3, j0, j1],
                 "far_{routine}"
             );
-            if far == "far_page3" {
+            if far == "far_page3" && routine.starts_with("kernel_") {
                 let routine_at = usize::from(built.label(&routine) - 0x4000);
                 let code = |page: u8| {
                     &pages[usize::from(BASE - page)][routine_at..routine_at + ROUTINE_BYTES]
