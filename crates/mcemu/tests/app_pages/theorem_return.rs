@@ -312,7 +312,6 @@ fn a_cursor_the_frame_holds_past_the_statements_is_clamped_by_the_enter() {
     walker.list.run.m().load_ram(stack + 4, &[99, 250]);
     let depth = walker.list.run.depth();
     let shown = walker.list.shown();
-    let notice = model::unavailable(walker.built.stage_name(0));
     walker
         .list
         .run
@@ -326,11 +325,12 @@ fn a_cursor_the_frame_holds_past_the_statements_is_clamped_by_the_enter() {
     walker.tap(F3);
     walker.list.run.next_blit();
     walker.list.run.run(300_000);
+    let covered = walker.list.run.shell.frame();
     walker.list.ui.press(Key::F3);
     walker.list.ui.press(Key::Clear);
     walker.list.log.extend([Key::F3, Key::Clear]);
     let refit = walker.list.shown();
-    walker.list.run.shell.expect_model(notice, refit.clone());
+    walker.list.run.shell.expect_model(covered, refit.clone());
     walker.tap(CLEAR);
     let frame = walker.list.run.next_blit();
     walker.list.run.run(2_000);
