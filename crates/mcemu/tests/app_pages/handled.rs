@@ -4,7 +4,8 @@ use crate::realos::BASE;
 use mcemu::{Machine, Reached};
 
 /// The interrupts taken in a stretch of a run and the T-states their handlers ran, from the entry at 0038h to
-/// the return.
+/// the return. The acceptance of each interrupt, 15 T-states on the emulator (the step that took it against the
+/// same step with port 3 masked), is not in `tstates`: a window less its handlers still holds it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Handled {
     pub taken: u32,
