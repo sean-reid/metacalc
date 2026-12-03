@@ -142,6 +142,7 @@ far_table .equ $
 #undef FAR_STUBS
 #include "far_draw.inc"
 #include "far_kernel.inc"
+#include "far_try.inc"
 #ifdef LIBRARY
 #include "far_check.inc"
 #endif

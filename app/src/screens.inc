@@ -64,13 +64,13 @@ screen_kinds:
 	.dw try_enter_far, try_draw_far, try_key_far, screen_ret, try_idle_far
 
 try_enter_far:
-	FAR_JUMP_KERNEL(try_enter)
+	FAR_JUMP_TRY(try_enter)
 try_draw_far:
-	FAR_JUMP_KERNEL(try_draw)
+	FAR_JUMP_TRY(try_draw)
 try_key_far:
-	FAR_JUMP_KERNEL(try_key)
+	FAR_JUMP_TRY(try_key)
 try_idle_far:
-	FAR_JUMP_KERNEL(try_idle)
+	FAR_JUMP_TRY(try_idle)
 
 screen_first:
 	.db KIND_LIBRARIES

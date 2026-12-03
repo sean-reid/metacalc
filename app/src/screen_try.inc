@@ -195,7 +195,7 @@ te_fresh:
 	ld l, (ix + 2)
 	ld h, (ix + 3)
 	ld (TY_NUM), hl
-	call eg_lib_record
+	call tyf_lib_record
 	or a
 	ret nz
 	ld a, (lr_dkind)
@@ -260,8 +260,7 @@ te_saved:
 	ld ix, (TY_FRAME)
 	ld c, (ix + TYF_LEN)
 	ld b, (ix + TYF_LEN + 1)
-	ld ix, (TY_BASE)
-	call eg_open
+	call tyf_eg_open
 	or a
 	jr z, te_opened
 	cp EG_BAD_LOG
@@ -319,8 +318,7 @@ te_new:
 	ld (TY_BASE), hl
 	ld (TY_LOG), de
 	ld hl, (TY_NUM)
-	ld ix, (TY_BASE)
-	call eg_start
+	call tyf_eg_start
 	or a
 	jr z, te_started
 	cp EG_CAP_HEAP
@@ -330,13 +328,11 @@ te_new:
 	jr te_closed
 te_started:
 	ld hl, (TY_LOG)
-	ld ix, (TY_BASE)
-	call eg_log_start
+	call tyf_eg_log_start
 	or a
 	jr nz, te_lost
-	ld ix, (TY_BASE)
 	ld a, $FF
-	call eg_following
+	call tyf_eg_following
 	or a
 	jr nz, te_lost
 	ld hl, (TY_FRAME)

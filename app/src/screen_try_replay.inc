@@ -101,8 +101,7 @@ tp_sum:
 ; Destroys every register but IY.
 ty_land:
 	ld c, a
-	ld ix, (TY_BASE)
-	call eg_goal
+	call tyf_eg_goal
 	or a
 	jr nz, tl_after
 	inc hl
@@ -113,9 +112,8 @@ ty_land:
 	ld a, c
 	ret
 tl_after:
-	ld ix, (TY_BASE)
 	ld a, $FF
-	call eg_following
+	call tyf_eg_following
 	ld a, e
 	ret
 
@@ -151,8 +149,7 @@ try_idle:
 ti_step:
 	ld hl, (TY_LOG)
 	ld bc, 1
-	ld ix, (TY_BASE)
-	call eg_replay
+	call tyf_eg_replay
 	cp EG_MORE
 	jr z, ti_more
 	or a

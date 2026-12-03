@@ -30,6 +30,7 @@
 #undef FAR_STUBS
 #ifndef JOB_OWN_KERNEL_ENTRIES
 #include "far_kernel.inc"
+#include "far_try.inc"
 #endif
 #include "far_check.inc"
 #include "libpage.inc"

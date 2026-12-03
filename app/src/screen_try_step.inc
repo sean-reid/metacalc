@@ -33,8 +33,7 @@ tyk_use:
 	ld (TY_LOG), de
 	ld ix, (TY_FRAME)
 	ld a, (ix + TYF_AT)
-	ld ix, (TY_BASE)
-	call eg_hyp
+	call tyf_eg_hyp
 	or a
 	jr nz, tyu_stay
 	ld hl, (TY_LOG)
@@ -49,8 +48,7 @@ tyk_use:
 	ld a, c
 	cp EG_MAX_STEPS
 	jr nc, tyu_big
-	ld ix, (TY_BASE)
-	call eg_save
+	call tyf_eg_save
 	or a
 	jr nz, tyu_stay
 	ld ix, (TY_FRAME)
@@ -58,8 +56,7 @@ tyk_use:
 	ld l, a
 	ld h, 0
 	ld a, (ix + TYF_GOAL)
-	ld ix, (TY_BASE)
-	call eg_close
+	call tyf_eg_close
 	or a
 	jr nz, tyu_refused
 	ld ix, (TY_FRAME)
@@ -68,14 +65,12 @@ tyk_use:
 	or $80
 	ld d, $40
 	ld hl, (TY_LOG)
-	ld ix, (TY_BASE)
-	call eg_log_append
+	call tyf_eg_log_append
 	or a
 	jr nz, tyu_stay
 	ld ix, (TY_FRAME)
 	ld a, (ix + TYF_GOAL)
-	ld ix, (TY_BASE)
-	call eg_following
+	call tyf_eg_following
 	ld a, e
 	ld (TY_GOAL), a
 	jp tyu_land
@@ -119,22 +114,19 @@ tyk_undo:
 	or (hl)
 	jp z, tyu_nothing
 	ld hl, (TY_LOG)
-	ld ix, (TY_BASE)
-	call eg_restore
+	call tyf_eg_restore
 	or a
 	jr z, tyu_began
 	cp EG_NO_SNAP
 	jr nz, tyu_nothing
 	ld hl, (TY_LOG)
-	ld ix, (TY_BASE)
-	call eg_undo
+	call tyf_eg_undo
 	or a
 	jr nz, tyu_nothing
 	ld a, e
 	ld (TY_GOAL), a
 	ld hl, (TY_LOG)
-	ld ix, (TY_BASE)
-	call eg_log_screen
+	call tyf_eg_log_screen
 	ld ix, (TY_FRAME)
 	ld a, (TY_GOAL)
 	ld (ix + TYF_GOAL), a
@@ -150,9 +142,8 @@ tyu_began:
 	ld (TY_GOAL), a
 tyu_land:
 	ld hl, (TY_LOG)
-	ld ix, (TY_BASE)
 	ld a, (TY_GOAL)
-	call eg_log_screen
+	call tyf_eg_log_screen
 	ld ix, (TY_FRAME)
 	ld a, (TY_GOAL)
 	ld (ix + TYF_GOAL), a
