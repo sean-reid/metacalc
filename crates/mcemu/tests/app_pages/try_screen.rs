@@ -520,3 +520,29 @@ const FIXTURE_TRY: Account = Account::new(362_253, 363_989, 7);
 const FIXTURE_CLEAR: Account = Account::new(459_327, 459_327, 0);
 const RING_MEDIAN: Account = Account::new(577_568, 579_304, 7);
 const RING_WORST: Account = Account::new(889_704, 891_440, 7);
+
+/// The same window less handlers and acceptance: main's figure, the head's and the engine calls (main's whole window
+/// is 2,042,441 T-states, 340 ms).
+const ISMND: Account = Account::new(2_009_288, 2_011_024, 7);
+const SCREEN: &str = include_str!("../../../../app/src/screen_try.inc");
+
+/// A fresh Try on ismnd, assertion 3243 of ring and its slowest theorem to open, from the key to the end of the blit on
+/// the reference OS, the interrupt handlers included: the figure screen_try.inc's header states.
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn the_header_states_the_slowest_fresh_try_over_ring() {
+    let mut walker = opened_on(shipped_staged(), true, 2, 3243);
+    let tried = exact_key(&mut walker, F4, Key::F4);
+    assert_eq!(walker.list.run.top_kind(), KIND_TRY);
+    println!("EXACT ismnd: {tried:?}");
+    ISMND.holds_figures("ismnd", tried.cost, tried.calls);
+    let ms = (f64::from(tried.whole) / 6000.0).round() as u32;
+    let sentence = format!(
+        "{ms} ms at 6 MHz from the key to the end of the blit, ismnd's, the slowest of ring's theorems on the reference OS."
+    );
+    let header: String = SCREEN.replace("\n; ", " ");
+    assert!(
+        header.contains(&sentence),
+        "screen_try.inc lacks: {sentence}"
+    );
+}

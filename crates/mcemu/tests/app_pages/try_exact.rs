@@ -9,9 +9,10 @@ use crate::try_pending::*;
 use crate::try_screen::KIND_TRY;
 use mcui::Key;
 
-/// What a window cost, less handlers and acceptance, and the far calls from page 4 to the engine's page in it.
+/// What a window cost, with its handlers and less them and their acceptance, and the far calls from page 4 to the engine's page in it.
 #[derive(Clone, Copy, Debug)]
 pub struct Exact {
+    pub whole: u32,
     pub cost: u32,
     pub calls: u32,
 }
@@ -45,6 +46,7 @@ pub fn exact_key(w: &mut Walker, scan: u8, key: Key) -> Exact {
     let calls = w.list.run.far_calls() - first;
     w.list.run.run(300_000);
     Exact {
+        whole: end.wrapping_sub(entered.clock),
         cost: cost_of(entered.clock, end, &handled),
         calls,
     }
@@ -79,10 +81,12 @@ pub fn exact_replay(w: &mut Walker, scan: u8, key: Key) -> (Exact, Exact) {
             };
             return (
                 Exact {
+                    whole: now.wrapping_sub(entered.clock),
                     cost: cost_of(entered.clock, now, &handled),
                     calls,
                 },
                 Exact {
+                    whole: now.wrapping_sub(from),
                     cost: cost_of(from, now, &last),
                     calls: calls - from_calls,
                 },
