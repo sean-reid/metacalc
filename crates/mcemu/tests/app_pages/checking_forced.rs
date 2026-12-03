@@ -33,7 +33,8 @@ pub fn first_of_each<'a>(replays: &[Replay<'a>]) -> BTreeMap<Class, (usize, usiz
     found
 }
 
-/// T-states left before timer 1's next tick when an aligned run enters scr_idle.
+/// T-states left before timer 1's next tick when an aligned run enters scr_idle, to within the 12 T-states
+/// of the `jr` that `align` spins in: an entry lands in the 4,988 to 5,000 before the tick.
 const AHEAD: u32 = 5_000;
 
 /// Timer 1's ticks as `align` saw them, and the clock when it handed the call over.
@@ -55,6 +56,16 @@ impl Ticks {
         self.third
             .wrapping_add(self.period())
             .wrapping_sub(self.entered)
+    }
+
+    /// Asserts the entry is at the phase `align` sets.
+    #[track_caller]
+    pub fn assert_phase(&self) {
+        assert!(
+            (AHEAD - 12..=AHEAD).contains(&self.ahead()),
+            "the entry is {} T-states before a tick, not within one JR of {AHEAD}",
+            self.ahead()
+        );
     }
 }
 
@@ -149,10 +160,7 @@ fn unforced(replay: Replay, k: usize, aligned: bool, stays: bool) -> Shown {
             t.second.wrapping_sub(t.first),
             t.ahead()
         );
-        assert!(
-            (AHEAD - 12..=AHEAD).contains(&t.ahead()),
-            "the entry is within one JR of {AHEAD} T-states before a tick"
-        );
+        t.assert_phase();
     }
     let back = run.shell.app.label("app_work") + 8;
     run.run_to_addr("the return of scr_idle", back, WAIT);
@@ -173,7 +181,11 @@ fn forced(
     for &target in &d.reachable {
         let mut got = None;
         for idle in [false, true] {
-            let (mut run, _) = at_entry(replay, k, aligned);
+            let (mut run, ticks) = at_entry(replay, k, aligned);
+            assert_eq!(ticks.is_some(), aligned, "the entry is aligned when asked");
+            if let Some(t) = ticks {
+                t.assert_phase();
+            }
             let Some(f) = take_from(&mut run, "scr_idle", speed, d, target, idle, (true, false))
             else {
                 continue;
@@ -354,11 +366,22 @@ fn forced_interrupts() {
                     (masked, STUB_STACK),
                     false,
                 );
+                assert!(
+                    !unaligned.is_empty(),
+                    "{class:?}: the unaligned run took some"
+                );
                 assert_eq!(
                     unaligned.len(),
                     found.len(),
                     "{class:?}: the deepest instructions taken, entered with the timer due at the call"
                 );
+                for (u, a) in unaligned.iter().zip(&found) {
+                    assert_eq!(
+                        (u.at, u.depth, u.handler, u.handler_at),
+                        (a.at, a.depth, a.handler, a.handler_at),
+                        "{class:?}: the place, depth and handler's writes, entered with the timer due"
+                    );
+                }
             }
             if found.is_empty() {
                 masked_top.push((speed, class, off));
