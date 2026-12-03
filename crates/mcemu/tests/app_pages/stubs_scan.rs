@@ -110,14 +110,14 @@ fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
                 n + 1
             );
             if let Some(name) = target.strip_prefix("tyf_eg_") {
-                eg.insert((name.to_string(), format!("{file}")));
+                eg.insert(name.to_string());
             }
             if target.starts_with("tyf_lib_") {
                 reader.insert(target.to_string());
             }
         }
     }
-    let called: BTreeSet<&str> = eg.iter().map(|(name, _)| name.as_str()).collect();
+    let called: BTreeSet<&str> = eg.iter().map(String::as_str).collect();
     println!("{scanned} calls and jumps, engine stubs called {called:?}, reader stubs {reader:?}");
     assert!(scanned > 400, "{scanned} calls and jumps scanned");
     let all: BTreeSet<&str> = ENTRIES.into_iter().collect();

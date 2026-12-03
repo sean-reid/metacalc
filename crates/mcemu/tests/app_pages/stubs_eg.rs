@@ -159,7 +159,7 @@ fn the_entry_pages_six_stubs_into_page_4_load_their_routine_and_go_through_far_p
         );
         let routine_at = built.label(routine);
         assert!(
-            (0x4000..0x4000 + built.used[usize::from(TRY_PAGE_INDEX)] as u16).contains(&routine_at),
+            (0x4000..0x4000 + built.used[TRY_PAGE_INDEX] as u16).contains(&routine_at),
             "{routine} is on page 4's bytes"
         );
     }
