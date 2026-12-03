@@ -33,9 +33,53 @@ pub fn first_of_each<'a>(replays: &[Replay<'a>]) -> BTreeMap<Class, (usize, usiz
     found
 }
 
+/// T-states left before timer 1's next tick when an aligned run enters scr_idle.
+const AHEAD: u32 = 5_000;
+
+/// Brings the machine to a fixed phase of timer 1's ticks: masked, in a JR to itself in erased flash, it
+/// lets two ticks pass and runs on until `AHEAD` T-states are left before the third, with the pending
+/// flag clear. The registers and the two bytes of the loop are put back.
+fn align(run: &mut Run) {
+    let kept = run.m().regs();
+    let spin = run
+        .m()
+        .read_flash(0, 0, 0x4000)
+        .windows(2)
+        .position(|w| w == [0xFF, 0xFF])
+        .expect("two erased bytes in the first page");
+    run.m().load_flash(0, spin, &[0x18, 0xFE]);
+    let mut looping = kept;
+    looping.pc = spin as u16;
+    looping.iff1 = 0;
+    run.m().set_regs(&looping);
+    let mask = run.m().in_port(3);
+    let next_tick = |run: &mut Run| {
+        for _ in 0..100_000 {
+            run.m().resume(1);
+            if run.m().in_port(4) & 2 != 0 {
+                let at = run.m().clock();
+                run.m().out_port(3, mask & !2);
+                run.m().out_port(3, mask);
+                return at;
+            }
+        }
+        panic!("no tick of timer 1 in 100,000 instructions");
+    };
+    let first = next_tick(run);
+    let second = next_tick(run);
+    let period = second.wrapping_sub(first);
+    assert!(period > 2 * AHEAD, "timer 1's period is {period} T-states");
+    while run.m().clock().wrapping_sub(second) < period - AHEAD {
+        run.m().resume(1);
+    }
+    assert_eq!(run.m().in_port(4) & 2, 0, "no tick yet");
+    run.m().load_flash(0, spin, &[0xFF, 0xFF]);
+    run.m().set_regs(&kept);
+}
+
 /// The run stopped at the entry of scr_idle in its call number `k`, the call made, after an interrupt that
-/// was due at the call.
-fn at_entry(replay: Replay, k: usize) -> Run {
+/// was due at the call, brought to the fixed phase of timer 1 when `aligned`.
+fn at_entry(replay: Replay, k: usize, aligned: bool) -> Run {
     let (mut run, before) = replay(Some(k));
     assert_eq!(before.len(), k - 1, "the run reaches call {k}");
     let entry = run.shell.app.label("scr_idle");
@@ -45,6 +89,9 @@ fn at_entry(replay: Replay, k: usize) -> Run {
         run.m().resume(1);
         steps += 1;
         assert!(steps < 100_000, "the call of scr_idle was made");
+    }
+    if aligned {
+        align(&mut run);
     }
     run
 }
@@ -62,8 +109,8 @@ fn shown(run: &mut Run, stays: bool) -> Shown {
 }
 
 /// The call unforced and live from its entry.
-fn unforced(replay: Replay, k: usize, stays: bool) -> Shown {
-    let mut run = at_entry(replay, k);
+fn unforced(replay: Replay, k: usize, aligned: bool, stays: bool) -> Shown {
+    let mut run = at_entry(replay, k, aligned);
     let back = run.shell.app.label("app_work") + 8;
     run.run_to_addr("the return of scr_idle", back, WAIT);
     shown(&mut run, stays)
@@ -74,7 +121,7 @@ fn unforced(replay: Replay, k: usize, stays: bool) -> Shown {
 fn forced(
     replay: Replay,
     speed: u8,
-    k: usize,
+    (k, aligned): (usize, bool),
     d: &Deepest,
     want: &Shown,
     stays: bool,
@@ -83,7 +130,7 @@ fn forced(
     for &target in &d.reachable {
         let mut got = None;
         for idle in [false, true] {
-            let mut run = at_entry(replay, k);
+            let mut run = at_entry(replay, k, aligned);
             let Some(f) = take_from(&mut run, "scr_idle", speed, d, target, idle, (true, false))
             else {
                 continue;
@@ -109,16 +156,18 @@ fn forced(
 
 /// One call of `class`, number `k` of its replay, with an interrupt forced after each of its deepest
 /// instructions: asserts each adds exactly `handler` bytes to `masked`, the call answers as `sample` did, the
-/// speed is `speed` and the shell afterwards is the unforced run's. Returns what each did, and how many
-/// deepest instructions run with interrupts off or just after an EI.
+/// speed is `speed` and the shell afterwards is the unforced run's. With `aligned` the call is entered at
+/// the fixed phase of timer 1 that `align` sets, else at the phase the replay left. Returns what each did,
+/// and how many deepest instructions run with interrupts off or just after an EI.
 pub fn force_class(
     replay: Replay,
     speed: u8,
     class: Class,
     (k, sample): (usize, Sample),
     (masked, handler): (u16, u16),
+    aligned: bool,
 ) -> (Vec<Forced>, usize) {
-    let mut run = at_entry(replay, k);
+    let mut run = at_entry(replay, k, false);
     let d = deepest_from(&mut run, "scr_idle", speed);
     println!(
         "speed {speed}, {class:?}: call {k}, {} deepest instructions with interrupts on, {} off or after an EI, sp {:04X} to {:04X}",
@@ -141,8 +190,8 @@ pub fn force_class(
     }
     // The run ends with a key that leaves the screen, so no idle call follows the last one.
     let goes_on = sample.stays && class != Class::AfterFinish;
-    let want = unforced(replay, k, goes_on);
-    let found = forced(replay, speed, k, &d, &want, goes_on);
+    let want = unforced(replay, k, aligned, goes_on);
+    let found = forced(replay, speed, (k, aligned), &d, &want, goes_on);
     assert_eq!(
         found.len(),
         d.reachable.len(),
@@ -171,7 +220,9 @@ pub fn force_class(
 }
 
 /// For each class at speed 0 and 1, how many of its deepest instructions have the timer's interrupt pending
-/// without running the clock on, and how many only after it.
+/// without running the clock on, and how many only after it. The classes with none that need the clock run
+/// on are entered at the phase `align` sets, `AHEAD` T-states before a tick, so that the call's own ticks
+/// decide the count and not what ran before it; the others are entered where the replay left the timer.
 const WAITS: [(Class, [(usize, usize); 2]); 11] = [
     (Class::StepStays, [(0, 36), (0, 36)]),
     (Class::StepRedraws, [(36, 0), (0, 36)]),
@@ -229,8 +280,17 @@ fn forced_interrupts() {
         );
         for (class, (_, masked, _)) in STUB {
             let (n, k, sample) = firsts[&class];
-            let (found, off) =
-                force_class(refs[n], speed, class, (k, sample), (masked, STUB_STACK));
+            let aligned = WAITS
+                .iter()
+                .any(|w| w.0 == class && w.1[usize::from(speed)].1 == 0);
+            let (found, off) = force_class(
+                refs[n],
+                speed,
+                class,
+                (k, sample),
+                (masked, STUB_STACK),
+                aligned,
+            );
             if found.is_empty() {
                 masked_top.push((speed, class, off));
                 continue;
