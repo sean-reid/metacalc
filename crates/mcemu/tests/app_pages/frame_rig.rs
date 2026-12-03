@@ -438,20 +438,23 @@ impl Shell {
     }
 }
 
+/// The 69 bytes of saveSScreen the screens leave free, 8986h to 89CAh: the driver of a call is at the first and the
+/// stack grows down from the end (89CBh is the Try screen's TRY_VARS).
+pub const CALL_RAM: (u16, u16) = (0x8986, 69);
+
 /// A driver and a stack clear of the heap, where the call's own addresses lie and a workspace that spans them has its
 /// bytes written under the draw. The driver is in the 69 bytes of saveSScreen the screens leave free, which both OSes
 /// run code in; the stack is in the free RAM between the heap's end and the symbol table when 256 bytes of it lie below
 /// C000h, else in the same 69 bytes (a Try draw's stack is 46 bytes at most).
 fn clear_of_the_heap(app: &mut App) -> (u16, u16) {
-    const DRIVER_AT: u16 = 0x8986;
     let word = |app: &mut App, at: u16| {
         let b = app.m.read_ram(at, 2);
         u16::from_le_bytes([b[0], b[1]])
     };
     let (low, top) = (word(app, 0x9824), word(app, 0x9828));
     if top.wrapping_sub(low) >= 0x100 && low + 0x100 <= 0xC000 {
-        (DRIVER_AT, low + 0x100)
+        (CALL_RAM.0, low + 0x100)
     } else {
-        (DRIVER_AT, 0x89CB)
+        (CALL_RAM.0, CALL_RAM.0 + CALL_RAM.1)
     }
 }

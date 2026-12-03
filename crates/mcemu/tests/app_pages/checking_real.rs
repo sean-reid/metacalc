@@ -47,10 +47,7 @@ pub fn launched_bare(built: &'static Built) -> Run {
     os.m.press_key(KEY_2);
     os.run_ms(20);
     os.m.release_key(KEY_2);
-    let mut run = Run::from_shell(
-        Shell::over(App::on_real_os_in(os.m, built)),
-        built,
-    );
+    let mut run = Run::from_shell(Shell::over(App::on_real_os_in(os.m, built)), built);
     run.run_to("far_ui_blit", WAIT);
     run.m().resume(1);
     run.step_us(SETTLE);

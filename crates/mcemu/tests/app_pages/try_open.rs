@@ -18,8 +18,8 @@ const OP1: u16 = 0x8478;
 const STOP: u16 = 0x7FE0;
 /// The driver and the stack of an OS call: the 69 bytes of saveSScreen the screens leave free. The app's own driver
 /// and stack lie inside the variables' heap, which a call that deletes a variable moves under the stack.
-const CALL_DRIVER: u16 = 0x8986;
-const CALL_STACK: u16 = 0x89CB;
+const CALL_DRIVER: u16 = crate::frame_rig::CALL_RAM.0;
+const CALL_STACK: u16 = crate::frame_rig::CALL_RAM.0 + crate::frame_rig::CALL_RAM.1;
 
 /// Runs the app's own entry-page routines `labels` in turn with HL = `hl` and OP1 = the AppVar `name`, from the machine
 /// where the shell waits for a key, which keeps its registers. Returns DE of the last.
