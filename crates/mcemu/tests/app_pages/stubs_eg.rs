@@ -4,6 +4,8 @@
 use crate::app::*;
 use crate::realos::BASE;
 use crate::stubs::ROUTINE_BYTES;
+use crate::stubs_job::{defined, source};
+use crate::stubs_scan::SCANNED;
 
 /// The engine's entries the Try screen calls, by the name after `eg_`, written here and not read from the app.
 pub const ENTRIES: [&str; 16] = [
@@ -167,3 +169,113 @@ fn the_entry_pages_six_stubs_into_page_4_load_their_routine_and_go_through_far_p
 
 /// Where page 4's byte count is among the build's, in the order pages.inc assembles them.
 const TRY_PAGE_INDEX: usize = 4;
+
+/// Every FAR_JUMP_ line of page 4's sources in the order the scan reads them, with the label before it, the macro's page
+/// and the routine it names, written here and not read from the sources.
+const FAR_JUMPS: [(&str, &str, &str); 51] = [
+    ("ts_far_find", "ENTRY", "ts_os_find"),
+    ("ts_far_enough", "ENTRY", "ts_os_enough"),
+    ("ts_far_create", "ENTRY", "ts_os_create"),
+    ("ts_far_delete", "ENTRY", "ts_os_delete"),
+    ("ts_far_insert", "ENTRY", "ts_os_insert"),
+    ("ts_far_cut", "ENTRY", "ts_os_cut"),
+    ("tyf_ui_clear", "DRAW", "ui_clear"),
+    ("tyf_ui_title", "DRAW", "ui_title"),
+    ("tyf_ui_text", "DRAW", "ui_text"),
+    ("tyf_ui_text_centered", "DRAW", "ui_text_centered"),
+    ("tyf_ui_soft_keys", "DRAW", "ui_soft_keys"),
+    ("tyf_ui_text_width", "DRAW", "ui_text_width"),
+    ("tyf_ui_invert_row", "DRAW", "ui_invert_row"),
+    ("tyf_ui_truncate", "DRAW", "ui_truncate"),
+    ("tyf_ui_clear_rows", "DRAW", "ui_clear_rows"),
+    ("tyf_ui_shift_rows", "DRAW", "ui_shift_rows"),
+    ("tyf_fm_open", "DRAW", "fm_open"),
+    ("tyf_fm_drop", "DRAW", "fm_drop"),
+    ("tyf_fm_trim", "DRAW", "fm_trim"),
+    ("tyf_fm_put", "DRAW", "fm_put"),
+    ("tyf_fm_fit", "DRAW", "fm_fit"),
+    ("tyf_fm_clip", "DRAW", "fm_clip"),
+    ("tyf_fm_draw", "DRAW", "fm_draw"),
+    ("tyf_fm_statement", "DRAW", "fm_statement"),
+    ("tyf_lib_syntax", "DATA", "lib_syntax"),
+    ("tyf_lib_shape", "DATA", "lib_shape"),
+    ("tyf_lib_conclusion", "DATA", "lib_conclusion"),
+    ("tyf_lib_symbol_name", "DATA", "lib_symbol_name"),
+    ("tyf_label", "ENTRY", "list_label_text"),
+    ("tyf_room", "ENTRY", "list_room"),
+    ("tyf_dec", "ENTRY", "app_dec16"),
+    ("tyf_push", "ENTRY", "screen_push_param"),
+    ("tyf_store_get", "ENTRY", "store_get"),
+    ("tyf_eg_start", "KERNEL", "tyw_eg_start"),
+    ("tyf_eg_open", "KERNEL", "tyw_eg_open"),
+    ("tyf_eg_replay", "KERNEL", "tyw_eg_replay"),
+    ("tyf_eg_undo", "KERNEL", "tyw_eg_undo"),
+    ("tyf_eg_save", "KERNEL", "tyw_eg_save"),
+    ("tyf_eg_restore", "KERNEL", "tyw_eg_restore"),
+    ("tyf_eg_close", "KERNEL", "tyw_eg_close"),
+    ("tyf_eg_log_start", "KERNEL", "tyw_eg_log_start"),
+    ("tyf_eg_log_append", "KERNEL", "tyw_eg_log_append"),
+    ("tyf_eg_log_screen", "KERNEL", "tyw_eg_log_screen"),
+    ("tyf_eg_following", "KERNEL", "tyw_eg_following"),
+    ("tyf_eg_goal", "KERNEL", "tyw_eg_goal"),
+    ("tyf_eg_hyp", "KERNEL", "tyw_eg_hyp"),
+    ("tyf_eg_counts", "KERNEL", "tyw_eg_counts"),
+    ("tyf_eg_resolve", "KERNEL", "tyw_eg_resolve"),
+    ("tyf_eg_unbound", "KERNEL", "tyw_eg_unbound"),
+    ("tyf_lib_record", "DATA", "lib_record"),
+    ("tyf_lib_symbol_counts", "DATA", "lib_symbol_counts"),
+];
+
+/// The far entry each FAR_JUMP_ macro writes.
+fn far_entry_of(kind: &str) -> &'static str {
+    match kind {
+        "ENTRY" => "far_page0",
+        "DRAW" => "far_page1",
+        "DATA" => "far_page2",
+        "KERNEL" => "far_page3",
+        other => panic!("{other} is no page 4 jump"),
+    }
+}
+
+/// The FAR_JUMP_ lines of the sources of page 4 are the list's, line for line.
+#[test]
+fn the_far_jump_lines_of_page_4_are_the_list_written_here() {
+    let mut found: Vec<(String, String, String)> = Vec::new();
+    for file in SCANNED.into_iter().chain(["far_eg.inc"]) {
+        let mut label = String::new();
+        for line in source(file).lines() {
+            let code = line.split(';').next().unwrap().trim();
+            if let Some(rest) = code.strip_prefix("FAR_JUMP_") {
+                let (kind, arg) = rest.split_once('(').unwrap();
+                found.push((
+                    label.clone(),
+                    kind.to_string(),
+                    arg.trim_end_matches(')').to_string(),
+                ));
+            } else if let Some(name) = defined(code) {
+                label = name.to_string();
+            }
+        }
+    }
+    let listed: Vec<(String, String, String)> = FAR_JUMPS
+        .iter()
+        .map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string()))
+        .collect();
+    assert_eq!(found, listed, "the sources' lines and the list");
+}
+
+/// Each of them assembles to `ld ix, routine` and `jp` its macro's far entry.
+#[test]
+fn each_far_jump_of_page_4_loads_its_routine_and_jumps_to_its_macros_page() {
+    let built = with_library();
+    let pages = mcemu::decode_app(&built.file).unwrap();
+    let page = &pages[usize::from(BASE - TRY_PAGE)];
+    for (label, kind, routine) in FAR_JUMPS {
+        let at = usize::from(built.label(label) - 0x4000);
+        assert_eq!(
+            page[at..at + 7],
+            stub(built.label(routine), built.label(far_entry_of(kind))),
+            "{label}"
+        );
+    }
+}

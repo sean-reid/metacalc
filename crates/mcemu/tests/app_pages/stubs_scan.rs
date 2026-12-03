@@ -7,7 +7,7 @@ use crate::stubs_job::{defined, instruction, source};
 use std::collections::BTreeSet;
 
 /// The files of page 4's code that the scan reads, written here and not read from page_try.inc.
-const SCANNED: [&str; 10] = [
+pub const SCANNED: [&str; 10] = [
     "try_session.inc",
     "screen_try.inc",
     "screen_try_key.inc",
@@ -24,6 +24,9 @@ const SCANNED: [&str; 10] = [
 /// holds no call of the page's own.
 const STUBS_FILE: &str = "far_eg.inc";
 const FAR_CALL_FILE: &str = "farcall.inc";
+
+/// The calls, jumps and djnz the scan follows in page 4's files.
+const SCANNED_OPERANDS: usize = 409;
 
 /// Lines (file, line number, the reason) allowed to jump through a register, restart or make a bcall. None is.
 const ALLOWED_JUMPS: [(&str, usize, &str); 0] = [];
@@ -59,8 +62,9 @@ fn the_scanned_files_are_every_file_page_4_includes() {
 }
 
 /// Page 4 takes no jump it cannot name and calls nothing off its page but through its stubs. In the scanned files, with
-/// a leading `label:` stripped, mnemonics in any case and comment text skipped, a `jp (hl)`, `jp (ix)`, `jp (iy)`,
-/// `rst` or bcall fails unless ALLOWED_JUMPS lists its line. Every other call, jump and djnz names a label defined in
+/// a leading `label:` stripped, mnemonics in any case and comment text skipped, a `jp (hl)`, `jp (ix)`, `jp (iy)`
+/// (with or without the space), `rst` or bcall fails unless ALLOWED_JUMPS lists its line, and so does a `ret` after a
+/// `push` with no `pop` between. Every other call, jump and djnz names a label defined in
 /// the scanned files or in far_eg.inc, and the build's label file puts that label inside the bytes page 4 uses.
 #[test]
 fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
@@ -74,11 +78,31 @@ fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
     let page4_end = 0x4000 + built.used[4] as u16;
     let (mut scanned, mut eg, mut reader) = (0, BTreeSet::new(), BTreeSet::new());
     for (file, body) in &bodies {
+        let mut pushed: Option<usize> = None;
         for (n, line) in body.lines().enumerate() {
             let code = instruction(line).to_ascii_lowercase();
-            let mut words = code.split_whitespace();
-            let Some(op) = words.next() else { continue };
-            let operands: String = words.collect();
+            let code = code.trim();
+            let end = code
+                .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                .unwrap_or(code.len());
+            let (op, rest) = code.split_at(end);
+            if op.is_empty() {
+                continue;
+            }
+            let operands: String = rest.split_whitespace().collect();
+            if op == "push" {
+                pushed = Some(n + 1);
+            } else if op == "pop" {
+                pushed = None;
+            } else if op == "ret" {
+                if let Some(at) = pushed {
+                    assert!(
+                        ALLOWED_JUMPS.iter().any(|a| (a.0, a.1) == (*file, n + 1)),
+                        "{file}:{}: `{code}` returns with the push at line {at} not popped",
+                        n + 1
+                    );
+                }
+            }
             let loose = op == "rst"
                 || op == "bcall"
                 || op == "b_call"
@@ -119,7 +143,7 @@ fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
     }
     let called: BTreeSet<&str> = eg.iter().map(String::as_str).collect();
     println!("{scanned} calls and jumps, engine stubs called {called:?}, reader stubs {reader:?}");
-    assert!(scanned > 400, "{scanned} calls and jumps scanned");
+    assert_eq!(scanned, SCANNED_OPERANDS, "the calls and jumps scanned");
     let all: BTreeSet<&str> = ENTRIES.into_iter().collect();
     assert_eq!(called, all, "the screen calls every engine stub");
     let readers: BTreeSet<String> = [
