@@ -11,6 +11,7 @@ pub const DRIVER_AT: u16 = 0x8986;
 pub const STACK_TOP: u16 = 0x89CB;
 pub const STACK_ROOM: u16 = 59;
 const FLAGS: u16 = 0x89F0;
+/// The most T-states a call may take, each stretch between two interrupts and all of them together.
 const LIMIT: u32 = 200_000_000;
 const WAITS: u8 = 64;
 /// Where the driver jumps to when the call returns: an address near the end of every page that no
@@ -149,6 +150,10 @@ impl Caller {
         let mut reached = m.run_to(page, stop, LIMIT);
         while reached == Reached::Vector38 {
             interrupts += 1;
+            assert!(
+                m.clock().wrapping_sub(start) < LIMIT,
+                "the call to {what} ran past {LIMIT} T-states over {interrupts} interrupts"
+            );
             reached = m.run_to(page, stop, LIMIT);
         }
         assert_eq!(reached, Reached::Target, "the call to {what}");
@@ -217,10 +222,15 @@ impl Caller {
             im: 1,
         });
         m.watch_writes(0x8000, 0x8000);
+        let start = m.clock();
         let mut interrupts = 0;
         let mut reached = m.run_to(BASE, STOP, LIMIT);
         while reached == Reached::Vector38 {
             interrupts += 1;
+            assert!(
+                m.clock().wrapping_sub(start) < LIMIT,
+                "the wait for an interrupt ran past {LIMIT} T-states over {interrupts} interrupts"
+            );
             reached = m.run_to(BASE, STOP, LIMIT);
         }
         assert_eq!(reached, Reached::Target, "the wait for an interrupt");
