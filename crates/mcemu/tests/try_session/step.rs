@@ -217,7 +217,7 @@ const REAL_STACK: [u16; 6] = [40; 6];
 
 fn what_a_step_its_parts_and_undo_cost(real: bool) {
     let one = number_in(&source(), "idi");
-    let (mut c, at) = entered(real, built(), one);
+    let (mut c, _) = entered(real, built(), one);
     let (work, log) = bases(&mut c, one);
     let part =
         |c: &mut Caller, entry: &str, a: u8, hl: u16, de: u16| engine(c, entry, a, hl, 0, de, work);

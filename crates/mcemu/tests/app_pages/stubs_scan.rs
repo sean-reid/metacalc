@@ -94,14 +94,12 @@ fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
                 pushed = Some(n + 1);
             } else if op == "pop" {
                 pushed = None;
-            } else if op == "ret" {
-                if let Some(at) = pushed {
-                    assert!(
-                        ALLOWED_JUMPS.iter().any(|a| (a.0, a.1) == (*file, n + 1)),
-                        "{file}:{}: `{code}` returns with the push at line {at} not popped",
-                        n + 1
-                    );
-                }
+            } else if let ("ret", Some(at)) = (op, pushed) {
+                assert!(
+                    ALLOWED_JUMPS.iter().any(|a| (a.0, a.1) == (*file, n + 1)),
+                    "{file}:{}: `{code}` returns with the push at line {at} not popped",
+                    n + 1
+                );
             }
             let loose = op == "rst"
                 || op == "bcall"
