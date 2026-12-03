@@ -103,8 +103,8 @@
 ; them back. The longest stretch with interrupts off in each call the idle routine makes, on the reference OS at 6 MHz
 ; (T-states, the pin that holds it): the walk's first call (pw_shape at budget 24) 105,249 and a slice (pw_more)
 ; 106,307, pw_rom.rs; pw_find 46,485 at tfrlem9 place 58 and 20,125 at a node of 31 subgoals, pw_rom.rs and
-; proof_off.rs; a goal build's first call at PVW_GOAL_BUDGET 61,811 and a continue 121,429, pw_goal_rom.rs; fm_put 53,035
-; (ring's largest conclusion, cold), fm_drop 7,582 and fm_trim 1,734, proof_pins.rs; fm_nodes 536,882 (the goal of
+; proof_off.rs; a goal build's first call at PVW_GOAL_BUDGET 61,811 and a continue 121,429, pw_goal_rom.rs; fm_put 53,255
+; (ring's largest conclusion, cold), fm_drop 7,606 and fm_trim 1,771, proof_pins.rs; fm_nodes 536,882 (the goal of
 ; isrng with 354 tokens) and a cold fm_open 487,587, proof_off.rs; fm_fit_each 3,157,826 (isrng goal 48),
 ; proof_pins.rs, which a key waits behind for 526 ms. fm_select, fm_rows and the reads of proof_tc are not pinned. The
 ; same stretches on the stub OS are 14,636 in a walk slice, 41,784 in the first walk call and 37,242 in a build slice
