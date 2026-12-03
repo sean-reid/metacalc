@@ -430,11 +430,11 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
     let notice = timed_to_the_end_of_the_blit(&mut w, F3, Key::F3);
     let back = timed_to_the_end_of_the_blit(&mut w, CLEAR, Key::Clear);
     let keys = [
-        ("the view switch", switch, 359_994),
+        ("the view switch", switch, 361_209),
         ("a cursor move", step, 44_546),
-        ("a page move", page, 212_180),
+        ("a page move", page, 212_666),
         ("a notice", notice, 118_612),
-        ("CLEAR on the notice", back, 416_298),
+        ("CLEAR on the notice", back, 417_513),
     ];
     for (what, got, _) in keys {
         println!(
