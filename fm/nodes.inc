@@ -77,6 +77,11 @@ nb_put:
 	inc hl
 	ld b,(hl)
 	inc hl
+	ld a,b
+	rlca
+	and 1
+	ld (fv_um),a
+	res 7,b
 	push hl
 	push bc
 	ld a,b

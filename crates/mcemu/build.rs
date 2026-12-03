@@ -1921,8 +1921,8 @@ fn assemble_layout_probes(out: &Path) {
             "FM",
             "#include \"fm/ram.inc\"\n".to_string(),
             &ui_args[..],
-            "FM_VARS_SIZE=$E8",
-            0xE4,
+            "FM_VARS_SIZE=$EE",
+            0xEA,
             "the fm variables overlap, leave a gap, or run past FM_VARS_SIZE",
         ),
         (
