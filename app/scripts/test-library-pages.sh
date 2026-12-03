@@ -83,16 +83,16 @@ for entry in 5:64:00 1:64:01\ 01 4:64:01\ 02 2:64:01\ 03 167:63:00; do
 	esac
 	echo "test-library-pages: $len bytes: $want-byte signature, trailer $form"
 done
-# A library of 1035 bytes puts 0Ah in the file header's length field, which is not a line ending.
-make_library 1035
+# A library of 1135 bytes puts 0Ah in the file header's length field, which is not a line ending.
+make_library 1135
 rm -rf "$dir/build"
 make -s -C "$app" SPASM="$spasm" BUILD="$dir/build" LIBRARY="$dir/lib" VERSION="$version" > /dev/null
-[ "$(head -c 78 "$dir/build/metacalc.8xk" | tail -c 4 | od -An -tx1 | tr -d ' ')" = 0a730200 ] || {
-	echo "test-library-pages: 1035 bytes: the header has no 0Ah byte" >&2
+[ "$(head -c 78 "$dir/build/metacalc.8xk" | tail -c 4 | od -An -tx1 | tr -d ' ')" = 0a0e0300 ] || {
+	echo "test-library-pages: 1135 bytes: the header has no 0Ah byte" >&2
 	exit 1
 }
 sh "$app/scripts/check-8xk.sh" -p 5 -l "$dir/lib" "$dir/build/metacalc.8xk" > /dev/null
-echo "test-library-pages: 1035 bytes: 0Ah in the header"
+echo "test-library-pages: 1135 bytes: 0Ah in the header"
 
 rm -rf "$dir/build"
 make -s -C "$app" SPASM="$spasm" BUILD="$dir/build" > /dev/null
