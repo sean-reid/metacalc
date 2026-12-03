@@ -21,6 +21,7 @@ mod leftover;
 mod mirror;
 #[path = "common/model_state.rs"]
 mod model_state;
+#[allow(dead_code)]
 #[path = "common/page_labels.rs"]
 mod page_labels;
 #[path = "common/realos.rs"]

@@ -13,7 +13,8 @@ use std::collections::BTreeMap;
 /// What each entry or path is measured as: its name, how many times the scenarios call it, then for the stub OS and the
 /// reference OS the bytes below the stack pointer and the routines that wrote the lowest byte, each with the far calls
 /// open then. A routine that is no page of the app is "os".
-pub const TABLE: &[(&str, usize, [(u16, &str); 2])] = &[
+type Row = (&'static str, usize, [(u16, &'static str); 2]);
+pub const TABLE: &[Row] = &[
     (
         "enter, a new proof",
         1,
