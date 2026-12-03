@@ -277,6 +277,6 @@ const BLOCK_WRITERS: [&str; 24] = [
     "kernel:eg_save",
     "kernel:eg_start",
     "kernel:eg_undo",
-    "kernel:tp_reset",
     "reader:lr_hop2",
+    "try:tp_reset",
 ];

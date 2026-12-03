@@ -76,8 +76,8 @@ const IGNORED_KEY_FLOOR: u32 = 2_485;
 /// The most app_stage_block may take for a block the area already holds.
 const WARM_STAGE: u32 = 120;
 /// The most bytes each code page may use: entry, draw, data, kernel and try.
-const PAGES_PLAIN: [u32; 5] = [3_279, 14_779, 11_919, 11_359, 224];
-const PAGES_LIBRARY: [u32; 5] = [15_374, 14_779, 11_919, 16_149, 224];
+const PAGES_PLAIN: [u32; 5] = [3_279, 14_779, 11_919, 10_795, 788];
+const PAGES_LIBRARY: [u32; 5] = [15_361, 14_779, 11_919, 11_712, 4_807];
 
 /// Clears the staging tag, so that the next draw copies its screen's strings.
 pub fn go_cold(app: &mut App) {
@@ -389,6 +389,20 @@ fn the_code_pages_stay_within_their_ceilings() {
             );
         }
     }
+}
+
+/// The app with no library builds, which the exporter allows only if its last page holds 1024 bytes with the signature.
+/// The page's own code is under that, so page_try.inc pads it; this fails when the code grows past it and the pad is dead.
+#[test]
+fn the_app_with_no_library_builds_with_the_try_page_padded_for_the_exporter() {
+    let built = plain();
+    let pages = mcemu::decode_app(&built.file).expect("the app decodes");
+    assert_eq!(pages.len(), 5, "five code pages");
+    assert!(
+        built.used[4] + 96 < 1024,
+        "the Try page holds {} bytes with no library: the pad in page_try.inc is not needed",
+        built.used[4]
+    );
 }
 
 /// The most T-states the Libraries screen's enter may take, one store_has and one count pass and the

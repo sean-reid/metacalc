@@ -2,8 +2,7 @@
 ; screen (screen_try.inc and its includes) with its calls into the engine, stubs of far_eg.inc present with a library;
 ; the engine's wrappers they call are on the kernel page (eg_wrappers.inc). Included at the app's page 4 by
 ; metacalc.z80; see pages.inc. It is the last code page. With a library the library's first chunk is on the next flash
-; page. With none the signature follows in this page, which is padded to 928 bytes, since the exporter refuses a last
-; page that holds under 1024 with its signature.
+; page. With none the signature follows in this page, which is padded to 928 bytes.
 	APP_PAGE(PAGE_TRY)
 #include "farcall.inc"
 #ifdef APP_SCREENS
@@ -19,5 +18,6 @@
 	APP_PAGE_END(PAGE_TRY)
 #else
 	APP_PAGE_LAST(PAGE_TRY)
+; The exporter refuses a last page of under 1024 bytes with its signature, which this page is without a library.
 	.fill 4000h + 928 - $, 0
 #endif
