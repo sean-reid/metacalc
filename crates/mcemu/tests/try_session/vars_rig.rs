@@ -209,6 +209,44 @@ pub fn pinned(what: &str, measured: u32, header: u32) {
     );
 }
 
+/// What one far call across the Try page's boundary to the engine's page costs, in T-states.
+pub const CROSSING: u32 = 248;
+
+/// One window whose cost the move of the Try screen to its own page changed: what main (0c2aa26f) measures in the
+/// same window, what the branch (78458929) measures, and the engine calls the window holds.
+#[derive(Clone, Copy)]
+pub struct Account {
+    pub main: u32,
+    pub head: u32,
+    pub calls: u32,
+}
+
+impl Account {
+    pub const fn new(main: u32, head: u32, calls: u32) -> Self {
+        Account { main, head, calls }
+    }
+
+    /// The head less main is the calls times the crossing exactly, the calls counted in the window are those the
+    /// account states, and the window costs the head's figure.
+    #[track_caller]
+    pub fn holds(&self, what: &str, measured: u32, counted: u32) {
+        println!(
+            "{what}: {measured} T-states, main {}, {} calls",
+            self.main, counted
+        );
+        assert_eq!(
+            counted, self.calls,
+            "{what}: the engine calls in the window"
+        );
+        assert_eq!(
+            self.head - self.main,
+            self.calls * CROSSING,
+            "{what}: the head less main is the calls times {CROSSING}"
+        );
+        assert_eq!(measured, self.head, "{what}: T-states measured");
+    }
+}
+
 pub fn entry_of(c: &mut Caller, name: &str) -> (u16, u8, Vec<u8>, u16) {
     entries(c)
         .into_iter()

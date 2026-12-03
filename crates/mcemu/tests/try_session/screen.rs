@@ -356,48 +356,47 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
             de: 0x5678,
             hl: at,
         };
-        c.call(TRY_PAGE, label, input, 0x1111, false, false).tstates
+        c.call(TRY_PAGE, label, input, 0x1111, false, true)
     };
     let (facts, tokens, put) = (part("try_facts"), part("try_tokens"), part("try_put"));
     let clear = stub(&mut c, "try_key_far", KEY_CLEAR, at, false);
-    let calls = [
-        c.engine_calls(&enter),
-        c.engine_calls(&draw),
-        c.engine_calls(&clear),
-    ];
-    assert_eq!(
-        calls,
-        [3, 4, 0],
-        "the engine calls of the enter, the draw and CLEAR"
-    );
     println!(
-        "{}: enter {}, draw {}, of it facts {facts}, tokens {tokens}, fm {put}; CLEAR {}",
+        "{}: enter {}, draw {}, of it facts {}, tokens {}, fm {}; CLEAR {}",
         os_name(real),
         enter.tstates,
         draw.tstates,
+        facts.tstates,
+        tokens.tstates,
+        put.tstates,
         clear.tstates
     );
-    let want = if real {
-        [157_828, 115_501, 4_015, 3_685, 16_423, 92_180]
-    } else {
-        [268_958, 109_617, 4_015, 3_685, 16_423, 25_722]
-    };
-    let got = [
-        enter.tstates,
-        draw.tstates,
-        facts,
-        tokens,
-        put,
-        clear.tstates,
-    ];
-    for ((what, got), want) in ["enter", "draw", "facts", "tokens", "fm", "CLEAR"]
+    let want = if real { REAL_ACCOUNTS } else { STUB_ACCOUNTS };
+    let got = [&enter, &draw, &facts, &tokens, &put, &clear];
+    for ((what, back), account) in ["enter", "draw", "facts", "tokens", "fm", "CLEAR"]
         .into_iter()
         .zip(got)
         .zip(want)
     {
-        pinned(what, got, want);
+        account.holds(what, back.tstates, c.engine_calls(back));
     }
 }
+
+const STUB_ACCOUNTS: [Account; 6] = [
+    Account::new(268_214, 268_958, 3),
+    Account::new(108_625, 109_617, 4),
+    Account::new(3_023, 4_015, 4),
+    Account::new(3_685, 3_685, 0),
+    Account::new(16_423, 16_423, 0),
+    Account::new(25_722, 25_722, 0),
+];
+const REAL_ACCOUNTS: [Account; 6] = [
+    Account::new(157_084, 157_828, 3),
+    Account::new(114_509, 115_501, 4),
+    Account::new(3_023, 4_015, 4),
+    Account::new(3_685, 3_685, 0),
+    Account::new(16_423, 16_423, 0),
+    Account::new(92_180, 92_180, 0),
+];
 twin!(
     costs_stub,
     costs_real,

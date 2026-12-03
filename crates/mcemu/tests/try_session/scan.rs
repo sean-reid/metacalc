@@ -122,19 +122,7 @@ twin!(
 );
 
 fn the_scan_costs_what_it_prints_a_step(real: bool) {
-    let want = if real {
-        [
-            (1, 7_268, 163_060),
-            (33, 235_268, 413_076),
-            (96, 684_143, 873_198),
-        ]
-    } else {
-        [
-            (1, 4_360, 270_479),
-            (33, 139_304, 427_439),
-            (96, 404_975, 732_880),
-        ]
-    };
+    let want = if real { REAL_SCANS } else { STUB_SCANS };
     for (steps, scan, enter) in want {
         let o = open(real, steps, CHECKED);
         println!(
@@ -144,9 +132,8 @@ fn the_scan_costs_what_it_prints_a_step(real: bool) {
             o.tstates
         );
         assert!(!o.scan_carry);
-        assert_eq!(o.calls, 1, "the open's one engine call");
-        pinned("the scan", o.scan, scan);
-        pinned("the enter", o.tstates, enter);
+        scan.holds("the scan", o.scan, 0);
+        enter.holds("the enter", o.tstates, o.calls);
     }
 }
 twin!(
@@ -154,3 +141,38 @@ twin!(
     scan_cost_real,
     the_scan_costs_what_it_prints_a_step
 );
+
+const STUB_SCANS: [(u16, Account, Account); 3] = [
+    (
+        1,
+        Account::new(4_360, 4_360, 0),
+        Account::new(270_231, 270_479, 1),
+    ),
+    (
+        33,
+        Account::new(139_304, 139_304, 0),
+        Account::new(427_191, 427_439, 1),
+    ),
+    (
+        96,
+        Account::new(404_975, 404_975, 0),
+        Account::new(732_632, 732_880, 1),
+    ),
+];
+const REAL_SCANS: [(u16, Account, Account); 3] = [
+    (
+        1,
+        Account::new(7_268, 7_268, 0),
+        Account::new(162_812, 163_060, 1),
+    ),
+    (
+        33,
+        Account::new(235_268, 235_268, 0),
+        Account::new(412_828, 413_076, 1),
+    ),
+    (
+        96,
+        Account::new(684_143, 684_143, 0),
+        Account::new(872_950, 873_198, 1),
+    ),
+];

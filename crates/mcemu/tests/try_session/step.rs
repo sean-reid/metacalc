@@ -219,9 +219,8 @@ fn what_a_step_its_parts_and_undo_cost(real: bool) {
     let one = number_in(&source(), "idi");
     let (mut c, at) = entered(real, built(), one);
     let (work, log) = bases(&mut c, one);
-    let part = |c: &mut Caller, entry: &str, a: u8, hl: u16, de: u16| {
-        engine(c, entry, a, hl, 0, de, work).tstates
-    };
+    let part =
+        |c: &mut Caller, entry: &str, a: u8, hl: u16, de: u16| engine(c, entry, a, hl, 0, de, work);
     let save = part(&mut c, "eg_save", 0xA5, 0, 0);
     let close = part(&mut c, "eg_close", 0, 0, 0);
     let append = part(&mut c, "eg_log_append", 0x80, log, 0x4000);
@@ -242,56 +241,39 @@ fn what_a_step_its_parts_and_undo_cost(real: bool) {
     stub(&mut c, "try_key_far", KEY_F2, at3, false);
     stub(&mut c, "try_key_far", KEY_ENTER, at3, false);
     let putaway = entry_call(&mut c, "far_ts_close", In::default());
-    let calls = [
-        c.engine_calls(&used),
-        c.engine_calls(&draw),
-        c.engine_calls(&undone),
-        c.engine_calls(&clear),
-    ];
-    assert_eq!(
-        calls,
-        [6, 3, 2, 0],
-        "the engine calls of Use, the draw after it, Undo and CLEAR"
-    );
-    let _ = at;
     println!(
-        "{}: Use {}, of it save {save}, close {close}, append {append}, following {following}, log screen {screen}; draw after Use {}; Undo {}; CLEAR with a step {}; putaway with a step {}",
+        "{}: Use {}, of it save {}, close {}, append {}, following {}, log screen {}; draw after Use {}; Undo {}; CLEAR with a step {}; putaway with a step {}",
         os_name(real),
         used.tstates,
+        save.tstates,
+        close.tstates,
+        append.tstates,
+        following.tstates,
+        screen.tstates,
         draw.tstates,
         undone.tstates,
         clear.tstates,
         putaway.tstates
     );
-    let want: [u32; 9] = if real { REAL_COSTS } else { STUB_COSTS };
+    let want = if real { REAL_ACCOUNTS } else { STUB_ACCOUNTS };
     let got = [
-        used.tstates,
-        save,
-        close,
-        append,
-        following + screen,
-        draw.tstates,
-        undone.tstates,
-        clear.tstates,
-        putaway.tstates,
+        &used, &save, &close, &append, &draw, &undone, &clear, &putaway,
     ];
-    for ((what, got), want) in [
+    let names = [
         "Use",
         "the save",
         "the close",
         "the append",
-        "the following goal and the log screen",
         "the draw after Use",
         "Undo",
         "CLEAR with a step",
         "the putaway with a step",
-    ]
-    .into_iter()
-    .zip(got)
-    .zip(want)
-    {
-        pinned(what, got, want);
+    ];
+    for ((what, back), account) in names.into_iter().zip(got).zip(want) {
+        account.holds(what, back.tstates, c.engine_calls(back));
     }
+    let both = following.tstates + screen.tstates;
+    FOLLOWING.holds("the following goal and the log screen", both, 0);
 }
 twin!(
     costs_use_stub,
@@ -299,9 +281,24 @@ twin!(
     what_a_step_its_parts_and_undo_cost
 );
 
-const STUB_COSTS: [u32; 9] = [
-    97_656, 80_505, 4_996, 665, 1_300, 107_659, 90_330, 22_081, 21_842,
+const FOLLOWING: Account = Account::new(1_300, 1_300, 0);
+const STUB_ACCOUNTS: [Account; 8] = [
+    Account::new(96_168, 97_656, 6),
+    Account::new(80_505, 80_505, 0),
+    Account::new(4_996, 4_996, 0),
+    Account::new(665, 665, 0),
+    Account::new(106_915, 107_659, 3),
+    Account::new(89_834, 90_330, 2),
+    Account::new(22_081, 22_081, 0),
+    Account::new(21_842, 21_842, 0),
 ];
-const REAL_COSTS: [u32; 9] = [
-    103_540, 80_505, 4_996, 665, 1_300, 113_543, 96_214, 85_040, 84_801,
+const REAL_ACCOUNTS: [Account; 8] = [
+    Account::new(102_052, 103_540, 6),
+    Account::new(80_505, 80_505, 0),
+    Account::new(4_996, 4_996, 0),
+    Account::new(665, 665, 0),
+    Account::new(112_799, 113_543, 3),
+    Account::new(95_718, 96_214, 2),
+    Account::new(85_040, 85_040, 0),
+    Account::new(84_801, 84_801, 0),
 ];
