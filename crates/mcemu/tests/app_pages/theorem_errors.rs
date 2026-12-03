@@ -61,7 +61,7 @@ fn a_refusal_in_an_uncovering_enter_at_a_later_call_keeps_the_frame_under_the_no
     ] {
         let at = format!("{stub} at call {call}");
         let mut walker = prepared(n, "hypothesis");
-        walker.tap(F3);
+        walker.tap(F4);
         walker.list.run.next_blit();
         walker.list.run.run(300_000);
         let frames = walker.list.run.frames();
@@ -237,9 +237,13 @@ fn a_refused_cursor_inside_a_full_draw_leaves_the_node_with_no_rectangles_and_se
     let mut walker = Walker::at(built, None, 0, n);
     assert!(walker.press(DOWN, Key::Down), "the cursor leaves node 0");
     assert_ne!(cursor(&walker).1, 0, "the cursor is on a node");
-    let notice = model::unavailable(built.stage_name(0));
     let before = walker.list.shown();
-    walker.list.run.shell.expect_model(before, notice);
+    walker.list.run.shell.expect_model(before.clone(), before);
+    walker
+        .list
+        .run
+        .shell
+        .expect_mask(crate::frame_rig::Mask::Exact(0));
     walker.tap(F3);
     walker.list.run.next_blit();
     walker.list.run.run(300_000);

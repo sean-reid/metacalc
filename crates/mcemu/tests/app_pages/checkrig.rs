@@ -10,6 +10,7 @@ use crate::table;
 use crate::ui_support::same_frame;
 use mcemu::{Machine, Reached};
 use mcui::{Installed, Key, Status};
+use std::cell::Cell;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 #[path = "checkrig_scans.rs"]
@@ -17,12 +18,32 @@ mod scans_count;
 use scans_count::RELEASE_SCANS;
 pub use scans_count::Scans;
 
-/// The counters of the kernel's verify, crc_begin and crc_chunk entries and their hooks, in RAM the
-/// rig's hooks leave free.
-pub const VERIFIES: u16 = 0xBC00;
-const CRC_BEGINS: u16 = 0xBC02;
-const CRC_CHUNKS: u16 = 0xBC04;
-const HOOKS_AT: u16 = 0xBC10;
+/// The counters of the kernel's entries and the code that counts them, in RAM the rig's hooks leave
+/// free. A hook keeps HL in `SAVED_HL`, so it writes nothing to the app's stack.
+pub const VERIFIES: u16 = 0xBB20;
+const CRC_BEGINS: u16 = 0xBB22;
+const CRC_CHUNKS: u16 = 0xBB24;
+const INITS: u16 = 0xBB26;
+const RESETS: u16 = 0xBB28;
+const REFS: u16 = 0xBB2A;
+const SAVED_HL: u16 = 0xBB2E;
+const HOOKS_AT: u16 = 0xBB30;
+/// The bytes of one hook: the count in 13 bytes and the 7 of the entry it replaced.
+const HOOK_LEN: u16 = 20;
+const KERNEL_ENTRIES: [(&str, u16); 6] = [
+    ("kernel_verify", VERIFIES),
+    ("kernel_crc_begin", CRC_BEGINS),
+    ("kernel_crc_chunk", CRC_CHUNKS),
+    ("kernel_init", INITS),
+    ("kernel_reset", RESETS),
+    ("kernel_refs", REFS),
+];
+/// The RAM the rig's counters and hooks occupy: the counters, the saved HL, the six hooks and the
+/// hook `fail_chunk` puts after them.
+pub const RIG_RAM: (u16, u16) = (VERIFIES, FAIL_CHUNK_AT + FAIL_CHUNK_LEN - VERIFIES);
+const FAIL_CHUNK_AT: u16 = 0xBBB0;
+const FAIL_CHUNK_LEN: u16 = 28;
+const _: () = assert!(HOOKS_AT + 6 * HOOK_LEN <= FAIL_CHUNK_AT);
 /// The byte of the OS flags that holds onInterrupt.
 const ON_FLAGS: u16 = 0x89F9;
 /// The most T-states one wait for a frame or a key may take.
@@ -48,41 +69,34 @@ pub struct Run {
     pub released_at: u32,
 }
 
-/// The far entry the kernel's stubs jump to: page 3's, or page 2's in a build of three code pages,
-/// which has no kernel page. A build of any other size without far_page3 fails.
-pub fn kernel_far(built: &Built) -> u16 {
-    if let Some(far) = built.try_label("far_page3") {
-        return far;
-    }
-    assert_eq!(
-        built.used.len(),
-        3,
-        "no far_page3 in a build that is not three pages"
-    );
-    built.label("far_page2")
+thread_local! {
+    static KERNEL_HOOKS: Cell<bool> = const { Cell::new(true) };
+}
+
+/// Runs `f` with the machines it boots on this thread left without the counters and hooks of the
+/// kernel's entries, so that nothing is written into the app's pages.
+pub fn without_kernel_hooks<T>(f: impl FnOnce() -> T) -> T {
+    KERNEL_HOOKS.with(|h| h.set(false));
+    let out = f();
+    KERNEL_HOOKS.with(|h| h.set(true));
+    out
 }
 
 /// Puts the counters and hooks of the kernel's entries in a machine the app is installed on.
 pub fn hook_kernel(m: &mut Machine, built: &Built) {
-    let far = kernel_far(built).to_le_bytes();
-    m.load_ram(VERIFIES, &[0; 6]);
-    for (i, (stub, counter)) in [
-        ("far_kernel_verify", VERIFIES),
-        ("far_kernel_crc_begin", CRC_BEGINS),
-        ("far_kernel_crc_chunk", CRC_CHUNKS),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let at = HOOKS_AT + 0x10 * i as u16;
+    if !KERNEL_HOOKS.with(Cell::get) {
+        return;
+    }
+    m.load_ram(VERIFIES, &[0; 12]);
+    let [s0, s1] = SAVED_HL.to_le_bytes();
+    for (i, (routine, counter)) in KERNEL_ENTRIES.into_iter().enumerate() {
+        let at = HOOKS_AT + HOOK_LEN * i as u16;
         let [c0, c1] = counter.to_le_bytes();
-        m.load_ram(
-            at,
-            &[
-                0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0xE1, 0xC3, far[0], far[1],
-            ],
-        );
-        hook_stub(m, built, stub, at);
+        let mut code = vec![0x22, s0, s1, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0x2A, s0, s1];
+        code.extend(kernel_resume(built, routine));
+        assert_eq!(code.len(), usize::from(HOOK_LEN));
+        m.load_ram(at, &code);
+        hook_kernel_entry(m, built, routine, at);
     }
 }
 
@@ -94,6 +108,28 @@ impl Run {
         hook_kernel(&mut shell.app.m, built);
         Run {
             shell,
+            built,
+            real: false,
+            scans: Arc::default(),
+            released_at: 0,
+        }
+    }
+
+    /// The app on `built` booted on the stub OS with `data` as the status table if there is one and
+    /// nothing written into the machine: no counter, no hook, the app's code as the build made it.
+    pub fn boot_bare(built: &'static Built, data: Option<&[u8]>) -> Run {
+        let app = App::boot_with(built, |m| {
+            if let Some(data) = data {
+                table::install(m, data);
+            }
+        });
+        Run {
+            shell: Shell {
+                app,
+                patience: 1,
+                checked: None,
+                notes: Default::default(),
+            },
             built,
             real: false,
             scans: Arc::default(),
@@ -173,6 +209,13 @@ impl Run {
         scans(&self.scans).count(&mut self.shell.app.m);
     }
 
+    /// How many times each kernel entry has been called since the boot, in the order verify,
+    /// crc_begin, crc_chunk, init, reset, refs.
+    pub fn kernel_calls(&mut self) -> [u16; 6] {
+        let b = self.peek(VERIFIES, 12);
+        std::array::from_fn(|i| u16::from_le_bytes([b[2 * i], b[2 * i + 1]]))
+    }
+
     /// How many times the kernel's verify has been called since the boot.
     pub fn verifies(&mut self) -> u16 {
         let b = self.peek(VERIFIES, 2);
@@ -196,11 +239,16 @@ impl Run {
     /// Runs to the instruction at `label` on the app's page and leaves the machine there, within
     /// `limit` T-states.
     pub fn run_to(&mut self, label: &str, limit: u32) {
+        self.run_to_on(BASE, label, limit);
+    }
+
+    /// `run_to` for the instruction at `label` on the page numbered `page`, as port 6 reads there.
+    pub fn run_to_on(&mut self, page: u8, label: &str, limit: u32) {
         let at = self.shell.app.label(label);
         let m = self.m();
         let start = m.clock();
         loop {
-            match m.run_to(BASE, at, limit) {
+            match m.run_to(page, at, limit) {
                 Reached::Target => return,
                 Reached::Vector38 => {}
                 Reached::Limit => {
@@ -222,7 +270,17 @@ impl Run {
     /// Runs to the next blit and returns the frame about to be shown, which stands in UI_FRAME;
     /// the machine moves one instruction past the blit's entry.
     pub fn next_blit(&mut self) -> Vec<u8> {
+        self.reach_blit();
+        self.pass_blit()
+    }
+
+    /// Runs to the entry of the next blit and stops there, so the app's state can be read before the frame is checked.
+    pub fn reach_blit(&mut self) {
         self.run_to("far_ui_blit", WAIT);
+    }
+
+    /// Checks the frame of the blit `reach_blit` stopped at against what the shell was told, and moves on.
+    pub fn pass_blit(&mut self) -> Vec<u8> {
         let frame = self.peek(UI_FRAME, FRAME_LEN);
         let what = format!("the frame of blit {}", self.blits());
         if let Err(crate::frame_rig::Found(why)) = self.shell.try_check_at_blit(&what) {
@@ -361,16 +419,19 @@ impl Run {
     /// Makes the kernel's chunk call number `call`, counted from 1, answer `status` at once with
     /// nothing read, and calls the kernel for every other.
     pub fn fail_chunk(&mut self, call: u8, status: u8) {
-        const AT: u16 = 0xBC80;
-        let far = kernel_far(self.built).to_le_bytes();
+        const AT: u16 = FAIL_CHUNK_AT;
         let [c0, c1] = CRC_CHUNKS.to_le_bytes();
-        let code = [
-            0xF5, 0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0x7D, 0xFE, call, 0xE1, 0x28, 0x04, 0xF1,
-            0xC3, far[0], far[1], 0xF1, 0x3E, status, 0xC9,
-        ];
         let built = self.built;
+        let [s0, s1] = SAVED_HL.to_le_bytes();
+        let mut code = vec![
+            0x22, s0, s1, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0x7D, 0xFE, call, 0x2A, s0, s1, 0x28,
+            0x07,
+        ];
+        code.extend(kernel_resume(built, "kernel_crc_chunk"));
+        code.extend([0x3E, status, 0xC9]);
+        assert_eq!(code.len(), usize::from(FAIL_CHUNK_LEN));
         self.m().load_ram(AT, &code);
-        hook_stub(self.m(), built, "far_kernel_crc_chunk", AT);
+        hook_kernel_entry(self.m(), built, "kernel_crc_chunk", AT);
     }
 
     /// The value, 0 to 3, the table holds for each assertion.
@@ -437,6 +498,12 @@ impl Run {
         let at = self.shell.app.label("scr_count");
         usize::from(self.peek(at, 1)[0])
     }
+}
+
+/// The kernel's call counts once the screen has ended the job: check_end calls kernel_reset once.
+pub fn ended(mut calls: [u16; 6]) -> [u16; 6] {
+    calls[4] += 1;
+    calls
 }
 
 /// The value, 0 to 3, a table's bytes hold for each assertion.

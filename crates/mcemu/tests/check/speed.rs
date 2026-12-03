@@ -302,7 +302,7 @@ fn a_kernel_refusal_after_a_pass_returns_the_callers_speed_and_interrupts() {
         &|| crate::paths::stepped(&bytes, at),
         &|j| {
             let page = j.label_byte("KERNEL_RAM_PAGE");
-            j.call_hooked("t_step", BASE, "far_kernel_refs", |m| {
+            j.call_hooked("t_step", KERNEL_PAGE, "kernel_refs", |m| {
                 m.ram_page(page)[listed] = 0;
             })
         },

@@ -153,7 +153,8 @@ fn each_soft_key_pushes_the_notice_and_the_frame_after_it_is_the_models_refit() 
     let lib = lib_of(built);
     let (n, f) = find(&lib, |f| f.hyps >= 6 && f.rows > 6 && !f.large);
     for how in HOWS {
-        for (scan, key) in [(F3, Key::F3), (F4, Key::F4)] {
+        {
+            let (scan, key) = (F4, Key::F4);
             let mut walker = prepared(n, how);
             is_in_state(&mut walker, n, f.hyps, how);
             let before = walker.frame();
@@ -176,9 +177,9 @@ fn each_soft_key_pushes_the_notice_and_the_frame_after_it_is_the_models_refit() 
     }
     assert_theorem_walk(
         "each soft key pushes the notice and the frame after it is th",
-        (198, 80, 28),
-        404,
-        126,
+        (99, 40, 14),
+        202,
+        63,
     );
 }
 
@@ -319,7 +320,12 @@ fn a_cursor_the_frame_holds_past_the_statements_is_clamped_by_the_enter() {
         .list
         .run
         .shell
-        .expect_model(shown.clone(), notice.clone());
+        .expect_model(shown.clone(), shown.clone());
+    walker
+        .list
+        .run
+        .shell
+        .expect_mask(crate::frame_rig::Mask::Exact(0));
     walker.tap(F3);
     walker.list.run.next_blit();
     walker.list.run.run(300_000);
@@ -348,7 +354,7 @@ fn a_cursor_the_frame_holds_past_the_statements_is_clamped_by_the_enter() {
         "a cursor the frame holds past the statements is clamped by t",
         (12, 0, 2),
         21,
-        9,
+        8,
     );
 }
 
@@ -501,6 +507,11 @@ fn a_theorem_that_fails_to_enter_on_an_uncovering_keeps_its_frame_under_the_erro
         let at = stub.to_string();
         let mut walker = Walker::at(built, None, 0, 4);
         walker.press(DOWN, Key::Down);
+        walker
+            .list
+            .run
+            .shell
+            .expect_mask(crate::frame_rig::Mask::Exact(0));
         walker.tap(F3);
         walker.list.run.next_blit();
         walker.list.run.run(300_000);
@@ -518,7 +529,7 @@ fn a_theorem_that_fails_to_enter_on_an_uncovering_keeps_its_frame_under_the_erro
         "a theorem that fails to enter on an uncovering keeps its fra",
         (9, 0, 9),
         (81, 72, 63),
-        72,
+        63,
     );
 }
 

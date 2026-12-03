@@ -126,7 +126,7 @@ fn a_start_a_continue_and_a_find_write_only_the_bytes_the_header_names() {
     let before = rig.peek(state, size);
     let out = rig.find(place);
     assert_eq!(out.status(), ST_OK);
-    let allowed = allowed_for(&mut rig, 47, true);
+    let allowed = allowed_for(&mut rig, FIND_SIZE, true);
     assert_eq!(stray(&mut rig, &allowed), vec![], "find");
     assert_eq!(
         rig.m.ram_page(SPARE_PAGE)[mark - 0xC000..][..2],

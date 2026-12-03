@@ -25,7 +25,7 @@ const TRIES: usize = 20_000;
 const STEP_LIMIT: usize = 3_000_000;
 
 /// A booted run on `built` at `speed`, with F2 tapped on the first stage's row: the enter is next.
-fn opened(built: &'static Built, table: Option<&[u8]>, speed: u8) -> Run {
+pub fn opened(built: &'static Built, table: Option<&[u8]>, speed: u8) -> Run {
     opened_after(built, table, speed, |_| {})
 }
 
@@ -45,7 +45,7 @@ fn opened_after(
 
 /// Runs to the next call of `routine` for which `ready` is true and leaves the machine on its first
 /// instruction.
-fn call_of(run: &mut Run, routine: &str, mut ready: impl FnMut(&mut Run) -> bool) {
+pub fn call_of(run: &mut Run, routine: &str, mut ready: impl FnMut(&mut Run) -> bool) {
     let at = run.shell.app.label(routine);
     for _ in 0..TRIES {
         run.run_to_addr(routine, at, WAIT);
@@ -57,16 +57,16 @@ fn call_of(run: &mut Run, routine: &str, mut ready: impl FnMut(&mut Run) -> bool
     panic!("no call of {routine} met the condition");
 }
 
-/// From the first instruction of a routine to the instruction after the shell's call of it. Asserts
-/// interrupts are on and the speed port holds `speed` at the call, runs `during` once at the call,
-/// and returns the registers at the return after checking the stack is balanced.
-fn through(run: &mut Run, speed: u8, during: impl FnOnce(&mut Run)) -> mcemu::Regs {
-    let regs = run.m().regs();
-    assert_eq!(regs.iff1, 1, "interrupts are on at the call");
-    assert_eq!(run.m().in_port(0x20) & 1, speed, "the speed at the call");
+/// The address the call that `regs` is the first instruction of returns to.
+pub fn back_of(run: &mut Run, regs: &mcemu::Regs) -> u16 {
     let back = run.m().read_ram(regs.sp, 2);
-    let back = u16::from_le_bytes([back[0], back[1]]);
-    during(run);
+    u16::from_le_bytes([back[0], back[1]])
+}
+
+/// Runs from the first instruction of a call, whose registers at it were `regs` and whose return
+/// address was `back`, to the instruction after it, asserts the stack is balanced and returns the
+/// registers there.
+pub fn to_return(run: &mut Run, regs: &mcemu::Regs, back: u16) -> mcemu::Regs {
     if (0x4000..0x8000).contains(&back) {
         run.run_to_addr("the return", back, WAIT);
     } else {
@@ -84,6 +84,18 @@ fn through(run: &mut Run, speed: u8, during: impl FnOnce(&mut Run)) -> mcemu::Re
     let after = run.m().regs();
     assert_eq!(after.sp, regs.sp + 2, "the stack is balanced");
     after
+}
+
+/// From the first instruction of a routine to the instruction after the shell's call of it. Asserts
+/// interrupts are on and the speed port holds `speed` at the call, runs `during` once at the call,
+/// and returns the registers at the return after checking the stack is balanced.
+fn through(run: &mut Run, speed: u8, during: impl FnOnce(&mut Run)) -> mcemu::Regs {
+    let regs = run.m().regs();
+    assert_eq!(regs.iff1, 1, "interrupts are on at the call");
+    assert_eq!(run.m().in_port(0x20) & 1, speed, "the speed at the call");
+    let back = back_of(run, &regs);
+    during(run);
+    to_return(run, &regs, back)
 }
 
 fn as_at_the_call(run: &mut Run, regs: &mcemu::Regs, speed: u8, what: &str) {
@@ -164,7 +176,7 @@ fn begin_returns(run: &mut Run) -> mcemu::Regs {
     let sp = run.m().regs().sp;
     let back = run.m().read_ram(sp, 2);
     let back = u16::from_le_bytes([back[0], back[1]]);
-    run.run_to_addr("the return of check_begin", back, WAIT);
+    run.run_to_addr_on(KERNEL_PAGE, "the return of check_begin", back, WAIT);
     run.m().regs()
 }
 
@@ -181,9 +193,12 @@ fn checking_enter_returns_with_interrupts_on_and_the_speed_it_had_when_the_heade
         let length = run.shell.app.label("lr_length");
         let (reader, end) = (
             run.shell.app.label("kn_reader"),
-            run.shell.app.label("check_end"),
+            run.shell.app.label("far_check_end"),
         );
-        let begin = run.shell.app.label("check_begin");
+        let (far_begin, begin) = (
+            run.shell.app.label("far_check_begin"),
+            run.shell.app.label("check_begin"),
+        );
         let whole = run.m().read_ram(length, 3);
         assert!(
             whole[0] != 0 || whole[1] != 0,
@@ -191,7 +206,8 @@ fn checking_enter_returns_with_interrupts_on_and_the_speed_it_had_when_the_heade
         );
         let regs = through(&mut run, speed, |r| {
             r.shell.app.poke(phase, &[UNSET]);
-            r.run_to_addr("check_begin", begin, WAIT);
+            r.run_to_addr("far_check_begin", far_begin, WAIT);
+            r.run_to_addr_on(KERNEL_PAGE, "check_begin", begin, WAIT);
             let answered = begin_returns(r);
             assert_eq!(
                 answered.af >> 8,
@@ -206,7 +222,7 @@ fn checking_enter_returns_with_interrupts_on_and_the_speed_it_had_when_the_heade
             r.shell.app.poke(length, &[8, 0, 0]);
             r.run_to_addr("the reader's failure", reader, WAIT);
             assert_eq!(r.byte("CKS_PHASE"), UNSET, "nothing started");
-            r.run_to_addr("check_end", end, WAIT);
+            r.run_to_addr("far_check_end", end, WAIT);
         });
         let status = regs.af >> 8;
         println!("speed {speed}: the enter answers {status:02X}");

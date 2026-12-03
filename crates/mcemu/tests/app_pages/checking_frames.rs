@@ -124,6 +124,24 @@ pub fn proofs_failing_early() -> &'static Built {
     })
 }
 
+/// `proofs_failing_early` with a theorem after the wrong one that cites it: its mark rests on a
+/// failure.
+pub fn proofs_resting() -> &'static Built {
+    static BUILT: OnceLock<&'static Built> = OnceLock::new();
+    BUILT.get_or_init(|| {
+        let bad = "${\n  bad $p |- ( ph -> ph ) $= f.0 f.1 ax-1 $.\n$}\n";
+        let after = "${\n  ax-3 $a |- ( ( -. ph -> -. ps ) -> ( ps -> ph ) ) $.\n$}\n";
+        let cites = "${\n  cites-bad $p |- ( ph -> ph ) $= f.0 bad $.\n$}\n";
+        assert!(PROOFS.contains(bad) && PROOFS.contains(after));
+        let src = PROOFS
+            .replacen(bad, "", 1)
+            .replacen(after, &format!("{after}{bad}{cites}"), 1);
+        let library = crate::support::pack_all(&crate::support::parse(&src));
+        let count = usize::from(table::header_of(&library).1);
+        staged("pages-proofs-resting", &library, &[count])
+    })
+}
+
 pub fn chunks_of(built: &Built) -> usize {
     built.library.as_ref().unwrap().len().div_ceil(1 << 14)
 }

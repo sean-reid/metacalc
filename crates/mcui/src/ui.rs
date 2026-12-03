@@ -3,7 +3,7 @@ use crate::data::{Installed, Lib, LoadError, Stage, Statuses};
 use crate::edit::Editor;
 use crate::key::Key;
 use crate::proofs::{Proofs, RestoreError, SavedProof};
-use crate::screens::{Ctx, Nav, Screen, State};
+use crate::screens::{Ctx, Idle, Nav, Screen, State};
 use crate::status::Status;
 use mcglyph::Bitmap;
 
@@ -29,6 +29,10 @@ pub struct Ui {
     libs: Vec<Lib>,
     proofs: Proofs,
     stack: Vec<Screen>,
+    busy: bool,
+    slow: bool,
+    /// The frame a key that started a proof screen's open left on the screen, shown until the open is slow.
+    held: Option<Bitmap>,
 }
 
 impl Ui {
@@ -69,13 +73,22 @@ impl Ui {
             libs,
             proofs: Proofs::new(statuses.my_proofs),
             stack: vec![Screen::libraries()],
+            busy: false,
+            slow: false,
+            held: None,
         })
     }
 
     pub fn press(&mut self, key: Key) {
+        let before = self
+            .stack
+            .last()
+            .is_some_and(Screen::starts_open)
+            .then(|| self.frame());
         let ctx = Ctx {
             libs: &self.libs,
             proofs: &self.proofs,
+            busy: self.busy,
         };
         let top = self.stack.last_mut().expect("a screen is always open");
         let nav = top.press(&ctx, key);
@@ -108,6 +121,11 @@ impl Ui {
         if let Some(Screen::Proving(proving)) = self.stack.last() {
             self.proofs.store(proving.saved());
         }
+        if !self.stack.last().is_some_and(Screen::open_pending) {
+            self.held = None;
+        } else if before.is_some() {
+            self.held = before;
+        }
     }
 
     /// Presses `key`, then does the screen's pending work, so the frame is what the user sees
@@ -118,15 +136,38 @@ impl Ui {
     }
 
     /// The step taken when no key is waiting: the open screen does its pending work, and the
-    /// answer is whether the frame changed. A theorem list fills its preview row; every other
-    /// screen has nothing pending.
+    /// answer is whether the frame changed. A theorem list fills its preview row, a proof screen
+    /// builds its view or is replaced by the notice that says why it cannot; every other screen
+    /// has nothing pending.
     pub fn idle(&mut self) -> bool {
         let ctx = Ctx {
             libs: &self.libs,
             proofs: &self.proofs,
+            busy: self.busy,
         };
         let top = self.stack.last_mut().expect("a screen is always open");
-        top.idle(&ctx)
+        match top.idle(&ctx) {
+            Idle::Nothing => false,
+            Idle::Redrawn => true,
+            Idle::Replace(screen) => {
+                *top = *screen;
+                true
+            }
+        }
+    }
+
+    /// Whether a pending screen shows that its work is taking long, as the calculator does when
+    /// its estimate passes the line.
+    #[doc(hidden)]
+    pub fn set_busy(&mut self, busy: bool) {
+        self.busy = busy;
+    }
+
+    /// Whether a pending proof screen has shown its pending frame, which the calculator does once its open
+    /// has run past the slow line. Until then the screen shows what a key that started the open left up.
+    #[doc(hidden)]
+    pub fn set_slow(&mut self, slow: bool) {
+        self.slow = slow;
     }
 
     /// How many previews the open list has computed; none for another screen.
@@ -198,6 +239,7 @@ impl Ui {
         let ctx = Ctx {
             libs: &self.libs,
             proofs: &self.proofs,
+            busy: self.busy,
         };
         match self.stack.last_mut() {
             Some(Screen::Checking(screen)) => screen.read_chunk(&ctx),
@@ -207,7 +249,12 @@ impl Ui {
 
     /// The screen as 96 by 64 pixels.
     pub fn frame(&self) -> Bitmap {
-        self.draw(Canvas::default()).into_bitmap()
+        match &self.held {
+            Some(held) if !self.slow && self.stack.last().is_some_and(Screen::open_pending) => {
+                held.clone()
+            }
+            _ => self.draw(Canvas::default()).into_bitmap(),
+        }
     }
 
     /// The screen and the canvas calls that drew it; for the Z80 replay tests.
@@ -220,6 +267,7 @@ impl Ui {
         let ctx = Ctx {
             libs: &self.libs,
             proofs: &self.proofs,
+            busy: self.busy,
         };
         self.stack
             .last()
@@ -233,6 +281,7 @@ impl Ui {
         let ctx = Ctx {
             libs: &self.libs,
             proofs: &self.proofs,
+            busy: self.busy,
         };
         self.stack
             .last()

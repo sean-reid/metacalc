@@ -1,6 +1,7 @@
 //! A check that cannot start because the reader fails: the error notice shows the job's status,
 //! not the status Libraries' own enter fails with when the stack re-enters it after the push.
 
+use crate::app::KERNEL_PAGE;
 use crate::checking_frames::*;
 use crate::checkrig::*;
 use crate::shellrig::*;
@@ -38,10 +39,15 @@ fn a_read_that_fails_at_begin_shows_the_jobs_status_and_not_the_libraries_screen
     let before = run.frames();
     run.tap(F2);
     let begin = run.shell.app.label("check_begin");
-    run.run_to_addr("check_begin", begin, WAIT);
+    run.run_to_addr_on(KERNEL_PAGE, "check_begin", begin, WAIT);
     let sp = run.m().regs().sp;
     let back = run.m().read_ram(sp, 2);
-    run.run_to_addr("its return", u16::from_le_bytes([back[0], back[1]]), WAIT);
+    run.run_to_addr_on(
+        KERNEL_PAGE,
+        "its return",
+        u16::from_le_bytes([back[0], back[1]]),
+        WAIT,
+    );
     let regs = run.m().regs();
     assert_eq!(
         (regs.af >> 8, regs.bc >> 8),

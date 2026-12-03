@@ -8,9 +8,10 @@ use crate::host::mirror;
 use crate::libs::{LIBRARIES, shipped};
 use crate::parsed::Parser;
 use crate::proofs::{fixture, fixture_source, packed, parse};
+use crate::readoff::ReadOff;
 use crate::shape::{compare, model_of};
 use crate::sources::{equality_source, syntax_source};
-use crate::statement::{Built, Context, NoTree};
+use crate::statement::{Built, Context, Fault};
 use mcpack::library::{Node, Reference, decode};
 use mcpack::mm::{self, Database};
 use mcui::caps;
@@ -274,11 +275,12 @@ pub fn claim(name: &str, bytes: &[u8], db: &Database) -> (Figures, Vec<String>) 
             } else {
                 match ctx.replacement(&proof, row) {
                     Ok(built) => Some(built),
-                    Err(NoTree(j)) => {
+                    Err(Fault::NoTree(j)) => {
                         f.no_tree += 1;
                         bad.push(format!("{name}: {}: no stored tree for {j}", at()));
                         continue;
                     }
+                    Err(fault) => panic!("{name}: {}: {fault:?}", at()),
                 }
             };
             let stored = if by_hypothesis {

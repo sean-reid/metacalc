@@ -10,7 +10,7 @@ check_step:
 	jr z, cs_done
 	ld hl, (ck_i)
 	ld de, (ck_n)
-	call store_next_zero
+	call ckfar_store_next_zero
 	or a
 	jp nz, ck_stop
 	ld de, (ck_n)
@@ -20,7 +20,7 @@ check_step:
 	jr nc, cs_done
 	ld hl, (ck_i)
 	call ck_fast
-	call far_kernel_verify
+	call kernel_verify
 	or a
 	jr z, cs_passed
 	ld b, a
@@ -47,10 +47,10 @@ cs_paused:
 	ld a, CK_PAUSED
 	ret
 cs_passed:
-	call far_kernel_refs
+	call kernel_refs
 	cp ST_INTERRUPTED
 	jr nz, cs_listed
-	call far_kernel_refs
+	call kernel_refs
 cs_listed:
 	ld (ck_roff), hl
 	ld (ck_rleft), bc
@@ -87,7 +87,7 @@ cs_take:
 	ld a, (ck_roff + 2)
 	ld hl, (ck_roff)
 	ld de, CK_BUF
-	call far_lib_read
+	call ckfar_lib_read
 	pop bc
 	or a
 	jr nz, cs_reader
@@ -102,7 +102,7 @@ cs_same_chunk:
 	srl b
 	rr c
 	ld hl, CK_BUF
-	call store_all_ones
+	call ckfar_store_all_ones
 	or a
 	jp nz, ck_stop
 	ld a, b
@@ -115,7 +115,7 @@ cs_ones:
 cs_write:
 	ld hl, (ck_i)
 	push bc
-	call store_set
+	call ckfar_store_set
 	pop bc
 	or a
 	jp nz, ck_stop
@@ -155,3 +155,4 @@ cs_reader:
 	ld (ck_state), a
 	ld a, CK_READER
 	ret
+check_job_end:

@@ -560,6 +560,10 @@ fn main() {
         "../../app/src/check.inc",
         "../../app/src/check_ram.inc",
         "../../app/src/check_step.inc",
+        "../../app/src/far_check.inc",
+        "../../app/src/far_job.inc",
+        "../../app/src/far_kernel.inc",
+        "../../app/src/page_kernel.inc",
         "../../app/src/store_marks.inc",
         "../../probe/jobhead.inc",
         "../../probe/jobtail.inc",
@@ -644,6 +648,26 @@ fn assemble_kernel(out: &Path) {
         &out.join("kernel_placed.bin"),
         &[],
         &["-I", include, "-I", "../../app/src"],
+    );
+    let app = Path::new("../../app/src");
+    for entry in fs::read_dir(app).unwrap().flatten() {
+        println!("cargo:rerun-if-changed={}", entry.path().display());
+    }
+    println!("cargo:rerun-if-changed=tests/routines/job_placed.z80");
+    spasm(
+        Path::new("tests/routines/job_placed.z80"),
+        &out.join("job_placed.bin"),
+        &[],
+        &[
+            "-I",
+            include,
+            "-I",
+            "../../app/src",
+            "-I",
+            "../..",
+            "-I",
+            "../../ui",
+        ],
     );
     let assemble = |defines: &[&str]| {
         spasm_try(

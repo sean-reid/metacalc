@@ -95,10 +95,11 @@
 ; Sessions. Every public routine runs as a session, as the kernel's calls do: it reads the
 ; interrupt state with ld a,i twice, turns interrupts off, reads port 5, maps the spare page, saves
 ; the old port 5 and SP in it, switches to FM_STACK and works there, and on every exit restores SP,
-; port 5 and the interrupt state. Interrupts stay off for the whole session; the longest one
-; measured is fm_open on the ring library, 484,449 T-states (81 ms at 6 MHz), then fm_nodes of its
-; largest statement, 358,365, fm_assertion of its largest assertion, 187,619, and fm_draw of a full
-; window, at most 180,804; fm_fold repeats fm_nodes with 3,300 more when the table is not built,
+; port 5 and the interrupt state. Interrupts stay off for the whole session; the longest ones
+; measured, apart from fm_fit below, are one fm_nodes of the goal of isrng with 354 tokens, the dearest on
+; ring, 536,882 T-states (89 ms at 6 MHz), then a cold fm_open on the ring library, 487,587 (81 ms),
+; fm_nodes of its largest statement, 358,365, fm_assertion of its largest assertion, 187,619, and fm_draw of a
+; full window, at most 180,804; fm_fold repeats fm_nodes with 3,300 more when the table is not built,
 ; fm_cursor alone takes 726; fm_step takes 1,282 at the median and 6,393 at worst over every node of
 ; ring's largest statement, and 1,282 and 3,254 over prop's. fm_span with no fold takes 25,147 for every
 ; node of ring's largest statement, a pass over its tokens, and 13,252 for prop's; with two outermost folds

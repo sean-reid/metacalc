@@ -81,7 +81,7 @@ fn leave_and_run_again(how: Leave, in_flight: bool) {
     assert_eq!(run.next_number(), 0, "{name}: no check_end has run");
     let mut banks = None;
     if in_flight {
-        run.run_to("far_kernel_verify", WAIT);
+        run.run_to_on(KERNEL_PAGE, "kernel_verify", WAIT);
         banks = Some([run.m().in_port(5), run.m().in_port(7)]);
         if how != Leave::Quit {
             run.run(5_000);

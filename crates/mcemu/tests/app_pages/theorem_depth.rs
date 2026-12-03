@@ -69,21 +69,32 @@ pub fn trace_here(run: &mut Run, label: &str, mask: bool, speed: u8) -> Trace {
     run.m().load_ram(sp - 256, &fill);
     let before = (run.m().regs().iff1, run.m().in_port(0x20) & 1);
     let back = match label {
-        "list_key" | "theorem_key" | "dist_key" => {
+        "list_key" | "theorem_key" | "dist_key" | "proof_key" => {
             run.shell.app.label("scr_key") + crate::shellrig::ENTRY_LEN
         }
         _ => ret,
     };
-    run.run_to_addr(&format!("the return of {label}"), back, WAIT);
+    if back >= 0x8000 {
+        let mut steps = 0u32;
+        while run.m().regs().pc != back || run.m().regs().sp != sp + 2 {
+            run.m().resume(1);
+            steps += 1;
+            assert!(steps < 50_000_000, "{label} never returned");
+        }
+    } else {
+        run.run_to_addr(&format!("the return of {label}"), back, WAIT);
+    }
     let regs = run.m().regs();
     assert_eq!(regs.sp, sp + 2, "{label}: the stack is balanced");
     let after = run.m().read_ram(sp - 256, 256);
     run.m().load_ram(sp - 256, &kept);
+    // The stack is written in words, and the low byte of the deepest may equal the fill's.
     let lowest = after
         .iter()
         .zip(&fill)
         .position(|(a, f)| a != f)
-        .map_or(0, |i| 256 - i as u16);
+        .map_or(0, |i| 256 - i as u16)
+        .next_multiple_of(2);
     let trace = Trace {
         depth: lowest + 2,
         iff: (before.0, regs.iff1),
@@ -286,7 +297,7 @@ pub fn figures_of(
         }
     }
     let mut walker = at(n);
-    walker.tap(F3);
+    walker.tap(F4);
     walker.list.run.run(300_000);
     walker.list.run.m().press_key(CLEAR);
     let t = walker.trace("theorem_enter", mask, speed);
@@ -305,7 +316,7 @@ pub fn figures_of(
         }
     }
     assert_ne!(walker.frame()[5], 0, "the cursor is inside a statement");
-    walker.tap(F3);
+    walker.tap(F4);
     walker.list.run.run(300_000);
     walker.list.run.m().press_key(CLEAR);
     walker.trace("theorem_enter", mask, speed);
@@ -333,7 +344,7 @@ pub fn depths(enter: u16, draw: u16, partial: [u16; 3]) -> BTreeMap<String, u16>
         ("enter on an uncovering", enter),
         ("key at the root of a short statement", 14),
         ("key clear", 2),
-        ("key f3", 6),
+        ("key f3", 8),
         ("key f4", 6),
         ("key f5", 4),
         ("key f5 while byte 8 is 0", 12),

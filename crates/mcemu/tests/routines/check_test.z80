@@ -5,8 +5,9 @@
 ; app links them, and no library: the test loads the library into the flash pages after the app's
 ; and launches. The app starts, opens the reader, and halts. The test then sets the program counter
 ; to one of the entries below, with the arguments in T_IN, and the entry halts with the registers
-; the call returned in T_OUT. Every kernel call the job makes goes through a counter, so the test
-; sees how many real calls there were, and the speed the call was made at. An entry sets the speed
+; the call returned in T_OUT. The job is on page 3 and the entries call it through its far entries.
+; The test counts the real kernel calls, and the speed port each was made at, in T_COUNTERS and T_SEEN
+; with code it patches into the kernel's entry points on that page. An entry sets the speed
 ; port from T_IN_SPEED and the interrupt state from T_IN_IFF (0 off, 1 on) before it calls the job,
 ; and records both again, as the job returned them, in T_OUT_SPEED and T_OUT_IFF.
 
@@ -42,8 +43,8 @@ T_SEEN_CHUNK  = T_SEEN + 3
 T_SEEN_VERIFY = T_SEEN + 4
 T_SEEN_REFS   = T_SEEN + 5
 
-; The kernel's far entries are written here under other names, and the names the job calls are
-; counting wrappers over them.
+; The kernel's far entries are written here under other names, for the entries that call the
+; kernel alone.
 #define JOB_OWN_KERNEL_ENTRIES
 #include "jobhead.inc"
 FAR_KERNEL_ENTRY(kernel_reset, far_real_reset)
@@ -54,30 +55,6 @@ FAR_KERNEL_ENTRY(kernel_verify, far_real_verify)
 FAR_KERNEL_ENTRY(kernel_refs, far_real_refs)
 #include "scr/ram.inc"
 #include "check_ram.inc"
-
-; Counts the call and keeps the speed port as it is on entry, plus one, so that 0 means no call.
-#macro COUNT_CALL(wrapper, stub, counter, seen)
-wrapper:
-	push af
-	push hl
-	ld hl, (counter)
-	inc hl
-	ld (counter), hl
-	in a, (20h)
-	inc a
-	ld (seen), a
-	pop hl
-	pop af
-	jp stub
-#endmacro
-
-COUNT_CALL(far_kernel_reset, far_real_reset, T_N_RESET, T_SEEN_RESET)
-COUNT_CALL(far_kernel_init, far_real_init, T_N_INIT, T_SEEN_INIT)
-COUNT_CALL(far_kernel_crc_begin, far_real_crc_begin, T_N_BEGIN, T_SEEN_BEGIN)
-COUNT_CALL(far_kernel_crc_chunk, far_real_crc_chunk, T_N_CHUNK, T_SEEN_CHUNK)
-COUNT_CALL(far_kernel_verify, far_real_verify, T_N_VERIFY, T_SEEN_VERIFY)
-COUNT_CALL(far_kernel_refs, far_real_refs, T_N_REFS, T_SEEN_REFS)
-
 
 job_start:
 	call far_init
@@ -137,28 +114,28 @@ t_begin:
 	call t_enter
 	ld a, (T_IN_A)
 	ld de, (T_IN_DE)
-	call check_begin
+	call far_check_begin
 	call t_out
 	di
 	halt
 
 t_crc_step:
 	call t_enter
-	call check_crc_step
+	call far_check_crc_step
 	call t_out
 	di
 	halt
 
 t_step:
 	call t_enter
-	call check_step
+	call far_check_step
 	call t_out
 	di
 	halt
 
 t_end:
 	call t_enter
-	call check_end
+	call far_check_end
 	call t_out
 	di
 	halt
@@ -190,7 +167,7 @@ t_job:
 	call t_enter
 	ld a, (T_IN_A)
 	ld de, (T_IN_DE)
-	call check_begin
+	call far_check_begin
 	cp CK_NEED_CRC
 	jr nz, tj_steps
 	call run_crc
@@ -207,7 +184,7 @@ run_crc:
 	ld hl, 0
 	ld (T_CALLS), hl
 rc_next:
-	call check_crc_step
+	call far_check_crc_step
 	ld hl, (T_CALLS)
 	inc hl
 	ld (T_CALLS), hl
@@ -224,7 +201,7 @@ run_steps:
 	ld hl, 0
 	ld (T_CALLS), hl
 rs_next:
-	call check_step
+	call far_check_step
 	ld hl, (T_CALLS)
 	inc hl
 	ld (T_CALLS), hl
@@ -240,7 +217,6 @@ rs_next:
 #include "putchar.inc"
 #include "onbreak.inc"
 #include "store.inc"
-#include "check.inc"
 
 
 ; The kernel alone, through the far entries that are not counted: reset, init, the CRC run and

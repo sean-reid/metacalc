@@ -82,7 +82,7 @@ fn on_through_a_kernel_chunk_call_pops_creates_nothing_and_a_second_run_reads_fr
     }
     run.m().release_key(F2);
     assert_eq!(run.crc_calls(), (1, 2), "two chunks are read");
-    run.run_to("far_kernel_crc_chunk", WAIT);
+    run.run_to_on(KERNEL_PAGE, "kernel_crc_chunk", WAIT);
     run.m().press_key(Machine::KEY_ON);
     run.next_blit();
     assert_eq!(run.depth(), 1, "the screen popped");
