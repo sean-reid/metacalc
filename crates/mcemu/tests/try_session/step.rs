@@ -198,7 +198,7 @@ fn use_and_undo_use_the_stack_they_print_and_leave_the_machine(real: bool) {
     );
     let want: [u16; 6] = if real { REAL_STACK } else { STUB_STACK };
     assert_eq!(seen[0], want, "the stack each exit uses, interrupts off");
-    let frame = if real { 10 } else { 2 };
+    let frame = if real { 10 } else { STUB_HANDLER_FRAME };
     for (off, on) in seen[0].iter().zip(&seen[1]) {
         assert!(
             (*off..=*off + frame).contains(on),

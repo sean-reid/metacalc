@@ -40,6 +40,10 @@ pub struct Back {
     pub interrupts: u32,
 }
 
+/// The most the stub OS's interrupt handler takes of the stack with no ON edge: the return address and
+/// one call (crates/mcemu/stub/os.z80's header).
+pub const STUB_HANDLER_FRAME: u16 = 4;
+
 impl Back {
     pub fn status(&self) -> u8 {
         (self.regs.af >> 8) as u8

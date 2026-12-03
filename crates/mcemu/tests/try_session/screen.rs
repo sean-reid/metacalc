@@ -173,8 +173,8 @@ fn the_enter_the_draw_and_the_key_leave_the_machine_as_they_found_it(real: bool)
         let (off, on) = (seen[0], seen[1]);
         for (low, high) in [(off.0, on.0), (off.1, on.1), (off.2, on.2), (off.3, on.3)] {
             assert!(
-                (low..=low + 2).contains(&high),
-                "an interrupt adds at most its return address"
+                (low..=low + STUB_HANDLER_FRAME).contains(&high),
+                "an interrupt adds at most the handler's frame"
             );
         }
     }
@@ -562,7 +562,7 @@ fn the_partial_draws_and_the_keys_that_ask_for_them_leave_the_machine_and_use_th
     let slack = if real {
         caller_on(ten_fixture(), true).interrupt_frame().0
     } else {
-        2
+        STUB_HANDLER_FRAME
     };
     for (a, b) in off.iter().zip(on) {
         for (low, high) in [(a.0, b.0), (a.1, b.1)] {
