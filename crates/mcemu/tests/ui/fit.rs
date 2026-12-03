@@ -16,7 +16,7 @@ const LABELS: [&str; 12] = [
     "a1ii-the-implication-introduction-rule-in-full-form",
 ];
 
-const SENTENCES: [&str; 14] = [
+const SENTENCES: [&str; 15] = [
     "the saved proof uses a theorem that failed its check",
     "the saved proof is for another theorem",
     "the saved proof is damaged",
@@ -30,7 +30,8 @@ const SENTENCES: [&str; 14] = [
     "it proves a syntax statement",
     "No candidate",
     "Refused",
-    "its proof failed",
+    "the proof does not verify",
+    "its proof is too large",
 ];
 
 pub const ODD: [&str; 15] = [

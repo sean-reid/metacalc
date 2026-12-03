@@ -264,6 +264,33 @@ pub fn rejected_a1i() -> (Vec<u8>, Vec<Status>) {
     (bytes, table)
 }
 
+/// The logic with the proof of `a1i` made wrong in what it substitutes: its first reference is
+/// `wal`, which takes as many hypotheses as `wi` and so leaves the walk's stack as it was, but
+/// concludes another statement, so the kernel rejects the proof and the table says so.
+pub fn unsound_a1i() -> (Vec<u8>, Vec<Status>) {
+    let sound = logic_bytes();
+    let wal = index_of(&sound, "wal") as u16;
+    let bytes = refreshed(patch_reference(&sound, "a1i", 0, wal));
+    assert!(library::check(&bytes).is_err());
+    let table = statuses(&bytes, &[], &["a1i"]);
+    (bytes, table)
+}
+
+/// A user interface over a library and its table.
+pub fn ui_with_table(bytes: Vec<u8>, table: Vec<Status>) -> Ui {
+    Ui::new(
+        vec![Installed {
+            name: "logic".into(),
+            bytes,
+        }],
+        Statuses {
+            libraries: vec![table],
+            my_proofs: 2,
+        },
+    )
+    .expect("the library loads")
+}
+
 /// A user interface over `rejected_a1i`.
 pub fn rejected_ui() -> Ui {
     let (bytes, table) = rejected_a1i();
@@ -568,6 +595,19 @@ fn ink_matches(
 ) -> bool {
     (0..ink.height()).all(|dy| {
         (0..ink.width()).all(|dx| frame.get(x + dx, y + dy) == (ink.get(dx, dy) != inverted))
+    })
+}
+
+/// Whether a notice's body shows each of `lines`, a text row and its text, centred.
+pub fn notice_says(frame: &mcglyph::Bitmap, lines: &[(usize, &str)]) -> bool {
+    lines.iter().all(|&(row, line)| {
+        text_at(
+            frame,
+            (96 - mcui::canvas::text_width(line)) / 2,
+            row,
+            line,
+            false,
+        )
     })
 }
 

@@ -33,8 +33,8 @@ const FAR_CALL_NAMES: [&str; 18] = [
 ];
 
 /// The entries the app names `far_<routine>` for: the canvas and fm on the draw page, the reader and
-/// the proof walk on the data page, the kernel on the kernel page. Every other `far_` label must be
-/// one of the far call's own.
+/// the proof walk on the data page, the kernel and the check job on the kernel page. Every other
+/// `far_` label must be one of the far call's own.
 fn stubs(built: &Built) -> Vec<(String, &'static str)> {
     let mut found = Vec::new();
     for line in built.labels.lines() {
@@ -48,7 +48,7 @@ fn stubs(built: &Built) -> Vec<(String, &'static str)> {
         let far = match routine.split('_').next().unwrap() {
             "ui" | "fm" => "far_page1",
             "lib" | "pw" => "far_page2",
-            "kernel" | "ts" | "try" => "far_page3",
+            "kernel" | "check" | "ts" | "try" => "far_page3",
             _ if FAR_CALL_NAMES.contains(&routine) => continue,
             _ => panic!("the label {name} is neither a stub nor one of the far call's own"),
         };
@@ -77,23 +77,27 @@ fn listed() -> usize {
 }
 
 /// The routines the entry page reaches through far_page3, written here and not read from
-/// far_kernel.inc: the kernel's, the Try notice text and the session's ts_close.
-const KERNEL_STUBS: [&str; 8] = [
-    "kernel_crc_begin",
-    "kernel_crc_chunk",
-    "kernel_init",
-    "kernel_refs",
+/// far_kernel.inc and far_check.inc: the kernel's, the check job's, the Try notice text and the session's ts_close.
+const KERNEL_STUBS: [&str; 7] = [
+    "check_begin",
+    "check_crc_step",
+    "check_end",
+    "check_step",
     "kernel_reset",
-    "kernel_verify",
     "try_notice_text",
     "ts_close",
 ];
 
 /// The kernel assembled with the cross-page call before it and no other page, from the same
-/// source and the same origin as the app's page 3 (tests/routines/kernel_placed.z80).
-const KERNEL_PLACED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kernel_placed.bin"));
+/// source and the same origin as the app's page 3 (tests/routines/kernel_placed.z80). Equal bytes
+/// show where the page puts the kernel, its padding and its include order; the routine is the same
+/// source in both, so they say nothing about the routine itself.
+pub const KERNEL_PLACED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kernel_placed.bin"));
+/// The kernel and the check job assembled as page 3 places them, from the same sources and the
+/// same origin (tests/routines/job_placed.z80). Equal bytes show placement, as for the kernel.
+pub const JOB_PLACED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/job_placed.bin"));
 /// The bytes of each routine compared.
-const ROUTINE_BYTES: usize = 32;
+pub const ROUTINE_BYTES: usize = 32;
 
 #[test]
 fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
@@ -108,9 +112,14 @@ fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
             .collect();
         let mut named = through_kernel.clone();
         named.sort_unstable();
-        assert_eq!(named, KERNEL_STUBS, "the stubs that go through far_page3");
+        let expected: &[&str] = if built.library.is_some() {
+            &KERNEL_STUBS
+        } else {
+            &["kernel_reset"]
+        };
+        assert_eq!(named, expected, "the stubs that go through far_page3");
         assert_eq!(
-            all.len() - KERNEL_STUBS.len(),
+            all.len() - expected.len(),
             listed(),
             "a stub for every line of the draw and data lists"
         );
@@ -128,15 +137,18 @@ fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
                 let code = |page: u8| {
                     &pages[usize::from(BASE - page)][routine_at..routine_at + ROUTINE_BYTES]
                 };
+                if routine.starts_with("check_") {
+                    continue;
+                }
                 let own = &KERNEL_PLACED[routine_at..routine_at + ROUTINE_BYTES];
                 assert_ne!(
                     own, [0; ROUTINE_BYTES],
-                    "{routine} has code in the kernel image"
+                    "{routine} has code in the image assembled alone"
                 );
                 assert_eq!(
                     code(KERNEL_PAGE),
                     own,
-                    "{routine} on the kernel page is the kernel's own bytes"
+                    "{routine} on the kernel page is the bytes of the image assembled alone"
                 );
                 assert_ne!(
                     code(DATA_PAGE),

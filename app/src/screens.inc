@@ -3,10 +3,11 @@
 ; idle, for each kind. Kind 1 is in screen_libraries.inc, kind 2 in screen_notice.inc, kind 3 in
 ; screen_about.inc, kind 4 in screen_stage.inc, kind 5, checking, in screen_checking.inc, kind 6, the
 ; theorem list, in screen_list.inc, kind 7, the theorem, in screen_theorem.inc, kind 8, the sections of a
-; stage, in screen_sections.inc, and kind 9, the theorem's distinct-variable conditions, in screen_dist.inc, and kind 10, the proving screen Try opens, in
-; screen_try.inc on the kernel page. Only
-; kind 6 has a land, list_land in screen_list_land.inc, and every other row's land is screen_ret. Kinds 5, 6 and 10
-; have an idle routine, checking_idle, list_idle and try_idle_far; the idle of the others is screen_idle.
+; stage, in screen_sections.inc, kind 9, the theorem's distinct-variable conditions, in screen_dist.inc, kind 10, a node
+; of a theorem's proof, in screen_proof.inc, and kind 11, the proving screen Try opens, in screen_try.inc on the kernel
+; page. Only kind 6 has a land, list_land in screen_list_land.inc, and every other row's land is screen_ret. Kinds 5, 6,
+; 10 and 11 have an idle routine, checking_idle, list_idle, proof_idle and try_idle_far; the idle of the others is
+; screen_idle.
 ;
 ; Frames, 16 bytes: byte 0 the kind, the rest 0 but what the kind keeps there.
 ;   KIND_LIBRARIES  byte 1 the cursor, byte 2 the first row shown
@@ -21,6 +22,12 @@
 ;                   6 and 7 the first row shown, 8 following, 9 1 once entered
 ;   KIND_SECTIONS   byte 1 the stage, bytes 2 and 3 the cursor's title, 4 and 5 the first title shown
 ;   KIND_DIST       byte 1 the stage, bytes 2 and 3 the assertion, 4 and 5 the first row shown
+;   KIND_PROOF      byte 1 the stage, bytes 2 and 3 the assertion, bytes 4 to 6 the node's place in reading
+;                   order less 1, 7 the selected subgoal, 8 flags (bit 0 on the goal, bit 1 unfolded, bits 2
+;                   and 3 how the view is rebuilt, the high four bits the Lefts asked before the find), 9 and
+;                   10 the first display row shown, 11 to 13 the parent's place from 1 (0 none; ENTER and RIGHT
+;                   write the node they leave, LEFT and F2 write FFFFFFh, not known until the find has run),
+;                   14 the node's index among its parent's subgoals, 15 the subgoal a Left came from
 ;   KIND_TRY        byte 1 the stage, bytes 2 and 3 the assertion, 4 1 once the session is open, 5 the goal on screen
 ;                   (FFh for none), 6 the view (0 Candidates, 1 Hyps), 7 the hypothesis under the cursor, 8 the first
 ;                   one shown, 9 the rows the goal takes, which each draw writes
@@ -38,7 +45,8 @@ KIND_LIST	.equ 6
 KIND_THEOREM	.equ 7
 KIND_SECTIONS	.equ 8
 KIND_DIST	.equ 9
-KIND_TRY	.equ 10
+KIND_PROOF	.equ 10
+KIND_TRY	.equ 11
 FRAME_CURSOR	.equ 1
 FRAME_TOP	.equ 2
 
@@ -52,6 +60,7 @@ screen_kinds:
 	.dw theorem_enter, theorem_draw, theorem_key, screen_ret, screen_idle
 	.dw sections_enter, sections_draw, sections_key, screen_ret, screen_idle
 	.dw dist_enter, dist_draw, dist_key, screen_ret, screen_idle
+	.dw proof_enter, proof_draw, proof_key, screen_ret, proof_idle
 	.dw try_enter_far, try_draw_far, try_key_far, screen_ret, try_idle_far
 
 try_enter_far:

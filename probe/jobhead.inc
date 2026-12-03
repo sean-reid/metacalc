@@ -1,9 +1,9 @@
 ; The first half of the image of an app that runs the check job: the header, the entry jump, the
-; cross-page call and the far entries of the reader and the kernel, laid out as app/src/pages.inc
+; cross-page call and the far entries of the reader, the kernel and the check job, laid out as app/src/pages.inc
 ; lays out the app's four code pages, with the name jobchk, which header.inc's eight letters
 ; cannot hold. The including file defines VERSION and job_start, writes the entry page's code, then
 ; includes jobtail.inc, which fills the other three pages. The entry page makes every OS call. The
-; reader is on page 2 and the kernel on page 3; the kernel's regions and the reader's state are
+; reader is on page 2, the kernel and the check job on page 3; the kernel's regions and the reader's state are
 ; those of ram_map.inc. An including file that defines JOB_OWN_KERNEL_ENTRIES writes the kernel's
 ; far entries itself.
 #include "pages.inc"
@@ -31,5 +31,6 @@
 #ifndef JOB_OWN_KERNEL_ENTRIES
 #include "far_kernel.inc"
 #endif
+#include "far_check.inc"
 #include "libpage.inc"
 #include "try_os.inc"

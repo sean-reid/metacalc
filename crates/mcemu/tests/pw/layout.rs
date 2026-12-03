@@ -188,7 +188,7 @@ fn a_walk_one_over_a_cap_writes_nothing_in_the_table_after_the_full_one() {
     let case = case_of(chain(128, true));
     let (_, mut rig) = boundary(&case, GOALS);
     let library = decode(&case.bytes).unwrap();
-    let host = mirror(&library, &case.bytes, usize::from(case.n)).unwrap();
+    let host = unbounded(&library, &case.bytes, usize::from(case.n));
     let z = read_table(&mut rig);
     assert_eq!(z.rows.len(), cap("PW_MAX_GOALS"));
     for (g, (got, want)) in z.rows.iter().zip(&host.rows).enumerate() {

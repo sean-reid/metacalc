@@ -2,7 +2,7 @@
 
 A Metamath proof verifier and interactive proof editor for the monochrome TI-84 Plus Silver Edition.
 
-metacalc has two halves. A desktop tool extracts a dependency-complete subset of a Metamath database such as set.mm and packs it into a compact binary library. An app on the calculator reads that library from flash, runs every proof through its own kernel and browses theorems, and a first proving screen takes Use and Undo; applying a theorem is still to come.
+metacalc has two halves. A desktop tool extracts a dependency-complete subset of a Metamath database such as set.mm and packs it into a compact binary library. A check app on the calculator reads that library from flash and runs every proof through its own kernel; an app that browses theorems and reads their proofs is there, and a first proving screen takes Use and Undo, with applying a theorem still to come.
 
 ## Status
 

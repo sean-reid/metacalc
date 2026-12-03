@@ -2,7 +2,7 @@
 //! what they leave in fm's memory, read from the spare page by the build's labels.
 
 use crate::app::*;
-use crate::pw_rom::{BLOCK_AT, MARK, call};
+use crate::pw_rom::{BLOCK_AT, FIND_BLOCK, MARK, call};
 use crate::support::SPARE_PAGE;
 
 pub const NOT_OPEN: u8 = 1;
@@ -83,7 +83,7 @@ pub fn shape(app: &mut App, tc: u8, n: usize) -> Done {
 }
 
 pub fn find(app: &mut App) -> Done {
-    app.poke(BLOCK_AT, &[MARK; 47]);
+    app.poke(BLOCK_AT, &[MARK; FIND_BLOCK]);
     let input = In {
         hl: 1,
         de: BLOCK_AT,

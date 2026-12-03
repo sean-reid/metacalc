@@ -74,6 +74,9 @@ ns_back:
 ns_keys:
 	.dw STG_NOTICE_BACK, STG_NOTICE_NONE, STG_NOTICE_NONE, STG_NOTICE_NONE, STG_NOTICE_NONE
 notice_block_end:
+#if (ns_keys - ns_none) != 6
+ .error "notice_draw takes the title's right text as ns_none, the keys table less 6"
+#endif
 STG_NOTICE_VERIFY	.equ APP_STAGE_DATA + (ns_verify - notice_block)
 STG_NOTICE_ERROR	.equ APP_STAGE_DATA + (ns_error - notice_block)
 STG_NOTICE_PROOFS	.equ APP_STAGE_DATA + (ns_proofs - notice_block)
@@ -87,6 +90,68 @@ STG_NOTICE_KEYS	.equ APP_STAGE_DATA + (ns_keys - notice_block)
 NOTICE_BLOCK_SIZE	.equ notice_block_end - notice_block
 #if NOTICE_BLOCK_SIZE > APP_STAGE_DATA_SIZE
  .error "the notices' strings are longer than APP_STAGE_DATA_SIZE"
+#endif
+
+proof_block:
+pk_fold_s:
+	.db UI_KEY_FONT_CH_46, UI_KEY_FONT_CH_6F, UI_KEY_FONT_CH_6C, UI_KEY_FONT_CH_64, 0
+pk_up_s:
+	.db UI_KEY_FONT_CH_55, UI_KEY_FONT_CH_70, 0
+pk_thm_s:
+	.db UI_KEY_FONT_CH_54, UI_KEY_FONT_CH_68, UI_KEY_FONT_CH_6D, 0
+pk_none_s:
+	.db 0
+pk_keys_s:
+	.dw STG_PR_FOLD, STG_PR_UP, STG_PR_THM, STG_PR_NONE, STG_PR_NONE
+proof_block_end:
+STG_PR_FOLD	.equ APP_STAGE_DATA + (pk_fold_s - proof_block)
+STG_PR_UP	.equ APP_STAGE_DATA + (pk_up_s - proof_block)
+STG_PR_THM	.equ APP_STAGE_DATA + (pk_thm_s - proof_block)
+STG_PR_NONE	.equ APP_STAGE_DATA + (pk_none_s - proof_block)
+STG_PR_KEYS	.equ APP_STAGE_DATA + (pk_keys_s - proof_block)
+PROOF_BLOCK_SIZE	.equ proof_block_end - proof_block
+#if PROOF_BLOCK_SIZE > APP_STAGE_DATA_SIZE
+ .error "the proof screen's strings are longer than APP_STAGE_DATA_SIZE"
+#endif
+
+refuse_block:
+rf_title:
+	.db UI_FONT_CH_50, UI_FONT_CH_72, UI_FONT_CH_6F, UI_FONT_CH_6F, UI_FONT_CH_66, 0
+rf_axiom:
+	.db UI_FONT_CH_61, UI_FONT_CH_6E, UI_FONT_CH_20, UI_FONT_CH_61, UI_FONT_CH_78, UI_FONT_CH_69, UI_FONT_CH_6F, UI_FONT_CH_6D, UI_FONT_CH_20, UI_FONT_CH_68, UI_FONT_CH_61, UI_FONT_CH_73, UI_FONT_CH_20, UI_FONT_CH_6E, UI_FONT_CH_6F, UI_FONT_CH_20, UI_FONT_CH_70, UI_FONT_CH_72, UI_FONT_CH_6F, UI_FONT_CH_6F, UI_FONT_CH_66, 0
+rf_syntax_1:
+	.db UI_FONT_CH_69, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_70, UI_FONT_CH_72, UI_FONT_CH_6F, UI_FONT_CH_76, UI_FONT_CH_65, UI_FONT_CH_73, UI_FONT_CH_20, UI_FONT_CH_61, UI_FONT_CH_20, UI_FONT_CH_73, UI_FONT_CH_79, UI_FONT_CH_6E, UI_FONT_CH_74, UI_FONT_CH_61, UI_FONT_CH_78, 0
+rf_syntax_2:
+	.db UI_FONT_CH_73, UI_FONT_CH_74, UI_FONT_CH_61, UI_FONT_CH_74, UI_FONT_CH_65, UI_FONT_CH_6D, UI_FONT_CH_65, UI_FONT_CH_6E, UI_FONT_CH_74, 0
+rf_large:
+	.db UI_FONT_CH_69, UI_FONT_CH_74, UI_FONT_CH_73, UI_FONT_CH_20, UI_FONT_CH_70, UI_FONT_CH_72, UI_FONT_CH_6F, UI_FONT_CH_6F, UI_FONT_CH_66, UI_FONT_CH_20, UI_FONT_CH_69, UI_FONT_CH_73, UI_FONT_CH_20, UI_FONT_CH_74, UI_FONT_CH_6F, UI_FONT_CH_6F, UI_FONT_CH_20, UI_FONT_CH_6C, UI_FONT_CH_61, UI_FONT_CH_72, UI_FONT_CH_67, UI_FONT_CH_65, 0
+rf_verify_1:
+	.db UI_FONT_CH_74, UI_FONT_CH_68, UI_FONT_CH_65, UI_FONT_CH_20, UI_FONT_CH_70, UI_FONT_CH_72, UI_FONT_CH_6F, UI_FONT_CH_6F, UI_FONT_CH_66, UI_FONT_CH_20, UI_FONT_CH_64, UI_FONT_CH_6F, UI_FONT_CH_65, UI_FONT_CH_73, UI_FONT_CH_20, UI_FONT_CH_6E, UI_FONT_CH_6F, UI_FONT_CH_74, 0
+rf_verify_2:
+	.db UI_FONT_CH_76, UI_FONT_CH_65, UI_FONT_CH_72, UI_FONT_CH_69, UI_FONT_CH_66, UI_FONT_CH_79, 0
+rf_none:
+	.db 0
+rf_back:
+	.db UI_KEY_FONT_CH_42, UI_KEY_FONT_CH_61, UI_KEY_FONT_CH_63, UI_KEY_FONT_CH_6B, 0
+rf_keys:
+	.dw STG_REFUSE_BACK, STG_REFUSE_NONE, STG_REFUSE_NONE, STG_REFUSE_NONE, STG_REFUSE_NONE
+refuse_block_end:
+#if (rf_keys - rf_none) != 6
+ .error "notice_draw takes the title's right text as rf_none, the keys table less 6"
+#endif
+STG_REFUSE_TITLE	.equ APP_STAGE_DATA + (rf_title - refuse_block)
+STG_REFUSE_AXIOM	.equ APP_STAGE_DATA + (rf_axiom - refuse_block)
+STG_REFUSE_SYNTAX_1	.equ APP_STAGE_DATA + (rf_syntax_1 - refuse_block)
+STG_REFUSE_SYNTAX_2	.equ APP_STAGE_DATA + (rf_syntax_2 - refuse_block)
+STG_REFUSE_LARGE	.equ APP_STAGE_DATA + (rf_large - refuse_block)
+STG_REFUSE_VERIFY_1	.equ APP_STAGE_DATA + (rf_verify_1 - refuse_block)
+STG_REFUSE_VERIFY_2	.equ APP_STAGE_DATA + (rf_verify_2 - refuse_block)
+STG_REFUSE_NONE	.equ APP_STAGE_DATA + (rf_none - refuse_block)
+STG_REFUSE_BACK	.equ APP_STAGE_DATA + (rf_back - refuse_block)
+STG_REFUSE_KEYS	.equ APP_STAGE_DATA + (rf_keys - refuse_block)
+REFUSE_BLOCK_SIZE	.equ refuse_block_end - refuse_block
+#if REFUSE_BLOCK_SIZE > APP_STAGE_DATA_SIZE
+ .error "the proof notices' strings are longer than APP_STAGE_DATA_SIZE"
 #endif
 
 about_block:

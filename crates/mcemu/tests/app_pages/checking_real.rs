@@ -39,6 +39,24 @@ pub fn launched(built: &'static Built, row: usize, patch: &[(u16, &[u8])]) -> Ru
     run
 }
 
+/// `launched` with nothing written into the machine, left at the first frame of the Libraries
+/// screen: no counter, no hook.
+pub fn launched_bare(built: &'static Built) -> Run {
+    let mut os = RealOs::boot(&built.file);
+    os.tap(KEY_APPS, 150, 600);
+    os.m.press_key(KEY_2);
+    os.run_ms(20);
+    os.m.release_key(KEY_2);
+    let mut run = Run::from_shell(
+        Shell::over(App::on_real_os_in(os.m, built)),
+        built,
+    );
+    run.run_to("far_ui_blit", WAIT);
+    run.m().resume(1);
+    run.step_us(SETTLE);
+    run
+}
+
 impl Run {
     /// Runs `us` microseconds of emulated time.
     pub fn step_us(&mut self, us: u32) {
