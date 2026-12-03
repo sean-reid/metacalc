@@ -13,8 +13,8 @@ use crate::proof_calls::*;
 use crate::proof_view::*;
 use crate::pw_rom::near;
 
-/// The view whose fm_fit_each costs about the median of ring's 20,000 views (44,673), and the one
-/// that costs most (3,157,826), as (theorem, goal).
+/// The view whose fm_fit_each costs about the median of ring's 20,000 views (44,624), and the one
+/// that costs most (3,158,816), as (theorem, goal).
 const MEDIAN_VIEW: (&str, usize) = ("isrng", 8);
 const WORST_VIEW: (&str, usize) = ("isrng", 48);
 
