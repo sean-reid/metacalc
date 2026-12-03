@@ -1,5 +1,5 @@
 ; The OS calls of the session's two AppVars (try_session.inc), one thin routine each, since no
-; routine off the entry page makes an OS call. The kernel page reaches them through FAR_JUMP_ENTRY
+; routine off the entry page makes an OS call. The Try page reaches them through FAR_JUMP_ENTRY
 ; stubs, which keep A, BC, DE, HL and IY, so each routine sees the registers its OS call takes
 ; and leaves what the call returns. OP1 holds the variable's name where the call reads it. The
 ; session's variables are made, found and deleted here and nowhere else.

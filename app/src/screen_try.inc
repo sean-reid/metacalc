@@ -1,7 +1,9 @@
 ; Kind 10, the proving screen as Proving in crates/mcui/src/screens/proving.rs draws it with set_listless(true):
 ; the goal in up to two rows, "hyps: N" under it, a blank list area and the keys Aply, Hyp, Auto, Undo and Tree.
-; The Try key of the theorem screen pushes it. The routines run on the kernel page beside the engine (eg/) and
-; the session's AppVars (try_session.inc); the entry page has a stub for each. Built: the open of a theorem with no
+; The Try key of the theorem screen pushes it. The routines run on the Try page beside the session's
+; AppVars (try_session.inc); the entry page has a stub for each (screens.inc). The screen calls the engine (eg/), which is on
+; the kernel page, through a stub of far_eg.inc for each entry, which goes to the wrapper of eg_wrappers.inc that loads IX
+; from TY_BASE: every call site holds TY_BASE current and loads no IX of its own. A call destroys IX. Built: the open of a theorem with no
 ; saved proof and of one with a saved proof, which replays in idle slices behind a pending frame
 ; (screen_try_replay.inc), the Candidates view's frame, the Hyps view (screen_try_hyps.inc), the keys that push a
 ; notice and CLEAR, Use and Undo (screen_try_step.inc), and the refusal of a saved proof that uses a theorem marked

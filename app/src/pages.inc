@@ -5,9 +5,10 @@
 ;              far entries of the other four
 ;   1  draw    the canvas (ui/) and fm (fm/); the far entries of the reader
 ;   2  data    the reader (lib/) and the walk (pw/)
-;   3  kernel  the proof kernel (kernel/), the editor's engine (eg/), the session's variables, the Try screen and, in
-;              a build with CHECK_JOB, the check job (check.inc)
-;   4  try     the far code and nothing else
+;   3  kernel  the proof kernel (kernel/), the editor's engine (eg/) with its wrappers for the Try screen
+;              (eg_wrappers.inc) and, in a build with CHECK_JOB, the check job (check.inc)
+;   4  try     the session's variables (try_session.inc) and the Try screen (screen_try.inc) with its stubs
+;              into the engine (far_eg.inc)
 ; A routine on one page calls a routine on another through its far entry, a stub on the caller's
 ; page that loads IX and jumps to farcall.inc's far_pageN for the callee's page N. FAR_JUMP_ENTRY,
 ; FAR_JUMP_DRAW, FAR_JUMP_DATA, FAR_JUMP_KERNEL and FAR_JUMP_TRY are the only places a page number
@@ -16,10 +17,12 @@
 ; and the reader through the stubs of far_job.inc and the entry page calls it through those of
 ; far_check.inc. No routine off the entry page makes an OS call: the session's variables
 ; (try_session.inc) reach the OS through one thin routine each on the entry page (try_os.inc), and
-; the kernel page's stubs to them are FAR_JUMP_ENTRY.
+; page 4's stubs to them are FAR_JUMP_ENTRY. The entry page reaches the session and the Try screen through the stubs of
+; far_try.inc and screens.inc, which are FAR_JUMP_TRY.
 ;
 ; A far call destroys IX, which the reader's own contract keeps: a caller across pages holds
-; nothing in IX over the call.
+; nothing in IX over the call. The engine takes IX = the workspace at every entry, so the Try screen calls an entry
+; through a stub of page 4 (far_eg.inc) to a wrapper on page 3 (eg_wrappers.inc) that loads IX from TY_BASE.
 ;
 ; Pointers: a string or table handed to a routine on another page is in RAM or on that page, since
 ; the callee runs with its own page mapped. The shell's strings are on the entry page, which the

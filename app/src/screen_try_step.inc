@@ -18,7 +18,7 @@
 ;
 ; In: E = the frame's goal byte for Use, TY_FRAME. Out: A = SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_STAY.
 ; Interrupts and ports as the caller had them. Stack, the stub's return address counted, interrupts off: 26 bytes on the
-; stub OS (28 for Undo by replay) and 40 on the reference OS; an interrupt taken adds the handler's frame, 2 bytes on the
+; stub OS (32 for Undo by replay) and 40 on the reference OS; an interrupt taken adds the handler's frame, 2 bytes on the
 ; stub and at most 10 on the reference OS. Destroys every register but IY.
 
 tyu_stay:
