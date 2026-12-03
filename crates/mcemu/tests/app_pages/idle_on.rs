@@ -166,6 +166,24 @@ fn distinct(masks: &[u8]) -> Vec<u8> {
     seen
 }
 
+/// The dips in a window of masks: runs of readings below `level`, counted when a reading at `level` or above comes
+/// before the run and another after it, so the window holds the dip's start and its end.
+fn whole_dips(masks: &[u8], level: u8) -> usize {
+    let mut count = 0;
+    let mut start = None;
+    for (i, &m) in masks.iter().enumerate() {
+        match (m < level, start) {
+            (true, None) => start = Some(i),
+            (false, Some(s)) => {
+                count += usize::from(s > 0);
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    count
+}
+
 fn most_common(masks: &[u8]) -> u8 {
     *distinct(masks)
         .iter()
@@ -223,20 +241,39 @@ fn on_after_the_work_ends_leaves_the_os_state_of_a_plain_wait(real: bool) {
         distinct(&work_masks),
         distinct(&plain_masks)
     );
+    let dips = |masks: &[u8]| (whole_dips(masks, 15), whole_dips(masks, 11));
+    let (work_dips, plain_dips) = (dips(&work_masks), dips(&plain_masks));
+    println!(
+        "{} OS, ON up: whole dips below 15 and below 11 in the window, work {work_dips:?}, none {plain_dips:?}",
+        os_name(real)
+    );
     assert_eq!(
         most_common(&work_masks),
         most_common(&plain_masks),
         "ON up: the interrupt mask"
     );
-    assert_eq!(
-        distinct(&work_masks),
-        distinct(&plain_masks),
-        "ON up: the masks the OS passes through"
-    );
+    let stated: &[u8] = if real { &[8, 9, 11, 13, 15] } else { &[11] };
+    for (masks, what) in [(&work_masks, "work"), (&plain_masks, "none")] {
+        assert_eq!(
+            distinct(masks),
+            stated,
+            "ON up, {what}: the masks the OS passes through"
+        );
+    }
     if real {
-        assert!(
-            distinct(&plain_masks).len() > 1,
-            "the window covers a dip of the mask"
+        for (dips, what) in [(work_dips, "work"), (plain_dips, "none")] {
+            assert!(
+                dips.0 >= 65,
+                "ON up, {what}: {} whole dips below 15",
+                dips.0
+            );
+            assert!(dips.1 >= 1, "ON up, {what}: {} whole dips below 11", dips.1);
+        }
+    } else {
+        assert_eq!(
+            (work_dips, plain_dips),
+            ((0, 0), (0, 0)),
+            "the stub OS's mask never dips"
         );
     }
     let ran = |s: OsState, t: OsState| i32::from(s.timers.0) - i32::from(t.timers.0);

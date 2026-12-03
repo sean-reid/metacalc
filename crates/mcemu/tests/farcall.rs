@@ -305,6 +305,44 @@ fn the_routine_has_the_same_bytes_at_the_same_address_on_every_page() {
     }
 }
 
+/// Each far_pageN stores A in far_a, reads port 6, pushes it and loads the page's number from far_pg + N, and then
+/// reaches the port write at far_cross: `ld (far_a), a`, `in a, (6)`, `push af`, `ld a, (far_pg + N)`, and a `jr
+/// far_cross` or, for far_page2, the fall into it. far_cross starts with `out (6), a`.
+#[test]
+fn each_far_page_entry_loads_its_own_page_number_and_goes_to_the_port_write() {
+    let pages = decode_app(APP).unwrap();
+    let page = &pages[0];
+    let at = |name: &str| usize::from(label(name) - 0x4000);
+    let [a0, a1] = label("far_a").to_le_bytes();
+    let cross = label("far_cross");
+    assert_eq!(
+        page[at("far_cross")..at("far_cross") + 2],
+        [0xD3, 0x06],
+        "out (6), a opens far_cross"
+    );
+    for n in 0..PAGES {
+        let [p0, p1] = (label("far_pg") + n as u16).to_le_bytes();
+        let from = at(&format!("far_page{n}"));
+        assert_eq!(
+            page[from..from + 9],
+            [0x32, a0, a1, 0xDB, 0x06, 0xF5, 0x3A, p0, p1],
+            "far_page{n} loads far_pg + {n} after pushing the port's page"
+        );
+        let next = label(&format!("far_page{n}")) + 9;
+        if n == 2 {
+            assert_eq!(next, cross, "far_page2 falls into far_cross");
+        } else {
+            let jump = page[from + 9..from + 11].to_vec();
+            let to = i32::from(next) + 2 + i32::from(jump[1] as i8);
+            assert_eq!(
+                (jump[0], to),
+                (0x18, i32::from(cross)),
+                "far_page{n} jumps to far_cross"
+            );
+        }
+    }
+}
+
 #[test]
 fn registers_and_every_flag_survive_in_both_directions_from_any_page_to_any_page() {
     for from in 0..PAGES {
