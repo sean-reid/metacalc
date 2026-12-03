@@ -257,8 +257,14 @@ pub fn seeded(real: bool, theorem: &str, steps: &[(u8, u16)], goal: u8) -> (Walk
     );
     w.list.run.shell.app.poke(log + 2, &bytes);
     let len = bytes.len() as u16;
-    assert_eq!(engine(&mut w, KERNEL_PAGE, "eg_open", 0, log + 2, len, work + 2), 0);
-    assert_eq!(engine(&mut w, KERNEL_PAGE, "eg_replay", 0, log + 2, 0, work + 2), 0);
+    assert_eq!(
+        engine(&mut w, KERNEL_PAGE, "eg_open", 0, log + 2, len, work + 2),
+        0
+    );
+    assert_eq!(
+        engine(&mut w, KERNEL_PAGE, "eg_replay", 0, log + 2, 0, work + 2),
+        0
+    );
     let at = frame_addr(&mut w);
     w.list.run.shell.app.poke(at + 5, &[goal]);
     let redraw = if goal == 0xFF { [F5, CLEAR] } else { [F2, F2] };

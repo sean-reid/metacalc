@@ -356,8 +356,7 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
             de: 0x5678,
             hl: at,
         };
-        c.call(TRY_PAGE, label, input, 0x1111, false, false)
-            .tstates
+        c.call(TRY_PAGE, label, input, 0x1111, false, false).tstates
     };
     let (facts, tokens, put) = (part("try_facts"), part("try_tokens"), part("try_put"));
     let clear = stub(&mut c, "try_key_far", KEY_CLEAR, at, false);

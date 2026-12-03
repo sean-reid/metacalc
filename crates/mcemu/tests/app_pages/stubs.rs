@@ -129,7 +129,10 @@ fn every_far_entry_loads_its_routine_and_jumps_to_that_routines_page() {
             .map(|(routine, _)| routine.as_str())
             .collect();
         through_try.sort_unstable();
-        assert_eq!(through_try, TRY_STUBS, "the stubs that go through far_page4");
+        assert_eq!(
+            through_try, TRY_STUBS,
+            "the stubs that go through far_page4"
+        );
         assert_eq!(
             all.len() - expected.len() - TRY_STUBS.len(),
             listed(),
