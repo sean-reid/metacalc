@@ -36,8 +36,4 @@ eg_end:
 #ifdef APP_SCREENS
 #include "screen_try.inc"
 #endif
-#ifdef LIBRARY
-	APP_PAGE_END(PAGE_KERNEL)
-#else
-	APP_PAGE_LAST(PAGE_KERNEL)
-#endif
+	APP_PAGE_FILL(PAGE_KERNEL)

@@ -1,6 +1,7 @@
 ; The second half of the image: the entry page is filled, page 1 holds only the cross-page call,
-; page 2 holds the reader and page 3 the kernel and the check job. A library, if the including file defines LIBRARY
-; and appends one, starts at the page after; without one, the signature follows the last page.
+; page 2 holds the reader, page 3 the kernel and the check job and page 4 the cross-page call. A library, if the
+; including file defines LIBRARY and appends one, starts at the page after; without one, the signature follows the
+; last page.
 	APP_PAGE_FILL(PAGE_ENTRY)
 	APP_PAGE(PAGE_DRAW)
 #include "farcall.inc"
@@ -16,3 +17,4 @@
 	APP_PAGE_FILL(PAGE_DATA)
 #define CHECK_JOB
 #include "page_kernel.inc"
+#include "page_try.inc"

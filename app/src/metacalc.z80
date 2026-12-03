@@ -412,6 +412,7 @@ STAGE_COUNT .equ 0
 #include "page_draw.inc"
 #include "page_data.inc"
 #include "page_kernel.inc"
+#include "page_try.inc"
 
 #ifdef LIBRARY
 .fill 8000h - $, 0
