@@ -25,7 +25,9 @@
 ; try_idle  In: HL = the frame. Out: SCR_STAY with carry clear when nothing is pending; SCR_STAY with carry set while
 ;           steps are left; SCR_REDRAW with carry set once, for the mark; SCR_REDRAW with carry clear when the replay
 ;           ended or failed. Destroys every register but IY.
-;           Interrupts and ports as the caller had them; no OS call but the lookups.
+;           Interrupts and ports as the caller had them; no OS call but the lookups. Stack, the stub's return address counted,
+;           interrupts off: a slice that applies a step, a last one landing included, 34 bytes on the stub OS and 40 on the
+;           reference OS; one that closes by a hypothesis and lands 26 and 40.
 ; ty_phase  In: A = the log's step count, IX = the workspace. Out: A = TYF_REPLAY or TYF_MARK. Destroys BC DE HL.
 
 TY_BUSY_LINE	.equ 4688

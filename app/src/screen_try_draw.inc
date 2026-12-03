@@ -18,8 +18,9 @@
 ;
 ; With scr_patch not 0 the draw is screen_try_part.inc's and writes only the rows the key changed.
 ; In: HL = the frame. Out: nothing. Destroys every register but IY. Interrupts and ports as the caller had them. Stack,
-; the stub's return address counted, interrupts off: 30 bytes on the stub OS and 40 on the reference OS; an interrupt
-; taken adds the handler's frame, 2 bytes on the stub and at most 10 on the reference OS.
+; the stub's return address counted, interrupts off: 30 bytes on the stub OS and 40 on the reference OS in the Candidates
+; view, 32 and 46 in the Hyps view, where the lookup of ts_find under try_hyp_row is the deepest; an interrupt taken adds
+; the handler's frame, 2 bytes on the stub and at most 10 on the reference OS.
 
 TY_WIDTH	.equ 92
 TY_RIGHT	.equ TY_R
