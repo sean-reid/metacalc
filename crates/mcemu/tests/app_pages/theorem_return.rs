@@ -310,32 +310,14 @@ fn a_cursor_the_frame_holds_past_the_statements_is_clamped_by_the_enter() {
     }
     let stack = walker.list.run.shell.app.label("SCR_STACK") + 32;
     walker.list.run.m().load_ram(stack + 4, &[99, 250]);
+    assert_eq!(
+        walker.frame()[4..6],
+        [99, 250],
+        "the frame holds a cursor past the statements"
+    );
     let depth = walker.list.run.depth();
-    let shown = walker.list.shown();
-    walker
-        .list
-        .run
-        .shell
-        .expect_model(shown.clone(), shown.clone());
-    walker
-        .list
-        .run
-        .shell
-        .expect_mask(crate::frame_rig::Mask::Exact(0));
-    walker.tap(F3);
-    walker.list.run.next_blit();
-    walker.list.run.run(300_000);
-    let covered = walker.list.run.shell.frame();
-    walker.list.ui.press(Key::F3);
-    walker.list.ui.press(Key::Clear);
-    walker.list.log.extend([Key::F3, Key::Clear]);
-    let refit = walker.list.shown();
-    walker.list.run.shell.expect_model(covered, refit.clone());
-    walker.tap(CLEAR);
-    let frame = walker.list.run.next_blit();
-    walker.list.run.run(2_000);
+    walker.excursion();
     assert_eq!(walker.list.run.depth(), depth);
-    same_frame("clamped", &frame, &refit);
     assert_eq!(
         walker.frame()[4],
         f.hyps as u8,
@@ -351,7 +333,7 @@ fn a_cursor_the_frame_holds_past_the_statements_is_clamped_by_the_enter() {
         "a cursor the frame holds past the statements is clamped by t",
         (12, 0, 2),
         21,
-        8,
+        9,
     );
 }
 
