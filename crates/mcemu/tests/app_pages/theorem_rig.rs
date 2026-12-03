@@ -638,30 +638,23 @@ impl Walker {
         self.list.var(name)
     }
 
-    /// F2, F3 or F4: the app pushes the stage's notice and the model its own screen; then CLEAR pops
-    /// both and the frames after are compared, the app's after its enter and the model's after its
-    /// refit.
-    pub fn excursion(&mut self, scan: u8, key: Key) {
+    /// F4: the app pushes the Try screen, or its notice when the theorem cannot be proved there, and the model its
+    /// own with no candidates list, which the app does not have yet, every frame compared; then CLEAR pops both and
+    /// the frames after are compared, the app's after its enter and the model's after its refit.
+    pub fn excursion(&mut self) {
         let depth = self.list.run.depth();
         let blits = self.list.run.blits();
-        let notice = model::unavailable(self.built.stage_name(self.stage));
-        let before = self.list.shown();
-        self.list.run.shell.expect_model(before, notice.clone());
-        self.tap(scan);
-        let frame = self.list.run.next_blit();
-        wait_for_blits(&mut self.list, blits + 1);
-        self.list.run.run(2_000);
-        same_frame(&format!("{scan:02X}"), &frame, &notice);
+        self.list.ui.set_listless(true);
+        assert!(self.key(F4, Key::F4), "the Try key draws a screen");
+        assert_ne!(self.list.run.top_kind(), KIND_THEOREM, "a screen is pushed");
         assert_eq!(self.list.run.depth(), depth + 1);
-        assert_eq!(self.list.run.top_kind(), KIND_NOTICE);
-        assert_eq!(self.list.run.blits(), blits + 1);
-        self.list.ui.press(key);
-        self.list.log.push(key);
         assert_eq!(self.list.ui.depth(), depth + 1, "the model pushed a screen");
+        assert_eq!(self.list.run.blits(), blits + 1);
         assert!(self.key(CLEAR, Key::Clear), "the screen comes back");
+        self.list.ui.set_listless(false);
         assert_eq!(self.list.run.top_kind(), KIND_THEOREM);
         assert_eq!(self.list.run.depth(), depth);
         self.mirror = None;
-        self.same_position("after the notice");
+        self.same_position("after the Try screen");
     }
 }

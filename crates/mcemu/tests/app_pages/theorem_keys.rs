@@ -300,7 +300,7 @@ fn a_scroll_key_that_keeps_the_cursor_in_view_leaves_following_on_through_a_fold
         let (scan, key) = keys.next().expect("a fold is made");
         walker.press(scan, key);
     }
-    walker.excursion(F4, Key::F4);
+    walker.excursion();
     assert_theorem_walk(
         "a scroll key that keeps the cursor in view leaves following ",
         (12, 5, 2),
@@ -332,7 +332,7 @@ pub fn onto_a_hidden_node(walker: &mut Walker, skip: usize) {
             );
         }
     }
-    walker.excursion(F4, Key::F4);
+    walker.excursion();
     let (s, node) = cursor(walker);
     assert!(
         walker.mirror().hides(s, node),

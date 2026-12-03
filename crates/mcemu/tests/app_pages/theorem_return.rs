@@ -1,4 +1,4 @@
-//! What happens around the theorem screen: the notices the soft keys push and the refit after them,
+//! What happens around the theorem screen: the screen the Try key pushes and the refit after it,
 //! CLEAR back to the list and to Libraries, an auto power down, a theorem opened right after a check
 //! and with a failing fm_open, and a frame the refit has to clamp.
 
@@ -147,7 +147,7 @@ pub fn is_in_state(walker: &mut Walker, n: usize, hyps: usize, how: &str) {
 }
 
 #[test]
-fn each_soft_key_pushes_the_notice_and_the_frame_after_it_is_the_models_refit() {
+fn the_try_key_pushes_a_screen_and_the_frame_after_it_is_the_models_refit() {
     reset_kinds();
     let built = with_library();
     let lib = lib_of(built);
@@ -157,7 +157,7 @@ fn each_soft_key_pushes_the_notice_and_the_frame_after_it_is_the_models_refit() 
         is_in_state(&mut walker, n, f.hyps, how);
         let before = walker.frame();
         let total = walker.var16("TV_TOTAL");
-        walker.excursion(F3, Key::F3);
+        walker.excursion();
         if how.starts_with("unfolded") {
             assert!(total > f.rows, "{how}: the folds made add rows");
         }
@@ -173,7 +173,7 @@ fn each_soft_key_pushes_the_notice_and_the_frame_after_it_is_the_models_refit() 
         }
     }
     assert_theorem_walk(
-        "each soft key pushes the notice and the frame after it is th",
+        "the try key pushes a screen and the frame after it is the m",
         (99, 40, 14),
         202,
         63,
