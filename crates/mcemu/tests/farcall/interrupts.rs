@@ -192,7 +192,17 @@ fn an_interrupt_at_every_instruction_boundary_of_the_routine_changes_nothing() {
             println!("{handler:?}, {}: {taken} boundaries", call.msg());
             assert!(taken >= 15, "{taken} boundaries");
         }
-        for (from, via) in [(0, 1), (1, 1), (2, 1), (3, 1), (0, 3), (2, 3), (4, 1), (0, 4), (3, 4)] {
+        for (from, via) in [
+            (0, 1),
+            (1, 1),
+            (2, 1),
+            (3, 1),
+            (0, 3),
+            (2, 3),
+            (4, 1),
+            (0, 4),
+            (3, 4),
+        ] {
             let call = Nest {
                 from,
                 via,
