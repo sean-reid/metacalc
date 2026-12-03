@@ -61,10 +61,10 @@ TS_SLACK        .equ 1      ; the byte store_open also keeps free
 TS_MAGIC        .equ $A5
 TS_STEPS        .equ 12     ; the step count in the log's header
 
-ts_flag         .equ SCR_VARS + SCR_VARS_SIZE - 3
-ts_num          .equ ts_flag + 1
+ts_flag         .equ (SCR_VARS + SCR_VARS_SIZE - SESSION_VARS_SIZE)
+ts_num          .equ (ts_flag + 1)
 #ifdef LIBRARY
-#if (SCR_USED + CK_USED) > (SCR_VARS_SIZE - 3)
+#if (SCR_USED + CK_USED) > (SCR_VARS_SIZE - SESSION_VARS_SIZE)
  .error "the session's three bytes overlap the check job's variables"
 #endif
 #endif
