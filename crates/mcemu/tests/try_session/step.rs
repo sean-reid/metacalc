@@ -40,7 +40,7 @@ pub fn engine(c: &mut Caller, entry: &str, a: u8, hl: u16, bc: u16, de: u16, ix:
         bc,
         de,
     };
-    c.call(KERNEL_PAGE, entry, input, ix, false, false)
+    c.call(KERNEL_PAGE, entry, input, ix, false, true)
 }
 
 /// The app's frame for theorem `n` on a caller, entered, with the session open.
@@ -226,6 +226,7 @@ fn what_a_step_its_parts_and_undo_cost(real: bool) {
     let append = part(&mut c, "eg_log_append", 0x80, log, 0x4000);
     let following = part(&mut c, "eg_following", 0, 0, 0);
     let screen = part(&mut c, "eg_log_screen", 0xFF, log, 0);
+    let both_calls = c.engine_calls(&following) + c.engine_calls(&screen);
     let (mut c, at2) = entered(real, built(), one);
     stub(&mut c, "try_key_far", KEY_F2, at2, false);
     let used = stub(&mut c, "try_key_far", KEY_ENTER, at2, false);
@@ -273,7 +274,7 @@ fn what_a_step_its_parts_and_undo_cost(real: bool) {
         account.holds(what, back.tstates, c.engine_calls(back));
     }
     let both = following.tstates + screen.tstates;
-    FOLLOWING.holds("the following goal and the log screen", both, 0);
+    FOLLOWING.holds("the following goal and the log screen", both, both_calls);
 }
 twin!(
     costs_use_stub,

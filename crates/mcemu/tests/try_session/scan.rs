@@ -47,6 +47,7 @@ struct Open {
     stack: u16,
     tstates: u32,
     scan: u32,
+    scan_calls: u32,
     calls: u32,
     scan_carry: bool,
     frame: Vec<u8>,
@@ -86,12 +87,13 @@ fn open(real: bool, steps: u16, mark: u8) -> Open {
         de: 0x5678,
         hl: frame_at,
     };
-    let scan = c.call(TRY_PAGE, "ty_failed", input, 0x1111, false, false);
+    let scan = c.call(TRY_PAGE, "ty_failed", input, 0x1111, false, true);
     Open {
         status: enter.status(),
         stack: depth(&enter),
         tstates: enter.tstates,
         scan: scan.tstates,
+        scan_calls: c.engine_calls(&scan),
         calls: c.engine_calls(&enter),
         scan_carry: scan.regs.af & 1 != 0,
         frame,
@@ -132,7 +134,7 @@ fn the_scan_costs_what_it_prints_a_step(real: bool) {
             o.tstates
         );
         assert!(!o.scan_carry);
-        scan.holds("the scan", o.scan, 0);
+        scan.holds("the scan", o.scan, o.scan_calls);
         enter.holds("the enter", o.tstates, o.calls);
     }
 }
