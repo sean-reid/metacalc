@@ -154,9 +154,10 @@ fn on_state(real: bool, work: bool) -> (OsState, OsState, Vec<u8>) {
 
 /// The OS drops a bit of the interrupt mask for a moment once in about 640 ms, so one
 /// reading of the mask lands in that dip or not by the phase the wait began in. The mask of a wait
-/// is read over 800 ms, more than a period.
-const MASK_STEP: u32 = 20_000;
-const MASK_SAMPLES: usize = 40;
+/// is read every millisecond over 800 ms, more than a period: a dip is shorter than 5 ms, and a
+/// coarser step misses it or one of its levels by the phase.
+const MASK_STEP: u32 = 1_000;
+const MASK_SAMPLES: usize = 800;
 
 fn distinct(masks: &[u8]) -> Vec<u8> {
     let mut seen = masks.to_vec();
