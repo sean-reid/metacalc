@@ -392,7 +392,8 @@ fn the_code_pages_stay_within_their_ceilings() {
 }
 
 /// The app with no library builds, which the exporter allows only if its last page holds 1024 bytes with the signature.
-/// The page's own code is under that, so page_try.inc pads it; this fails when the code grows past it and the pad is dead.
+/// The page's own code is under that, so page_try.inc pads it to 928 bytes; this fails when the code grows past it and the
+/// pad is dead, and when the built page does not end at the pad and the signature.
 #[test]
 fn the_app_with_no_library_builds_with_the_try_page_padded_for_the_exporter() {
     let built = plain();
@@ -402,6 +403,16 @@ fn the_app_with_no_library_builds_with_the_try_page_padded_for_the_exporter() {
         built.used[4] + 96 < 1024,
         "the Try page holds {} bytes with no library: the pad in page_try.inc is not needed",
         built.used[4]
+    );
+    let (used, pad, signature) = (built.used[4] as usize, 928, 96);
+    assert_eq!(
+        pages[4].len(),
+        pad + signature,
+        "the last page ends where the pad and the signature put it"
+    );
+    assert!(
+        pages[4][used..pad].iter().all(|&b| b == 0),
+        "the pad is zeros from the code's end to byte {pad}"
     );
 }
 

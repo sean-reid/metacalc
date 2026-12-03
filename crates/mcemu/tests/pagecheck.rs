@@ -332,10 +332,18 @@ fn the_app_shows_every_step_ok_on_the_reference_os() {
 
 /// The 64 byte area the di step runs its stack in, and the stack's top, as the probe defines them.
 const STACK_AREA: u16 = 0xFFA0;
+const STACK_AREA_SIZE: u16 = 64;
+/// The crossings open at once in test_nest4 (0, 4, 3, 1, 2, 0), each the call's return, the saved page word and the
+/// return into far_cross: 6 bytes.
+const NESTED_CROSSINGS: u16 = 5;
+const CROSSING_BYTES: u16 = 6;
+/// What the probe pushes under the first crossing: the return into test_di's call of passes, the push of BC, the
+/// return into passes' call of pass and the return into pass's call of test_nest4.
+const PROBE_BYTES: u16 = 8;
 const STACK_TOP: u16 = 0xFFE0;
 
 #[test]
-fn the_di_steps_deepest_stack_write_stays_inside_its_area_by_exactly_26_bytes() {
+fn the_di_steps_deepest_stack_write_stays_inside_its_area_by_the_area_less_the_chain() {
     let mut m = in_the_di_step();
     assert_eq!(m.in_port(0x05), 3, "page 3 is mapped in bank C");
     m.watch_writes(0xFF00, 0x100);
@@ -364,9 +372,15 @@ fn the_di_steps_deepest_stack_write_stays_inside_its_area_by_exactly_26_bytes() 
         lowest >= STACK_AREA,
         "a write at {lowest:04X} is below the area"
     );
+    let chain = NESTED_CROSSINGS * CROSSING_BYTES + PROBE_BYTES;
+    assert_eq!(
+        STACK_TOP - lowest,
+        chain,
+        "the deepest write is the chain: five crossings and the probe's own words"
+    );
     assert_eq!(
         lowest - STACK_AREA,
-        26,
-        "the margin under the deepest write, in bytes"
+        STACK_AREA_SIZE - chain,
+        "the margin under the deepest write is the area less the chain"
     );
 }
