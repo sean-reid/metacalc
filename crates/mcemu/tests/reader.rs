@@ -71,6 +71,13 @@ mod reads;
 mod refs;
 #[path = "reader/safety.rs"]
 mod safety;
+#[path = "reader/scan.rs"]
+mod scan;
+#[path = "reader/scan_edges.rs"]
+mod scan_edges;
+#[allow(dead_code)]
+#[path = "common/scanlib.rs"]
+mod scanlib;
 #[path = "reader/secrig.rs"]
 mod secrig;
 #[path = "reader/sections.rs"]

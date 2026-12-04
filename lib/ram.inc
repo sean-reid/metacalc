@@ -134,3 +134,6 @@ LIB_ERR_TABLE       .equ 7
 LIB_ERR_SECTION     .equ 8
 LIB_ERR_NONE        .equ 9
 LIB_ERR_GLYPHS      .equ 10
+LIB_SCAN_MORE       .equ 11
+LIB_SCAN_END        .equ 12
+LIB_SCAN_REFUSED    .equ 13
