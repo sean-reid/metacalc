@@ -22,10 +22,12 @@
 ; symbols after the typecode, a term that is not used up. A term of at most TY_TERM_ROOM bytes holds at most
 ; TY_IDS_MAX unknowns, so the ids never pass their room. Reads TY_VARS, the term and the workspace's arity table;
 ; writes TY_VARS, the part of APP_BUF between TY_TOK and TY_STACK_TOP, and R. The reader's calls come with the interrupt
-; state and ports 5 and 7 as the caller had them and the builder changes none: interrupts are off in the draw, the
-; only caller. Destroys every register but IY. Stack, counted from the draw's entry as its tests count it, with the
-; far stub's return address and the crossing's 4 bytes in it: at most 32 bytes, in the reader's read under tt_expand,
-; on both OSes, since the reader is the same code. The tokens and the work stack share the 238 bytes of APP_BUF, so a
+; state and ports 5 and 7 as the caller had them and the builder changes none. The draw, the only caller, has them on
+; in every draw but the first (metacalc.z80 calls scr_draw as the key or the idle left them). Destroys every register but
+; IY. Stack, counted from the draw's entry as its tests count it, interrupts off, with the far stub's return address and
+; the crossing's 4 bytes in it: at most 32 bytes, in the reader's read under tt_expand,
+; on both OSes, since the reader is the same code; an interrupt taken adds the handler's frame, 2 bytes on the stub OS and
+; at most 10 on the reference OS. The tokens and the work stack share the 238 bytes of APP_BUF, so a
 ; goal of 239 tokens is refused (238 are drawn with nothing pending, fewer with a deep work stack) where the model's
 ; caps hold 255: the calculator draws the ellipsis row and the model the goal. No goal of the replays of prop, pred or
 ; ring has more than 148 tokens or 153 bytes of term.
