@@ -92,11 +92,11 @@ pub fn cursor_to(w: &mut Walker, label: &str) {
 /// What a refused or accepted key can change, by the label file: the session below the tops of its tables and its
 /// variables, the engine's copy and the variable that says whether it is valid, and the log.
 pub struct Snap {
-    session: Vec<u8>,
+    pub session: Vec<u8>,
     head: Vec<u8>,
     copy: Vec<u8>,
     state: u8,
-    log: Option<(u16, Vec<u8>)>,
+    pub log: Option<(u16, Vec<u8>)>,
 }
 
 pub fn snap(w: &mut Walker, n: usize) -> Snap {
