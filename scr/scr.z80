@@ -19,7 +19,8 @@
 ; stack changes:
 ;   enter  in HL = frame. out A = 0, or a nonzero status when the screen cannot be built.
 ;   draw   in HL = frame. Draws the frame into the canvas: all of it when scr_patch is 0, and
-;          otherwise as Partial draws below says.
+;          otherwise as Partial draws below says. A kind may leave the frame buffer as it is while
+;          the picture on it is the one to show (screen_proof.inc, the pending frame).
 ;   key    in A = the key (a KEY_ code), B = its character for KEY_LETTER, HL = frame.
 ;          out A = SCR_STAY, SCR_REDRAW, SCR_PUSH (the new frame's 16 bytes are in scr_new),
 ;          SCR_POP, or SCR_JUMP (DE = the assertion to land on). Any other value is SCR_STAY.

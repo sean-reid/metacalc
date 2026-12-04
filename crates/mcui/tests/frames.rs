@@ -149,7 +149,7 @@ fn a_notice_wraps_at_word_boundaries() {
 }
 
 #[test]
-fn a_rejected_theorem_has_no_proof_to_read() {
+fn a_rejected_theorem_whose_stored_proof_is_malformed_is_a_notice() {
     let mut ui = support::rejected_ui();
     open(&mut ui, "a1i");
     press(&mut ui, &[F3]);

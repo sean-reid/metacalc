@@ -279,10 +279,10 @@ fn a_notice_number_past_the_tables_draws_the_error_notice() {
     let mut shell = booted(plain(), Enter::Real);
     shell.tap(F1);
     let at = shell.app.label("SCR_STACK") + 16 + 1;
-    shell.app.poke(at, &[9]);
+    shell.app.poke(at, &[10]);
     let blits = shell.blits();
     shell.power_down();
     shell.tap(F4);
     assert_eq!(shell.blits(), blits + 1);
-    shell.shows("a notice numbered 9", &model::error(0));
+    shell.shows("a notice numbered 10", &model::error(0));
 }

@@ -6,7 +6,7 @@ use crate::libs::{LIBRARIES, shipped};
 use crate::proofs::*;
 use crate::rig::*;
 use crate::sources::{equality_source, syntax_source};
-use crate::statement::{Built, Context, NoTree};
+use crate::statement::{Built, Context, Fault};
 use crate::support::*;
 use mcpack::library::{Library, Node, decode};
 
@@ -88,15 +88,15 @@ pub fn wanted_in(
     table: &Table,
     g: usize,
     _library: &Library,
-) -> Result<Want, NoTree> {
+) -> Result<Want, Fault> {
     let row = &table.rows[g];
     if row.by & 0x8000 != 0 {
         let rank = usize::from(row.by & 0x7FFF);
-        let built = ctx.hypothesis(n, rank).ok_or(NoTree(n))?;
+        let built = ctx.hypothesis(n, rank).ok_or(Fault::NoTree(n))?;
         return Ok(want_of(ctx, &built, 1, (rank - 1) as u8, 1));
     }
     if g == table.rows.len() - 1 {
-        let root = ctx.root(n).ok_or(NoTree(n))?;
+        let root = ctx.root(n).ok_or(Fault::NoTree(n))?;
         return Ok(want_of(ctx, &root, 2, 0, 1));
     }
     let built = ctx.replacement(proof, row)?;

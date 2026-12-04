@@ -36,6 +36,7 @@ fn editor() -> Editor {
         replayed: 0,
         undone: 0,
         barred: HashMap::new(),
+        listless: false,
     }
 }
 

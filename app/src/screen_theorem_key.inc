@@ -5,14 +5,14 @@
 ; In: A = the key, HL = the frame.
 theorem_key:
 	ld c, a
+	cp KEY_F4
+	jr z, tk_try
 	ld a, (TV_LARGE)
 	or a
 	jr z, tk_main
 	ld a, c
 	cp KEY_F2
 	jr z, tk_dist
-	cp KEY_F4
-	jr z, tk_notice
 	cp KEY_CLEAR
 	jr z, tk_pop
 	jr tk_stay
@@ -25,8 +25,8 @@ tk_main:
 	cp KEY_F2
 	jr c, tk_work
 	jr z, tk_dist
-	cp KEY_F5
-	jr c, tk_notice
+	cp KEY_F3
+	jr z, tk_why
 tk_quiet:
 	push hl
 	ld de, 8
@@ -46,12 +46,12 @@ tk_pop:
 tk_dist:
 	ld a, KIND_DIST
 	jp theorem_push_kind
-tk_notice:
-	inc hl
-	ld c, (hl)
-	ld b, NOTICE_LIST
-	ld a, KIND_NOTICE
-	jp screen_push_param
+tk_try:
+	ld a, KIND_TRY
+	jp theorem_push_kind
+tk_why:
+	ld a, KIND_PROOF
+	jp theorem_push_kind
 tk_work:
 	ld a, c
 	ld (TV_KEY), a

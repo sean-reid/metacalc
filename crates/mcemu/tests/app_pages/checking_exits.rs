@@ -1,6 +1,7 @@
 //! How a check ends other than by running out: ON as a tap between two steps and as a press held
 //! through a kernel call, and a power down after the end.
 
+use crate::app::KERNEL_PAGE;
 use crate::checking_frames::*;
 use crate::checkrig::*;
 use crate::shellrig::*;
@@ -31,26 +32,32 @@ pub fn settled(run: &mut Run) -> usize {
 fn on_between_two_steps_and_on_held_through_a_kernel_call_both_stop_the_check() {
     // Between two steps: the blit is followed by the idle point.
     let mut run = mid_check();
-    let (done, verifies) = (settled(&mut run), run.verifies());
+    let (done, calls) = (settled(&mut run), run.kernel_calls());
     assert_eq!(done, EVERY);
     run.m().press_key(Machine::KEY_ON);
     run.next_blit();
     assert_eq!(run.depth(), 1, "popped");
-    assert_eq!(run.verifies(), verifies, "no kernel call was made");
+    assert_eq!(
+        run.kernel_calls(),
+        ended(calls),
+        "no kernel call was made but check_end's reset"
+    );
     assert_eq!(settled(&mut run), done);
     assert_eq!(usize::from(run.next_number()), done);
     assert_eq!(run.byte("APP_ON"), 0, "the idle call cleared it");
     run.m().release_key(Machine::KEY_ON);
     // Held through a kernel call: the verify is entered and answers CK_PAUSED.
     let mut run = mid_check();
-    run.run_to("far_kernel_verify", WAIT);
+    run.run_to_on(KERNEL_PAGE, "kernel_verify", WAIT);
     run.m().press_key(Machine::KEY_ON);
     run.next_blit();
     assert_eq!(run.depth(), 1, "popped");
+    let mut stopped = ended(calls);
+    stopped[0] += 1;
     assert_eq!(
-        run.verifies(),
-        verifies + 1,
-        "the verify was called and stopped"
+        run.kernel_calls(),
+        stopped,
+        "the verify was called and stopped, check_end reset the kernel"
     );
     assert_eq!(
         settled(&mut run),
@@ -73,7 +80,7 @@ fn on_between_two_steps_and_on_held_through_a_kernel_call_both_stop_the_check() 
 /// before the next step, "next" is the first assertion not verified and no kernel call is made.
 /// `run` is in the middle of the steps.
 pub fn an_on_tap_between_two_idle_points_stops_the_check(run: &mut Run, name: &str) {
-    let (done, verifies) = (settled(run), run.verifies());
+    let (done, calls) = (settled(run), run.kernel_calls());
     assert_eq!(run.depth(), 2, "{name}: the screen is open");
     assert!(!run.on_flag(), "{name}: no flag yet");
     run.run_to("app_idle", WAIT);
@@ -88,7 +95,11 @@ pub fn an_on_tap_between_two_idle_points_stops_the_check(run: &mut Run, name: &s
     run.next_blit();
     assert_eq!(run.depth(), 1, "{name}: popped");
     assert_eq!(run.top_kind(), KIND_LIBRARIES, "{name}");
-    assert_eq!(run.verifies(), verifies, "{name}: no kernel call was made");
+    assert_eq!(
+        run.kernel_calls(),
+        ended(calls),
+        "{name}: no kernel call was made but check_end's reset"
+    );
     assert_eq!(settled(run), done, "{name}: nothing was written");
     assert_eq!(
         usize::from(run.next_number()),
@@ -123,7 +134,7 @@ fn a_power_down_after_the_end_is_refreshed_from_the_table_with_no_crc_run() {
         }
     };
     run.m().release_key(F2);
-    let (crc, verifies) = (run.crc_calls(), run.verifies());
+    let (crc, calls) = (run.crc_calls(), run.kernel_calls());
     assert_eq!(crc.0, 1, "the CRC run began once");
     assert!(crc.1 >= 1);
     let want = checking_model(built, &values, 0);
@@ -140,8 +151,14 @@ fn a_power_down_after_the_end_is_refreshed_from_the_table_with_no_crc_run() {
         blits + 1,
         "one frame, the refresh, and no step after it"
     );
-    assert_eq!(run.crc_calls(), crc, "no CRC run");
-    assert_eq!(run.verifies(), verifies, "no step");
+    let mut woken = calls;
+    woken[3] += 1;
+    woken[4] += 1;
+    assert_eq!(
+        run.kernel_calls(),
+        woken,
+        "the wake began the job again, one reset and one init, and made no verify, CRC or refs call"
+    );
     assert_eq!((run.depth(), run.top_kind()), (2, KIND_CHECKING));
     assert_eq!(run.values().unwrap(), values, "the table is as it was");
     run.run(2_000_000);

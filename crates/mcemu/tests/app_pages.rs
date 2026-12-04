@@ -1,4 +1,4 @@
-//! The real metacalc.8xk, four code pages and a library, started through `launch` on the stub OS
+//! The real metacalc.8xk, five code pages and a library, started through `launch` on the stub OS
 //! and called from the entry page and from the draw page. Nothing stands in for a routine: the
 //! pages are what `make -C app` builds, the frames are compared with the host model's canvas, and
 //! the reader's answers with the library's own contents.
@@ -17,6 +17,14 @@ mod checking_chunks;
 mod checking_cost;
 #[path = "app_pages/checking_depth.rs"]
 mod checking_depth;
+#[path = "app_pages/checking_entries.rs"]
+mod checking_entries;
+#[path = "app_pages/checking_entries_begin.rs"]
+mod checking_entries_begin;
+#[path = "app_pages/checking_entries_end.rs"]
+mod checking_entries_end;
+#[path = "app_pages/checking_entries_step.rs"]
+mod checking_entries_step;
 #[path = "app_pages/checking_errors.rs"]
 mod checking_errors;
 #[path = "app_pages/checking_exits.rs"]
@@ -49,6 +57,8 @@ mod checking_real_forced;
 mod checking_returns;
 #[path = "app_pages/checking_rows.rs"]
 mod checking_rows;
+#[path = "app_pages/checking_stack.rs"]
+mod checking_stack;
 #[path = "app_pages/checking_whole.rs"]
 mod checking_whole;
 #[path = "app_pages/checkrig.rs"]
@@ -134,6 +144,9 @@ mod dist_then;
 mod dist_watch;
 #[path = "app_pages/draw.rs"]
 mod draw;
+#[allow(dead_code)]
+#[path = "try_session/rig.rs"]
+mod eg_caller;
 #[path = "common/exit_kit.rs"]
 mod exit_kit;
 #[allow(dead_code)]
@@ -150,6 +163,8 @@ mod frame_rig;
 #[allow(dead_code)]
 #[path = "common/guard.rs"]
 mod guard;
+#[path = "app_pages/handled.rs"]
+mod handled;
 #[path = "app_pages/idle.rs"]
 mod idle;
 #[path = "app_pages/idle_appon.rs"]
@@ -282,6 +297,8 @@ mod list_wait;
 mod numbers;
 #[path = "common/refs.rs"]
 mod oracle;
+#[path = "common/page_labels.rs"]
+mod page_labels;
 #[path = "app_pages/patch_cost.rs"]
 mod patch_cost;
 #[path = "app_pages/patch_flag.rs"]
@@ -290,22 +307,73 @@ mod patch_flag;
 mod power;
 #[path = "app_pages/profile.rs"]
 mod profile;
+#[path = "app_pages/proof_busy.rs"]
+mod proof_busy;
 #[path = "app_pages/proof_calls.rs"]
 mod proof_calls;
 #[path = "app_pages/proof_caps.rs"]
 mod proof_caps;
+#[path = "app_pages/proof_cost_lib.rs"]
+mod proof_cost_lib;
+#[path = "app_pages/proof_cost_meter.rs"]
+mod proof_cost_meter;
+#[path = "app_pages/proof_cost_parts.rs"]
+mod proof_cost_parts;
+#[path = "app_pages/proof_cost_rom.rs"]
+mod proof_cost_rom;
+#[path = "app_pages/proof_depth.rs"]
+mod proof_depth;
+#[path = "app_pages/proof_ellipsis.rs"]
+mod proof_ellipsis;
 #[path = "app_pages/proof_gen.rs"]
 mod proof_gen;
+#[path = "app_pages/proof_libs.rs"]
+mod proof_libs;
+#[path = "app_pages/proof_marks.rs"]
+mod proof_marks;
+#[path = "app_pages/proof_notices.rs"]
+mod proof_notices;
+#[path = "app_pages/proof_off.rs"]
+mod proof_off;
 #[path = "app_pages/proof_order.rs"]
 mod proof_order;
+#[path = "app_pages/proof_partial.rs"]
+mod proof_partial;
+#[path = "app_pages/proof_paths.rs"]
+mod proof_paths;
 #[path = "app_pages/proof_pins.rs"]
 mod proof_pins;
+#[path = "app_pages/proof_refresh.rs"]
+mod proof_refresh;
+#[path = "app_pages/proof_refusals.rs"]
+mod proof_refusals;
+#[path = "app_pages/proof_rig.rs"]
+mod proof_rig;
+#[path = "app_pages/proof_shell_walk.rs"]
+mod proof_shell_walk;
+#[path = "app_pages/proof_slow.rs"]
+mod proof_slow;
+#[path = "app_pages/proof_smoke.rs"]
+mod proof_smoke;
+#[path = "app_pages/proof_states.rs"]
+mod proof_states;
+#[path = "app_pages/proof_tall.rs"]
+mod proof_tall;
+#[path = "app_pages/proof_tc.rs"]
+mod proof_tc;
 #[path = "app_pages/proof_view.rs"]
 mod proof_view;
 #[path = "app_pages/proof_view_rom.rs"]
 mod proof_view_rom;
+#[path = "app_pages/proof_walk.rs"]
+mod proof_walk;
+#[path = "app_pages/proof_watch.rs"]
+mod proof_watch;
 #[path = "app_pages/proof_widths.rs"]
 mod proof_widths;
+#[allow(dead_code)]
+#[path = "common/proofs.rs"]
+mod proofs;
 #[path = "app_pages/pw_goal_rom.rs"]
 mod pw_goal_rom;
 #[path = "app_pages/pw_rom.rs"]
@@ -316,6 +384,12 @@ mod real;
 mod realos;
 #[path = "common/regions.rs"]
 mod regions;
+#[path = "app_pages/rig_block.rs"]
+mod rig_block;
+#[path = "app_pages/rig_guards.rs"]
+mod rig_guards;
+#[path = "app_pages/rig_ram.rs"]
+mod rig_ram;
 #[path = "app_pages/rig_rest.rs"]
 mod rig_rest;
 #[path = "app_pages/room.rs"]
@@ -390,6 +464,18 @@ mod store_pages;
 mod store_rule;
 #[path = "app_pages/stubs.rs"]
 mod stubs;
+#[path = "app_pages/stubs_bodies.rs"]
+mod stubs_bodies;
+#[path = "app_pages/stubs_eg.rs"]
+mod stubs_eg;
+#[path = "app_pages/stubs_eg_run.rs"]
+mod stubs_eg_run;
+#[path = "app_pages/stubs_job.rs"]
+mod stubs_job;
+#[path = "app_pages/stubs_scan.rs"]
+mod stubs_scan;
+#[path = "app_pages/sweep_rig.rs"]
+mod sweep_rig;
 #[path = "app_pages/table.rs"]
 mod table;
 #[path = "app_pages/theorem_caps.rs"]
@@ -452,6 +538,46 @@ mod theorem_watch;
 mod tick;
 #[path = "app_pages/timer_spacing.rs"]
 mod timer_spacing;
+#[path = "app_pages/try_exact.rs"]
+mod try_exact;
+#[path = "app_pages/try_mark.rs"]
+mod try_mark;
+#[path = "app_pages/try_moves.rs"]
+mod try_moves;
+#[path = "app_pages/try_notices.rs"]
+mod try_notices;
+#[path = "app_pages/try_open.rs"]
+mod try_open;
+#[path = "app_pages/try_part.rs"]
+mod try_part;
+#[path = "app_pages/try_part_cost.rs"]
+mod try_part_cost;
+#[path = "app_pages/try_part_frames.rs"]
+mod try_part_frames;
+#[path = "app_pages/try_pending.rs"]
+mod try_pending;
+#[path = "app_pages/try_refuse.rs"]
+mod try_refuse;
+#[path = "app_pages/try_ring_cost.rs"]
+mod try_ring_cost;
+#[path = "app_pages/try_sample.rs"]
+mod try_sample;
+#[path = "app_pages/try_screen.rs"]
+mod try_screen;
+#[path = "app_pages/try_sweeps.rs"]
+mod try_sweeps;
+#[path = "app_pages/try_sweeps_ship.rs"]
+mod try_sweeps_ship;
+#[path = "app_pages/try_undo_bad.rs"]
+mod try_undo_bad;
+#[path = "app_pages/try_use.rs"]
+mod try_use;
+#[path = "app_pages/try_views.rs"]
+mod try_views;
+#[path = "app_pages/try_wake.rs"]
+mod try_wake;
+#[path = "app_pages/try_watch.rs"]
+mod try_watch;
 #[path = "app_pages/wide_cost.rs"]
 mod wide_cost;
 

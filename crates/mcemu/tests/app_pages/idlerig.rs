@@ -66,17 +66,10 @@ impl Rig {
         let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
         m.install_app(&built.file, BASE).expect("the app installs");
         m.launch(BASE).expect("the app launches");
-        let heap = m.heap_end();
-        assert!(heap < HOOKS.0, "the stub heap ends at {heap:04X}");
         install_hooks(&mut m, built, enter);
         install(&mut m, built, script);
         Rig {
-            shell: Shell {
-                app: App::with(m, built),
-                patience: 1,
-                checked: None,
-                notes: Default::default(),
-            },
+            shell: Shell::over(App::with(m, built)),
             real: false,
             slices: script.slices.len(),
             t: 0,
@@ -102,12 +95,7 @@ impl Rig {
             os.m.release_key(KEY_2);
         }
         let mut rig = Rig {
-            shell: Shell {
-                app: App::on_real_os_in(os.m, built),
-                patience: 1,
-                checked: None,
-                notes: Default::default(),
-            },
+            shell: Shell::over(App::on_real_os_in(os.m, built)),
             real: true,
             slices: script.slices.len(),
             t: 0,

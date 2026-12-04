@@ -9,15 +9,19 @@ use mcpack::library::{Step, decode};
 
 pub const BLOCK_AT: u16 = 0xA100;
 pub const MARK: u8 = 0xE5;
+/// What pw_find may write: 16 bytes, 31 subgoal numbers and 31 places of 3 bytes.
+pub const FIND_BLOCK: usize = 140;
 const LIB_PROOF_MEDIAN: u32 = 17_871;
 const LIB_PROOF_WORST: u32 = 42_913;
 pub const WALK_MEDIAN: u32 = 73_435;
 const WALK_WORST: u32 = 1_273_106;
 const PER_STEP: u32 = 2_894;
-const SLICE_START: u32 = 105_154;
-const SLICE_MORE: u32 = 106_243;
-pub const FIND_DEEPEST: u32 = 46_385;
+const SLICE_START: u32 = 105_249;
+const SLICE_MORE: u32 = 106_307;
+pub const FIND_DEEPEST: u32 = 46_485;
 const FIND_WIDEST: u32 = 26_951;
+/// The dearest find at a node that has subgoals, in tfrlem9 and tz7.44-2, with its subgoal count.
+const FIND_PARENT: [(u32, u8); 2] = [(45_892, 1), (26_458, 1)];
 pub const MORE: u8 = 45;
 pub const SYNTAX: u8 = 42;
 
@@ -91,7 +95,7 @@ fn more(app: &mut App, budget: u16) -> Done {
 }
 
 fn find(app: &mut App, place: u32) -> Done {
-    app.poke(BLOCK_AT, &[MARK; 47]);
+    app.poke(BLOCK_AT, &[MARK; FIND_BLOCK]);
     call(
         app,
         "far_pw_find",
@@ -235,23 +239,44 @@ fn what_the_proof_walk_costs_through_its_far_entries_on_the_reference_os_is_prin
     near("worst start", start_worst, SLICE_START);
     near("worst continue", more_worst, SLICE_MORE);
 
-    for (label, pin) in [("tfrlem9", FIND_DEEPEST), ("tz7.44-2", FIND_WIDEST)] {
+    for (at, (label, pin)) in [("tfrlem9", FIND_DEEPEST), ("tz7.44-2", FIND_WIDEST)]
+        .into_iter()
+        .enumerate()
+    {
         let n = ring.labels.iter().position(|l| l == label).unwrap();
         let done = shape(app, tc, n as u16, 0);
         assert_eq!(done.status(), 0, "{label}");
         let total = u24(&app.peek(BLOCK_AT + 5, 3));
-        let (mut worst, mut at, mut deepest) = (0, 0, 0);
+        let (mut worst, mut worst_at, mut deepest) = (0, 0, 0);
+        let (mut parent, mut parent_n, mut parents) = (0, 0, 0);
         for place in 1..=total {
             let done = find(app, place);
             assert_eq!(done.status(), 0, "{label}: place {place}");
-            let block = app.peek(BLOCK_AT, 47);
-            assert_ne!(block, [MARK; 47]);
+            let block = app.peek(BLOCK_AT, FIND_BLOCK);
+            assert_ne!(block, [MARK; FIND_BLOCK]);
             deepest = deepest.max(block[6]);
             if done.tstates > worst {
-                (worst, at) = (done.tstates, place);
+                (worst, worst_at) = (done.tstates, place);
+            }
+            let subgoals = block[11];
+            if subgoals > 0 {
+                parents += 1;
+                assert_eq!(u24(&block[47..]), place + 1, "{label}: place {place}");
+                if done.tstates > parent {
+                    (parent, parent_n) = (done.tstates, subgoals);
+                }
             }
         }
-        println!("find in {label}: total {total}, depth {deepest}, worst {worst} at place {at}");
+        println!(
+            "find in {label}: total {total}, depth {deepest}, worst {worst} at place {worst_at}; {parents} nodes with subgoals, dearest {parent} with {parent_n}"
+        );
         near(&format!("find in {label}"), worst, pin);
+        assert!(parents > 0, "{label}");
+        near(
+            &format!("find at a node in {label}"),
+            parent,
+            FIND_PARENT[at].0,
+        );
+        assert_eq!(parent_n, FIND_PARENT[at].1, "{label}");
     }
 }

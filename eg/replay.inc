@@ -39,7 +39,7 @@ eo_magic:
 	ld hl,4
 	ld bc,4
 	ld de,EG_ITEM
-	EG_CALL(lib_read)
+	EG_CALL(eg_lib_read)
 	pop hl
 	ret nz
 	ld de,EG_ITEM
@@ -115,7 +115,7 @@ eo_sum:
 	ld a,(hl)
 	cp d
 	jp nz,eo_bad_sum
-	EG_CALL(lib_assertion_count)
+	EG_CALL(eg_lib_assertion_count)
 	ret nz
 	ex de,hl
 	ld l,(ix+V_PA)
@@ -132,7 +132,7 @@ eo_sum:
 	jp nc,eo_theorem
 	ld l,c
 	ld h,b
-	EG_CALL(lib_record)
+	EG_CALL(eg_lib_record)
 	ret nz
 	ld a,(lr_dkind)
 	cp 1
@@ -151,7 +151,7 @@ eo_sum:
 	pop hl
 	ret nz
 	push hl
-	EG_CALL(lib_assertion_count)
+	EG_CALL(eg_lib_assertion_count)
 	pop de
 	ret nz
 	ld (ix+V_PA),e

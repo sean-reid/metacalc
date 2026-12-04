@@ -3,6 +3,7 @@
 
 mod goals;
 mod source;
+mod stored;
 
 pub use goals::{By, GoalView, Goals};
 use goals::{measure, shape};
@@ -106,6 +107,8 @@ pub struct Lib {
     /// in the ledger is trusted.
     installed: Vec<Status>,
     source: OnceCell<Option<Source>>,
+    /// The library decoded again, for the statements of a stored proof's goals.
+    decoded: OnceCell<Option<library::Library>>,
     statements: RefCell<HashMap<usize, Rc<Statement>>>,
 }
 
@@ -185,6 +188,7 @@ impl Lib {
                 .unwrap_or_default(),
             trees: sections.trees,
             source: OnceCell::new(),
+            decoded: OnceCell::new(),
             statements: RefCell::default(),
         })
     }
@@ -326,6 +330,12 @@ impl Lib {
         &self.assertions[i].disjoint
     }
 
+    fn decoded(&self) -> Option<&library::Library> {
+        self.decoded
+            .get_or_init(|| library::decode(self.bytes).ok())
+            .as_ref()
+    }
+
     fn source(&self) -> Option<&Source> {
         self.source
             .get_or_init(|| Source::load(self.bytes, &self.assertions, self.crc()))
@@ -448,7 +458,7 @@ impl Lib {
         }
         let source = self.source().ok_or("the library does not export")?;
         if source.unproved[i] {
-            return Err("its proof failed");
+            return stored::goals(self, source, i);
         }
         let id = source.ids[i];
         let root = mm::outline(source.db, id, "|-").map_err(|e| match e {

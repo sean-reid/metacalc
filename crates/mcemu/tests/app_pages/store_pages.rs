@@ -1,4 +1,4 @@
-//! The status table the three page app wrote is read and honoured by the four page app. The
+//! The status table the three page app wrote is read and honoured by the five page app. The
 //! library follows the code pages and one page moves, so a table that survived the update is what
 //! keeps a user's marks.
 
@@ -93,16 +93,16 @@ fn the_captured_table_is_the_proofs_librarys_with_the_hosts_verdicts() {
 }
 
 #[test]
-fn the_four_page_app_writes_the_table_the_three_page_app_wrote() {
+fn the_five_page_app_writes_the_table_the_three_page_app_wrote() {
     let library = crate::fixture::proofs();
     let count = usize::from(table::header_of(&library).1);
     let built = staged("pages-table-one", &library, &[count]);
-    assert_eq!(built.used.len(), 4, "the app has four code pages");
+    assert_eq!(built.used.len(), 5, "the app has five code pages");
     assert_eq!(run_to_all_checked(built), THREE_PAGE_TABLE);
 }
 
 #[test]
-fn the_four_page_app_shows_the_marks_the_three_page_table_holds() {
+fn the_five_page_app_shows_the_marks_the_three_page_table_holds() {
     let built = three();
     let status = status_of(&values_of(THREE_PAGE_TABLE));
     let mut ui = model::ui(built, &status);

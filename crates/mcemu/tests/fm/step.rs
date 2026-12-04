@@ -202,8 +202,8 @@ fn fm_span_is_the_models_on_the_shipped_libraries() {
     assert_eq!(
         got,
         [
-            (13252, 13252, 33241, 16808, 6703, 333),
-            (25147, 25147, 66926, 33335, 27086, 2358)
+            (13252, 13252, 33271, 16808, 6703, 333),
+            (25147, 25147, 66956, 33335, 27086, 2358)
         ],
         "fm_span unfolded median and worst, worst with stale folds, worst with a node hidden, over prop and ring"
     );

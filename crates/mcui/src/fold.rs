@@ -163,6 +163,11 @@ fn is_unknown(token: &str) -> bool {
         .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()))
 }
 
+/// Whether `expr` holds an unknown.
+pub fn has_unknown(expr: &Expr) -> bool {
+    expr.tokens().into_iter().any(is_unknown)
+}
+
 /// Lays `expr` out in `width` pixels with the nodes `folds` marks replaced by an ellipsis.
 pub fn layout(expr: &Expr, folds: &Folds, width: usize) -> Layout {
     let mut out = Layout {

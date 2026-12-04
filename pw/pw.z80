@@ -28,7 +28,7 @@
 ;   and on any other status the block is not written. A start and a continue are two entries because
 ;   a continue takes no theorem and is refused, writing nothing, when no walk is there to go on.
 ;   pw_find       in:  A:HL = a place in reading order, from 1: the preorder of the tree with shared
-;                      goals unfolded, as Goals::position counts; DE = a block of 47 bytes in bank B,
+;                      goals unfolded, as Goals::position counts; DE = a block of 140 bytes in bank B,
 ;                      clear of the reader's state. Called after a walk returned 0. On status 0:
 ;                        +0   1  the goal's number
 ;                        +1   2  what it applies: 8000h + the number of the theorem's own essential
@@ -43,6 +43,10 @@
 ;                        +14  2  the address of the first step of the first entry that step takes,
 ;                                floats included, or its own address when it takes none
 ;                        +16  n  its subgoals' numbers in order, a shared goal once for each use
+;                        +47  3n the place of each subgoal in reading order, little endian, child k
+;                                at +47 + 3k: this place + 1 + the subtree sizes of subgoals 0 to
+;                                k - 1, a shared goal once for each use. The bytes from 16 + n to
+;                                46 and from 47 + 3n to 139 are not written.
 ;                      and on any other status the block is not written.
 ;   pw_goal       in:  A = the number of a goal of the table a walk made, from 0, the root last; BC = the
 ;                      budget, in units of work, 0 meaning no cut; DE = a buffer of 255 bytes in bank B,
@@ -201,13 +205,16 @@
 ; passes, a start costs at most 104,909 and a continue 105,998. A budget of 0 is no cut: the call
 ; and its interrupts-off window last for the whole walk, 1,272,861 T-states for the worst theorem
 ; of ring.
+; A find keeps interrupts off for its whole call: on the reference OS, through the far entry, at most 46,485 T-states
+; over every place of ring's tfrlem9 (place 58, pinned in pw_rom.rs) and 20,125 at a node of 31 subgoals (proof_off.rs).
 ; A goal build's calls keep interrupts off from pw_iff to the return. At 6 MHz over every goal of ring
 ; on the reference OS, through the far entries: a start or a continue at PW_GOAL_BUDGET, 1, costs at
 ; most 110,470 T-states (30,880 for the dearest start, a unit being the dearest one of the call: a
 ; step that applies an assertion with the entry and exit of its call). A budget of 0 is no cut: the
 ; call holds interrupts off for the whole goal, 1,685,218 T-states for the worst, ringrng's goal 12
 ; of 265 units. A unit costs 6,369 T-states all over all. On the stub OS the same figures are 110,225,
-; 30,635, 1,684,973 and 6,355, and a budget of 2 costs at most 117,109.
+; 30,635, 1,684,973 and 6,355, and a budget of 2 costs at most 117,109. At the screen's budget, 4, a start costs at most
+; 61,811 and a continue 121,429 on the reference OS (pw_goal_rom.rs).
 
 ; Bounds. lib_proof checks that the theorem's record, reference list and proof lie in one 16 KB
 ; chunk and inside the library, and the walk reads them from the one page that shows it. The head of

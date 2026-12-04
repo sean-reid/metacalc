@@ -67,12 +67,7 @@ fn watched(built: &'static Built) -> Shell {
             hook_stub(m, built, stub, at);
         }
     });
-    Shell {
-        app,
-        patience: 1,
-        checked: None,
-        notes: Default::default(),
-    }
+    Shell::over(app)
 }
 
 fn key(shell: &mut Shell, scan: u8) {
@@ -120,7 +115,7 @@ fn every_string_the_shell_hands_the_canvas_is_in_ram() {
         key(&mut shell, F1);
         key(&mut shell, F1);
         let at = shell.app.label("SCR_STACK") + 16 + 1;
-        shell.app.poke(at, &[9]);
+        shell.app.poke(at, &[10]);
         shell.power_down();
         key(&mut shell, F4);
         clean(&mut shell, "the error notice");

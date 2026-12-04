@@ -311,10 +311,15 @@ fn set_interrupts(run: &mut Run, on: u8) {
 impl Run {
     /// Runs until the instruction at `at` on the app's page is next.
     pub fn run_to_addr(&mut self, what: &str, at: u16, limit: u32) {
+        self.run_to_addr_on(BASE, what, at, limit);
+    }
+
+    /// `run_to_addr` for the page numbered `page`, as port 6 reads there.
+    pub fn run_to_addr_on(&mut self, page: u8, what: &str, at: u16, limit: u32) {
         let m = self.m();
         let start = m.clock();
         loop {
-            match m.run_to(BASE, at, limit) {
+            match m.run_to(page, at, limit) {
                 mcemu::Reached::Target => return,
                 mcemu::Reached::Vector38 => {}
                 mcemu::Reached::Limit => panic!("{what}: the app never reached {at:04X}"),

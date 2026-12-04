@@ -42,7 +42,7 @@ pub fn build(name: &str, library: &[u8]) -> (Vec<u8>, PathBuf) {
     );
     let check = Command::new("sh")
         .arg(probe.join("../app/scripts/check-8xk.sh"))
-        .args(["-p", "4", "-l"])
+        .args(["-p", "5", "-l"])
         .arg(&lib)
         .arg(dir.join("jobchk.8xk"))
         .arg("jobchk")

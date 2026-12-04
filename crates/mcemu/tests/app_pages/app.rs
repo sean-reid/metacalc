@@ -36,8 +36,9 @@ const BOOT: u32 = 3_000_000;
 pub const DRAW_PAGE: u8 = BASE - 1;
 pub const DATA_PAGE: u8 = BASE - 2;
 pub const KERNEL_PAGE: u8 = BASE - 3;
-/// The library's chunk 0 follows the four code pages.
-pub const LIBRARY_PAGE: u8 = BASE - 4;
+pub const TRY_PAGE: u8 = BASE - 4;
+/// The library's chunk 0 follows the five code pages.
+pub const LIBRARY_PAGE: u8 = BASE - 5;
 
 /// The reference OS with the app started from the APPS menu, waiting in the OS's `_GetKey`, where
 /// port 6 reads the OS's page and not the app's.
@@ -56,6 +57,23 @@ pub fn hook_stub(m: &mut Machine, built: &Built, stub: &str, hook: u16) {
     let at = built.label(stub);
     let [lo, hi] = hook.to_le_bytes();
     m.load_flash(BASE, usize::from(at - 0x4000) + 4, &[0xC3, lo, hi]);
+}
+
+/// Sends the kernel's entry `routine` to the RAM routine at `hook` before it goes on: the entry's
+/// first three bytes, in its `ld ix, body`, become `jp hook`. The hook ends with `kernel_resume`.
+pub fn hook_kernel_entry(m: &mut Machine, built: &Built, routine: &str, hook: u16) {
+    let at = built.label(routine);
+    let [lo, hi] = hook.to_le_bytes();
+    m.load_flash(KERNEL_PAGE, usize::from(at - 0x4000), &[0xC3, lo, hi]);
+}
+
+/// What `routine`'s entry does that `hook_kernel_entry` overwrote and after: `ld ix, body` and
+/// `jp kernel_enter`.
+pub fn kernel_resume(built: &Built, routine: &str) -> [u8; 7] {
+    let body = routine.replacen("kernel_", "", 1) + "_body";
+    let [b0, b1] = built.label(&body).to_le_bytes();
+    let [e0, e1] = built.label("kernel_enter").to_le_bytes();
+    [0xDD, 0x21, b0, b1, 0xC3, e0, e1]
 }
 
 /// What a routine is called with.
@@ -203,12 +221,27 @@ impl App {
     }
 
     /// Calls `target` from the page numbered `page`, as port 6 reads there, by a driver in RAM that
-    /// calls it and halts, with interrupts off, and puts port 6 back on the entry page.
+    /// calls it and halts, with interrupts off, and puts port 6 back as it found it. The registers are left as the
+    /// call ended: every call sets them all, and a machine is not resumed after one.
     pub fn call(&mut self, page: u8, target: u16, input: In) -> Done {
-        self.assert_scratch_is_free();
         let [lo, hi] = target.to_le_bytes();
-        self.m
-            .load_ram(self.driver, &[0xCD, lo, hi, 0x76, 0x18, 0xFD]);
+        self.run_driver(page, &[0xCD, lo, hi, 0x76, 0x18, 0xFD], 3, input)
+    }
+
+    /// `call` for a routine of the kernel page reached as a far entry reaches it: from the entry
+    /// page, by `ld ix, routine` and a call of far_page3, with no stub of the app's between.
+    pub fn far_kernel(&mut self, routine: &str, input: In) -> Done {
+        let [r0, r1] = self.label(routine).to_le_bytes();
+        let [f0, f1] = self.label("far_page3").to_le_bytes();
+        let code = [0xDD, 0x21, r0, r1, 0xCD, f0, f1, 0x76, 0x18, 0xFD];
+        self.run_driver(BASE, &code, 7, input)
+    }
+
+    /// Runs the driver `code`, which halts at its byte `halt`, from the page numbered `page`.
+    fn run_driver(&mut self, page: u8, code: &[u8], halt: u16, input: In) -> Done {
+        self.assert_scratch_is_free();
+        let found = self.m.in_port(0x06);
+        self.m.load_ram(self.driver, code);
         self.m.out_port(0x06, page);
         self.m.set_regs(&Regs {
             af: u16::from(input.a) << 8 | u16::from(input.f),
@@ -231,13 +264,13 @@ impl App {
         let run = self.m.resume(LIMIT);
         assert!(
             matches!(run.stop, Stop::Limit | Stop::Halted),
-            "the call to {target:04X} ended with {:?}",
+            "the driver ended with {:?}",
             run.stop
         );
         let regs = self.m.regs();
         assert!(
-            (self.driver + 3..=self.driver + 5).contains(&regs.pc),
-            "the call to {target:04X} stopped at {:04X}",
+            (self.driver + halt..=self.driver + halt + 2).contains(&regs.pc),
+            "the driver stopped at {:04X}",
             regs.pc
         );
         let done = Done {
@@ -245,14 +278,14 @@ impl App {
             tstates: run.tstates,
             page: self.m.in_port(0x06),
         };
-        self.m.out_port(0x06, BASE);
+        self.m.out_port(0x06, found);
         done
     }
 
     /// `call` for the reference OS, where the driver's HALT with interrupts off never ends a run:
     /// the driver jumps to the entry page's `screen_ret` instead, the run stops there, and the
     /// T-states are those from the driver's first instruction to it, less what the same driver takes
-    /// to call a plain `ret`. Interrupts are off, so no handler's time is in it.
+    /// to call a plain `ret`. Interrupts are off, so no handler's time is in it. Port 6 is put back as `call` does.
     pub fn timed(&mut self, page: u8, target: u16, input: In) -> Done {
         let overhead = self
             .run_timed(BASE, self.label("screen_ret"), In::default())
@@ -264,6 +297,7 @@ impl App {
 
     fn run_timed(&mut self, page: u8, target: u16, input: In) -> (Done, u32) {
         self.assert_scratch_is_free();
+        let found = self.m.in_port(0x06);
         let stop = self.label("screen_ret");
         let [lo, hi] = target.to_le_bytes();
         let [slo, shi] = stop.to_le_bytes();
@@ -298,7 +332,7 @@ impl App {
             tstates,
             page: self.m.in_port(0x06),
         };
-        self.m.out_port(0x06, BASE);
+        self.m.out_port(0x06, found);
         (done, tstates)
     }
 

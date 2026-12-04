@@ -1,0 +1,19 @@
+; The kernel and the check job placed as the app's page 3 places them, behind the cross-page call,
+; assembled with no other page. The store, which the job's stubs name, follows the job and the
+; reader's two routines are addresses. app_pages/stubs.rs compares its bytes with the app's page 3.
+.org 4000h
+#include "equates.inc"
+#include "pages.inc"
+#define FAR_PAD
+#include "farcall.inc"
+#define KERNEL_EMBEDDED
+#include "kernel.z80"
+#undef FAR_DATA_ENTRY
+#define FAR_DATA_ENTRY(real, stub) FAR_LABEL_TO_DATA(real, stub)
+#include "far_job.inc"
+#include "scr/ram.inc"
+#include "check_ram.inc"
+#include "check.inc"
+lib_read .equ 8000h
+lib_assertion_count .equ 8000h
+#include "store.inc"

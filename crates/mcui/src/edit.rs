@@ -24,6 +24,8 @@ pub struct Pick {
 pub enum Picks {
     /// The goal is still a bare unknown, so every assertion would fit.
     Unknown,
+    /// No search was made, so there is nothing to draw.
+    Hidden,
     List(Vec<Pick>),
 }
 
@@ -73,6 +75,8 @@ pub struct Editor {
     undone: usize,
     /// The assertions no step may use, with the mark the list shows beside each.
     barred: HashMap<StmtId, Mark>,
+    /// Whether the candidates are left unsearched.
+    listless: bool,
 }
 
 const TOO_LARGE: &str = "Its proof is too large";
@@ -111,11 +115,13 @@ fn rests_on(trial: &Trial<'_>, rejected: &HashSet<StmtId>) -> bool {
 
 impl Editor {
     /// A trial on theorem `theorem` of `lib`: a new one, or the one `saved` holds. Also gives the
-    /// goal that was on screen when it was saved.
+    /// goal that was on screen when it was saved. With `listless` the finish is off and `snap`
+    /// searches no candidates.
     pub fn start(
         lib: &Lib,
         theorem: usize,
         saved: Option<&SavedProof>,
+        listless: bool,
     ) -> Result<(Editor, Option<GoalId>), &'static str> {
         if !lib.is_theorem(theorem) {
             return Err("an axiom has no proof");
@@ -136,18 +142,23 @@ impl Editor {
         }
         let id = lib.stmt_of(theorem).ok_or("the library does not export")?;
         let (mut trial, screen) = match saved {
-            Some(saved) => Trial::open(catalog, &saved.bytes).map_err(|e| match e {
-                Error::Saved(Saved::Library) => "the library has changed",
-                Error::Cap(_) | Error::TooLarge => "its statement is too large",
-                _ => "the saved proof is damaged",
-            })?,
-            None => (
-                Trial::start(catalog, id).map_err(|e| match e {
+            Some(saved) => {
+                Trial::open_with(catalog, &saved.bytes, !listless).map_err(|e| match e {
+                    Error::Saved(Saved::Library) => "the library has changed",
+                    Error::Cap(_) | Error::TooLarge => "its statement is too large",
+                    _ => "the saved proof is damaged",
+                })?
+            }
+            None => {
+                let mut trial = Trial::start(catalog, id).map_err(|e| match e {
                     Error::Cap(_) | Error::TooLarge => "its statement is too large",
                     _ => "it proves a syntax statement",
-                })?,
-                None,
-            ),
+                })?;
+                if listless {
+                    trial.set_finish(false);
+                }
+                (trial, None)
+            }
         };
         if trial.session().theorem() != id {
             return Err("the saved proof is for another theorem");
@@ -163,6 +174,7 @@ impl Editor {
             lead: lib.statement(theorem).conclusion.lead.clone(),
             undone: 0,
             barred,
+            listless,
         };
         Ok((editor, screen))
     }
@@ -303,6 +315,7 @@ impl Editor {
             .filter(|&g| session.is_open(g))
             .or_else(|| self.trial.following(after));
         let picks = match goal {
+            Some(_) if self.listless => Picks::Hidden,
             Some(g) => match self.trial.candidates(g, CANDIDATES) {
                 Ok(Candidates::List(found)) => Picks::List(
                     found

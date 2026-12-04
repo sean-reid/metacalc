@@ -3,7 +3,7 @@ use crate::canvas::{
     CONTENT_ROWS, Canvas, GUTTER, MARGIN, STATEMENT_WIDTH, TEXT_WIDTH, text_width,
 };
 use crate::edit::{Editor, Hyp, Node, Picks, Snap, Standing};
-use crate::fold::{Layout, fitted};
+use crate::fold::{Folds, Layout, fitted, has_unknown, layout};
 use crate::key::Key;
 use crate::proofs::SavedProof;
 use crate::status::Mark;
@@ -65,6 +65,7 @@ pub struct Proving {
     hyp: Cursor,
     tree: Cursor,
     saved: SavedProof,
+    listless: bool,
 }
 
 fn number(n: usize) -> String {
@@ -77,7 +78,7 @@ impl Proving {
     pub fn open(ctx: &Ctx, library: usize, index: usize) -> Screen {
         let held = ctx.proofs.find(library, index);
         let lib = &ctx.libs[library];
-        let (mut editor, screen) = match Editor::start(lib, index, held) {
+        let (mut editor, screen) = match Editor::start(lib, index, held, ctx.proofs.listless()) {
             Ok(started) => started,
             Err(why) => return Notice::screen("Prove", &[why]),
         };
@@ -115,6 +116,7 @@ impl Proving {
             hyp: Cursor::default(),
             tree: Cursor::default(),
             saved,
+            listless: ctx.proofs.listless(),
         };
         proving.refresh();
         Screen::Proving(Box::new(proving))
@@ -128,6 +130,9 @@ impl Proving {
     /// Lays out the goal on screen.
     fn refresh(&mut self) {
         self.goal = match &self.snap.goal_expr {
+            Some(expr) if self.listless && has_unknown(expr) => {
+                layout(expr, &Folds::none(expr), STATEMENT_WIDTH).clipped(STATEMENT_WIDTH, 0)
+            }
             Some(expr) => fitted(expr, STATEMENT_WIDTH, GOAL_ROWS),
             None => Layout::empty(),
         };
@@ -184,6 +189,7 @@ impl Proving {
             return Nav::Stay;
         };
         let pick = match &self.snap.picks {
+            Picks::Hidden => return Nav::push(Notice::unavailable("Apply")),
             Picks::Unknown => return Nav::push(Notice::screen("Apply", &["Not known yet"])),
             Picks::List(list) => list.get(self.picks.at).map(|p| p.assertion),
         };
@@ -211,6 +217,9 @@ impl Proving {
         let Some(goal) = self.snap.goal else {
             return Nav::Stay;
         };
+        if self.listless {
+            return Nav::push(Notice::unavailable("Auto"));
+        }
         self.run("Auto", |editor| {
             editor.auto(goal)?;
             Ok((None, Some(goal)))
@@ -260,7 +269,7 @@ impl Proving {
                 let rows = self.list_rows();
                 let len = match &self.snap.picks {
                     Picks::List(list) => list.len(),
-                    Picks::Unknown => 0,
+                    Picks::Unknown | Picks::Hidden => 0,
                 };
                 self.picks.go(len, key, rows);
             }
@@ -276,6 +285,7 @@ impl Proving {
             (_, Key::F3) => return self.auto(),
             (_, Key::F4) => return self.undo(),
             (View::Tree, Key::F5) => self.view = View::Candidates,
+            (_, Key::F5) if self.listless => return Nav::push(Notice::unavailable("Tree")),
             (_, Key::F5) => {
                 self.view = View::Tree;
                 self.open_tree();
@@ -346,6 +356,7 @@ impl Proving {
                 }
             }
             _ => match &self.snap.picks {
+                Picks::Hidden => {}
                 Picks::Unknown => canvas.text_centered(hyps_row + 1 + rows / 2, "not known yet"),
                 Picks::List(list) if list.is_empty() => {
                     canvas.text_centered(hyps_row + 1 + rows / 2, "no candidates");

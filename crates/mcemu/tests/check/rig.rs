@@ -1,5 +1,5 @@
 //! The check job in the app of routines/check_test.z80, called one routine at a time. The library
-//! is in the flash pages after the app's four, as it is on the calculator.
+//! is in the flash pages after the app's five, as it is on the calculator.
 
 use crate::layout::{self, Table};
 use mcemu::{Machine, Reached, STUB_ROM, Stop};
@@ -12,8 +12,8 @@ use std::path::Path;
 pub const APP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/check_test.8xk"));
 const LABELS: &str = include_str!(concat!(env!("OUT_DIR"), "/check_test.lab"));
 pub const BASE: u8 = 0x6F;
-/// The page of library chunk 0: the app has four code pages.
-pub const LIB_PAGE: u8 = BASE - 4;
+/// The page of library chunk 0: the app has five code pages.
+pub const LIB_PAGE: u8 = BASE - 5;
 /// The flash page of the kernel, the fourth code page.
 pub const KERNEL_PAGE: u8 = BASE - 3;
 /// T-states one slice of a run to a label may take.
@@ -65,6 +65,44 @@ impl Out {
     }
 }
 
+/// Where the code that counts the kernel's calls stands in RAM, 32 bytes for each entry.
+const COUNTERS_AT: u16 = 0xBC80;
+/// The kernel's entry points in the order `kernel_calls` reports them, with the body each loads
+/// into IX before it enters.
+const KERNEL_ENTRIES: [(&str, &str); 6] = [
+    ("kernel_reset", "reset_body"),
+    ("kernel_init", "init_body"),
+    ("kernel_crc_begin", "crc_begin_body"),
+    ("kernel_crc_chunk", "crc_chunk_body"),
+    ("kernel_verify", "verify_body"),
+    ("kernel_refs", "refs_body"),
+];
+
+/// Replaces the first three bytes of each kernel entry on its page with a jump to RAM code that
+/// adds one to the entry's counter, keeps the speed port plus one, loads the entry's IX as the
+/// entry does and goes on at `kernel_enter`.
+fn count_kernel_calls(m: &mut Machine) {
+    let enter = label("kernel_enter").to_le_bytes();
+    for (i, (entry, body)) in KERNEL_ENTRIES.into_iter().enumerate() {
+        let at = COUNTERS_AT + 32 * i as u16;
+        let counter = label("T_COUNTERS") + 2 * i as u16;
+        let seen = label("T_SEEN") + i as u16;
+        let [c0, c1] = counter.to_le_bytes();
+        let [s0, s1] = seen.to_le_bytes();
+        let [b0, b1] = label(body).to_le_bytes();
+        m.load_ram(
+            at,
+            &[
+                0xF5, 0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0xDB, 0x20, 0x3C, 0x32, s0, s1, 0xE1,
+                0xF1, 0xDD, 0x21, b0, b1, 0xC3, enter[0], enter[1],
+            ],
+        );
+        let [h0, h1] = at.to_le_bytes();
+        let from = usize::from(label(entry) - 0x4000);
+        m.load_flash(KERNEL_PAGE, from, &[0xC3, h0, h1]);
+    }
+}
+
 pub struct Job {
     pub m: Machine,
 }
@@ -81,6 +119,7 @@ impl Job {
         m.launch(BASE).expect("the app launches");
         let run = m.run_app(LIMIT);
         assert_eq!(run.stop, Stop::Halted, "the app halts at its start");
+        count_kernel_calls(&mut m);
         let mut job = Job { m };
         assert_eq!(job.byte("T_OPEN"), 0, "the reader opens the library");
         job.enter_as(0, false);

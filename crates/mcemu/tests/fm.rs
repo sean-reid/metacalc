@@ -36,6 +36,9 @@ mod kernel;
 mod layout;
 #[path = "fm/libraries.rs"]
 mod libraries;
+#[allow(dead_code)]
+#[path = "eg/mirror.rs"]
+mod mirror;
 #[path = "fm/nodes.rs"]
 mod nodes;
 #[path = "fm/pass.rs"]
@@ -84,3 +87,27 @@ mod treenode;
 #[allow(dead_code)]
 #[path = "ui/support.rs"]
 mod ui_support;
+#[path = "fm/unknown.rs"]
+mod unknown;
+#[path = "fm/unknown_caps.rs"]
+mod unknown_caps;
+#[path = "fm/unknown_clip.rs"]
+mod unknown_clip;
+#[path = "fm/unknown_cost.rs"]
+mod unknown_cost;
+#[path = "fm/unknown_cursor.rs"]
+mod unknown_cursor;
+#[path = "fm/unknown_draw.rs"]
+mod unknown_draw;
+#[path = "fm/unknown_fold.rs"]
+mod unknown_fold;
+#[path = "fm/unknown_page.rs"]
+mod unknown_page;
+#[path = "fm/unknown_refuse.rs"]
+mod unknown_refuse;
+#[path = "fm/unknown_replay.rs"]
+mod unknown_replay;
+#[path = "fm/unknown_stack.rs"]
+mod unknown_stack;
+#[path = "fm/unknown_store.rs"]
+mod unknown_store;

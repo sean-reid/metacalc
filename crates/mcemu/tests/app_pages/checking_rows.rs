@@ -173,8 +173,11 @@ fn run_on_a_stage_that_is_already_checked_makes_no_kernel_call_and_ends_on_done(
     shows("the finished frame", &finished, &model);
     assert_eq!(run.frames()[1][..3], [KIND_CHECKING, 0, 1], "finished");
     run.run(3_000_000);
-    assert_eq!(run.verifies(), 0, "no kernel verify call");
-    assert_eq!(run.crc_calls(), (0, 0), "no CRC run");
+    assert_eq!(
+        run.kernel_calls(),
+        [0, 0, 0, 1, 2, 0],
+        "check_begin reset and initialised the kernel, check_end reset it again, and nothing else was called"
+    );
     let mut kept = data.clone();
     kept[8..10].copy_from_slice(&u16::try_from(n).unwrap().to_le_bytes());
     assert_eq!(
