@@ -168,18 +168,19 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
 /// Main's figure, the head's and the engine calls of the four windows of `exact_saved`. Try lands on a goal that holds
 /// an unknown: main drew the ellipsis row there and the head draws the goal, so Try's `moved` is that draw (the
 /// longest proof's goal is a term nested 33 deep). Undo lands on the goal before, which holds none, so its `moved`
-/// is the builder's saving.
+/// is the builder's saving. A replay that ends under the line makes the landing's check of the goal's bytes: two
+/// engine calls and about 10,000 T-states in `moved`.
 const EXACT_ONE: [Account; 4] = [
     Account::new(485_279, 639_544, 12, 12).moved(151_289),
-    Account::new(229_718, 374_298, 9, 6).moved(142_348),
-    Account::new(408_053, 422_990, 12, 8).moved(11_961),
-    Account::new(252_621, 266_737, 9, 4).moved(11_884),
+    Account::new(229_718, 383_658, 11, 7).moved(151_212),
+    Account::new(408_053, 428_800, 14, 8).moved(17_275),
+    Account::new(252_621, 272_547, 11, 4).moved(17_198),
 ];
 const EXACT_LONG: [Account; 4] = [
-    Account::new(3_558_682, 8_760_348, 42, 80).moved(5_191_250),
-    Account::new(2_956_388, 8_223_545, 41, 70).moved(5_256_989),
-    Account::new(3_120_991, 8_023_057, 43, 72).moved(4_891_402),
-    Account::new(2_845_316, 7_812_377, 40, 67).moved(4_957_141),
+    Account::new(3_558_682, 8_760_454, 42, 80).moved(5_191_356),
+    Account::new(2_956_388, 8_223_609, 41, 70).moved(5_257_053),
+    Account::new(3_120_991, 8_023_163, 43, 72).moved(4_891_508),
+    Account::new(2_845_316, 7_812_441, 40, 67).moved(4_957_205),
 ];
 
 /// The open, first call and last call of Try on a saved proof of one step and of the longest: main's figure, the head's,
