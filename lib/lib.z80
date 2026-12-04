@@ -322,8 +322,8 @@
 ;                          one of the library's, or that is an unknown alone; 9 without a trees section;
 ;                          5 for a bound at or above the assertion count, which the last assertion
 ;                          never needs, or a next above the bound; 13 for a library with more than 127
-;                          syntax axioms or a table with an arity above 15, which a caller shows as an
-;                          empty list; 3 for rows of the trees section that are not rising, are more
+;                          syntax axioms or an arity above 15 in the table's entries for them, which a caller
+;                          shows as an empty list; 3 for rows of the trees section that are not rising, are more
 ;                          than 16 KB apart or pass the section's end, a fourth byte that is not 0 in
 ;                          a row, a tree whose header runs past its chunk or the next row, or a tree
 ;                          that runs out of its chunk, as the reader refuses them everywhere else.

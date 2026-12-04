@@ -30,7 +30,9 @@ pub struct Host {
 
 impl Host {
     pub fn of(bytes: &[u8]) -> Host {
-        let trees = decoded(bytes).sections.unwrap().trees.unwrap();
+        let library = decoded(bytes);
+        let constants = library.constants.len();
+        let trees = library.sections.unwrap().trees.unwrap();
         let conclusions = trees
             .items
             .iter()
@@ -44,8 +46,8 @@ impl Host {
                                 i as u8
                             }
                             Node::Variable(v) => {
-                                assert!(v < 127);
-                                0x80 + v as u8
+                                assert!(v >= constants && v - constants < 127);
+                                0x80 + (v - constants) as u8
                             }
                         })
                         .collect()
@@ -166,7 +168,13 @@ impl Rig {
     ) -> (Vec<u16>, usize) {
         let (mut found, mut calls, mut next) = (Vec::new(), 0, 0u16);
         loop {
-            let s = self.scan_call(place, [next, bound, budget, place.arities], goal, arities, None);
+            let s = self.scan_call(
+                place,
+                [next, bound, budget, place.arities],
+                goal,
+                arities,
+                None,
+            );
             calls += 1;
             assert!(calls < 100_000, "the scan does not end");
             match s.status {
@@ -184,4 +192,24 @@ impl Rig {
             }
         }
     }
+}
+
+/// Goals from a conclusion: itself, and with each of a spread of subterms an unknown.
+pub fn goals_from(host: &Host, tree: &[u8], id: u8) -> Vec<Vec<u8>> {
+    let mut out = vec![tree.to_vec()];
+    for at in 0..tree.len() {
+        if at % 3 != 0 && at + 1 != tree.len() {
+            continue;
+        }
+        let end = host.end(tree, at);
+        let mut goal = tree[..at].to_vec();
+        goal.extend([0xFF, id]);
+        goal.extend(&tree[end..]);
+        out.push(goal);
+    }
+    out
+}
+
+pub fn goal_ok(host: &Host, goal: &[u8]) -> bool {
+    goal.len() <= 192 && goal[0] != 0xFF && host.end(goal, 0) == goal.len()
 }

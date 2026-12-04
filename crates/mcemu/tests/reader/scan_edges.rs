@@ -1,6 +1,6 @@
 use crate::isolation::{Allowed, offset, pattern, prime, stray};
-use crate::scan::*;
 use crate::scan::straddling;
+use crate::scan::*;
 use crate::scanlib::*;
 use crate::secrig::ST_NONE;
 use crate::sections::pack_with_sections;
@@ -42,7 +42,10 @@ const SCRATCH_OF_SCAN: [(&str, usize); 23] = [
 ];
 
 fn state_block(rig: &mut Rig) -> Vec<u8> {
-    rig.named("LIB_STATE", usize::from(label_in(DEFAULT, "LIB_STATE_SIZE")))
+    rig.named(
+        "LIB_STATE",
+        usize::from(label_in(DEFAULT, "LIB_STATE_SIZE")),
+    )
 }
 
 fn scratch_mask() -> Vec<bool> {
@@ -66,12 +69,19 @@ fn assert_isolated(rig: &mut Rig, state_before: &[u8], ctx: &str) {
     let changed: Vec<usize> = (0..after.len())
         .filter(|&i| after[i] != state_before[i] && !mask[i])
         .collect();
-    assert!(changed.is_empty(), "{ctx}: state bytes {changed:x?} changed");
+    assert!(
+        changed.is_empty(),
+        "{ctx}: state bytes {changed:x?} changed"
+    );
     let spare = rig.m.ram_page(SPARE_PAGE).to_vec();
     let bounce = offset(label_in(DEFAULT, "LIB_BOUNCE"), 0xC000);
     for (at, &byte) in spare.iter().enumerate() {
         if !(bounce..bounce + 256).contains(&at) {
-            assert_eq!(byte, pattern(SPARE_PAGE, at), "{ctx}: spare page byte {at:#x}");
+            assert_eq!(
+                byte,
+                pattern(SPARE_PAGE, at),
+                "{ctx}: spare page byte {at:#x}"
+            );
         }
     }
 }
@@ -105,27 +115,47 @@ fn a_scan_writes_only_the_callers_block_the_bounce_buffer_and_the_readers_scratc
     let bound = (host.conclusions.len() - 1) as u16;
     let mut hits = 0;
     for goal in some_goals(&host, 29).iter().take(12) {
-        hits += rig.scan_all(READER, goal, Some(&host.arities), bound, 37).0.len();
+        hits += rig
+            .scan_all(READER, goal, Some(&host.arities), bound, 37)
+            .0
+            .len();
     }
     assert!(hits > 20, "{hits}");
     assert_isolated(&mut rig, &before, "a scan");
     let after = state_block(&mut rig);
     let mask = scratch_mask();
-    assert!((0..after.len()).any(|i| mask[i] && after[i] != before[i]), "the scratch was used");
+    assert!(
+        (0..after.len()).any(|i| mask[i] && after[i] != before[i]),
+        "the scratch was used"
+    );
     let bounce = offset(label_in(DEFAULT, "LIB_BOUNCE"), 0xC000);
     let spare = rig.m.ram_page(SPARE_PAGE)[bounce..bounce + 256].to_vec();
-    assert_ne!(spare, (0..256).map(|i| pattern(SPARE_PAGE, bounce + i)).collect::<Vec<_>>());
+    assert_ne!(
+        spare,
+        (0..256)
+            .map(|i| pattern(SPARE_PAGE, bounce + i))
+            .collect::<Vec<_>>()
+    );
 }
 
 fn goal_bytes_in_the_bounce(rig: &mut Rig, goal: &[u8], arities: &[u8]) {
     let bounce = label_in(DEFAULT, "LIB_BOUNCE");
-    let now = rig.m.ram_page(SPARE_PAGE)[offset(bounce, 0xC000)..offset(bounce, 0xC000) + 256].to_vec();
-    assert_eq!(&now[..goal.len()], goal, "the goal is copied to the bounce buffer");
+    let now =
+        rig.m.ram_page(SPARE_PAGE)[offset(bounce, 0xC000)..offset(bounce, 0xC000) + 256].to_vec();
+    assert_eq!(
+        &now[..goal.len()],
+        goal,
+        "the goal is copied to the bounce buffer"
+    );
     let mut packed = vec![0u8; 64];
     for (i, &a) in arities.iter().enumerate() {
         packed[i / 2] |= a << (4 * (i % 2));
     }
-    assert_eq!(&now[192..], &packed[..], "the arities are packed four bits each after it");
+    assert_eq!(
+        &now[192..],
+        &packed[..],
+        "the arities are packed four bits each after it"
+    );
 }
 
 #[test]
@@ -133,12 +163,21 @@ fn the_goal_and_the_arities_are_copied_to_the_bounce_buffer_and_nowhere_else_on_
     let (bytes, host) = small();
     let mut rig = primed_rig(&bytes);
     let goal = goal_of(&host, 77, 5);
-    let s = rig.scan_call(READER, [0, 250, 1, READER.arities], &goal, Some(&host.arities), None);
+    let s = rig.scan_call(
+        READER,
+        [0, 250, 1, READER.arities],
+        &goal,
+        Some(&host.arities),
+        None,
+    );
     assert!(s.status == ST_MORE || s.status == ST_OK);
     goal_bytes_in_the_bounce(&mut rig, &goal, &host.arities);
     let found = stray(&mut rig, &allowed());
     assert!(found.is_empty(), "{found:x?}");
-    assert!(host.arities.iter().all(|&a| a <= 15), "every arity of the library fits four bits");
+    assert!(
+        host.arities.iter().all(|&a| a <= 15),
+        "every arity of the library fits four bits"
+    );
 }
 
 /// Ports 5 and 7 and the interrupt state, as the caller had them, on every exit.
@@ -158,13 +197,55 @@ fn ports_and_interrupts_are_the_callers_on_every_exit() {
             rig.m.out_port(5, port5);
             let (p5, p7) = (rig.m.in_port(5), rig.m.in_port(7));
             let cases: [(&str, [u16; 4], Vec<u8>, &[u8], u8); 7] = [
-                ("found", [0, bound, 99, READER.arities], goal.clone(), &host.arities, ST_OK),
-                ("more", [0, bound, 1, READER.arities], goal.clone(), &host.arities, ST_MORE),
-                ("end", [0, 0, 1, READER.arities], goal.clone(), &host.arities, ST_END),
-                ("arg", [0, bound, 0, READER.arities], goal.clone(), &host.arities, ST_ARG),
-                ("index", [0, 5000, 1, READER.arities], goal.clone(), &host.arities, ST_INDEX),
-                ("refused in the window", [0, bound, 9, READER.arities], goal.clone(), &table_16, ST_REFUSED),
-                ("found late", [want[1], bound, 99, READER.arities], goal.clone(), &host.arities, ST_OK),
+                (
+                    "found",
+                    [0, bound, 99, READER.arities],
+                    goal.clone(),
+                    &host.arities,
+                    ST_OK,
+                ),
+                (
+                    "more",
+                    [0, bound, 1, READER.arities],
+                    goal.clone(),
+                    &host.arities,
+                    ST_MORE,
+                ),
+                (
+                    "end",
+                    [0, 0, 1, READER.arities],
+                    goal.clone(),
+                    &host.arities,
+                    ST_END,
+                ),
+                (
+                    "arg",
+                    [0, bound, 0, READER.arities],
+                    goal.clone(),
+                    &host.arities,
+                    ST_ARG,
+                ),
+                (
+                    "index",
+                    [0, 5000, 1, READER.arities],
+                    goal.clone(),
+                    &host.arities,
+                    ST_INDEX,
+                ),
+                (
+                    "refused in the window",
+                    [0, bound, 9, READER.arities],
+                    goal.clone(),
+                    &table_16,
+                    ST_REFUSED,
+                ),
+                (
+                    "found late",
+                    [want[1], bound, 99, READER.arities],
+                    goal.clone(),
+                    &host.arities,
+                    ST_OK,
+                ),
             ];
             for (what, block, goal, table, status) in cases {
                 let s = rig.scan_call(READER, block, &goal, Some(table), None);
@@ -172,7 +253,11 @@ fn ports_and_interrupts_are_the_callers_on_every_exit() {
                 let ctx = format!("{what}, interrupts {ei}, port 5 {port5}");
                 assert_eq!(s.out.iff, u8::from(ei), "{ctx}: interrupts");
                 assert_eq!((s.out.port5, s.out.port7), (p5, p7), "{ctx}: ports");
-                assert_eq!(s.out.af & 0x40 != 0, status == 0, "{ctx}: Z is set exactly when A is 0");
+                assert_eq!(
+                    s.out.af & 0x40 != 0,
+                    status == 0,
+                    "{ctx}: Z is set exactly when A is 0"
+                );
             }
         }
     }
@@ -193,18 +278,48 @@ fn an_interrupt_that_arrives_during_a_scan_waits_for_the_return() {
     rig.open_ok();
     rig.install_handler();
     rig.ei = true;
-    let plain = rig.scan_call(READER, [0, 280, 250, READER.arities], &goal, Some(&host.arities), None);
+    let plain = rig.scan_call(
+        READER,
+        [0, 280, 250, READER.arities],
+        &goal,
+        Some(&host.arities),
+        None,
+    );
     assert!(plain.status == ST_MORE || plain.status == ST_OK);
     let spent = plain.out.tstates;
-    assert!(spent > 10_000, "a call long enough to be hit in the middle: {spent}");
+    assert!(
+        spent > 10_000,
+        "a call long enough to be hit in the middle: {spent}"
+    );
     for after in (1..=12).map(|i| spent * i / 13) {
-        rig.poke(READER.block, &[0, 0, 24, 1, 250, 0, READER.arities as u8, (READER.arities >> 8) as u8]);
+        rig.poke(
+            READER.block,
+            &[
+                0,
+                0,
+                24,
+                1,
+                250,
+                0,
+                READER.arities as u8,
+                (READER.arities >> 8) as u8,
+            ],
+        );
         let (out, taken) = rig.call_interrupted(
             "LIB_SCAN",
-            Regs { a: 0xA5, bc: goal.len() as u16, de: READER.goal, hl: READER.block, ..Regs::default() },
+            Regs {
+                a: 0xA5,
+                bc: goal.len() as u16,
+                de: READER.goal,
+                hl: READER.block,
+                ..Regs::default()
+            },
             after,
         );
-        assert!(taken >= 1, "the interrupt is taken, after the return, at {after}");
+        assert!(
+            taken >= 1,
+            "the interrupt is taken, after the return, at {after}"
+        );
         assert_eq!(out.status(), plain.status);
         assert_eq!(out.hl, plain.hl, "the answer is the same");
         assert_eq!(out.iff, 1);
@@ -221,16 +336,31 @@ fn nothing_between_the_spare_page_going_in_and_coming_out_touches_the_stack() {
     let (win, refused) = (code_of("LSC_WIN"), code_of("LSC_REFUSED"));
     let (looped, end) = (code_of("LSC_LOOP"), code_of("LSC_WIN_END"));
     assert_eq!(code[win..win + 2], [0x3E, 3], "ld a,LIB_SPARE_PAGE");
-    assert_eq!(code[win + 2..win + 4], [0xD3, 5], "the port 5 write that maps the spare page");
-    assert_eq!(code[end - 2..end], [0xD3, 5], "the port 5 write that restores the caller's");
-    assert_eq!(code[code_of("LSC_DI")], 0xF3, "interrupts go off before anything is mapped");
+    assert_eq!(
+        code[win + 2..win + 4],
+        [0xD3, 5],
+        "the port 5 write that maps the spare page"
+    );
+    assert_eq!(
+        code[end - 2..end],
+        [0xD3, 5],
+        "the port 5 write that restores the caller's"
+    );
+    assert_eq!(
+        code[code_of("LSC_DI")],
+        0xF3,
+        "interrupts go off before anything is mapped"
+    );
     for (from, to) in [(win + 4, refused), (looped, end)] {
         let found = stackfree::breaks(code, from, to, &["shadow registers"]);
         assert!(found.is_empty(), "{from:#x}..{to:#x}: {found:x?}");
     }
     let di = code_of("LSC_DI");
     let found = stackfree::breaks(code, di, win, &["shadow registers"]);
-    assert!(found.is_empty(), "from the DI to the port 5 write: {found:x?}");
+    assert!(
+        found.is_empty(),
+        "from the DI to the port 5 write: {found:x?}"
+    );
     assert!(win > di);
 }
 
@@ -240,8 +370,14 @@ fn the_stack_check_sees_a_push_put_in_the_window() {
     for at in [win + 4, looped] {
         let mut code = DEFAULT.code.to_vec();
         code[at] = 0xC5;
-        let found = stackfree::breaks(&code, win + 4, code_of("LSC_REFUSED"), &["shadow registers"]);
-        let found2 = stackfree::breaks(&code, looped, code_of("LSC_WIN_END"), &["shadow registers"]);
+        let found = stackfree::breaks(
+            &code,
+            win + 4,
+            code_of("LSC_REFUSED"),
+            &["shadow registers"],
+        );
+        let found2 =
+            stackfree::breaks(&code, looped, code_of("LSC_WIN_END"), &["shadow registers"]);
         assert!(!found.is_empty() || !found2.is_empty(), "a push at {at:#x}");
     }
 }
@@ -257,11 +393,28 @@ fn a_library_without_trees_is_nothing_there_and_one_with_too_many_syntax_axioms_
     let s = rig.scan_call(READER, [0, 10, 5, READER.arities], &[0x80], Some(&[]), None);
     assert_eq!(s.status, ST_NONE);
     let many = axioms(130);
-    let arities: Vec<u8> = decoded(&many).sections.unwrap().trees.unwrap().syntax.iter().map(|s| s.arity as u8).collect();
+    let arities: Vec<u8> = decoded(&many)
+        .sections
+        .unwrap()
+        .trees
+        .unwrap()
+        .syntax
+        .iter()
+        .map(|s| s.arity as u8)
+        .collect();
     assert_eq!(arities.len(), 130);
     let mut rig = primed_rig(&many);
-    let s = rig.scan_call(READER, [0, 10, 5, READER.arities], &[0x80], Some(&arities), None);
-    assert_eq!(s.status, ST_REFUSED, "the engine takes 127 syntax axioms at most");
+    let s = rig.scan_call(
+        READER,
+        [0, 10, 5, READER.arities],
+        &[0x80],
+        Some(&arities),
+        None,
+    );
+    assert_eq!(
+        s.status, ST_REFUSED,
+        "the engine takes 127 syntax axioms at most"
+    );
 }
 
 #[test]
@@ -271,52 +424,197 @@ fn every_refusal_of_the_header_leaves_the_block_and_the_ports_alone() {
     let goal = goal_of(&host, 61, 3);
     let state = label_in(DEFAULT, "LIB_STATE");
     let table = host.arities.clone();
-    let whole = |block: u16, goal_at: u16, arities: u16| Place { block, goal: goal_at, arities };
+    let whole = |block: u16, goal_at: u16, arities: u16| Place {
+        block,
+        goal: goal_at,
+        arities,
+    };
     let good = [0u16, bound, 4, READER.arities];
-    let at = |a: u16| Place { arities: a, ..READER };
+    let at = |a: u16| Place {
+        arities: a,
+        ..READER
+    };
     let mut cases: Vec<(&str, Place, [u16; 4], Vec<u8>, u16, u8)> = vec![
         ("length 0", READER, good, goal.clone(), 0, ST_ARG),
         ("length 193", READER, good, vec![0x80; 193], 0, ST_ARG),
-        ("length 256 + n", READER, good, goal.clone(), goal.len() as u16 + 256, ST_ARG),
-        ("block in bank C", whole(0xC100, READER.goal, READER.arities), [0, bound, 4, READER.arities], goal.clone(), goal.len() as u16, ST_ARG),
-        ("block across the end of bank B", whole(0xBFFC, READER.goal, READER.arities), [0, bound, 4, READER.arities], goal.clone(), goal.len() as u16, ST_ARG),
-        ("block in the state", whole(state + 0x20, READER.goal, READER.arities), [0, bound, 4, READER.arities], goal.clone(), goal.len() as u16, ST_ARG),
-        ("goal in bank C", whole(READER.block, 0xC100, READER.arities), good, goal.clone(), goal.len() as u16, ST_ARG),
-        ("goal in the state", whole(READER.block, state + 0x10, READER.arities), good, goal.clone(), goal.len() as u16, ST_ARG),
-        ("arities in bank C", at(0xC200), [0, bound, 4, 0xC200], goal.clone(), goal.len() as u16, ST_ARG),
-        ("arities across bank B's end", at(0xBFC0), [0, bound, 4, 0xBFC0], goal.clone(), goal.len() as u16, ST_ARG),
-        ("arities in the state", at(state + 0x100), [0, bound, 4, state + 0x100], goal.clone(), goal.len() as u16, ST_ARG),
-        ("budget 0", READER, [0, bound, 0, READER.arities], goal.clone(), goal.len() as u16, ST_ARG),
-        ("bound at the count", READER, [0, host.conclusions.len() as u16, 4, READER.arities], goal.clone(), goal.len() as u16, ST_INDEX),
-        ("bound past the count", READER, [0, 60000, 4, READER.arities], goal.clone(), goal.len() as u16, ST_INDEX),
-        ("next past the bound", READER, [bound + 1, bound, 4, READER.arities], goal.clone(), goal.len() as u16, ST_INDEX),
+        (
+            "length 256 + n",
+            READER,
+            good,
+            goal.clone(),
+            goal.len() as u16 + 256,
+            ST_ARG,
+        ),
+        (
+            "block in bank C",
+            whole(0xC100, READER.goal, READER.arities),
+            [0, bound, 4, READER.arities],
+            goal.clone(),
+            goal.len() as u16,
+            ST_ARG,
+        ),
+        (
+            "block across the end of bank B",
+            whole(0xBFFC, READER.goal, READER.arities),
+            [0, bound, 4, READER.arities],
+            goal.clone(),
+            goal.len() as u16,
+            ST_ARG,
+        ),
+        (
+            "block in the state",
+            whole(state + 0x20, READER.goal, READER.arities),
+            [0, bound, 4, READER.arities],
+            goal.clone(),
+            goal.len() as u16,
+            ST_ARG,
+        ),
+        (
+            "goal in bank C",
+            whole(READER.block, 0xC100, READER.arities),
+            good,
+            goal.clone(),
+            goal.len() as u16,
+            ST_ARG,
+        ),
+        (
+            "goal in the state",
+            whole(READER.block, state + 0x10, READER.arities),
+            good,
+            goal.clone(),
+            goal.len() as u16,
+            ST_ARG,
+        ),
+        (
+            "arities in bank C",
+            at(0xC200),
+            [0, bound, 4, 0xC200],
+            goal.clone(),
+            goal.len() as u16,
+            ST_ARG,
+        ),
+        (
+            "arities across bank B's end",
+            at(0xBFC0),
+            [0, bound, 4, 0xBFC0],
+            goal.clone(),
+            goal.len() as u16,
+            ST_ARG,
+        ),
+        (
+            "arities in the state",
+            at(state + 0x100),
+            [0, bound, 4, state + 0x100],
+            goal.clone(),
+            goal.len() as u16,
+            ST_ARG,
+        ),
+        (
+            "budget 0",
+            READER,
+            [0, bound, 0, READER.arities],
+            goal.clone(),
+            goal.len() as u16,
+            ST_ARG,
+        ),
+        (
+            "bound at the count",
+            READER,
+            [0, host.conclusions.len() as u16, 4, READER.arities],
+            goal.clone(),
+            goal.len() as u16,
+            ST_INDEX,
+        ),
+        (
+            "bound past the count",
+            READER,
+            [0, 60000, 4, READER.arities],
+            goal.clone(),
+            goal.len() as u16,
+            ST_INDEX,
+        ),
+        (
+            "next past the bound",
+            READER,
+            [bound + 1, bound, 4, READER.arities],
+            goal.clone(),
+            goal.len() as u16,
+            ST_INDEX,
+        ),
         ("a bare unknown", READER, good, vec![0xFF, 7], 2, ST_ARG),
         ("a node with no child", READER, good, vec![0x00], 1, ST_ARG),
-        ("a byte after the term", READER, good, vec![0x80, 0x80], 2, ST_ARG),
-        ("an unknown without its id", READER, good, vec![0x01, 0x80, 0xFF], 3, ST_ARG),
-        ("an index past the table", READER, good, vec![0x7E], 1, ST_ARG),
+        (
+            "a byte after the term",
+            READER,
+            good,
+            vec![0x80, 0x80],
+            2,
+            ST_ARG,
+        ),
+        (
+            "an unknown without its id",
+            READER,
+            good,
+            vec![0x01, 0x80, 0xFF],
+            3,
+            ST_ARG,
+        ),
+        (
+            "an index past the table",
+            READER,
+            good,
+            vec![0x7E],
+            1,
+            ST_ARG,
+        ),
     ];
-    cases.push(("a goal that ends early", READER, good, goal[..goal.len() - 1].to_vec(), goal.len() as u16 - 1, ST_ARG));
+    cases.push((
+        "a goal that ends early",
+        READER,
+        good,
+        goal[..goal.len() - 1].to_vec(),
+        goal.len() as u16 - 1,
+        ST_ARG,
+    ));
     let mut seen = std::collections::BTreeSet::new();
     for (what, place, block, goal, bc, status) in cases {
         let mut rig = primed_rig(&bytes);
         let before = state_block(&mut rig);
         let (p5, p7) = (rig.m.in_port(5), rig.m.in_port(7));
-        let regs = Regs { a: 0xA5, bc, de: place.goal, hl: place.block, ..Regs::default() };
+        let regs = Regs {
+            a: 0xA5,
+            bc,
+            de: place.goal,
+            hl: place.block,
+            ..Regs::default()
+        };
         let mut put = Vec::new();
         for w in block {
             put.extend(w.to_le_bytes());
         }
         let in_state = |a: u16| (state..state + 0x2D5).contains(&a);
-        let raw = !(0x8000..0xBFF8).contains(&place.block) || in_state(place.block) || in_state(place.goal) || in_state(place.arities);
+        let raw = !(0x8000..0xBFF8).contains(&place.block)
+            || in_state(place.block)
+            || in_state(place.goal)
+            || in_state(place.arities);
         let s = if !raw {
             rig.scan_call(place, block, &goal, Some(&table), Some(regs))
         } else {
             let out = rig.call("LIB_SCAN", regs);
-            Scan { status: out.status(), hl: out.hl, out, next: 0, budget: 0 }
+            Scan {
+                status: out.status(),
+                hl: out.hl,
+                out,
+                next: 0,
+                budget: 0,
+            }
         };
         assert_eq!(s.status, status, "{what}");
-        assert_eq!((s.out.port5, s.out.port7, s.out.iff), (p5, p7, 0), "{what}: ports");
+        assert_eq!(
+            (s.out.port5, s.out.port7, s.out.iff),
+            (p5, p7, 0),
+            "{what}: ports"
+        );
         if !raw {
             let after = rig.peek(READER.block, 8);
             assert_eq!(after, put, "{what}: the block is as the caller left it");
@@ -330,7 +628,10 @@ fn every_refusal_of_the_header_leaves_the_block_and_the_ports_alone() {
         let spare = rig.m.ram_page(SPARE_PAGE).to_vec();
         let bounce = offset(label_in(DEFAULT, "LIB_BOUNCE"), 0xC000);
         assert!(
-            spare.iter().enumerate().all(|(i, &b)| b == pattern(SPARE_PAGE, i) || (bounce..bounce + 256).contains(&i)),
+            spare
+                .iter()
+                .enumerate()
+                .all(|(i, &b)| b == pattern(SPARE_PAGE, i) || (bounce..bounce + 256).contains(&i)),
             "{what}"
         );
         seen.insert(status);
@@ -342,7 +643,13 @@ fn every_refusal_of_the_header_leaves_the_block_and_the_ports_alone() {
 fn a_call_before_the_library_is_open_answers_closed() {
     let (bytes, host) = small();
     let mut rig = Rig::with_library(&bytes);
-    let s = rig.scan_call(READER, [0, 100, 5, READER.arities], &[0x80], Some(&host.arities), None);
+    let s = rig.scan_call(
+        READER,
+        [0, 100, 5, READER.arities],
+        &[0x80],
+        Some(&host.arities),
+        None,
+    );
     assert_eq!(s.status, 4);
 }
 
@@ -353,13 +660,27 @@ fn a_goal_of_192_bytes_is_scanned_and_one_of_193_is_refused() {
         src += &format!("ax-n{n} $a |- {}p $.\n", "-. ".repeat(n));
     }
     src += &format!("ax-w $a |- {}( p -> q ) $.\n", "-. ".repeat(190));
-    src += "ax-t $a |- ( p -> p ) $.\nax-bound $a |- p $.\n";
+    src += "ax-t $a |- ( p -> p ) $.\n";
+    // 253 negations over a variable are 255 symbols, the most a statement has, and a tree of 254
+    // bytes, the first with a long header: as a conclusion and as a hypothesis before a short one
+    src += &format!("ax-n253 $a |- {}p $.\n", "-. ".repeat(253));
+    src += &format!(
+        "${{\nh1 $e |- {}p $.\nax-lh $a |- ( p -> q ) $.\n$}}\n",
+        "-. ".repeat(253)
+    );
+    src += "ax-bound $a |- p $.\n";
     let bytes = pack_with_sections(&src);
     let host = Host::of(&bytes);
     let count = host.conclusions.len();
     let bound = (count - 1) as u16;
     let mut rig = primed_rig(&bytes);
-    let number = |label: &str| crate::support::decoded(&bytes).assertions.iter().position(|a| a.label == label).unwrap() as u16;
+    let number = |label: &str| {
+        crate::support::decoded(&bytes)
+            .assertions
+            .iter()
+            .position(|a| a.label == label)
+            .unwrap() as u16
+    };
     let wn = 0u8;
     let nots = |n: usize| vec![wn; n];
     let mut whole191 = nots(191);
@@ -367,21 +688,69 @@ fn a_goal_of_192_bytes_is_scanned_and_one_of_193_is_refused() {
     assert_eq!(whole191.len(), 192);
     let (found, _) = rig.scan_all(READER, &whole191, Some(&host.arities), bound, 100);
     assert_eq!(found, host.expected(&whole191, usize::from(bound)));
-    let mut want = vec![number("ax-n3"), number("ax-n190"), number("ax-n191")];
-    want.sort();
-    assert_eq!(found, want, "a variable of an axiom takes any subterm of the goal");
+    for label in ["ax-n3", "ax-n190", "ax-n191"] {
+        assert!(found.contains(&number(label)), "{label}");
+    }
+    assert!(
+        !found.contains(&number("ax-n192")),
+        "192 negations need a longer goal"
+    );
     let mut deep = nots(190);
     deep.extend([0xFF, 9]);
     assert_eq!(deep.len(), 192);
     let (found, _) = rig.scan_all(READER, &deep, Some(&host.arities), bound, 100);
-    let mut want = vec![number("ax-n3"), number("ax-n190"), number("ax-n191"), number("ax-n192"), number("ax-w")];
-    want.sort();
-    assert_eq!(found, want, "an unknown below 190 negations in a large term matches what hangs there");
+    for label in ["ax-n3", "ax-n190", "ax-n191", "ax-n192", "ax-w"] {
+        assert!(
+            found.contains(&number(label)),
+            "an unknown below 190 negations matches {label}"
+        );
+    }
     assert_eq!(found, host.expected(&deep, usize::from(bound)));
     let mut long = nots(192);
     long.push(0x80);
-    let s = rig.scan_call(READER, [0, bound, 5, READER.arities], &long, Some(&host.arities), None);
+    let s = rig.scan_call(
+        READER,
+        [0, bound, 5, READER.arities],
+        &long,
+        Some(&host.arities),
+        None,
+    );
     assert_eq!((s.status, long.len()), (ST_ARG, 193), "193 bytes");
+    // the long headers: a conclusion and a hypothesis of 254 bytes, with the long header
+    let lens: Vec<usize> = host
+        .conclusions
+        .iter()
+        .map(|c| c.as_ref().map_or(0, Vec::len))
+        .collect();
+    assert_eq!(
+        lens.iter().filter(|&&l| l > 253).count(),
+        1,
+        "one conclusion of 254 bytes"
+    );
+    let mut goals = vec![vec![1u8, 0x80, 0x81], deep.clone(), whole191.clone()];
+    goals.push({
+        let mut g = nots(100);
+        g.extend([0xFF, 2]);
+        g
+    });
+    goals.push(vec![0, 0xFF, 1]);
+    for goal in goals {
+        let (found, _) = rig.scan_all(READER, &goal, Some(&host.arities), bound, 100);
+        assert_eq!(
+            found,
+            host.expected(&goal, usize::from(bound)),
+            "{goal:02X?}"
+        );
+        assert!(!found.is_empty());
+    }
+    let (found, _) = rig.scan_all(READER, &deep, Some(&host.arities), bound, 100);
+    assert!(found.contains(&number("ax-n253")), "{found:?}");
+    assert!(
+        !found.contains(&number("ax-lh")),
+        "its conclusion is the last tree, not its hypothesis"
+    );
+    let (found, _) = rig.scan_all(READER, &[1, 0x80, 0x81], Some(&host.arities), bound, 100);
+    assert!(found.contains(&number("ax-lh")) && found.contains(&number("ax-t")));
 }
 
 #[test]
@@ -398,7 +767,11 @@ fn rows_that_cross_the_end_of_a_chunk_are_read_at_every_offset_into_the_entry() 
         let mut rig = primed_rig(&bytes);
         let goal = goal_of(&host, 1500 + 7 * extra, 3);
         let (found, calls) = rig.scan_all(READER, &goal, Some(&host.arities), bound, 5000);
-        assert_eq!(found, host.expected(&goal, usize::from(bound)), "{extra} extra syntax axioms");
+        assert_eq!(
+            found,
+            host.expected(&goal, usize::from(bound)),
+            "{extra} extra syntax axioms"
+        );
         assert!(calls >= 2);
         if let Some(&(m, _)) = straddle.first() {
             // a call that starts just before the straddling row reads it and goes on
@@ -407,7 +780,11 @@ fn rows_that_cross_the_end_of_a_chunk_are_read_at_every_offset_into_the_entry() 
             assert!(s.status == ST_MORE || s.status == ST_OK, "{}", s.status);
         }
     }
-    assert_eq!(seen.keys().copied().collect::<Vec<_>>(), [1, 2, 3], "rows that cross the end of a chunk after 1, 2 and 3 bytes");
+    assert_eq!(
+        seen.keys().copied().collect::<Vec<_>>(),
+        [1, 2, 3],
+        "rows that cross the end of a chunk after 1, 2 and 3 bytes"
+    );
 }
 
 /// Where groups are padded to the next chunk: the assertions whose row is further from the next
@@ -417,13 +794,21 @@ fn groups_before_a_chunk_boundary_are_followed_by_padding_the_scan_steps_over() 
     let bytes = scan_library(4300, 0);
     let lib = decoded(&bytes).sections.unwrap().trees.unwrap();
     let host = Host::of(&bytes);
-    let at = crate::damaged::offset_of(&bytes, mcpack::library::TREES) as usize + 2 + 3 * host.arities.len();
-    let row = |m: usize| u32::from_le_bytes(bytes[at + 4 * m..at + 4 * m + 4].try_into().unwrap()) as usize;
+    let at = crate::damaged::offset_of(&bytes, mcpack::library::TREES) as usize
+        + 2
+        + 3 * host.arities.len();
+    let row = |m: usize| {
+        u32::from_le_bytes(bytes[at + 4 * m..at + 4 * m + 4].try_into().unwrap()) as usize
+    };
     let padded: Vec<usize> = (0..lib.items.len() - 1)
         .filter(|&m| {
             let own: usize = lib.items[m]
                 .iter()
-                .map(|t| 1 + t.as_ref().map_or(0, |t| t.nodes.len() + usize::from(t.nodes.len() > 253) * 2))
+                .map(|t| {
+                    1 + t
+                        .as_ref()
+                        .map_or(0, |t| t.nodes.len() + usize::from(t.nodes.len() > 253) * 2)
+                })
                 .sum();
             row(m + 1) - row(m) > own
         })
@@ -434,8 +819,18 @@ fn groups_before_a_chunk_boundary_are_followed_by_padding_the_scan_steps_over() 
     for &m in padded.iter().take(3) {
         let goal = goal_of(&host, m, 3);
         let from = (m as u16).saturating_sub(1);
-        let s = rig.scan_call(READER, [from, bound, 3, READER.arities], &goal, Some(&host.arities), None);
-        assert!(s.status == ST_MORE || s.status == ST_OK, "group {m}: {}", s.status);
+        let s = rig.scan_call(
+            READER,
+            [from, bound, 3, READER.arities],
+            &goal,
+            Some(&host.arities),
+            None,
+        );
+        assert!(
+            s.status == ST_MORE || s.status == ST_OK,
+            "group {m}: {}",
+            s.status
+        );
         let want = host.expected(&goal, usize::from(from) + 3);
         let in_range: Vec<u16> = want.into_iter().filter(|&n| n >= from).collect();
         match s.status {
@@ -457,7 +852,9 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
     let bound = 280u16;
     let (mut seed, mut answers, mut refused_open) = (99u64, std::collections::BTreeMap::new(), 0);
     for round in 0..120 {
-        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         let at = start + 2 + ((seed >> 20) as usize) % (end.min(good.len() - 64) - start);
         let value = [0x00u8, 0x7F, 0xFE, 0xFF, 0x01, 0x80, 0x40][((seed >> 50) % 7) as usize];
         let mut bytes = good.clone();
@@ -477,13 +874,42 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
         let place = READER;
         let mut next = 0u16;
         for _ in 0..40 {
-            rig.poke(place.block, &[next as u8, (next >> 8) as u8, bound as u8, (bound >> 8) as u8, 60, 0, READER.arities as u8, (READER.arities >> 8) as u8]);
+            rig.poke(
+                place.block,
+                &[
+                    next as u8,
+                    (next >> 8) as u8,
+                    bound as u8,
+                    (bound >> 8) as u8,
+                    60,
+                    0,
+                    READER.arities as u8,
+                    (READER.arities >> 8) as u8,
+                ],
+            );
             rig.poke(place.goal, &goal);
-            rig.prepare("LIB_SCAN", Regs { a: 0xA5, bc: goal.len() as u16, de: place.goal, hl: place.block, ..Regs::default() });
+            rig.prepare(
+                "LIB_SCAN",
+                Regs {
+                    a: 0xA5,
+                    bc: goal.len() as u16,
+                    de: place.goal,
+                    hl: place.block,
+                    ..Regs::default()
+                },
+            );
             let run = rig.m.run(rig.label("CALL_ENTRY"), 40_000_000);
-            assert_eq!(run.stop, mcemu::Stop::Halted, "round {round}: byte {at} = {value:#x} hangs the scan");
+            assert_eq!(
+                run.stop,
+                mcemu::Stop::Halted,
+                "round {round}: byte {at} = {value:#x} hangs the scan"
+            );
             let out = rig.outcome(run.tstates);
-            assert_eq!((out.port5, out.port7, out.iff), (p5, p7, 0), "round {round}");
+            assert_eq!(
+                (out.port5, out.port7, out.iff),
+                (p5, p7, 0),
+                "round {round}"
+            );
             *answers.entry(out.status()).or_insert(0usize) += 1;
             let blk = rig.peek(place.block, 8);
             match out.status() {
@@ -496,11 +922,21 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
         let after = state_block(&mut rig);
         let mask = scratch_mask();
         let lr_dn = usize::from(label_in(DEFAULT, "LR_DN") - label_in(DEFAULT, "LIB_STATE"));
-        assert!(after[lr_dn..lr_dn + 0x20] == before[lr_dn..lr_dn + 0x20] || mask[lr_dn], "the descriptor");
+        assert!(
+            after[lr_dn..lr_dn + 0x20] == before[lr_dn..lr_dn + 0x20] || mask[lr_dn],
+            "the descriptor"
+        );
     }
     println!("answers {answers:?}, refused at open {refused_open}");
-    assert!(answers.get(&3).copied().unwrap_or(0) >= 3, "damaged bytes were refused as bad: {answers:?}");
-    assert!(answers.contains_key(&ST_OK) || answers.contains_key(&ST_MORE) || answers.contains_key(&ST_END));
+    assert!(
+        answers.get(&3).copied().unwrap_or(0) >= 3,
+        "damaged bytes were refused as bad: {answers:?}"
+    );
+    assert!(
+        answers.contains_key(&ST_OK)
+            || answers.contains_key(&ST_MORE)
+            || answers.contains_key(&ST_END)
+    );
     assert!(refused_open + answers.values().sum::<usize>() >= 120);
 }
 
@@ -519,12 +955,27 @@ fn the_stack_goes_exactly_as_deep_as_the_header_says() {
     let no_trees = mcpack::library::pack_kernel(&parse(NO_TREES), &none).unwrap();
     let mut worst = (0, "");
     for (what, lib, block, table) in [
-        ("found", &bytes, [0u16, bound, 400, READER.arities], &host.arities),
+        (
+            "found",
+            &bytes,
+            [0u16, bound, 400, READER.arities],
+            &host.arities,
+        ),
         ("more", &bytes, [0, bound, 1, READER.arities], &host.arities),
         ("end", &bytes, [5, 5, 1, READER.arities], &host.arities),
-        ("window refusal", &bytes, [0, bound, 4, READER.arities], &table16),
+        (
+            "window refusal",
+            &bytes,
+            [0, bound, 4, READER.arities],
+            &table16,
+        ),
         ("index", &bytes, [0, 9000, 4, READER.arities], &host.arities),
-        ("bad arguments", &bytes, [0, bound, 0, READER.arities], &host.arities),
+        (
+            "bad arguments",
+            &bytes,
+            [0, bound, 0, READER.arities],
+            &host.arities,
+        ),
     ] {
         let mut rig = primed_rig(lib);
         for (at, byte) in rig.m.ram_page(OS_PAGE).iter_mut().enumerate() {
@@ -533,9 +984,14 @@ fn the_stack_goes_exactly_as_deep_as_the_header_says() {
         let s = rig.scan_call(READER, block, &goal, Some(table), None);
         assert!(s.status != 4, "{what}");
         let page = rig.m.ram_page(OS_PAGE).to_vec();
-        let lowest = (0..page.len()).find(|&at| page[at] != pattern(OS_PAGE, at)).unwrap();
+        let lowest = (0..page.len())
+            .find(|&at| page[at] != pattern(OS_PAGE, at))
+            .unwrap();
         let used = page.len() - lowest;
-        println!("{what}: status {}, {used} bytes of stack, the driver's return address included", s.status);
+        println!(
+            "{what}: status {}, {used} bytes of stack, the driver's return address included",
+            s.status
+        );
         if used > worst.0 {
             worst = (used, what);
         }
@@ -543,5 +999,148 @@ fn the_stack_goes_exactly_as_deep_as_the_header_says() {
     let mut rig = primed_rig(&no_trees);
     rig.scan_call(READER, [0, 1, 1, READER.arities], &[0x80], Some(&[]), None);
     println!("deepest: {worst:?}");
-    assert_eq!(worst.0 - 2, STACK_BELOW_RETURN, "bytes below the return address, at {}", worst.1);
+    assert_eq!(
+        worst.0 - 2,
+        STACK_BELOW_RETURN,
+        "bytes below the return address, at {}",
+        worst.1
+    );
+}
+
+fn row_at(bytes: &[u8], host: &Host) -> usize {
+    crate::damaged::offset_of(bytes, mcpack::library::TREES) as usize + 2 + 3 * host.arities.len()
+}
+
+fn row_value(bytes: &[u8], at: usize, m: usize) -> u32 {
+    u32::from_le_bytes(bytes[at + 4 * m..at + 4 * m + 4].try_into().unwrap())
+}
+
+#[test]
+fn rows_that_are_not_rising_too_far_apart_past_the_section_or_wide_are_refused_as_bad_bytes() {
+    let good = scan_library(300, 0);
+    let host = Host::of(&good);
+    let count = host.conclusions.len();
+    let at = row_at(&good, &host);
+    let section = {
+        let start = crate::damaged::offset_of(&good, mcpack::library::TREES) as usize;
+        let length = crate::damaged::get32(
+            &good,
+            crate::damaged::row_of(&good, mcpack::library::TREES) + 5,
+        ) as usize;
+        start + length
+    };
+    let goal = goal_of(&host, 100, 3);
+    let bound = (count - 1) as u16;
+    let m = 100;
+    let m_late = count - 3;
+    let cases: Vec<(&str, usize, u32, Option<u8>, u16)> = vec![
+        (
+            "not rising",
+            m + 1,
+            row_value(&good, at, m) - 1,
+            None,
+            m as u16,
+        ),
+        (
+            "16 KB and one apart",
+            m + 1,
+            row_value(&good, at, m) + 0x4001,
+            None,
+            m as u16,
+        ),
+        (
+            "past the section",
+            m_late + 1,
+            section as u32 + 1,
+            None,
+            m_late as u16,
+        ),
+        (
+            "a fourth byte",
+            m + 1,
+            row_value(&good, at, m + 1),
+            Some(1),
+            m as u16,
+        ),
+        ("the first row before the first item", m, 3, None, m as u16),
+    ];
+    for (what, row, value, fourth, from) in cases {
+        let mut bytes = good.clone();
+        bytes[at + 4 * row..at + 4 * row + 3].copy_from_slice(&value.to_le_bytes()[..3]);
+        if let Some(b) = fourth {
+            bytes[at + 4 * row + 3] = b;
+        }
+        let mut rig = primed_rig(&bytes);
+        let s = rig.scan_call(
+            READER,
+            [from, bound, 8, READER.arities],
+            &goal,
+            Some(&host.arities),
+            None,
+        );
+        assert_eq!(s.status, 3, "{what}");
+        assert_eq!(
+            (s.next, s.budget),
+            (from, 8),
+            "{what}: the block is as it was"
+        );
+        let found = stray(&mut rig, &allowed());
+        assert!(found.is_empty(), "{what}: {found:x?}");
+    }
+}
+
+#[test]
+fn a_tree_that_runs_past_the_end_of_its_chunk_is_refused_as_bad_bytes() {
+    let good = scan_library(4300, 0);
+    let host = Host::of(&good);
+    let lib = decoded(&good).sections.unwrap().trees.unwrap();
+    let at = row_at(&good, &host);
+    let bound = (host.conclusions.len() - 1) as u16;
+    let padded: Vec<usize> = (0..lib.items.len() - 1)
+        .filter(|&m| {
+            let own: usize = lib.items[m]
+                .iter()
+                .map(|t| 1 + t.as_ref().map_or(0, |t| t.nodes.len()))
+                .sum();
+            row_value(&good, at, m + 1) as usize - row_value(&good, at, m) as usize > own
+        })
+        .collect();
+    assert!(!padded.is_empty());
+    let m = padded[0];
+    let goal = goal_of(&host, m, 3);
+    let last: usize = lib.items[m]
+        .iter()
+        .take(lib.items[m].len() - 1)
+        .map(|t| 1 + t.as_ref().map_or(0, |t| t.nodes.len()))
+        .sum();
+    let header = row_value(&good, at, m) as usize + last;
+    let own = good[header] as usize;
+    let room = row_value(&good, at, m + 1) as usize - (header + 1 + own);
+    assert!(room >= 1 && own + room + 6 <= 253, "{own} {room}");
+    let mut bytes = good.clone();
+    bytes[header] = (own + room + 6) as u8;
+    let mut rig = primed_rig(&bytes);
+    let s = rig.scan_call(
+        READER,
+        [m as u16, bound, 4, READER.arities],
+        &goal,
+        Some(&host.arities),
+        None,
+    );
+    assert_eq!(s.status, 3, "a tree six bytes into the next chunk");
+    let mut ok = good.clone();
+    ok[header] = (own + room) as u8;
+    let mut rig = primed_rig(&ok);
+    let s = rig.scan_call(
+        READER,
+        [m as u16, bound, 4, READER.arities],
+        &goal,
+        Some(&host.arities),
+        None,
+    );
+    assert!(
+        s.status != 3,
+        "a tree that fills the chunk exactly is read: {}",
+        s.status
+    );
 }

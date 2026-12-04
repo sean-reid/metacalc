@@ -1,7 +1,7 @@
 use crate::damaged::offset_of;
+use crate::isolation::{Allowed, prime, stray};
 use crate::scanlib::*;
 use crate::sections::pack_with_sections;
-use crate::isolation::{Allowed, prime, stray};
 use crate::support::*;
 use mcpack::library::{CHUNK, TREES};
 
@@ -43,7 +43,10 @@ pub fn scan_library(count: usize, extra: usize) -> Vec<u8> {
             hyps += &format!("h{h}-{i} $e |- {} $.\n", expr(&mut seed, 3));
         }
         let depth = 2 + i % 3;
-        body += &format!("${{\n{hyps}ax-{i} $a |- {} $.\n$}}\n", expr(&mut seed, depth));
+        body += &format!(
+            "${{\n{hyps}ax-{i} $a |- {} $.\n$}}\n",
+            expr(&mut seed, depth)
+        );
     }
     src = src.replacen("$c wff", &format!("$c{constants} wff"), 1);
     pack_with_sections(&(src + &body))
@@ -62,37 +65,28 @@ pub fn straddling(bytes: &[u8]) -> Vec<(usize, usize)> {
         .collect()
 }
 
-/// Goals from a conclusion: itself, and with each of a spread of subterms an unknown.
-pub fn goals_from(host: &Host, tree: &[u8], id: u8) -> Vec<Vec<u8>> {
-    let mut out = vec![tree.to_vec()];
-    for at in 0..tree.len() {
-        if at % 3 != 0 && at + 1 != tree.len() {
-            continue;
-        }
-        let end = host.end(tree, at);
-        let mut goal = tree[..at].to_vec();
-        goal.extend([0xFF, id]);
-        goal.extend(&tree[end..]);
-        out.push(goal);
-    }
-    out
-}
-
-pub fn goal_ok(host: &Host, goal: &[u8]) -> bool {
-    goal.len() <= 192 && goal[0] != 0xFF && host.end(goal, 0) == goal.len()
-}
-
 #[test]
 fn lib_scan_finds_what_the_header_rule_accepts_in_order_over_a_library_that_crosses_chunks() {
     let bytes = scan_library(4300, 0);
     let host = Host::of(&bytes);
     let count = host.conclusions.len();
-    assert!(count > 4300 && bytes.len() > 4 * CHUNK, "{count} {}", bytes.len());
+    assert!(
+        count > 4300 && bytes.len() > 4 * CHUNK,
+        "{count} {}",
+        bytes.len()
+    );
     {
         let at = offset_of(&bytes, TREES) as usize + 2 + 3 * host.arities.len();
-        let row = |m: usize| u32::from_le_bytes(bytes[at + 4 * m..at + 4 * m + 4].try_into().unwrap()) as usize;
+        let row = |m: usize| {
+            u32::from_le_bytes(bytes[at + 4 * m..at + 4 * m + 4].try_into().unwrap()) as usize
+        };
         for m in 3488..3493 {
-            println!("row {m} = {} chunk {} off {}", row(m), row(m) / CHUNK, row(m) % CHUNK);
+            println!(
+                "row {m} = {} chunk {} off {}",
+                row(m),
+                row(m) / CHUNK,
+                row(m) % CHUNK
+            );
         }
         println!("table at {at}, section at {}", offset_of(&bytes, TREES));
     }
@@ -156,12 +150,34 @@ fn a_hit_on_the_last_budgeted_assertion_is_found_and_one_past_it_is_more_then_fo
     let mut rig = primed(&bytes);
     let (goal, want) = goal_with_hits(&host, usize::from(bound), 4);
     for from in [0u16, want[0] + 1, want[1] + 1, want[1] + 6] {
-        let hit = *want.iter().find(|&&h| h >= from).expect("a hit after the start");
+        let hit = *want
+            .iter()
+            .find(|&&h| h >= from)
+            .expect("a hit after the start");
         let fits = hit - from + 1;
-        assert!(fits >= 2, "the first hit is not the first assertion looked at");
-        let on = rig.scan_call(READER, [from, bound, fits, ARITIES_AT], &goal, Some(&host.arities), None);
-        assert_eq!((on.status, on.hl, on.next, on.budget), (ST_OK, hit, hit + 1, 0), "budget {fits}");
-        let one_short = rig.scan_call(READER, [from, bound, fits - 1, ARITIES_AT], &goal, None, None);
+        assert!(
+            fits >= 2,
+            "the first hit is not the first assertion looked at"
+        );
+        let on = rig.scan_call(
+            READER,
+            [from, bound, fits, ARITIES_AT],
+            &goal,
+            Some(&host.arities),
+            None,
+        );
+        assert_eq!(
+            (on.status, on.hl, on.next, on.budget),
+            (ST_OK, hit, hit + 1, 0),
+            "budget {fits}"
+        );
+        let one_short = rig.scan_call(
+            READER,
+            [from, bound, fits - 1, ARITIES_AT],
+            &goal,
+            None,
+            None,
+        );
         assert_eq!(
             (one_short.status, one_short.next, one_short.budget),
             (ST_MORE, hit, 0),
@@ -169,9 +185,22 @@ fn a_hit_on_the_last_budgeted_assertion_is_found_and_one_past_it_is_more_then_fo
             fits - 1
         );
         let after = rig.scan_call(READER, [hit, bound, 1, ARITIES_AT], &goal, None, None);
-        assert_eq!((after.status, after.hl), (ST_OK, hit), "the next call finds it");
-        let spare = rig.scan_call(READER, [from, bound, fits + 40, ARITIES_AT], &goal, None, None);
-        assert!(spare.budget > 0 && spare.budget < fits + 40, "the block keeps the budget left");
+        assert_eq!(
+            (after.status, after.hl),
+            (ST_OK, hit),
+            "the next call finds it"
+        );
+        let spare = rig.scan_call(
+            READER,
+            [from, bound, fits + 40, ARITIES_AT],
+            &goal,
+            None,
+            None,
+        );
+        assert!(
+            spare.budget > 0 && spare.budget < fits + 40,
+            "the block keeps the budget left"
+        );
     }
 }
 
@@ -184,11 +213,20 @@ fn the_bound_is_not_looked_at_and_a_scan_to_it_ends() {
     let mut rig = primed(&bytes);
     let (goal, want) = goal_with_hits(&host, 290, 3);
     let hit = want[2];
-    let to = |rig: &mut Rig, bound: u16| rig.scan_all(READER, &goal, Some(&host.arities), bound, 9).0;
-    assert_eq!(to(&mut rig, hit), &want[..2], "a hit at the bound is not found");
+    let to =
+        |rig: &mut Rig, bound: u16| rig.scan_all(READER, &goal, Some(&host.arities), bound, 9).0;
+    assert_eq!(
+        to(&mut rig, hit),
+        &want[..2],
+        "a hit at the bound is not found"
+    );
     assert_eq!(to(&mut rig, hit + 1), &want[..3], "one past it is");
     let end = rig.scan_call(READER, [hit, hit, 5, ARITIES_AT], &goal, None, None);
-    assert_eq!((end.status, end.next, end.budget), (ST_END, hit, 5), "next at the bound ends at once");
+    assert_eq!(
+        (end.status, end.next, end.budget),
+        (ST_END, hit, 5),
+        "next at the bound ends at once"
+    );
     let stop = rig.scan_call(READER, [0, 0, 5, ARITIES_AT], &goal, None, None);
     assert_eq!(stop.status, ST_END);
 }
@@ -201,14 +239,24 @@ fn every_syntax_axiom_that_passes_the_structural_rule_is_rejected_by_number() {
     let bound = (host.conclusions.len() - 1) as u16;
     let mut passed = 0;
     for &n in &host.syntax {
-        let tree = host.conclusions[usize::from(n)].clone().expect("a syntax axiom has a tree");
-        assert!(goal_ok(&host, &tree) && host.fits(&tree, &tree), "syntax axiom {n}");
+        let tree = host.conclusions[usize::from(n)]
+            .clone()
+            .expect("a syntax axiom has a tree");
+        assert!(
+            goal_ok(&host, &tree) && host.fits(&tree, &tree),
+            "syntax axiom {n}"
+        );
         let (found, _) = rig.scan_all(READER, &tree, Some(&host.arities), bound, 400);
         assert!(!found.contains(&n), "syntax axiom {n} is found");
         assert_eq!(found, host.expected(&tree, usize::from(bound)));
         passed += 1;
     }
     assert!(passed >= 4, "{passed}");
-    let unusable = host.conclusions.iter().take(usize::from(bound)).filter(|c| c.is_none()).count();
+    let unusable = host
+        .conclusions
+        .iter()
+        .take(usize::from(bound))
+        .filter(|c| c.is_none())
+        .count();
     assert_eq!(unusable, 0, "every statement of this library has a tree");
 }
