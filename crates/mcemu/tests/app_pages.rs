@@ -540,6 +540,8 @@ mod tick;
 mod timer_spacing;
 #[path = "app_pages/try_exact.rs"]
 mod try_exact;
+#[path = "app_pages/try_goals.rs"]
+mod try_goals;
 #[path = "app_pages/try_mark.rs"]
 mod try_mark;
 #[path = "app_pages/try_moves.rs"]
