@@ -554,6 +554,10 @@ mod try_exact;
 mod try_goal_cost;
 #[path = "app_pages/try_goals.rs"]
 mod try_goals;
+#[path = "app_pages/try_interrupt.rs"]
+mod try_interrupt;
+#[path = "app_pages/try_interrupt_keys.rs"]
+mod try_interrupt_keys;
 #[path = "app_pages/try_mark.rs"]
 mod try_mark;
 #[path = "app_pages/try_moves.rs"]
