@@ -34,7 +34,7 @@ pub fn opened_on(built: &'static Built, real: bool, stage: usize, n: usize) -> W
         Walker::on_list(built, None, stage)
     };
     walker.mirrored = false;
-    walker.list.ui.set_listless(true);
+    crate::theorem_rig::calculator_model(&mut walker.list.ui);
     walker.goto(n);
     walker.open();
     walker
@@ -48,7 +48,8 @@ pub fn word(m: &mut Machine, at: u16) -> u16 {
 pub type Vars = (Vec<(u8, Vec<u8>, Vec<u8>)>, u16);
 
 /// The bytes of the workspace the engine writes in every resolve and nothing reads between calls: its pointers
-/// and temporary (V_PA to V_FSP, V_TMP to V_BASE_ID) and the frame area. They hold what the last hypothesis
+/// and temporary (V_PA to V_FSP, V_TMP to V_BASE_ID), the frame area, and the Try screen's block, which the scan
+/// changes in every idle slice. They hold what the last hypothesis
 /// resolved left, which a partial draw that resolves fewer hypotheses than a full one leaves differently.
 fn engine_scratch(w: &mut Walker) -> Vec<std::ops::Range<usize>> {
     let app = &mut w.list.run.shell.app;
@@ -58,6 +59,7 @@ fn engine_scratch(w: &mut Walker) -> Vec<std::ops::Range<usize>> {
         at("V_PA")..at("V_FSP"),
         at("V_TMP")..at("V_BASE_ID"),
         frames..frames + at("EG_FRAMES_SIZE"),
+        at("EG_SIZE")..at("EG_SIZE") + at("CB_SIZE"),
     ]
 }
 
@@ -178,7 +180,7 @@ pub fn every(built: &'static Built, real: bool, stage: usize, ns: &[usize]) -> C
     for (i, &n) in ns.iter().enumerate() {
         if i > 0 {
             walker.back();
-            walker.list.ui.set_listless(true);
+            crate::theorem_rig::calculator_model(&mut walker.list.ui);
             walker.hold_preview();
             walker.goto(n);
             walker.hold_preview();
@@ -370,7 +372,7 @@ pub fn costs(built: &'static Built, real: bool, stage: usize, ns: &[usize]) -> V
     for (i, &n) in ns.iter().enumerate() {
         if i > 0 {
             walker.back();
-            walker.list.ui.set_listless(true);
+            crate::theorem_rig::calculator_model(&mut walker.list.ui);
             walker.hold_preview();
             walker.goto(n);
             walker.hold_preview();

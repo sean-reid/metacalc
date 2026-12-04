@@ -17,7 +17,11 @@
 ; mapped, so the screen holds its base only from ts_find to try_facts's last engine call. ts_find answering that no
 ; session is open draws "No open goals" and "Not valid yet" and no goal.
 ;
-; With scr_patch not 0 the draw is screen_try_part.inc's and writes only the rows the key changed.
+; The title shows an ellipsis for "N open" while the scan's mark is up (the block's CB_MARK; try_scan_up reads it into
+; TY_UNBOUND once the workspace is found, and try_mark_text puts it in TY_RIGHT), and the Candidates view draws its list
+; with try_cands after the goal and "hyps: N", which finds the workspace again for each row.
+;
+; With scr_patch not 0 the draw is screen_try_part.inc's and writes only the rows the key or the idle slice changed.
 ; In: HL = the frame. Out: nothing. Destroys every register but IY. Interrupts and ports as the caller had them. Stack,
 ; the stub's return address counted, interrupts off: 30 bytes on the stub OS and 40 on the reference OS in the Candidates
 ; view, 32 and 46 in the Hyps view, where the lookup of ts_find under try_hyp_row is the deepest; an interrupt taken adds
@@ -94,6 +98,7 @@ td_lost:
 	ld (TY_GOAL), a
 	jr td_paint
 td_goal:
+	call try_scan_up
 	call try_goal
 td_paint:
 	ld a, (TY_ROWS)
@@ -103,6 +108,7 @@ td_paint:
 	ld (hl), a
 	call tyf_ui_clear
 	call try_stage
+	call try_mark_text
 	call try_title
 	ld a, (TY_GOAL)
 	cp $FF
@@ -134,6 +140,7 @@ td_hyps:
 	ld a, (hl)
 	or a
 	jr nz, td_view
+	call try_cands
 	ld hl, STY_KEYS
 	jp tyf_ui_soft_keys
 td_view:
@@ -187,7 +194,7 @@ try_draw_pending:
 	ld (TY_NOPEN), hl
 	ld a, e
 	push af
-	call tyf_ui_clear
+	call tp_clear
 	call try_stage
 	pop af
 	ld hl, TY_RIGHT
@@ -199,8 +206,20 @@ try_draw_pending:
 	ld (hl), 0
 tp_title:
 	call try_title
+	ld a, (scr_patch)
+	or a
+	ret nz
 	ld hl, STY_KEYS_WAIT
 	jp tyf_ui_soft_keys
+
+; Clears the canvas, or only the title's row for the partial draw of the replay's mark.
+tp_clear:
+	ld a, (scr_patch)
+	or a
+	jp z, tyf_ui_clear
+	xor a
+	ld b, 1
+	jp tyf_ui_clear_rows
 
 ; The notice this screen draws itself, the frame's byte 5 its text's number: the title, up to three lines centred from
 ; row 2 for three and row 3 for fewer, and Back. In: IX = the frame.

@@ -1,6 +1,10 @@
 ; The Try screen's constant strings as glyph codes ended by 0, on the Try page: the notices' titles and lines, which
 ; try_notice_text copies to NT_TITLE, NT_LINE and NT_MORE (and the notice the screen draws itself, to TN_TITLE and
 ; TN_LINES), and the draw's block, which try_stage copies to TY_TEXT.
+tc_unknown:
+	.db UI_FONT_CH_6E, UI_FONT_CH_6F, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_6B, UI_FONT_CH_6E, UI_FONT_CH_6F, UI_FONT_CH_77, UI_FONT_CH_6E, UI_FONT_CH_20, UI_FONT_CH_79, UI_FONT_CH_65, UI_FONT_CH_74, 0
+tc_none:
+	.db UI_FONT_CH_6E, UI_FONT_CH_6F, UI_FONT_CH_20, UI_FONT_CH_63, UI_FONT_CH_61, UI_FONT_CH_6E, UI_FONT_CH_64, UI_FONT_CH_69, UI_FONT_CH_64, UI_FONT_CH_61, UI_FONT_CH_74, UI_FONT_CH_65, UI_FONT_CH_73, 0
 try_prove:
 	.db UI_FONT_CH_50, UI_FONT_CH_72, UI_FONT_CH_6F, UI_FONT_CH_76, UI_FONT_CH_65, 0
 try_axiom:

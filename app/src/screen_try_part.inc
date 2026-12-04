@@ -10,6 +10,9 @@
 ;               or 0 when it left the page. The list's rows are moved by one row that many times (ui_shift_rows), the old
 ;               cursor's row is inverted back, and the rows that came into view are drawn, each with the cursor when it is
 ;               the new one: the last rows when the rows moved up, the first when they moved down.
+;   TYP_TITLE, TYP_AREA, TYP_BOTH  (6 to 8) the scan's: row 0 cleared and drawn as the full draw would, with the mark as the
+;               block says, the candidate list's rows cleared and drawn again, or both (try_scan_patch,
+;               screen_try_scan.inc). They write APP_STAGE's data (R) and APP_BUF, and need TY_FRAME and the frame's rows byte.
 ; Only the list's text rows, from 2 plus the goal's rows to 6, are written in the last two cases; the title, the goal, "hyps: N"
 ; and the keys stay. A drawn row is try_hyp_row's, with the engine and layout calls it makes for one hypothesis.
 ; In: A = scr_patch. Destroys every register but IY. Interrupts and ports as the caller had them. Stack, the stub's return
@@ -20,6 +23,9 @@
 ; with 12 hypotheses an Up that scrolls is 320,701 and a page Left 317,781, the row coming into view being its heaviest hypothesis.
 
 TYP_LIST	.equ 5
+TYP_TITLE	.equ 6
+TYP_AREA	.equ 7
+TYP_BOTH	.equ 8
 TYP_SCROLL	.equ $80
 TYP_DOWN	.equ $40
 TYP_COUNT	.equ $30
@@ -35,6 +41,11 @@ try_part:
 	inc b
 	inc b
 	ld a, c
+	cp TYP_TITLE
+	jr c, tpp_old
+	cp TYP_SCROLL
+	jp c, try_scan_patch
+tpp_old:
 	cp TYP_LIST
 	jr c, tpp_cursor
 	ld hl, 0

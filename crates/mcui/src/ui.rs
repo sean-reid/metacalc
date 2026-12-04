@@ -217,12 +217,48 @@ impl Ui {
         self.proofs.set_database_order(on);
     }
 
-    /// Draws the candidate list as one that is still filling: the first `rows` of it and the busy
-    /// mark in the title, and the cursor and Apply act inside them. `None` is the whole list.
-    /// Takes effect on the screen that is open.
+    /// Whether every landing of a proving screen starts with its list still filling, nothing found
+    /// and no busy mark in the title. Set it before opening a proof.
+    #[doc(hidden)]
+    pub fn set_lagging(&mut self, on: bool) {
+        self.proofs.set_lagging(on);
+    }
+
+    /// Whether the title shows the busy mark on the proving screen on top while its list is filling;
+    /// without it the title shows the open count, as the calculator's does before the scan's first
+    /// slice.
+    #[doc(hidden)]
+    pub fn set_filling_mark(&mut self, on: bool) {
+        if let Some(Screen::Proving(screen)) = self.stack.last_mut() {
+            screen.set_filling_mark(on);
+        }
+    }
+
+    /// Whether the Candidates view only draws its list: the arrows do nothing in it and Apply gives
+    /// the notice of a screen that does not search. Set it before opening a proof.
+    #[doc(hidden)]
+    pub fn set_passive(&mut self, on: bool) {
+        self.proofs.set_passive(on);
+    }
+
+    /// Draws the candidate list of the proving screen on top as one that is still filling: the
+    /// first `rows` of it and the busy mark in the title, and the cursor and Apply act inside them.
+    /// `None` is the whole list.
     #[doc(hidden)]
     pub fn set_filling(&mut self, rows: Option<usize>) {
-        self.proofs.set_filling(rows);
+        if let Some(Screen::Proving(screen)) = self.stack.last_mut() {
+            screen.set_filling(rows);
+        }
+    }
+
+    /// Every candidate of the goal on the proving screen on top: label, goals it would leave and the
+    /// mark's glyph. Empty for a goal that is a bare unknown and for any other screen.
+    #[doc(hidden)]
+    pub fn candidates(&self) -> Vec<(String, usize, Option<char>)> {
+        match self.stack.last() {
+            Some(Screen::Proving(screen)) => screen.candidate_rows(),
+            _ => Vec::new(),
+        }
     }
 
     /// Hands back a proof saved earlier; the proving screen of its theorem opens on it. The

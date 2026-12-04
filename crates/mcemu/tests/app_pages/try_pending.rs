@@ -4,6 +4,7 @@
 //! frame (byte 4: 2 replaying, 3 replaying with the mark, 1 settled), and every frame before the settled one must be
 //! that composed frame for its phase, in the order 2, then 3 if the mark comes.
 
+use crate::list_rig::Lister;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_use::built;
@@ -42,6 +43,68 @@ pub fn live_frame(w: &mut Walker) -> Vec<u8> {
     app.m.read_ram(stack + 16 * u16::from(count - 1), 16)
 }
 
+/// The top frame of a lister, as `live_frame` reads a walker's.
+pub fn live_frame_of(list: &mut Lister) -> Vec<u8> {
+    let app = &mut list.run.shell.app;
+    let stack = app.label("SCR_STACK");
+    let count = app.m.read_ram(app.label("scr_count"), 1)[0].max(1);
+    app.m.read_ram(stack + 16 * u16::from(count - 1), 16)
+}
+
+/// The scan of the settled Try screen on top, as the frame's phase byte and the block in MCWORK say: the entries found,
+/// whether it is done and whether the title shows the mark; none when the top screen is not a settled Try frame.
+pub fn scan_state(list: &mut Lister) -> Option<(u8, bool, bool)> {
+    let live = live_frame_of(list);
+    if live[0] != crate::try_screen::KIND_TRY || live[PHASE] != SETTLED {
+        return None;
+    }
+    let (_, work) = crate::try_use::appvar_in(list, "MCWORK")?;
+    let block = list.run.shell.app.label("EG_SIZE") as usize;
+    Some((work[block + 2], work[block + 3] != 0, work[block + 6] != 0))
+}
+
+/// One frame the scan drew: the frame, the entries found when it was drawn and whether the title showed the mark.
+pub struct ScanFrame {
+    pub frame: Vec<u8>,
+    pub found: u8,
+    pub mark: bool,
+}
+
+/// Follows the scan of a settled Try screen to its end, every frame it draws on the way the model's for the state it was
+/// drawn in, and the last the model's whole list; the model then draws the whole list until the next landing. A screen
+/// that is not a settled Try, or whose scan is done, is left as it is.
+#[track_caller]
+pub fn follow_scan(list: &mut Lister, what: &str) -> Vec<ScanFrame> {
+    let mut seen = Vec::new();
+    for n in 0.. {
+        assert!(n < 3_000, "{what}: the scan does not end");
+        if !matches!(scan_state(list), Some((_, false, _))) {
+            break;
+        }
+        list.run.reach_blit();
+        let (found, done, mark) = scan_state(list).expect("a settled Try screen");
+        list.ui
+            .set_filling(if done { None } else { Some(usize::from(found)) });
+        list.ui.set_filling_mark(mark);
+        let want = list.shown();
+        list.run.shell.expect_idle_frame();
+        let frame = list.run.pass_blit();
+        same_frame(&format!("{what}: scan frame {n}"), &frame, &want);
+        seen.push(ScanFrame {
+            frame,
+            found,
+            mark: mark && !done,
+        });
+    }
+    if scan_state(list).is_some() {
+        list.run.run(300_000);
+        list.ui.set_filling(None);
+        let whole = list.shown();
+        same_frame(what, &list.run.frame(), &whole);
+    }
+    seen
+}
+
 /// The blits after a tap until the settled phase, then the frame compared with `want`: the frames and the phase byte
 /// each was drawn in. A frame before the last is the composed pending frame of its phase.
 #[track_caller]
@@ -58,6 +121,17 @@ pub fn settled_phases_of(
     what: &str,
     label: &dyn Fn(usize) -> String,
 ) -> (Vec<Vec<u8>>, Vec<u8>) {
+    let (frames, phases, _) = settled_scan_of(w, want, what, label);
+    (frames, phases)
+}
+
+#[track_caller]
+pub fn settled_scan_of(
+    w: &mut Walker,
+    want: &[u8],
+    what: &str,
+    label: &dyn Fn(usize) -> String,
+) -> (Vec<Vec<u8>>, Vec<u8>, Vec<ScanFrame>) {
     let (mut frames, mut phases) = (Vec::new(), Vec::new());
     for _ in 0..40 {
         let frame = w.list.run.next_blit();
@@ -85,9 +159,9 @@ pub fn settled_phases_of(
     }
     assert_eq!(phases.last(), Some(&SETTLED), "{what}: never settled");
     same_frame(what, frames.last().expect("a frame"), want);
-    w.list.run.run(300_000);
+    let scan = follow_scan(&mut w.list, what);
     assert_eq!(w.list.run.depth(), w.list.ui.depth(), "{what}: depth");
-    (frames, phases)
+    (frames, phases, scan)
 }
 
 /// The blits after a tap until the settled frame equal to `want`, checked.
@@ -160,8 +234,7 @@ pub fn timed_replay(w: &mut Walker, scan: u8, key: Key) -> Replayed {
     }
     let (settled, end) = (settled.expect("settled"), w.list.run.m().clock());
     let calls = (settled_calls, w.list.run.far_calls() - first);
-    w.list.run.run(300_000);
-    same_frame("the settled frame", &w.list.run.frame(), &want);
+    follow_scan(&mut w.list, "the settled frame");
     Replayed {
         settled: settled.wrapping_sub(entered.clock),
         total: end.wrapping_sub(entered.clock),

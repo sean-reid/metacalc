@@ -80,9 +80,12 @@ pub struct Model {
     pub keys: bool,
     /// The candidates are listed in database order, not section order.
     pub database: bool,
-    /// The candidate list is still filling: how many rows of it are found so far, and the title
-    /// shows the busy mark.
-    pub filling: Option<usize>,
+    /// A screen starts every landing with its list still filling: no row found and no busy mark in
+    /// the title yet, until the test that drives it says how far the scan has come.
+    pub lagging: bool,
+    /// The Candidates view draws its list but the cursor does not move in it and Apply gives the
+    /// notice it gives when the candidates are not searched.
+    pub passive: bool,
 }
 
 impl Default for Model {
@@ -92,7 +95,8 @@ impl Default for Model {
             finish: true,
             keys: true,
             database: false,
-            filling: None,
+            lagging: false,
+            passive: false,
         }
     }
 }
@@ -132,8 +136,12 @@ impl Proofs {
         self.model.database = on;
     }
 
-    pub fn set_filling(&mut self, rows: Option<usize>) {
-        self.model.filling = rows;
+    pub fn set_passive(&mut self, on: bool) {
+        self.model.passive = on;
+    }
+
+    pub fn set_lagging(&mut self, on: bool) {
+        self.model.lagging = on;
     }
 
     pub fn model(&self) -> Model {

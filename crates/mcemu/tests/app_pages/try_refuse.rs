@@ -104,7 +104,7 @@ fn opened_over(real: bool, model: &'static Built, marks: &[(&str, u8)]) -> Walke
         w.gap = 600_000;
     }
     w.mirrored = false;
-    w.list.ui.set_listless(true);
+    crate::theorem_rig::calculator_model(&mut w.list.ui);
     w.goto(number_in(built, "host"));
     w.open();
     if appvar(&mut w, "MCSTAT").is_none() {

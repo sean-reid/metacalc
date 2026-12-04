@@ -77,6 +77,9 @@ pub struct Proving {
     tree: Cursor,
     saved: SavedProof,
     model: Model,
+    /// The candidate list is still filling: how many rows are found, and whether the title shows
+    /// the busy mark.
+    filling: Option<(usize, bool)>,
 }
 
 fn number(n: usize) -> String {
@@ -128,6 +131,7 @@ impl Proving {
             tree: Cursor::default(),
             saved,
             model: ctx.proofs.model(),
+            filling: ctx.proofs.model().lagging.then_some((0, false)),
         };
         proving.refresh();
         Screen::Proving(Box::new(proving))
@@ -199,6 +203,7 @@ impl Proving {
             Err(why) => return Nav::push(Notice::screen(title, &[why])),
         };
         self.snap = self.editor.snap(goal, after);
+        self.filling = self.model.lagging.then_some((0, false));
         self.saved.bytes = self.editor.save(self.snap.goal);
         self.picks = Cursor::default();
         self.hyp = Cursor::default();
@@ -216,6 +221,9 @@ impl Proving {
         let Some(goal) = self.snap.goal else {
             return Nav::Stay;
         };
+        if self.model.passive {
+            return Nav::push(Notice::unavailable("Apply"));
+        }
         let pick = match &self.snap.picks {
             Picks::Hidden => return Nav::push(Notice::unavailable("Apply")),
             Picks::Unknown => return Nav::push(Notice::screen("Apply", &["Not known yet"])),
@@ -274,14 +282,34 @@ impl Proving {
 
     /// How many candidates the screen holds: all of them, or the first rows found while the
     /// list is filling.
-    fn held(&self, ctx: &Ctx, list: &[crate::edit::Pick]) -> usize {
-        ctx.proofs
-            .model()
-            .filling
-            .map_or(list.len(), |n| n.min(list.len()))
+    fn held(&self, list: &[crate::edit::Pick]) -> usize {
+        self.filling.map_or(list.len(), |(n, _)| n.min(list.len()))
     }
 
-    pub fn press(&mut self, ctx: &Ctx, key: Key) -> Nav {
+    /// Every candidate of the goal on screen as label, goals it would leave and mark, whatever has
+    /// been found so far.
+    pub(crate) fn candidate_rows(&self) -> Vec<(String, usize, Option<char>)> {
+        match &self.snap.picks {
+            Picks::List(list) => list
+                .iter()
+                .map(|p| (p.label.clone(), p.new_goals, p.mark.map(Mark::glyph)))
+                .collect(),
+            Picks::Unknown | Picks::Hidden => Vec::new(),
+        }
+    }
+
+    pub(crate) fn set_filling(&mut self, rows: Option<usize>) {
+        let mark = self.filling.is_none_or(|(_, mark)| mark);
+        self.filling = rows.map(|n| (n, mark));
+    }
+
+    pub(crate) fn set_filling_mark(&mut self, on: bool) {
+        if let Some((n, _)) = self.filling {
+            self.filling = Some((n, on));
+        }
+    }
+
+    pub fn press(&mut self, _ctx: &Ctx, key: Key) -> Nav {
         if key == Key::Clear {
             return match self.view {
                 View::Candidates => Nav::Pop,
@@ -302,10 +330,12 @@ impl Proving {
                 self.hyp.go(self.hyp_list.len(), key, rows);
             }
             (View::Hyps, Key::Enter | Key::F1) => return self.close(),
+            (View::Candidates, Key::Up | Key::Down | Key::Left | Key::Right)
+                if self.model.passive => {}
             (View::Candidates, Key::Up | Key::Down | Key::Left | Key::Right) => {
                 let rows = self.list_rows();
                 let len = match &self.snap.picks {
-                    Picks::List(list) => self.held(ctx, list),
+                    Picks::List(list) => self.held(list),
                     Picks::Unknown | Picks::Hidden => 0,
                 };
                 self.picks.go(len, key, rows);
@@ -367,7 +397,7 @@ impl Proving {
         }
     }
 
-    fn draw_lists(&self, ctx: &Ctx, canvas: &mut Canvas) {
+    fn draw_lists(&self, canvas: &mut Canvas) {
         let goal_rows = self.goal_rows();
         let window = 1..1 + CONTENT_ROWS as isize;
         canvas.layout(&self.goal, GUTTER, 1, window);
@@ -395,13 +425,13 @@ impl Proving {
             _ => match &self.snap.picks {
                 Picks::Hidden => {}
                 Picks::Unknown => canvas.text_centered(hyps_row + 1 + rows / 2, "not known yet"),
-                Picks::List(list) if self.held(ctx, list) == 0 => {
-                    if ctx.proofs.model().filling.is_none() {
+                Picks::List(list) if self.held(list) == 0 => {
+                    if self.filling.is_none() {
                         canvas.text_centered(hyps_row + 1 + rows / 2, "no candidates");
                     }
                 }
                 Picks::List(list) => {
-                    let shown = rows.min(self.held(ctx, list).saturating_sub(self.picks.top));
+                    let shown = rows.min(self.held(list).saturating_sub(self.picks.top));
                     for row in 0..shown {
                         let at = self.picks.top + row;
                         let pick = &list[at];
@@ -423,15 +453,16 @@ impl Proving {
 
     pub fn draw(&self, ctx: &Ctx, canvas: &mut Canvas) {
         let lib = &ctx.libs[self.library];
-        let right = match ctx.proofs.model().filling {
-            Some(_) => mcglyph::ELLIPSIS.to_string(),
-            None => format!("{} open", self.snap.open),
+        let right = if self.filling.is_some_and(|(_, mark)| mark) {
+            mcglyph::ELLIPSIS.to_string()
+        } else {
+            format!("{} open", self.snap.open)
         };
         canvas.title(lib.label(self.theorem), &right);
         match (self.view, self.snap.goal) {
             (View::Tree, _) => self.draw_tree(canvas),
             (_, None) => self.draw_finished(canvas),
-            _ => self.draw_lists(ctx, canvas),
+            _ => self.draw_lists(canvas),
         }
         let [_, _, _, undo, tree] = KEYS;
         let go = match self.tree_list.get(self.tree.at) {
@@ -448,7 +479,7 @@ impl Proving {
 
     pub fn state(&self, ctx: &Ctx) -> State {
         let highlighted = match (&self.snap.picks, self.view) {
-            (Picks::List(list), View::Candidates) if self.picks.at < self.held(ctx, list) => {
+            (Picks::List(list), View::Candidates) if self.picks.at < self.held(list) => {
                 list.get(self.picks.at)
             }
             _ => None,

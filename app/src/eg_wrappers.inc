@@ -49,3 +49,6 @@ tyw_eg_resolve:
 tyw_eg_unbound:
 	ld ix, (TY_BASE)
 	jp eg_unbound
+tyw_eg_try:
+	ld ix, (TY_BASE)
+	jp eg_try

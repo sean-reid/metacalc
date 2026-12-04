@@ -98,6 +98,7 @@ impl Lister {
     /// the absence of one, and the depth, with the model after `key`. Returns whether a frame was
     /// drawn.
     pub fn key(&mut self, scan: u8, key: Key) -> bool {
+        crate::try_pending::follow_scan(self, "before a key");
         let blits = self.run.blits();
         let (before, depth) = (self.shown(), self.ui.depth());
         let was = crate::sections_rig::place(&self.ui.state());

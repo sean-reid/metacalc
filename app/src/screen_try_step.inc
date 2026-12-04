@@ -144,6 +144,7 @@ tyu_land:
 	ld hl, (TY_LOG)
 	ld a, (TY_GOAL)
 	call tyf_eg_log_screen
+	call ty_reset
 	ld ix, (TY_FRAME)
 	ld a, (TY_GOAL)
 	ld (ix + TYF_GOAL), a

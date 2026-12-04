@@ -32,7 +32,13 @@ tyf_eg_resolve:
 	FAR_JUMP_KERNEL(tyw_eg_resolve)
 tyf_eg_unbound:
 	FAR_JUMP_KERNEL(tyw_eg_unbound)
+tyf_eg_try:
+	FAR_JUMP_KERNEL(tyw_eg_try)
 tyf_lib_record:
 	FAR_JUMP_DATA(lib_record)
+tyf_lib_scan:
+	FAR_JUMP_DATA(lib_scan)
+tyf_lib_pack:
+	FAR_JUMP_DATA(lib_pack)
 tyf_try_tokens:
 	FAR_JUMP_DATA(try_tokens)

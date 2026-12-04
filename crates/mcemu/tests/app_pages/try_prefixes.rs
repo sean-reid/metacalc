@@ -183,7 +183,7 @@ pub fn each_prefix(
             None => walker.insert(opened_on(sweep.built, real, sweep.stage(), n)),
             Some(w) => {
                 w.back();
-                w.list.ui.set_listless(true);
+                crate::theorem_rig::calculator_model(&mut w.list.ui);
                 w.hold_preview();
                 w.goto(n);
                 w.hold_preview();

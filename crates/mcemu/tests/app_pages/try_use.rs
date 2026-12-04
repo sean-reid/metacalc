@@ -4,6 +4,7 @@
 //! reference OS.
 
 use crate::app::*;
+use crate::list_rig::Lister;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_pending::*;
@@ -53,7 +54,12 @@ pub fn log_name(n: usize) -> String {
 
 /// The AppVar `name`: the address of its size word and its bytes.
 pub fn appvar(w: &mut Walker, name: &str) -> Option<(u16, Vec<u8>)> {
-    let m = w.list.run.m();
+    appvar_in(&mut w.list, name)
+}
+
+/// `appvar` for a lister.
+pub fn appvar_in(list: &mut Lister, name: &str) -> Option<(u16, Vec<u8>)> {
+    let m = list.run.m();
     let (named, low) = (word(m, 0x9830), word(m, 0x982E));
     let mut at = 0xFE66;
     while at > low {

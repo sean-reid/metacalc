@@ -1,11 +1,12 @@
-; Kind 10, the proving screen as Proving in crates/mcui/src/screens/proving.rs draws it with set_listless(true):
-; the goal in up to two rows, "hyps: N" under it, a blank list area and the keys Aply, Hyp, Auto, Undo and Tree.
+; Kind 10, the proving screen as Proving in crates/mcui/src/screens/proving.rs draws it with the search on, database order, no
+; finish, no Auto or Tree and the cursor and Aply not acting: the goal in up to two rows, "hyps: N" under it, the candidate
+; list (screen_try_scan.inc) and the keys Aply, Hyp, Auto, Undo and Tree.
 ; The Try key of the theorem screen pushes it. The routines run on the Try page beside the session's
 ; AppVars (try_session.inc); the entry page has a stub for each (screens.inc). The screen calls the engine (eg/), which is on
 ; the kernel page, through a stub of far_eg.inc for each entry, which goes to the wrapper of eg_wrappers.inc that loads IX
 ; from TY_BASE: every call site holds TY_BASE current and loads no IX of its own. A call destroys IX. Built: the open of a theorem with no
 ; saved proof and of one with a saved proof, which replays in idle slices behind a pending frame
-; (screen_try_replay.inc), the Candidates view's frame, the Hyps view (screen_try_hyps.inc), the keys that push a
+; (screen_try_replay.inc), the Candidates view's frame with its list found in idle slices (screen_try_scan.inc), the Hyps view (screen_try_hyps.inc), the keys that push a
 ; notice and CLEAR, Use and Undo (screen_try_step.inc), and the refusal of a saved proof that uses a theorem marked
 ; failed.
 ;
@@ -14,7 +15,8 @@
 ; it replays with the busy mark up and 4 for a notice this screen draws itself, byte 5 then its text; byte 5 the goal on screen, FFh for none; byte 6 the view, 0
 ; Candidates or 1 Hyps; byte 7 the hypothesis under the cursor and byte 8 the first one shown; byte 9 the rows the
 ; goal takes, which every draw writes and the cursor's page reads; bytes 10 and 11 the log's length before the open grew
-; it, which the replay's failure cuts it back to. Position only: the derived state is the engine's,
+; it, which the replay's failure cuts it back to; byte 12 the candidate under the cursor and byte 13 the first candidate
+; shown, 0 for now and not written by a key. Position only: the derived state is the engine's,
 ; kept in MCWORK, and every draw and key finds MCWORK and the log again with ts_find and uses the addresses at once.
 ;
 ; Enter, for a frame whose byte 4 is 0, in the model's order: an axiom, a statement past the caps (the theorem
@@ -44,14 +46,19 @@
 ;
 ; Key (screen_try_key.inc): CLEAR in the Hyps view goes back to Candidates, else closes the session with ts_close and
 ; pops, the log cut to its steps and a proof with none leaving no AppVar. F2 switches the view, and the arrows move the
-; hypothesis cursor in the Hyps view, each redrawing only when the cursor moved. An arrow reaches 28 bytes of stack on the stub OS and 42 on the reference OS. While the frame replays only CLEAR acts. Enter and F1 in the Candidates view, F3
+; hypothesis cursor in the Hyps view, each redrawing only when the cursor moved, and do nothing in the Candidates view. An arrow reaches 28 bytes of stack on the stub OS and 42 on the reference OS. While the frame replays only CLEAR acts. Enter and F1 in the Candidates view, F3
 ; and F5 push the notice of that key; Use and Undo are in screen_try_step.inc; every other key stays.
 ;
 ; Partial draws: in the Hyps view an arrow that moves the cursor stores a value in scr_patch (the kinds are in
-; screen_try_part.inc) and the draw changes only the rows that differ: the old and the new cursor's, or the list's. The key
+; screen_try_part.inc) and the draw changes only the rows that differ: the old and the new cursor's, or the list's. The scan's
+; slices store a value too (TYP_TITLE, TYP_AREA, TYP_BOTH): the title's row, the candidate list's rows or both. The key
 ; stores the hypothesis count in TY_NHYPS for it. Any other key, a notice, a pop and a wake leave scr_patch 0.
 ;
 ; Draw: described in screen_try_draw.inc.
+;
+; The scan keeps its state in MCWORK (try_session.inc, screen_try_scan.inc), so the frame has no more of it than the
+; cursor and the first row shown. The reset is at every landing and nowhere else: a fresh Try's enter, the end of a replay
+; (a saved proof's open, Undo by replay), Use and Undo by restore, all through tyu_land and te_started.
 ;
 ; Variables (try_vars.inc, shared with the builder on the data page). The frame holds the position. What a call works on
 ; lies in four places, all in bank B, which the OS overwrites at an auto power down, so nothing here outlives a call but
@@ -147,6 +154,8 @@ tyf_push:
 	FAR_JUMP_ENTRY(screen_push_param)
 tyf_store_get:
 	FAR_JUMP_ENTRY(store_get)
+tyf_ui_list_row:
+	FAR_JUMP_DRAW(ui_list_row)
 
 ; In: HL = the frame. Out: A = 0, or a status.
 try_enter:
@@ -302,6 +311,11 @@ te_started:
 	call tyf_eg_following
 	or a
 	jr nz, te_lost
+	ld a, e
+	ld (TY_GOAL), a
+	call ty_reset
+	ld a, (TY_GOAL)
+	ld e, a
 	ld hl, (TY_FRAME)
 	ld bc, TYF_OPEN
 	add hl, bc
@@ -413,6 +427,7 @@ try_lines:
 #include "screen_try_replay.inc"
 #include "screen_try_draw.inc"
 #include "screen_try_hyps.inc"
+#include "screen_try_scan.inc"
 #include "screen_try_part.inc"
 #include "screen_try_goal.inc"
 #include "screen_try_strings.inc"

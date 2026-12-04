@@ -4,7 +4,8 @@
 ; shell looks for a key between every two steps; the draw of such a frame is the title with the label and an empty body
 ; (screen_try_draw.inc), so the pending frame comes first and has no mark. The first idle call of a TYF_REPLAY frame
 ; asks ty_phase: when the estimate of the whole replay passes 200 ms it sets byte 4 to TYF_MARK and answers SCR_REDRAW
-; with carry set without running a step, which draws the title with an ellipsis after the label, once. The screen never
+; with carry set and scr_patch TYP_TITLE without running a step, which draws row 0 again with an ellipsis after the label,
+; once (screen_try_part.inc), the rest of the pending frame as it was. The screen never
 ; reads the speed: at 15 MHz the same T-states take 2.5 times less time, so the mark shows early. Frame bytes 10 and 11
 ; hold the log's length as it was before the open grew it, which a replay that fails cuts it back to; 0 for an Undo,
 ; whose log is cut and kept.
@@ -20,11 +21,12 @@
 ; workspace deleted and the log cut back to the length in bytes 10 and 11, or closed when they are 0.
 ;
 ; The mark decision of try_idle and ty_phase stand in for proof_idle's busy account (screen_proof_idle.inc), whose mark is
-; scr_patch 2, a redraw of row 0 by ppt_busy (screen_proof_part.inc); this screen redraws the whole pending frame instead.
+; scr_patch 2, a redraw of row 0 by ppt_busy (screen_proof_part.inc); this screen's is the patch TYP_TITLE, and the draw of
+; a pending frame with scr_patch not 0 clears row 0 and draws the title again, leaving the keys.
 ;
 ; try_idle  In: HL = the frame. Out: SCR_STAY with carry clear when nothing is pending; SCR_STAY with carry set while
 ;           steps are left; SCR_REDRAW with carry set once, for the mark; SCR_REDRAW with carry clear when the replay
-;           ended or failed. Destroys every register but IY.
+;           ended or failed. For a settled frame it is ty_scan's slice (screen_try_scan.inc). Destroys every register but IY.
 ;           Interrupts and ports as the caller had them; no OS call but the lookups. Stack, the stub's return address counted,
 ;           interrupts off: a slice that applies a step, a last one landing included, 34 bytes on the stub OS and 40 on the
 ;           reference OS; one that closes by a hypothesis and lands 26 and 40.
@@ -125,7 +127,11 @@ try_idle:
 	pop ix
 	ld a, (ix + TYF_OPEN)
 	cp TYF_REPLAY
-	jr c, ti_none
+	jr nc, ti_replay
+	cp TYF_READY
+	jp z, ty_scan
+	jr ti_none
+ti_replay:
 	cp TYF_NOTICE
 	jr nc, ti_none
 	call ts_find
@@ -145,6 +151,8 @@ try_idle:
 	jr nz, ti_step
 	ld ix, (TY_FRAME)
 	ld (ix + TYF_OPEN), a
+	ld a, TYP_TITLE
+	ld (scr_patch), a
 	ld a, SCR_REDRAW
 	scf
 	ret

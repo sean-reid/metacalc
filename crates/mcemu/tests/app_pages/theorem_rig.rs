@@ -348,6 +348,7 @@ impl Walker {
             self.list.run.run(self.gap);
         }
         let list = &mut self.list;
+        crate::try_pending::follow_scan(list, "before a key");
         let blits = list.run.blits();
         let (before, depth) = (list.shown(), list.ui.depth());
         let was = crate::dist_rig::top_of(&list.ui.state());
@@ -662,7 +663,7 @@ impl Walker {
     pub fn excursion(&mut self) {
         let depth = self.list.run.depth();
         let blits = self.list.run.blits();
-        self.list.ui.set_listless(true);
+        crate::theorem_rig::calculator_model(&mut self.list.ui);
         assert!(self.key(F4, Key::F4), "the Try key draws a screen");
         let want = match self.list.ui.state() {
             State::Proving { .. } => crate::try_screen::KIND_TRY,
@@ -678,10 +679,31 @@ impl Walker {
         assert_eq!(self.list.ui.depth(), depth + 1, "the model pushed a screen");
         assert_eq!(self.list.run.blits(), blits + 1);
         assert!(self.key(CLEAR, Key::Clear), "the screen comes back");
-        self.list.ui.set_listless(false);
+        crate::theorem_rig::own_model(&mut self.list.ui);
         assert_eq!(self.list.run.top_kind(), KIND_THEOREM);
         assert_eq!(self.list.run.depth(), depth);
         self.mirror = None;
         self.same_position("after the Try screen");
     }
+}
+
+/// The proving screen as the calculator draws it: the candidate list drawn in database order, no finish and no Auto
+/// or Tree, and the cursor and Apply not acting in the Candidates view.
+pub fn calculator_model(ui: &mut mcui::Ui) {
+    ui.set_search(true);
+    ui.set_finish(false);
+    ui.set_keys(false);
+    ui.set_database_order(true);
+    ui.set_passive(true);
+    ui.set_lagging(true);
+}
+
+/// The model's own proving screen again.
+pub fn own_model(ui: &mut mcui::Ui) {
+    ui.set_search(true);
+    ui.set_finish(true);
+    ui.set_keys(true);
+    ui.set_database_order(false);
+    ui.set_passive(false);
+    ui.set_lagging(false);
 }
