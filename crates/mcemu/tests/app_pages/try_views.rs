@@ -22,7 +22,7 @@ pub const CROSSING: u32 = 248;
 /// whose far calls into the reader are gone, takes T-states out of each draw by the goal's syntax nodes, and a goal
 /// that holds an unknown is drawn where main drew the ellipsis row, which adds the draw of its leaves. A landing on a goal
 /// also resolves the goal's key for the candidate scan (eg_goal and eg_resolve: two more engine calls) and packs the
-/// engine's arities (lib_pack), 7,543 T-states beyond the crossings on the fixture, and the Candidates draw lays out the
+/// engine's arities (a copy of 128 bytes and lib_pack), 10,747 T-states beyond the crossings on the fixture, and the Candidates draw lays out the
 /// list's rows.
 #[derive(Clone, Copy)]
 pub struct Account {

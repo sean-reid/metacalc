@@ -80,17 +80,17 @@ fn padded(min_room: usize) -> Padded {
     let host = Host::of(&bytes);
     let lib = decoded(&bytes).sections.unwrap().trees.unwrap();
     let at = row_at(&bytes, &host);
-    for m in 0..lib.items.len() - 1 {
-        let own: usize = lib.items[m].iter().map(size).sum();
+    for (m, item) in lib.items.iter().enumerate().take(lib.items.len() - 1) {
+        let own: usize = item.iter().map(size).sum();
         let span = (row_value(&bytes, at, m + 1) - row_value(&bytes, at, m)) as usize;
         if span <= own {
             continue;
         }
-        let last = own - size(lib.items[m].last().unwrap());
+        let last = own - size(item.last().unwrap());
         let header = row_value(&bytes, at, m) as usize + last;
         let tree = bytes[header] as usize;
         let room = span - own;
-        if room >= min_room && tree + room <= 253 && lib.items[m].last().unwrap().is_some() {
+        if room >= min_room && tree + room <= 253 && item.last().unwrap().is_some() {
             return Padded {
                 bytes,
                 host,
