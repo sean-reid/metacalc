@@ -65,9 +65,14 @@ fn apply(b: &Both, label: &str) -> Act {
 
 /// A hook that bars the assertion `number` and no other.
 /// The hook lies in the image's flash page, past its code: RAM outside page 1 is not executable.
-const HOOK_AT: u16 = 0x7F00;
+const HOOK_AT: u16 = 0x7FC0;
 
 fn put_hook(eg: &mut Eg, code: &[u8]) {
+    assert!(
+        EG.code.len() < usize::from(HOOK_AT - 0x4000),
+        "the image runs into the hook at {HOOK_AT:#x}: it is {} bytes",
+        EG.code.len()
+    );
     eg.rig
         .m
         .load_flash(mcemu::FLASH_TEST_PAGE, usize::from(HOOK_AT - 0x4000), code);

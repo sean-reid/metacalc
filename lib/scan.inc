@@ -5,6 +5,7 @@
  .error "lib_scan needs a 256 byte bounce buffer"
 #endif
 SCAN_GOAL_MAX       .equ 192
+SCAN_ARITY_BYTES    .equ 64
 SCAN_GOAL           .equ LIB_BOUNCE
 SCAN_ARITY          .equ LIB_BOUNCE + SCAN_GOAL_MAX
 SCAN_PAGE           .equ LIB_BOUNCE >> 8
@@ -118,7 +119,7 @@ lib_scan:
 	inc hl
 	ld d,(hl)
 	ld (lsc_asrc),de
-	ld bc,128
+	ld bc,SCAN_ARITY_BYTES
 	call lr_chkbuf
 	ret nz
 	ld hl,(lsc_bud)
@@ -172,11 +173,19 @@ lsc_vloop:
 	push hl
 	ld hl,(lsc_asrc)
 	ld d,0
+	srl e
+	push af
 	add hl,de
+	pop af
 	ld a,(hl)
 	pop hl
-	cp 16
-	jp nc,lsc_refused
+	jr nc,lsc_vlow
+	rrca
+	rrca
+	rrca
+	rrca
+lsc_vlow:
+	and $0F
 	add a,c
 	dec a
 	ld c,a
@@ -310,29 +319,68 @@ lsc_copy:
 	ld b,0
 	ldir
 lsc_zero:
-	ld hl,SCAN_ARITY
-	ld de,SCAN_ARITY+1
-	ld (hl),0
-	ld bc,63
-	ldir
-	ld a,(lsc_nsx)
-	or a
-	jr z,lsc_packed
-	ld b,a
 	ld hl,(lsc_asrc)
 	ld de,SCAN_ARITY
-lsc_pack:
+	ld bc,SCAN_ARITY_BYTES
+	ldir
+lsc_packed:
+	exx
+	ld h,SCAN_PAGE
+	exx
+	jp lsc_loop
+lsc_refused:
+	ld a,LIB_SCAN_REFUSED
+	or a
+	ret
+
+lib_pack:
+	ld (lsc_asrc),hl
+	ld (lsc_blk),de
+	call lr_need
+	ret nz
+	ld de,(lsc_asrc)
+	ld bc,128
+	call lr_chkbuf
+	ret nz
+	ld de,(lsc_blk)
+	ld bc,SCAN_ARITY_BYTES
+	call lr_chkbuf
+	ret nz
+	ld a,(ls_have)
+	and LS_TREES
+	jp z,lsx_nothing
+	ld hl,(ls_tr_n)
+	ld a,h
+	or a
+	jr nz,lsc_refused
+	ld a,l
+	cp 128
+	jr nc,lsc_refused
+	ld hl,(lsc_blk)
+	ld d,h
+	ld e,l
+	ld (hl),0
+	inc de
+	ld bc,SCAN_ARITY_BYTES - 1
+	ldir
+	ld a,(ls_tr_n)
+	or a
+	ret z
+	ld b,a
+	ld hl,(lsc_asrc)
+	ld de,(lsc_blk)
+lpk_loop:
 	ld a,(hl)
 	inc hl
 	cp 16
-	jr nc,lsc_pack_bad
+	jr nc,lsc_refused
 	ld c,a
 	dec b
-	jr z,lsc_pstore
+	jr z,lpk_store
 	ld a,(hl)
 	inc hl
 	cp 16
-	jr nc,lsc_pack_bad
+	jr nc,lsc_refused
 	rlca
 	rlca
 	rlca
@@ -340,24 +388,15 @@ lsc_pack:
 	or c
 	ld c,a
 	dec b
-lsc_pstore:
+lpk_store:
 	ld a,c
 	ld (de),a
 	inc de
 	ld a,b
 	or a
-	jr nz,lsc_pack
-lsc_packed:
-	exx
-	ld h,SCAN_PAGE
-	exx
-	jp lsc_loop
-lsc_pack_bad:
-	ld a,LIB_SCAN_REFUSED
-	jp lsc_leave
-lsc_refused:
-	ld a,LIB_SCAN_REFUSED
-	or a
+	jr nz,lpk_loop
+lpk_done:
+	xor a
 	ret
 
 #include "lib/scanloop.inc"

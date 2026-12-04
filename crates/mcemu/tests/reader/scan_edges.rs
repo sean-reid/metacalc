@@ -147,13 +147,9 @@ fn goal_bytes_in_the_bounce(rig: &mut Rig, goal: &[u8], arities: &[u8]) {
         goal,
         "the goal is copied to the bounce buffer"
     );
-    let mut packed = [0u8; 64];
-    for (i, &a) in arities.iter().enumerate() {
-        packed[i / 2] |= a << (4 * (i % 2));
-    }
     assert_eq!(
         &now[192..],
-        &packed[..],
+        &pack(arities)[..],
         "the arities are packed four bits each after it"
     );
 }
@@ -186,8 +182,6 @@ fn ports_and_interrupts_are_the_callers_on_every_exit() {
     let (bytes, host) = small();
     let bound = (host.conclusions.len() - 1) as u16;
     let (goal, want) = goal_with_hits(&host, usize::from(bound), 3);
-    let mut table_16 = host.arities.clone();
-    table_16[1] = 16;
     for ei in [false, true] {
         for port5 in [0u8, 4] {
             let mut rig = Rig::with_library(&bytes);
@@ -196,7 +190,7 @@ fn ports_and_interrupts_are_the_callers_on_every_exit() {
             rig.sp = if port5 == 0 { 0 } else { 0xAF00 };
             rig.m.out_port(5, port5);
             let (p5, p7) = (rig.m.in_port(5), rig.m.in_port(7));
-            let cases: [PortCase; 7] = [
+            let cases: [PortCase; 6] = [
                 (
                     "found",
                     [0, bound, 99, READER.arities],
@@ -231,13 +225,6 @@ fn ports_and_interrupts_are_the_callers_on_every_exit() {
                     goal.clone(),
                     &host.arities,
                     ST_INDEX,
-                ),
-                (
-                    "refused in the window",
-                    [0, bound, 9, READER.arities],
-                    goal.clone(),
-                    &table_16,
-                    ST_REFUSED,
                 ),
                 (
                     "found late",
@@ -498,8 +485,8 @@ fn every_refusal_of_the_header_leaves_the_block_and_the_ports_alone() {
         ),
         (
             "arities across bank B's end",
-            at(0xBFC0),
-            [0, bound, 4, 0xBFC0],
+            at(0xBFC1),
+            [0, bound, 4, 0xBFC1],
             goal.clone(),
             goal.len() as u16,
             ST_ARG,
@@ -952,8 +939,6 @@ fn the_stack_goes_exactly_as_deep_as_the_header_says() {
     let (bytes, host) = small();
     let bound = (host.conclusions.len() - 1) as u16;
     let goal = goal_of(&host, 77, 5);
-    let mut table16 = host.arities.clone();
-    table16[2] = 16;
     let none: Vec<_> = (0..parse(NO_TREES).stmts.len() as u32).collect();
     let no_trees = mcpack::library::pack_kernel(&parse(NO_TREES), &none).unwrap();
     let mut worst = (0, "");
@@ -966,12 +951,6 @@ fn the_stack_goes_exactly_as_deep_as_the_header_says() {
         ),
         ("more", &bytes, [0, bound, 1, READER.arities], &host.arities),
         ("end", &bytes, [5, 5, 1, READER.arities], &host.arities),
-        (
-            "window refusal",
-            &bytes,
-            [0, bound, 4, READER.arities],
-            &table16,
-        ),
         ("index", &bytes, [0, 9000, 4, READER.arities], &host.arities),
         (
             "bad arguments",

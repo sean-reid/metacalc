@@ -13,6 +13,9 @@ use std::rc::Rc;
 
 pub const BUDGET: u16 = 16;
 
+/// Where the tests put the packed arities lib_scan copies, 64 bytes in bank B beside the block.
+pub const PACKED_AT: u16 = SCAN_BLOCK + 0x10;
+
 pub fn is_cap(status: u8) -> bool {
     matches!(status, CAP_GOALS | CAP_UNKNOWNS | CAP_HEAP | CAP_CONDS)
 }
@@ -22,8 +25,21 @@ impl Eg {
         Place {
             block: SCAN_BLOCK,
             goal: TERM_AT,
-            arities: self.base + k("EG_ARITY") as u16,
+            arities: PACKED_AT,
         }
+    }
+
+    /// One call of lib_pack on the engine's table of syntax arities, into `place().arities`.
+    pub fn pack_arities(&mut self) -> Out {
+        let regs = Regs {
+            a: 0xA5,
+            hl: self.base + k("EG_ARITY") as u16,
+            de: PACKED_AT,
+            ..Regs::default()
+        };
+        let out = self.rig.call("LIB_PACK", regs);
+        assert_eq!(out.status(), OK, "lib_pack");
+        out
     }
 
     /// The goal's term as eg_resolve writes it.
@@ -39,6 +55,7 @@ impl Eg {
 
     /// One call of lib_scan on the term in TERM_AT.
     pub fn scan_once(&mut self, term: &[u8], next: u16, bound: u16, budget: u16) -> Scan {
+        self.pack_arities();
         let place = self.place();
         self.rig.scan_call(
             place,

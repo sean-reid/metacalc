@@ -299,12 +299,25 @@
 ;                          lr_hoff, lr_want, lr_wbase, lr_wp, lr_wlen, lr_cnt, lr_q, lr_dcbase,
 ;                          lr_read's lr_dest, lr_old5, lr_iff, lr_page1, lr_n2, lr_src and lr_n1,
 ;                          and the descriptor), the block and the bounce buffer.
+;   lib_pack          in:  HL = the engine's table of syntax arities, 128 bytes (one for each syntax axiom,
+;                          the rest not read), DE = 64 bytes for the packed form, both wholly in bank B and
+;                          clear of the state block
+;                     out: A = status, zero set exactly when it is 0. 0: the destination holds the arities
+;                          four bits each, the even index in the low half, the entries past the library's
+;                          syntax axioms 0. 4 before lib_open, 2 for a table or destination not wholly in bank
+;                          B or touching the state block, 9 without a trees section, 13 for a library with more
+;                          than 127 syntax axioms or an arity above 15 among the entries for its syntax axioms,
+;                          which a caller shows as an empty list. Only 13 for an arity writes the destination,
+;                          up to the entry it refused; every other status leaves it as it was. Writes the
+;                          state block's lr_bufp and lr_scratch and no port, no shadow register and no other
+;                          byte; interrupts and ports are the caller's. The stack goes 2 bytes below the
+;                          return address. The table of lib_scan is packed once for as many calls as it serves.
 ;   lib_scan          in:  HL = a block of 8 bytes in bank B, clear of the state block, which the call reads and
 ;                          writes: next (u16, the first assertion to look at), bound (u16, the
 ;                          theorem's number: assertions from next up to bound - 1 are looked at), budget
 ;                          (u16, at least 1: how many assertions this call looks at at most) and arities
-;                          (u16, the address of the engine's table of syntax arities, one byte for each
-;                          syntax axiom, 128 bytes in bank B clear of the state block);
+;                          (u16, the address of the table of syntax arities packed by lib_pack, 64 bytes in bank B
+;                          clear of the state block, which the call copies as they are);
 ;                          DE = the goal, BC = its length, 1 to 192, the goal in bank B clear of the state
 ;                          block, as eg_resolve writes a term: a syntax index below the number of syntax
 ;                          axioms, a variable of the theorem 80h to FEh, an unbound unknown FFh and its
@@ -322,8 +335,7 @@
 ;                          one of the library's, or that is an unknown alone; 9 without a trees section;
 ;                          5 for a bound at or above the assertion count, which the last assertion
 ;                          never needs, or a next above the bound; 13 for a library with more than 127
-;                          syntax axioms or an arity above 15 in the table's entries for them, which a caller
-;                          shows as an empty list; 3 for rows of the trees section that fall (a row equal to the one before is an empty group, skipped), are more
+;                          syntax axioms, which a caller shows as an empty list; 3 for rows of the trees section that fall (a row equal to the one before is an empty group, skipped), are more
 ;                          than 16 KB apart or pass the section's end, a fourth byte that is not 0 in
 ;                          a row, a tree whose header runs past its chunk or the next row, or a tree
 ;                          that runs out of its chunk, as the reader refuses them everywhere else.
@@ -343,10 +355,9 @@
 ;                          and have a tree can be found, and eg_apply refuses them.
 ;                          The trees section is read in place: the row of each assertion and the row of
 ;                          the next give its group, whose headers are stepped to the last. The goal and
-;                          the arities, packed four bits each, are first copied to LIB_BOUNCE, the goal
-;                          from its start and the table at its 193rd byte, 64 bytes, so a call writes the
-;                          goal's length of bytes and the last 64 of the bounce buffer and no other byte of
-;                          the spare page. Interrupts are off from the copies to the return, and the stack is not
+;                          the packed arities are first copied to LIB_BOUNCE, the goal from its start and
+;                          the table at its 193rd byte, 64 bytes, so a call writes the goal's length of
+;                          bytes and the last 64 of the bounce buffer and no other byte of the spare page. Interrupts are off from the copies to the return, and the stack is not
 ;                          used between the port 5 write that maps the spare page and the one that puts
 ;                          the caller's back, in the loop either: bank B shows the library page or the
 ;                          caller's RAM by turns, so the loop keeps what it needs in the state block's
@@ -358,10 +369,11 @@
 ;                          block only at the three exits above. Ports 5 and 7 and the interrupt state
 ;                          are the caller's on every exit; IX and IY are kept. The stack goes 6 bytes
 ;                          below the return address at the deepest, in the calls the call makes before
-;                          it maps anything, and none in the loop. A table entry of 16 or more and a
-;                          goal that is not whole are found before the first assertion is looked at.
+;                          it maps anything, and none in the loop. A goal that is not whole is
+;                          found before the first assertion is looked at, reading the goal's arities from the
+;                          packed table in the caller's RAM.
 ;                          The routine is assembled when LIB_BOUNCE is a multiple of 256 and its size is 256.
-; Statuses (LIB_ERR_*; lib_scan adds 11 more, 12 end and 13 refused): 1 offset or length past the library, 2 a count or destination that is
+; Statuses (LIB_ERR_*; lib_scan adds 11 more, 12 end and 13 refused, which lib_pack answers too): 1 offset or length past the library, 2 a count or destination that is
 ; not allowed, 3 bytes the format forbids, 4 lib_open has not succeeded, 5 an assertion,
 ; hypothesis, symbol, title or syntax number out of range, 6 and 7 and 8 a damaged trailer, table
 ; or section index at open, 9 nothing there (no such section, or no tree for a statement), 10 a glyph

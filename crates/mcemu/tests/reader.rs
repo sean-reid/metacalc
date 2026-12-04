@@ -75,6 +75,8 @@ mod safety;
 mod scan;
 #[path = "reader/scan_edges.rs"]
 mod scan_edges;
+#[path = "reader/scan_pack.rs"]
+mod scan_pack;
 #[allow(dead_code)]
 #[path = "common/scanlib.rs"]
 mod scanlib;

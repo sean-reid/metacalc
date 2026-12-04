@@ -64,7 +64,10 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
     eg.rig.sp = STACK_TOP;
     let base = eg.rig.call("CALL_NOP", Regs::default()).tstates;
     let place = eg.place();
-    eg.rig.poke(place.arities, &host.arities);
+    let mut table = host.arities.clone();
+    table.resize(128, 0);
+    eg.rig.poke(eg.base + k("EG_ARITY") as u16, &table);
+    eg.pack_arities();
     let goal_of = |label: &str, at: usize| -> (Vec<u8>, usize) {
         let theorem = db.find(label).unwrap();
         let (mut got, taken) = (None, std::cell::Cell::new(0usize));
@@ -159,11 +162,12 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
     let big_copy =
         (until(&mut eg, block, &big, "LSC_ZERO") - until(&mut eg, block, &big, "LSC_COPY")) as i64;
     println!(
-        "setup to the DI {t_di}; goal copy of 7 bytes {}, of 192 bytes {big_copy}; the arities {} for 123 syntax axioms; to the loop {}",
+        "setup to the DI {t_di}; goal copy of 7 bytes {}, of 192 bytes {big_copy}; the packed arities copied {}; to the loop {}",
         t_zero - t_copy,
         t_packed - t_zero,
         t_loop - t_copy
     );
+    let pack_cost = eg.pack_arities().tstates - base;
     let mut whole = |goal: &[u8], bound: u16, budget: u16| -> (u32, u32, u32, usize) {
         let (mut next, mut total, mut calls, mut longest, mut found) =
             (0u16, 0u32, 0usize, 0u32, 0usize);
@@ -183,14 +187,11 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             }
         }
     };
-    pin("setup before the DI", t_di, 6_795);
+    pin("setup before the DI", t_di, 6_951);
     pin("goal copy of 7 bytes", t_zero - t_copy, 218);
     pin("goal copy of 192 bytes", big_copy as u32, 4_658);
-    pin(
-        "arities packed, 123 syntax axioms",
-        t_packed - t_zero,
-        11_404,
-    );
+    pin("packed arities copied, 64 bytes", t_packed - t_zero, 1_570);
+    pin("lib_pack, 123 syntax axioms", pack_cost, 12_284);
     for budget in [16u16, 32, 64, 128] {
         let m = whole(&median_goal, median_bound as u16, budget);
         let w = whole(&worst_goal, worst_bound as u16, budget);
@@ -198,11 +199,11 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             "budget {budget}: median goal {m:?}, the 3,325 assertions {w:?} (total, longest call, calls, hits)"
         );
         if budget == 16 {
-            pin("whole scan of the median goal at budget 16", m.0, 6_843_742);
+            pin("whole scan of the median goal at budget 16", m.0, 4_879_108);
             pin(
                 "whole scan of the 3,325 assertions at budget 16",
                 w.0,
-                12_807_000,
+                9_666_728,
             );
             assert!(
                 m.1 <= 60_000 && w.1 <= 60_000,

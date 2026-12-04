@@ -5,7 +5,7 @@ pub const ST_MORE: u8 = 11;
 pub const ST_END: u8 = 12;
 pub const ST_REFUSED: u8 = 13;
 
-/// Where a test puts the caller's block, the goal and the arity table, all in bank B.
+/// Where a test puts the caller's block, the goal and the packed arity table (64 bytes), all in bank B.
 #[derive(Clone, Copy)]
 pub struct Place {
     pub block: u16,
@@ -117,6 +117,25 @@ pub struct Scan {
     pub budget: u16,
 }
 
+/// The arity table of the engine packed as lib_pack packs it: four bits each, the even index in the
+/// low half, 64 bytes. An entry above 15 is a bug of the caller.
+pub fn pack(table: &[u8]) -> Vec<u8> {
+    assert!(table.len() <= 128, "at most 128 entries");
+    let mut out = vec![0u8; 64];
+    for (i, &a) in table.iter().enumerate() {
+        assert!(a <= 15, "an arity of {a} does not pack");
+        out[i / 2] |= a << (4 * (i % 2));
+    }
+    out
+}
+
+/// As `pack` for the entries that fit and the first 128, for the tests that give lib_scan a table
+/// the packer would refuse.
+pub fn pack_lossy(table: &[u8]) -> Vec<u8> {
+    let kept: Vec<u8> = table.iter().take(128).map(|a| a & 15).collect();
+    pack(&kept)
+}
+
 impl Rig {
     /// One call of lib_scan: the block and the goal are written first, and the arities too when
     /// they are given (the table is otherwise where `place` says already).
@@ -134,9 +153,7 @@ impl Rig {
         }
         self.poke(place.block, &bytes);
         if let Some(table) = arities {
-            let mut table = table.to_vec();
-            table.resize(128, 0);
-            self.poke(place.arities, &table);
+            self.poke(place.arities, &pack_lossy(table));
         }
         self.poke(place.goal, goal);
         let regs = regs.unwrap_or(Regs {
