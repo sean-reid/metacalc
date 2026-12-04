@@ -4,6 +4,12 @@ mod bind;
 mod cand;
 #[path = "eg/cand_caps.rs"]
 mod cand_caps;
+#[path = "eg/cand_cost.rs"]
+mod cand_cost;
+#[path = "eg/cand_libs.rs"]
+mod cand_libs;
+#[path = "eg/cand_survey.rs"]
+mod cand_survey;
 #[path = "eg/caps.rs"]
 mod caps;
 #[path = "eg/cost.rs"]

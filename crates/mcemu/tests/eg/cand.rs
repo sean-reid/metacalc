@@ -11,8 +11,7 @@ use mcpack::mm::{Database, Grammar, Kind};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
-pub const LIST_MAX: usize = 200;
-pub const BUDGET: u16 = 64;
+pub const BUDGET: u16 = 16;
 
 pub fn is_cap(status: u8) -> bool {
     matches!(status, CAP_GOALS | CAP_UNKNOWNS | CAP_HEAP | CAP_CONDS)

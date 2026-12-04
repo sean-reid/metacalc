@@ -302,12 +302,14 @@ lsc_di:
 lsc_win:
 	ld a,LIB_SPARE_PAGE
 	out (5),a
+lsc_copy:
 	ld hl,(lsc_gsrc)
 	ld de,SCAN_GOAL
 	ld a,(lsc_glen)
 	ld c,a
 	ld b,0
 	ldir
+lsc_zero:
 	ld hl,SCAN_ARITY
 	ld de,SCAN_ARITY+1
 	ld (hl),0

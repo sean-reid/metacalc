@@ -1,5 +1,5 @@
 use crate::damaged::offset_of;
-use crate::isolation::{Allowed, prime, stray};
+use crate::isolation::prime;
 use crate::scanlib::*;
 use crate::sections::pack_with_sections;
 use crate::support::*;

@@ -1,0 +1,216 @@
+use crate::cand_survey::spread;
+use crate::library::shipped;
+use crate::mirror::Mirror;
+use crate::rig::*;
+use crate::scanlib::*;
+use crate::support::*;
+use mcedit::Catalog;
+use mcedit::oracle::drive_with;
+use mcemu::Reached;
+use mcpack::mm::{self, Grammar};
+
+/// T-states from the start of the driver to the instruction at `label`, for one call of lib_scan.
+fn until(eg: &mut Eg, block: [u16; 4], term: &[u8], label: &str) -> u32 {
+    let place = eg.place();
+    let mut bytes = Vec::new();
+    for w in block {
+        bytes.extend(w.to_le_bytes());
+    }
+    eg.rig.poke(place.block, &bytes);
+    eg.rig.poke(place.goal, term);
+    let regs = Regs {
+        a: 0xA5,
+        bc: term.len() as u16,
+        de: place.goal,
+        hl: place.block,
+        ..Regs::default()
+    };
+    eg.rig.prepare("LIB_SCAN", regs);
+    let start = eg.rig.m.clock();
+    eg.rig.m.run(eg.rig.label("CALL_ENTRY"), 1);
+    let at = k(label) as u16;
+    let page = mcemu::FLASH_TEST_PAGE;
+    assert_eq!(
+        eg.rig.m.run_to(page, at, 50_000_000),
+        Reached::Target,
+        "{label}"
+    );
+    let t = eg.rig.m.clock() - start;
+    // finish the call so the machine is left halted
+    eg.rig.m.resume(50_000_000);
+    t
+}
+
+pub fn pin(what: &str, measured: u32, pinned: u32) {
+    let (lo, hi) = (u64::from(pinned) * 98 / 100, u64::from(pinned) * 102 / 100);
+    println!("{what}: {measured} T-states (pinned {pinned})");
+    assert!(
+        (lo..=hi).contains(&u64::from(measured)),
+        "{what}: {measured} is not within 2 percent of {pinned}"
+    );
+}
+
+#[test]
+#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
+fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
+    let (src, bytes) = shipped("ring");
+    let db = mm::parse(src.into_bytes()).unwrap();
+    let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
+    let catalog = Catalog::new(&db, &grammar, crc(&bytes));
+    let mirror = Mirror::new(&db, catalog.clone(), &bytes);
+    let host = Host::of(&bytes);
+    let mut eg = Eg::new(&bytes, WS_BELOW);
+    eg.watch = false;
+    eg.rig.sp = STACK_TOP;
+    let base = eg.rig.call("CALL_NOP", Regs::default()).tstates;
+    let place = eg.place();
+    eg.rig.poke(place.arities, &host.arities);
+    let goal_of = |label: &str, at: usize| -> (Vec<u8>, usize) {
+        let theorem = db.find(label).unwrap();
+        let (mut got, taken) = (None, std::cell::Cell::new(0usize));
+        let _ = drive_with(&catalog, theorem, |t, goal| {
+            let step = taken.replace(taken.get() + 1);
+            if step == at && got.is_none() {
+                let mut term = Vec::new();
+                mirror.resolved(
+                    t.session().store(),
+                    t.session().goal(goal).unwrap().term,
+                    &mut term,
+                );
+                got = Some(term);
+            }
+        });
+        (got.expect("the goal"), catalog.number(theorem).unwrap())
+    };
+    let (median_goal, median_bound) = goal_of("raleqbi1dv", 1);
+    let last = catalog.assertion(host.conclusions.len() - 1).unwrap();
+    let (worst_goal, worst_bound) = goal_of(&db.stmt(last).label, 0);
+    println!("median goal {median_goal:02X?}, bound {median_bound}; worst bound {worst_bound}");
+    assert_eq!(median_goal.len(), 7);
+    assert_eq!(
+        worst_bound, 3325,
+        "the longest range the scan can be asked for"
+    );
+
+    // an assertion rejected at its root, and one compared deeper
+    let mut root = Vec::new();
+    let mut deeper = Vec::new();
+    let goals = [median_goal.clone(), worst_goal.clone()];
+    for goal in &goals {
+        let bound = if goal == &median_goal {
+            median_bound
+        } else {
+            worst_bound
+        } as u16;
+        let hits = host.expected(goal, usize::from(bound));
+        for m in (2..usize::from(bound)).step_by(7) {
+            if hits.contains(&(m as u16)) || hits.contains(&(m as u16 - 1)) {
+                continue;
+            }
+            let Some(tree) = &host.conclusions[m] else {
+                continue;
+            };
+            let class = if tree[0] < 0x80 && goal[0] < 0x80 && tree[0] != goal[0] {
+                &mut root
+            } else if tree[0] == goal[0] {
+                &mut deeper
+            } else {
+                continue;
+            };
+            let mut at = |budget: u16| {
+                let s = eg.scan_once(goal, m as u16 - 1, bound, budget);
+                assert_eq!(s.status, 11, "{m}");
+                s.out.tstates
+            };
+            let (t1, t2) = (at(1), at(2));
+            class.push(t2 - t1);
+        }
+    }
+    assert!(
+        root.len() > 150 && deeper.len() > 15,
+        "{} {}",
+        root.len(),
+        deeper.len()
+    );
+    println!(
+        "rejected at the root {:?} over {}",
+        spread(&root),
+        root.len()
+    );
+    println!(
+        "compared deeper {:?} over {}",
+        spread(&deeper),
+        deeper.len()
+    );
+
+    // the copies, the setup before them and the stretch with interrupts off
+    let bound = median_bound as u16;
+    let block = [0, bound, 1, place.arities];
+    let t_di = until(&mut eg, block, &median_goal, "LSC_DI") - base;
+    let t_copy = until(&mut eg, block, &median_goal, "LSC_COPY");
+    let t_zero = until(&mut eg, block, &median_goal, "LSC_ZERO");
+    let t_packed = until(&mut eg, block, &median_goal, "LSC_PACKED");
+    let t_loop = until(&mut eg, block, &median_goal, "LSC_LOOP");
+    let big: Vec<u8> = {
+        let mut g = vec![0u8; 190];
+        g.extend([0xFF, 3]);
+        g
+    };
+    let big_copy =
+        (until(&mut eg, block, &big, "LSC_ZERO") - until(&mut eg, block, &big, "LSC_COPY")) as i64;
+    println!(
+        "setup to the DI {t_di}; goal copy of 7 bytes {}, of 192 bytes {big_copy}; the arities {} for 123 syntax axioms; to the loop {}",
+        t_zero - t_copy,
+        t_packed - t_zero,
+        t_loop - t_copy
+    );
+    let mut whole = |goal: &[u8], bound: u16, budget: u16| -> (u32, u32, u32, usize) {
+        let (mut next, mut total, mut calls, mut longest, mut found) =
+            (0u16, 0u32, 0usize, 0u32, 0usize);
+        loop {
+            let s = eg.scan_once(goal, next, bound, budget);
+            total += s.out.tstates - base;
+            longest = longest.max(s.out.tstates - base);
+            calls += 1;
+            match s.status {
+                0 => {
+                    found += 1;
+                    next = s.next;
+                }
+                11 => next = s.next,
+                12 => return (total, longest, calls as u32, found),
+                other => panic!("status {other}"),
+            }
+        }
+    };
+    pin("setup before the DI", t_di, 6_795);
+    pin("goal copy of 7 bytes", t_zero - t_copy, 218);
+    pin("goal copy of 192 bytes", big_copy as u32, 4_658);
+    pin(
+        "arities packed, 123 syntax axioms",
+        t_packed - t_zero,
+        11_404,
+    );
+    for budget in [16u16, 32, 64, 128] {
+        let m = whole(&median_goal, median_bound as u16, budget);
+        let w = whole(&worst_goal, worst_bound as u16, budget);
+        println!(
+            "budget {budget}: median goal {m:?}, the 3,325 assertions {w:?} (total, longest call, calls, hits)"
+        );
+        if budget == 16 {
+            pin("whole scan of the median goal at budget 16", m.0, 6_843_742);
+            pin(
+                "whole scan of the 3,325 assertions at budget 16",
+                w.0,
+                12_807_000,
+            );
+            assert!(
+                m.1 <= 60_000 && w.1 <= 60_000,
+                "a call at budget 16 is under 10 ms at 6 MHz"
+            );
+        }
+        if budget == 32 {
+            assert!(m.1 > 60_000, "budget 32 is over it: {}", m.1);
+        }
+    }
+}

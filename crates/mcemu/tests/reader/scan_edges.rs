@@ -147,7 +147,7 @@ fn goal_bytes_in_the_bounce(rig: &mut Rig, goal: &[u8], arities: &[u8]) {
         goal,
         "the goal is copied to the bounce buffer"
     );
-    let mut packed = vec![0u8; 64];
+    let mut packed = [0u8; 64];
     for (i, &a) in arities.iter().enumerate() {
         packed[i / 2] |= a << (4 * (i % 2));
     }
@@ -196,7 +196,7 @@ fn ports_and_interrupts_are_the_callers_on_every_exit() {
             rig.sp = if port5 == 0 { 0 } else { 0xAF00 };
             rig.m.out_port(5, port5);
             let (p5, p7) = (rig.m.in_port(5), rig.m.in_port(7));
-            let cases: [(&str, [u16; 4], Vec<u8>, &[u8], u8); 7] = [
+            let cases: [PortCase; 7] = [
                 (
                     "found",
                     [0, bound, 99, READER.arities],
@@ -262,6 +262,9 @@ fn ports_and_interrupts_are_the_callers_on_every_exit() {
         }
     }
 }
+
+type PortCase<'a> = (&'a str, [u16; 4], Vec<u8>, &'a [u8], u8);
+type RefusalCase<'a> = (&'a str, Place, [u16; 4], Vec<u8>, u16, u8);
 
 const ST_ARG: u8 = 2;
 const ST_INDEX: u8 = 5;
@@ -434,7 +437,7 @@ fn every_refusal_of_the_header_leaves_the_block_and_the_ports_alone() {
         arities: a,
         ..READER
     };
-    let mut cases: Vec<(&str, Place, [u16; 4], Vec<u8>, u16, u8)> = vec![
+    let mut cases: Vec<RefusalCase> = vec![
         ("length 0", READER, good, goal.clone(), 0, ST_ARG),
         ("length 193", READER, good, vec![0x80; 193], 0, ST_ARG),
         (
