@@ -90,8 +90,7 @@ try_hyp_row:
 	pop bc
 	push bc
 	ld a, c
-	ld ix, (TY_BASE)
-	call eg_hyp
+	call tyf_eg_hyp
 	or a
 	jr nz, tyr_paint
 	call try_term

@@ -1,4 +1,4 @@
-; The Try screen's constant strings as glyph codes ended by 0, on the kernel page: the notices' titles and lines, which
+; The Try screen's constant strings as glyph codes ended by 0, on the Try page: the notices' titles and lines, which
 ; try_notice_text copies to NT_TITLE, NT_LINE and NT_MORE (and the notice the screen draws itself, to TN_TITLE and
 ; TN_LINES), and the draw's block, which try_stage copies to TY_TEXT.
 try_prove:

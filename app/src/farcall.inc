@@ -3,9 +3,9 @@
 ;
 ; In: IX = the target address on page k, A, F, BC, DE, HL as the callee is to see them.
 ; Out: A, F, BC, DE, HL as the callee left them; IX destroyed; IY, the shadow registers and the
-; interrupt state untouched. Page k, 0 to 3, is flash page base - k, base being what port 6 read
-; when far_init ran; far_page0 to far_page3 take a target on page 0 to 3. The caller's page is
-; restored from what port 6 read on the way in, so calls nest. The code is 78 bytes, the same on
+; interrupt state untouched. Page k, 0 to 4, is flash page base - k, base being what port 6 read
+; when far_init ran; far_page0 to far_page4 take a target on page 0 to 4. The caller's page is
+; restored from what port 6 read on the way in, so calls nest. The code is 93 bytes, the same on
 ; every page.
 ; Stack: 4 bytes below the caller's return address, the saved page and the callee's return address.
 ; A crossing still open when the callee crosses again costs 6 bytes: the caller's return address
@@ -16,7 +16,7 @@
 ;
 ; far_init runs once on the entry page, before anything changes port 6 and before the first far
 ; call. It needs the entry page mapped and a stack with 2 bytes free. It leaves far_pg holding the
-; four flash pages, base first, each one below the last, destroys A and F, and keeps BC, DE, HL,
+; five flash pages, base first, each one below the last, destroys A and F, and keeps BC, DE, HL,
 ; IX, IY, the shadow registers and the interrupt state.
 ; far_a holds the caller's A from its store until the load after the port 6 write, so an interrupt
 ; handler may make a far call only if it saves and restores far_a. The callee returns with one of
@@ -40,7 +40,7 @@ RAM_AT(offset, FAR_VARS_SIZE, FAR_NEXT, "FAR_AT must not go back or past FAR_VAR
 #endmacro
 
 FAR_VAR(far_a, $00, 1)
-FAR_VAR(far_pg, $01, 4)
+FAR_VAR(far_pg, $01, 5)
 #endif
 
 #ifdef FAR_PAD
@@ -71,6 +71,12 @@ far_page3:
 	push af
 	ld a, (far_pg + 3)
 	jr far_cross
+far_page4:
+	ld (far_a), a
+	in a, (6)
+	push af
+	ld a, (far_pg + 4)
+	jr far_cross
 far_page2:
 	ld (far_a), a
 	in a, (6)
@@ -97,5 +103,7 @@ far_init:
 	ld (far_pg + 2), a
 	dec a
 	ld (far_pg + 3), a
+	dec a
+	ld (far_pg + 4), a
 	ret
 far_end:

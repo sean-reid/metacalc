@@ -1,4 +1,4 @@
-; The metacalc app. Four code pages (pages.inc) and, when built with a library, the library after
+; The metacalc app. Five code pages (pages.inc) and, when built with a library, the library after
 ; them. This file is the entry page: the header, the shell and every call into the OS. Everything
 ; it needs from the canvas, fm, the kernel and the reader it reaches through a far entry.
 ;
@@ -142,6 +142,7 @@ far_table .equ $
 #undef FAR_STUBS
 #include "far_draw.inc"
 #include "far_kernel.inc"
+#include "far_try.inc"
 #ifdef LIBRARY
 #include "far_check.inc"
 #endif
@@ -412,6 +413,7 @@ STAGE_COUNT .equ 0
 #include "page_draw.inc"
 #include "page_data.inc"
 #include "page_kernel.inc"
+#include "page_try.inc"
 
 #ifdef LIBRARY
 .fill 8000h - $, 0

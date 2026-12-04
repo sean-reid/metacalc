@@ -17,20 +17,17 @@
 ; Out: TY_NOPEN, TY_NHYPS, and for a goal TY_TERM, TY_TLEN, which is 0 when there is no term to draw, else for no goal
 ; TY_UNBOUND. Destroys every register but IY.
 try_facts:
-	ld ix, (TY_BASE)
-	call eg_counts
+	call tyf_eg_counts
 	ld a, d
 	ld (TY_NOPEN), a
-	ld ix, (TY_BASE)
 	xor a
-	call eg_hyp
+	call tyf_eg_hyp
 	ld a, b
 	ld (TY_NHYPS), a
 	ld a, (TY_GOAL)
 	cp $FF
 	jr z, tf_none
-	ld ix, (TY_BASE)
-	call eg_goal
+	call tyf_eg_goal
 	or a
 	ret nz
 	ld e, (hl)
@@ -43,8 +40,7 @@ try_facts:
 try_term:
 	ld de, TY_TERM
 	ld bc, TY_TERM_ROOM
-	ld ix, (TY_BASE)
-	call eg_resolve
+	call tyf_eg_resolve
 	or a
 	ret nz
 	ld (TY_TLEN), bc
@@ -56,8 +52,7 @@ try_term:
 	ld (TY_TLEN), hl
 	ret
 tf_none:
-	ld ix, (TY_BASE)
-	call eg_unbound
+	call tyf_eg_unbound
 	ld a, b
 	ld (TY_UNBOUND), a
 	ret
@@ -90,7 +85,7 @@ try_tokens:
 	ld (hl), a
 	inc hl
 	ld (TY_OUT), hl
-	call eg_lib_symbol_counts
+	call tyf_lib_symbol_counts
 	or a
 	ret nz
 	ld a, b

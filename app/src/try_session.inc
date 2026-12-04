@@ -1,4 +1,4 @@
-; The proving session's two AppVars, on the kernel page beside the engine (eg/). Every OS call goes
+; The proving session's two AppVars, on the Try page (page_try.inc), the fifth code page. Every OS call goes
 ; through a stub of this page to a thin routine of the entry page (try_os.inc); everything else is
 ; here.
 ;

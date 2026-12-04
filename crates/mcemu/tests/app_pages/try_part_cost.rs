@@ -2,24 +2,31 @@
 //! and a two row goal and for ring's theorem with the most hypotheses. The design's budget is 4.5 ms (27,000
 //! T-states) for a move that keeps the first shown hypothesis and 45 ms (270,000) for one that changes it, the
 //! whole window counted, interrupt handlers included. A scrolling move on the fixtures is asserted under its
-//! budget. The budget is missed by decision where a move stays inside the page (about 45,100 T-states, 7.5 ms,
+//! budget. The budget is missed by decision where a move stays inside the page (about 45,300 T-states, 7.5 ms,
 //! of which the blit of two rows is 22,676) and by the two scrolls on ovmpodxf that bring its heaviest row into
 //! view (screen_try_part.inc's header); those are asserted over the budget and under a ceiling a little above
-//! what they measure. The pins are the cost less the handlers' time.
+//! what they measure. Every move has an account (main's figure, the head's, the engine calls and the interrupts taken, less the
+//! handlers and their acceptance); the ceilings are for the whole window.
 
 use crate::app::*;
 use crate::built::shipped_staged;
-use crate::list_rig::within;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_screen::*;
-use crate::try_views::{Window, in_hyps, timed_to_the_end_of_the_blit, views_built, walked};
+use crate::try_views::{
+    Account, Window, in_hyps, timed_to_the_end_of_the_blit, views_built, walked,
+};
 use mcui::Key;
 
 const STILL: u32 = 27_000;
 const SCROLL: u32 = 270_000;
-/// What a move inside the page may take, whole window: the measured 45,772 and a little over.
-const IN_PAGE: u32 = 46_000;
+/// The greatest whole window of a move inside the page over the two fixture theorems, measured; ovmpodxf's is less.
+const IN_PAGE: u32 = 45_984;
+
+/// The ceiling of a window measured at `measured`: ceil(measured x 1.001 / 250) x 250.
+const fn ceiling(measured: u32) -> u32 {
+    ((measured as u64 * 1001).div_ceil(250_000) * 250) as u32
+}
 
 /// One timed key, named by the key and where it left the first shown hypothesis.
 struct Move {
@@ -58,7 +65,7 @@ fn report(name: &str, got: &[Move]) {
     for m in got {
         let budget = if m.scrolls { SCROLL } else { STILL };
         println!(
-            "COST {name}: {} {} T-states of {budget}, scrolls {}: {}; {} interrupts took {}, {} without",
+            "COST {name}: {} {} T-states of {budget}, scrolls {}: {}; {} interrupts took {}, {} without them, {} without their acceptance too, {} engine calls",
             m.what,
             m.cost.whole,
             m.scrolls,
@@ -69,20 +76,23 @@ fn report(name: &str, got: &[Move]) {
             },
             m.cost.handled.taken,
             m.cost.handled.tstates,
-            m.cost.bare()
+            m.cost.bare(),
+            m.cost.exact(),
+            m.cost.calls
         );
     }
 }
 
 /// The whole window against the budget it has: under it where the budget is met, which is every scroll but the
-/// `misses` (by name, with a ceiling), and over it and under `IN_PAGE` for a move inside the page.
+/// `misses` (by name, with the whole window each measures), and over it and under the ceiling of the measured figure
+/// for a move inside the page and for a miss.
 #[track_caller]
 fn whole_window(name: &str, m: &Move, misses: &[(&str, u32)]) {
     let whole = m.cost.whole;
     let what = format!("{name}: {}", m.what);
-    let ceiling = match (m.scrolls, misses.iter().find(|(n, _)| *n == m.what)) {
-        (false, _) => IN_PAGE,
-        (true, Some(&(_, ceiling))) => ceiling,
+    let measured = match (m.scrolls, misses.iter().find(|(n, _)| *n == m.what)) {
+        (false, _) => None,
+        (true, Some(&(_, measured))) => Some(measured),
         (true, None) => {
             assert!(whole <= SCROLL, "{what}: {whole} T-states, budget {SCROLL}");
             return;
@@ -93,18 +103,32 @@ fn whole_window(name: &str, m: &Move, misses: &[(&str, u32)]) {
         whole > budget,
         "{what}: {whole} T-states now meets {budget}"
     );
+    if let Some(measured) = measured {
+        assert_eq!(whole, measured, "{what}: the whole window measured");
+    }
+    let ceiling = ceiling(measured.unwrap_or(IN_PAGE));
     assert!(
         whole <= ceiling,
         "{what}: {whole} T-states, ceiling {ceiling}"
     );
 }
 
-fn pinned(name: &str, got: &[Move], pins: &[u32], misses: &[(&str, u32)]) {
-    assert_eq!(got.len(), pins.len(), "{name}: one pin for each move");
-    for (m, &pin) in got.iter().zip(pins) {
-        within(&format!("{name}: {}", m.what), m.cost.bare(), pin);
+/// The accounts of `got` one for one, the budgets, and the greatest whole window of a move inside the page.
+fn pinned(name: &str, got: &[Move], accounts: &[Account], misses: &[(&str, u32)]) -> u32 {
+    assert_eq!(
+        got.len(),
+        accounts.len(),
+        "{name}: one account for each move"
+    );
+    for (m, account) in got.iter().zip(accounts) {
+        account.holds(&format!("{name}: {}", m.what), &m.cost);
         whole_window(name, m, misses);
     }
+    got.iter()
+        .filter(|m| !m.scrolls)
+        .map(|m| m.cost.whole)
+        .max()
+        .expect("a move inside the page")
 }
 
 #[test]
@@ -113,29 +137,21 @@ fn the_moves_of_the_hyps_view_cost_what_they_print() {
     let built = views_built();
     let [_, _, many, two] = walked(built);
     let mut all = Vec::new();
-    for (case, pins) in [
-        (
-            many,
-            &[
-                44_546, 44_597, 44_663, 118_177, 44_643, 44_592, 44_541, 117_584, 114_442, 114_664,
-            ][..],
-        ),
-        (
-            two,
-            &[
-                44_594, 44_660, 178_105, 44_640, 44_589, 178_081, 175_193, 175_161,
-            ][..],
-        ),
-    ] {
+    for (case, accounts) in [(many, &MANY[..]), (two, &TWO[..])] {
         let mut w = in_hyps(built, true, case.n);
         let got = walk(&mut w, case.page());
         let name = format!("{case:?}");
         report(&name, &got);
-        all.push((name, got, pins));
+        all.push((name, got, accounts));
     }
-    for (name, got, pins) in all {
-        pinned(&name, &got, pins, &[]);
+    let mut top = 0;
+    for (name, got, accounts) in all {
+        top = top.max(pinned(&name, &got, accounts, &[]));
     }
+    assert_eq!(
+        top, IN_PAGE,
+        "the greatest whole window of a move inside the page"
+    );
 }
 
 #[test]
@@ -157,15 +173,52 @@ fn the_moves_over_ring_theorem_with_most_hypotheses_cost_what_they_print() {
     );
     let got = walk(&mut w, 5 - rows);
     report("ovmpodxf", &got);
-    pinned(
+    let top = pinned(
         "ovmpodxf",
         &got,
-        &[
-            44_534, 44_600, 44_666, 230_308, 44_646, 44_595, 44_544, 314_773, 227_396, 311_853,
-        ],
-        &[("Up 8", 322_500), ("Left 10", 320_000)],
+        &OVMPODXF,
+        &[("Up 8", 322_423), ("Left 10", 319_503)],
     );
+    assert!(top <= IN_PAGE, "a move inside the page took {top} T-states");
 }
+
+/// The accounts of the ten moves over the theorem with more than a page of hypotheses and a one row goal, of the eight
+/// over the one with a two row goal, and of the ten over ovmpodxf, in the order `walk` presses them: main's figure,
+/// the head's, the engine calls and the interrupts taken, less the handlers and their acceptance.
+const MANY: [Account; 10] = [
+    Account::new(44_531, 44_779, 1, 1),
+    Account::new(44_582, 44_830, 1, 1),
+    Account::new(44_633, 44_881, 1, 1),
+    Account::new(118_117, 118_861, 3, 4),
+    Account::new(44_628, 44_876, 1, 1),
+    Account::new(44_577, 44_825, 1, 1),
+    Account::new(44_526, 44_774, 1, 1),
+    Account::new(117_524, 118_268, 3, 4),
+    Account::new(114_382, 115_126, 3, 4),
+    Account::new(114_604, 115_348, 3, 4),
+];
+const TWO: [Account; 8] = [
+    Account::new(44_579, 44_827, 1, 1),
+    Account::new(44_630, 44_878, 1, 1),
+    Account::new(178_030, 178_774, 3, 5),
+    Account::new(44_625, 44_873, 1, 1),
+    Account::new(44_574, 44_822, 1, 1),
+    Account::new(178_006, 178_750, 3, 5),
+    Account::new(175_118, 175_862, 3, 5),
+    Account::new(175_086, 175_830, 3, 5),
+];
+const OVMPODXF: [Account; 10] = [
+    Account::new(44_534, 44_782, 1, 1),
+    Account::new(44_585, 44_833, 1, 1),
+    Account::new(44_636, 44_884, 1, 1),
+    Account::new(230_218, 230_962, 3, 6),
+    Account::new(44_631, 44_879, 1, 1),
+    Account::new(44_580, 44_828, 1, 1),
+    Account::new(44_529, 44_777, 1, 1),
+    Account::new(314_668, 315_412, 3, 7),
+    Account::new(227_306, 228_050, 3, 6),
+    Account::new(311_748, 312_492, 3, 7),
+];
 
 /// Where the T-states of ovmpodxf's Up that scrolls go: the key and the draw traced by routine, and the blit timed.
 #[test]

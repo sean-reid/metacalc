@@ -13,11 +13,11 @@
 ; Only the list's text rows, from 2 plus the goal's rows to 6, are written in the last two cases; the title, the goal, "hyps: N"
 ; and the keys stay. A drawn row is try_hyp_row's, with the engine and layout calls it makes for one hypothesis.
 ; In: A = scr_patch. Destroys every register but IY. Interrupts and ports as the caller had them. Stack, the stub's return
-; address counted, interrupts off: 16 bytes for the first case on both OSes, and the full draw's 32 on the stub OS and 46 on
-; the reference OS for the others; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the
-; reference OS. Cost on the reference OS at 6 MHz, key to the end of the blit: a move inside the page is about 45,100 T-states
-; (7.5 ms), of which the blit of two rows alone is 22,676; a move that scrolls is 117,567 to 235,673; on ring's theorem
-; with 12 hypotheses an Up that scrolls is 321,381 and a page Left 318,461, the row coming into view being its heaviest hypothesis.
+; address counted, interrupts off: 16 bytes for the first case on both OSes, and the Hyps view's full draw, 32 on the stub OS
+; and 46 on the reference OS, for the others; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the
+; reference OS. Cost on the reference OS at 6 MHz, key to the end of the blit: a move inside the page is about 45,300 T-states
+; (7.5 ms), of which the blit of two rows alone is 22,676; a move that scrolls is 118,554 to 236,660; on ring's theorem
+; with 12 hypotheses an Up that scrolls is 322,423 and a page Left 319,503, the row coming into view being its heaviest hypothesis.
 
 TYP_LIST	.equ 5
 TYP_SCROLL	.equ $80

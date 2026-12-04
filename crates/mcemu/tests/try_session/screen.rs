@@ -2,7 +2,7 @@
 //! them, on the stub OS and, ignored, on the reference OS 2.43: what each leaves of the machine, the
 //! stack it uses, the variables it makes and gives back, and what it costs.
 
-use crate::app::{Built, In, KERNEL_PAGE, around};
+use crate::app::{Built, In, TRY_PAGE, around};
 use crate::engine::{SRC, fixture, with_model};
 use crate::realos::BASE;
 use crate::rig::*;
@@ -48,7 +48,7 @@ pub fn caller_on(built: &'static Built, real: bool) -> Caller {
     }
 }
 
-fn number_of(label: &str) -> u16 {
+pub fn number_of(label: &str) -> u16 {
     with_model(SRC, "idi", |m| m.mirror.number(label) as u16)
 }
 
@@ -356,39 +356,47 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
             de: 0x5678,
             hl: at,
         };
-        c.call(KERNEL_PAGE, label, input, 0x1111, false, false)
-            .tstates
+        c.call(TRY_PAGE, label, input, 0x1111, false, true)
     };
     let (facts, tokens, put) = (part("try_facts"), part("try_tokens"), part("try_put"));
     let clear = stub(&mut c, "try_key_far", KEY_CLEAR, at, false);
     println!(
-        "{}: enter {}, draw {}, of it facts {facts}, tokens {tokens}, fm {put}; CLEAR {}",
+        "{}: enter {}, draw {}, of it facts {}, tokens {}, fm {}; CLEAR {}",
         os_name(real),
         enter.tstates,
         draw.tstates,
+        facts.tstates,
+        tokens.tstates,
+        put.tstates,
         clear.tstates
     );
-    let want = if real {
-        [157_036, 113_553, 3_023, 3_685, 16_180, 92_133]
-    } else {
-        [265_290, 107_669, 3_023, 3_685, 16_180, 25_675]
-    };
-    let got = [
-        enter.tstates,
-        draw.tstates,
-        facts,
-        tokens,
-        put,
-        clear.tstates,
-    ];
-    for ((what, got), want) in ["enter", "draw", "facts", "tokens", "fm", "CLEAR"]
+    let want = if real { REAL_ACCOUNTS } else { STUB_ACCOUNTS };
+    let got = [&enter, &draw, &facts, &tokens, &put, &clear];
+    for ((what, back), account) in ["enter", "draw", "facts", "tokens", "fm", "CLEAR"]
         .into_iter()
         .zip(got)
         .zip(want)
     {
-        pinned(what, got, want);
+        account.holds(what, back.tstates, c.engine_calls(back));
     }
 }
+
+const STUB_ACCOUNTS: [Account; 6] = [
+    Account::new(268_214, 268_958, 3),
+    Account::new(108_625, 109_617, 4),
+    Account::new(3_023, 4_015, 4),
+    Account::new(3_685, 3_685, 0),
+    Account::new(16_423, 16_423, 0),
+    Account::new(25_722, 25_722, 0),
+];
+const REAL_ACCOUNTS: [Account; 6] = [
+    Account::new(157_084, 157_828, 3),
+    Account::new(114_509, 115_501, 4),
+    Account::new(3_023, 4_015, 4),
+    Account::new(3_685, 3_685, 0),
+    Account::new(16_423, 16_423, 0),
+    Account::new(92_180, 92_180, 0),
+];
 twin!(
     costs_stub,
     costs_real,
@@ -478,10 +486,10 @@ twin!(
     the_hyps_view_and_the_notice_keys_leave_the_machine_and_use_the_stack_they_print
 );
 
-const KEY_LEFT: u8 = 3;
-const KEY_RIGHT: u8 = 4;
+pub const KEY_LEFT: u8 = 3;
+pub const KEY_RIGHT: u8 = 4;
 
-fn ten_source() -> String {
+pub fn ten_source() -> String {
     let mut src = format!("{SRC}\n${{\n");
     for i in 0..10 {
         src += &format!("ten.{i} $e |- ph $.\n");
@@ -489,7 +497,7 @@ fn ten_source() -> String {
     src + "ten $p |- ph $= ten.0 $. $}\n"
 }
 
-fn ten_fixture() -> &'static Built {
+pub fn ten_fixture() -> &'static Built {
     static BUILT: OnceLock<&'static Built> = OnceLock::new();
     BUILT.get_or_init(|| around("try-ten", &pack_all(&parse(&ten_source()))))
 }
@@ -498,7 +506,7 @@ fn ten_fixture() -> &'static Built {
 /// (the header's rules: inside the page the old row in it plus 1, a scroll 80h with 40h for rows moving down, the
 /// number of rows times 10h and the row the old cursor is left in plus 1 or 0, a page or more 5) and where the
 /// cursor and the first shown are after it.
-const MOVES: [(u8, u8, u8, u8); 11] = [
+pub const MOVES: [(u8, u8, u8, u8); 11] = [
     (KEY_DOWN, 0x01, 1, 0),
     (KEY_DOWN, 0x02, 2, 0),
     (KEY_DOWN, 0x03, 3, 0),

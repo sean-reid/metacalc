@@ -1,0 +1,38 @@
+; The Try screen's calls into the engine, stubs of page 4: each is a far call of the wrapper of the same name on the
+; kernel page (eg_wrappers.inc), which loads IX from TY_BASE. The two reader stubs are the screen's own, on this page.
+tyf_eg_start:
+	FAR_JUMP_KERNEL(tyw_eg_start)
+tyf_eg_open:
+	FAR_JUMP_KERNEL(tyw_eg_open)
+tyf_eg_replay:
+	FAR_JUMP_KERNEL(tyw_eg_replay)
+tyf_eg_undo:
+	FAR_JUMP_KERNEL(tyw_eg_undo)
+tyf_eg_save:
+	FAR_JUMP_KERNEL(tyw_eg_save)
+tyf_eg_restore:
+	FAR_JUMP_KERNEL(tyw_eg_restore)
+tyf_eg_close:
+	FAR_JUMP_KERNEL(tyw_eg_close)
+tyf_eg_log_start:
+	FAR_JUMP_KERNEL(tyw_eg_log_start)
+tyf_eg_log_append:
+	FAR_JUMP_KERNEL(tyw_eg_log_append)
+tyf_eg_log_screen:
+	FAR_JUMP_KERNEL(tyw_eg_log_screen)
+tyf_eg_following:
+	FAR_JUMP_KERNEL(tyw_eg_following)
+tyf_eg_goal:
+	FAR_JUMP_KERNEL(tyw_eg_goal)
+tyf_eg_hyp:
+	FAR_JUMP_KERNEL(tyw_eg_hyp)
+tyf_eg_counts:
+	FAR_JUMP_KERNEL(tyw_eg_counts)
+tyf_eg_resolve:
+	FAR_JUMP_KERNEL(tyw_eg_resolve)
+tyf_eg_unbound:
+	FAR_JUMP_KERNEL(tyw_eg_unbound)
+tyf_lib_record:
+	FAR_JUMP_DATA(lib_record)
+tyf_lib_symbol_counts:
+	FAR_JUMP_DATA(lib_symbol_counts)

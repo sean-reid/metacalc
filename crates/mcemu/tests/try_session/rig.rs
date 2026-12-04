@@ -11,6 +11,7 @@ pub const DRIVER_AT: u16 = 0x8986;
 pub const STACK_TOP: u16 = 0x89CB;
 pub const STACK_ROOM: u16 = 59;
 const FLAGS: u16 = 0x89F0;
+/// The most T-states a call may take, each stretch between two interrupts and all of them together.
 const LIMIT: u32 = 200_000_000;
 const WAITS: u8 = 64;
 /// Where the driver jumps to when the call returns: an address near the end of every page that no
@@ -28,6 +29,8 @@ pub fn k(name: &str) -> usize {
 
 pub struct Caller {
     pub app: App,
+    /// The addresses and the length a watched call records the writes to.
+    pub watch: (u16, u16),
 }
 
 /// What a call came back with.
@@ -59,7 +62,10 @@ impl Caller {
             (DRIVER_AT, DRIVER_AT + 8),
             (STACK_TOP - STACK_ROOM, STACK_TOP),
         ];
-        Caller { app }
+        Caller {
+            app,
+            watch: (0x8000, 0x8000),
+        }
     }
 
     /// The app started from the APPS menu of the reference OS and left at its key wait.
@@ -71,7 +77,10 @@ impl Caller {
             (DRIVER_AT, DRIVER_AT + 8),
             (STACK_TOP - STACK_ROOM, STACK_TOP),
         ];
-        Caller { app }
+        Caller {
+            app,
+            watch: (0x8000, 0x8000),
+        }
     }
 
     pub fn m(&mut self) -> &mut Machine {
@@ -111,6 +120,7 @@ impl Caller {
         let [slo, shi] = stop.to_le_bytes();
         let driver = self.app.driver;
         let sp = self.app.stack;
+        let watched = self.watch;
         let m = &mut self.app.m;
         m.load_ram(driver, &[0xCD, lo, hi, 0xC3, slo, shi]);
         m.out_port(0x06, page);
@@ -133,13 +143,17 @@ impl Caller {
             im: 1,
         });
         if watch {
-            m.watch_writes(0x8000, 0x8000);
+            m.watch_writes(watched.0, watched.1);
         }
         let start = m.clock();
         let mut interrupts = 0;
         let mut reached = m.run_to(page, stop, LIMIT);
         while reached == Reached::Vector38 {
             interrupts += 1;
+            assert!(
+                m.clock().wrapping_sub(start) < LIMIT,
+                "the call to {what} ran past {LIMIT} T-states over {interrupts} interrupts"
+            );
             reached = m.run_to(page, stop, LIMIT);
         }
         assert_eq!(reached, Reached::Target, "the call to {what}");
@@ -164,6 +178,19 @@ impl Caller {
 }
 
 impl Caller {
+    /// The far calls from the Try page to the engine's page a watched call made: the writes to far_a by the first
+    /// instruction of far_page3 on the Try page, where every stub of the engine's calls jumps.
+    pub fn engine_calls(&self, back: &Back) -> u32 {
+        let (at, far_a) = (self.app.label("far_page3"), self.app.label("far_a"));
+        let page = TRY_PAGE;
+        let taken = back
+            .writes
+            .iter()
+            .filter(|w| w.addr == far_a && w.pc == at && (w.pc_physical >> 14) as u8 == page)
+            .count();
+        taken as u32
+    }
+
     /// The stack the OS's interrupt handler uses: a driver that enables interrupts and halts WAITS times runs until
     /// each is taken and handled; the most the handler wrote below the stack's top, the return address of the
     /// interrupted halt counted, and the interrupts taken.
@@ -195,10 +222,15 @@ impl Caller {
             im: 1,
         });
         m.watch_writes(0x8000, 0x8000);
+        let start = m.clock();
         let mut interrupts = 0;
         let mut reached = m.run_to(BASE, STOP, LIMIT);
         while reached == Reached::Vector38 {
             interrupts += 1;
+            assert!(
+                m.clock().wrapping_sub(start) < LIMIT,
+                "the wait for an interrupt ran past {LIMIT} T-states over {interrupts} interrupts"
+            );
             reached = m.run_to(BASE, STOP, LIMIT);
         }
         assert_eq!(reached, Reached::Target, "the wait for an interrupt");
@@ -214,8 +246,8 @@ impl Caller {
     }
 }
 
-/// The engine's entries take the workspace in IX and are called on the kernel page, as the
-/// screen on that page will call them.
+/// The engine's entries take the workspace in IX and are called on the kernel page, which the
+/// screen reaches through the wrappers of eg_wrappers.inc.
 pub struct Eg {
     pub caller: Caller,
     pub base: u16,

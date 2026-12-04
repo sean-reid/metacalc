@@ -107,9 +107,8 @@ tyk_arrow:
 	jr tyk_stay
 tya_found:
 	ld (TY_BASE), hl
-	ld ix, (TY_BASE)
 	xor a
-	call eg_hyp
+	call tyf_eg_hyp
 	pop hl
 	cp EG_NO_SESSION
 	jr z, tyk_stay

@@ -2,7 +2,7 @@
 //! and free memory read through its pointers, snapshots of every variable, and a caller on the
 //! reference OS or on the stub, which holds the same layout.
 
-use crate::app::{Built, In, KERNEL_PAGE, around};
+use crate::app::{Built, In, TRY_PAGE, around};
 use crate::realos::BASE;
 use crate::rig::*;
 use crate::support::{pack_all, parse};
@@ -149,7 +149,7 @@ pub fn leave_free(c: &mut Caller, want: usize) {
     );
 }
 
-pub fn kernel_call(c: &mut Caller, label: &str, a: u8, hl: u16) -> crate::rig::Back {
+pub fn session_call(c: &mut Caller, label: &str, a: u8, hl: u16) -> crate::rig::Back {
     let input = In {
         a,
         hl,
@@ -157,7 +157,7 @@ pub fn kernel_call(c: &mut Caller, label: &str, a: u8, hl: u16) -> crate::rig::B
         bc: 0x1234,
         de: 0x5678,
     };
-    c.call(KERNEL_PAGE, label, input, 0x1111, false, false)
+    c.call(TRY_PAGE, label, input, 0x1111, false, false)
 }
 
 pub fn carry(b: &crate::rig::Back) -> bool {
@@ -199,7 +199,8 @@ macro_rules! twin {
 }
 pub(crate) use twin;
 
-/// A measured cost is within 2 percent of the figure the routine's header gives.
+/// A measured cost is within 2 percent of the figure the routine's header gives. Banded: a regression under 2% passes, and
+/// none of these routines has an exact account.
 #[track_caller]
 pub fn pinned(what: &str, measured: u32, header: u32) {
     println!("{what}: {measured} T-states ({header} in the header)");
@@ -207,6 +208,44 @@ pub fn pinned(what: &str, measured: u32, header: u32) {
         measured.abs_diff(header) * 50 <= header,
         "{what}: {measured} T-states, the header says {header}"
     );
+}
+
+/// What one far call across the Try page's boundary to the engine's page costs, in T-states.
+pub const CROSSING: u32 = 248;
+
+/// One window whose cost the move of the Try screen to its own page changed: what main (0c2aa26f) measures in the
+/// same window, what the branch (78458929) measures, and the engine calls the window holds.
+#[derive(Clone, Copy)]
+pub struct Account {
+    pub main: u32,
+    pub head: u32,
+    pub calls: u32,
+}
+
+impl Account {
+    pub const fn new(main: u32, head: u32, calls: u32) -> Self {
+        Account { main, head, calls }
+    }
+
+    /// The head less main is the calls times the crossing exactly, the calls counted in the window are those the
+    /// account states, and the window costs the head's figure.
+    #[track_caller]
+    pub fn holds(&self, what: &str, measured: u32, counted: u32) {
+        println!(
+            "{what}: {measured} T-states, main {}, {} calls",
+            self.main, counted
+        );
+        assert_eq!(
+            counted, self.calls,
+            "{what}: the engine calls in the window"
+        );
+        assert_eq!(
+            self.head - self.main,
+            self.calls * CROSSING,
+            "{what}: the head less main is the calls times {CROSSING}"
+        );
+        assert_eq!(measured, self.head, "{what}: T-states measured");
+    }
 }
 
 pub fn entry_of(c: &mut Caller, name: &str) -> (u16, u8, Vec<u8>, u16) {
@@ -220,7 +259,7 @@ pub fn entry_of(c: &mut Caller, name: &str) -> (u16, u8, Vec<u8>, u16) {
 pub fn opened(real: bool, free_bytes: usize, n: u16, steps: u16) -> Caller {
     let mut c = caller(real);
     leave_free(&mut c, free_bytes);
-    assert_eq!(kernel_call(&mut c, "ts_open", 0xA5, n).status(), 0);
+    assert_eq!(session_call(&mut c, "ts_open", 0xA5, n).status(), 0);
     let at = entry_of(&mut c, &format!("MP{n:04X}")).3;
     c.m().load_ram(at + 2, &log_bytes(304, steps));
     c

@@ -1,5 +1,5 @@
 //! What the shell's frames and keys cost on the real app, printed on every passing run, and the
-//! sizes of the four code pages. The frames are timed by a RAM driver standing on the entry page
+//! sizes of the five code pages. The frames are timed by a RAM driver standing on the entry page
 //! after the app has reached its key wait (see `App::call`), on an app with no hook in it. The
 //! loop's own cost for a key is timed with the OS's key wait replaced by a routine that returns a
 //! key at once.
@@ -75,9 +75,9 @@ const IGNORED_KEY: u32 = 2_560;
 const IGNORED_KEY_FLOOR: u32 = 2_485;
 /// The most app_stage_block may take for a block the area already holds.
 const WARM_STAGE: u32 = 120;
-/// The most bytes each code page may use: entry, draw, data and kernel.
-const PAGES_PLAIN: [u32; 4] = [3_264, 14_779, 11_904, 11_344];
-const PAGES_LIBRARY: [u32; 4] = [15_359, 14_779, 11_904, 16_134];
+/// The most bytes each code page may use: entry, draw, data, kernel and try.
+const PAGES_PLAIN: [u32; 5] = [3_279, 14_779, 11_919, 10_795, 788];
+const PAGES_LIBRARY: [u32; 5] = [15_361, 14_779, 11_919, 11_712, 4_807];
 
 /// Clears the staging tag, so that the next draw copies its screen's strings.
 pub fn go_cold(app: &mut App) {
@@ -381,7 +381,7 @@ fn the_code_pages_stay_within_their_ceilings() {
         ("fixture library", with_library(), PAGES_LIBRARY),
     ] {
         println!("{name}: code pages {:?} of 16384 bytes", built.used);
-        assert_eq!(built.used.len(), 4);
+        assert_eq!(built.used.len(), 5);
         for (page, (used, ceiling)) in built.used.iter().zip(ceilings).enumerate() {
             assert!(
                 *used <= ceiling,
@@ -389,6 +389,31 @@ fn the_code_pages_stay_within_their_ceilings() {
             );
         }
     }
+}
+
+/// The app with no library builds, which the exporter allows only if its last page holds 1024 bytes with the signature.
+/// The page's own code is under that, so page_try.inc pads it to 928 bytes; this fails when the code grows past it and the
+/// pad is dead, and when the built page does not end at the pad and the signature.
+#[test]
+fn the_app_with_no_library_builds_with_the_try_page_padded_for_the_exporter() {
+    let built = plain();
+    let pages = mcemu::decode_app(&built.file).expect("the app decodes");
+    assert_eq!(pages.len(), 5, "five code pages");
+    assert!(
+        built.used[4] + 96 < 1024,
+        "the Try page holds {} bytes with no library: the pad in page_try.inc is not needed",
+        built.used[4]
+    );
+    let (used, pad, signature) = (built.used[4] as usize, 928, 96);
+    assert_eq!(
+        pages[4].len(),
+        pad + signature,
+        "the last page ends where the pad and the signature put it"
+    );
+    assert!(
+        pages[4][used..pad].iter().all(|&b| b == 0),
+        "the pad is zeros from the code's end to byte {pad}"
+    );
 }
 
 /// The most T-states the Libraries screen's enter may take, one store_has and one count pass and the

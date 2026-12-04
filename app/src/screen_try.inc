@@ -1,7 +1,9 @@
 ; Kind 10, the proving screen as Proving in crates/mcui/src/screens/proving.rs draws it with set_listless(true):
 ; the goal in up to two rows, "hyps: N" under it, a blank list area and the keys Aply, Hyp, Auto, Undo and Tree.
-; The Try key of the theorem screen pushes it. The routines run on the kernel page beside the engine (eg/) and
-; the session's AppVars (try_session.inc); the entry page has a stub for each. Built: the open of a theorem with no
+; The Try key of the theorem screen pushes it. The routines run on the Try page beside the session's
+; AppVars (try_session.inc); the entry page has a stub for each (screens.inc). The screen calls the engine (eg/), which is on
+; the kernel page, through a stub of far_eg.inc for each entry, which goes to the wrapper of eg_wrappers.inc that loads IX
+; from TY_BASE: every call site holds TY_BASE current and loads no IX of its own. A call destroys IX. Built: the open of a theorem with no
 ; saved proof and of one with a saved proof, which replays in idle slices behind a pending frame
 ; (screen_try_replay.inc), the Candidates view's frame, the Hyps view (screen_try_hyps.inc), the keys that push a
 ; notice and CLEAR, Use and Undo (screen_try_step.inc), and the refusal of a saved proof that uses a theorem marked
@@ -23,17 +25,20 @@
 ; other status of eg_start), "Not enough memory" for TS_NO_RAM and "the saved proof is damaged" for a log that is
 ; there, which ts_close closes again. A session that was opened is closed again by every refusal after ts_open.
 ; A fresh Try shows no pending frame however long it takes: the frame before the key stays until the goal is drawn,
-; 340 ms at 6 MHz at the worst over ring's theorems on the reference OS.
+; 341 ms at 6 MHz from the key to the end of the blit, ismnd's, the slowest of ring's theorems on the reference OS.
 ; A saved proof is scanned once eg_open has accepted the log and the theorem is the frame's, before the first slice: ty_failed
 ; (screen_try_replay.inc) asks the status table, one lookup a step, and a step that applies a theorem marked failed is the
 ; notice "the saved proof uses a theorem that failed its check", the log as it was. The model refuses on the library's own record
 ; that the kernel rejected the theorem at export; the calculator knows only what a check marked, so a proof resting on a
 ; rejected theorem no check has visited opens. The scan costs 7,125 T-states a step and 143 more on the reference OS
-; (4,217 and 143 on the stub OS): the open of 96 steps takes 872,950 before its first slice.
+; (4,217 and 143 on the stub OS): the open of 96 steps takes 873,198 before its first slice.
 ; A frame whose byte 4 is not 0 is entered again after a power down or an uncovering: it builds nothing.
 ; Stack, the stub's return address counted, interrupts off: the enter of a new proof 28 bytes on the stub OS and 42 on the
-; reference OS, of a saved proof 32 and 46 whether the scan refuses it or not, a key 8 and CLEAR 24 and
-; 38; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the reference OS.
+; reference OS, of a saved proof 32 and 46 whether the scan refuses it or not, F2 or CLEAR in the Hyps view 8, CLEAR 24 and
+; 38, a notice key 14; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the reference OS.
+; The deepest point is the OS's lookup under ts_find (or the reader's read of the library on the stub OS, where the enter of a
+; saved proof, Undo by replay and a replay slice reach it through the engine's crossing and the reader's). Of the engine
+; calls eg_resolve in the Hyps view is the deepest at 28 bytes on both OSes, its crossing's 4 among them; eg_hyp is 20.
 ; A status a reader call answers and the status of ts_find or eg_log_start are the enter's, which the shell shows as
 ; the error notice.
 ;
@@ -195,7 +200,7 @@ te_fresh:
 	ld l, (ix + 2)
 	ld h, (ix + 3)
 	ld (TY_NUM), hl
-	call eg_lib_record
+	call tyf_lib_record
 	or a
 	ret nz
 	ld a, (lr_dkind)
@@ -260,8 +265,7 @@ te_saved:
 	ld ix, (TY_FRAME)
 	ld c, (ix + TYF_LEN)
 	ld b, (ix + TYF_LEN + 1)
-	ld ix, (TY_BASE)
-	call eg_open
+	call tyf_eg_open
 	or a
 	jr z, te_opened
 	cp EG_BAD_LOG
@@ -319,8 +323,7 @@ te_new:
 	ld (TY_BASE), hl
 	ld (TY_LOG), de
 	ld hl, (TY_NUM)
-	ld ix, (TY_BASE)
-	call eg_start
+	call tyf_eg_start
 	or a
 	jr z, te_started
 	cp EG_CAP_HEAP
@@ -330,13 +333,11 @@ te_new:
 	jr te_closed
 te_started:
 	ld hl, (TY_LOG)
-	ld ix, (TY_BASE)
-	call eg_log_start
+	call tyf_eg_log_start
 	or a
 	jr nz, te_lost
-	ld ix, (TY_BASE)
 	ld a, $FF
-	call eg_following
+	call tyf_eg_following
 	or a
 	jr nz, te_lost
 	ld hl, (TY_FRAME)

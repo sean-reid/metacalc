@@ -7,13 +7,13 @@ use common::{PAGE, Signature, build_8xk, expected_image, record, sample_pages, w
 use mcsend::tifile::App;
 
 const FIXTURE: &[u8] = include_bytes!("fixtures/metacalc.8xk");
-/// `make -C app` output with no library: four code pages, entry, draw, data and kernel.
-const FOUR_PAGES: &[u8] = include_bytes!("fixtures/metacalc-four-pages.8xk");
-/// The code pages of the app `make -C app` builds: entry, draw, data and kernel.
-const CODE_PAGES: usize = 4;
+/// `make -C app` output with no library: five code pages, entry, draw, data, kernel and try.
+const FIVE_PAGES: &[u8] = include_bytes!("fixtures/metacalc-five-pages.8xk");
+/// The code pages of the app `make -C app` builds: entry, draw, data, kernel and try.
+const CODE_PAGES: usize = 5;
 /// The bytes of the far call at 4083h, which farcall.inc and crates/mcemu/tests/app_pages/room.rs
 /// say are the same on every page.
-const FAR_CALL_LEN: usize = 78;
+const FAR_CALL_LEN: usize = 93;
 
 fn refusal(file: &[u8]) -> String {
     App::parse(file)
@@ -37,17 +37,17 @@ fn a_one_page_app_reads_as_check_8xk_sees_it() {
 }
 
 /// The fixture is `make -C app BUILD=$TMP && cp $TMP/metacalc.8xk
-/// crates/mcsend/tests/fixtures/metacalc-four-pages.8xk`, an app with no library. Only its
+/// crates/mcsend/tests/fixtures/metacalc-five-pages.8xk`, an app with no library. Only its
 /// structure is read here, so the signature in it need not match the source it was built from and
 /// the fixture need not be rebuilt when the app changes. The data length is what the type 00
-/// records add up to, and the far call at 4083h is the same 78 bytes on all four pages; 78 is
+/// records add up to, and the far call at 4083h is the same 93 bytes on all five pages; 93 is
 /// farcall.inc's length, which crates/mcemu/tests/app_pages/room.rs checks against the label file.
 #[test]
-fn the_four_page_app_the_repo_builds_reads_as_check_8xk_sees_it() {
-    let app = App::parse(FOUR_PAGES).unwrap();
+fn the_five_page_app_the_repo_builds_reads_as_check_8xk_sees_it() {
+    let app = App::parse(FIVE_PAGES).unwrap();
     assert_eq!(app.name, "metacalc");
     assert_eq!(app.page_count(), CODE_PAGES);
-    let text = String::from_utf8_lossy(FOUR_PAGES);
+    let text = String::from_utf8_lossy(FIVE_PAGES);
     let records: usize = text
         .lines()
         .filter(|l| l.starts_with(':') && &l[7..9] == "00")
@@ -79,8 +79,8 @@ fn a_multi_page_app_keeps_its_pages_in_order_and_pads_the_last() {
 }
 
 /// A real multi-page app: `MCSEND_APP` is built by `make -C app LIBRARY=...` from the file in
-/// `MCSEND_LIBRARY`. Page count is the one `check-8xk.sh -p 4 -l` requires, the library chunks sit
-/// on the pages after the app's four code pages, and the data length is what the type 00 records
+/// `MCSEND_LIBRARY`. Page count is the one `check-8xk.sh -p 5 -l` requires, the library chunks sit
+/// on the pages after the app's five code pages, and the data length is what the type 00 records
 /// add up to.
 #[test]
 #[ignore = "needs an app built with a library"]

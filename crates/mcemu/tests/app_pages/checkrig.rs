@@ -67,6 +67,15 @@ pub struct Run {
     /// The keypad scans since the key last let go with `release`, shared with the machine's press hook.
     scans: Arc<Mutex<Scans>>,
     pub released_at: u32,
+    crossings: Option<Crossings>,
+}
+
+/// The far calls made from one code page that start at one far entry, counted from the write to far_a that the entry's
+/// first instruction makes, which the machine's write watch records.
+struct Crossings {
+    page: u8,
+    at: u16,
+    taken: u32,
 }
 
 thread_local! {
@@ -112,6 +121,7 @@ impl Run {
             real: false,
             scans: Arc::default(),
             released_at: 0,
+            crossings: None,
         }
     }
 
@@ -129,6 +139,7 @@ impl Run {
             real: false,
             scans: Arc::default(),
             released_at: 0,
+            crossings: None,
         }
     }
 
@@ -141,6 +152,7 @@ impl Run {
             real: true,
             scans: Arc::default(),
             released_at: 0,
+            crossings: None,
         }
     }
 
@@ -380,6 +392,38 @@ impl Run {
             m.run_app(t)
         };
         assert_eq!(run.stop, mcemu::Stop::Limit, "the machine stopped");
+        self.drain_crossings();
+    }
+
+    /// From now on counts the far calls that start at the far entry `entry` on code page `page`, which the app
+    /// makes through the stubs of that page. Arming twice keeps the count.
+    pub fn count_far_calls(&mut self, page: u8, entry: &str) {
+        if self.crossings.is_some() {
+            return;
+        }
+        let (at, far_a) = (self.built.label(entry), self.built.label("far_a"));
+        self.m().watch_writes(far_a, 1);
+        self.crossings = Some(Crossings { page, at, taken: 0 });
+    }
+
+    /// The far calls counted since they were armed, 0 when they are not.
+    pub fn far_calls(&mut self) -> u32 {
+        self.drain_crossings();
+        self.crossings.as_ref().map_or(0, |c| c.taken)
+    }
+
+    fn drain_crossings(&mut self) {
+        let Some((page, at)) = self.crossings.as_ref().map(|c| (c.page, c.at)) else {
+            return;
+        };
+        let writes = self.m().take_writes();
+        let taken = writes
+            .iter()
+            .filter(|w| w.pc == at && (w.pc_physical >> 14) as u8 == page)
+            .count();
+        if let Some(c) = self.crossings.as_mut() {
+            c.taken += taken as u32;
+        }
     }
 
     /// The raw bytes of the status table, if it is in RAM, read once the CPU is outside any call that

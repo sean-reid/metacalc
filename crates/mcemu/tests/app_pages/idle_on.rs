@@ -152,17 +152,64 @@ fn on_state(real: bool, work: bool) -> (OsState, OsState, Vec<u8>) {
     (down, up, masks)
 }
 
-/// The OS drops a bit of the interrupt mask for a moment once in about 640 ms, so one
+/// The OS drops a bit of the interrupt mask for a moment every 11 ms and deeper every 850 ms or so (the test measures both), so one
 /// reading of the mask lands in that dip or not by the phase the wait began in. The mask of a wait
-/// is read over 800 ms, more than a period.
-const MASK_STEP: u32 = 20_000;
-const MASK_SAMPLES: usize = 40;
+/// is read every millisecond over 2 s, more than two periods of the slowest dip: a dip is shorter than 5 ms, and a
+/// coarser step misses it or one of its levels by the phase.
+const MASK_STEP: u32 = 1_000;
+const MASK_SAMPLES: usize = 2_000;
 
 fn distinct(masks: &[u8]) -> Vec<u8> {
     let mut seen = masks.to_vec();
     seen.sort_unstable();
     seen.dedup();
     seen
+}
+
+/// The dips in a window of masks: runs of readings below `level`, counted when a reading at `level` or above comes
+/// before the run and another after it, so the window holds the dip's start and its end.
+fn whole_dips(masks: &[u8], level: u8) -> usize {
+    let mut count = 0;
+    let mut start = None;
+    for (i, &m) in masks.iter().enumerate() {
+        match (m < level, start) {
+            (true, None) => start = Some(i),
+            (false, Some(s)) => {
+                count += usize::from(s > 0);
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    count
+}
+
+/// Where the runs of readings below `level` begin, each after a reading at `level` or above.
+fn dip_starts(masks: &[u8], level: u8) -> Vec<usize> {
+    (1..masks.len())
+        .filter(|&i| masks[i] < level && masks[i - 1] >= level)
+        .collect()
+}
+
+/// The first start of each cluster of starts less than `GAP` readings apart: a deep episode is a few dips close together.
+fn episodes(starts: &[usize]) -> Vec<usize> {
+    let mut out: Vec<usize> = Vec::new();
+    let mut previous = None;
+    for &s in starts {
+        if previous.is_none_or(|p| s - p >= GAP) {
+            out.push(s);
+        }
+        previous = Some(s);
+    }
+    out
+}
+
+const GAP: usize = 150;
+
+/// The mean readings between the first start and the last.
+fn period(starts: &[usize]) -> f64 {
+    assert!(starts.len() >= 2, "{} starts: no period", starts.len());
+    (starts[starts.len() - 1] - starts[0]) as f64 / (starts.len() - 1) as f64
 }
 
 fn most_common(masks: &[u8]) -> u8 {
@@ -222,20 +269,60 @@ fn on_after_the_work_ends_leaves_the_os_state_of_a_plain_wait(real: bool) {
         distinct(&work_masks),
         distinct(&plain_masks)
     );
+    let dips = |masks: &[u8]| (whole_dips(masks, 15), whole_dips(masks, 11));
+    let (work_dips, plain_dips) = (dips(&work_masks), dips(&plain_masks));
+    println!(
+        "{} OS, ON up: whole dips below 15 and below 11 in the window, work {work_dips:?}, none {plain_dips:?}",
+        os_name(real)
+    );
     assert_eq!(
         most_common(&work_masks),
         most_common(&plain_masks),
         "ON up: the interrupt mask"
     );
-    assert_eq!(
-        distinct(&work_masks),
-        distinct(&plain_masks),
-        "ON up: the masks the OS passes through"
-    );
+    let stated: &[u8] = if real { &[8, 9, 11, 13, 15] } else { &[11] };
+    for (masks, what) in [(&work_masks, "work"), (&plain_masks, "none")] {
+        assert_eq!(
+            distinct(masks),
+            stated,
+            "ON up, {what}: the masks the OS passes through"
+        );
+    }
     if real {
+        let reach = |masks: &[u8]| (dip_starts(masks, 15), episodes(&dip_starts(masks, 11)));
+        let (shallow, deep) = reach(&plain_masks);
+        let (shallow_ms, deep_ms) = (period(&shallow), period(&deep));
+        println!(
+            "ON up: the shallow dips (below 15) come every {shallow_ms:.1} ms and the deep ones (below 11) every {deep_ms:.1} ms, measured on the plain wait"
+        );
+        let window = MASK_SAMPLES as f64;
+        let counts = |masks: &[u8]| (whole_dips(masks, 15), reach(masks).1.len());
+        let (work, plain) = (counts(&work_masks), counts(&plain_masks));
+        println!("ON up: shallow and deep dips counted, work {work:?}, none {plain:?}");
+        for (counts, what) in [(work, "work"), (plain, "none")] {
+            for (got, ms, kind) in [
+                (counts.0, shallow_ms, "shallow"),
+                (counts.1, deep_ms, "deep"),
+            ] {
+                assert!(
+                    (got as f64 - window / ms).abs() <= 1.0,
+                    "ON up, {what}: {got} {kind} dips in {window} ms at one every {ms:.1} ms"
+                );
+            }
+        }
         assert!(
-            distinct(&plain_masks).len() > 1,
-            "the window covers a dip of the mask"
+            work.0.abs_diff(plain.0) <= 1,
+            "the shallow dips of the two runs"
+        );
+        assert!(
+            work.1.abs_diff(plain.1) <= 1,
+            "the deep dips of the two runs"
+        );
+    } else {
+        assert_eq!(
+            (work_dips, plain_dips),
+            ((0, 0), (0, 0)),
+            "the stub OS's mask never dips"
         );
     }
     let ran = |s: OsState, t: OsState| i32::from(s.timers.0) - i32::from(t.timers.0);

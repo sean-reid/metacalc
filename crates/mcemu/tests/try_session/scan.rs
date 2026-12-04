@@ -1,14 +1,14 @@
 //! The open of a saved proof: the scan for a step that applies a theorem the status table marks failed, the stack
 //! the enter uses with it and what it costs a step.
 
-use crate::app::{In, KERNEL_PAGE};
+use crate::app::{In, TRY_PAGE};
 use crate::engine::{SRC, fixture};
 use crate::screen::*;
 use crate::table;
 use crate::vars_rig::*;
 
-const FAILED: u8 = 2;
-const CHECKED: u8 = 1;
+pub const FAILED: u8 = 2;
+pub const CHECKED: u8 = 1;
 
 fn sum(bytes: &[u8]) -> u16 {
     bytes
@@ -17,7 +17,7 @@ fn sum(bytes: &[u8]) -> u16 {
 }
 
 /// A saved log of theorem `n` whose every step applies assertion `word`, laid out as the app reads it.
-fn log_of(crc: [u8; 4], n: u16, steps: u16, word: u16) -> Vec<u8> {
+pub fn log_of(crc: [u8; 4], n: u16, steps: u16, word: u16) -> Vec<u8> {
     let mut out = b"MCTP\x01".to_vec();
     out.extend(crc);
     out.extend(n.to_le_bytes());
@@ -34,7 +34,7 @@ fn log_of(crc: [u8; 4], n: u16, steps: u16, word: u16) -> Vec<u8> {
 }
 
 /// The status table with `mark` on every assertion the library has but `ax-1`, which holds `on_ax`.
-fn table_with(on_ax: u8, ax: u16) -> Vec<u8> {
+pub fn table_with(on_ax: u8, ax: u16) -> Vec<u8> {
     let library = fixture().library.as_ref().unwrap();
     let (crc, count) = table::header_of(library);
     let mut values = vec![CHECKED; usize::from(count)];
@@ -47,6 +47,8 @@ struct Open {
     stack: u16,
     tstates: u32,
     scan: u32,
+    scan_calls: u32,
+    calls: u32,
     scan_carry: bool,
     frame: Vec<u8>,
 }
@@ -85,12 +87,14 @@ fn open(real: bool, steps: u16, mark: u8) -> Open {
         de: 0x5678,
         hl: frame_at,
     };
-    let scan = c.call(KERNEL_PAGE, "ty_failed", input, 0x1111, false, false);
+    let scan = c.call(TRY_PAGE, "ty_failed", input, 0x1111, false, true);
     Open {
         status: enter.status(),
         stack: depth(&enter),
         tstates: enter.tstates,
         scan: scan.tstates,
+        scan_calls: c.engine_calls(&scan),
+        calls: c.engine_calls(&enter),
         scan_carry: scan.regs.af & 1 != 0,
         frame,
     }
@@ -120,19 +124,7 @@ twin!(
 );
 
 fn the_scan_costs_what_it_prints_a_step(real: bool) {
-    let want = if real {
-        [
-            (1, 7_268, 162_812),
-            (33, 235_268, 412_828),
-            (96, 684_143, 872_950),
-        ]
-    } else {
-        [
-            (1, 4_360, 270_231),
-            (33, 139_304, 427_191),
-            (96, 404_975, 732_632),
-        ]
-    };
+    let want = if real { REAL_SCANS } else { STUB_SCANS };
     for (steps, scan, enter) in want {
         let o = open(real, steps, CHECKED);
         println!(
@@ -142,8 +134,8 @@ fn the_scan_costs_what_it_prints_a_step(real: bool) {
             o.tstates
         );
         assert!(!o.scan_carry);
-        pinned("the scan", o.scan, scan);
-        pinned("the enter", o.tstates, enter);
+        scan.holds("the scan", o.scan, o.scan_calls);
+        enter.holds("the enter", o.tstates, o.calls);
     }
 }
 twin!(
@@ -151,3 +143,38 @@ twin!(
     scan_cost_real,
     the_scan_costs_what_it_prints_a_step
 );
+
+const STUB_SCANS: [(u16, Account, Account); 3] = [
+    (
+        1,
+        Account::new(4_360, 4_360, 0),
+        Account::new(270_231, 270_479, 1),
+    ),
+    (
+        33,
+        Account::new(139_304, 139_304, 0),
+        Account::new(427_191, 427_439, 1),
+    ),
+    (
+        96,
+        Account::new(404_975, 404_975, 0),
+        Account::new(732_632, 732_880, 1),
+    ),
+];
+const REAL_SCANS: [(u16, Account, Account); 3] = [
+    (
+        1,
+        Account::new(7_268, 7_268, 0),
+        Account::new(162_812, 163_060, 1),
+    ),
+    (
+        33,
+        Account::new(235_268, 235_268, 0),
+        Account::new(412_828, 413_076, 1),
+    ),
+    (
+        96,
+        Account::new(684_143, 684_143, 0),
+        Account::new(872_950, 873_198, 1),
+    ),
+];

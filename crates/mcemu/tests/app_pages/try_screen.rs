@@ -6,6 +6,8 @@ use crate::app::*;
 use crate::list_rig::*;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
+use crate::try_exact::exact_key;
+use crate::try_views::Account;
 use mcemu::{Machine, Stop};
 use mcui::Key;
 use mcui::canvas::STATEMENT_WIDTH;
@@ -407,6 +409,9 @@ fn the_root_frame_of_a_sample_of_the_shipped_library_is_the_models() {
     );
 }
 
+/// Polled and banded by `within` (2% below, 1% above): the median and the worst of Try over the sample of 29 theorems.
+/// The exact test of the same key, over theorems 488 and 2622 which are that median and worst, is
+/// `try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing`.
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn try_to_the_first_frame_costs_what_it_prints_on_ring() {
@@ -424,8 +429,8 @@ fn try_to_the_first_frame_costs_what_it_prints_on_ring() {
         all.len()
     );
     assert_eq!((all.len(), median.1, worst.1), (29, 488, 2622));
-    within("ring median", median.0, 514_741);
-    within("ring worst", worst.0, 832_276);
+    within("ring median", median.0, 516_629);
+    within("ring worst", worst.0, 834_273);
 }
 
 /// T-states from CLEAR's key to the end of the blit of the theorem frame it draws, on the reference OS.
@@ -449,7 +454,8 @@ fn timed_clear(walker: &mut Walker) -> u32 {
 }
 
 /// What Try to the first frame and CLEAR cost on the reference OS at 6 MHz, for the fixture's assertion
-/// 6 (one goal row, three hypotheses), printed.
+/// 6 (one goal row, three hypotheses), printed. Both end at a poll after the blit starts, so the pins are polled; the
+/// test of the windows that end at the blit is below.
 fn costs_of_the_fixture_theorem() -> (u32, u32) {
     let mut walker = opened(proofs_three(), true, 6);
     let try_cost = timed_try(&mut walker);
@@ -460,12 +466,14 @@ fn costs_of_the_fixture_theorem() -> (u32, u32) {
     (try_cost, clear)
 }
 
+/// Polled and banded by `within` (2% below, 1% above): Try and CLEAR on the fixture. The exact test of the same keys is
+/// `try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing`.
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn try_and_clear_cost_what_they_print_on_the_fixture() {
     let (try_cost, clear) = costs_of_the_fixture_theorem();
-    within("Try to the first frame", try_cost, 295_623);
-    within("CLEAR to the theorem frame", clear, 394_028);
+    within("Try to the first frame", try_cost, 297_601);
+    within("CLEAR to the theorem frame", clear, 394_075);
 }
 
 #[test]
@@ -486,5 +494,70 @@ fn a_workspace_over_the_old_hook_addresses_leaves_the_rigs_hooks_and_counters() 
     assert!(
         walker.list.run.blits() >= before + 2,
         "the counter counts on"
+    );
+}
+
+/// Try to the first frame and CLEAR on the fixture's assertion 6, and Try on ring's median and worst theorem of the
+/// sample above, each from the key to the instruction after the blit, less handlers and their acceptance: main's figure,
+/// the head's and the engine calls. The figures above end at a poll, so they are polled.
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing() {
+    let mut walker = opened(proofs_three(), true, 6);
+    let tried = exact_key(&mut walker, F4, Key::F4);
+    assert_eq!(walker.list.run.top_kind(), KIND_TRY);
+    let cleared = exact_key(&mut walker, CLEAR, Key::Clear);
+    assert_eq!(walker.list.run.top_kind(), KIND_THEOREM);
+    println!("EXACT fixture: Try {tried:?}, CLEAR {cleared:?}");
+    FIXTURE_TRY.holds_figures("fixture Try", tried.cost, tried.calls, tried.interrupts);
+    FIXTURE_CLEAR.holds_figures(
+        "fixture CLEAR",
+        cleared.cost,
+        cleared.calls,
+        cleared.interrupts,
+    );
+    let built = shipped_staged();
+    for (n, account) in [(488, RING_MEDIAN), (2622, RING_WORST)] {
+        let mut walker = opened_on(built, true, 2, n);
+        let tried = exact_key(&mut walker, F4, Key::F4);
+        assert_eq!(walker.list.run.top_kind(), KIND_TRY);
+        println!("EXACT ring theorem {n}: Try {tried:?}");
+        account.holds_figures(
+            &format!("ring theorem {n}"),
+            tried.cost,
+            tried.calls,
+            tried.interrupts,
+        );
+    }
+}
+
+const FIXTURE_TRY: Account = Account::new(362_253, 363_989, 7, 6);
+const FIXTURE_CLEAR: Account = Account::new(459_327, 459_327, 0, 8);
+const RING_MEDIAN: Account = Account::new(577_568, 579_304, 7, 11);
+const RING_WORST: Account = Account::new(889_704, 891_440, 7, 15);
+
+/// The same window less handlers and acceptance: main's figure, the head's and the engine calls (main's whole window
+/// is 2,042,441 T-states, 340 ms).
+const ISMND: Account = Account::new(2_009_288, 2_011_024, 7, 28);
+const SCREEN: &str = include_str!("../../../../app/src/screen_try.inc");
+
+/// A fresh Try on ismnd, assertion 3243 of ring and its slowest theorem to open, from the key to the end of the blit on
+/// the reference OS, the interrupt handlers included: the figure screen_try.inc's header states.
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn the_header_states_the_slowest_fresh_try_over_ring() {
+    let mut walker = opened_on(shipped_staged(), true, 2, 3243);
+    let tried = exact_key(&mut walker, F4, Key::F4);
+    assert_eq!(walker.list.run.top_kind(), KIND_TRY);
+    println!("EXACT ismnd: {tried:?}");
+    ISMND.holds_figures("ismnd", tried.cost, tried.calls, tried.interrupts);
+    let ms = (f64::from(tried.whole) / 6000.0).round() as u32;
+    let sentence = format!(
+        "{ms} ms at 6 MHz from the key to the end of the blit, ismnd's, the slowest of ring's theorems on the reference OS."
+    );
+    let header: String = SCREEN.replace("\n; ", " ");
+    assert!(
+        header.contains(&sentence),
+        "screen_try.inc lacks: {sentence}"
     );
 }

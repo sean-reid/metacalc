@@ -27,8 +27,6 @@ tk_main:
 	jr z, tk_dist
 	cp KEY_F3
 	jr z, tk_why
-	cp KEY_F5
-	jr c, tk_notice
 tk_quiet:
 	push hl
 	ld de, 8
@@ -54,12 +52,6 @@ tk_try:
 tk_why:
 	ld a, KIND_PROOF
 	jp theorem_push_kind
-tk_notice:
-	inc hl
-	ld c, (hl)
-	ld b, NOTICE_LIST
-	ld a, KIND_NOTICE
-	jp screen_push_param
 tk_work:
 	ld a, c
 	ld (TV_KEY), a

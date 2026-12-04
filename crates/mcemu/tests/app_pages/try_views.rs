@@ -3,8 +3,7 @@
 //! reference OS.
 
 use crate::app::*;
-use crate::handled::{Handled, run_counting};
-use crate::list_rig::within;
+use crate::handled::{ACCEPTANCE, Handled, run_counting};
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_screen::*;
@@ -12,6 +11,54 @@ use crate::ui_support::same_frame;
 use mcui::Key;
 use mcui::canvas::{TEXT_WIDTH, text_width};
 use mcui::fold::fit_one;
+
+/// What one far call to the engine adds to a window: the crossing, measured with the site's load of IX gone.
+pub const CROSSING: u32 = 248;
+
+/// One window the move of the screen to its own page changed: what main (0c2aa26f) measures in it, what the branch
+/// (78458929) measures, the engine calls it holds and the interrupts taken in it on the branch, all less the interrupt
+/// handlers and their acceptance. Main's count may differ: each run's own handlers are taken out of its figure.
+#[derive(Clone, Copy)]
+pub struct Account {
+    pub main: u32,
+    pub head: u32,
+    pub calls: u32,
+    pub interrupts: u32,
+}
+
+impl Account {
+    pub const fn new(main: u32, head: u32, calls: u32, interrupts: u32) -> Self {
+        Account {
+            main,
+            head,
+            calls,
+            interrupts,
+        }
+    }
+
+    /// The head less main is the calls times the crossing, the window made the calls and took the interrupts the
+    /// account states, and it cost the head's figure.
+    #[track_caller]
+    pub fn holds(&self, what: &str, window: &Window) {
+        self.holds_figures(what, window.exact(), window.calls, window.handled.taken);
+    }
+
+    #[track_caller]
+    pub fn holds_figures(&self, what: &str, cost: u32, calls: u32, interrupts: u32) {
+        println!(
+            "{what}: {cost} T-states exact, main {}, {calls} calls, {interrupts} interrupts",
+            self.main
+        );
+        assert_eq!(calls, self.calls, "{what}: the engine calls");
+        assert_eq!(interrupts, self.interrupts, "{what}: the interrupts taken");
+        assert_eq!(
+            self.head - self.main,
+            self.calls * CROSSING,
+            "{what}: the head less main is the calls times {CROSSING}"
+        );
+        assert_eq!(cost, self.head, "{what}: T-states");
+    }
+}
 
 const FRAME_VIEW: usize = 6;
 const FRAME_AT: usize = 7;
@@ -374,18 +421,24 @@ pub fn timed_key(w: &mut Walker, scan: u8, key: Key, what: &str) -> u32 {
     end.wrapping_sub(entered.clock)
 }
 
-/// A key's window on the reference OS: the T-states from the entry of scr_key to the end of the blit, and the
-/// interrupts that were handled inside it.
+/// A key's window on the reference OS: the T-states from the entry of scr_key to the end of the blit, the
+/// interrupts that were handled inside it and the far calls from page 4 to the engine's page it made.
 #[derive(Clone, Copy)]
 pub struct Window {
     pub whole: u32,
     pub handled: Handled,
+    pub calls: u32,
 }
 
 impl Window {
     /// The window less the handlers' time, which does not depend on where the interrupt clock stood.
     pub fn bare(&self) -> u32 {
         self.whole - self.handled.tstates
+    }
+
+    /// The window less the handlers and the acceptance of each interrupt: what its instructions cost.
+    pub fn exact(&self) -> u32 {
+        self.bare() - ACCEPTANCE * self.handled.taken
     }
 }
 
@@ -398,6 +451,8 @@ pub fn timed_to_the_end_of_the_blit(w: &mut Walker, scan: u8, key: Key) -> Windo
     let want = w.list.shown();
     w.list.run.shell.expect_model(before, want);
     let entered = tap_counting(&mut w.list, scan);
+    w.list.run.count_far_calls(TRY_PAGE, "far_page3");
+    let first = w.list.run.far_calls();
     let arm = w.list.run.shell.app.label("app_arm");
     let mut handled = entered.handled;
     assert!(
@@ -406,15 +461,17 @@ pub fn timed_to_the_end_of_the_blit(w: &mut Walker, scan: u8, key: Key) -> Windo
     );
     let end = w.list.run.m().clock();
     assert_eq!(w.list.run.blits(), blits + 1, "one frame was drawn");
+    let calls = w.list.run.far_calls() - first;
     w.list.run.run(300_000);
     Window {
         whole: end.wrapping_sub(entered.clock),
         handled,
+        calls,
     }
 }
 
 /// What the Hyps view's keys cost on the reference OS at 6 MHz, for the six hypotheses of a one row goal, each
-/// pinned without the time its interrupt handlers took inside the window. A window runs from scr_key's entry to
+/// accounted without the time its interrupt handlers took inside the window and the acceptance of each. A window runs from scr_key's entry to
 /// app_arm, the first instruction after the blit returns, so the blit is in it; timed_key stops at the first
 /// 2,000 T-state step after the blit starts.
 #[test]
@@ -432,22 +489,28 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
     let notice = timed_to_the_end_of_the_blit(&mut w, F3, Key::F3);
     let back = timed_to_the_end_of_the_blit(&mut w, CLEAR, Key::Clear);
     let keys = [
-        ("the view switch", switch, 361_209),
-        ("a cursor move", step, 44_546),
-        ("a page move", page, 212_666),
-        ("a notice", notice, 118_612),
-        ("CLEAR on the notice", back, 417_513),
+        (
+            "the view switch",
+            switch,
+            Account::new(361_119, 364_095, 12, 6),
+        ),
+        ("a cursor move", step, Account::new(44_531, 44_779, 1, 1)),
+        ("a page move", page, Account::new(212_576, 213_816, 5, 6)),
+        ("a notice", notice, Account::new(118_567, 118_567, 0, 3)),
+        (
+            "CLEAR on the notice",
+            back,
+            Account::new(417_393, 420_369, 12, 8),
+        ),
     ];
-    for (what, got, _) in keys {
+    for (what, got, account) in keys {
         println!(
-            "{case:?}: {what} {} T-states, {} interrupts took {}, {} without",
+            "{case:?}: {what} {} T-states, {} interrupts took {}, {} without their acceptance",
             got.whole,
             got.handled.taken,
             got.handled.tstates,
-            got.bare()
+            got.exact(),
         );
-    }
-    for (what, got, measured) in keys {
-        within(what, got.bare(), measured);
+        account.holds(what, &got);
     }
 }

@@ -1,4 +1,4 @@
-//! The real metacalc.8xk, four code pages and a library, started through `launch` on the stub OS
+//! The real metacalc.8xk, five code pages and a library, started through `launch` on the stub OS
 //! and called from the entry page and from the draw page. Nothing stands in for a routine: the
 //! pages are what `make -C app` builds, the frames are compared with the host model's canvas, and
 //! the reader's answers with the library's own contents.
@@ -144,6 +144,9 @@ mod dist_then;
 mod dist_watch;
 #[path = "app_pages/draw.rs"]
 mod draw;
+#[allow(dead_code)]
+#[path = "try_session/rig.rs"]
+mod eg_caller;
 #[path = "common/exit_kit.rs"]
 mod exit_kit;
 #[allow(dead_code)]
@@ -294,6 +297,8 @@ mod list_wait;
 mod numbers;
 #[path = "common/refs.rs"]
 mod oracle;
+#[path = "common/page_labels.rs"]
+mod page_labels;
 #[path = "app_pages/patch_cost.rs"]
 mod patch_cost;
 #[path = "app_pages/patch_flag.rs"]
@@ -461,8 +466,14 @@ mod store_rule;
 mod stubs;
 #[path = "app_pages/stubs_bodies.rs"]
 mod stubs_bodies;
+#[path = "app_pages/stubs_eg.rs"]
+mod stubs_eg;
+#[path = "app_pages/stubs_eg_run.rs"]
+mod stubs_eg_run;
 #[path = "app_pages/stubs_job.rs"]
 mod stubs_job;
+#[path = "app_pages/stubs_scan.rs"]
+mod stubs_scan;
 #[path = "app_pages/sweep_rig.rs"]
 mod sweep_rig;
 #[path = "app_pages/table.rs"]
@@ -527,6 +538,8 @@ mod theorem_watch;
 mod tick;
 #[path = "app_pages/timer_spacing.rs"]
 mod timer_spacing;
+#[path = "app_pages/try_exact.rs"]
+mod try_exact;
 #[path = "app_pages/try_mark.rs"]
 mod try_mark;
 #[path = "app_pages/try_moves.rs"]

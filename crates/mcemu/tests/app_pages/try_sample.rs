@@ -1,16 +1,20 @@
 //! What Try on a saved proof and Undo by replay cost on the reference OS at 6 MHz, key to the settled frame: for the fixture's
 //! one-step and longest proofs with the parts of the replay, and over a sample of ring's own proofs, each saved as the log
-//! the model's driver takes for it. Printed, and pinned within the allowance of `within`.
+//! the model's driver takes for it. Printed. The open and the idle calls are exact; the rest is pinned within the allowance of `within`.
 
+use crate::app::TRY_PAGE;
 use crate::built::shipped_staged;
 use crate::checkrig::WAIT;
+use crate::handled::{run_counting, step_counting};
 use crate::list_rig::within;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
+use crate::try_exact::{Exact, Mark, exact_replay, start_counting};
 use crate::try_open::*;
 use crate::try_pending::*;
 use crate::try_screen::*;
 use crate::try_use::*;
+use crate::try_views::Account;
 use mcedit::oracle::drive;
 use mcedit::{Act, Catalog};
 use mcpack::mm::{self, Grammar};
@@ -18,32 +22,59 @@ use mcui::{Key, SavedProof};
 
 const MS: f64 = 6000.0;
 
-/// The parts of Try on the saved proof of `steps` steps of the chain, in T-states: the open (the key to the first idle
-/// call), the first and the last idle call, the final draw and the whole.
-fn parts(steps: usize) -> [u32; 5] {
-    let run = |count: usize| {
-        let (mut w, _, _) = kept(true, "nv", steps as u8, &chain(steps));
-        w.list.ui.press(Key::F4);
-        w.list.log.push(Key::F4);
-        let entered = tap(&mut w.list, F4);
-        let mut hits = Vec::new();
-        while hits.len() < count {
-            w.list.run.run_to("try_idle_far", WAIT);
-            if live_frame(&mut w)[PHASE] == SETTLED {
-                break;
-            }
-            hits.push(w.list.run.m().clock().wrapping_sub(entered.clock));
-            w.list.run.m().resume(1);
-        }
-        hits
-    };
-    let hits = run(usize::MAX);
+/// The windows of Try on the saved proof of `steps` steps of the chain that end at an idle call's entry: the open (the
+/// key to the first idle call), the first idle call and the last, each less its handlers and their acceptance. The
+/// final draw and the whole end at a poll after the blit starts, so they are raw clock differences with handlers inside:
+/// they and the far calls to the engine's page in each of the two.
+fn parts(steps: usize) -> ([Exact; 3], [u32; 2], [u32; 2]) {
     let (mut w, _, _) = kept(true, "nv", steps as u8, &chain(steps));
+    w.list.ui.press(Key::F4);
+    w.list.log.push(Key::F4);
+    let entered = tap_counting(&mut w.list, F4);
+    let first = start_counting(&mut w);
+    let idle = w.list.run.shell.app.label("try_idle_far");
+    let mut handled = entered.handled;
+    let mut marks = Vec::new();
+    loop {
+        assert!(
+            run_counting(w.list.run.m(), idle, WAIT, &mut handled),
+            "an idle call was reached"
+        );
+        if live_frame(&mut w)[PHASE] == SETTLED {
+            break;
+        }
+        marks.push(Mark {
+            clock: w.list.run.m().clock(),
+            handled,
+            calls: w.list.run.far_calls() - first,
+        });
+        step_counting(w.list.run.m(), &mut handled);
+    }
+    let n = marks.len();
+    assert!(n > 0, "{steps} steps: the open reached an idle call");
+    let none = Exact {
+        whole: 0,
+        cost: 0,
+        calls: 0,
+        interrupts: 0,
+    };
+    let idles = [
+        Mark::at(entered.clock).to(&marks[0]),
+        if n > 1 { marks[0].to(&marks[1]) } else { none },
+        if n > 1 {
+            marks[n - 2].to(&marks[n - 1])
+        } else {
+            none
+        },
+    ];
+    let (mut w, _, _) = kept(true, "nv", steps as u8, &chain(steps));
+    w.list.run.count_far_calls(TRY_PAGE, "far_page3");
     let r = timed_replay(&mut w, F4, Key::F4);
-    let n = hits.len();
-    let first = if n > 1 { hits[1] - hits[0] } else { 0 };
-    let last = if n > 1 { hits[n - 1] - hits[n - 2] } else { 0 };
-    [hits[0], first, last, r.total - r.settled, r.total]
+    (
+        idles,
+        [r.total - r.settled, r.total],
+        [r.calls.1 - r.calls.0, r.calls.1],
+    )
 }
 
 /// Undo by replay on the reopened proof of `steps` steps of the chain: the T-states and the phases of its frames.
@@ -54,30 +85,45 @@ fn undo_of(steps: usize) -> (u32, Vec<u8>) {
     (r.total, r.phases)
 }
 
+/// The open, the first and the last idle call are exact, as the accounts say. Polled: the final draw and the total, and
+/// Undo by replay of the longest, end at the first 2,000 T-state poll after the blit starts and are banded by `within` (2% below,
+/// 1% above). `the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing` is the exact test of Try's
+/// total and Undo's total for the same proofs, and of the last frame, a window that contains the final draw and does not measure it alone.
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn a_saved_proof_costs_what_it_prints_on_the_fixture() {
     let long = longest();
-    for (steps, pin) in [(1, PARTS_ONE), (long, PARTS_LONG)] {
-        let p = parts(steps);
+    for (steps, idle, polled) in [(1, IDLE_ONE, PARTS_ONE), (long, IDLE_LONG, PARTS_LONG)] {
+        let (windows, p, calls) = parts(steps);
         println!(
-            "Try on a saved proof of {steps} steps: open {} first call {} last call {} final draw {} total {} ({:.0} ms)",
+            "Try on a saved proof of {steps} steps: open {} first call {} last call {} final draw {} total {} ({:.0} ms); engine calls in the final draw and the whole {calls:?}",
+            windows[0].cost,
+            windows[1].cost,
+            windows[2].cost,
             p[0],
             p[1],
-            p[2],
-            p[3],
-            p[4],
-            f64::from(p[4]) / MS
+            f64::from(p[1]) / MS
         );
-        for (what, (got, want)) in ["open", "first call", "last call", "final draw", "total"]
+        for ((what, e), account) in ["open", "first call", "last call"]
             .iter()
-            .zip(p.iter().zip(pin))
+            .zip(windows)
+            .zip(idle)
         {
-            if want == 0 {
-                assert_eq!(*got, 0, "{steps} steps: {what}");
-            } else {
-                within(&format!("{steps} steps: {what}"), *got, want);
-            }
+            account.holds_figures(
+                &format!("{steps} steps: {what}"),
+                e.cost,
+                e.calls,
+                e.interrupts,
+            );
+        }
+        assert_eq!(calls[0], 4, "{steps} steps: the final draw's calls");
+        assert_eq!(
+            calls[1],
+            if steps == 1 { 8 } else { 40 },
+            "{steps} steps: the whole"
+        );
+        for (what, (got, want)) in ["final draw", "total"].iter().zip(p.iter().zip(polled)) {
+            within(&format!("{steps} steps: {what}"), *got, want);
         }
     }
     let (total, phases) = undo_of(long);
@@ -89,10 +135,69 @@ fn a_saved_proof_costs_what_it_prints_on_the_fixture() {
     assert_eq!(phases, [REPLAYING, MARKED, SETTLED]);
 }
 
-/// The measured open, first call, last call, final draw and total of Try on a saved proof of one step and of the longest.
-const PARTS_ONE: [u32; 5] = [262_796, 0, 0, 92_412, 422_245];
-const PARTS_LONG: [u32; 5] = [496_148, 120_497, 108_345, 205_018, 3_562_102];
-const UNDO_LONG: u32 = 3_113_591;
+/// Try on the saved proof of `steps` steps of the chain, then Undo by replay: each key's window to the end of the blit
+/// of the settled frame and the window of that frame's blit alone, less handlers and their acceptance.
+fn exact_saved(steps: usize) -> [Exact; 4] {
+    let (mut w, _, _) = kept(true, "nv", steps as u8, &chain(steps));
+    let (tried, tried_last) = exact_replay(&mut w, F4, Key::F4);
+    let (undone, undone_last) = exact_replay(&mut w, F4, Key::F4);
+    [tried, tried_last, undone, undone_last]
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing() {
+    let long = longest();
+    for (steps, accounts) in [(1, EXACT_ONE), (long, EXACT_LONG)] {
+        let got = exact_saved(steps);
+        for ((what, e), account) in ["Try", "Try's last frame", "Undo", "Undo's last frame"]
+            .iter()
+            .zip(got)
+            .zip(accounts)
+        {
+            account.holds_figures(
+                &format!("{steps} steps: {what}"),
+                e.cost,
+                e.calls,
+                e.interrupts,
+            );
+        }
+    }
+}
+
+/// Main's figure, the head's and the engine calls of the four windows of `exact_saved`.
+const EXACT_ONE: [Account; 4] = [
+    Account::new(485_279, 487_263, 8, 9),
+    Account::new(229_718, 231_454, 7, 4),
+    Account::new(408_053, 410_533, 10, 8),
+    Account::new(252_621, 254_357, 7, 4),
+];
+const EXACT_LONG: [Account; 4] = [
+    Account::new(3_558_682, 3_568_602, 40, 65),
+    Account::new(2_956_388, 2_966_060, 39, 54),
+    Account::new(3_120_991, 3_131_159, 41, 57),
+    Account::new(2_845_316, 2_854_740, 38, 52),
+];
+
+/// The open, first call and last call of Try on a saved proof of one step and of the longest: main's figure, the head's,
+/// the engine calls and the interrupts in the window, less the handlers and their acceptance. They end at an idle call's
+/// entry, so they are exact.
+const IDLE_ONE: [Account; 3] = [
+    Account::new(256_921, 257_169, 1, 5),
+    Account::new(0, 0, 0, 0),
+    Account::new(0, 0, 0, 0),
+];
+const IDLE_LONG: [Account; 3] = [
+    Account::new(485_529, 485_777, 1, 9),
+    Account::new(118_125, 118_125, 0, 2),
+    Account::new(105_973, 106_221, 1, 2),
+];
+/// The final draw and the total of Try on a saved proof of one step and of the longest, measured. Both end at the first
+/// 2,000 T-state poll after the blit starts, so they are polled; the windows of `exact_saved` give the account of the total.
+const PARTS_ONE: [u32; 2] = [94_466, 424_169];
+const PARTS_LONG: [u32; 2] = [205_046, 3_571_759];
+/// Undo by replay of the longest, measured at the same poll.
+const UNDO_LONG: u32 = 3_123_970;
 
 /// The saved logs of every `every`th theorem of ring from the model's own driver.
 fn ring_logs(every: usize) -> Vec<(usize, Vec<(u8, u16)>)> {
@@ -174,6 +279,10 @@ fn figures(what: &str, mut all: Vec<Sample>, design: [f64; 3]) -> [u32; 3] {
 const LINE: u32 = 1_200_000;
 const EARLY: u32 = 900_000;
 
+/// Polled and banded: the median, p99 and worst of the sample of 180 proofs end at the first 2,000 T-state poll after the
+/// blit starts and are banded by `within` (2% below, 1% above). No exact test covers this sample: the same keys are exact on the
+/// fixture's proofs in `the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing` and on two proofs of
+/// ring's sweep (the saved proof and the last frame series, `all[1]` and `all[2]`) in try_ring_cost.
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding ring.mclib and ring.mm>"]
 fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {

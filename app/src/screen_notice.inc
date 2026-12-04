@@ -15,7 +15,7 @@
 ;                   is too large" and "the proof does not verify" on two lines. Their strings are in refuse_block,
 ;                   which notice_draw stages in place of notice_block for these numbers.
 ;   NOTICE_TRY      "Prove" and one or two lines the Try screen's refusals have, which try_notice_text
-;                   (kernel page, screen_try.inc) builds in NT_TITLE, NT_LINE and NT_MORE, whose sizes
+;                   (Try page, screen_try.inc) builds in NT_TITLE, NT_LINE and NT_MORE, whose sizes
 ;                   screen_try_strings.inc checks every string against; the parameter is the text's number;
 ;                   the keys are refuse_block's
 ; A number past NOTICE_TRY draws the error notice. F1, CLEAR and ENTER pop; every other key stays. notice_draw uses 22

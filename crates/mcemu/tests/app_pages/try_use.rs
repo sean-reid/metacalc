@@ -4,7 +4,6 @@
 //! reference OS.
 
 use crate::app::*;
-use crate::list_rig::within;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_pending::*;
@@ -168,9 +167,9 @@ pub fn show(what: &str, frame: &[u8]) {
     }
 }
 
-/// An engine entry called on the kernel page with the workspace at `ix`, from the machine where the shell waits for a
-/// key, which keeps its registers.
-pub fn engine(w: &mut Walker, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> u8 {
+/// A routine called on `page` with the workspace at `ix`, from the machine where the shell waits for a key, which keeps
+/// its registers.
+pub fn engine(w: &mut Walker, page: u8, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> u8 {
     let app = &mut w.list.run.shell.app;
     let saved = app.m.regs();
     let bank = app.m.in_port(0x06);
@@ -180,7 +179,7 @@ pub fn engine(w: &mut Walker, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> 
     let [sl, sh] = STOP.to_le_bytes();
     let m = &mut app.m;
     m.load_ram(driver, &[0xDD, 0x21, ixl, ixh, 0xCD, tl, th, 0xC3, sl, sh]);
-    m.out_port(0x06, KERNEL_PAGE);
+    m.out_port(0x06, page);
     m.set_regs(&Regs {
         af: u16::from(a) << 8 | 0xFF,
         bc,
@@ -200,7 +199,7 @@ pub fn engine(w: &mut Walker, entry: &str, a: u8, hl: u16, bc: u16, ix: u16) -> 
         im: 1,
     });
     assert_eq!(
-        m.run_to(KERNEL_PAGE, STOP, 200_000_000),
+        m.run_to(page, STOP, 200_000_000),
         Reached::Target,
         "{entry}"
     );
@@ -257,8 +256,14 @@ pub fn seeded(real: bool, theorem: &str, steps: &[(u8, u16)], goal: u8) -> (Walk
     );
     w.list.run.shell.app.poke(log + 2, &bytes);
     let len = bytes.len() as u16;
-    assert_eq!(engine(&mut w, "eg_open", 0, log + 2, len, work + 2), 0);
-    assert_eq!(engine(&mut w, "eg_replay", 0, log + 2, 0, work + 2), 0);
+    assert_eq!(
+        engine(&mut w, KERNEL_PAGE, "eg_open", 0, log + 2, len, work + 2),
+        0
+    );
+    assert_eq!(
+        engine(&mut w, KERNEL_PAGE, "eg_replay", 0, log + 2, 0, work + 2),
+        0
+    );
     let at = frame_addr(&mut w);
     w.list.run.shell.app.poke(at + 5, &[goal]);
     let redraw = if goal == 0xFF { [F5, CLEAR] } else { [F2, F2] };
@@ -591,11 +596,9 @@ fn putaway_use_real() {
     the_putaway_with_a_step_taken_keeps_the_log_and_gives_the_workspace_back(true);
 }
 
-/// T-states from `scan`'s entry to scr_key to the end of the blit of the frame the key draws, on the reference OS.
-fn cost(w: &mut Walker, scan: u8, key: Key, what: &str) -> u32 {
-    timed_key(w, scan, key, what)
-}
-
+/// Use, Undo and CLEAR with a step taken on the one hypothesis theorem, each from the key's entry to scr_key to the
+/// end of its blit on the reference OS: main's figure, the head's, the engine calls and the interrupts taken in the
+/// window, less the handlers and their acceptance.
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn use_and_undo_cost_what_they_print() {
@@ -603,22 +606,25 @@ fn use_and_undo_cost_what_they_print() {
     let mut w = opened(built(), true, n);
     assert!(w.key(F4, Key::F4));
     assert!(w.key(F2, Key::F2));
-    let used = cost(&mut w, ENTER, Key::Enter, "Use");
+    let used = timed_to_the_end_of_the_blit(&mut w, ENTER, Key::Enter);
     assert_eq!(w.frame()[FRAME_GOAL], 0xFF);
-    let undone = cost(&mut w, F4, Key::F4, "Undo");
+    let undone = timed_to_the_end_of_the_blit(&mut w, F4, Key::F4);
     assert_eq!(w.frame()[FRAME_GOAL], 0);
     assert!(w.key(F2, Key::F2));
     assert!(w.key(ENTER, Key::Enter));
-    let leave = cost(&mut w, CLEAR, Key::Clear, "CLEAR with a step taken");
-    println!("Use {used}, Undo {undone}, CLEAR with a step {leave} T-states");
-    for (what, got, measured) in [
-        ("Use", used, 219_404),
-        ("Undo", undone, 217_432),
-        ("CLEAR with a step", leave, 247_283),
+    let leave = timed_to_the_end_of_the_blit(&mut w, CLEAR, Key::Clear);
+    for (what, got, account) in [
+        ("Use", used, USE),
+        ("Undo", undone, UNDO),
+        ("CLEAR with a step", leave, CLEAR_STEP),
     ] {
-        within(what, got, measured);
+        account.holds(what, &got);
     }
 }
+
+const USE: Account = Account::new(288_334, 290_566, 9, 5);
+const UNDO: Account = Account::new(285_293, 286_781, 6, 7);
+const CLEAR_STEP: Account = Account::new(314_514, 314_514, 0, 6);
 
 pub const FRAME_GOAL: usize = 5;
 pub const FRAME_VIEW: usize = 6;
