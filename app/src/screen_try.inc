@@ -27,7 +27,7 @@
 ; other status of eg_start), "Not enough memory" for TS_NO_RAM and "the saved proof is damaged" for a log that is
 ; there, which ts_close closes again. A session that was opened is closed again by every refusal after ts_open.
 ; A fresh Try shows no pending frame however long it takes: the frame before the key stays until the goal is drawn,
-; 339 ms at 6 MHz from the key to the end of the blit, ismnd's, the slowest of ring's theorems on the reference OS.
+; 358 ms at 6 MHz from the key to the end of the blit, ismnd's, the slowest of ring's theorems on the reference OS.
 ; A saved proof is scanned once eg_open has accepted the log and the theorem is the frame's, before the first slice: ty_failed
 ; (screen_try_replay.inc) asks the status table, one lookup a step, and a step that applies a theorem marked failed is the
 ; notice "the saved proof uses a theorem that failed its check", the log as it was. The model refuses on the library's own record

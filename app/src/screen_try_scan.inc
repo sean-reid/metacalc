@@ -6,7 +6,8 @@
 ; The reset, at every landing and nowhere else (tyu_land, and te_started for a fresh Try): ty_reset empties the list,
 ; notes the goal in CB_GOAL, resolves the goal's term into CB_KEY and packs the engine's arities into CB_ARITY. A
 ; goal that is a bare unknown (CB_UNK set), no goal, a term eg_resolve refuses and a refusal of lib_pack leave CB_DONE
-; set with no scan; any other leaves it 0.
+; at CBD_NEVER, 2, with no scan; any other leaves it 0, and a scan that ends sets it to 1. The list area is blank for
+; CBD_NEVER, except for the bare unknown, whose area says so, since the calculator cannot say what fits.
 ;
 ; A slice (ty_scan, called by try_idle for a settled frame) finds the workspace with ts_find, copies the key to EG_ITEM
 ; and the packed arities and lib_scan's block to APP_BUF (the block, whose arities word is the copy's address, then
@@ -26,10 +27,13 @@
 ;
 ; Writes of a slice: TY_BASE, TY_LOG, TC_CB, TC_FLAGS, scr_patch, CB_NEXT, CB_COUNT, CB_DONE, CB_MARK and a list entry
 ; in the block, EG_ITEM (the key), APP_BUF's first 72 bytes, and what lib_scan and eg_try write (LIB_BOUNCE, the
-; reader's state, EG_FIXED, the engine's scratch). It makes no OS call but ts_find's. Interrupts and ports as the
-; caller had them.
+; reader's state, EG_FIXED, the engine's scratch). It makes no OS call but ts_find's. Interrupts, the memory ports
+; and SP are as the caller had them at the return. The stack is 30 bytes below the return address on the stub OS and 38
+; on the reference OS, interrupts off, at the deepest instruction, which is inside the OS's lookup under ts_find; an
+; interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the reference OS.
 
 TS_BUDGET	.equ 16
+CBD_NEVER	.equ 2
 TS_BLK		.equ APP_BUF
 TS_BLK_ARITY	.equ TS_BLK + 8
 TC_CB		.equ TY_TP
@@ -56,7 +60,7 @@ ty_reset:
 	ld (ix + CB_MARK), a
 	ld (ix + CB_UNK), a
 	ld (ix + CB_KLEN), a
-	inc a
+	ld a, CBD_NEVER
 	ld (ix + CB_DONE), a
 	ld a, (TY_GOAL)
 	ld (ix + CB_GOAL), a
@@ -312,7 +316,7 @@ tsc_store:
 ; rows the goal leaves (5 less its rows in TY_ROWS), each the label cut to the room its right text leaves and at the
 ; right "+k" with the mark's glyph and a space before it for an assertion the status table marks unchecked or failed,
 ; the cursor's row inverted; "not known yet" for a bare unknown and "no candidates" once the scan ended with none,
-; centred; nothing while the scan runs with no hit. Every row finds the workspace again, since the reader and the
+; centred; nothing while the scan runs with no hit or never ran. Every row finds the workspace again, since the reader and the
 ; status table may move it. In: TY_FRAME, TY_ROWS. Out: nothing. Destroys every register but IY.
 try_cands:
 	ld hl, 0
@@ -332,8 +336,8 @@ try_cands:
 	or a
 	jr nz, tcd_rows
 	ld a, (ix + CB_DONE)
-	or a
-	ret z
+	dec a
+	ret nz
 	ld hl, tc_none
 tcd_text:
 	ld de, TY_CUT
