@@ -1,0 +1,602 @@
+//! What the candidate scan of the Try screen costs on the reference OS at 6 MHz, each window less the interrupt handlers
+//! and the acceptance of each, so the same code gives the same figure. A landing is the blit that draws the goal the scan
+//! is for; the windows run from the end of that blit (app_arm after it) to the end of the blit that first shows a candidate
+//! row, to the end of the blit that takes the mark down, and one idle call from its entry to its return.
+
+use crate::handled::{Handled, run_counting, step_counting};
+use crate::list_rig::Lister;
+use crate::theorem_rig::*;
+use crate::try_exact::{Exact, Mark};
+use crate::try_pending::*;
+use crate::try_use::{appvar_in, ram_pages};
+use mcui::Key;
+
+/// The owner's budget from the landing to the first row: one second at 6 MHz.
+pub const FIRST_ROW_BUDGET: u32 = 6_000_000;
+
+/// One idle call of the scan: its window, the assertion the scan had reached at its entry and the entries found at its
+/// return.
+#[derive(Clone, Copy, Debug)]
+pub struct Call {
+    pub window: Exact,
+    pub next: u16,
+    pub found: u8,
+}
+
+/// What one landing's scan cost.
+#[derive(Clone, Debug)]
+pub struct Listed {
+    pub first_row: Option<Exact>,
+    pub whole: Exact,
+    pub calls: Vec<Call>,
+    pub found: u8,
+    pub frames: usize,
+}
+
+impl Listed {
+    pub fn longest(&self) -> Call {
+        *self
+            .calls
+            .iter()
+            .max_by_key(|c| c.window.cost)
+            .expect("an idle call")
+    }
+}
+
+/// The block of the scan in MCWORK: the assertion it has reached, the entries found, whether it is done and whether the
+/// title shows the mark.
+fn block(list: &mut Lister) -> Option<(u16, u8, bool, bool)> {
+    let (_, work) = appvar_in(list, "MCWORK")?;
+    let at = list.run.shell.app.label("EG_SIZE") as usize;
+    Some((
+        u16::from_le_bytes([work[at], work[at + 1]]),
+        work[at + 2],
+        work[at + 3] != 0,
+        work[at + 6] != 0,
+    ))
+}
+
+/// Steps the machine until the instruction at `ret`, in RAM where the far call's trampoline returns to, is next.
+fn through_call(m: &mut mcemu::Machine, ret: u16, handled: &mut Handled) -> bool {
+    for _ in 0..20_000_000 {
+        step_counting(m, handled);
+        if m.pc() == ret {
+            return true;
+        }
+    }
+    false
+}
+
+fn mark(list: &mut Lister, handled: Handled) -> Mark {
+    Mark {
+        clock: list.run.m().clock(),
+        handled,
+        calls: 0,
+    }
+}
+
+/// Presses F4 on the theorem screen and follows the machine through the landing and the scan to the blit that takes the
+/// mark down. `sample` says the first blit after the landing shows a row, which is asserted from the frame.
+pub fn list_costs(w: &mut Walker) -> Listed {
+    w.list.ui.press(Key::F4);
+    w.list.log.push(Key::F4);
+    let entered = tap_counting(&mut w.list, crate::shellrig::F4);
+    let mut handled = entered.handled;
+    let (arm, idle) = {
+        let app = &w.list.run.shell.app;
+        (app.label("app_arm"), app.label("try_idle_far"))
+    };
+    let redraw = w.list.run.shell.app.label("SCR_REDRAW") as u8;
+    assert!(
+        run_counting(w.list.run.m(), arm, 20_000_000, &mut handled),
+        "the key's frame was not drawn"
+    );
+    let mut last_blit = mark(&mut w.list, handled);
+    let (mut landing, mut first_row, mut frames) = (None, None, 1);
+    let mut calls = Vec::new();
+    for _ in 0..20_000 {
+        assert!(
+            run_counting(w.list.run.m(), idle, 20_000_000, &mut handled),
+            "no idle call came"
+        );
+        let entry = mark(&mut w.list, handled);
+        let live = live_frame_of(&mut w.list);
+        let settled = live[0] == crate::try_screen::KIND_TRY && live[PHASE] == SETTLED;
+        let before = block(&mut w.list);
+        if settled && landing.is_none() {
+            landing = Some(last_blit);
+        }
+        let (sp, interrupts, ports) = {
+            let m = w.list.run.m();
+            (m.regs().sp, m.regs().iff1, [5, 6, 7].map(|p| m.in_port(p)))
+        };
+        let back = ram_pages(w.list.run.m(), sp, 2);
+        let ret = u16::from_le_bytes([back[0], back[1]]);
+        assert!(
+            through_call(w.list.run.m(), ret, &mut handled),
+            "the idle call did not return"
+        );
+        {
+            let m = w.list.run.m();
+            assert_eq!(
+                m.regs().iff1,
+                interrupts,
+                "the call leaves the interrupt state"
+            );
+            assert_eq!(
+                [5, 6, 7].map(|p| m.in_port(p)),
+                ports,
+                "the call leaves the memory ports"
+            );
+            assert_eq!(
+                m.regs().sp,
+                sp + 2,
+                "the call leaves the stack as it found it"
+            );
+        }
+        let returned = mark(&mut w.list, handled);
+        let drew = (w.list.run.m().regs().af >> 8) as u8 == redraw;
+        let after = block(&mut w.list);
+        if drew {
+            assert!(
+                run_counting(w.list.run.m(), arm, 20_000_000, &mut handled),
+                "the frame was not drawn"
+            );
+            last_blit = mark(&mut w.list, handled);
+            frames += 1;
+        }
+        if !settled {
+            continue;
+        }
+        let (next, ..) = before.expect("the workspace");
+        let (_, found, done, shown) = after.expect("the workspace");
+        calls.push(Call {
+            window: entry.to(&returned),
+            next,
+            found,
+        });
+        let start = landing.expect("the landing");
+        if drew && found > 0 && first_row.is_none() {
+            first_row = Some(start.to(&last_blit));
+            let rows = w.frame()[9] as usize;
+            let frame = w.list.run.frame();
+            assert!(
+                frame[12 * 8 * (2 + rows)..12 * 56].iter().any(|&b| b != 0),
+                "the blit that first counts a candidate draws a row"
+            );
+        }
+        if done {
+            assert!(!shown, "the mark is down when the scan is done");
+            let end = if drew { last_blit } else { returned };
+            return Listed {
+                first_row,
+                whole: start.to(&end),
+                calls,
+                found,
+                frames,
+            };
+        }
+    }
+    panic!("the scan did not end");
+}
+
+/// The median, the 99th percentile and the worst of `v`.
+pub fn spread(v: &mut [u32]) -> [u32; 3] {
+    v.sort_unstable();
+    let at = |p: usize| v[(v.len() - 1) * p / 100];
+    [at(50), at(99), v[v.len() - 1]]
+}
+
+/// What the scan of the fixture's goals costs, each figure within `within`'s band: found, first row, whole list, idle calls
+/// and the longest call.
+const FIXTURE: [(&str, u8, u32, u32, usize, u32); 3] = [
+    ("five", 6, 233_273, 1_274_931, 7, 118_948),
+    ("kl", 9, 230_403, 1_571_065, 10, 142_413),
+    ("big", 200, 231_287, 13_416_111, 200, 118_951),
+];
+
+/// The fixture's goals on the reference OS: the lists of `five`, `kl` and `big`. The first row is shown by the blit of the
+/// slice that finds the first hit, which also puts the mark up.
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn the_scan_of_the_fixture_goals_costs_what_it_prints() {
+    use crate::list_rig::within;
+    use crate::try_cands::prepared;
+    for (name, found, first, whole, calls, longest) in FIXTURE {
+        let mut w = prepared(true, name, &[], (&[], &[]));
+        let listed = list_costs(&mut w);
+        let long = listed.longest();
+        let row = listed.first_row.expect("a row is shown");
+        println!(
+            "SCANFIX {name}: found {} first row {} whole {} calls {} frames {} longest {} at assertion {} with {} found, interrupts {} {} {}",
+            listed.found,
+            row.cost,
+            listed.whole.cost,
+            listed.calls.len(),
+            listed.frames,
+            long.window.cost,
+            long.next,
+            long.found,
+            row.interrupts,
+            listed.whole.interrupts,
+            long.window.interrupts
+        );
+        assert_eq!(listed.found, found, "{name}: the entries found");
+        assert_eq!(listed.calls.len(), calls, "{name}: the idle calls");
+        assert!(row.whole <= FIRST_ROW_BUDGET, "{name}: the first row");
+        within(&format!("{name}: first row"), row.cost, first);
+        within(&format!("{name}: whole list"), listed.whole.cost, whole);
+        within(&format!("{name}: longest call"), long.window.cost, longest);
+    }
+}
+
+/// Every this many of ring's saved prefixes is a landing of the sample, with raleqbi1dv's step 1 added.
+const EVERY: usize = 270;
+
+/// One landing of ring's sample: the theorem, the step the prefix is cut at and what the scan cost.
+pub struct Landing {
+    pub label: String,
+    pub step: usize,
+    pub listed: Listed,
+}
+
+/// The scan of every landing of the sample over ring's saved prefixes, taken on the reference OS, each landing's list the
+/// model's (the next key follows the scan to its end and compares).
+pub fn ring_landings() -> Vec<Landing> {
+    use crate::sweep_rig::Sweep;
+    use crate::try_prefixes::{each_prefix, prefixes};
+    let sweep = Sweep::shipped("ring");
+    let all = prefixes(&sweep);
+    let named = all
+        .iter()
+        .position(|p| p.label == "raleqbi1dv" && p.close.step == 1)
+        .expect("raleqbi1dv step 1");
+    let picked: Vec<&crate::try_prefixes::Prefix> = all
+        .iter()
+        .enumerate()
+        .filter(|&(i, _)| i % EVERY == 0 || i == named)
+        .map(|(_, p)| p)
+        .collect();
+    let mut out = Vec::new();
+    each_prefix(&sweep, true, &picked, &mut |w, p| {
+        crate::try_sweeps::plant_prefix(w, &p.close);
+        let listed = list_costs(w);
+        println!(
+            "SCANRING {} step {}: found {} first row {:?} whole {} calls {} longest {} at {}",
+            p.label,
+            p.close.step,
+            listed.found,
+            listed.first_row.map(|e| e.cost),
+            listed.whole.cost,
+            listed.calls.len(),
+            listed.longest().window.cost,
+            listed.longest().next
+        );
+        out.push(Landing {
+            label: p.label.clone(),
+            step: p.close.step,
+            listed,
+        });
+        assert!(w.key(crate::shellrig::CLEAR, Key::Clear), "CLEAR leaves");
+        crate::try_sweeps::delete_log(w, p.close.theorem);
+    });
+    out
+}
+
+/// Ring's 63 landings: the median, the 99th percentile and the worst of the first row, the whole list, the longest idle
+/// call and the count of idle calls, each within `within`'s band.
+const RING_FIRST: [u32; 3] = [253_551, 309_087, 339_982];
+const RING_WHOLE: [u32; 3] = [19_874_447, 43_539_252, 47_961_819];
+const RING_LONGEST: [u32; 3] = [181_025, 421_917, 655_548];
+const RING_CALLS: [u32; 3] = [185, 262, 276];
+/// raleqbi1dv step 1, the median goal: first row, whole list, idle calls and longest call.
+const RALEQBI1DV: (u32, u32, usize, u32) = (263_327, 21_224_106, 166, 223_248);
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn the_scan_over_ring_landings_costs_what_it_prints() {
+    use crate::list_rig::within;
+    let all = ring_landings();
+    assert_eq!(all.len(), 63, "the landings of the sample");
+    let found: Vec<u8> = all.iter().map(|l| l.listed.found).collect();
+    let few = found.iter().filter(|&&f| f < 10).count();
+    let many = found.iter().filter(|&&f| f >= 100).count();
+    println!(
+        "SCANRING {} landings, {few} with fewer than 10 candidates, {many} with 100 or more, {} to {}",
+        all.len(),
+        found.iter().min().unwrap(),
+        found.iter().max().unwrap()
+    );
+    assert!(few >= 1 && many >= 30, "the sample spans few to many");
+    assert!(
+        *found.iter().min().unwrap() >= 1 && *found.iter().max().unwrap() == 200,
+        "every landing lists something and the cap is reached"
+    );
+    for l in &all {
+        let row = l.listed.first_row.expect("a row is shown");
+        assert!(
+            row.whole <= FIRST_ROW_BUDGET,
+            "{} step {}: the first row took {}",
+            l.label,
+            l.step,
+            row.whole
+        );
+    }
+    let mut first: Vec<u32> = all
+        .iter()
+        .filter_map(|l| l.listed.first_row.map(|e| e.cost))
+        .collect();
+    let mut whole: Vec<u32> = all.iter().map(|l| l.listed.whole.cost).collect();
+    let mut longest: Vec<u32> = all.iter().map(|l| l.listed.longest().window.cost).collect();
+    let mut calls: Vec<u32> = all.iter().map(|l| l.listed.calls.len() as u32).collect();
+    let got = [
+        spread(&mut first),
+        spread(&mut whole),
+        spread(&mut longest),
+        spread(&mut calls),
+    ];
+    println!(
+        "SCANRING first row {:?}, whole {:?}, longest call {:?}, idle calls {:?}",
+        got[0], got[1], got[2], got[3]
+    );
+    for (i, what) in ["median", "p99", "worst"].iter().enumerate() {
+        within(&format!("first row {what}"), got[0][i], RING_FIRST[i]);
+        within(&format!("whole list {what}"), got[1][i], RING_WHOLE[i]);
+        within(&format!("longest call {what}"), got[2][i], RING_LONGEST[i]);
+        assert_eq!(got[3][i], RING_CALLS[i], "idle calls {what}");
+    }
+    let named = all
+        .iter()
+        .find(|l| l.label == "raleqbi1dv" && l.step == 1)
+        .expect("raleqbi1dv step 1 is in the sample");
+    let l = &named.listed;
+    println!(
+        "SCANRING raleqbi1dv step 1: found {} first row {} whole {} calls {} longest {}, interrupts {}",
+        l.found,
+        l.first_row.unwrap().cost,
+        l.whole.cost,
+        l.calls.len(),
+        l.longest().window.cost,
+        l.whole.interrupts
+    );
+    assert_eq!((l.found, l.calls.len()), (139, RALEQBI1DV.2));
+    within(
+        "raleqbi1dv first row",
+        l.first_row.unwrap().cost,
+        RALEQBI1DV.0,
+    );
+    within("raleqbi1dv whole list", l.whole.cost, RALEQBI1DV.1);
+    within(
+        "raleqbi1dv longest call",
+        l.longest().window.cost,
+        RALEQBI1DV.3,
+    );
+}
+
+/// One idle call of the scan traced an instruction at a time from its entry to the end of the blit it asks for, if any,
+/// with the interrupts masked, and split by routine.
+fn traced_slice(w: &mut Walker, pick: usize) -> (u32, bool, crate::profile::Profile) {
+    use crate::profile::{Step, Trace, profile};
+    w.list.ui.press(Key::F4);
+    w.list.log.push(Key::F4);
+    let entered = tap_counting(&mut w.list, crate::shellrig::F4);
+    let mut handled = entered.handled;
+    let (arm, idle) = {
+        let app = &w.list.run.shell.app;
+        (app.label("app_arm"), app.label("try_idle_far"))
+    };
+    let redraw = w.list.run.shell.app.label("SCR_REDRAW") as u8;
+    assert!(run_counting(w.list.run.m(), arm, 20_000_000, &mut handled));
+    let mut settled_calls = 0;
+    for _ in 0..20_000 {
+        assert!(run_counting(w.list.run.m(), idle, 20_000_000, &mut handled));
+        let live = live_frame_of(&mut w.list);
+        let settled = live[0] == crate::try_screen::KIND_TRY && live[PHASE] == SETTLED;
+        let sp = w.list.run.m().regs().sp;
+        let back = ram_pages(w.list.run.m(), sp, 2);
+        let ret = u16::from_le_bytes([back[0], back[1]]);
+        if !(settled && settled_calls == pick) {
+            assert!(through_call(w.list.run.m(), ret, &mut handled));
+            settled_calls += usize::from(settled);
+            let drew = (w.list.run.m().regs().af >> 8) as u8 == redraw;
+            if drew {
+                assert!(run_counting(w.list.run.m(), arm, 20_000_000, &mut handled));
+            }
+            continue;
+        }
+        let found_before = block(&mut w.list).expect("the workspace").1;
+        let m = w.list.run.m();
+        m.out_port(3, 0);
+        let mut steps = Vec::new();
+        let mut returned = false;
+        let mut drew = false;
+        for _ in 0..40_000_000 {
+            let regs = m.regs();
+            let phys = m.physical_pc();
+            let page = if phys >= 0x20_0000 {
+                5
+            } else {
+                let p = (phys / 0x4000) as u8;
+                if p <= crate::realos::BASE && crate::realos::BASE - p < 5 {
+                    crate::realos::BASE - p
+                } else {
+                    6
+                }
+            };
+            let op = m.read_ram(regs.pc, 2);
+            steps.push(Step {
+                page,
+                pc: regs.pc,
+                sp: regs.sp,
+                op: [op[0], op[1]],
+                t: m.clock(),
+            });
+            if returned && (!drew || (regs.pc == arm && page == 0)) {
+                break;
+            }
+            if !returned && regs.pc == ret {
+                returned = true;
+                drew = (regs.af >> 8) as u8 == redraw;
+                if !drew {
+                    break;
+                }
+            }
+            m.resume(1);
+        }
+        let total = steps.last().unwrap().t.wrapping_sub(steps[0].t);
+        let found = block(&mut w.list).expect("the workspace").1;
+        let names = crate::profile::Names::of(w.list.built);
+        let trace = Trace { steps, status: 0 };
+        return (total, found > found_before, profile(&names, &trace));
+    }
+    panic!("the scan did not reach the call");
+}
+
+/// One traced slice: the whole window to the end of its blit, and the inclusive T-states of ts_find (every lookup of the
+/// slice and of its draw), lib_scan, eg_try and the draw's call of ui_blit.
+type Traced = (u32, u32, u32, u32, u32);
+
+/// The slices of goal `big`: the first (a hit in the window, which also puts the mark up and draws the title), the second
+/// (a hit in the window) and the 51st (a hit outside it, which draws nothing).
+const SLICES: [(usize, &str, Traced); 3] = [
+    (
+        0,
+        "the first, a hit in the window",
+        (229_927, 51_708, 28_735, 37_943, 51_063),
+    ),
+    (
+        1,
+        "a hit in the window",
+        (196_787, 51_708, 10_413, 43_565, 39_902),
+    ),
+    (50, "a hit outside it", (59_368, 12_927, 10_276, 32_151, 0)),
+];
+
+/// What a slice costs beside the scan and the try: ts_find, the staging copies in try_idle itself and the patch of the
+/// rows with its blit, taken from a trace of the slice.
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn a_slice_costs_what_it_prints_by_routine() {
+    use crate::list_rig::within;
+    use crate::try_cands::prepared;
+    for (pick, what, want) in SLICES {
+        let mut w = prepared(true, "big", &[], (&[], &[]));
+        let (total, hit, profile) = traced_slice(&mut w, pick);
+        assert!(hit, "{what}: the slice found a hit");
+        let inclusive = |name: &str| profile.by_name.get(name).map_or(0, |e| e.1);
+        let got = (
+            total,
+            inclusive("ts_find"),
+            inclusive("lib_scan"),
+            inclusive("tyf_eg_try"),
+            inclusive("ui_blit"),
+        );
+        println!(
+            "SLICE {what}: {total} T-states, ts_find {} lib_scan {} eg_try {} blit {}, the rest {}",
+            got.1,
+            got.2,
+            got.3,
+            got.4,
+            total - got.1 - got.2 - got.3 - got.4
+        );
+        let mut rows: Vec<(&String, &(u32, u32, u32))> = profile.by_name.iter().collect();
+        rows.sort_by_key(|r| std::cmp::Reverse(r.1.1));
+        for (name, (calls, inclusive, own)) in rows.iter().take(24) {
+            println!("SLICE {what}: {name} calls {calls} inclusive {inclusive} own {own}");
+        }
+        for (name, g, w) in [
+            ("total", got.0, want.0),
+            ("ts_find", got.1, want.1),
+            ("lib_scan", got.2, want.2),
+            ("eg_try", got.3, want.3),
+            ("blit", got.4, want.4),
+        ] {
+            within(&format!("{what}: {name}"), g, w);
+        }
+    }
+}
+
+/// The most bytes the stack holds below the return address of any idle call of the scan of goal `name`, each call
+/// stepped an instruction at a time with the interrupts off, and the calls and the calls that found something.
+fn slice_depth(real: bool, name: &str) -> (u16, usize, usize) {
+    use crate::try_cands::prepared;
+    let mut w = prepared(real, name, &[], (&[], &[]));
+    w.list.ui.press(Key::F4);
+    w.list.log.push(Key::F4);
+    let entered = tap_counting(&mut w.list, crate::shellrig::F4);
+    let mut handled = entered.handled;
+    let (arm, idle) = {
+        let app = &w.list.run.shell.app;
+        (app.label("app_arm"), app.label("try_idle_far"))
+    };
+    let redraw = w.list.run.shell.app.label("SCR_REDRAW") as u8;
+    assert!(run_counting(w.list.run.m(), arm, 20_000_000, &mut handled));
+    let (mut deepest, mut calls, mut hits) = (0, 0, 0);
+    for _ in 0..20_000 {
+        assert!(run_counting(w.list.run.m(), idle, 20_000_000, &mut handled));
+        let live = live_frame_of(&mut w.list);
+        let settled = live[0] == crate::try_screen::KIND_TRY && live[PHASE] == SETTLED;
+        let m = w.list.run.m();
+        let mut regs = m.regs();
+        let (sp0, was) = (regs.sp, regs.iff1);
+        let back = ram_pages(m, sp0, 2);
+        let ret = u16::from_le_bytes([back[0], back[1]]);
+        let found = block_found(&mut w.list);
+        let m = w.list.run.m();
+        regs.iff1 = 0;
+        regs.iff2 = 0;
+        m.set_regs(&regs);
+        let mut low = sp0;
+        for _ in 0..20_000_000 {
+            m.resume(1);
+            let r = m.regs();
+            low = low.min(r.sp);
+            if r.pc == ret && r.sp == sp0 + 2 {
+                break;
+            }
+        }
+        let mut after = m.regs();
+        let drew = (after.af >> 8) as u8 == redraw;
+        after.iff1 = was;
+        after.iff2 = was;
+        m.set_regs(&after);
+        assert_eq!(after.pc, ret, "the call returned");
+        if settled {
+            deepest = deepest.max(sp0 - low);
+            calls += 1;
+            hits += usize::from(block_found(&mut w.list) > found);
+        }
+        if drew {
+            assert!(run_counting(w.list.run.m(), arm, 20_000_000, &mut handled));
+        }
+        if settled && block(&mut w.list).is_some_and(|b| b.2) {
+            return (deepest, calls, hits);
+        }
+    }
+    panic!("the scan did not end");
+}
+
+fn block_found(list: &mut Lister) -> u8 {
+    block(list).expect("the workspace").1
+}
+
+/// The stack of a slice, from its return address down, on both OSes.
+fn slices_hold_their_stack(real: bool, want: u16) {
+    for name in ["five", "kl", "big"] {
+        let (deepest, calls, hits) = slice_depth(real, name);
+        println!("SLICESTACK {name} real {real}: {deepest} bytes over {calls} calls, {hits} found");
+        assert!(hits >= 6, "{name}: the calls that found something");
+        assert_eq!(deepest, want, "{name}: the deepest slice");
+    }
+}
+
+#[test]
+fn a_slice_holds_its_stack_on_the_stub_os() {
+    slices_hold_their_stack(false, 30);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn a_slice_holds_its_stack_on_the_reference_os() {
+    slices_hold_their_stack(true, 38);
+}

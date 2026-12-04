@@ -570,6 +570,8 @@ mod try_refuse;
 mod try_ring_cost;
 #[path = "app_pages/try_sample.rs"]
 mod try_sample;
+#[path = "app_pages/try_scan_cost.rs"]
+mod try_scan_cost;
 #[path = "app_pages/try_screen.rs"]
 mod try_screen;
 #[path = "app_pages/try_sweeps.rs"]
