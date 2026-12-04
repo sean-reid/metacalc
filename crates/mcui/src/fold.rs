@@ -157,7 +157,7 @@ pub(crate) fn item(font: &Font, piece: &Piece) -> Item {
 }
 
 /// Whether `token` is the name of an unknown of a goal: a question mark and a number.
-fn is_unknown(token: &str) -> bool {
+pub(crate) fn is_unknown(token: &str) -> bool {
     token
         .strip_prefix('?')
         .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()))

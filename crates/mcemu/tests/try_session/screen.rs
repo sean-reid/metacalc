@@ -2,7 +2,7 @@
 //! them, on the stub OS and, ignored, on the reference OS 2.43: what each leaves of the machine, the
 //! stack it uses, the variables it makes and gives back, and what it costs.
 
-use crate::app::{Built, In, TRY_PAGE, around};
+use crate::app::{Built, DATA_PAGE, In, TRY_PAGE, around};
 use crate::engine::{SRC, fixture, with_model};
 use crate::realos::BASE;
 use crate::rig::*;
@@ -348,7 +348,7 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
     let at = put_frame(&mut c, n);
     let enter = stub(&mut c, "try_enter_far", 0, at, false);
     let draw = stub(&mut c, "try_draw_far", 0, at, false);
-    let mut part = |label: &str| {
+    let mut part = |page: u8, label: &str| {
         let input = In {
             a: 0xA5,
             f: 0xFF,
@@ -356,9 +356,13 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
             de: 0x5678,
             hl: at,
         };
-        c.call(TRY_PAGE, label, input, 0x1111, false, true)
+        c.call(page, label, input, 0x1111, false, true)
     };
-    let (facts, tokens, put) = (part("try_facts"), part("try_tokens"), part("try_put"));
+    let (facts, tokens, put) = (
+        part(TRY_PAGE, "try_facts"),
+        part(DATA_PAGE, "try_tokens"),
+        part(TRY_PAGE, "try_put"),
+    );
     let clear = stub(&mut c, "try_key_far", KEY_CLEAR, at, false);
     println!(
         "{}: enter {}, draw {}, of it facts {}, tokens {}, fm {}; CLEAR {}",
@@ -383,18 +387,18 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
 
 const STUB_ACCOUNTS: [Account; 6] = [
     Account::new(268_214, 268_958, 3),
-    Account::new(108_625, 109_617, 4),
-    Account::new(3_023, 4_015, 4),
-    Account::new(3_685, 3_685, 0),
-    Account::new(16_423, 16_423, 0),
+    Account::new(108_185, 109_177, 4),
+    Account::new(4_414, 5_406, 4),
+    Account::new(2_956, 2_956, 0),
+    Account::new(15_093, 15_093, 0),
     Account::new(25_722, 25_722, 0),
 ];
 const REAL_ACCOUNTS: [Account; 6] = [
     Account::new(157_084, 157_828, 3),
-    Account::new(114_509, 115_501, 4),
-    Account::new(3_023, 4_015, 4),
-    Account::new(3_685, 3_685, 0),
-    Account::new(16_423, 16_423, 0),
+    Account::new(114_069, 115_061, 4),
+    Account::new(4_414, 5_406, 4),
+    Account::new(2_956, 2_956, 0),
+    Account::new(15_093, 15_093, 0),
     Account::new(92_180, 92_180, 0),
 ];
 twin!(

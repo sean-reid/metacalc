@@ -1,5 +1,6 @@
 //! Who writes FM_SCRATCH while the Try screen runs. The engine's fixed block EG_FIXED is the first bytes of FM_SCRATCH:
-//! a write watch over the block and one over the rest of the buffer, each across a saved proof's open, Undo by replay, the
+//! a write watch over the block, one over the rest of the buffer and one over R, the staging area's data where the goal
+//! builder keeps its unknowns' ids, each across a saved proof's open, Undo by replay, the
 //! Hyps view's draw, Use, Undo, leaving and the open again, on a ring theorem whose workspace crosses C000h. Every writer
 //! is named by the page it runs on and the routine it is in, from the build's labels and the sources each page holds.
 
@@ -146,6 +147,47 @@ fn the_two_ranges_have_their_writers(real: bool) {
     }
 }
 
+/// The data of the staging area, R: the goal builder's unknown count, ids, axiom conclusion and shape, and the title's
+/// strings and the hypotheses' numbers after them.
+fn r_range() -> (u16, u16) {
+    let built = Sweep::shipped("ring").built;
+    let (at, size) = (built.label("TY_R"), built.label("TY_R_END"));
+    assert_eq!(
+        (at, size),
+        (
+            built.label("APP_STAGE_DATA"),
+            built.label("APP_STAGE") + built.label("APP_STAGE_SIZE")
+        )
+    );
+    (at, size)
+}
+
+fn r_has_its_writers(real: bool) {
+    let (in_r, counts) = writers(real, r_range());
+    assert!(
+        counts.iter().all(|&n| n > 0),
+        "every part of the scenario wrote R: {counts:?}"
+    );
+    println!("R: {in_r:#?}");
+    assert_eq!(
+        in_r.iter().map(String::as_str).collect::<Vec<_>>(),
+        R_WRITERS,
+        "the routines that write R"
+    );
+}
+
+#[test]
+#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
+fn r_writers_stub() {
+    r_has_its_writers(false);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
+fn r_writers_real() {
+    r_has_its_writers(true);
+}
+
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn fm_scratch_writers_stub() {
@@ -159,11 +201,12 @@ fn fm_scratch_writers_real() {
 }
 
 /// The routines that write EG_FIXED over the scenario, by page and nearest label, sorted.
-const BLOCK_WRITERS: [&str; 24] = [
+const BLOCK_WRITERS: [&str; 26] = [
     "draw:dw_flush",
     "draw:dw_go",
     "draw:np_copy",
     "draw:tr_held",
+    "draw:un_codes",
     "entry:app_dec16",
     "entry:dec_shift",
     "entry:dec_sub",
@@ -182,6 +225,26 @@ const BLOCK_WRITERS: [&str; 24] = [
     "kernel:eg_save",
     "kernel:eg_start",
     "kernel:eg_undo",
+    "kernel:er_put",
     "reader:lr_hop2",
-    "try:tp_reset",
+    "try:try_put",
+];
+
+/// The routines that write R over the scenario, by page and nearest label, sorted.
+const R_WRITERS: [&str; 15] = [
+    "draw:fit_tt_slice",
+    "draw:tf_copy",
+    "entry:app_dec16",
+    "entry:dec_shift",
+    "entry:dec_sub",
+    "entry:ll_cut",
+    "entry:ll_known",
+    "entry:stage_copy",
+    "reader:lr_hop2",
+    "reader:try_tokens",
+    "reader:tt_unknown",
+    "try:try_copy",
+    "try:try_draw_pending",
+    "try:try_stage",
+    "try:tyh_dot",
 ];

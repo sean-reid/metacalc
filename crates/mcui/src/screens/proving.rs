@@ -2,8 +2,9 @@ use super::{Ctx, Nav, Screen, State, View, notice::Notice, reveal, step};
 use crate::canvas::{
     CONTENT_ROWS, Canvas, GUTTER, MARGIN, STATEMENT_WIDTH, TEXT_WIDTH, text_width,
 };
+use crate::caps::drawable;
 use crate::edit::{Editor, Hyp, Node, Picks, Snap, Standing};
-use crate::fold::{Folds, Layout, fitted, has_unknown, layout};
+use crate::fold::{Folds, Layout, fitted, layout};
 use crate::key::Key;
 use crate::proofs::{Model, SavedProof};
 use crate::status::Mark;
@@ -26,6 +27,16 @@ const STATEMENT_ROWS: usize = 4;
 /// Pixels an outline row steps in for each level of the tree.
 const INDENT: usize = 3;
 const MAX_DEPTH: usize = 8;
+
+/// `expr` fitted to `rows` lines of `width` pixels, or an ellipsis alone when the calculator would not hold it: its
+/// statement is past the caps or its term past the engine's room.
+fn drawn(expr: &crate::expr::Expr, width: usize, rows: usize) -> Layout {
+    if drawable(expr) {
+        fitted(expr, width, rows)
+    } else {
+        layout(expr, &Folds::none(expr), width).clipped(width, 0)
+    }
+}
 
 #[derive(Default, Clone, Copy)]
 struct Cursor {
@@ -90,7 +101,7 @@ impl Proving {
         let indent = text_width(&number(hyp_list.len())) + 2;
         let hyps = hyp_list
             .iter()
-            .map(|h| fitted(&h.expr, TEXT_WIDTH - indent, 1))
+            .map(|h| drawn(&h.expr, TEXT_WIDTH - indent, 1))
             .collect();
         let statement = fitted(
             &lib.statement(index).conclusion,
@@ -122,6 +133,17 @@ impl Proving {
         Screen::Proving(Box::new(proving))
     }
 
+    /// The tokens of the goal on screen, typecode first.
+    pub fn goal_tokens(&self) -> Option<Vec<String>> {
+        let expr = self.snap.goal_expr.as_ref()?;
+        Some(expr.tokens().into_iter().map(String::from).collect())
+    }
+
+    /// The bytes of the goal on screen as the engine writes its term.
+    pub fn goal_term_bytes(&self) -> Option<usize> {
+        self.snap.goal_expr.as_ref().map(crate::caps::term_bytes)
+    }
+
     /// The saved form of what is on screen.
     pub fn saved(&self) -> &SavedProof {
         &self.saved
@@ -130,10 +152,7 @@ impl Proving {
     /// Lays out the goal on screen.
     fn refresh(&mut self) {
         self.goal = match &self.snap.goal_expr {
-            Some(expr) if !self.model.search && has_unknown(expr) => {
-                layout(expr, &Folds::none(expr), STATEMENT_WIDTH).clipped(STATEMENT_WIDTH, 0)
-            }
-            Some(expr) => fitted(expr, STATEMENT_WIDTH, GOAL_ROWS),
+            Some(expr) => drawn(expr, STATEMENT_WIDTH, GOAL_ROWS),
             None => Layout::empty(),
         };
     }

@@ -53,13 +53,15 @@
 ;
 ; Draw: described in screen_try_draw.inc.
 ;
-; Variables. The frame holds the position. What a call works on lies in three places, all in saveSScreen, which the OS
-; overwrites at an auto power down, so nothing here outlives a call but the frame: R, the 126 bytes of APP_STAGE's data
-; (the term, then the title's strings); the top 238 bytes of APP_BUF, the room of APP_TEXT (the tokens from the bottom, the
-; work stack from the top, and after fm_put the constant strings of the draw); and the 32 bytes at TY_VARS, the end of the
-; 101 bytes ram_map.inc left unassigned, TRY_VARS. A draw clears the tag of APP_STAGE, since R lies over
-; the staged strings, and stages nothing of the entry page. The other 69 bytes of the unassigned 101, from
-; APP_SENTINEL less 101, are left free for the tests' call driver (crates/mcemu/tests/try_session/rig.rs).
+; Variables (try_vars.inc, shared with the builder on the data page). The frame holds the position. What a call works on
+; lies in four places, all in bank B, which the OS overwrites at an auto power down, so nothing here outlives a call but
+; the frame: the term in EG_ITEM, the first 192 bytes after EG_BASE of FM_SCRATCH (try_term); R, the 126 bytes of
+; APP_STAGE's data (the builder's ids of the unknowns, its axiom's conclusion and shape, then the title's strings); the
+; top 238 bytes of APP_BUF, the room of APP_TEXT (the tokens from the bottom, the work stack from the top, and after
+; fm_put the constant strings of the draw); and the 32 bytes at TY_VARS, the end of the 101 bytes ram_map.inc left
+; unassigned, TRY_VARS. A draw clears the tag of APP_STAGE, since R lies over the staged strings, and stages nothing of
+; the entry page. The other 69 bytes of the unassigned 101, from APP_SENTINEL less 101, are left free for the tests' call
+; driver (crates/mcemu/tests/try_session/rig.rs).
 
 TYF_OPEN	.equ 4
 TYF_GOAL	.equ 5
@@ -74,43 +76,7 @@ TYF_MARK	.equ 3
 TYF_NOTICE	.equ 4
 TY_KEPT		.equ 16
 
-TY_R		.equ APP_STAGE_DATA
-TY_R_END	.equ APP_STAGE + APP_STAGE_SIZE
-TY_VARS		.equ TRY_VARS
-TY_FRAME	.equ TY_VARS
-TY_BASE		.equ TY_VARS + 2
-TY_NUM		.equ TY_VARS + 4
-TY_LOG		.equ TY_VARS + 6
-TY_GOAL		.equ TY_VARS + 8
-TY_NOPEN	.equ TY_VARS + 9
-TY_NHYPS	.equ TY_VARS + 10
-TY_UNBOUND	.equ TY_VARS + 11
-TY_TLEN		.equ TY_VARS + 12
-TY_ROWS		.equ TY_VARS + 14
-TY_TP		.equ TY_VARS + 15
-TY_TEND		.equ TY_VARS + 17
-TY_OUT		.equ TY_VARS + 19
-TY_STK		.equ TY_VARS + 21
-TY_CONSTS	.equ TY_VARS + 23
-TY_SYN		.equ TY_VARS + 24
-TY_P5		.equ TY_VARS + 25
-TY_IFF		.equ TY_VARS + 26
-TY_NTOK		.equ TY_VARS + 27
-TY_CLEN		.equ TY_VARS + 28
-TY_FROWS	.equ TY_VARS + 29
-TY_FWIDTH	.equ TY_VARS + 30
-TY_INDENT	.equ TY_VARS + 31
-TY_KID0		.equ TY_P5
-TY_VARS_USED	.equ TY_VARS + 32
-#if (TY_VARS_USED - TY_VARS) > TRY_VARS_SIZE
- .error "the Try screen's variables run past TRY_VARS_SIZE"
-#endif
-TY_TEXT		.equ APP_BUF
-TY_TOP		.equ APP_TEXT + APP_TEXT_SIZE
-TY_TERM		.equ TY_R
-TY_TERM_ROOM	.equ TY_R_END - TY_R
-TY_TOK		.equ APP_BUF
-TY_STACK_TOP	.equ TY_TOP
+#include "try_vars.inc"
 
 TYT_AXIOM	.equ 0
 TYT_LARGE	.equ 1
@@ -167,10 +133,6 @@ tyf_fm_draw:
 	FAR_JUMP_DRAW(fm_draw)
 tyf_fm_statement:
 	FAR_JUMP_DRAW(fm_statement)
-tyf_lib_syntax:
-	FAR_JUMP_DATA(lib_syntax)
-tyf_lib_shape:
-	FAR_JUMP_DATA(lib_shape)
 tyf_lib_conclusion:
 	FAR_JUMP_DATA(lib_conclusion)
 tyf_lib_symbol_name:

@@ -1,6 +1,7 @@
 //! What the calculator holds of one assertion's statements.
 
 use crate::expr::Expr;
+use crate::fold::is_unknown;
 
 /// Statements of an assertion: its essential hypotheses and its conclusion.
 pub const MAX_STATEMENTS: usize = 32;
@@ -28,6 +29,21 @@ pub const MAX_STACK_ENTRIES: usize = 256;
 pub const MAX_SAVED_STEPS: usize = 256;
 /// Hypotheses of a theorem whose proof the goal walk reads, floats included.
 pub const MAX_THEOREM_HYPOTHESES: usize = 112;
+
+/// Bytes of a term the calculator's proving screen draws, as the engine writes it: a byte for each node, a variable of the
+/// theorem included, and two for an unbound unknown.
+pub const MAX_TERM_BYTES: usize = 192;
+
+/// The bytes of `expr` as the engine writes its term.
+pub fn term_bytes(expr: &Expr) -> usize {
+    expr.len() + expr.tokens().into_iter().filter(|t| is_unknown(t)).count()
+}
+
+/// Whether the proving screen draws `expr` as a statement, and not as an ellipsis alone: it is inside the caps of one
+/// statement and its term fits the engine's room.
+pub fn drawable(expr: &Expr) -> bool {
+    statement_within(expr) && term_bytes(expr) <= MAX_TERM_BYTES
+}
 
 /// Whether one statement is inside the per-statement caps.
 pub fn statement_within(expr: &Expr) -> bool {

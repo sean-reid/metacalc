@@ -1,5 +1,5 @@
 ; The Try screen's calls into the engine, stubs of page 4: each is a far call of the wrapper of the same name on the
-; kernel page (eg_wrappers.inc), which loads IX from TY_BASE. The two reader stubs are the screen's own, on this page.
+; kernel page (eg_wrappers.inc), which loads IX from TY_BASE. The two stubs to the data page are the screen's own, on this page: the reader's record and the goal's token builder.
 tyf_eg_start:
 	FAR_JUMP_KERNEL(tyw_eg_start)
 tyf_eg_open:
@@ -34,5 +34,5 @@ tyf_eg_unbound:
 	FAR_JUMP_KERNEL(tyw_eg_unbound)
 tyf_lib_record:
 	FAR_JUMP_DATA(lib_record)
-tyf_lib_symbol_counts:
-	FAR_JUMP_DATA(lib_symbol_counts)
+tyf_try_tokens:
+	FAR_JUMP_DATA(try_tokens)

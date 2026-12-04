@@ -322,6 +322,18 @@ impl Ui {
             .state(&ctx)
     }
 
+    /// The tokens of the goal on the proving screen, typecode first.
+    #[doc(hidden)]
+    pub fn goal_tokens(&self) -> Option<Vec<String>> {
+        self.stack.last()?.goal_tokens()
+    }
+
+    /// The bytes of the goal on the proving screen as the engine writes its term.
+    #[doc(hidden)]
+    pub fn goal_term_bytes(&self) -> Option<usize> {
+        self.stack.last()?.goal_term_bytes()
+    }
+
     /// How many screens are open, the libraries screen included.
     pub fn depth(&self) -> usize {
         self.stack.len()

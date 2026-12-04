@@ -1,20 +1,21 @@
 ; The Try screen's draw (screen_try.inc has the kind's header). The title is the theorem's label cut to the room
 ; "N open" leaves and that text; the goal in up to two rows from row 1 as the model's fitted(goal, STATEMENT_WIDTH, 2)
-; at x = THM_GUTTER, or one row of the ellipsis when the goal holds an unknown, does not fit TY_TERM_ROOM or TY_TOK_ROOM,
-; or fm refuses it; "hyps: N" on the row under it, and under that the Hyps view's rows (screen_try_hyps.inc) when
+; at x = THM_GUTTER, or one row of the ellipsis when the term does not fit TY_TERM_ROOM, the builder (try_build.inc) refuses
+; it or fm does; "hyps: N" on the row under it, and under that the Hyps view's rows (screen_try_hyps.inc) when
 ; the frame's view is 1, else nothing, and the keys. Every draw writes the goal's rows to the frame's byte 9, since the
 ; hypothesis cursor's page is 5 less them. With no goal open: "Proof
 ; finished" and the conclusion in up to four rows from row 2 when no unknown is unbound, else "No open goals" and "Not
 ; valid yet", with the keys blank, blank, blank, Undo, Tree.
 ;
-; The order of a draw. Every engine call comes first (try_facts): the counts, the hypotheses, the goal's term written
-; to TY_TERM and the unbound count, since the engine writes the 194 bytes of EG_FIXED, which are fm's tokens' place.
-; Then the tokens of the term in TY_TOK, the store of fm emptied, the tokens copied to FM_SCRATCH, the tree to fm's tree
-; store, fm_put, fm_fit and fm_clip, with no engine or reader call between the copy and fm_put. Then the strings are
-; staged and the canvas drawn. Nothing reads the workspace between fm's first call and its last: the workspace may
-; lie above C000h, where fm's session has the spare page mapped, so the screen holds its base only from ts_find
-; to try_facts's last engine call. ts_find answering that no session is open draws "No open goals" and "Not valid
-; yet" and no goal.
+; The order of a draw. Every engine call comes first (try_facts): the counts, the hypotheses, and the goal's term written
+; to TY_TERM and the unbound count, since the engine writes the 194 bytes of EG_FIXED, which are fm's tokens' place. The
+; term lies in EG_ITEM, so try_term empties fm's store before it resolves the term: opening fm reads the library through
+; FM_SCRATCH. Then the tokens of the term in TY_TOK and the unknowns' ids in R from the builder on the data page, the tree
+; and the ids to fm's tree store, the tokens copied to FM_SCRATCH over the term, fm_put, fm_fit and fm_clip, with no
+; engine or reader call between the copy and fm_put. Then the strings are staged and the canvas drawn. Nothing reads the
+; workspace between fm's first call and its last: the workspace may lie above C000h, where fm's session has the spare page
+; mapped, so the screen holds its base only from ts_find to try_facts's last engine call. ts_find answering that no
+; session is open draws "No open goals" and "Not valid yet" and no goal.
 ;
 ; With scr_patch not 0 the draw is screen_try_part.inc's and writes only the rows the key changed.
 ; In: HL = the frame. Out: nothing. Destroys every register but IY. Interrupts and ports as the caller had them. Stack,
