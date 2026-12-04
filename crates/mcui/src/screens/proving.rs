@@ -5,7 +5,7 @@ use crate::canvas::{
 use crate::edit::{Editor, Hyp, Node, Picks, Snap, Standing};
 use crate::fold::{Folds, Layout, fitted, has_unknown, layout};
 use crate::key::Key;
-use crate::proofs::SavedProof;
+use crate::proofs::{Model, SavedProof};
 use crate::status::Mark;
 use mcedit::GoalId;
 
@@ -65,7 +65,7 @@ pub struct Proving {
     hyp: Cursor,
     tree: Cursor,
     saved: SavedProof,
-    listless: bool,
+    model: Model,
 }
 
 fn number(n: usize) -> String {
@@ -78,7 +78,7 @@ impl Proving {
     pub fn open(ctx: &Ctx, library: usize, index: usize) -> Screen {
         let held = ctx.proofs.find(library, index);
         let lib = &ctx.libs[library];
-        let (mut editor, screen) = match Editor::start(lib, index, held, ctx.proofs.listless()) {
+        let (mut editor, screen) = match Editor::start(lib, index, held, ctx.proofs.model()) {
             Ok(started) => started,
             Err(why) => return Notice::screen("Prove", &[why]),
         };
@@ -116,7 +116,7 @@ impl Proving {
             hyp: Cursor::default(),
             tree: Cursor::default(),
             saved,
-            listless: ctx.proofs.listless(),
+            model: ctx.proofs.model(),
         };
         proving.refresh();
         Screen::Proving(Box::new(proving))
@@ -130,7 +130,7 @@ impl Proving {
     /// Lays out the goal on screen.
     fn refresh(&mut self) {
         self.goal = match &self.snap.goal_expr {
-            Some(expr) if self.listless && has_unknown(expr) => {
+            Some(expr) if !self.model.search && has_unknown(expr) => {
                 layout(expr, &Folds::none(expr), STATEMENT_WIDTH).clipped(STATEMENT_WIDTH, 0)
             }
             Some(expr) => fitted(expr, STATEMENT_WIDTH, GOAL_ROWS),
@@ -217,7 +217,7 @@ impl Proving {
         let Some(goal) = self.snap.goal else {
             return Nav::Stay;
         };
-        if self.listless {
+        if !self.model.keys {
             return Nav::push(Notice::unavailable("Auto"));
         }
         self.run("Auto", |editor| {
@@ -285,7 +285,7 @@ impl Proving {
             (_, Key::F3) => return self.auto(),
             (_, Key::F4) => return self.undo(),
             (View::Tree, Key::F5) => self.view = View::Candidates,
-            (_, Key::F5) if self.listless => return Nav::push(Notice::unavailable("Tree")),
+            (_, Key::F5) if !self.model.keys => return Nav::push(Notice::unavailable("Tree")),
             (_, Key::F5) => {
                 self.view = View::Tree;
                 self.open_tree();

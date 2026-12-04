@@ -191,6 +191,32 @@ impl Ui {
         self.proofs.set_listless(on);
     }
 
+    /// Whether the proving screen searches and draws the candidates and Apply acts. Set it before
+    /// opening a proof.
+    #[doc(hidden)]
+    pub fn set_search(&mut self, on: bool) {
+        self.proofs.set_search(on);
+    }
+
+    /// Whether a step that leaves no goal open runs the finish. Set it before opening a proof.
+    #[doc(hidden)]
+    pub fn set_finish(&mut self, on: bool) {
+        self.proofs.set_finish(on);
+    }
+
+    /// Whether the keys Auto and Tree are built. Set it before opening a proof.
+    #[doc(hidden)]
+    pub fn set_keys(&mut self, on: bool) {
+        self.proofs.set_keys(on);
+    }
+
+    /// Whether the candidates are listed in database order, not section order. Set it before
+    /// opening a proof.
+    #[doc(hidden)]
+    pub fn set_database_order(&mut self, on: bool) {
+        self.proofs.set_database_order(on);
+    }
+
     /// Hands back a proof saved earlier; the proving screen of its theorem opens on it. The
     /// status table's count of proofs is taken to include it already.
     pub fn restore_proof(&mut self, proof: SavedProof) -> Result<(), RestoreError> {
@@ -204,7 +230,7 @@ impl Ui {
         if theorem >= lib.len() {
             return Err(RestoreError::NoSuchTheorem);
         }
-        Editor::start(lib, theorem, Some(&proof), self.proofs.listless())
+        Editor::start(lib, theorem, Some(&proof), self.proofs.model())
             .map_err(RestoreError::Unreadable)?;
         self.proofs.restore(proof)
     }
