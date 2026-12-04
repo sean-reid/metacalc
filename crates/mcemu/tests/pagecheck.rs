@@ -1,4 +1,4 @@
-//! The page check app, four code pages calling one another through the cross-page call, on the
+//! The page check app, five code pages calling one another through the cross-page call, on the
 //! stub OS and on the reference OS.
 
 #[path = "common/realos.rs"]
@@ -152,6 +152,39 @@ fn a_wrong_nest_constant_on_page_3_fails_the_nest_step() {
 }
 
 #[test]
+fn a_wrong_constant_on_page_4_fails_the_call_step_with_the_values_it_saw() {
+    let mut m = launched();
+    patch(&mut m, 4, label("leaf_k"), &[0x77]);
+    assert_failed_at(&mut m, "text_call", 1);
+    assert_eq!(word(&mut m, "pc_got"), 0x77 + 7);
+    assert_eq!(word(&mut m, "pc_want"), 0x55 + 7);
+}
+
+#[test]
+fn a_wrong_nest_constant_on_page_4_fails_the_nest_step() {
+    let mut m = launched();
+    patch(&mut m, 4, label("nest_k"), &[0x01]);
+    assert_failed_at(&mut m, "text_nest", 3);
+    assert_eq!(word(&mut m, "pc_got"), 0x01);
+    assert_eq!(word(&mut m, "pc_want"), u16::from(!0x55u8));
+}
+
+#[test]
+fn a_callee_that_returns_the_wrong_register_on_page_4_fails_the_regs_step() {
+    let mut m = launched();
+    let at = find(4, &[0xED, 0x4B]);
+    let bc = label("pc_reply_bc").to_le_bytes();
+    let de = label("pc_reply_de").to_le_bytes();
+    assert_eq!(
+        find(4, &[0xED, 0x4B, bc[0], bc[1]]),
+        at,
+        "the load of BC is the first on the page"
+    );
+    patch(&mut m, 4, at + 2, &de);
+    assert_failed_at(&mut m, "text_regs", 7);
+}
+
+#[test]
 fn a_callee_that_returns_the_wrong_register_on_page_3_fails_the_regs_step() {
     let mut m = launched();
     let at = find(3, &[0xED, 0x4B]);
@@ -285,7 +318,7 @@ fn the_app_shows_every_step_ok_on_the_reference_os() {
     assert_eq!(
         text,
         [
-            format!("22 08 23 {:02X} B{:02X}", BASE - 4, BASE),
+            format!("22 08 23 {:02X} B{:02X}", BASE - 5, BASE),
             "call ok".to_string(),
             "nest ok".to_string(),
             "regs ok".to_string(),
@@ -299,10 +332,18 @@ fn the_app_shows_every_step_ok_on_the_reference_os() {
 
 /// The 64 byte area the di step runs its stack in, and the stack's top, as the probe defines them.
 const STACK_AREA: u16 = 0xFFA0;
+const STACK_AREA_SIZE: u16 = 64;
+/// The crossings open at once in test_nest4 (0, 4, 3, 1, 2, 0), each the call's return, the saved page word and the
+/// return into far_cross: 6 bytes.
+const NESTED_CROSSINGS: u16 = 5;
+const CROSSING_BYTES: u16 = 6;
+/// What the probe pushes under the first crossing: the return into test_di's call of passes, the push of BC, the
+/// return into passes' call of pass and the return into pass's call of test_nest4.
+const PROBE_BYTES: u16 = 8;
 const STACK_TOP: u16 = 0xFFE0;
 
 #[test]
-fn the_di_steps_deepest_stack_write_stays_inside_its_area_by_exactly_32_bytes() {
+fn the_di_steps_deepest_stack_write_stays_inside_its_area_by_the_area_less_the_chain() {
     let mut m = in_the_di_step();
     assert_eq!(m.in_port(0x05), 3, "page 3 is mapped in bank C");
     m.watch_writes(0xFF00, 0x100);
@@ -331,9 +372,15 @@ fn the_di_steps_deepest_stack_write_stays_inside_its_area_by_exactly_32_bytes() 
         lowest >= STACK_AREA,
         "a write at {lowest:04X} is below the area"
     );
+    let chain = NESTED_CROSSINGS * CROSSING_BYTES + PROBE_BYTES;
+    assert_eq!(
+        STACK_TOP - lowest,
+        chain,
+        "the deepest write is the chain: five crossings and the probe's own words"
+    );
     assert_eq!(
         lowest - STACK_AREA,
-        32,
-        "the margin under the deepest write, in bytes"
+        STACK_AREA_SIZE - chain,
+        "the margin under the deepest write is the area less the chain"
     );
 }

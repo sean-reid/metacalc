@@ -208,8 +208,7 @@ fn clear_on_the_theorem_screen_gives_the_filtered_list_back_as_it_was() {
 }
 
 #[test]
-fn a_notice_popped_over_a_theorem_opened_from_a_filtered_list_gives_back_the_theorem_and_the_list()
-{
+fn the_try_key_on_a_theorem_opened_from_a_filtered_list_gives_back_the_theorem_and_the_list() {
     let moves = [(RIGHT, Key::Right), (DOWN, Key::Down)];
     let mut met = [0; 3];
     let mut off_the_cursor = 0;
@@ -226,7 +225,7 @@ fn a_notice_popped_over_a_theorem_opened_from_a_filtered_list_gives_back_the_the
                 off_the_cursor += usize::from(before[2..4] != before[4..6]);
                 assert!(walker.key(scan, key), "{at}");
                 assert_eq!(walker.list.run.top_kind(), KIND_THEOREM, "{at}");
-                walker.excursion(F3, Key::F3);
+                walker.excursion();
                 walker.back();
                 let after = walker.list.run.frames()[1].clone();
                 assert_eq!(
@@ -244,7 +243,7 @@ fn a_notice_popped_over_a_theorem_opened_from_a_filtered_list_gives_back_the_the
         }
     }
     println!(
-        "lists given back after a notice over the theorem: {met:?}, {off_the_cursor} with the first row off the cursor"
+        "lists given back after the Try key on the theorem: {met:?}, {off_the_cursor} with the first row off the cursor"
     );
     assert_eq!(met, [6, 6, 6]);
     assert_eq!(off_the_cursor, 18, "the first row is never the cursor");

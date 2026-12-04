@@ -246,6 +246,7 @@ impl Lister {
         let frame = self.frame_addr();
         let key = self.run.shell.app.label("list_key");
         let saved = self.run.shell.app.m.regs();
+        let bank = self.run.shell.app.m.in_port(0x06);
         let done = self.run.shell.app.call(
             crate::realos::BASE,
             key,
@@ -257,6 +258,7 @@ impl Lister {
             },
         );
         self.run.shell.app.m.set_regs(&saved);
+        self.run.shell.app.m.out_port(0x06, bank);
         done
     }
 

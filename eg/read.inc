@@ -49,7 +49,7 @@ eg_item_row:
 	call eg_toff_get
 	ld bc,4
 	ld de,EG_ITEM
-	EG_CALL(lib_read)
+	EG_CALL(eg_lib_read)
 	ret nz
 	ld a,(EG_ITEM+3)
 	or a
@@ -73,7 +73,7 @@ eg_head:
 	call eg_toff_get
 	ld bc,1
 	ld de,EG_ITEM
-	EG_CALL(lib_read)
+	EG_CALL(eg_lib_read)
 	ret nz
 	ld a,(EG_ITEM)
 	cp $FE
@@ -90,7 +90,7 @@ eh_long:
 	call eg_toff_get
 	ld bc,2
 	ld de,EG_ITEM
-	EG_CALL(lib_read)
+	EG_CALL(eg_lib_read)
 	ret nz
 	ld hl,(EG_ITEM)
 	ld a,h
@@ -131,7 +131,7 @@ eg_body:
 	push bc
 	call eg_toff_get
 	ld de,EG_ITEM
-	EG_CALL(lib_read)
+	EG_CALL(eg_lib_read)
 	pop bc
 	ret nz
 	call eg_toff_add
@@ -148,7 +148,7 @@ eg_body:
 	ld a,(lr_dconc+2)
 	ld bc,1
 	ld de,EG_ITEM
-	EG_CALL(lib_read)
+	EG_CALL(eg_lib_read)
 	ret nz
 	ld a,(EG_ITEM)
 #endmacro

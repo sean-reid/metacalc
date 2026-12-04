@@ -131,13 +131,18 @@ dw_flush:
 	ld de,(fv_x)
 	jp ui_text
 
-; The ellipsis of a folded node: its code joins the run as a token's codes do.
+; The ellipsis of a folded node: its code joins the run as a token's codes do, and so do the codes of
+; an unknown (fm/unk_draw.inc).
 dw_first:
+	bit FM_UNKNOWN,(hl)
+	jp nz,dw_unk_first
 	inc hl
 	dec b
 	exx
 	jr dw_put
 dw_ell:
+	bit FM_UNKNOWN,(hl)
+	jp nz,dw_unk_ell
 	inc hl
 	dec b
 	ld a,d

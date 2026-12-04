@@ -1,4 +1,4 @@
-//! What happens around the theorem screen: the notices the soft keys push and the refit after them,
+//! What happens around the theorem screen: the screen the Try key pushes and the refit after it,
 //! CLEAR back to the list and to Libraries, an auto power down, a theorem opened right after a check
 //! and with a failing fm_open, and a frame the refit has to clamp.
 
@@ -10,7 +10,7 @@ use crate::theorem_rig::*;
 use crate::ui_support::same_frame;
 use mcui::{Key, State};
 
-/// The states a notice has to give back.
+/// The states the Try screen has to give back.
 pub const HOWS: [&str; 7] = [
     "conclusion",
     "hypothesis",
@@ -21,7 +21,7 @@ pub const HOWS: [&str; 7] = [
     "conclusion folded",
 ];
 
-/// Opens `n` of the fixture and brings the screen to one of the states a notice has to give back.
+/// Opens `n` of the fixture and brings the screen to one of the states the Try screen has to give back.
 pub fn prepared(n: usize, how: &str) -> Walker {
     let mut walker = Walker::at(with_library(), None, 0, n);
     match how {
@@ -99,7 +99,7 @@ pub fn prepared(n: usize, how: &str) -> Walker {
     walker
 }
 
-/// Asserts the state `how` names, before a notice or a power down takes it away: the cursor's statement,
+/// Asserts the state `how` names, before the Try screen or a power down takes it away: the cursor's statement,
 /// the folds against a fresh fit's, and where the view is.
 pub fn is_in_state(walker: &mut Walker, n: usize, hyps: usize, how: &str) {
     let State::Theorem {
@@ -147,38 +147,36 @@ pub fn is_in_state(walker: &mut Walker, n: usize, hyps: usize, how: &str) {
 }
 
 #[test]
-fn each_soft_key_pushes_the_notice_and_the_frame_after_it_is_the_models_refit() {
+fn the_try_key_pushes_a_screen_and_the_frame_after_it_is_the_models_refit() {
     reset_kinds();
     let built = with_library();
     let lib = lib_of(built);
     let (n, f) = find(&lib, |f| f.hyps >= 6 && f.rows > 6 && !f.large);
     for how in HOWS {
-        for (scan, key) in [(F3, Key::F3), (F4, Key::F4)] {
-            let mut walker = prepared(n, how);
-            is_in_state(&mut walker, n, f.hyps, how);
-            let before = walker.frame();
-            let total = walker.var16("TV_TOTAL");
-            walker.excursion(scan, key);
-            if how.starts_with("unfolded") {
-                assert!(total > f.rows, "{how}: the folds made add rows");
-            }
-            if how == "conclusion folded" {
-                assert!(total < f.rows, "{how}: the fold takes rows away");
-            }
-            if how == "unfolded above, scrolled away" || how == "conclusion folded" {
-                assert_ne!(
-                    walker.frame()[6..8],
-                    before[6..8],
-                    "{how}, {scan:02X}: the refit moves the view"
-                );
-            }
+        let mut walker = prepared(n, how);
+        is_in_state(&mut walker, n, f.hyps, how);
+        let before = walker.frame();
+        let total = walker.var16("TV_TOTAL");
+        walker.excursion();
+        if how.starts_with("unfolded") {
+            assert!(total > f.rows, "{how}: the folds made add rows");
+        }
+        if how == "conclusion folded" {
+            assert!(total < f.rows, "{how}: the fold takes rows away");
+        }
+        if how == "unfolded above, scrolled away" || how == "conclusion folded" {
+            assert_ne!(
+                walker.frame()[6..8],
+                before[6..8],
+                "{how}: the refit moves the view"
+            );
         }
     }
     assert_theorem_walk(
-        "each soft key pushes the notice and the frame after it is th",
-        (198, 80, 28),
-        404,
-        126,
+        "the try key pushes a screen and the frame after it is the m",
+        (99, 40, 14),
+        202,
+        63,
     );
 }
 
@@ -312,27 +310,14 @@ fn a_cursor_the_frame_holds_past_the_statements_is_clamped_by_the_enter() {
     }
     let stack = walker.list.run.shell.app.label("SCR_STACK") + 32;
     walker.list.run.m().load_ram(stack + 4, &[99, 250]);
+    assert_eq!(
+        walker.frame()[4..6],
+        [99, 250],
+        "the frame holds a cursor past the statements"
+    );
     let depth = walker.list.run.depth();
-    let shown = walker.list.shown();
-    let notice = model::unavailable(walker.built.stage_name(0));
-    walker
-        .list
-        .run
-        .shell
-        .expect_model(shown.clone(), notice.clone());
-    walker.tap(F3);
-    walker.list.run.next_blit();
-    walker.list.run.run(300_000);
-    walker.list.ui.press(Key::F3);
-    walker.list.ui.press(Key::Clear);
-    walker.list.log.extend([Key::F3, Key::Clear]);
-    let refit = walker.list.shown();
-    walker.list.run.shell.expect_model(notice, refit.clone());
-    walker.tap(CLEAR);
-    let frame = walker.list.run.next_blit();
-    walker.list.run.run(2_000);
+    walker.excursion();
     assert_eq!(walker.list.run.depth(), depth);
-    same_frame("clamped", &frame, &refit);
     assert_eq!(
         walker.frame()[4],
         f.hyps as u8,
@@ -501,6 +486,11 @@ fn a_theorem_that_fails_to_enter_on_an_uncovering_keeps_its_frame_under_the_erro
         let at = stub.to_string();
         let mut walker = Walker::at(built, None, 0, 4);
         walker.press(DOWN, Key::Down);
+        walker
+            .list
+            .run
+            .shell
+            .expect_mask(crate::frame_rig::Mask::Exact(0));
         walker.tap(F3);
         walker.list.run.next_blit();
         walker.list.run.run(300_000);
@@ -518,7 +508,7 @@ fn a_theorem_that_fails_to_enter_on_an_uncovering_keeps_its_frame_under_the_erro
         "a theorem that fails to enter on an uncovering keeps its fra",
         (9, 0, 9),
         (81, 72, 63),
-        72,
+        63,
     );
 }
 

@@ -100,6 +100,8 @@ pub struct Forced {
     pub handler_at: u16,
     pub at: (usize, u16),
     pub phase: u32,
+    /// T-states from the entry of the call to the target, before any run of the clock on.
+    pub offset: u32,
     pub candidates: usize,
     pub answer: u8,
     /// Whether the clock had to run on in a `jr $` for the timer's interrupt to be pending there.
@@ -157,6 +159,7 @@ pub fn take_from(
     run.m().load_ram(d.entry - 256, &fill);
     let mut taken = None;
     let mut returned = false;
+    let entered = run.m().clock();
     for _ in 0..3_000_000 {
         let mut r = run.m().regs();
         if r.pc == ret && r.sp == d.entry + 2 {
@@ -168,6 +171,7 @@ pub fn take_from(
             run.m().set_regs(&r);
         }
         let here = (run.m().physical_pc(), r.sp);
+        let offset = run.m().clock().wrapping_sub(entered);
         if taken.is_none() && here == target && wait_for_timer(run, idle) {
             let mut on = r;
             on.iff1 = 1;
@@ -209,7 +213,7 @@ pub fn take_from(
             back.iff1 = 0;
             back.iff2 = u8::from(seen_on);
             run.m().set_regs(&back);
-            taken = Some((here, d.low - low, low_at, status, mask, visited));
+            taken = Some((here, d.low - low, low_at, status, mask, visited, offset));
             continue;
         }
         run.m().resume(1);
@@ -229,13 +233,14 @@ pub fn take_from(
     done.iff2 = 1;
     run.m().set_regs(&done);
     run.m().out_port(0x20, 0);
-    let (at, handler, handler_at, status, mask, visited) = taken?;
+    let (at, handler, handler_at, status, mask, visited, offset) = taken?;
     Some(Forced {
         depth: lowest + 2,
         handler,
         handler_at,
         at,
         phase: 0,
+        offset,
         candidates: d.reachable.len(),
         answer: (regs.af >> 8) as u8,
         waited: idle,

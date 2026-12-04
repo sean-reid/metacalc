@@ -125,8 +125,8 @@ impl Machine {
         let mut top = VAT_TOP;
         while top >= low {
             let entry = self.read_ram(top - 6, 7);
-            let (ty, page, n) = (entry[6], entry[2], usize::from(entry[1]));
-            let pointer = u16::from_be_bytes([entry[3], entry[4]]);
+            let (ty, page, n) = (entry[6], entry[1], usize::from(entry[0]));
+            let pointer = u16::from_le_bytes([entry[3], entry[2]]);
             let name = self.read_ram(top - 6 - n as u16, n);
             let name: String = name.iter().rev().map(|&b| char::from(b)).collect();
             let var = self.var_at(pointer, page, n);

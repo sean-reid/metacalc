@@ -82,3 +82,30 @@ fn seven_stages_do_not_fit_and_the_build_says_so() {
     let why = assemble("slots_seven", &libraries_with(7), &["LIBRARY"]).unwrap_err();
     assert!(why.contains(SLOTS), "{why}");
 }
+
+fn map_with(name: &str, defines: &[&str]) -> Result<(), String> {
+    assemble(name, "#include \"ram_map.inc\"\n", defines)
+}
+
+#[test]
+fn the_engines_fixed_block_is_first_in_fm_scratch_and_its_item_buffer_may_end_at_a_page_end_and_no_later()
+ {
+    map_with("eg_default", &[]).unwrap();
+    map_with("eg_page_exact", &["EG_FIXED=$A03E"]).unwrap();
+    let why = map_with("eg_page_over", &["EG_FIXED=$A03F"]).unwrap_err();
+    assert!(
+        why.contains("the engine's item buffer crosses a page"),
+        "{why}"
+    );
+}
+
+#[test]
+fn the_engines_fixed_block_stays_in_bank_b_and_off_every_other_region() {
+    let why = map_with("eg_past_b", &["EG_FIXED=$BF3F"]).unwrap_err();
+    assert!(why.contains("EG_FIXED runs past bank B"), "{why}");
+    map_with("eg_b_end", &["EG_FIXED=$BF3E"]).unwrap();
+    let why = map_with("eg_app_buf", &["EG_FIXED=$8806"]).unwrap_err();
+    assert!(why.contains("EG_FIXED and APP_BUF overlap"), "{why}");
+    let why = map_with("eg_scr_vars", &["EG_FIXED=$9050"]).unwrap_err();
+    assert!(why.contains("EG_FIXED and SCR_VARS overlap"), "{why}");
+}

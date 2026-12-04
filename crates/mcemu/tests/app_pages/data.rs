@@ -9,11 +9,11 @@ use crate::realos::BASE;
 const PARAMS: u16 = 0xA400;
 
 #[test]
-fn the_library_page_is_the_one_below_the_four_code_pages() {
+fn the_library_page_is_the_one_below_the_five_code_pages() {
     let mut app = App::start(with_library());
     let at = app.label("libPage");
     assert_eq!(app.peek(at, 1), [LIBRARY_PAGE]);
-    assert_eq!(LIBRARY_PAGE, 0x65);
+    assert_eq!(LIBRARY_PAGE, 0x64);
 }
 
 /// Driven by a RAM driver, not by the app: kernel_init reads its nine byte parameter block, in RAM,
@@ -28,8 +28,8 @@ fn kernel_init_called_by_a_ram_driver_reads_its_block_across_the_pages() {
         params.extend(limit.to_le_bytes());
     }
     app.poke(PARAMS, &params);
-    let init = app.far(
-        "far_kernel_init",
+    let init = app.far_kernel(
+        "kernel_init",
         In {
             hl: PARAMS,
             ..In::default()
@@ -59,7 +59,7 @@ fn kernel_refs_called_through_its_far_entry_gives_the_list_of_the_last_verify() 
         hl: PARAMS,
         ..In::default()
     };
-    assert_eq!(app.far("far_kernel_init", init).status(), 0);
+    assert_eq!(app.far_kernel("kernel_init", init).status(), 0);
     let want = stored(&library);
     let mut entries = 0;
     for (id, list) in want.iter().enumerate() {
@@ -67,8 +67,8 @@ fn kernel_refs_called_through_its_far_entry_gives_the_list_of_the_last_verify() 
             hl: id as u16,
             ..In::default()
         };
-        assert_eq!(app.far("far_kernel_verify", verify).status(), 0, "{id}");
-        let refs = app.far("far_kernel_refs", In::default());
+        assert_eq!(app.far_kernel("kernel_verify", verify).status(), 0, "{id}");
+        let refs = app.far_kernel("kernel_refs", In::default());
         assert_eq!(refs.status(), 0, "{id}");
         assert_eq!(refs.page, BASE, "{id}: back on the entry page");
         assert_eq!(usize::from(refs.regs.bc), list.len(), "{id}: count");
@@ -79,6 +79,6 @@ fn kernel_refs_called_through_its_far_entry_gives_the_list_of_the_last_verify() 
     }
     assert!(entries > 0, "the library has a reference list");
     assert_eq!(app.far("far_kernel_reset", In::default()).status(), 0);
-    let none = app.far("far_kernel_refs", In::default());
+    let none = app.far_kernel("kernel_refs", In::default());
     assert_eq!((none.status(), none.regs.de, none.regs.hl), (17, 0, 0));
 }

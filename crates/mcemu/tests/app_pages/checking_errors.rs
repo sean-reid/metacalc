@@ -281,10 +281,15 @@ fn a_library_the_kernel_refuses_at_begin_shows_the_error_notice_over_libraries()
     run.m().load_ram(page, &[0x80]);
     run.tap(F2);
     let begin = run.shell.app.label("check_begin");
-    run.run_to_addr("check_begin", begin, WAIT);
+    run.run_to_addr_on(KERNEL_PAGE, "check_begin", begin, WAIT);
     let sp = run.m().regs().sp;
     let back = run.m().read_ram(sp, 2);
-    run.run_to_addr("its return", u16::from_le_bytes([back[0], back[1]]), WAIT);
+    run.run_to_addr_on(
+        KERNEL_PAGE,
+        "its return",
+        u16::from_le_bytes([back[0], back[1]]),
+        WAIT,
+    );
     let regs = run.m().regs();
     assert_eq!(
         (regs.af >> 8, regs.bc >> 8),
@@ -319,7 +324,7 @@ fn on_during_kernel_init_opens_the_screen_and_the_first_idle_call_pops_it() {
     let mut run = Run::boot(built, None);
     let libraries = run.frame();
     run.m().press_key(F2);
-    run.run_to("far_kernel_init", WAIT);
+    run.run_to_on(KERNEL_PAGE, "kernel_init", WAIT);
     run.m().press_key(Machine::KEY_ON);
     // The kernel answers the press, and the press is over before the idle point can see it.
     run.run_to("kn_paused", WAIT);
@@ -333,7 +338,11 @@ fn on_during_kernel_init_opens_the_screen_and_the_first_idle_call_pops_it() {
     same_frame("Libraries after the first idle call", &back, &libraries);
     assert_eq!(run.depth(), 1);
     assert_eq!(run.raw_table(), None, "no table was created");
-    assert_eq!(run.verifies(), 0, "no step ran");
+    assert_eq!(
+        run.kernel_calls(),
+        [0, 0, 0, 1, 2, 0],
+        "kernel_init was stopped, check_begin and check_end reset the kernel, and nothing else was called"
+    );
     run.m().release_key(F2);
     run.run(3_000_000);
     assert_eq!(run.depth(), 1, "the app did not leave");

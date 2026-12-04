@@ -45,8 +45,8 @@ pub fn traced(walker: &mut Walker, scan: u8, code: u8) -> Trace {
 }
 
 /// The walker on the root-folded assertion with the cursor on node 1 of statement `s`, under a root
-/// that a refit has folded: the root is unfolded by Enter, Down goes to its first child, and a notice
-/// popped refits.
+/// that a refit has folded: the root is unfolded by Enter, Down goes to its first child, and the Try
+/// screen popped refits.
 pub fn under_a_folded_root(built: &'static Built, s: usize) -> Walker {
     let mut walker = Walker::at(built, None, 0, index_of(built, "fr"));
     let hyps = 7;
@@ -57,7 +57,7 @@ pub fn under_a_folded_root(built: &'static Built, s: usize) -> Walker {
     assert!(walker.press(ENTER, Key::Enter), "the root is unfolded");
     assert!(walker.press(DOWN, Key::Down), "the cursor goes under it");
     assert_eq!(cursor(&walker), (s, 1));
-    walker.excursion(F3, Key::F3);
+    walker.excursion();
     let mirror = walker.mirror();
     assert!(
         mirror.is_folded(s, 0),

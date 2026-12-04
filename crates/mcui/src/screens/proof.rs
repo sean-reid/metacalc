@@ -1,8 +1,8 @@
-use super::{Ctx, Nav, Screen, State, reveal, step, theorem::Theorem};
+use super::{Ctx, Idle, Nav, Screen, State, notice::Notice, reveal, step, theorem::Theorem};
 use crate::canvas::{
     CONTENT_ROWS, Canvas, GUTTER, MARGIN, STATEMENT_WIDTH, TEXT_WIDTH, text_width,
 };
-use crate::caps::subgoals_within;
+use crate::caps::{statement_within, subgoals_within};
 use crate::data::{By, Goals, Lib};
 use crate::expr::Expr;
 use crate::fold::{Folds, Layout, fit_one, fitted, layout};
@@ -18,7 +18,9 @@ const GOAL_ROWS: usize = 3;
 /// One node of a theorem's goal tree: the goal, how it was proved, and its subgoals.
 pub struct Proof {
     library: usize,
-    goals: Goals,
+    theorem: usize,
+    /// Built when the screen first settles.
+    goals: Option<Goals>,
     path: Vec<usize>,
     /// The subgoal the highlight is on.
     selected: usize,
@@ -30,14 +32,22 @@ pub struct Proof {
     by: By,
     goal: Layout,
     subgoals: Vec<(Layout, usize)>,
+    /// The node is chosen and its view is not built: the screen shows its title alone until idle.
+    pending: bool,
+    /// The subgoal a Left came from, which the node's view selects once it is built.
+    came_from: Option<usize>,
 }
 
 fn number(n: usize) -> String {
     format!("{n}.")
 }
 
-/// The goal's rows: fitted to `GOAL_ROWS` and clipped, or every row when `full`.
+/// The goal's rows: fitted to `GOAL_ROWS` and clipped, or every row when `full`; an ellipsis alone
+/// when the goal is past a cap of one statement.
 pub fn goal_layout(goal: &Expr, full: bool) -> Layout {
+    if !statement_within(goal) {
+        return layout(goal, &Folds::none(goal), STATEMENT_WIDTH).clipped(STATEMENT_WIDTH, 0);
+    }
     if full {
         return layout(goal, &Folds::none(goal), STATEMENT_WIDTH);
     }
@@ -66,11 +76,12 @@ pub fn subgoal_layouts(goal: &Expr, subgoals: &[Expr]) -> Vec<(Layout, usize)> {
 }
 
 impl Proof {
-    pub fn open(ctx: &Ctx, library: usize, index: usize) -> Result<Screen, &'static str> {
-        let goals = ctx.libs[library].goals(index)?;
-        let mut proof = Proof {
+    /// The screen of theorem `index`, pending: nothing is read until the first idle.
+    pub fn open(library: usize, index: usize) -> Screen {
+        Screen::Proof(Proof {
             library,
-            goals,
+            theorem: index,
+            goals: None,
             path: Vec::new(),
             selected: 0,
             on_goal: false,
@@ -79,13 +90,28 @@ impl Proof {
             by: By::Hypothesis(0),
             goal: Layout::empty(),
             subgoals: Vec::new(),
-        };
-        proof.refresh(ctx);
-        Ok(Screen::Proof(proof))
+            pending: true,
+            came_from: None,
+        })
+    }
+
+    pub(crate) fn is_pending(&self) -> bool {
+        self.pending
     }
 
     fn lib<'a>(&self, ctx: &'a Ctx) -> &'a Lib {
         &ctx.libs[self.library]
+    }
+
+    fn goals(&self) -> &Goals {
+        self.goals.as_ref().expect("a settled screen has its goals")
+    }
+
+    /// The node's place in reading order, from 1.
+    fn place(&self) -> u64 {
+        self.goals
+            .as_ref()
+            .map_or(1, |goals| goals.position(&self.path))
     }
 
     /// Builds what the screen shows for the node the path points at.
@@ -95,6 +121,28 @@ impl Proof {
         self.on_goal = self.subgoals.is_empty();
         self.scroll = 0;
         self.follow();
+    }
+
+    /// Builds the view the pending screen waits for. A theorem the walk refuses gives a notice in
+    /// the screen's place.
+    pub fn idle(&mut self, ctx: &Ctx) -> Idle {
+        if !self.pending {
+            return Idle::Nothing;
+        }
+        if self.goals.is_none() {
+            match self.lib(ctx).goals(self.theorem) {
+                Ok(goals) => self.goals = Some(goals),
+                Err(why) => return Idle::Replace(Box::new(Notice::screen("Proof", &[why]))),
+            }
+        }
+        self.refresh(ctx);
+        if let Some(came_from) = self.came_from.take() {
+            self.selected = came_from.min(self.subgoals.len().saturating_sub(1));
+            self.on_goal = self.subgoals.is_empty();
+            self.follow();
+        }
+        self.pending = false;
+        Idle::Redrawn
     }
 
     /// Rows of the goal, the line saying how it was proved, and the subgoals.
@@ -113,14 +161,22 @@ impl Proof {
 
     /// Lays out the node again, leaving the cursor where it is.
     fn rebuild(&mut self, ctx: &Ctx) {
-        let node = self.goals.node(&self.path);
-        let view = self.lib(ctx).view(&self.goals, &node);
+        let node = self.goals().node(&self.path);
+        let view = self.lib(ctx).view(self.goals(), &node);
         self.by = view.by;
         self.goal = goal_layout(&view.goal, self.full);
         self.subgoals = subgoal_layouts(&view.goal, &view.subgoals);
     }
 
     pub fn press(&mut self, ctx: &Ctx, key: Key) -> Nav {
+        if self.pending {
+            match key {
+                Key::Clear => return Nav::Pop,
+                Key::Left | Key::F2 => self.up(),
+                _ => {}
+            }
+            return Nav::Stay;
+        }
         match key {
             Key::Up | Key::Down => {
                 if self.on_goal {
@@ -143,17 +199,10 @@ impl Proof {
                 if !self.on_goal && self.selected < self.subgoals.len() {
                     self.path.push(self.selected);
                     self.selected = 0;
-                    self.refresh(ctx);
+                    self.pending = true;
                 }
             }
-            Key::Left | Key::F2 => {
-                if let Some(came_from) = self.path.pop() {
-                    self.refresh(ctx);
-                    self.selected = came_from.min(self.subgoals.len().saturating_sub(1));
-                    self.on_goal = self.subgoals.is_empty();
-                    self.follow();
-                }
-            }
+            Key::Left | Key::F2 => self.up(),
             Key::F1 => {
                 self.full = !self.full;
                 self.rebuild(ctx);
@@ -171,13 +220,32 @@ impl Proof {
         Nav::Stay
     }
 
+    /// Goes to the parent node, remembering the subgoal it came from.
+    fn up(&mut self) {
+        if let Some(came_from) = self.path.pop() {
+            self.came_from = Some(came_from);
+            self.pending = true;
+        }
+    }
+
     pub fn draw(&self, ctx: &Ctx, canvas: &mut Canvas) {
         let lib = self.lib(ctx);
-        let theorem = lib.label(self.goals.theorem);
+        let theorem = lib.label(self.theorem);
+        let mark = lib.mark(self.theorem).glyph();
+        if self.pending {
+            let busy = if ctx.busy {
+                format!(" {}", mcglyph::ELLIPSIS)
+            } else {
+                String::new()
+            };
+            canvas.title(theorem, &format!("{mark}{busy}"));
+            canvas.soft_keys(KEYS);
+            return;
+        }
         let place = format!(
-            "{}/{}",
-            capped(self.goals.position(&self.path)),
-            capped(self.goals.total())
+            "{mark} {}/{}",
+            capped(self.place()),
+            capped(self.goals().total())
         );
         canvas.title(theorem, &place);
         let top = self.scroll as isize;
@@ -212,8 +280,10 @@ impl Proof {
 
     pub fn state(&self, ctx: &Ctx) -> State {
         State::Proof {
-            label: self.lib(ctx).label(self.goals.theorem).to_string(),
+            label: self.lib(ctx).label(self.theorem).to_string(),
             path: self.path.clone(),
+            place: self.place(),
+            pending: self.pending,
             selected: self.selected,
             on_goal: self.on_goal,
             scroll: self.scroll,
@@ -314,8 +384,27 @@ mod tests {
     }
 
     #[test]
-    fn the_goal_is_taken_when_it_is_over_a_cap_alone_and_no_subgoal_is() {
+    fn a_goal_over_a_cap_alone_is_an_ellipsis_and_the_subgoals_are_taken_without_it() {
         let goal = stmt(256, 3);
-        assert_eq!(taken(&goal, &[stmt(2, 1)]), 0);
+        assert_eq!(taken(&goal, &[stmt(2, 1)]), 1);
+        assert_eq!(taken(&goal, &[stmt(255, 3), stmt(255, 3), stmt(255, 3)]), 3);
+        assert_eq!(taken(&goal, &[stmt(255, 3), stmt(255, 3), stmt(256, 3)]), 2);
+    }
+
+    /// Whether the goal is drawn as an ellipsis alone on one row.
+    fn ellipsis_only(goal: &Expr, full: bool) -> bool {
+        let alone = layout_of(goal, STATEMENT_WIDTH).clipped(STATEMENT_WIDTH, 0);
+        goal_layout(goal, full) == alone
+    }
+
+    #[test]
+    fn a_goal_is_an_ellipsis_alone_from_256_tokens_or_256_nodes_and_drawn_below() {
+        for full in [false, true] {
+            assert!(!ellipsis_only(&stmt(255, 3), full), "255 tokens {full}");
+            assert!(ellipsis_only(&stmt(256, 3), full), "256 tokens {full}");
+            assert!(!ellipsis_only(&stmt(255, 255), full), "255 nodes {full}");
+            assert!(ellipsis_only(&stmt(256, 256), full), "256 nodes {full}");
+            assert_eq!(goal_layout(&stmt(256, 256), full).rows(), 1);
+        }
     }
 }

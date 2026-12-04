@@ -101,7 +101,7 @@ fn leave_and_launch_again(how: Leave, in_flight: bool) {
     run.m().release_key(F2);
     let mut banks = None;
     if in_flight {
-        run.run_to("far_kernel_verify", WAIT);
+        run.run_to_on(KERNEL_PAGE, "kernel_verify", WAIT);
         banks = Some([run.m().in_port(5), run.m().in_port(7)]);
         run.run(5_000);
         assert_ne!(
@@ -189,7 +189,7 @@ fn on_the_reference_os_a_check_holds_off_the_power_down_and_the_refresh_after_it
         "a check of {end} assertions took {:.1} s with no power down",
         timing.total as f64 / 1e6
     );
-    let crc = run.crc_calls();
+    let calls = run.kernel_calls();
     // The shell now waits for a key, where the OS's auto power down fires.
     let mut seconds = 0;
     while run.m().in_port(3) & 0x10 == 0 {
@@ -207,14 +207,23 @@ fn on_the_reference_os_a_check_holds_off_the_power_down_and_the_refresh_after_it
     let frame = run.shell.app.peek(UI_FRAME, FRAME_LEN);
     let values = expected_values(built, &verdicts, end);
     shows("after the wake", &frame, &checking_model(built, &values, 0));
-    assert_eq!(run.crc_calls(), crc, "no CRC run");
+    let mut woken = calls;
+    woken[3] += 1;
+    woken[4] += 1;
+    assert_eq!(
+        run.kernel_calls(),
+        woken,
+        "no CRC run, no verify: the wake adds check_begin's init and reset"
+    );
 }
+
+/// Where `hook_key_wait` keeps its counter and its code.
+pub const KEY_WAIT_COUNTER: u16 = 0xBCC0;
+pub const KEY_WAIT_HOOK: u16 = 0xBCD0;
 
 /// Counts every entry of app_key: its first instructions, `ei` and the bcall of _GetKey, run from
 /// RAM, which counts and goes on at the same place.
 fn hook_key_wait(m: &mut Machine, built: &Built) -> u16 {
-    const COUNTER: u16 = 0xBC50;
-    const HOOK: u16 = 0xBC60;
     let at = built.label("app_key");
     let page = &mcemu::decode_app(&built.file).unwrap()[0];
     let original = &page[usize::from(at - 0x4000)..usize::from(at - 0x4000) + 4];
@@ -223,11 +232,11 @@ fn hook_key_wait(m: &mut Machine, built: &Built) -> u16 {
         [0xFB, 0xEF],
         "app_key starts with ei and a bcall"
     );
-    let [c0, c1] = COUNTER.to_le_bytes();
+    let [c0, c1] = KEY_WAIT_COUNTER.to_le_bytes();
     let [r0, r1] = (at + 4).to_le_bytes();
-    m.load_ram(COUNTER, &[0, 0]);
+    m.load_ram(KEY_WAIT_COUNTER, &[0, 0]);
     m.load_ram(
-        HOOK,
+        KEY_WAIT_HOOK,
         &[
             0xE5,
             0x2A,
@@ -247,7 +256,7 @@ fn hook_key_wait(m: &mut Machine, built: &Built) -> u16 {
             r1,
         ],
     );
-    let [h0, h1] = HOOK.to_le_bytes();
+    let [h0, h1] = KEY_WAIT_HOOK.to_le_bytes();
     m.load_flash(BASE, usize::from(at - 0x4000), &[0xC3, h0, h1]);
-    COUNTER
+    KEY_WAIT_COUNTER
 }

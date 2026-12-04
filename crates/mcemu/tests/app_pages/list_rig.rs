@@ -52,6 +52,7 @@ pub struct Lister {
 }
 
 /// What the model's list says about itself.
+#[derive(Debug)]
 pub struct Pos {
     pub cursor: usize,
     pub top: usize,
@@ -267,8 +268,8 @@ impl Lister {
 }
 
 /// The counters of the entry page's far entries to fm, in RAM the rig's other hooks leave free.
-const COUNTERS: u16 = 0xBC40;
-const HOOKS: u16 = 0xBC50;
+pub const COUNTERS: u16 = 0xBC40;
+pub const HOOKS: u16 = 0xBC50;
 pub const FM_ENTRIES: [&str; 5] = [
     "far_fm_open",
     "far_fm_statement",
@@ -306,7 +307,7 @@ impl Lister {
 
 /// Counters and hooks of `fail_at`, in RAM no other hook of the rig uses.
 pub const FAIL_COUNTERS: u16 = 0xBD00;
-const FAIL_HOOKS: u16 = 0xBD20;
+pub const FAIL_HOOKS: u16 = 0xBD20;
 
 impl Lister {
     /// Makes the `call`th call from now on to the far entry `stub` answer `status` in A, which is not

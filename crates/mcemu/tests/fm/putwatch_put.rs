@@ -14,7 +14,7 @@ const BAD: u8 = 6;
 const LIMIT: u8 = 10;
 
 /// The variables a load works in, and the extra two a measure of a symbol uses.
-fn load_temps(fm: &Fm, measuring: bool) -> Vec<Region> {
+pub fn load_temps(fm: &Fm, measuring: bool) -> Vec<Region> {
     let mut names = vec![("FV_I", 1), ("FV_IP", 2), ("FV_PREV", 1), ("FV_ID", 1)];
     if measuring {
         names.extend([("FV_TMP", 1), ("FV_BYTE", 1), ("FV_END", 2)]);

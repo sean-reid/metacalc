@@ -1,5 +1,5 @@
 ; What the screens, the scan and the finish read from a session: a goal's entry, the counts, a
-; term as bytes, and the goal that follows another.
+; term as bytes, the goal that follows another, the unknowns still unbound and a hypothesis's term.
 
 ; in: IX = the workspace, A = a goal. out: A = 0, Z, HL = the address of its 7 byte entry; or
 ; EG_NO_SESSION or EG_NO_GOAL. Destroys the rest but IY.
@@ -31,6 +31,68 @@ eg_counts:
 	ld d,(ix+V_NOPEN)
 	ld e,(ix+V_NCOND)
 	xor a
+	ret
+
+; in: IX = the workspace. out: A = 0, Z, B = how many of the unknowns made so far are not bound,
+; 0 to 255; or EG_NO_SESSION, NZ. Reads the unknown table and the variables V_STATE and V_NUNK and
+; writes nothing. Destroys the rest but IY.
+eg_unbound:
+	ld a,(ix+V_STATE)
+	cp EG_LIVE
+	jp nz,ea_no_session
+	push ix
+	pop hl
+	ld de,EG_UNK
+	add hl,de
+	ld c,(ix+V_NUNK)
+	ld b,0
+	inc c
+	jr eub_next
+eub_loop:
+	ld a,(hl)
+	inc hl
+	or (hl)
+	inc hl
+	inc hl
+	jr nz,eub_next
+	inc b
+eub_next:
+	dec c
+	jr nz,eub_loop
+	xor a
+	ret
+
+; in: IX = the workspace, A = the index of one of the theorem's essential hypotheses. out: A = 0,
+; Z, HL = the hypothesis's term as an offset, which eg_resolve takes unchanged in HL, and B = the
+; number of hypotheses; or EG_NO_HYP, NZ, for an index at or past the count, with B = the count and
+; HL undefined; or EG_NO_SESSION, NZ. Reads the hypotheses table and writes nothing. Destroys the
+; rest but IY.
+eg_hyp:
+	ld c,a
+	ld a,(ix+V_STATE)
+	cp EG_LIVE
+	jp nz,ea_no_session
+	ld b,(ix+V_NHYP)
+	ld a,c
+	cp b
+	jr nc,ehy_none
+	ld l,a
+	ld h,0
+	add hl,hl
+	ld de,EG_HYPS
+	add hl,de
+	push ix
+	pop de
+	add hl,de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	ex de,hl
+	xor a
+	ret
+ehy_none:
+	ld a,EG_NO_HYP
+	or a
 	ret
 
 ; in: IX = the workspace, HL = the offset of a term as a goal or an unknown stores it, DE = where

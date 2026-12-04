@@ -8,8 +8,8 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 const RAM_START: usize = 0x20_0000;
-const PAGE_RAM: u8 = 4;
-const PAGE_OS: u8 = 5;
+const PAGE_RAM: u8 = 5;
+const PAGE_OS: u8 = 6;
 
 #[derive(Clone, Copy)]
 pub struct Step {
@@ -59,7 +59,7 @@ pub fn trace(app: &mut App, target: u16, input: In) -> Trace {
             PAGE_RAM
         } else {
             let p = (phys / 0x4000) as u8;
-            if p <= BASE && BASE - p < 4 {
+            if p <= BASE && BASE - p < 5 {
                 BASE - p
             } else {
                 PAGE_OS
@@ -86,12 +86,21 @@ pub fn trace(app: &mut App, target: u16, input: In) -> Trace {
 
 /// The labels of each code page, by address.
 pub struct Names {
-    pages: [BTreeMap<u16, String>; 4],
+    pages: [BTreeMap<u16, String>; 5],
 }
 
 fn labels_in(dir: &Path, into: &mut HashSet<String>) {
+    labels_in_files(dir, "", into);
+}
+
+/// The labels of the files of `dir` whose names start with `prefix`.
+fn labels_in_files(dir: &Path, prefix: &str, into: &mut HashSet<String>) {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
+        let file = path.file_name().and_then(|f| f.to_str()).unwrap_or("");
+        if !file.starts_with(prefix) {
+            continue;
+        }
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         if ext != "inc" && ext != "z80" {
             continue;
@@ -119,7 +128,7 @@ fn labels_in(dir: &Path, into: &mut HashSet<String>) {
 impl Names {
     pub fn of(built: &Built) -> Names {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let mut sets: [HashSet<String>; 4] = Default::default();
+        let mut sets: [HashSet<String>; 5] = Default::default();
         labels_in(&root.join("app/src"), &mut sets[0]);
         labels_in(&root.join("scr"), &mut sets[0]);
         labels_in(&root.join("ui"), &mut sets[1]);
@@ -127,6 +136,11 @@ impl Names {
         labels_in(&root.join("lib"), &mut sets[2]);
         labels_in(&root.join("pw"), &mut sets[2]);
         labels_in(&root.join("kernel"), &mut sets[3]);
+        labels_in(&root.join("eg"), &mut sets[3]);
+        labels_in_files(&root.join("app/src"), "screen_try", &mut sets[4]);
+        labels_in_files(&root.join("app/src"), "try_session", &mut sets[4]);
+        labels_in_files(&root.join("app/src"), "far_eg", &mut sets[4]);
+        labels_in_files(&root.join("app/src"), "eg_wrappers", &mut sets[3]);
         let far: Vec<String> = [
             "FAR_JUMP",
             "FAR_PAGE0",
@@ -146,8 +160,9 @@ impl Names {
         sets[1].extend(far.iter().cloned());
         sets[1].extend(reader);
         sets[2].extend(far.iter().cloned());
-        sets[3].extend(far);
-        let mut pages: [BTreeMap<u16, String>; 4] = Default::default();
+        sets[3].extend(far.iter().cloned());
+        sets[4].extend(far);
+        let mut pages: [BTreeMap<u16, String>; 5] = Default::default();
         for line in built.labels.lines() {
             let Some((key, value)) = line.split_once(" = ") else {
                 continue;

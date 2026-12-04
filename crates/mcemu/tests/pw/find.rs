@@ -29,7 +29,7 @@ fn path_of(goals: &Goals, pairs: &Pairs, mut place: u64) -> Vec<usize> {
     path
 }
 
-fn expected(goals: &Goals, pairs: &Pairs, z: &Table, place: u32) -> Found {
+pub fn expected(goals: &Goals, pairs: &Pairs, z: &Table, place: u32) -> Found {
     let path = path_of(goals, pairs, u64::from(place));
     assert_eq!(
         goals.position(&path),
@@ -56,6 +56,13 @@ fn expected(goals: &Goals, pairs: &Pairs, z: &Table, place: u32) -> Found {
             .children
             .iter()
             .map(|c| pairs.goal_of[&Rc::as_ptr(c)] as u8)
+            .collect(),
+        places: (0..node.children.len())
+            .map(|k| {
+                let mut child = path.clone();
+                child.push(k);
+                goals.position(&child) as u32
+            })
             .collect(),
     }
 }
@@ -224,9 +231,14 @@ fn a_goal_of_31_subgoals_fills_the_block_to_its_last_byte_and_not_one_more() {
     let block = rig.peek(BLOCK, FIND_SIZE + 1);
     assert_eq!(found(&block[..FIND_SIZE]), want);
     assert_eq!(
-        block[FIND_SIZE - 1],
+        block[FIND_PLACES - 1],
         want.subgoals[30],
-        "the last byte is the 31st subgoal"
+        "the last number is the 31st subgoal"
+    );
+    assert_eq!(
+        block[FIND_SIZE - 1],
+        (want.places[30] >> 16) as u8,
+        "the last byte is the top of the 31st place"
     );
     assert_eq!(block[FIND_SIZE], MARK, "the byte after the block");
 }

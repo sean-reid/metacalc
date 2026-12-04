@@ -162,10 +162,12 @@ sb_hyp:
 	jp fm_leave
 
 ; Appends the statement in FM_SCRATCH to the store: its header, then a record of four bytes for
-; each token, the symbol id, the width, the columns before it and its spacing flags.
-; in: B = the symbol count, C = the statement's number for lib_tree.
+; each token, the symbol id, the width, the columns before it and its spacing flags. A token FFh is
+; an unknown in a put statement (fm/unk_load.inc), else a refused symbol.
+; in: B = the symbol count, C = the statement's number for lib_tree, IX = the trailer of a put.
 ; out: Z, or NZ with A = FM_ERR_LIMIT when the store is full or FM_ERR_BAD for a symbol past the
-; glyph map or a token wider than 255 pixels. Destroys all but IX and IY.
+; glyph map or a token wider than 255 pixels. IX is past the trailer bytes it read. Destroys all but
+; IY.
 ld_statement:
 	ld a,(fv_nw)
 	cp FM_MAX_STMTS
@@ -219,7 +221,7 @@ lt_token:
 	ld (fv_ip),hl
 	ld hl,fv_nsyms
 	cp (hl)
-	jp nc,lt_bad
+	jp nc,lt_unk
 	ld (fv_id),a
 	ld e,a
 	ld d,FM_SYMF>>8
@@ -254,6 +256,7 @@ lt_have:
 	ld (hl),c
 	inc hl
 	ld (fv_tokp),hl
+lt_next:
 	ld hl,fv_i
 	dec (hl)
 	jp nz,lt_token

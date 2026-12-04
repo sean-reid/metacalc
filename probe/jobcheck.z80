@@ -21,8 +21,8 @@
 ; The reference OS test builds it with JOB_WITH_SETUP defined, which includes job_setup.inc and
 ; calls it before the library is opened, to give a run the variables it needs found in place.
 ;
-; The app is four code pages and the library, as app/src/pages.inc lays them out; the reader is
-; on page 2, the kernel on page 3 and everything that calls the OS is on page 0. It runs the job
+; The app is five code pages and the library, as app/src/pages.inc lays them out; the reader is
+; on page 2, the kernel and the job on page 3 and everything that calls the OS is on page 0. It runs the job
 ; with interrupts off, as probe/kerndriver.inc does, so that a tap on ON between two steps is
 ; reported by the next kernel call and not taken by the OS.
 
@@ -103,7 +103,7 @@ j_open_ok:
 	call j_run
 j_opened:
 	ld (J_STOP), a
-	call check_end
+	call far_check_end
 	call on_release_and_clear
 	call j_report
 	bcall(_GetKey)
@@ -135,7 +135,7 @@ j_count_chunks:
 ; In: A = the library's page, DE = the number of assertions. Out: A = STOP_DONE, STOP_ON or
 ; STOP_REFUSED, with J_STATUS and J_DETAIL holding a refusal's status and B.
 j_run:
-	call check_begin
+	call far_check_begin
 	cp CK_READY
 	jr z, j_found
 	cp CK_NEED_CRC
@@ -148,7 +148,7 @@ j_found:
 j_crc:
 	call j_show_crc
 j_crc_next:
-	call check_crc_step
+	call far_check_crc_step
 	cp CK_MORE
 	jr nz, j_crc_end
 	call j_show_crc
@@ -161,7 +161,7 @@ j_crc_end:
 j_steps:
 	call j_show_check
 j_step_next:
-	call check_step
+	call far_check_step
 	cp CK_MORE
 	jr nz, j_ended
 	ld hl, J_TICK
@@ -198,7 +198,7 @@ j_show_crc:
 	call putchar
 	ld hl, s_crc
 	call putstr
-	call check_chunks
+	ld a, (ck_chunks)
 	ld l, a
 	ld h, 0
 	call putdec
@@ -215,7 +215,7 @@ j_show_check:
 	call putchar
 	ld hl, s_check
 	call putstr
-	call check_counts
+	ld hl, ck_counts
 	ld e, (hl)
 	inc hl
 	ld d, (hl)
@@ -248,7 +248,7 @@ j_report:
 j_report_table:
 	call putstr
 	call j_newline
-	call check_counts
+	ld hl, ck_counts
 	push hl
 	inc hl
 	inc hl
@@ -278,9 +278,12 @@ j_report_table:
 	add hl, de
 	ld de, s_resting
 	call j_count_line
-	call check_first
+	ld a, (ck_have_first)
 	or a
 	jr z, j_report_stop
+	ld de, (ck_first)
+	ld a, (ck_first_st)
+	ld b, a
 	push bc
 	push de
 	ld hl, s_first
@@ -366,7 +369,6 @@ s_refused:
 #include "printnum.inc"
 #include "onbreak.inc"
 #include "store.inc"
-#include "check.inc"
 #ifdef JOB_WITH_SETUP
 #include "job_setup.inc"
 #endif

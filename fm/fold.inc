@@ -22,7 +22,8 @@ fo_fresh:
 	ld (hl),0
 
 ; Rewrites width, gap and flags of every record of the selected statement from the symbols and the
-; folds, the first token's gap against flags 0 as fm_assertion wrote it.
+; folds, the first token's gap against flags 0 as fm_assertion wrote it. With fv_unk set the loop is
+; au_loop (fm/unk_apply.inc), which rewrites an unknown's records as its own.
 fo_apply:
 	call fo_table
 	jr nz,ap_table
@@ -40,6 +41,9 @@ ap_start:
 	ld a,(fv_count)
 	ld b,a
 	ld hl,(fv_tok)
+	ld a,(fv_unk)
+	or a
+	jp nz,au_loop
 ap_loop:
 	ld a,b
 	or a

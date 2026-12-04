@@ -360,6 +360,25 @@ impl Eg {
         (out.status(), out)
     }
 
+    /// eg_unbound with A, B, C, D, E and HL seeded to values the answer is not: the status and
+    /// the registers.
+    pub fn unbound(&mut self) -> (u8, Out) {
+        let mut regs = self.regs(0xA5, 0x5A5A);
+        regs.bc = 0x5A5A;
+        regs.de = 0x5A5A;
+        let out = self.call("EG_UNBOUND", regs);
+        (out.status(), out)
+    }
+
+    /// eg_hyp of hypothesis `index`, seeded as `unbound` is: the status and the registers.
+    pub fn hyp(&mut self, index: u8) -> (u8, Out) {
+        let mut regs = self.regs(index, 0x5A5A);
+        regs.bc = 0x5A5A;
+        regs.de = 0x5A5A;
+        let out = self.call("EG_HYP", regs);
+        (out.status(), out)
+    }
+
     /// Moves the workspace to `base` as TI-OS moves a variable: the old place is overwritten.
     pub fn move_to(&mut self, base: u16) {
         let ws = self.workspace();

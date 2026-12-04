@@ -106,6 +106,14 @@ fn every_key_of_the_screen_on_a_scrolling_theorem_draws_the_models_frame_on_the_
     );
 }
 
+/// The arrow keys Walker::goto presses from one row to another: Right or Left for each 5 rows and
+/// Down or Up for the rest, one frame each. Where the check stopped decides how far the unchecked
+/// theorem lies, so the walk's frames follow from the indices it found.
+fn keys_to(from: usize, to: usize) -> usize {
+    let rows = from.abs_diff(to);
+    rows / 5 + rows % 5
+}
+
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn a_theorem_opened_after_a_check_of_prop_shows_the_marks_the_check_left() {
@@ -134,10 +142,16 @@ fn a_theorem_opened_after_a_check_of_prop_shows_the_marks_the_check_left() {
     let unchecked = (0..779)
         .find(|&i| lib.is_theorem(i) && !settled(i))
         .expect("a theorem the check did not reach");
+    assert_eq!(done, 61, "the check stopped after 61 assertions");
+    assert_eq!(unchecked, 61, "the first assertion the check did not reach");
     let mut w = Walker::new(list, PROP, shipped_staged());
     w.gap = 600_000;
     let mut marks = Vec::new();
+    let mut frames = 1;
+    let mut cursor = 0;
     for n in [checked_axiom, checked_theorem, unchecked] {
+        frames += keys_to(cursor, n) + 2;
+        cursor = n;
         w.goto(n);
         w.hold_preview();
         w.open();
@@ -151,6 +165,9 @@ fn a_theorem_opened_after_a_check_of_prop_shows_the_marks_the_check_left() {
         w.back();
         w.hold_preview();
     }
+    println!(
+        "the walk of {frames} frames over rows {checked_axiom}, {checked_theorem}, {unchecked}"
+    );
     println!("title marks of the axiom, the checked theorem and the unchecked one: {marks:?}");
     let unchecked_mark = w.list.run.shell.app.label("UI_FONT_CH_3F") as u8;
     assert_ne!(marks[0], unchecked_mark, "the axiom's mark is the check's");
@@ -165,8 +182,8 @@ fn a_theorem_opened_after_a_check_of_prop_shows_the_marks_the_check_left() {
     assert_theorem_walk(
         "a theorem opened after a check of prop shows the",
         (0, 0, 3),
-        21,
-        21,
+        frames,
+        frames,
     );
 }
 
@@ -182,9 +199,7 @@ fn fold_unfold_the_soft_keys_and_clear_are_the_models_on_the_reference_os() {
     crate::theorem_keys::onto_a_folded_node(&mut w);
     assert!(w.press(ENTER, Key::Enter), "the fold is undone");
     assert!(w.press(F1, Key::F1), "and made again");
-    for (scan, key) in [(F3, Key::F3), (F4, Key::F4)] {
-        w.excursion(scan, key);
-    }
+    w.excursion();
     assert!(!w.press(F5, Key::F5), "F5 does nothing");
     w.back();
     w.hold_preview();
@@ -192,8 +207,8 @@ fn fold_unfold_the_soft_keys_and_clear_are_the_models_on_the_reference_os() {
     assert_eq!(w.list.run.top_kind(), KIND_LIBRARIES);
     assert_theorem_walk(
         "fold unfold the soft keys and clear are the mode",
-        (7, 2, 3),
-        165,
-        156,
+        (7, 2, 2),
+        163,
+        154,
     );
 }

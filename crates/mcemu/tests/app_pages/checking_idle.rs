@@ -21,16 +21,16 @@ fn scenarios(fill: Fill, lead_us: u32) -> (Vec<Sample>, Vec<Sample>) {
 
 /// The least and greatest depth and the fewest calls of each class on the stub OS, interrupts off.
 pub const STUB: [(Class, (u16, u16, usize)); 11] = [
-    (Class::StepStays, (28, 28, 100)),
-    (Class::StepRedraws, (28, 28, 2)),
+    (Class::StepStays, (36, 36, 100)),
+    (Class::StepRedraws, (36, 36, 2)),
     (Class::Chunk, (14, 14, 10)),
-    (Class::EndsCrcRun, (30, 30, 2)),
-    (Class::Finishing, (28, 28, 1)),
+    (Class::EndsCrcRun, (38, 38, 2)),
+    (Class::Finishing, (36, 36, 1)),
     (Class::AfterFinish, (10, 10, 1)),
-    (Class::StopOn, (28, 28, 1)),
-    (Class::PausedStep, (28, 28, 1)),
+    (Class::StopOn, (32, 32, 1)),
+    (Class::PausedStep, (34, 34, 1)),
     (Class::PausedRead, (28, 28, 1)),
-    (Class::FailedStep, (26, 26, 2)),
+    (Class::FailedStep, (34, 34, 2)),
     (Class::Damaged, (16, 16, 1)),
 ];
 
@@ -89,7 +89,7 @@ fn every_idle_call_of_the_checking_screen_returns_with_interrupts_on_and_the_spe
         STUB_INSIDE.map(|(c, v)| (c, v.into())).into();
     assert_eq!(inside, expected, "the depth at the return of checking_idle");
     assert_eq!(
-        deepest, 30,
+        deepest, 38,
         "the deepest call is the one that ends the CRC run"
     );
     let shell: std::collections::BTreeSet<u16> =
@@ -144,15 +144,15 @@ const LEADS_US: [u32; 7] = [250, 500, 750, 1000, 1250, 1500, 1750];
 /// The depth of each class when checking_idle returns, before the shell acts on its answer: the
 /// screen's own share, which a push around check_end at ki_leave deepens.
 const STUB_INSIDE: [(Class, [u16; 1]); 11] = [
-    (Class::StepStays, [28]),
-    (Class::StepRedraws, [28]),
+    (Class::StepStays, [36]),
+    (Class::StepRedraws, [36]),
     (Class::Chunk, [14]),
-    (Class::EndsCrcRun, [30]),
-    (Class::Finishing, [28]),
+    (Class::EndsCrcRun, [38]),
+    (Class::Finishing, [36]),
     (Class::AfterFinish, [10]),
-    (Class::StopOn, [24]),
-    (Class::PausedStep, [26]),
+    (Class::StopOn, [32]),
+    (Class::PausedStep, [34]),
     (Class::PausedRead, [16]),
-    (Class::FailedStep, [26]),
+    (Class::FailedStep, [34]),
     (Class::Damaged, [16]),
 ];

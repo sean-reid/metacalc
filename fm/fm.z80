@@ -20,7 +20,7 @@
 ; Memory, placed by app/src/ram_map.inc. FM_RAM is in bank C of the kernel's spare page
 ; KERNEL_RAM_PAGE, from KERNEL_RAM_HIGH, $1E00 bytes, which the kernel uses only inside a kernel
 ; call; fm maps the page in every public routine and keeps everything there:
-;   +$000 $100  variables (fm/ram.inc), $E4 bytes of them, among them fv_rows and fv_rwid, 32 bytes
+;   +$000 $100  variables (fm/ram.inc), $EA bytes of them, among them fv_rows and fv_rwid, 32 bytes
 ;               each: the line count of each loaded statement and the width it was counted at,
 ;               current when bit 1 of the statement's header byte 7 is set
 ;   +$100 $100  fm's private stack, FM_STACK_TOP at +$200
@@ -32,7 +32,15 @@
 ;               rewrite the width, the gap and the flags of the selected statement's records
 ;               (fold.inc): a token a fold hides has width 0 and gap 0, the first token of a
 ;               folded span has the ellipsis width, its gap and flags 4 | 80h, bit 7 marking the
-;               ellipsis. A record's symbol id is kept from load: the folds and the clip never
+;               ellipsis. An unknown of a put statement is a record of its own number N, 0 to
+;               254, in the id byte, the width of "?N" in the font in use, its gap as a variable's
+;               and flags 94h: bit 4 marks it and bit 7 sends it down the ellipsis's path in the
+;               draw, which puts the codes of "?" and N's digits in the run in place of the
+;               ellipsis. While fv_unk is set a fold or a clip keeps that: a hidden unknown has width 0, gap 0
+;               and flags 94h, a shown one the width of "?N" again, and the ellipsis that takes
+;               an unknown's record, a fold's first token or the clip's cut, has flags A4h, bit 5
+;               standing for bit 4 so the next rewrite finds the unknown. A record's symbol id is
+;               kept from load: the folds and the clip never
 ;               write it, and it is reread whenever the folds are reapplied. A hidden token's
 ;               width and gap add up to 0, so ly_scan and ly_draw always fit it on the line it
 ;               follows, at any width and after a first token wider than the width, and a line
@@ -64,17 +72,22 @@
 ;   +$C80 $180  FM_FOLDS, the fold flag of each node, 0 or 1, in the same row as its FM_FIRST
 ;               entry; cleared for a statement when its table is built
 
-;   +$E00 $300  FM_TREES, the trees of the put statements, each a length word and the tree's bytes,
-;               in the order the statements were put, from the start of the store to fv_tre, the
+;   +$E00 $300  FM_TREES, the trees of the put statements, each a length word, whose bit 15 is set
+;               when the statement held an unknown, and the tree's bytes, in the order the statements were put, from the start of the store to fv_tre, the
 ;               address of its free end, which every fm_open, fm_statement, fm_assertion, fm_drop and fm_trim of
 ;               statement 0 sets to the start of the store. pw_goal builds a tree at fv_tre and fm_put takes it in;
 ;               fm_nodes reads a put statement's tree there. fv_walk, one byte of the variables, is
 ;               nonzero from an fm_drop that took over a walk until fm_open or the first node table,
 ;               and tells pw_goal that the bytes under fm are a walk's
-;               fv_gen, the last byte of the variables, goes up by exactly one at each fm_put and fm_trim that
+;               fv_gen, a byte of the variables, goes up by exactly one at each fm_put and fm_trim that
 ;               passes the open check, refused or not, and at each fm_open, fm_statement, fm_assertion and
 ;               fm_drop that reaches fm_clear, which raises it (fm_trim 0 reaches fm_clear and raises it there
 ;               only), so pw_goal_more can tell that the store moved since its start.
+; fv_unk, byte 4 of fv_nohdr, is nonzero once a put statement with an unknown is loaded, until
+; fm_open, fm_drop, a load or fm_trim 0 empties the store. A put statement's tree is not parsed
+; until fm_nodes. An unknown N and a variable token whose symbol id is N are told apart by the
+; builder's token FFh in FM_SCRATCH and by the record's bit 4, and not by fm_nodes, which
+; compares only the id bytes.
 ; FM_SCRATCH is 256 bytes in bank B, in saveSScreen after UI_VARS, for the buffers the reader's
 ; accessors write and the glyph codes of a run of tokens; it holds nothing between calls but the
 ; tokens pw_goal leaves for fm_put.
@@ -82,18 +95,21 @@
 ; Sessions. Every public routine runs as a session, as the kernel's calls do: it reads the
 ; interrupt state with ld a,i twice, turns interrupts off, reads port 5, maps the spare page, saves
 ; the old port 5 and SP in it, switches to FM_STACK and works there, and on every exit restores SP,
-; port 5 and the interrupt state. Interrupts stay off for the whole session; the longest one
-; measured is fm_open on the ring library, 484,449 T-states (81 ms at 6 MHz), then fm_nodes of its
-; largest statement, 358,365, fm_assertion of its largest assertion, 187,619, and fm_draw of a full
-; window, at most 180,804; fm_fold repeats fm_nodes with 3,300 more when the table is not built,
+; port 5 and the interrupt state. Interrupts stay off for the whole session; the longest ones
+; measured, apart from fm_fit below, are one fm_nodes of the goal of isrng with 354 tokens, the dearest on
+; ring, 536,882 T-states (89 ms at 6 MHz), then a cold fm_open on the ring library, 487,587 (81 ms),
+; fm_nodes of its largest statement, 358,365, fm_assertion of its largest assertion, 187,619, and fm_draw of a
+; full window, at most 180,804; fm_fold repeats fm_nodes with 3,300 more when the table is not built,
 ; fm_cursor alone takes 726; fm_step takes 1,282 at the median and 6,393 at worst over every node of
 ; ring's largest statement, and 1,282 and 3,254 over prop's. fm_span with no fold takes 25,147 for every
 ; node of ring's largest statement, a pass over its tokens, and 13,252 for prop's; with two outermost folds
-; stale it takes 66,926 at worst there and 33,241 over prop's, which includes the pass that applies them,
+; stale it takes 66,956 at worst there and 33,271 over prop's, which includes the pass that applies them,
 ; and with a node hidden inside a fold 33,335 and 16,808. The ignored tests that measure them assert each
 ; figure. fm_fit takes 1,273,426 T-states (212 ms) at worst over ring, 76,212 at
 ; the median, and 27,285,530 (4.5 s) on the fixture's statement of 253 nested operators, whose every
-; level takes a pass over 255 tokens; interrupts stay off throughout. fm_rows first asks whether a
+; level takes a pass over 255 tokens; interrupts stay off throughout. On a store that holds an unknown
+; the pass that applies folds calls ap_loop once a record: with unknowns for the variables of ring's
+; largest statement that pass takes 105,906 against 33,621 and fm_fit 1,364,905 against 638,540. fm_rows first asks whether a
 ; line count is kept for the statement and its width, which costs 136 T-states when none is: 33,154
 ; before and 33,290 after on the fixture's longest statement. fm_rows and fm_draw first run the
 ; pass that applies folds when the statement is stale, so the call after an fm_fold costs its figure
@@ -172,7 +188,9 @@
 ; routine destroys all registers but IY and keeps the reader's rule for ports 5 and 7 and for the
 ; interrupt state, which are the caller's again on every exit. The private stack is 256 bytes, FM_STACK
 ; to FM_STACK_TOP, and the fm variables lie right below it. The tests measure 14 bytes pushed,
-; fm_fit included, the deepest of any session they run, and 4 for fm_step, 6 for fm_span with no fold
+; fm_fit included, the deepest of any session they run on a store with no unknown, and 24 for fm_fit on
+; a store that holds one, whose fold pass goes through au_loop and un_width, where fm_clip pushes 14
+; and fm_span 12; 4 for fm_step, 6 for fm_span with no fold
 ; and 10 for fm_span with a node hidden inside a fold or with stale folds, which go through cu_prepare,
 ; fo_effective, fo_row and fo_fresh; that is a measurement and not a bound, since the reader alone may push
 ; 16 bytes below its return address.
@@ -275,7 +293,8 @@
 ;                      place at its depth. A statement the library has no tree for is one node
 ;                      over every token, depth 0, as is every statement of a library with no
 ;                      trees; a put statement's tree is read from the tree store in place of the
-;                      library and checked the same way; any build clears fv_walk; the host model, unlike fm, parses the grammar itself for a library
+;                      library and checked the same way, with FFh and the byte b after it the
+;                      unknown b, one leaf, when the statement held an unknown, and b = FFh refused; any build clears fv_walk; the host model, unlike fm, parses the grammar itself for a library
 ;                      that exports its database and stores no trees. A variable's symbol id in
 ;                      a tree is one byte, because fm_tree_node refuses a larger one. The table is
 ;                      built once and stays valid across fm_select, until the next fm_assertion,
@@ -390,18 +409,21 @@
 ;                      variables the store keeps, fv_nohdr (the eight zero bytes fv_hdr points at),
 ;                      FM_SYMF and the ready mark, besides the session's. FM_ERR_NOT_OPEN otherwise, after which fm is
 ;                      closed and the mark is FM_OWNED.
-;   fm_put        in:  B = the token count, the symbol ids in FM_SCRATCH, HL = the length of the tree
-;                      in bytes, the tree at fv_tre after a length word, in FM_TREES
+;   fm_put        in:  B = the token count, the symbol ids in FM_SCRATCH, FFh for an unknown, HL = the
+;                      length of the tree in bytes, the tree at fv_tre after a length word, in
+;                      FM_TREES, and straight after the tree one byte for each token FFh, the
+;                      unknown's number 0 to 254 in reading order, not counted in HL
 ;                 out: A = status, B = the statements in the store. Appends the statement as a load
 ;                      does: the same token records, widths, gaps, flags and the same header, but
 ;                      byte 6 holds FEh, which marks a tree in the tree store, and bit 0 of byte 7 is
-;                      clear. Writes HL as the tree's length word, and moves fv_tre past the tree.
+;                      clear. Writes HL as the tree's length word, with bit 15 set when a token was FFh,
+;                      sets fv_unk then, and moves fv_tre past the tree and not the numbers.
 ;                      The first statement put into an emptied store is the conclusion (fv_last =
 ;                      0), each later one a hypothesis, fv_nhyps = the statements less one. Selects
 ;                      nothing and builds no node table. FM_ERR_LIMIT: 32 statements or 768 tokens
 ;                      held, or the tree does not fit the 768 bytes of the tree store, which includes
-;                      a length that wraps. FM_ERR_BAD: a symbol id past the glyph map or a token
-;                      wider than 255 pixels. B = 0 puts a statement of no token: it is stored and
+;                      a length that wraps, or a number that lies past its end. FM_ERR_BAD: a symbol
+;                      id past the glyph map, a number of FFh or a token wider than 255 pixels. B = 0 puts a statement of no token: it is stored and
 ;                      counted, with status 0, no token is counted, fm_rows then gives it 0 lines and
 ;                      fm_nodes answers FM_ERR_INDEX for it. A refused call leaves the store, the counts, fv_tre and
 ;                      the selection as they were; it may have written the header slot and the
@@ -435,8 +457,9 @@
 ; ui/tables.inc), not in the files below: each is in a small file of fm/ (fm/drop.inc, fm/fm_clear.inc
 ; and the like) that says which block it sits in and lists its routines in its first lines.
 ; fm/step_body.inc is at the head of the draw page when FM_AT_PAGE_HEAD is defined (page_draw.inc)
-; and is included here otherwise. fm/cu_prepare.inc and fm/trim.inc are in the normal flow below.
-; fm/put.inc ends the file.
+; and is included here otherwise. fm/clip_apply.inc, fm/cu_prepare.inc and fm/trim.inc are in the normal flow below.
+; fm/put.inc ends the file, and fm/unk_load.inc, fm/unk_draw.inc and fm/unk_tree.inc, the routines of
+; an unknown, and fm/unk_apply.inc, the fold and clip of one, follow it.
 #include "fm/ram.inc"
 #include "fm/session.inc"
 #include "fm/open.inc"
@@ -446,6 +469,7 @@
 #include "fm/layout.inc"
 #include "fm/fold.inc"
 #include "fm/fit.inc"
+#include "fm/clip_apply.inc"
 #include "fm/clip.inc"
 #include "fm/cu_prepare.inc"
 #include "fm/cursor.inc"
@@ -460,3 +484,7 @@
 #include "fm/put.inc"
 #endif
 #include "fm/pass_body.inc"
+#include "fm/unk_load.inc"
+#include "fm/unk_draw.inc"
+#include "fm/unk_tree.inc"
+#include "fm/unk_apply.inc"

@@ -81,6 +81,16 @@ impl Trial<'_> {
         catalog: Rc<Catalog<'a>>,
         bytes: &[u8],
     ) -> Result<(Trial<'a>, Option<GoalId>), Error> {
+        Trial::open_with(catalog, bytes, true)
+    }
+
+    /// `open` with the finish switched on or off before the steps replay.
+    #[doc(hidden)]
+    pub fn open_with<'a>(
+        catalog: Rc<Catalog<'a>>,
+        bytes: &[u8],
+        finish: bool,
+    ) -> Result<(Trial<'a>, Option<GoalId>), Error> {
         let saved = |s| Error::Saved(s);
         if bytes.len() < HEADER {
             return Err(saved(Saved::Length));
@@ -108,6 +118,7 @@ impl Trial<'_> {
             .filter(|&t| catalog.db.stmt(t).kind == Kind::Theorem)
             .ok_or(saved(Saved::Theorem))?;
         let mut trial = Trial::start(catalog.clone(), theorem)?;
+        trial.finish_on = finish;
         let mut steps = Vec::with_capacity(count);
         for (i, raw) in bytes[HEADER..].as_chunks::<STEP>().0.iter().enumerate() {
             let first = raw[0] & FIRST != 0;

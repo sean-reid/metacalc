@@ -63,7 +63,7 @@ chk_find_sym:
 	scf
 	jp svc_scrub
 cfs_found:
-	ld c,(ix-5)
+	ld c,(ix-6)
 	ld a,(ix+0)
 	or a
 	jp svc_scrub
@@ -100,19 +100,71 @@ create_r_list:
 	xor a
 	jp svc_scrub
 
+; In: HL = bytes, DE = an address in the heap. Opens a gap of HL bytes there: the bytes from DE up
+; move up with their variables' data pointers, the gap holds what was there, and the heap end
+; rises. Throws E_MEMORY when fewer than HL bytes are free. Every register is junk.
+insert_mem:
+	ld (vs_size),hl
+	ld (vs_dst),de
+	call vs_init
+	call vs_free
+	ld de,(vs_size)
+	or a
+	sbc hl,de
+	ld a,E_MEMORY
+	jp c,throw
+	ld hl,(vs_dst)
+	ld de,(vs_size)
+	call vs_open_gap
+	ld bc,JUNK_BC
+	ld de,JUNK_DE
+	ld hl,JUNK_HL
+	ld a,$5A
+	jp svc_scrub
+
+; In: HL = an address in the heap, DE = bytes. Deletes the DE bytes at HL: the bytes above move
+; down with their variables' data pointers and the heap end falls. Every register is junk.
+del_mem:
+	push hl
+	push de
+	call vs_init
+	pop de
+	pop hl
+	call vs_close_gap
+	ld bc,JUNK_BC
+	ld de,JUNK_DE
+	ld hl,JUNK_HL
+	ld a,$5A
+	jp svc_scrub
+
+; Out: HL = free bytes, BC = the end of the heap, carry set when nothing is free; A and DE as they
+; were.
+mem_chk:
+	ld (vs_t0),a
+	push de
+	call vs_init
+	call vs_free
+	pop de
+	ld bc,(VS_HEAP_END)
+	ld a,h
+	or l
+	sub 1
+	ld a,(vs_t0)
+	jp svc_scrub
+
 ; In: HL = entry, DE = data pointer, B = page, as chk_find_sym left them. A call with any
 ; other value stops with E_BAD_CALL.
 del_var_arc:
 	ld (vs_ent),hl
 	push hl
 	pop ix
-	ld a,(ix-4)
+	ld a,(ix-5)
 	cp b
 	jr nz,dva_bad
-	ld a,(ix-2)
+	ld a,(ix-3)
 	cp e
 	jr nz,dva_bad
-	ld a,(ix-3)
+	ld a,(ix-4)
 	cp d
 	jr nz,dva_bad
 	ld de,(VS_VAT_LOW)
@@ -127,8 +179,8 @@ del_var_arc:
 	ld a,b
 	or a
 	jr nz,dva_entry
-	ld l,(ix-2)
-	ld h,(ix-3)
+	ld l,(ix-3)
+	ld h,(ix-4)
 	ld e,(hl)
 	inc hl
 	ld d,(hl)
@@ -163,7 +215,7 @@ au_arc:
 	ld (vs_ent),hl
 	ld a,b
 	ld (vs_page),a
-	ld a,(ix-5)
+	ld a,(ix-6)
 	add a,10
 	ld c,a
 	ld b,0
@@ -210,10 +262,10 @@ au_arc:
 	ld hl,(vs_ent)
 	push hl
 	pop ix
-	ld (ix-4),0
+	ld (ix-5),0
 	ld hl,(vs_dst)
-	ld (ix-2),l
-	ld (ix-3),h
+	ld (ix-3),l
+	ld (ix-4),h
 	ld bc,JUNK_BC
 	ld de,JUNK_DE
 	ld hl,JUNK_HL
@@ -299,10 +351,10 @@ host_archive:
 	ld hl,(vs_ent)
 	push hl
 	pop ix
-	ld (ix-4),ARC_PAGE
+	ld (ix-5),ARC_PAGE
 	ld hl,(VS_ARC_NEXT)
-	ld (ix-2),l
-	ld (ix-3),h
+	ld (ix-3),l
+	ld (ix-4),h
 	ld de,(vs_len)
 	add hl,de
 	ld (VS_ARC_NEXT),hl

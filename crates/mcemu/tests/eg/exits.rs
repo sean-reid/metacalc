@@ -51,8 +51,19 @@ fn every_exit_keeps_the_ports_and_the_interrupt_state() {
                     (nop.iff, nop.port5, nop.port7)
                 );
                 calls += 1;
+                for entry in ["EG_UNBOUND", "EG_HYP"] {
+                    let regs = eg.regs(0, 0x5A5A);
+                    let out = eg.call(entry, regs);
+                    assert_eq!(out.status(), OK);
+                    assert_eq!(
+                        (out.iff, out.port5, out.port7),
+                        (nop.iff, nop.port5, nop.port7),
+                        "{entry}"
+                    );
+                    calls += 1;
+                }
             }
         }
     }
-    assert!(calls >= 12);
+    assert!(calls >= 36);
 }

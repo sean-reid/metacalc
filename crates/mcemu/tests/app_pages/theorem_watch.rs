@@ -83,7 +83,12 @@ fn only_the_keys_own_redraw_stores_a_patch_and_a_push_a_pop_or_a_stay_leaves_0()
             1,
             "{what}: the move before it left 1"
         );
-        let got = answer(&mut walker, scan, Mask::Full);
+        let mask = if scan == F3 {
+            Mask::Exact(0)
+        } else {
+            Mask::Full
+        };
+        let got = answer(&mut walker, scan, mask);
         assert_eq!(got, (action, patch), "{what}");
     }
     let (mut walker, scan, _, old, new) = ready();
