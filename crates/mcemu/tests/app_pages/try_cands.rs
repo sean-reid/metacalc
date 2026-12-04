@@ -8,7 +8,6 @@ use crate::shellrig::F4;
 use crate::theorem_rig::*;
 use crate::try_open::plant;
 use crate::try_pending::*;
-use crate::try_screen::*;
 use crate::try_use::{appvar_in, log_name, saved};
 use mcui::{Key, SavedProof, Status};
 use std::sync::OnceLock;
