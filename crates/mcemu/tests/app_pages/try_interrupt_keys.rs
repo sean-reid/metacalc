@@ -31,7 +31,7 @@ macro_rules! twin {
 }
 
 /// Try on `two` with the scan running and six rows found, the cursor on the last.
-fn scanning(real: bool) -> (Walker, (u8, bool)) {
+pub fn scanning(real: bool) -> (Walker, (u8, bool)) {
     let mut w = opened(built(), real, number("two"));
     let mut now = (0u8, false);
     assert!(w.key(F4, Key::F4));

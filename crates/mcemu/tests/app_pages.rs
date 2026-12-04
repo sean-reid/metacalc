@@ -560,6 +560,8 @@ mod try_interrupt;
 mod try_interrupt_big;
 #[path = "app_pages/try_interrupt_keys.rs"]
 mod try_interrupt_keys;
+#[path = "app_pages/try_interrupt_watch.rs"]
+mod try_interrupt_watch;
 #[path = "app_pages/try_mark.rs"]
 mod try_mark;
 #[path = "app_pages/try_marked.rs"]
