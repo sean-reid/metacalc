@@ -181,26 +181,32 @@ fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_over_ring_s_samples(
 }
 
 /// `moved` in the replays is 37 T-states a slice for the try flag eg_apply tests.
-const FIXTURE_REPLAYS: [u32; 3] = [383_316, 6_936_388, 14_133_236];
+const FIXTURE_REPLAYS: [u32; 3] = [414_519, 7_034_707, 14_347_292];
 const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
-    (1, Account::new(381_543, 383_316, 7, 7).moved(37)),
-    (4, Account::new(14_127_473, 14_133_236, 21, 52).moved(555)),
-];
-const FIXTURE_USES: [u32; 3] = [351_459, 351_459, 568_041];
-const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
-    (0, Account::new(348_979, 351_459, 10, 6)),
-    (1, Account::new(565_561, 568_041, 10, 10)),
-];
-const RING_REPLAYS: [u32; 3] = [979_764, 11_366_346, 13_088_460];
-const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
-    (26, Account::new(977_421, 979_764, 9, 18).moved(111)),
+    (1, Account::new(381_543, 414_519, 9, 7).moved(30_744)),
     (
-        155,
-        Account::new(13_069_091, 13_088_460, 69, 240).moved(2_257),
+        4,
+        Account::new(14_127_473, 14_347_292, 23, 55).moved(214_115),
     ),
 ];
-const RING_USES: [u32; 3] = [459_888, 1_675_120, 2_274_655];
+const FIXTURE_USES: [u32; 3] = [377_426, 377_426, 605_828];
+const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
+    (0, Account::new(348_979, 377_426, 12, 8).moved(25_471)),
+    (1, Account::new(565_561, 605_828, 12, 12).moved(37_291)),
+];
+const RING_REPLAYS: [u32; 3] = [1_025_218, 11_570_354, 13_135_146];
+const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
+    (26, Account::new(977_421, 1_025_218, 11, 19).moved(45_069)),
+    (
+        155,
+        Account::new(13_069_091, 13_135_146, 71, 240).moved(48_447),
+    ),
+];
+const RING_USES: [u32; 3] = [497_577, 1_800_009, 2_427_192];
 const RING_USES_EXACT: [(usize, Account); 2] = [
-    (56, Account::new(457_408, 459_888, 10, 10)),
-    (63, Account::new(2_272_175, 2_274_655, 10, 31)),
+    (56, Account::new(457_408, 497_577, 12, 10).moved(37_193)),
+    (
+        63,
+        Account::new(2_272_175, 2_427_192, 12, 33).moved(152_041),
+    ),
 ];

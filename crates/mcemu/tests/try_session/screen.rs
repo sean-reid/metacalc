@@ -159,7 +159,7 @@ fn the_enter_the_draw_and_the_key_leave_the_machine_as_they_found_it(real: bool)
         let (off, on) = (seen[0], seen[1]);
         assert_eq!(
             off,
-            (42, 40, 8, 38),
+            (42, 42, 8, 38),
             "interrupts off, the OS's own calls included"
         );
         for (low, high) in [(off.0, on.0), (off.1, on.1), (off.2, on.2), (off.3, on.3)] {
@@ -386,16 +386,16 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
 }
 
 const STUB_ACCOUNTS: [Account; 6] = [
-    Account::new(288_972, 289_716, 3),
-    Account::new(108_185, 109_177, 4),
+    Account::new(288_972, 297_755, 5).moved(7_543),
+    Account::new(108_185, 116_652, 4).moved(7_475),
     Account::new(4_414, 5_406, 4),
     Account::new(2_956, 2_956, 0),
     Account::new(15_093, 15_093, 0),
     Account::new(25_722, 25_722, 0),
 ];
 const REAL_ACCOUNTS: [Account; 6] = [
-    Account::new(157_106, 157_850, 3),
-    Account::new(114_069, 115_061, 4),
+    Account::new(157_106, 165_889, 5).moved(7_543),
+    Account::new(114_069, 128_420, 4).moved(13_359),
     Account::new(4_414, 5_406, 4),
     Account::new(2_956, 2_956, 0),
     Account::new(15_093, 15_093, 0),
@@ -480,8 +480,20 @@ fn the_hyps_view_and_the_notice_keys_leave_the_machine_and_use_the_stack_they_pr
     if real {
         assert_eq!(seen, [(8, 46, 42, 14, 8), (8, 46, 42, 14, 8)]);
     } else {
-        assert_eq!(seen[0], seen[1], "interrupts add nothing here");
         assert_eq!(seen[0], (8, 32, 28, 14, 8));
+        let (off, on) = (seen[0], seen[1]);
+        for (low, high) in [
+            (off.0, on.0),
+            (off.1, on.1),
+            (off.2, on.2),
+            (off.3, on.3),
+            (off.4, on.4),
+        ] {
+            assert!(
+                (low..=low + 2).contains(&high),
+                "{low} with interrupts off, {high} on, the stub's handler frame 2"
+            );
+        }
     }
 }
 twin!(

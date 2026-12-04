@@ -44,7 +44,7 @@ fn a_replay_that_fails_after_undo_closes_the_session_and_keeps_what_the_header_c
     let want = model::notice("Prove", "the saved proof is damaged");
     let mut frames = Vec::new();
     for _ in 0..200 {
-        let frame = w.list.run.next_blit();
+        let frame = crate::try_pending::next_try_blit(&mut w.list);
         let done = frame == want;
         frames.push(frame);
         if done {

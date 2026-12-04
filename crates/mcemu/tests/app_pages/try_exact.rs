@@ -59,6 +59,7 @@ pub fn start_counting(w: &mut Walker) -> u32 {
 
 /// The window of one key that draws one frame.
 pub fn exact_key(w: &mut Walker, scan: u8, key: Key) -> Exact {
+    follow_scan(&mut w.list, "before the key");
     let (before, blits) = (w.list.shown(), w.list.run.blits());
     w.list.ui.press(key);
     w.list.log.push(key);
@@ -85,6 +86,7 @@ pub fn exact_key(w: &mut Walker, scan: u8, key: Key) -> Exact {
 /// The window of a key that replays a saved proof, to the end of the blit of the first frame the live frame's phase
 /// calls settled, and the window of that frame alone, from the end of the blit before it.
 pub fn exact_replay(w: &mut Walker, scan: u8, key: Key) -> (Exact, Exact) {
+    follow_scan(&mut w.list, "before the key");
     let before = w.list.shown();
     w.list.ui.press(key);
     w.list.log.push(key);

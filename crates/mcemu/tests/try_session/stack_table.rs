@@ -31,7 +31,7 @@ pub const TABLE: &[Row] = &[
         1,
         [
             (30, "draw:tf_run_text[entry>try,try>draw]"),
-            (40, "os[entry>try,try>entry]"),
+            (42, "os[entry>try,try>entry]"),
         ],
     ),
     (
@@ -386,7 +386,11 @@ fn the_headers_state_the_stack_the_table_measures() {
         assert!(screen.contains(&want), "screen_try.inc lacks: {want}");
     }
     let (cand, hyps) = (b("draw, Candidates"), b("draw, Hyps"));
-    assert_eq!(b("draw, after Use"), cand, "the Candidates draw after Use");
+    assert_eq!(
+        b("draw, after Use"),
+        (cand.0, 40),
+        "the draw after Use: as the Candidates draw on the stub OS, and on the reference OS without the list's rows"
+    );
     let want = format!(
         "{} bytes on the stub OS and {} on the reference OS in the Candidates view, {} and {} in the Hyps view,",
         cand.0, cand.1, hyps.0, hyps.1

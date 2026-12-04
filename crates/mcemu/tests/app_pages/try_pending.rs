@@ -35,20 +35,19 @@ fn rank(phase: u8) -> u8 {
     if phase == SETTLED { u8::MAX } else { phase }
 }
 
-/// The top frame, read without running the machine on to rest.
+/// The top frame, read from RAM page 1 without running the machine on to rest, whatever bank the OS has mapped.
 pub fn live_frame(w: &mut Walker) -> Vec<u8> {
-    let app = &mut w.list.run.shell.app;
-    let stack = app.label("SCR_STACK");
-    let count = app.m.read_ram(app.label("scr_count"), 1)[0].max(1);
-    app.m.read_ram(stack + 16 * u16::from(count - 1), 16)
+    live_frame_of(&mut w.list)
 }
 
 /// The top frame of a lister, as `live_frame` reads a walker's.
 pub fn live_frame_of(list: &mut Lister) -> Vec<u8> {
-    let app = &mut list.run.shell.app;
-    let stack = app.label("SCR_STACK");
-    let count = app.m.read_ram(app.label("scr_count"), 1)[0].max(1);
-    app.m.read_ram(stack + 16 * u16::from(count - 1), 16)
+    let (stack, count) = {
+        let app = &list.run.shell.app;
+        (app.label("SCR_STACK"), app.label("scr_count"))
+    };
+    let count = list.run.peek(count, 1)[0].max(1);
+    list.run.peek(stack + 16 * u16::from(count - 1), 16)
 }
 
 /// The scan of the settled Try screen on top, as the frame's phase byte and the block in MCWORK say: the entries found,
@@ -61,6 +60,84 @@ pub fn scan_state(list: &mut Lister) -> Option<(u8, bool, bool)> {
     let (_, work) = crate::try_use::appvar_in(list, "MCWORK")?;
     let block = list.run.shell.app.label("EG_SIZE") as usize;
     Some((work[block + 2], work[block + 3] != 0, work[block + 6] != 0))
+}
+
+/// The next blit of a Try screen, whose frame is the replay's busy mark when its phase says so, a patch of the title
+/// row, declared as the idle frame it is.
+pub fn next_try_blit(list: &mut Lister) -> Vec<u8> {
+    list.run.reach_blit();
+    let live = live_frame_of(list);
+    if live[0] == crate::try_screen::KIND_TRY && live[PHASE] == MARKED {
+        list.run.shell.expect_idle_frame();
+    }
+    list.run.pass_blit()
+}
+
+/// Lets the scan of a settled Try screen run to its end, each frame it draws declared as an idle frame and none compared.
+#[track_caller]
+pub fn drain_scan(list: &mut Lister, what: &str) {
+    list.run.shell.forget_model();
+    for n in 0.. {
+        assert!(n < 3_000, "{what}: the scan does not end");
+        if !matches!(scan_state(list), Some((_, false, _))) {
+            break;
+        }
+        list.run.reach_blit();
+        list.run.shell.expect_idle_frame();
+        list.run.pass_blit();
+    }
+    list.run.run(300_000);
+}
+
+/// Whether the settled Try screen on top never scanned its goal: the term is one the engine refuses or the arities do not
+/// pack, and the list area is blank where the model lists what fits. A bare unknown says "not known yet" and is compared.
+pub fn unscanned(list: &mut Lister) -> bool {
+    if scan_state(list).is_none() {
+        return false;
+    }
+    let (_, work) = crate::try_use::appvar_in(list, "MCWORK").expect("the workspace");
+    let block = list.run.shell.app.label("EG_SIZE") as usize;
+    work[block + 3] == 2 && work[block + 7] == 0
+}
+
+/// The scan's done byte in MCWORK: 0 while it runs, 1 once it ended, 2 for a goal it never ran for.
+pub fn done_byte(list: &mut Lister) -> u8 {
+    let (_, work) = crate::try_use::appvar_in(list, "MCWORK").expect("the workspace");
+    work[list.run.shell.app.label("EG_SIZE") as usize + 3]
+}
+
+thread_local! {
+    static WINDOW_CALLS: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
+    static LIST_UNCOMPARED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Notes the far calls to the engine counted so far as those of the window that has just ended, before the scan's slices that
+/// run after it add theirs.
+pub fn note_window_calls(list: &mut Lister) {
+    let calls = list.run.far_calls();
+    WINDOW_CALLS.with(|c| c.set(Some(calls)));
+}
+
+/// The far calls noted at the end of the last window, once.
+pub fn take_window_calls() -> Option<u32> {
+    WINDOW_CALLS.with(std::cell::Cell::take)
+}
+
+/// Says that the test on this thread plants a status table the model does not hold, so the marks of the candidate rows
+/// differ between the two and the list area is left out of every comparison.
+pub fn leave_the_list_uncompared(on: bool) {
+    LIST_UNCOMPARED.with(|c| c.set(on));
+}
+
+/// `frame` with the list area blanked when the goal was never scanned or the test leaves the list uncompared, so that
+/// it compares with the model's.
+pub fn without_unscanned_list(list: &mut Lister, frame: &[u8]) -> Vec<u8> {
+    let mut frame = frame.to_vec();
+    if unscanned(list) || LIST_UNCOMPARED.with(std::cell::Cell::get) {
+        let rows = usize::from(live_frame_of(list)[9]);
+        frame[12 * 8 * (2 + rows)..12 * 56].fill(0);
+    }
+    frame
 }
 
 /// One frame the scan drew: the frame, the entries found when it was drawn and whether the title showed the mark.
@@ -76,6 +153,8 @@ pub struct ScanFrame {
 #[track_caller]
 pub fn follow_scan(list: &mut Lister, what: &str) -> Vec<ScanFrame> {
     let mut seen = Vec::new();
+    let mut shown: Option<Vec<u8>> = None;
+    list.run.shell.forget_model();
     for n in 0.. {
         assert!(n < 3_000, "{what}: the scan does not end");
         if !matches!(scan_state(list), Some((_, false, _))) {
@@ -88,8 +167,16 @@ pub fn follow_scan(list: &mut Lister, what: &str) -> Vec<ScanFrame> {
         list.ui.set_filling_mark(mark);
         let want = list.shown();
         list.run.shell.expect_idle_frame();
+        if let Some(before) = shown.take() {
+            list.run.shell.expect_model(before, want.clone());
+        }
         let frame = list.run.pass_blit();
-        same_frame(&format!("{what}: scan frame {n}"), &frame, &want);
+        let (got, wanted) = (
+            without_unscanned_list(list, &frame),
+            without_unscanned_list(list, &want),
+        );
+        same_frame(&format!("{what}: scan frame {n}"), &got, &wanted);
+        shown = Some(want.clone());
         seen.push(ScanFrame {
             frame,
             found,
@@ -100,7 +187,9 @@ pub fn follow_scan(list: &mut Lister, what: &str) -> Vec<ScanFrame> {
         list.run.run(300_000);
         list.ui.set_filling(None);
         let whole = list.shown();
-        same_frame(what, &list.run.frame(), &whole);
+        let (got, whole) = (list.run.frame(), without_unscanned_list(list, &whole));
+        let got = without_unscanned_list(list, &got);
+        same_frame(what, &got, &whole);
     }
     seen
 }
@@ -134,9 +223,13 @@ pub fn settled_scan_of(
 ) -> (Vec<Vec<u8>>, Vec<u8>, Vec<ScanFrame>) {
     let (mut frames, mut phases) = (Vec::new(), Vec::new());
     for _ in 0..40 {
-        let frame = w.list.run.next_blit();
+        w.list.run.reach_blit();
         let live = live_frame(w);
         let phase = live[PHASE];
+        if phase == MARKED {
+            w.list.run.shell.expect_idle_frame();
+        }
+        let frame = w.list.run.pass_blit();
         let n = usize::from(live[2]) | usize::from(live[3]) << 8;
         if phase != SETTLED {
             let mark = phase == MARKED;
@@ -158,7 +251,21 @@ pub fn settled_scan_of(
         }
     }
     assert_eq!(phases.last(), Some(&SETTLED), "{what}: never settled");
-    same_frame(what, frames.last().expect("a frame"), want);
+    if matches!(scan_state(&mut w.list), Some((_, true, _))) {
+        w.list.ui.set_filling(None);
+        let (whole, got) = (w.list.shown(), frames.last().expect("a frame"));
+        let (whole, got) = if unscanned(&mut w.list) || LIST_UNCOMPARED.with(std::cell::Cell::get) {
+            (
+                without_unscanned_list(&mut w.list, &whole),
+                without_unscanned_list(&mut w.list, got),
+            )
+        } else {
+            (whole, got.clone())
+        };
+        same_frame(what, &got, &whole);
+    } else {
+        same_frame(what, frames.last().expect("a frame"), want);
+    }
     let scan = follow_scan(&mut w.list, what);
     assert_eq!(w.list.run.depth(), w.list.ui.depth(), "{what}: depth");
     (frames, phases, scan)
@@ -198,6 +305,7 @@ pub struct Replayed {
 
 /// The model has pressed `key`; the wait is on the phase byte, polled every 2,000 T-states.
 pub fn timed_replay(w: &mut Walker, scan: u8, key: Key) -> Replayed {
+    follow_scan(&mut w.list, "before the key");
     let (before, mut blits) = (w.list.shown(), w.list.run.blits());
     w.list.ui.press(key);
     w.list.log.push(key);

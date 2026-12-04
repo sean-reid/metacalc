@@ -201,17 +201,17 @@ fn fm_scratch_writers_real() {
 }
 
 /// The routines that write EG_FIXED over the scenario, by page and nearest label, sorted.
-const BLOCK_WRITERS: [&str; 26] = [
+const BLOCK_WRITERS: [&str; 27] = [
     "draw:dw_flush",
     "draw:dw_go",
     "draw:np_copy",
     "draw:tr_held",
     "draw:un_codes",
     "entry:app_dec16",
+    "entry:cs_write",
     "entry:dec_shift",
     "entry:dec_sub",
     "entry:ll_cut",
-    "entry:ll_known",
     "entry:theorem_indent",
     "entry:theorem_statement",
     "kernel:eg_apply",
@@ -228,23 +228,26 @@ const BLOCK_WRITERS: [&str; 26] = [
     "kernel:er_put",
     "reader:lr_hop2",
     "try:try_put",
+    "try:ty_scan",
 ];
 
 /// The routines that write R over the scenario, by page and nearest label, sorted.
-const R_WRITERS: [&str; 15] = [
+const R_WRITERS: [&str; 17] = [
     "draw:fit_tt_slice",
     "draw:tf_copy",
     "entry:app_dec16",
+    "entry:cs_write",
     "entry:dec_shift",
     "entry:dec_sub",
     "entry:ll_cut",
-    "entry:ll_known",
     "entry:stage_copy",
     "reader:lr_hop2",
     "reader:try_tokens",
     "reader:tt_unknown",
+    "try:tcr_plain",
     "try:try_copy",
     "try:try_draw_pending",
+    "try:try_mark_text",
     "try:try_stage",
     "try:tyh_dot",
 ];

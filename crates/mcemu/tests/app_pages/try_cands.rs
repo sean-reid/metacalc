@@ -16,9 +16,9 @@ use std::sync::OnceLock;
 const CAP: usize = 200;
 
 /// `nocand` has nothing before it that fits. `g0` to `g5` are rules whose conclusion is a variable, with 0 to 5
-/// hypotheses; `five` has those six. The 205 rules `m001` to `m205` come after it, so that `big` has 211 candidates
-/// and the list stops at 200. `bu` leaves a bare unknown. `sym` has the hypothesis its conclusion repeats, which
-/// `kl` has as its own, so that applying `sym` leaves no goal.
+/// hypotheses; `five` and `six` are theorems that fit the same goals. `sym` has the hypothesis its conclusion repeats,
+/// which `kl` has as its own, so that applying `sym` leaves no goal. The 205 rules `m001` to `m205` come after them, so
+/// that `big` has 212 candidates and the list stops at 200. `bu` leaves a bare unknown.
 fn statements() -> String {
     let mut out = String::from(
         "nocand $p |- ( ph <-> ps ) $= wph $.\n\
@@ -30,16 +30,17 @@ fn statements() -> String {
             g4 $a |- ps $. $}\n\
          ${ g5.1 $e |- ( ph -> ps ) $. g5.2 $e |- ( ps -> ph ) $. g5.3 $e |- ( ph -> ph ) $. g5.4 $e |- ( ps -> ps ) $.\n\
             g5.5 $e |- ( ph -> ( ps -> ph ) ) $. g5 $a |- ps $. $}\n\
-         five $p |- ( ch -> ch ) $= wch $.\n",
+         five $p |- ( ch -> ch ) $= wch $.\n\
+         six $p |- ( ch -> ch ) $= wch $.\n\
+         ${ sym.1 $e |- ( ph -> ph ) $. sym $a |- ( ph -> ph ) $. $}\n\
+         ${ kl.1 $e |- ( ch -> ch ) $. kl $p |- ( ch -> ch ) $= wch $. $}\n",
     );
     for i in 1..=205 {
         out += &format!("m{i:03} $a |- ps $.\n");
     }
     out += "big $p |- ( ch -> ch ) $= wch $.\n\
          ${ bu.1 $e |- ph $. bu $a |- ps $. $}\n\
-         unk $p |- ( ch -> ch ) $= wch $.\n\
-         ${ sym.1 $e |- ( ph -> ph ) $. sym $a |- ( ph -> ph ) $. $}\n\
-         ${ kl.1 $e |- ( ch -> ch ) $. kl $p |- ( ch -> ch ) $= wch $. $}\n";
+         unk $p |- ( ch -> ch ) $= wch $.\n";
     out
 }
 
@@ -82,7 +83,12 @@ fn header() -> Vec<u8> {
 
 /// The theorem screen of `theorem` with the status table and the saved proof of `steps`, if any, planted for the app and
 /// restored in the model.
-fn prepared(real: bool, theorem: &str, steps: &[(u8, u16)], marks: (&[&str], &[&str])) -> Walker {
+pub fn prepared(
+    real: bool,
+    theorem: &str,
+    steps: &[(u8, u16)],
+    marks: (&[&str], &[&str]),
+) -> Walker {
     let n = number(theorem);
     let (table, status) = table_of(marks.0, marks.1);
     let mut w = if real {
@@ -91,6 +97,7 @@ fn prepared(real: bool, theorem: &str, steps: &[(u8, u16)], marks: (&[&str], &[&
         let mut w = Walker::on_list(built(), Some((&table, &status)), 0);
         w.mirrored = false;
         crate::theorem_rig::calculator_model(&mut w.list.ui);
+        w.list.ui.set_marks(true);
         w.goto(n);
         w.open();
         w
@@ -208,8 +215,8 @@ fn two_hundred(real: bool) {
     let (_, rows) = listed(real, "big", &[], (&[], &[]));
     assert_eq!(rows.len(), CAP, "the cap");
     assert_eq!(rows[0].0, "g0");
-    assert_eq!(rows[6].0, "m001");
-    assert_eq!(rows[CAP - 1].0, format!("m{:03}", CAP - 6));
+    assert_eq!(rows[10].0, "m001");
+    assert_eq!(rows[CAP - 1].0, format!("m{:03}", CAP - 10));
 }
 
 fn none_fit(real: bool) {
@@ -243,26 +250,24 @@ fn fewer_goals_than_hypotheses(real: bool) {
     );
 }
 
-fn marks(real: bool) {
-    let _ = real;
-    let mut w = prepared(false, "five", &[], (&["g1"], &["g2"]));
-    w.list.ui.press(Key::F4);
-    w.list.log.push(Key::F4);
-    let landing = w.list.shown();
-    w.tap(F4);
-    let lib = lib_of(built());
-    settled_phases_of(&mut w, &landing, "marks", &|n| lib.label(n).to_string());
-    let rows = w.list.ui.candidates();
-    let marked: Vec<(&str, Option<char>)> = rows.iter().map(|r| (r.0.as_str(), r.2)).collect();
+/// The status table is planted on the stub OS only: the reference rig has no way to give the app one.
+#[test]
+fn marks() {
+    let (w, _) = listed(false, "kl", &[], (&["five"], &["six"]));
+    let marked: Vec<(String, Option<char>)> = w
+        .list
+        .ui
+        .candidates()
+        .into_iter()
+        .map(|r| (r.0, r.2))
+        .collect();
+    let at = |l: &str| marked.iter().position(|r| r.0 == l).expect(l);
+    assert_eq!(marked[at("five")].1, Some('?'), "unchecked");
+    assert_eq!(marked[at("six")].1, Some('\u{2717}'), "failed");
     assert_eq!(
-        &marked[..4],
-        [
-            ("g0", None),
-            ("g1", Some('?')),
-            ("g2", Some('\u{2717}')),
-            ("g3", None)
-        ],
-        "the model marks the unchecked rule and the failed one"
+        marked.iter().filter(|r| r.1.is_some()).count(),
+        2,
+        "no other candidate is marked"
     );
 }
 
@@ -282,5 +287,4 @@ both! {
     none_stub, none_real, none_fit;
     unknown_stub, unknown_real, bare_unknown;
     fewer_stub, fewer_real, fewer_goals_than_hypotheses;
-    marks_stub, marks_real, marks;
 }

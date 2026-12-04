@@ -157,8 +157,10 @@ fn refuses(real: bool, labels: &[&str], marks: &[(&str, u8)], model_refuses: boo
     refused_in(w, n, &bytes, FAILED_TEXT);
 }
 
-/// Try on a log applying `labels` with `marks` in the table opens and ends on the frame of the model over `model`.
+/// Try on a log applying `labels` with `marks` in the table opens and ends on the frame of the model over `model`, whose
+/// candidate list is left out of the comparison: the model holds no such table, so it marks no row.
 fn opens(real: bool, model: &'static Built, steps: &[(u8, u16)], marks: &[(&str, u8)]) {
+    crate::try_pending::leave_the_list_uncompared(true);
     let mut w = opened_over(real, model, marks);
     let n = number_in(rejecting(), "host");
     let (theirs, ours) = (log_for(model, steps), log_for(rejecting(), steps));
@@ -192,6 +194,7 @@ fn opens(real: bool, model: &'static Built, steps: &[(u8, u16)], marks: &[(&str,
     } else {
         same_vars("opened and left", &variables(&mut w), &before);
     }
+    crate::try_pending::leave_the_list_uncompared(false);
 }
 
 fn a_proof_applying_a_failed_theorem_is_refused(real: bool) {

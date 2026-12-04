@@ -20,7 +20,10 @@ pub const CROSSING: u32 = 248;
 /// and their acceptance. Main's count may differ: each run's own handlers are taken out of its figure. `moved` is what
 /// the head spends beyond main's figure and the calls times the crossing: the goal's token builder on the data page,
 /// whose far calls into the reader are gone, takes T-states out of each draw by the goal's syntax nodes, and a goal
-/// that holds an unknown is drawn where main drew the ellipsis row, which adds the draw of its leaves.
+/// that holds an unknown is drawn where main drew the ellipsis row, which adds the draw of its leaves. A landing on a goal
+/// also resolves the goal's key for the candidate scan (eg_goal and eg_resolve: two more engine calls) and packs the
+/// engine's arities (lib_pack), 7,543 T-states beyond the crossings on the fixture, and the Candidates draw lays out the
+/// list's rows.
 #[derive(Clone, Copy)]
 pub struct Account {
     pub main: u32,
@@ -379,6 +382,7 @@ fn a_power_down_with_the_proving_screen_up_redraws_it_as_it_was(real: bool) {
             assert!(w.key(DOWN, Key::Down));
             same_cursor(&mut w, 1, 2, 0);
         }
+        crate::try_pending::follow_scan(&mut w.list, "before the power down");
         let (vars, frame) = (variables(&mut w), w.frame());
         w.list.run.run(600_000);
         w.list.run.shell.power_down();
@@ -390,7 +394,7 @@ fn a_power_down_with_the_proving_screen_up_redraws_it_as_it_was(real: bool) {
         assert_eq!(after, shown, "a letter changes nothing on the model");
         w.list.run.shell.expect_model(shown, after.clone());
         w.tap(LETTER);
-        let drawn = w.list.run.next_blit();
+        let drawn = crate::try_pending::next_try_blit(&mut w.list);
         w.list.run.run(2_000);
         assert_eq!(w.list.run.blits(), blits + 1, "one frame for the refresh");
         same_frame("after an auto power down", &drawn, &after);
@@ -412,6 +416,7 @@ fn power_down_real() {
 
 /// T-states from `scan`'s entry to scr_key to the end of the blit of the frame the key draws, on the reference OS.
 pub fn timed_key(w: &mut Walker, scan: u8, key: Key, what: &str) -> u32 {
+    crate::try_pending::follow_scan(&mut w.list, "before the key");
     let (before, blits) = (w.list.shown(), w.list.run.blits());
     w.list.ui.press(key);
     w.list.log.push(key);
@@ -426,6 +431,7 @@ pub fn timed_key(w: &mut Walker, scan: u8, key: Key, what: &str) -> u32 {
     }
     assert!(w.list.run.blits() > blits, "{what}: the frame was drawn");
     let end = w.list.run.m().clock();
+    crate::try_pending::note_window_calls(&mut w.list);
     w.list.run.run(300_000);
     end.wrapping_sub(entered.clock)
 }
@@ -454,6 +460,7 @@ impl Window {
 /// The window of `key`, tapped as `scan`, to the shell's arming of the sentinel that follows the blit's return,
 /// of the one frame it draws.
 pub fn timed_to_the_end_of_the_blit(w: &mut Walker, scan: u8, key: Key) -> Window {
+    crate::try_pending::follow_scan(&mut w.list, "before the key");
     let (before, blits) = (w.list.shown(), w.list.run.blits());
     w.list.ui.press(key);
     w.list.log.push(key);
@@ -501,19 +508,23 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
         (
             "the view switch",
             switch,
-            Account::new(361_119, 361_875, 12, 6).moved(-2_220),
+            Account::new(361_119, 376_372, 12, 7).moved(12_277),
         ),
-        ("a cursor move", step, Account::new(44_531, 44_779, 1, 1)),
+        (
+            "a cursor move",
+            step,
+            Account::new(44_531, 44_800, 1, 1).moved(21),
+        ),
         (
             "a page move",
             page,
-            Account::new(212_576, 212_579, 5, 6).moved(-1_237),
+            Account::new(212_576, 212_614, 5, 6).moved(-1_202),
         ),
         ("a notice", notice, Account::new(118_567, 118_567, 0, 3)),
         (
             "CLEAR on the notice",
             back,
-            Account::new(417_393, 417_800, 12, 9).moved(-2_569),
+            Account::new(417_393, 417_970, 12, 9).moved(-2_399),
         ),
     ];
     for (what, got, account) in keys {

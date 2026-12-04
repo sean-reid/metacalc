@@ -23,10 +23,12 @@ type Sample = (u32, u32, usize);
 
 /// What `window` costs and how many engine calls it makes.
 fn counted(w: &mut Walker, n: usize, window: impl FnOnce(&mut Walker) -> u32) -> Sample {
+    follow_scan(&mut w.list, "before the window");
     w.list.run.count_far_calls(TRY_PAGE, "far_page3");
     let before = w.list.run.far_calls();
     let cost = window(w);
-    (cost, w.list.run.far_calls() - before, n)
+    let end = take_window_calls().unwrap_or_else(|| w.list.run.far_calls());
+    (cost, end - before, n)
 }
 
 /// The median, the 99th percentile and the worst of `all`, printed, with the engine calls in the samples that give the
@@ -63,6 +65,20 @@ fn figures(what: &str, all: Vec<Sample>) -> ([u32; 3], [u32; 2]) {
     (got, [median.1, worst.1])
 }
 
+/// The model holds the proof the last close planted for `n` after the app's log is deleted; a proof with no step makes
+/// it open the theorem as a new one, which is what the app does.
+fn as_new(w: &mut Walker, sweep: &Sweep, n: usize) {
+    let mut h = lib_of(sweep.built).crc().to_le_bytes().to_vec();
+    h.splice(0..0, *b"MCTP\x01");
+    w.list
+        .ui
+        .restore_proof(mcui::SavedProof {
+            library: 0,
+            bytes: crate::try_use::saved(&h, n, 0xFF, &[]),
+        })
+        .expect("the model takes a proof with no step as a new one");
+}
+
 #[derive(Default)]
 struct Series {
     fresh: Vec<Sample>,
@@ -91,7 +107,9 @@ fn the_keys_of_the_proving_screen_cost_what_they_print_over_ring_s_own_proofs() 
         &|i| i % EVERY == 0,
         &mut |w, _, c| {
             let n = c.theorem;
-            s.fresh.push(counted(w, n, timed_try));
+            as_new(w, &sweep, n);
+            let (cost, calls) = timed_try_counted(w);
+            s.fresh.push((cost, calls, n));
             assert!(w.key(CLEAR, Key::Clear), "CLEAR leaves a new proof");
             plant_prefix(w, c);
             w.list.run.count_far_calls(TRY_PAGE, "far_page3");
@@ -149,20 +167,29 @@ fn the_keys_of_the_proving_screen_cost_what_they_print_over_ring_s_own_proofs() 
 /// polled. The test of exact windows beside this one gives the sample at the median and at the worst of each series
 /// a window that ends at the instruction after the blit, whose branch less main is exactly the calls times 248.
 const PINS: [(&str, [u32; 3]); 8] = [
-    ("Try on a new proof", [528571, 1015246, 1957942]),
-    ("Try on a saved proof", [874611, 7961259, 13659896]),
-    ("the final draw", [215055, 958660, 1503025]),
-    ("the Hyps key", [498610, 1921681, 2894096]),
-    ("a move in the Hyps list", [22208, 470476, 641191]),
-    ("Use", [358228, 1283075, 2584986]),
-    ("Undo by restore", [305880, 1035355, 1584131]),
-    ("CLEAR with a step", [420171, 1652126, 1806772]),
+    ("Try on a new proof", [568_837, 1_083_673, 2_072_120]),
+    ("Try on a saved proof", [920_636, 7_947_125, 13_637_187]),
+    ("the final draw", [229_099, 970_524, 1_517_486]),
+    ("the Hyps key", [498_567, 1_921_790, 2_894_266]),
+    ("a move in the Hyps list", [24_210, 470_511, 641_226]),
+    ("Use", [392_298, 1_371_161, 2_739_472]),
+    ("Undo by restore", [345_954, 1_109_859, 1_692_730]),
+    ("CLEAR with a step", [428_144, 1_652_126, 1_806_772]),
 ];
 
 /// The engine calls, far calls from page 4 to the engine's page, in the sample that gives the median and in the one that
 /// gives the worst of each series.
 const CALLS: [[u32; 2]; 8] = [
-    [7, 7],
+    [9, 9],
+    [11, 54],
+    [4, 4],
+    [8, 8],
+    [1, 3],
+    [12, 12],
+    [8, 8],
+    [0, 0],
+]; 8] = [
+    [9, 9],
     [10, 52],
     [4, 4],
     [8, 8],
@@ -199,6 +226,7 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
         &|i| i % EVERY == 0,
         &mut |w, _, c| {
             let n = c.theorem;
+            as_new(w, &sweep, n);
             all[0].push((n, exact_key(w, F4, Key::F4)));
             assert!(w.key(CLEAR, Key::Clear), "CLEAR leaves a new proof");
             plant_prefix(w, c);
@@ -240,44 +268,44 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
 /// unknown has main's ellipsis row in its main figure and the goal's draw in `moved`; one that does not has the
 /// builder's saving, a negative `moved`.
 const EXACT: [(usize, usize, Account); 16] = [
-    (0, 33, Account::new(590_439, 590_134, 7, 11).moved(-2_041)),
+    (0, 33, Account::new(590_439, 628_326, 9, 12).moved(35_655)),
     (
         0,
         148,
-        Account::new(2_009_232, 1_999_016, 7, 27).moved(-11_952),
+        Account::new(2_009_232, 2_110_822, 9, 29).moved(99_358),
     ),
-    (1, 98, Account::new(859_399, 861_191, 10, 15).moved(-688)),
+    (1, 98, Account::new(859_399, 899_382, 12, 16).moved(37_007)),
     (
         1,
         147,
-        Account::new(13_211_714, 13_443_089, 52, 245).moved(218_479),
+        Account::new(13_211_714, 13_419_713, 54, 245).moved(194_607),
     ),
     (
         2,
         118,
-        Account::new(1_165_303, 1_163_626, 8, 21).moved(-3_661),
+        Account::new(1_165_303, 1_219_366, 10, 22).moved(51_583),
     ),
     (
         2,
         159,
-        Account::new(4_016_393, 4_177_712, 42, 76).moved(150_903),
+        Account::new(4_016_393, 4_215_581, 44, 77).moved(188_276),
     ),
-    (3, 5, Account::new(498_252, 594_886, 10, 12).moved(94_154)),
+    (3, 5, Account::new(498_252, 595_093, 10, 12).moved(94_361)),
     (
         3,
         146,
-        Account::new(2_045_663, 2_028_936, 12, 35).moved(-19_703),
+        Account::new(2_045_663, 2_029_106, 12, 35).moved(-19_533),
     ),
-    (4, 32, Account::new(44_534, 44_782, 1, 1)),
-    (4, 86, Account::new(501_299, 498_171, 3, 11).moved(-3_872)),
-    (5, 19, Account::new(367_777, 369_080, 10, 8).moved(-1_177)),
+    (4, 32, Account::new(44_534, 44_803, 1, 1).moved(21)),
+    (4, 86, Account::new(501_299, 498_206, 3, 11).moved(-3_837)),
+    (5, 19, Account::new(367_777, 404_865, 12, 9).moved(34_112)),
     (
         5,
         126,
-        Account::new(1_159_013, 1_153_363, 10, 19).moved(-8_130),
+        Account::new(1_159_013, 1_235_869, 12, 20).moved(73_880),
     ),
-    (6, 112, Account::new(265_736, 381_071, 6, 8).moved(113_847)),
-    (6, 118, Account::new(569_910, 567_696, 6, 12).moved(-3_702)),
+    (6, 112, Account::new(265_736, 419_864, 8, 9).moved(152_144)),
+    (6, 118, Account::new(569_910, 623_426, 8, 12).moved(51_532)),
     (7, 53, Account::new(484_883, 484_883, 0, 9)),
     (7, 157, Account::new(1_869_087, 1_869_087, 0, 11)),
 ];

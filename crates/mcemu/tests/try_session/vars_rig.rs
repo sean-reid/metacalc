@@ -223,11 +223,23 @@ pub struct Account {
     pub main: u32,
     pub head: u32,
     pub calls: u32,
+    pub moved: i32,
 }
 
 impl Account {
     pub const fn new(main: u32, head: u32, calls: u32) -> Self {
-        Account { main, head, calls }
+        Account {
+            main,
+            head,
+            calls,
+            moved: 0,
+        }
+    }
+
+    /// What the head spends beyond main's figure and the calls' crossings: a landing on a goal resolves the goal's key for
+    /// the scan, two more engine calls, and packs the engine's arities.
+    pub const fn moved(self, by: i32) -> Self {
+        Account { moved: by, ..self }
     }
 
     /// The head less main is the calls times the crossing exactly, the calls counted in the window are those the
@@ -243,9 +255,9 @@ impl Account {
             "{what}: the engine calls in the window"
         );
         assert_eq!(
-            self.head - self.main,
-            self.calls * CROSSING,
-            "{what}: the head less main is the calls times {CROSSING}"
+            i64::from(self.head) - i64::from(self.main),
+            i64::from(self.calls * CROSSING) + i64::from(self.moved),
+            "{what}: the head less main is the calls times {CROSSING} and what moved"
         );
         assert_eq!(measured, self.head, "{what}: T-states measured");
     }

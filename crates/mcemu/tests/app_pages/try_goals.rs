@@ -8,7 +8,7 @@ use crate::app::*;
 use crate::shellrig::F4;
 use crate::theorem_rig::*;
 use crate::try_open::plant;
-use crate::try_pending::{PHASE, SETTLED, live_frame, settled_phases_of};
+use crate::try_pending::{PHASE, SETTLED, done_byte, drain_scan, live_frame, settled_phases_of};
 use crate::try_screen::*;
 use crate::try_use::{FRAME_GOAL, log_name, saved};
 use mcui::{Key, SavedProof};
@@ -147,13 +147,13 @@ pub fn opened_unchecked(
     let (mut w, want) = pressed(real, theorem, steps);
     let mut last = Vec::new();
     for _ in 0..200 {
-        last = w.list.run.next_blit();
+        last = crate::try_pending::next_try_blit(&mut w.list);
         if live_frame(&mut w)[PHASE] == SETTLED {
             break;
         }
     }
     assert_eq!(live_frame(&mut w)[PHASE], SETTLED, "the replay settles");
-    w.list.run.run(300_000);
+    drain_scan(&mut w.list, "the open");
     let shown = shown_by(&mut w, steps.len());
     println!("{theorem} {} steps: {shown:?}", steps.len());
     (w, shown, last, want)
@@ -217,11 +217,21 @@ fn a_goal_that_folds_to_two_rows_holds_its_unknowns(real: bool) {
 /// `r9` adds 15 bytes a step and `r6` 3: 12 and 3 steps on a goal of 3 bytes make 192, on one of 4 make 193.
 fn the_term_room_ends_at_192_bytes(real: bool) {
     let chain = steps(&[("r9", 12), ("r6", 3)]);
-    let (_, at) = opened_with(real, "t0", &chain);
+    let (mut at_walker, at) = opened_with(real, "t0", &chain);
     assert_eq!((at.bytes, at.tlen), (192, 192), "{at:?}");
     assert_eq!(at.tokens.len(), 6 + 10 * 12 + 2 * 3);
     assert_eq!(at.rows, 2);
-    let (_, over) = opened_with(real, "t1", &chain);
+    assert_eq!(
+        done_byte(&mut at_walker.list),
+        1,
+        "a goal of 192 bytes is scanned"
+    );
+    let (mut over_walker, over) = opened_with(real, "t1", &chain);
+    assert_eq!(
+        done_byte(&mut over_walker.list),
+        2,
+        "a goal of 193 bytes is never scanned"
+    );
     assert_eq!((over.bytes, over.tlen, over.rows), (193, 0, 1), "{over:?}");
     assert_eq!(over.tokens.len(), 7 + 10 * 12 + 2 * 3);
 }

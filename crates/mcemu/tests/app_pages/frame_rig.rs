@@ -194,6 +194,11 @@ impl Shell {
         self.expect_mask(Mask::Idle);
     }
 
+    /// Drops the frame pair a key declared, for a frame that came without anyone checking it at its blit.
+    pub fn forget_model(&mut self) {
+        self.notes.model = None;
+    }
+
     /// Runs on until the frame the app has begun is done: the blit has returned and the shell has reached
     /// app_idle, after the sentinel is armed. Nothing runs when no frame is under way. A host
     /// call must not be made before this, since a partial blit points SP into the canvas's variables.

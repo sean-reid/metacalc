@@ -119,7 +119,7 @@ fn a_saved_proof_costs_what_it_prints_on_the_fixture() {
         assert_eq!(calls[0], 4, "{steps} steps: the final draw's calls");
         assert_eq!(
             calls[1],
-            if steps == 1 { 8 } else { 40 },
+            if steps == 1 { 10 } else { 42 },
             "{steps} steps: the whole"
         );
         for (what, (got, want)) in ["final draw", "total"].iter().zip(p.iter().zip(polled)) {
@@ -170,16 +170,16 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
 /// longest proof's goal is a term nested 33 deep). Undo lands on the goal before, which holds none, so its `moved`
 /// is the builder's saving.
 const EXACT_ONE: [Account; 4] = [
-    Account::new(485_279, 602_131, 8, 11).moved(114_868),
-    Account::new(229_718, 346_300, 7, 6).moved(114_846),
-    Account::new(408_053, 398_368, 10, 8).moved(-12_165),
-    Account::new(252_621, 242_170, 7, 4).moved(-12_187),
+    Account::new(485_279, 630_140, 10, 11).moved(142_381),
+    Account::new(229_718, 374_254, 9, 6).moved(142_304),
+    Account::new(408_053, 422_946, 12, 8).moved(11_917),
+    Account::new(252_621, 266_693, 9, 4).moved(11_840),
 ];
 const EXACT_LONG: [Account; 4] = [
-    Account::new(3_558_682, 8_688_159, 40, 79).moved(5_119_557),
-    Account::new(2_956_388, 8_085_595, 39, 68).moved(5_119_535),
-    Account::new(3_120_991, 7_954_304, 41, 70).moved(4_823_145),
-    Account::new(2_845_316, 7_677_863, 38, 65).moved(4_823_123),
+    Account::new(3_558_682, 8_760_304, 42, 80).moved(5_191_206),
+    Account::new(2_956_388, 8_223_501, 41, 70).moved(5_256_945),
+    Account::new(3_120_991, 8_023_013, 43, 72).moved(4_891_358),
+    Account::new(2_845_316, 7_812_333, 40, 67).moved(4_957_097),
 ];
 
 /// The open, first call and last call of Try on a saved proof of one step and of the longest: main's figure, the head's,
@@ -187,22 +187,22 @@ const EXACT_LONG: [Account; 4] = [
 /// entry, so they are exact. None draws the goal. `moved` is what eg_start (22) and a step of eg_apply (37 in the
 /// last call) spend on the try flag.
 const IDLE_ONE: [Account; 3] = [
-    Account::new(256_921, 257_191, 1, 5).moved(22),
+    Account::new(256_921, 257_246, 1, 5).moved(77),
     Account::new(0, 0, 0, 0),
     Account::new(0, 0, 0, 0),
 ];
 const IDLE_LONG: [Account; 3] = [
-    Account::new(485_529, 485_799, 1, 9).moved(22),
-    Account::new(118_125, 118_125, 0, 2),
-    Account::new(105_973, 106_258, 1, 2).moved(37),
+    Account::new(485_529, 485_854, 1, 9).moved(77),
+    Account::new(118_125, 52_309, 0, 1).moved(-65_816),
+    Account::new(105_973, 106_263, 1, 1).moved(42),
 ];
 /// The final draw and the total of Try on a saved proof of one step and of the longest, measured. Both end at the first
 /// 2,000 T-state poll after the blit starts, so they are polled; the windows of `exact_saved` give the account of the total.
 /// The final draw is of a goal that holds an unknown, which main drew as the ellipsis row (94,466 and 205,046 there).
-const PARTS_ONE: [u32; 2] = [211_001, 540_737];
-const PARTS_LONG: [u32; 2] = [5_341_455, 8_708_700];
+const PARTS_ONE: [u32; 2] = [225_158, 568_993];
+const PARTS_LONG: [u32; 2] = [5_353_192, 8_780_437];
 /// Undo by replay of the longest, measured at the same poll.
-const UNDO_LONG: u32 = 7_962_490;
+const UNDO_LONG: u32 = 8_033_019;
 
 /// The saved logs of every `every`th theorem of ring from the model's own driver.
 fn ring_logs(every: usize) -> Vec<(usize, Vec<(u8, u16)>)> {
@@ -359,7 +359,7 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
 /// replay does not include that draw, so 19 of them show no mark where 8 did.
 const PINS: (usize, [u32; 3], [u32; 3]) = (
     180,
-    [912_874, 4_652_181, 12_778_491],
-    [810_215, 4_324_718, 12_942_213],
+    [914_837, 4_585_980, 12_749_402],
+    [852_409, 4_296_788, 12_983_976],
 );
-const COUNTS: [usize; 8] = [43, 4, 0, 0, 48, 19, 0, 0];
+const COUNTS: [usize; 8] = [43, 4, 0, 0, 52, 23, 0, 0];
