@@ -85,7 +85,9 @@
 ;                      eg_rollback instead of keeping it.
 ;                      0: E = the goals the step would leave open, the assertion's essential hypotheses
 ;                      less those eg_close_equal closes against a hypothesis of the theorem. A step the
-;                      distinct variable rules would refuse answers 0, because they are not looked at;
+;                      distinct variable rules would refuse answers 0, because they are not looked at, and so
+;                      does one whose disjoint pairs eg_conds_add would refuse (a failed read, a symbol that is
+;                      not a variable of the statement);
 ;                      EG_CAP_GOALS, EG_CAP_UNKNOWNS, EG_CAP_HEAP or EG_CAP_CONDS: E = the assertion's number
 ;                      of essential hypotheses, which the caps are met before the unification knows, so a
 ;                      caller that lists an assertion for its shape lists it with this count;

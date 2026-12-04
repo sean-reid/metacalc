@@ -323,7 +323,7 @@
 ;                          5 for a bound at or above the assertion count, which the last assertion
 ;                          never needs, or a next above the bound; 13 for a library with more than 127
 ;                          syntax axioms or an arity above 15 in the table's entries for them, which a caller
-;                          shows as an empty list; 3 for rows of the trees section that are not rising, are more
+;                          shows as an empty list; 3 for rows of the trees section that fall (a row equal to the one before is an empty group, skipped), are more
 ;                          than 16 KB apart or pass the section's end, a fourth byte that is not 0 in
 ;                          a row, a tree whose header runs past its chunk or the next row, or a tree
 ;                          that runs out of its chunk, as the reader refuses them everywhere else.
@@ -344,14 +344,14 @@
 ;                          The trees section is read in place: the row of each assertion and the row of
 ;                          the next give its group, whose headers are stepped to the last. The goal and
 ;                          the arities, packed four bits each, are first copied to LIB_BOUNCE, the goal
-;                          from its start and the table after its 192nd byte, which is all of the 256
-;                          bytes, so a call writes the whole bounce buffer and no other byte of the spare
-;                          page. Interrupts are off from the copies to the return, and the stack is not
+;                          from its start and the table at its 193rd byte, 64 bytes, so a call writes the
+;                          goal's length of bytes and the last 64 of the bounce buffer and no other byte of
+;                          the spare page. Interrupts are off from the copies to the return, and the stack is not
 ;                          used between the port 5 write that maps the spare page and the one that puts
 ;                          the caller's back, in the loop either: bank B shows the library page or the
 ;                          caller's RAM by turns, so the loop keeps what it needs in the state block's
 ;                          scratch (lr_bufp, lr_scratch, lr_cn, lr_len, lr_cnt, lr_n, lr_sr, lr_q, lr_tr,
-;                          lr_ent, lr_sbase, lr_want, lr_n1, lr_src, lr_n2, lr_dest to lr_off, lr_old5,
+;                          lr_ent, lr_sbase, lr_want and lr_id, lr_n1, lr_src, lr_n2, lr_dest to lr_off, lr_old5,
 ;                          lr_iff, lr_page1, lr_hdr, ls_ts, ls_te) and in the shadow registers, which it
 ;                          leaves destroyed. It touches no other byte of the state block, not the
 ;                          descriptor, the record window or the directory cache, and writes the caller's

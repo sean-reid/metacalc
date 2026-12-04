@@ -45,14 +45,27 @@ pub const ST_BAD: u8 = 3;
 pub const ST_CLOSED: u8 = 4;
 pub const ST_INDEX: u8 = 5;
 
+thread_local! {
+    /// The labels already looked up, by the label file and the name: a call of the emulated routines
+    /// looks up a dozen, and the file is hundreds of lines.
+    static LOOKED_UP: std::cell::RefCell<std::collections::HashMap<(usize, String), u32>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
 pub fn constant_of(labels: &str, name: &str) -> u32 {
-    labels
+    let key = (labels.as_ptr() as usize, name.to_uppercase());
+    if let Some(found) = LOOKED_UP.with(|c| c.borrow().get(&key).copied()) {
+        return found;
+    }
+    let found = labels
         .lines()
         .find_map(|line| {
-            let (key, value) = line.split_once(" = ")?;
-            (key == name.to_uppercase()).then(|| u32::from_str_radix(&value[1..], 16).unwrap())
+            let (label, value) = line.split_once(" = ")?;
+            (label == key.1).then(|| u32::from_str_radix(&value[1..], 16).unwrap())
         })
-        .unwrap_or_else(|| panic!("no label {name}"))
+        .unwrap_or_else(|| panic!("no label {name}"));
+    LOOKED_UP.with(|c| c.borrow_mut().insert(key, found));
+    found
 }
 
 pub fn label_in(image: Image, name: &str) -> u16 {
