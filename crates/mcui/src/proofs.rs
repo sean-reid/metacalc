@@ -86,6 +86,9 @@ pub struct Model {
     /// The Candidates view draws its list but the cursor does not move in it and Apply gives the
     /// notice it gives when the candidates are not searched.
     pub passive: bool,
+    /// The candidate list marks the unchecked and the failed; off for a calculator that holds no
+    /// status table.
+    pub marks: bool,
 }
 
 impl Default for Model {
@@ -97,6 +100,7 @@ impl Default for Model {
             database: false,
             lagging: false,
             passive: false,
+            marks: true,
         }
     }
 }
@@ -138,6 +142,10 @@ impl Proofs {
 
     pub fn set_passive(&mut self, on: bool) {
         self.model.passive = on;
+    }
+
+    pub fn set_marks(&mut self, on: bool) {
+        self.model.marks = on;
     }
 
     pub fn set_lagging(&mut self, on: bool) {

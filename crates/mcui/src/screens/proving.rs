@@ -292,10 +292,20 @@ impl Proving {
         match &self.snap.picks {
             Picks::List(list) => list
                 .iter()
-                .map(|p| (p.label.clone(), p.new_goals, p.mark.map(Mark::glyph)))
+                .map(|p| {
+                    (
+                        p.label.clone(),
+                        p.new_goals,
+                        self.mark_of(p).map(Mark::glyph),
+                    )
+                })
                 .collect(),
             Picks::Unknown | Picks::Hidden => Vec::new(),
         }
+    }
+
+    fn mark_of(&self, pick: &crate::edit::Pick) -> Option<Mark> {
+        pick.mark.filter(|_| self.model.marks)
     }
 
     pub(crate) fn set_filling(&mut self, rows: Option<usize>) {
@@ -435,7 +445,7 @@ impl Proving {
                     for row in 0..shown {
                         let at = self.picks.top + row;
                         let pick = &list[at];
-                        let goals = match pick.mark {
+                        let goals = match self.mark_of(pick) {
                             Some(mark) => format!("{} +{}", mark.glyph(), pick.new_goals),
                             None => format!("+{}", pick.new_goals),
                         };
@@ -497,7 +507,7 @@ impl Proving {
             },
             candidate: highlighted.map(|p| p.label.clone()),
             new_goals: highlighted.map(|p| p.new_goals),
-            mark: highlighted.and_then(|p| p.mark).map(Mark::glyph),
+            mark: highlighted.and_then(|p| self.mark_of(p)).map(Mark::glyph),
             steps: self.editor.steps(),
             replayed: self.editor.replayed(),
             undone: self.editor.undone(),

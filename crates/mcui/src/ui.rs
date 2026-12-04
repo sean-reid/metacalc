@@ -234,6 +234,13 @@ impl Ui {
         }
     }
 
+    /// Whether the candidate rows carry the mark of an unchecked or failed theorem. Set it before
+    /// opening a proof.
+    #[doc(hidden)]
+    pub fn set_marks(&mut self, on: bool) {
+        self.proofs.set_marks(on);
+    }
+
     /// Whether the Candidates view only draws its list: the arrows do nothing in it and Apply gives
     /// the notice of a screen that does not search. Set it before opening a proof.
     #[doc(hidden)]
