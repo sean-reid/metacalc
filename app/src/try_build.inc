@@ -25,8 +25,10 @@
 ; state and ports 5 and 7 as the caller had them and the builder changes none: interrupts are off in the draw, the
 ; only caller. Destroys every register but IY. Stack, counted from the draw's entry as its tests count it, with the
 ; far stub's return address and the crossing's 4 bytes in it: at most 32 bytes, in the reader's read under tt_expand,
-; on both OSes, since the reader is the same code. Where the engine's term holds an unbound unknown a goal that
-; reaches 239 tokens, or fewer where the work stack is deep, is refused here and the model draws it up to its 255.
+; on both OSes, since the reader is the same code. The tokens and the work stack share the 238 bytes of APP_BUF, so a
+; goal of 239 tokens is refused (238 are drawn with nothing pending, fewer with a deep work stack) where the model's
+; caps hold 255: the calculator draws the ellipsis row and the model the goal. No goal of the replays of prop, pred or
+; ring has more than 148 tokens or 153 bytes of term.
 try_tokens:
 	xor a
 	ld (TY_IDS), a

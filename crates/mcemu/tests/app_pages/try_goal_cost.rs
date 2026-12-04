@@ -1,0 +1,202 @@
+//! What a landing on a goal that holds an unknown costs on the reference OS at 6 MHz: the last slice of a replay with the
+//! draw of the goal it lands on, and Use on a hypothesis that lands on the next goal. Each window ends at the instruction
+//! after the blit and is less the interrupt handlers and the acceptance of each, so the same code gives the same figure.
+//! Taken on the goals of try_goals.rs and, with the built libraries, on ring's samples of try_prefixes.rs and of the closes
+//! of its proofs; printed as median, 99th percentile and worst and pinned within 2% below and 1% above.
+
+use crate::list_rig::within;
+use crate::shellrig::*;
+use crate::theorem_rig::*;
+use crate::try_exact::{Exact, exact_key, exact_replay};
+use crate::try_goals::{prepared, steps};
+use crate::try_prefixes::*;
+use crate::try_screen::*;
+use crate::try_sweeps::*;
+use crate::try_views::Account;
+use mcui::Key;
+
+const MS: f64 = 6000.0;
+/// Every this many of ring's closes is taken, and those that land on a goal that holds an unknown are kept.
+const EVERY: usize = 7;
+
+/// A sample: the window, and the theorem or case it was taken on.
+type Sample = (Exact, String);
+
+/// A case's name, theorem and saved steps.
+type Case = (&'static str, &'static str, Vec<(u8, u16)>);
+
+fn holds_unknown(w: &Walker) -> bool {
+    w.list
+        .ui
+        .goal_tokens()
+        .is_some_and(|t| t.iter().any(|t| t.len() > 1 && t.starts_with('?')))
+}
+
+/// The median, the 99th percentile and the worst of the windows, printed with the sample of each and its account.
+fn figures(what: &str, all: &[Sample]) -> ([u32; 3], [usize; 2]) {
+    for (n, (e, case)) in all.iter().enumerate() {
+        println!(
+            "SAMPLE {what}: {n} {case} cost {} calls {} interrupts {}",
+            e.cost, e.calls, e.interrupts
+        );
+    }
+    let mut order: Vec<usize> = (0..all.len()).collect();
+    order.sort_by_key(|&i| (all[i].0.cost, i));
+    let at = |p: usize| order[(order.len() - 1) * p / 100];
+    let picks = [at(50), at(99), order[order.len() - 1]];
+    let got = picks.map(|i| all[i].0.cost);
+    println!(
+        "{what}: {} samples, median {} p99 {} worst {} T-states ({:.1} / {:.1} / {:.1} ms); median is sample {} ({}), worst {} ({})",
+        all.len(),
+        got[0],
+        got[1],
+        got[2],
+        f64::from(got[0]) / MS,
+        f64::from(got[1]) / MS,
+        f64::from(got[2]) / MS,
+        picks[0],
+        all[picks[0]].1,
+        picks[2],
+        all[picks[2]].1
+    );
+    (got, [picks[0], picks[2]])
+}
+
+/// The figures against their pins, and the median and the worst sample's window against its account.
+fn pinned(what: &str, all: &[Sample], pin: [u32; 3], exact: [(usize, Account); 2]) {
+    let (got, picks) = figures(what, all);
+    for (k, part) in ["median", "p99", "worst"].iter().enumerate() {
+        within(&format!("{what} {part}"), got[k], pin[k]);
+    }
+    for (pick, (ord, account)) in picks.into_iter().zip(exact) {
+        assert_eq!(pick, ord, "{what}: the sample at the median or the worst");
+        let e = all[ord].0;
+        account.holds_figures(
+            &format!("{what} sample {ord}"),
+            e.cost,
+            e.calls,
+            e.interrupts,
+        );
+    }
+}
+
+/// The last slice of the replay of each case, which lands on a goal that holds an unknown, with its draw.
+fn fixture_replays() -> Vec<Sample> {
+    let cases: [Case; 6] = [
+        ("one unknown", "t0", steps(&[("r1", 1)])),
+        ("two unknowns", "t0", steps(&[("r2", 1)])),
+        ("permuted", "t0", steps(&[("r4", 1)])),
+        ("folds", "tlong", steps(&[("r1", 3)])),
+        ("192 bytes", "t0", steps(&[("r9", 12), ("r6", 3)])),
+        ("238 tokens", "t1", steps(&[("r7", 21)])),
+    ];
+    cases
+        .into_iter()
+        .map(|(name, theorem, chain)| {
+            let mut w = prepared(true, theorem, &chain);
+            let (_, last) = exact_replay(&mut w, F4, Key::F4);
+            assert!(holds_unknown(&w), "{name}");
+            (last, name.to_string())
+        })
+        .collect()
+}
+
+/// Use on the hypothesis that closes the first of two goals, landing on the second, which holds an unknown.
+fn fixture_uses() -> Vec<Sample> {
+    let cases: [Case; 2] = [
+        ("small", "hy", steps(&[("r13", 1)])),
+        ("folds", "hl", steps(&[("r13", 1)])),
+    ];
+    cases
+        .into_iter()
+        .map(|(name, theorem, chain)| {
+            let mut w = prepared(true, theorem, &chain);
+            exact_replay(&mut w, F4, Key::F4);
+            assert!(w.key(F2, Key::F2), "{name}: the Hyps view");
+            let used = exact_key(&mut w, ENTER, Key::Enter);
+            assert_eq!(w.frame()[5], 2, "{name}: the second goal");
+            assert!(holds_unknown(&w), "{name}");
+            (used, name.to_string())
+        })
+        .collect()
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_on_the_fixture() {
+    let (replays, uses) = (fixture_replays(), fixture_uses());
+    figures("fixture replays", &replays);
+    figures("fixture uses", &uses);
+    pinned(
+        "fixture replays",
+        &replays,
+        FIXTURE_REPLAYS,
+        FIXTURE_REPLAYS_EXACT,
+    );
+    pinned("fixture uses", &uses, FIXTURE_USES, FIXTURE_USES_EXACT);
+}
+
+/// The last slice of the replay of ring's sampled prefixes whose goal holds an unknown, and Use over ring's sampled closes
+/// that land on one.
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
+fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_over_ring_s_samples() {
+    let (sweep, all, picked) = crate::try_prefixes::ring_selection();
+    let picked: Vec<&Prefix> = picked.into_iter().map(|i| &all[i]).collect();
+    let mut replays: Vec<Sample> = Vec::new();
+    each_prefix(&sweep, true, &picked, &mut |w, p| {
+        plant_prefix(w, &p.close);
+        let (_, last) = exact_replay(w, F4, Key::F4);
+        if holds_unknown(w) {
+            replays.push((last, format!("{} step {}", p.label, p.close.step)));
+        }
+        assert!(w.key(CLEAR, Key::Clear), "CLEAR leaves");
+        delete_log(w, p.close.theorem);
+    });
+    let mut uses: Vec<Sample> = Vec::new();
+    visit(
+        &sweep,
+        true,
+        0..sweep.len(),
+        &|i| i % EVERY == 0,
+        &mut |w, lib, c| {
+            plant_prefix(w, c);
+            exact_replay(w, F4, Key::F4);
+            assert!(w.key(F2, Key::F2), "the Hyps view");
+            for _ in 0..c.hyp {
+                assert!(w.key(DOWN, Key::Down));
+            }
+            let used = exact_key(w, ENTER, Key::Enter);
+            if w.list.run.top_kind() == KIND_TRY && holds_unknown(w) {
+                uses.push((used, format!("{} step {}", lib.label(c.theorem), c.step)));
+            }
+            assert!(w.key(CLEAR, Key::Clear), "CLEAR leaves");
+            delete_log(w, c.theorem);
+        },
+    );
+    figures("ring replays", &replays);
+    figures("ring uses", &uses);
+    pinned("ring replays", &replays, RING_REPLAYS, RING_REPLAYS_EXACT);
+    pinned("ring uses", &uses, RING_USES, RING_USES_EXACT);
+}
+
+const FIXTURE_REPLAYS: [u32; 3] = [383_279, 6_935_611, 14_132_681];
+const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
+    (1, Account::new(381_543, 383_279, 7, 7)),
+    (4, Account::new(14_127_473, 14_132_681, 21, 52)),
+];
+const FIXTURE_USES: [u32; 3] = [351_459, 351_459, 568_041];
+const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
+    (0, Account::new(348_979, 351_459, 10, 6)),
+    (1, Account::new(565_561, 568_041, 10, 10)),
+];
+const RING_REPLAYS: [u32; 3] = [979_653, 11_364_459, 13_086_203];
+const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
+    (26, Account::new(977_421, 979_653, 9, 18)),
+    (155, Account::new(13_069_091, 13_086_203, 69, 240)),
+];
+const RING_USES: [u32; 3] = [459_888, 1_675_120, 2_274_655];
+const RING_USES_EXACT: [(usize, Account); 2] = [
+    (56, Account::new(457_408, 459_888, 10, 10)),
+    (63, Account::new(2_272_175, 2_274_655, 10, 31)),
+];

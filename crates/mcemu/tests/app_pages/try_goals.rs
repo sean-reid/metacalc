@@ -35,6 +35,10 @@ pub const STATEMENTS: &str = "$c rv sq bgc $.\n\
     ${ r10.1 $e |- ( ph -> WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW ) $. r10 $a |- ps $. $}\n\
     ${ r11.1 $e |- ( ph -> WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW ) $. r11 $a |- ps $. $}\n\
     ${ r9.1 $e |- sq ph sq ps sq ch sq th sq ta et $. r9 $a |- et $. $}\n\
+    ${ r13.1 $e |- ( ph -> ps ) $. r13.2 $e |- ( th -> ps ) $. r13 $a |- ps $. $}\n\
+    ${ hy.1 $e |- ( ph -> ch ) $. hy $p |- ch $= wch $. $}\n\
+    ${ hl.1 $e |- ( ph -> ( ( ph /\\ ps ) -> ( ( ch \\/ th ) <-> ( ta /\\ ph ) ) ) ) $.\n\
+       hl $p |- ( ( ph /\\ ps ) -> ( ( ch \\/ th ) <-> ( ta /\\ ph ) ) ) $= wph $. $}\n\
     t0 $p |- ( ch -> ch ) $= wch $.\n\
     t1 $p |- -. ( ch -> ch ) $= wch $.\n\
     tx $p |- x = x $= vx $.\n\
@@ -89,9 +93,8 @@ impl Shown {
     }
 }
 
-/// The theorem screen of `theorem` with the saved proof of `steps` planted for the app and restored in the model, the Try
-/// key pressed and the frame the model draws for it.
-fn pressed(real: bool, theorem: &str, steps: &[(u8, u16)]) -> (Walker, Vec<u8>) {
+/// The theorem screen of `theorem` with the saved proof of `steps` planted for the app and restored in the model.
+pub fn prepared(real: bool, theorem: &str, steps: &[(u8, u16)]) -> Walker {
     let n = number(theorem);
     let bytes = saved(&header(), n, steps.len() as u8, steps);
     let mut w = opened(built(), real, n);
@@ -100,6 +103,12 @@ fn pressed(real: bool, theorem: &str, steps: &[(u8, u16)]) -> (Walker, Vec<u8>) 
         .ui
         .restore_proof(SavedProof { library: 0, bytes })
         .expect("the model takes the saved proof");
+    w
+}
+
+/// `prepared` with the Try key pressed and the frame the model draws for it.
+fn pressed(real: bool, theorem: &str, steps: &[(u8, u16)]) -> (Walker, Vec<u8>) {
+    let mut w = prepared(real, theorem, steps);
     w.list.ui.press(Key::F4);
     w.list.log.push(Key::F4);
     let want = w.list.shown();

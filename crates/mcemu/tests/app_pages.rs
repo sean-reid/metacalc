@@ -540,6 +540,8 @@ mod tick;
 mod timer_spacing;
 #[path = "app_pages/try_exact.rs"]
 mod try_exact;
+#[path = "app_pages/try_goal_cost.rs"]
+mod try_goal_cost;
 #[path = "app_pages/try_goals.rs"]
 mod try_goals;
 #[path = "app_pages/try_mark.rs"]
@@ -558,6 +560,8 @@ mod try_part_cost;
 mod try_part_frames;
 #[path = "app_pages/try_pending.rs"]
 mod try_pending;
+#[path = "app_pages/try_prefixes.rs"]
+mod try_prefixes;
 #[path = "app_pages/try_refuse.rs"]
 mod try_refuse;
 #[path = "app_pages/try_ring_cost.rs"]
