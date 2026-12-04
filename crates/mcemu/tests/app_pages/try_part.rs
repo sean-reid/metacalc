@@ -1,15 +1,17 @@
-//! What the blit of a move in the proving screen's Hyps view must send, from the rules of the partial draw
-//! (app/src/screen_try_part.inc): a move inside the page the old and the new cursor's rows, a move that
-//! changes the first shown hypothesis the list's rows, 2 plus the goal's rows to 6.
+//! What the blit of a move in the proving screen's Hyps or Candidates view must send, from the rules of the partial
+//! draw (app/src/screen_try_part.inc): a move inside the page the old and the new cursor's rows, a move that
+//! changes the first row shown the list's rows, 2 plus the goal's rows to 6.
 
 use crate::frame_rig::Mask;
 use crate::list_rig::Lister;
 use crate::shellrig::*;
 use mcui::{State, View};
 
-/// The Hyps view's place in the app's frame before a key: the cursor, the first shown and the goal's rows.
+/// The view's place in the app's frame before a key: the view (0 Candidates, 1 Hyps), the cursor, the first shown and
+/// the goal's rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Place {
+    pub view: u8,
     pub at: usize,
     pub top: usize,
     pub rows: usize,
@@ -38,13 +40,17 @@ impl Place {
     }
 }
 
-/// The place from the frame of the top screen, when it is the settled proving screen in the Hyps view.
+/// The place from the frame of the top screen, when it is the settled proving screen with a goal on it.
 pub fn place(list: &mut Lister) -> Option<Place> {
     let frame = list.run.frames().pop()?;
-    (frame[0] == super::try_screen::KIND_TRY && frame[4] == 1 && frame[6] == 1).then(|| Place {
-        at: usize::from(frame[7]),
-        top: usize::from(frame[8]),
-        rows: usize::from(frame[9]),
+    (frame[0] == super::try_screen::KIND_TRY && frame[4] == 1 && frame[5] != 0xFF).then(|| {
+        let from = if frame[6] == 1 { 7 } else { 12 };
+        Place {
+            view: frame[6],
+            at: usize::from(frame[from]),
+            top: usize::from(frame[from + 1]),
+            rows: usize::from(frame[9]),
+        }
     })
 }
 
@@ -60,14 +66,12 @@ pub fn mask(before: Option<Place>, scan: u8, after: &State) -> Option<Mask> {
     if ![UP, DOWN, LEFT, RIGHT].contains(&scan) {
         return None;
     }
-    let State::Proving {
-        view: View::Hyps,
-        selected,
-        ..
-    } = after
-    else {
+    let State::Proving { view, selected, .. } = after else {
         return None;
     };
+    if *view != [View::Candidates, View::Hyps][usize::from(before.view)] {
+        return None;
+    }
     if *selected == before.at {
         return None;
     }

@@ -31,6 +31,8 @@ pub struct Prefix {
     pub close: Close,
     pub label: String,
     pub stats: Option<Stats>,
+    /// The proof's own next step: its goal byte with the group mark and its word, an assertion's number or a close.
+    pub next: (u8, u16),
 }
 
 /// The bytes the engine writes for a term: one a node, a variable included, and two for an unbound unknown.
@@ -143,6 +145,10 @@ pub fn prefixes(sweep: &Sweep) -> Vec<Prefix> {
                 },
                 label: label.clone(),
                 stats: stops.get(&k).copied(),
+                next: (
+                    full[16 + 3 * k],
+                    u16::from_le_bytes([full[17 + 3 * k], full[18 + 3 * k]]),
+                ),
             });
         }
     }

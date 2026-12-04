@@ -538,8 +538,16 @@ mod theorem_watch;
 mod tick;
 #[path = "app_pages/timer_spacing.rs"]
 mod timer_spacing;
+#[path = "app_pages/try_aply.rs"]
+mod try_aply;
+#[path = "app_pages/try_aply_cost.rs"]
+mod try_aply_cost;
 #[path = "app_pages/try_cands.rs"]
 mod try_cands;
+#[path = "app_pages/try_cursor.rs"]
+mod try_cursor;
+#[path = "app_pages/try_cursor_cost.rs"]
+mod try_cursor_cost;
 #[path = "app_pages/try_exact.rs"]
 mod try_exact;
 #[path = "app_pages/try_goal_cost.rs"]

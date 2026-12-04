@@ -1,14 +1,18 @@
-; The Try screen's key (screen_try.inc has the kind's header): the model's Proving::press with its candidate search
-; off, over the frame's view, hypothesis cursor and top. A key that changes nothing the model draws answers SCR_STAY.
+; The Try screen's key (screen_try.inc has the kind's header): the model's Proving::press with the search on and the finish
+; off, over the frame's view and the cursor and first shown row of each view. A key that changes nothing the model draws
+; answers SCR_STAY.
 ;
 ; In: A = the key, HL = the frame. Out: A = SCR_STAY, SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_POP.
 ; Destroys every register but IY.
 ;   CLEAR       the Hyps view goes back to Candidates; Candidates closes the session and pops.
 ;   F2          the other view, with a goal on screen.
-;   arrows      in the Hyps view the cursor moves one hypothesis (Up, Down) or a page of 5 less the goal's rows
-;               (Left, Right), kept inside the hypotheses and the top moved to show it. The count comes from eg_hyp and is stored in TY_NHYPS, and the move's
-;               scr_patch is stored (screen_try_part.inc): the old cursor's row when the top stays, else how far it moved.
-;   Enter, F1   Candidates view with a goal: the notice "Apply". The Hyps view: Use (screen_try_step.inc).
+;   arrows      the cursor of the view moves one row (Up, Down) or a page of 5 less the goal's rows (Left, Right), kept inside
+;               the rows (the hypotheses, whose count comes from eg_hyp, or the candidates found so far, the block's
+;               CB_COUNT) and the first shown moved to show it, one routine (tya_go) over the frame's cursor byte and the byte
+;               after it for both. The length is stored in TY_NHYPS, and the move's scr_patch is stored
+;               (screen_try_part.inc): the old cursor's row when the first shown stays, else how far it moved. With no row
+;               the key stays.
+;   Enter, F1   Candidates view with a goal: Aply (screen_try_apply.inc). The Hyps view: Use (screen_try_step.inc).
 ;   F3          with a goal, the notice "Auto". F5 the notice "Tree".
 ;   F4          Undo (screen_try_step.inc), goal or not.
 
@@ -60,11 +64,9 @@ tyk_apply:
 	ld a, b
 	or a
 	jp nz, tyk_use
-	ld a, TYT_APPLY
-	jr tyk_goal
+	jp tyk_aply
 tyk_auto:
 	ld a, TYT_AUTO
-tyk_goal:
 	inc e
 	jr z, tyk_stay
 	jr tyk_notice
@@ -99,7 +101,7 @@ tyk_close:
 tyk_arrow:
 	ld a, b
 	or a
-	jr z, tyk_stay
+	jr z, tyk_cursor
 	push bc
 	call ts_find
 	jr nc, tya_found
@@ -119,7 +121,35 @@ tya_found:
 	ld a, 5
 	sub (ix + TYF_ROWS)
 	ld e, a
-	ld d, (ix + TYF_AT)
+	push de
+	ld de, TYF_AT
+	add ix, de
+	pop de
+	jr tya_go
+tyk_cursor:
+	push bc
+	call ts_find
+	jr nc, tyc_found
+	pop bc
+	jr tyk_stay
+tyc_found:
+	ld de, EG_SIZE + CB_COUNT
+	add hl, de
+	ld b, (hl)
+	pop hl
+	ld a, b
+	or a
+	jr z, tyk_stay
+	ld ix, (TY_FRAME)
+	ld a, 5
+	sub (ix + TYF_ROWS)
+	ld e, a
+	push de
+	ld de, TYF_CUR
+	add ix, de
+	pop de
+tya_go:
+	ld d, (ix + 0)
 	ld a, l
 	dec a
 	jr z, tya_up
@@ -153,11 +183,11 @@ tya_left:
 tya_moved:
 	cp d
 	jp z, tyk_stay
-	ld (ix + TYF_AT), a
+	ld (ix + 0), a
 	ld c, a
 	ld a, b
 	ld (TY_NHYPS), a
-	ld b, (ix + TYF_TOP)
+	ld b, (ix + 1)
 	ld a, b
 	add a, e
 	ld h, a
@@ -169,7 +199,7 @@ tya_moved:
 	sub e
 	inc a
 tya_top:
-	ld (ix + TYF_TOP), a
+	ld (ix + 1), a
 	ld h, 0
 	sub b
 	jr nc, tya_dir

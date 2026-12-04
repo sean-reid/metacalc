@@ -19,6 +19,9 @@ tyw_eg_save:
 tyw_eg_restore:
 	ld ix, (TY_BASE)
 	jp eg_restore
+tyw_eg_apply:
+	ld ix, (TY_BASE)
+	jp eg_apply
 tyw_eg_close:
 	ld ix, (TY_BASE)
 	jp eg_close

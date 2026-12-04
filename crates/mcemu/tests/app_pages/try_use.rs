@@ -270,6 +270,7 @@ pub fn seeded(real: bool, theorem: &str, steps: &[(u8, u16)], goal: u8) -> (Walk
     w.tap(F4);
     settle(&mut w);
     assert_eq!(w.list.run.top_kind(), KIND_TRY);
+    drain_scan(&mut w.list, "before the seeded steps");
     let (work, _) = appvar(&mut w, "MCWORK").expect("the workspace");
     let (log, was) = appvar(&mut w, &log_name(n)).expect("the log");
     assert_eq!(

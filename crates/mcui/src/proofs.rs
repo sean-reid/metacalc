@@ -83,9 +83,6 @@ pub struct Model {
     /// A screen starts every landing with its list still filling: no row found and no busy mark in
     /// the title yet, until the test that drives it says how far the scan has come.
     pub lagging: bool,
-    /// The Candidates view draws its list but the cursor does not move in it and Apply gives the
-    /// notice it gives when the candidates are not searched.
-    pub passive: bool,
     /// The candidate list marks the unchecked and the failed; off for a calculator that holds no
     /// status table.
     pub marks: bool,
@@ -99,7 +96,6 @@ impl Default for Model {
             keys: true,
             database: false,
             lagging: false,
-            passive: false,
             marks: true,
         }
     }
@@ -138,10 +134,6 @@ impl Proofs {
 
     pub fn set_database_order(&mut self, on: bool) {
         self.model.database = on;
-    }
-
-    pub fn set_passive(&mut self, on: bool) {
-        self.model.passive = on;
     }
 
     pub fn set_marks(&mut self, on: bool) {

@@ -12,6 +12,8 @@ tyf_eg_save:
 	FAR_JUMP_KERNEL(tyw_eg_save)
 tyf_eg_restore:
 	FAR_JUMP_KERNEL(tyw_eg_restore)
+tyf_eg_apply:
+	FAR_JUMP_KERNEL(tyw_eg_apply)
 tyf_eg_close:
 	FAR_JUMP_KERNEL(tyw_eg_close)
 tyf_eg_log_start:

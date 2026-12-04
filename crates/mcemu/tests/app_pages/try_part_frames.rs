@@ -17,12 +17,17 @@ const ARROWS: [(u8, Key); 4] = [
 ];
 
 /// Presses `key` and checks what scr_patch holds after it, counting the move by kind and goal rows.
-fn step(w: &mut Walker, scan: u8, key: Key, tally: &mut BTreeMap<(usize, Move), usize>) -> bool {
-    let before = place(&mut w.list).expect("the settled Hyps view");
+pub fn step(
+    w: &mut Walker,
+    scan: u8,
+    key: Key,
+    tally: &mut BTreeMap<(usize, Move), usize>,
+) -> bool {
+    let before = place(&mut w.list).expect("the settled view");
     let drew = w.key(scan, key);
     let patch = w.var("scr_patch");
     if drew {
-        let after = place(&mut w.list).expect("still the Hyps view");
+        let after = place(&mut w.list).expect("still the view");
         assert_eq!(
             after.top,
             before.top_for(after.at),

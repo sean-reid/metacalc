@@ -1,14 +1,14 @@
 ; Kind 10, the proving screen as Proving in crates/mcui/src/screens/proving.rs draws it with the search on, database order, no
-; finish, no Auto or Tree and the cursor and Aply not acting: the goal in up to two rows, "hyps: N" under it, the candidate
-; list (screen_try_scan.inc) and the keys Aply, Hyp, Auto, Undo and Tree.
+; finish and no Auto or Tree: the goal in up to two rows, "hyps: N" under it, the candidate list (screen_try_scan.inc) with
+; its cursor and the keys Aply, Hyp, Auto, Undo and Tree.
 ; The Try key of the theorem screen pushes it. The routines run on the Try page beside the session's
 ; AppVars (try_session.inc); the entry page has a stub for each (screens.inc). The screen calls the engine (eg/), which is on
 ; the kernel page, through a stub of far_eg.inc for each entry, which goes to the wrapper of eg_wrappers.inc that loads IX
 ; from TY_BASE: every call site holds TY_BASE current and loads no IX of its own. A call destroys IX. Built: the open of a theorem with no
 ; saved proof and of one with a saved proof, which replays in idle slices behind a pending frame
-; (screen_try_replay.inc), the Candidates view's frame with its list found in idle slices (screen_try_scan.inc), the Hyps view (screen_try_hyps.inc), the keys that push a
-; notice and CLEAR, Use and Undo (screen_try_step.inc), and the refusal of a saved proof that uses a theorem marked
-; failed.
+; (screen_try_replay.inc), the Candidates view's frame with its list found in idle slices (screen_try_scan.inc) and its
+; cursor, Aply (screen_try_apply.inc), the Hyps view (screen_try_hyps.inc), the keys that push a notice and CLEAR, Use and
+; Undo (screen_try_step.inc), and the refusal of a saved proof that uses a theorem marked failed.
 ;
 ; Frame: byte 1 the stage, bytes 2 and 3 the assertion, as the theorem screen pushes it with theorem_push_kind;
 ; byte 4 is 0 before the enter, 1 once the session is open and settled, 2 while a saved proof or an Undo replays, 3 while
@@ -16,7 +16,7 @@
 ; Candidates or 1 Hyps; byte 7 the hypothesis under the cursor and byte 8 the first one shown; byte 9 the rows the
 ; goal takes, which every draw writes and the cursor's page reads; bytes 10 and 11 the log's length before the open grew
 ; it, which the replay's failure cuts it back to; byte 12 the candidate under the cursor and byte 13 the first candidate
-; shown, 0 for now and not written by a key. Position only: the derived state is the engine's,
+; shown, 0 at every landing. Position only: the derived state is the engine's,
 ; kept in MCWORK, and every draw and key finds MCWORK and the log again with ts_find and uses the addresses at once.
 ;
 ; Enter, for a frame whose byte 4 is 0, in the model's order: an axiom, a statement past the caps (the theorem
@@ -46,13 +46,17 @@
 ;
 ; Key (screen_try_key.inc): CLEAR in the Hyps view goes back to Candidates, else closes the session with ts_close and
 ; pops, the log cut to its steps and a proof with none leaving no AppVar. F2 switches the view, and the arrows move the
-; hypothesis cursor in the Hyps view, each redrawing only when the cursor moved, and do nothing in the Candidates view. An arrow reaches 28 bytes of stack on the stub OS and 42 on the reference OS. While the frame replays only CLEAR acts. Enter and F1 in the Candidates view, F3
-; and F5 push the notice of that key; Use and Undo are in screen_try_step.inc; every other key stays.
+; hypothesis cursor in the Hyps view and the candidate cursor in the Candidates view (within the rows found so far), each
+; redrawing only when the cursor moved. An arrow reaches 28 bytes of stack on the stub OS and 42 on the reference OS. While
+; the frame replays only CLEAR acts. Enter and F1 in the Candidates view are Aply (screen_try_apply.inc), F3 and F5 push the
+; notice of that key; Use and Undo are in screen_try_step.inc; every other key stays.
 ;
-; Partial draws: in the Hyps view an arrow that moves the cursor stores a value in scr_patch (the kinds are in
+; Partial draws: in either view an arrow that moves the cursor stores a value in scr_patch (the kinds are in
 ; screen_try_part.inc) and the draw changes only the rows that differ: the old and the new cursor's, or the list's. The scan's
-; slices store a value too (TYP_TITLE, TYP_AREA, TYP_BOTH): the title's row, the candidate list's rows or both. The key
-; stores the hypothesis count in TY_NHYPS for it. Any other key, a notice, a pop and a wake leave scr_patch 0.
+; slices store a value too (TYP_TITLE to TYP_TITLE_ROW): the title's row, the candidate list's text, the row a hit adds or the
+; title and that row. The key stores the length of the list it moved in, in TY_NHYPS, for it. A slice's patch and a key's never
+; reach one draw: scr_key and scr_idle store 0 before the routine runs and the draw and the blit follow each. Any other key, a
+; notice, a pop and a wake leave scr_patch 0.
 ;
 ; Draw: described in screen_try_draw.inc.
 ;
@@ -77,6 +81,8 @@ TYF_AT		.equ 7
 TYF_TOP		.equ 8
 TYF_ROWS	.equ 9
 TYF_LEN		.equ 10
+TYF_CUR		.equ 12
+TYF_FIRST	.equ 13
 TYF_READY	.equ 1
 TYF_REPLAY	.equ 2
 TYF_MARK	.equ 3
@@ -90,7 +96,7 @@ TYT_LARGE	.equ 1
 TYT_SYNTAX	.equ 2
 TYT_MEMORY	.equ 3
 TYT_DAMAGED	.equ 4
-TYT_APPLY	.equ 5
+TYT_NOROW	.equ 5
 TYT_AUTO	.equ 6
 TYT_TREE	.equ 7
 TYT_UNDO	.equ 8
@@ -102,6 +108,14 @@ TYT_LIBRARY	.equ 13
 TYT_FULL	.equ 14
 TYT_OTHER	.equ 15
 TYT_FAILED	.equ 16
+TYT_APPLY_SHIFT	.equ 8
+TYT_NOMATCH_A	.equ TYT_NOMATCH + TYT_APPLY_SHIFT
+TYT_DISTINCT_A	.equ TYT_DISTINCT + TYT_APPLY_SHIFT
+TYT_BIG_A	.equ TYT_BIG + TYT_APPLY_SHIFT
+TYT_REFUSED_A	.equ TYT_REFUSED + TYT_APPLY_SHIFT
+TYT_UNKNOWN	.equ 21
+TYT_UNCHECKED	.equ 22
+TYT_BARRED	.equ 23
 
 #ifdef LIBRARY
 tyf_ui_clear:
@@ -413,17 +427,21 @@ try_titles:
 	.dw try_t_apply, try_t_auto, try_t_tree, try_t_undo
 	.dw try_t_use, try_t_use, try_t_use, try_t_use
 	.dw try_prove, try_prove, try_prove, try_prove
+	.dw try_t_apply, try_t_apply, try_t_apply, try_t_apply, try_t_apply, try_t_apply, try_t_apply
 try_lines:
 	.dw try_axiom, tb_blank, tb_blank, try_large1, try_large2, tb_blank, try_syntax1, try_syntax2, tb_blank
 	.dw try_memory, tb_blank, tb_blank, try_damaged1, try_damaged2, tb_blank
-	.dw try_unavailable, tb_blank, tb_blank, try_unavailable, tb_blank, tb_blank, try_unavailable, tb_blank, tb_blank
+	.dw try_nocand, tb_blank, tb_blank, try_unavailable, tb_blank, tb_blank, try_unavailable, tb_blank, tb_blank
 	.dw try_nothing, tb_blank, tb_blank, try_nomatch, tb_blank, tb_blank, try_distinct1, try_distinct2, tb_blank
 	.dw try_big, tb_blank, tb_blank, try_refused, tb_blank, tb_blank
 	.dw try_library1, try_library2, tb_blank, try_full1, try_full2, try_full3, try_other1, try_other2, tb_blank
 	.dw try_failed1, try_failed2, try_failed3
+	.dw try_nomatch, tb_blank, tb_blank, try_distinct1, try_distinct2, tb_blank, try_big, tb_blank, tb_blank, try_refused, tb_blank, tb_blank
+	.dw try_notknown, tb_blank, tb_blank, try_unchecked1, try_unchecked2, tb_blank, try_barred, tb_blank, tb_blank
 
 #include "screen_try_key.inc"
 #include "screen_try_step.inc"
+#include "screen_try_apply.inc"
 #include "screen_try_replay.inc"
 #include "screen_try_draw.inc"
 #include "screen_try_hyps.inc"

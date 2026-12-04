@@ -1,20 +1,24 @@
-; The Try screen's partial draws in the Hyps view (screen_try.inc has the rule). try_draw sends here when scr_patch is not 0,
-; with TY_FRAME set, TY_NHYPS the count the key stored and the frame buffer holding what this screen drew last. Every case
-; leaves the frame buffer as the full draw would, and the blit sends the rows written. The key's values:
+; The Try screen's partial draws (screen_try.inc has the rule). try_draw sends here when scr_patch is not 0, with TY_FRAME
+; set, TY_NHYPS the length the key stored and the frame buffer holding what this screen drew last. The key's values are
+; the same for both views, over the cursor and first shown bytes of the frame's view (tpp_at). Every case leaves the frame
+; buffer as the full draw would, and the blit sends the rows written. The key's values:
 ;   1 to 4      the cursor moved inside the page; the value less 1 is the old cursor's row in the page. The old and the new
 ;               cursor's rows are inverted in place (ui_invert_row), the same scanlines the full draw inverts, so no
-;               hypothesis is laid out again. Rows written: those two.
-;   TYP_LIST    the first shown hypothesis moved by a page or more: the list's rows are cleared and drawn again.
-;   TYP_SCROLL  bit 7 and, when the first shown moved by 1 to 3 rows: bit 6 TYP_DOWN set when it moved up and the rows move
+;               row is laid out again. Rows written: those two.
+;   TYP_LIST    the first row shown moved by a page or more: the list's rows are cleared and drawn again.
+;   TYP_SCROLL  bit 7 and, when the first row shown moved by 1 to 3 rows: bit 6 TYP_DOWN set when it moved up and the rows move
 ;               down, bits 5 and 4 the number of rows, bits 2 to 0 the row the old cursor's row is in after the move, 1 to 4,
 ;               or 0 when it left the page. The list's rows are moved by one row that many times (ui_shift_rows), the old
 ;               cursor's row is inverted back, and the rows that came into view are drawn, each with the cursor when it is
 ;               the new one: the last rows when the rows moved up, the first when they moved down.
-;   TYP_TITLE, TYP_AREA, TYP_BOTH  (6 to 8) the scan's: row 0 cleared and drawn as the full draw would, with the mark as the
-;               block says, the candidate list's rows cleared and drawn again, or both (try_scan_patch,
-;               screen_try_scan.inc). They write APP_STAGE's data (R) and APP_BUF, and need TY_FRAME and the frame's rows byte.
-; Only the list's text rows, from 2 plus the goal's rows to 6, are written in the last two cases; the title, the goal, "hyps: N"
-; and the keys stay. A drawn row is try_hyp_row's, with the engine and layout calls it makes for one hypothesis.
+;   TYP_TITLE to TYP_TITLE_ROW  (6 to 10) the scan's, 5 plus the bits of its flags (try_scan_patch, screen_try_scan.inc): bit 0
+;               row 0 cleared and drawn as the full draw would, with the mark as the block says, bit 1 the candidate list's
+;               rows cleared and drawn again (the text of an empty list), bit 2 the row of the entry the slice added, which lies
+;               in the window, drawn as try_cands draws it. Bit 0 comes first when both are set. They write APP_STAGE's data (R)
+;               and APP_BUF, and need TY_FRAME and the frame's rows byte.
+; Only the list's text rows, from 2 plus the goal's rows to 6, are written by the list's cases; the title, the goal, "hyps: N"
+; and the keys stay. A drawn row is try_hyp_row's in the Hyps view, with the engine and layout calls it makes for one
+; hypothesis, and tcd_row's in the Candidates view, which asks only the reader and the status table.
 ; In: A = scr_patch. Destroys every register but IY. Interrupts and ports as the caller had them. Stack, the stub's return
 ; address counted, interrupts off: 16 bytes for the first case on both OSes, and the Hyps view's full draw, 32 on the stub OS
 ; and 46 on the reference OS, for the others; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the
@@ -26,6 +30,8 @@ TYP_LIST	.equ 5
 TYP_TITLE	.equ 6
 TYP_AREA	.equ 7
 TYP_BOTH	.equ 8
+TYP_ROW		.equ 9
+TYP_TITLE_ROW	.equ 10
 TYP_SCROLL	.equ $80
 TYP_DOWN	.equ $40
 TYP_COUNT	.equ $30
@@ -62,6 +68,8 @@ tpp_old:
 	jr nz, tpp_scroll
 	call tpp_area
 	call tyf_ui_clear_rows
+	call tpp_at
+	jp z, try_cands
 	call try_hyps_geometry
 	jp tyh_rows
 tpp_cursor:
@@ -70,9 +78,7 @@ tpp_cursor:
 	push bc
 	call tyf_ui_invert_row
 	pop bc
-	ld hl, (TY_FRAME)
-	ld de, TYF_AT
-	add hl, de
+	call tpp_at
 	ld a, (hl)
 	inc hl
 	sub (hl)
@@ -96,23 +102,43 @@ tpp_shift:
 	add a, c
 	call tyf_ui_invert_row
 tpp_new:
-	call try_hyps_geometry
+	call tpp_at
+	call nz, try_hyps_geometry
 	call tpp_moved
 	ld b, a
-	ld hl, (TY_FRAME)
-	ld de, TYF_TOP
-	add hl, de
+	call tpp_at
+	inc hl
 	ld c, (hl)
 	ld a, (scr_patch)
 	and TYP_DOWN
-	jp nz, tyh_loop
+	jr nz, tpp_draw
 	ld hl, TY_ROWS
 	ld a, TH_ROWS
 	sub (hl)
 	add a, c
 	sub b
 	ld c, a
-	jp tyh_loop
+tpp_draw:
+	push bc
+	call tpp_at
+	pop bc
+	jp nz, tyh_loop
+	jp tcd_part
+
+; Out: HL = the frame's cursor byte of the frame's view, whose first shown is the next byte; Z for the Candidates view.
+; Destroys A DE.
+tpp_at:
+	ld hl, (TY_FRAME)
+	ld de, TYF_VIEW
+	add hl, de
+	ld a, (hl)
+	or a
+	ld de, TYF_AT - TYF_VIEW
+	jr nz, tpa_add
+	ld de, TYF_CUR - TYF_VIEW
+tpa_add:
+	add hl, de
+	ret
 
 ; Out: A = the list's first text row, B = its rows, C = 0 when the key moved the first shown hypothesis down and the rows
 ; move up, else not 0. Destroys HL.

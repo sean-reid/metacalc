@@ -221,13 +221,13 @@ impl Proving {
         let Some(goal) = self.snap.goal else {
             return Nav::Stay;
         };
-        if self.model.passive {
-            return Nav::push(Notice::unavailable("Apply"));
-        }
         let pick = match &self.snap.picks {
             Picks::Hidden => return Nav::push(Notice::unavailable("Apply")),
             Picks::Unknown => return Nav::push(Notice::screen("Apply", &["Not known yet"])),
-            Picks::List(list) => list.get(self.picks.at).map(|p| p.assertion),
+            Picks::List(list) => list
+                .get(self.picks.at)
+                .filter(|_| self.picks.at < self.held(list))
+                .map(|p| p.assertion),
         };
         let Some(assertion) = pick else {
             return Nav::push(Notice::screen("Apply", &["No candidate"]));
@@ -340,8 +340,6 @@ impl Proving {
                 self.hyp.go(self.hyp_list.len(), key, rows);
             }
             (View::Hyps, Key::Enter | Key::F1) => return self.close(),
-            (View::Candidates, Key::Up | Key::Down | Key::Left | Key::Right)
-                if self.model.passive => {}
             (View::Candidates, Key::Up | Key::Down | Key::Left | Key::Right) => {
                 let rows = self.list_rows();
                 let len = match &self.snap.picks {

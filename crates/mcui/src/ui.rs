@@ -241,13 +241,6 @@ impl Ui {
         self.proofs.set_marks(on);
     }
 
-    /// Whether the Candidates view only draws its list: the arrows do nothing in it and Apply gives
-    /// the notice of a screen that does not search. Set it before opening a proof.
-    #[doc(hidden)]
-    pub fn set_passive(&mut self, on: bool) {
-        self.proofs.set_passive(on);
-    }
-
     /// Draws the candidate list of the proving screen on top as one that is still filling: the
     /// first `rows` of it and the busy mark in the title, and the cursor and Apply act inside them.
     /// `None` is the whole list.

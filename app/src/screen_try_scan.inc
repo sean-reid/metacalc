@@ -23,7 +23,8 @@
 ; The mark: CB_MARK is 1 while the title shows the ellipsis for this scan. The first slice that leaves the scan
 ; running sets it and asks for the title patch; the slice that ends it clears it and asks for the title patch if it
 ; was set. A scan that ends in its first slice never shows it. A hit whose row lies in the window of the Candidates
-; view asks for the list's rows. The patches are screen_try_part.inc's: TYP_TITLE, TYP_AREA, TYP_BOTH.
+; view asks for that one row, the title's patch too when the mark goes up in the same slice; a slice that ends the scan
+; with no hit asks for the list's text. The patches are screen_try_part.inc's: TYP_TITLE to TYP_TITLE_ROW.
 ;
 ; Writes of a slice: TY_BASE, TY_LOG, TC_CB, TC_FLAGS, scr_patch, CB_NEXT, CB_COUNT, CB_DONE, CB_MARK and a list entry
 ; in the block, EG_ITEM (the key), APP_BUF's first 72 bytes, and what lib_scan and eg_try write (LIB_BOUNCE, the
@@ -44,8 +45,6 @@ TC_AT		.equ TY_STK
 TC_ROW		.equ TY_STK + 1
 TC_LEFT		.equ TY_CONSTS
 TC_COUNT	.equ TY_SYN
-TYF_CUR		.equ 12
-TYF_FIRST	.equ 13
 #if TS_BLK_ARITY + CB_ARITY_SIZE > TY_TEXT + TB_SIZE
  .error "lib_scan's block and the packed arities are meant to lie over the constant strings of a draw"
 #endif
@@ -251,7 +250,7 @@ tsc_window:
 	dec a
 	cp e
 	jr c, tsc_report
-	ld a, 2
+	ld a, 4
 	ld (TC_FLAGS), a
 
 ; The scan's state after a slice. In: TC_FLAGS the list's bit (2). Out: as the header says.
@@ -485,20 +484,62 @@ try_mark_text:
 	ld (hl), 0
 	ret
 
-; The partial draws of the scan (screen_try_part.inc sends them here): A = TYP_TITLE, TYP_AREA or TYP_BOTH, TY_FRAME,
-; TY_ROWS. The title's row is cleared and drawn again with the mark as the scan says, and the list's rows are cleared and
-; drawn again as try_cands draws them.
+; The partial draws of the scan (screen_try_part.inc sends them here): A = TYP_TITLE to TYP_TITLE_ROW, TY_FRAME, TY_ROWS.
+; The title's row is cleared and drawn again with the mark as the scan says, then the newest entry's row is drawn as try_cands
+; draws it, or the list's rows are cleared and drawn again for an empty list.
 try_scan_patch:
 	sub TYP_TITLE - 1
 	ld (TC_FLAGS), a
 	rrca
 	call c, try_title_patch
 	ld a, (TC_FLAGS)
+	and 4
+	jr nz, tcd_new
+	ld a, (TC_FLAGS)
 	and 2
 	ret z
 	call tpp_area
 	call tyf_ui_clear_rows
 	jp try_cands
+
+; The newest entry's row, which lies in the window. In: TY_FRAME, TY_ROWS. Destroys every register but IY.
+tcd_new:
+	call ts_find
+	ret c
+	ld de, EG_SIZE + CB_COUNT
+	add hl, de
+	ld a, (hl)
+	ld (TC_COUNT), a
+	dec a
+	ld c, a
+	ld b, 1
+	jr tcd_go
+
+; In: B = the rows to draw, C = the first entry, TY_FRAME, TY_ROWS. Draws the entries from C in their rows as try_cands does,
+; up to the last one found. Destroys every register but IY.
+tcd_part:
+	push bc
+	call ts_find
+	pop bc
+	ret c
+	ld de, EG_SIZE + CB_COUNT
+	add hl, de
+	ld a, (hl)
+	ld (TC_COUNT), a
+tcd_go:
+	ld a, c
+	ld (TC_AT), a
+	ld hl, (TY_FRAME)
+	ld de, TYF_FIRST
+	add hl, de
+	sub (hl)
+	ld hl, TY_ROWS
+	add a, (hl)
+	add a, 2
+	ld (TC_ROW), a
+	ld a, b
+	ld (TC_LEFT), a
+	jp tcd_loop
 
 try_title_patch:
 	ld ix, (TY_FRAME)
