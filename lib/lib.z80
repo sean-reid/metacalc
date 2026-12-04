@@ -311,7 +311,8 @@
 ;                          up to the entry it refused; every other status leaves it as it was. Writes the
 ;                          state block's lr_bufp and lr_scratch and no port, no shadow register and no other
 ;                          byte; interrupts and ports are the caller's. The stack goes 2 bytes below the
-;                          return address. The table of lib_scan is packed once for as many calls as it serves.
+;                          return address when the table and the destination lie above the state block and 4 when
+;                          either lies below its end, where lr_overlap pushes DE. The table of lib_scan is packed once for as many calls as it serves.
 ;   lib_scan          in:  HL = a block of 8 bytes in bank B, clear of the state block, which the call reads and
 ;                          writes: next (u16, the first assertion to look at), bound (u16, the
 ;                          theorem's number: assertions from next up to bound - 1 are looked at), budget
@@ -337,8 +338,10 @@
 ;                          never needs, or a next above the bound; 13 for a library with more than 127
 ;                          syntax axioms, which a caller shows as an empty list; 3 for rows of the trees section that fall (a row equal to the one before is an empty group, skipped), are more
 ;                          than 16 KB apart or pass the section's end, a fourth byte that is not 0 in
-;                          a row, a tree whose header runs past its chunk or the next row, or a tree
-;                          that runs out of its chunk, as the reader refuses them everywhere else.
+;                          a row, a header byte of 0, a tree whose header (a long one's length bytes included)
+;                          runs past its chunk or the next row, a group whose headers do not end on its next row,
+;                          a group whose next row lies past its chunk's end, or a tree that runs out of its chunk,
+;                          as the reader refuses them everywhere else.
 ;                          An assertion is found when its conclusion, the last tree of its group,
 ;                          fits the goal by the rule of crates/mcedit's fits, which is not unification:
 ;                          the two roots are the same syntax axiom and then the children are compared in

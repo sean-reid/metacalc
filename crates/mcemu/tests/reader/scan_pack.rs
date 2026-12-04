@@ -8,6 +8,8 @@ use crate::treelibs::axioms;
 const NO_TREES: &str = "$c wff |- ( ) -> $.\n$v p q $.\nwp $f wff p $.\nwq $f wff q $.\nax-a $a |- ( p -> q ) $.\nax-b $a |- p $.\n";
 const TABLE: u16 = 0xA810;
 const PACKED: u16 = 0xA8A0;
+const LOW_TABLE: u16 = 0x9010;
+const LOW_PACKED: u16 = 0x90A0;
 const MARK: u8 = 0xA5;
 
 fn rig_over(bytes: &[u8]) -> Rig {
@@ -33,19 +35,29 @@ fn arities_of(bytes: &[u8]) -> Vec<u8> {
 /// One call of lib_pack with the destination filled with a marker; the status and the 66 bytes
 /// around the destination afterwards (one before, 64, one after).
 fn pack_call(rig: &mut Rig, table: &[u8], regs: Option<Regs>) -> (Out, Vec<u8>) {
+    pack_call_at(rig, table, regs, (TABLE, PACKED))
+}
+
+/// `pack_call` with the table and the destination at `at`.
+fn pack_call_at(
+    rig: &mut Rig,
+    table: &[u8],
+    regs: Option<Regs>,
+    (table_at, packed_at): (u16, u16),
+) -> (Out, Vec<u8>) {
     let mut full = table.to_vec();
     full.resize(128, 0xEE);
-    rig.poke(TABLE, &full);
-    rig.poke(PACKED - 1, &[MARK; 66]);
+    rig.poke(table_at, &full);
+    rig.poke(packed_at - 1, &[MARK; 66]);
     let regs = regs.unwrap_or(Regs {
         a: 0xA5,
         bc: 0x1234,
-        de: PACKED,
-        hl: TABLE,
+        de: packed_at,
+        hl: table_at,
         ..Regs::default()
     });
     let out = rig.call("LIB_PACK", regs);
-    let after = rig.peek(PACKED - 1, 66);
+    let after = rig.peek(packed_at - 1, 66);
     (out, after)
 }
 
@@ -176,56 +188,64 @@ fn a_closed_reader_a_bad_place_and_a_library_without_trees_are_refused_with_noth
 }
 
 #[test]
-fn lib_pack_keeps_ports_the_interrupt_state_and_the_state_block_and_goes_2_bytes_below_its_return_address()
+fn lib_pack_keeps_ports_the_interrupt_state_and_the_state_block_and_goes_2_bytes_below_its_return_address_above_the_state_block_and_4_below_it()
  {
     let bytes = scan_library(300, 0);
     let host = Host::of(&bytes);
     let mut bad = host.arities.clone();
     bad[1] = 16;
-    for ei in [false, true] {
-        for (what, table, status) in [("ok", &host.arities, 0), ("refused", &bad, ST_REFUSED)] {
-            let mut rig = rig_over(&bytes);
-            rig.ei = ei;
-            for (at, byte) in rig.m.ram_page(OS_PAGE).iter_mut().enumerate() {
-                *byte = pattern(OS_PAGE, at);
+    let state = u32::from(label_in(DEFAULT, "LIB_STATE"));
+    let state_end = state + u32::from(label_in(DEFAULT, "LIB_STATE_SIZE"));
+    assert!(u32::from(LOW_PACKED) + 64 <= state && u32::from(TABLE) >= state_end);
+    for (at, below) in [((TABLE, PACKED), 2), ((LOW_TABLE, LOW_PACKED), 4)] {
+        for ei in [false, true] {
+            for (what, table, status) in [("ok", &host.arities, 0), ("refused", &bad, ST_REFUSED)] {
+                let mut rig = rig_over(&bytes);
+                rig.ei = ei;
+                for (at, byte) in rig.m.ram_page(OS_PAGE).iter_mut().enumerate() {
+                    *byte = pattern(OS_PAGE, at);
+                }
+                let (p5, p7) = (rig.m.in_port(5), rig.m.in_port(7));
+                let before = rig.named(
+                    "LIB_STATE",
+                    usize::from(label_in(DEFAULT, "LIB_STATE_SIZE")),
+                );
+                let mut allowed = Allowed::of(DEFAULT);
+                allowed.extra.push((APP_PAGE, at.1, 64));
+                allowed.extra.push((APP_PAGE, at.0, 128));
+                allowed.extra.push((APP_PAGE, at.1 - 1, 66));
+                let (out, _) = pack_call_at(&mut rig, table, None, at);
+                assert_eq!(out.status(), status, "{what}");
+                assert_eq!(out.iff, u8::from(ei), "{what}: interrupts");
+                assert_eq!((out.port5, out.port7), (p5, p7), "{what}: ports");
+                let after = rig.named(
+                    "LIB_STATE",
+                    usize::from(label_in(DEFAULT, "LIB_STATE_SIZE")),
+                );
+                let moved: Vec<usize> = (0..after.len())
+                    .filter(|&i| after[i] != before[i])
+                    .collect();
+                let lr_bufp =
+                    usize::from(label_in(DEFAULT, "LR_BUFP") - label_in(DEFAULT, "LIB_STATE"));
+                let lr_scratch =
+                    usize::from(label_in(DEFAULT, "LR_SCRATCH") - label_in(DEFAULT, "LIB_STATE"));
+                assert!(
+                    moved.iter().all(|&i| (lr_bufp..lr_bufp + 2).contains(&i)
+                        || (lr_scratch..lr_scratch + 2).contains(&i)),
+                    "{what}: the state block changed outside lr_bufp and lr_scratch: {moved:?}"
+                );
+                assert!(!moved.is_empty(), "{what}: the call wrote its scratch");
+                let page = rig.m.ram_page(OS_PAGE).to_vec();
+                let lowest = (0..page.len()).find(|&at| page[at] != pattern(OS_PAGE, at));
+                let used = lowest.map_or(0, |l| page.len() - l);
+                println!(
+                    "lib_pack {what}, interrupts {ei}, table at {:04X}: {used} bytes of stack, the return address included",
+                    at.0
+                );
+                assert_eq!(used, 2 + below, "{what}: {below} below the return address");
+                let found = stray(&mut rig, &allowed);
+                assert!(found.is_empty(), "{what}: {found:x?}");
             }
-            let (p5, p7) = (rig.m.in_port(5), rig.m.in_port(7));
-            let before = rig.named(
-                "LIB_STATE",
-                usize::from(label_in(DEFAULT, "LIB_STATE_SIZE")),
-            );
-            let mut allowed = Allowed::of(DEFAULT);
-            allowed.extra.push((APP_PAGE, PACKED, 64));
-            let (out, _) = pack_call(&mut rig, table, None);
-            assert_eq!(out.status(), status, "{what}");
-            assert_eq!(out.iff, u8::from(ei), "{what}: interrupts");
-            assert_eq!((out.port5, out.port7), (p5, p7), "{what}: ports");
-            let after = rig.named(
-                "LIB_STATE",
-                usize::from(label_in(DEFAULT, "LIB_STATE_SIZE")),
-            );
-            let moved: Vec<usize> = (0..after.len())
-                .filter(|&i| after[i] != before[i])
-                .collect();
-            let lr_bufp =
-                usize::from(label_in(DEFAULT, "LR_BUFP") - label_in(DEFAULT, "LIB_STATE"));
-            let lr_scratch =
-                usize::from(label_in(DEFAULT, "LR_SCRATCH") - label_in(DEFAULT, "LIB_STATE"));
-            assert!(
-                moved.iter().all(|&i| (lr_bufp..lr_bufp + 2).contains(&i)
-                    || (lr_scratch..lr_scratch + 2).contains(&i)),
-                "{what}: the state block changed outside lr_bufp and lr_scratch: {moved:?}"
-            );
-            assert!(!moved.is_empty(), "{what}: the call wrote its scratch");
-            let page = rig.m.ram_page(OS_PAGE).to_vec();
-            let lowest = (0..page.len()).find(|&at| page[at] != pattern(OS_PAGE, at));
-            let used = lowest.map_or(0, |l| page.len() - l);
-            println!(
-                "lib_pack {what}, interrupts {ei}: {used} bytes of stack, the return address included"
-            );
-            assert_eq!(used, 4, "{what}: 2 below the return address");
-            let found = stray(&mut rig, &allowed);
-            assert!(found.is_empty(), "{what}: {found:x?}");
         }
     }
 }
