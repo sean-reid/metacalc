@@ -11,7 +11,7 @@
 ;
 ; A slice (ty_scan, called by try_idle for a settled frame) finds the workspace with ts_find, copies the key to EG_ITEM
 ; and the packed arities and lib_scan's block to APP_BUF (the block, whose arities word is the copy's address, then
-; the 64 bytes), and calls lib_scan for TS_BUDGET assertions. On found it makes one eg_try for the assertion and,
+; the 64 bytes), and calls lib_scan for TS_BUDGET, 32, assertions, a call that stays near the longest eg_try. On found it makes one eg_try for the assertion and,
 ; for an answer of 0 or one of the four cap statuses, whose E is the assertion's hypothesis count, appends the
 ; assertion's number and E to the list; every other answer of eg_try is a miss and appends nothing. The scan is done at
 ; CB_MAX entries and at lib_scan's end. Any other status of lib_scan (2, 3, 4, 5, 9, 13: a damaged library, a closed
@@ -32,7 +32,7 @@
 ; on the reference OS, interrupts off, at the deepest instruction, which is inside the OS's lookup under ts_find; an
 ; interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the reference OS.
 
-TS_BUDGET	.equ 16
+TS_BUDGET	.equ 32
 CBD_NEVER	.equ 2
 TS_BLK		.equ APP_BUF
 TS_BLK_ARITY	.equ TS_BLK + 8
