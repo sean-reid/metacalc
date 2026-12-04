@@ -217,6 +217,14 @@ impl Ui {
         self.proofs.set_database_order(on);
     }
 
+    /// Draws the candidate list as one that is still filling: the first `rows` of it and the busy
+    /// mark in the title, and the cursor and Apply act inside them. `None` is the whole list.
+    /// Takes effect on the screen that is open.
+    #[doc(hidden)]
+    pub fn set_filling(&mut self, rows: Option<usize>) {
+        self.proofs.set_filling(rows);
+    }
+
     /// Hands back a proof saved earlier; the proving screen of its theorem opens on it. The
     /// status table's count of proofs is taken to include it already.
     pub fn restore_proof(&mut self, proof: SavedProof) -> Result<(), RestoreError> {

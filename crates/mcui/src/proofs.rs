@@ -80,6 +80,9 @@ pub struct Model {
     pub keys: bool,
     /// The candidates are listed in database order, not section order.
     pub database: bool,
+    /// The candidate list is still filling: how many rows of it are found so far, and the title
+    /// shows the busy mark.
+    pub filling: Option<usize>,
 }
 
 impl Default for Model {
@@ -89,6 +92,7 @@ impl Default for Model {
             finish: true,
             keys: true,
             database: false,
+            filling: None,
         }
     }
 }
@@ -126,6 +130,10 @@ impl Proofs {
 
     pub fn set_database_order(&mut self, on: bool) {
         self.model.database = on;
+    }
+
+    pub fn set_filling(&mut self, rows: Option<usize>) {
+        self.model.filling = rows;
     }
 
     pub fn model(&self) -> Model {

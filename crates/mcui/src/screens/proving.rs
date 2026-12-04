@@ -272,7 +272,16 @@ impl Proving {
         nav
     }
 
-    pub fn press(&mut self, _ctx: &Ctx, key: Key) -> Nav {
+    /// How many candidates the screen holds: all of them, or the first rows found while the
+    /// list is filling.
+    fn held(&self, ctx: &Ctx, list: &[crate::edit::Pick]) -> usize {
+        ctx.proofs
+            .model()
+            .filling
+            .map_or(list.len(), |n| n.min(list.len()))
+    }
+
+    pub fn press(&mut self, ctx: &Ctx, key: Key) -> Nav {
         if key == Key::Clear {
             return match self.view {
                 View::Candidates => Nav::Pop,
@@ -296,7 +305,7 @@ impl Proving {
             (View::Candidates, Key::Up | Key::Down | Key::Left | Key::Right) => {
                 let rows = self.list_rows();
                 let len = match &self.snap.picks {
-                    Picks::List(list) => list.len(),
+                    Picks::List(list) => self.held(ctx, list),
                     Picks::Unknown | Picks::Hidden => 0,
                 };
                 self.picks.go(len, key, rows);
@@ -358,7 +367,7 @@ impl Proving {
         }
     }
 
-    fn draw_lists(&self, canvas: &mut Canvas) {
+    fn draw_lists(&self, ctx: &Ctx, canvas: &mut Canvas) {
         let goal_rows = self.goal_rows();
         let window = 1..1 + CONTENT_ROWS as isize;
         canvas.layout(&self.goal, GUTTER, 1, window);
@@ -386,11 +395,13 @@ impl Proving {
             _ => match &self.snap.picks {
                 Picks::Hidden => {}
                 Picks::Unknown => canvas.text_centered(hyps_row + 1 + rows / 2, "not known yet"),
-                Picks::List(list) if list.is_empty() => {
-                    canvas.text_centered(hyps_row + 1 + rows / 2, "no candidates");
+                Picks::List(list) if self.held(ctx, list) == 0 => {
+                    if ctx.proofs.model().filling.is_none() {
+                        canvas.text_centered(hyps_row + 1 + rows / 2, "no candidates");
+                    }
                 }
                 Picks::List(list) => {
-                    let shown = rows.min(list.len().saturating_sub(self.picks.top));
+                    let shown = rows.min(self.held(ctx, list).saturating_sub(self.picks.top));
                     for row in 0..shown {
                         let at = self.picks.top + row;
                         let pick = &list[at];
@@ -412,11 +423,15 @@ impl Proving {
 
     pub fn draw(&self, ctx: &Ctx, canvas: &mut Canvas) {
         let lib = &ctx.libs[self.library];
-        canvas.title(lib.label(self.theorem), &format!("{} open", self.snap.open));
+        let right = match ctx.proofs.model().filling {
+            Some(_) => mcglyph::ELLIPSIS.to_string(),
+            None => format!("{} open", self.snap.open),
+        };
+        canvas.title(lib.label(self.theorem), &right);
         match (self.view, self.snap.goal) {
             (View::Tree, _) => self.draw_tree(canvas),
             (_, None) => self.draw_finished(canvas),
-            _ => self.draw_lists(canvas),
+            _ => self.draw_lists(ctx, canvas),
         }
         let [_, _, _, undo, tree] = KEYS;
         let go = match self.tree_list.get(self.tree.at) {
@@ -433,7 +448,9 @@ impl Proving {
 
     pub fn state(&self, ctx: &Ctx) -> State {
         let highlighted = match (&self.snap.picks, self.view) {
-            (Picks::List(list), View::Candidates) => list.get(self.picks.at),
+            (Picks::List(list), View::Candidates) if self.picks.at < self.held(ctx, list) => {
+                list.get(self.picks.at)
+            }
             _ => None,
         };
         State::Proving {
