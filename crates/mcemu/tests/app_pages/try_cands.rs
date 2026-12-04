@@ -92,7 +92,7 @@ pub fn prepared(
     let n = number(theorem);
     let (table, status) = table_of(marks.0, marks.1);
     let mut w = if real {
-        opened(built(), real, n)
+        crate::try_marked::opened_marked(built(), 0, n, &table, &status)
     } else {
         let mut w = Walker::on_list(built(), Some((&table, &status)), 0);
         w.mirrored = false;
@@ -250,10 +250,8 @@ fn fewer_goals_than_hypotheses(real: bool) {
     );
 }
 
-/// The status table is planted on the stub OS only: the reference rig has no way to give the app one.
-#[test]
-fn marks() {
-    let (w, _) = listed(false, "kl", &[], (&["five"], &["six"]));
+fn marks(real: bool) {
+    let (w, _) = listed(real, "kl", &[], (&["five"], &["six"]));
     let marked: Vec<(String, Option<char>)> = w
         .list
         .ui
@@ -287,4 +285,5 @@ both! {
     none_stub, none_real, none_fit;
     unknown_stub, unknown_real, bare_unknown;
     fewer_stub, fewer_real, fewer_goals_than_hypotheses;
+    marks_stub, marks_real, marks;
 }

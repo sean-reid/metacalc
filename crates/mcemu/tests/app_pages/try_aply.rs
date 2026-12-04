@@ -354,11 +354,9 @@ fn undo_by_restore_and_try_again(real: bool) {
     );
 }
 
-/// The status table is planted on the stub OS only: the reference rig has no way to give the app one.
-#[test]
-fn marked_stub() {
+fn marked_rows(real: bool) {
     use crate::try_cands::{built as cands, number as cnumber, prepared};
-    let mut w = prepared(false, "kl", &[], (&["five"], &["six"]));
+    let mut w = prepared(real, "kl", &[], (&["five"], &["six"]));
     w.list.ui.press(Key::F4);
     w.list.log.push(Key::F4);
     let landing = w.list.shown();
@@ -486,6 +484,7 @@ fn at_96_steps(real: bool) {
 }
 
 both! {
+    marked_stub, marked_real, marked_rows;
     empty_stub, empty_real, no_candidate;
     filling_stub, filling_real, aply_while_filling;
     full_stub, full_real, at_96_steps;

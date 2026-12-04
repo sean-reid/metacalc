@@ -556,10 +556,14 @@ mod try_goal_cost;
 mod try_goals;
 #[path = "app_pages/try_interrupt.rs"]
 mod try_interrupt;
+#[path = "app_pages/try_interrupt_big.rs"]
+mod try_interrupt_big;
 #[path = "app_pages/try_interrupt_keys.rs"]
 mod try_interrupt_keys;
 #[path = "app_pages/try_mark.rs"]
 mod try_mark;
+#[path = "app_pages/try_marked.rs"]
+mod try_marked;
 #[path = "app_pages/try_moves.rs"]
 mod try_moves;
 #[path = "app_pages/try_notices.rs"]
