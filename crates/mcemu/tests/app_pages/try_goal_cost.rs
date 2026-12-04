@@ -182,7 +182,8 @@ fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_over_ring_s_samples(
 
 /// `moved` in the replays is 37 T-states a slice for the try flag eg_apply tests, the two engine calls and the resolve of
 /// the landing's check of the goal's bytes, and for a replay marked at its landing the last window is the landing slice
-/// alone; the ring median's main figure is the tip before the landing's mark.
+/// alone. The ring median's first figure (966,102) is the branch's tip at 9d1e90ec, before the landing's mark, not a
+/// measurement of main.
 const FIXTURE_REPLAYS: [u32; 3] = [426_868, 7_034_815, 14_347_400];
 const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
     (1, Account::new(381_543, 426_868, 11, 7).moved(42_597)),
