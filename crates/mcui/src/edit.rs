@@ -26,6 +26,8 @@ pub enum Picks {
     Unknown,
     /// No search was made, so there is nothing to draw.
     Hidden,
+    /// The goal's term is past what the calculator holds for a search, so its list is empty and drawn blank.
+    Unscanned,
     List(Vec<Pick>),
 }
 
@@ -338,6 +340,12 @@ impl Editor {
             .or_else(|| self.trial.following(after));
         let picks = match goal {
             Some(_) if !self.search => Picks::Hidden,
+            Some(g)
+                if self.term_bytes(self.trial.session().goal(g).expect("open goal").term)
+                    > crate::caps::MAX_TERM_BYTES =>
+            {
+                Picks::Unscanned
+            }
             Some(g) => match self.trial.candidates(g, CANDIDATES) {
                 Ok(Candidates::List(found)) => Picks::List(
                     found

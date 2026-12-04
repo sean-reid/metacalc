@@ -224,6 +224,7 @@ impl Proving {
         let pick = match &self.snap.picks {
             Picks::Hidden => return Nav::push(Notice::unavailable("Apply")),
             Picks::Unknown => return Nav::push(Notice::screen("Apply", &["Not known yet"])),
+            Picks::Unscanned => None,
             Picks::List(list) => list
                 .get(self.picks.at)
                 .filter(|_| self.picks.at < self.held(list))
@@ -300,7 +301,7 @@ impl Proving {
                     )
                 })
                 .collect(),
-            Picks::Unknown | Picks::Hidden => Vec::new(),
+            Picks::Unknown | Picks::Hidden | Picks::Unscanned => Vec::new(),
         }
     }
 
@@ -344,7 +345,7 @@ impl Proving {
                 let rows = self.list_rows();
                 let len = match &self.snap.picks {
                     Picks::List(list) => self.held(list),
-                    Picks::Unknown | Picks::Hidden => 0,
+                    Picks::Unknown | Picks::Hidden | Picks::Unscanned => 0,
                 };
                 self.picks.go(len, key, rows);
             }
@@ -431,7 +432,7 @@ impl Proving {
                 }
             }
             _ => match &self.snap.picks {
-                Picks::Hidden => {}
+                Picks::Hidden | Picks::Unscanned => {}
                 Picks::Unknown => canvas.text_centered(hyps_row + 1 + rows / 2, "not known yet"),
                 Picks::List(list) if self.held(list) == 0 => {
                     if self.filling.is_none() {
