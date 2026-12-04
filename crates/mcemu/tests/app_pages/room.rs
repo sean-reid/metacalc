@@ -135,7 +135,7 @@ fn a_font_directory_without_font_inc_stops_the_build() {
 }
 
 /// The public routines of the reader and of the proof walk are the ones their headers list, and
-/// each is in far_reader.inc three times: a stub, an alias for fm's calls and its removal. The 24
+/// each is in far_reader.inc three times: a stub, an alias for fm's calls and its removal. The 25
 /// that fm does not call are there a fourth time, in FAR_CUT. The nine routines fm calls come first
 /// in the three lists, in one order, and are the only ones with a stub on the draw page, which
 /// `#ifndef FAR_ON_DRAW` ends; they are the lib_ and pw_ names the source of fm/ and ui/ calls.
@@ -264,8 +264,8 @@ fn far_reader_lists_keep_the_nine(root: &Path, far: &str) {
     );
     assert_eq!(
         stubs.len(),
-        33,
-        "the reader's 28 routines and the proof walk's 5"
+        34,
+        "the reader's 29 routines and the proof walk's 5"
     );
     assert_eq!(
         stubs[..9],
@@ -273,15 +273,15 @@ fn far_reader_lists_keep_the_nine(root: &Path, far: &str) {
         "the first nine stubs are the nine fm calls"
     );
     let aliases = names_after(&far_section(far, "FAR_ALIASES"), "#define ");
-    assert_eq!(aliases.len(), 33);
+    assert_eq!(aliases.len(), 34);
     assert_eq!(aliases[..9], FM_CALLS, "the first nine aliases");
     let removals = names_after(&far_section(far, "FAR_UNALIASES"), "#undef ");
-    assert_eq!(removals.len(), 33);
+    assert_eq!(removals.len(), 34);
     assert_eq!(removals[..9], FM_CALLS, "the first nine removals");
 
     let cut_section = far_section(far, "FAR_CUT");
     let cut = names_after(&cut_section, "#define ");
-    assert_eq!(cut.len(), 24, "one cut line for each of the 24 other names");
+    assert_eq!(cut.len(), 25, "one cut line for each of the 25 other names");
     for name in &stubs[9..] {
         let line = format!("#define {name} no_far_entry_for_{name}_on_the_draw_page");
         assert!(

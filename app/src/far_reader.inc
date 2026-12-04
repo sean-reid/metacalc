@@ -36,6 +36,7 @@ FAR_DATA_ENTRY(lib_find_range, far_lib_find_range)
 FAR_DATA_ENTRY(lib_find_walk, far_lib_find_walk)
 FAR_DATA_ENTRY(lib_find_copy, far_lib_find_copy)
 FAR_DATA_ENTRY(lib_proof, far_lib_proof)
+FAR_DATA_ENTRY(lib_scan, far_lib_scan)
 FAR_DATA_ENTRY(pw_shape, far_pw_shape)
 FAR_DATA_ENTRY(pw_more, far_pw_more)
 FAR_DATA_ENTRY(pw_find, far_pw_find)
@@ -72,6 +73,7 @@ FAR_DATA_ENTRY(pw_goal_more, far_pw_goal_more)
 #define lib_find_walk far_lib_find_walk
 #define lib_find_copy far_lib_find_copy
 #define lib_proof far_lib_proof
+#define lib_scan far_lib_scan
 #define pw_shape far_pw_shape
 #define pw_more far_pw_more
 #define pw_find far_pw_find
@@ -107,6 +109,7 @@ FAR_DATA_ENTRY(pw_goal_more, far_pw_goal_more)
 #undef lib_find_walk
 #undef lib_find_copy
 #undef lib_proof
+#undef lib_scan
 #undef pw_shape
 #undef pw_more
 #undef pw_find
@@ -152,6 +155,8 @@ FAR_DATA_ENTRY(pw_goal_more, far_pw_goal_more)
 #define lib_find_copy no_far_entry_for_lib_find_copy_on_the_draw_page
 #undef lib_proof
 #define lib_proof no_far_entry_for_lib_proof_on_the_draw_page
+#undef lib_scan
+#define lib_scan no_far_entry_for_lib_scan_on_the_draw_page
 #undef pw_shape
 #define pw_shape no_far_entry_for_pw_shape_on_the_draw_page
 #undef pw_more
