@@ -180,20 +180,24 @@ fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_over_ring_s_samples(
     pinned("ring uses", &uses, RING_USES, RING_USES_EXACT);
 }
 
-const FIXTURE_REPLAYS: [u32; 3] = [383_279, 6_935_611, 14_132_681];
+/// `moved` in the replays is 37 T-states a slice for the try flag eg_apply tests.
+const FIXTURE_REPLAYS: [u32; 3] = [383_316, 6_936_388, 14_133_236];
 const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
-    (1, Account::new(381_543, 383_279, 7, 7)),
-    (4, Account::new(14_127_473, 14_132_681, 21, 52)),
+    (1, Account::new(381_543, 383_316, 7, 7).moved(37)),
+    (4, Account::new(14_127_473, 14_133_236, 21, 52).moved(555)),
 ];
 const FIXTURE_USES: [u32; 3] = [351_459, 351_459, 568_041];
 const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
     (0, Account::new(348_979, 351_459, 10, 6)),
     (1, Account::new(565_561, 568_041, 10, 10)),
 ];
-const RING_REPLAYS: [u32; 3] = [979_653, 11_364_459, 13_086_203];
+const RING_REPLAYS: [u32; 3] = [979_764, 11_366_346, 13_088_460];
 const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
-    (26, Account::new(977_421, 979_653, 9, 18)),
-    (155, Account::new(13_069_091, 13_086_203, 69, 240)),
+    (26, Account::new(977_421, 979_764, 9, 18).moved(111)),
+    (
+        155,
+        Account::new(13_069_091, 13_088_460, 69, 240).moved(2_257),
+    ),
 ];
 const RING_USES: [u32; 3] = [459_888, 1_675_120, 2_274_655];
 const RING_USES_EXACT: [(usize, Account); 2] = [
