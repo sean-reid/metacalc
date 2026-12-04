@@ -93,12 +93,14 @@ lsc_dok:
 	ld c,a
 	ld a,h
 	adc a,d
-	jr c,lsc_clamp
+	jp c,lsc_bad
 	cp $C0
 	jr c,lsc_noclamp
-lsc_clamp:
+	jp nz,lsc_bad
+	ld a,c
+	or a
+	jp nz,lsc_bad
 	ld a,$C0
-	ld c,0
 lsc_noclamp:
 	ld d,a
 	ld e,c
@@ -118,7 +120,7 @@ lsc_hw:
 lsc_hw1:
 	ld a,(hl)
 	or a
-	jr z,lsc_hwend
+	jr z,lsc_hz
 	ld d,h
 	ld e,l
 	cp $FE
@@ -146,6 +148,18 @@ lsc_hlong:
 	inc hl
 	inc hl
 	jr lsc_hw
+lsc_hz:
+	ld a,b
+	cp $C0
+	jp nz,lsc_bad
+lsc_hzl:
+	ld a,(hl)
+	or a
+	jp nz,lsc_bad
+	inc hl
+	ld a,h
+	cp $C0
+	jr nz,lsc_hzl
 lsc_hwend:
 	or a
 	sbc hl,bc

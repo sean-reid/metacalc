@@ -92,7 +92,7 @@ fn small() -> (Vec<u8>, Host) {
     (bytes, host)
 }
 
-fn primed_rig(bytes: &[u8]) -> Rig {
+pub fn primed_rig(bytes: &[u8]) -> Rig {
     let mut rig = Rig::with_library(bytes);
     rig.m.out_port(5, 0);
     prime(&mut rig);
@@ -100,7 +100,7 @@ fn primed_rig(bytes: &[u8]) -> Rig {
     rig
 }
 
-fn goal_of(host: &Host, m: usize, id: u8) -> Vec<u8> {
+pub fn goal_of(host: &Host, m: usize, id: u8) -> Vec<u8> {
     goals_from(host, host.conclusions[m].as_ref().unwrap(), id)
         .into_iter()
         .find(|g| goal_ok(host, g))
@@ -989,11 +989,11 @@ fn the_stack_goes_exactly_as_deep_as_the_header_says() {
     );
 }
 
-fn row_at(bytes: &[u8], host: &Host) -> usize {
+pub fn row_at(bytes: &[u8], host: &Host) -> usize {
     crate::damaged::offset_of(bytes, mcpack::library::TREES) as usize + 2 + 3 * host.arities.len()
 }
 
-fn row_value(bytes: &[u8], at: usize, m: usize) -> u32 {
+pub fn row_value(bytes: &[u8], at: usize, m: usize) -> u32 {
     u32::from_le_bytes(bytes[at + 4 * m..at + 4 * m + 4].try_into().unwrap())
 }
 

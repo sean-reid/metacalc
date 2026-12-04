@@ -199,11 +199,11 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             "budget {budget}: median goal {m:?}, the 3,325 assertions {w:?} (total, longest call, calls, hits)"
         );
         if budget == 16 {
-            pin("whole scan of the median goal at budget 16", m.0, 4_879_108);
+            pin("whole scan of the median goal at budget 16", m.0, 4_885_665);
             pin(
                 "whole scan of the 3,325 assertions at budget 16",
                 w.0,
-                9_666_728,
+                9_680_955,
             );
             assert!(
                 m.1 <= 60_000 && w.1 <= 60_000,
