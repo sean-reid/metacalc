@@ -159,7 +159,7 @@ fn the_enter_the_draw_and_the_key_leave_the_machine_as_they_found_it(real: bool)
         let (off, on) = (seen[0], seen[1]);
         assert_eq!(
             off,
-            (42, 42, 8, 38),
+            (42, 42, 42, 38),
             "interrupts off, the OS's own calls included"
         );
         for (low, high) in [(off.0, on.0), (off.1, on.1), (off.2, on.2), (off.3, on.3)] {
@@ -169,7 +169,7 @@ fn the_enter_the_draw_and_the_key_leave_the_machine_as_they_found_it(real: bool)
             );
         }
     } else {
-        assert_eq!(seen[0], (28, 30, 8, 24), "the header's figures");
+        assert_eq!(seen[0], (28, 30, 28, 24), "the header's figures");
         let (off, on) = (seen[0], seen[1]);
         for (low, high) in [(off.0, on.0), (off.1, on.1), (off.2, on.2), (off.3, on.3)] {
             assert!(

@@ -19,7 +19,9 @@
 ; scan needs after it.
 ;
 ; In: E = the frame's goal byte, TY_FRAME. Out: A = SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_STAY. Interrupts
-; and ports as the caller had them. Destroys every register but IY.
+; and ports as the caller had them. Stack, the stub's return address counted, interrupts off: 30 bytes on the stub OS and 42 on the
+; reference OS at the deepest instruction; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the
+; reference OS. Destroys every register but IY.
 
 tyk_aply:
 	inc e
