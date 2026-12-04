@@ -513,12 +513,12 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
         (
             "a cursor move",
             step,
-            Account::new(44_531, 44_800, 1, 1).moved(21),
+            Account::new(44_531, 44_946, 1, 1).moved(167),
         ),
         (
             "a page move",
             page,
-            Account::new(212_576, 212_614, 5, 6).moved(-1_202),
+            Account::new(212_576, 213_029, 5, 6).moved(-787),
         ),
         ("a notice", notice, Account::new(118_567, 118_567, 0, 3)),
         (

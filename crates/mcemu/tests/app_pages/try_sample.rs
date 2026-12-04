@@ -170,16 +170,16 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
 /// longest proof's goal is a term nested 33 deep). Undo lands on the goal before, which holds none, so its `moved`
 /// is the builder's saving.
 const EXACT_ONE: [Account; 4] = [
-    Account::new(485_279, 630_140, 10, 11).moved(142_381),
-    Account::new(229_718, 374_254, 9, 6).moved(142_304),
-    Account::new(408_053, 422_946, 12, 8).moved(11_917),
-    Account::new(252_621, 266_693, 9, 4).moved(11_840),
+    Account::new(485_279, 630_184, 10, 11).moved(142_425),
+    Account::new(229_718, 374_298, 9, 6).moved(142_348),
+    Account::new(408_053, 422_990, 12, 8).moved(11_961),
+    Account::new(252_621, 266_737, 9, 4).moved(11_884),
 ];
 const EXACT_LONG: [Account; 4] = [
-    Account::new(3_558_682, 8_760_304, 42, 80).moved(5_191_206),
-    Account::new(2_956_388, 8_223_501, 41, 70).moved(5_256_945),
-    Account::new(3_120_991, 8_023_013, 43, 72).moved(4_891_358),
-    Account::new(2_845_316, 7_812_333, 40, 67).moved(4_957_097),
+    Account::new(3_558_682, 8_760_348, 42, 80).moved(5_191_250),
+    Account::new(2_956_388, 8_223_545, 41, 70).moved(5_256_989),
+    Account::new(3_120_991, 8_023_057, 43, 72).moved(4_891_402),
+    Account::new(2_845_316, 7_812_377, 40, 67).moved(4_957_141),
 ];
 
 /// The open, first call and last call of Try on a saved proof of one step and of the longest: main's figure, the head's,

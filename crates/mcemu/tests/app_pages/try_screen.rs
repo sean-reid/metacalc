@@ -450,6 +450,7 @@ fn try_to_the_first_frame_costs_what_it_prints_on_ring() {
 
 /// T-states from CLEAR's key to the end of the blit of the theorem frame it draws, on the reference OS.
 fn timed_clear(walker: &mut Walker) -> u32 {
+    crate::try_pending::follow_scan(&mut walker.list, "before CLEAR");
     let (before, blits) = (walker.list.shown(), walker.list.run.blits());
     walker.list.ui.press(Key::Clear);
     walker.list.log.push(Key::Clear);

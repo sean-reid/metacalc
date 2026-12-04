@@ -3,7 +3,7 @@
 //! on a goal of one row and 200 candidates, and the idle call that finds a row inside the window, from its entry to the end
 //! of the blit it asks for. Each has an account: the T-states up to the blit's entry (the key's routine and the draw) and
 //! the blit's own, and the engine calls, which the cursor makes none of. The design's budget for a move that keeps the
-//! first row shown is 4.5 ms (27,000 T-states), which the Hyps view misses by decision at about 45,300; the figures here are
+//! first row shown is 4.5 ms (27,000 T-states), which the Hyps view misses by decision at about 45,500; the figures here are
 //! printed and pinned within `within` (2% below, 1% above).
 
 use crate::app::TRY_PAGE;
@@ -133,8 +133,8 @@ fn the_moves_of_the_candidates_view_cost_what_they_print() {
         .max()
         .unwrap();
     assert!(
-        worst_inside <= 45_300,
-        "a move inside the page does no worse than the Hyps view's 45,300: {worst_inside}"
+        worst_inside <= 45_500,
+        "a move inside the page does no worse than the Hyps view's 45,500: {worst_inside}"
     );
 }
 

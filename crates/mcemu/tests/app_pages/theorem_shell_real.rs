@@ -208,7 +208,7 @@ fn fold_unfold_the_soft_keys_and_clear_are_the_models_on_the_reference_os() {
     assert_walk_checks(
         "fold unfold the soft keys and clear are the mode",
         (7, 2, 2),
-        (167, 167, 166),
+        (166, 166, 165),
         154,
     );
 }

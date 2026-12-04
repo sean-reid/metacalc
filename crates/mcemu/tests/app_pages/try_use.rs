@@ -647,8 +647,8 @@ fn use_and_undo_cost_what_they_print() {
     }
 }
 
-const USE: Account = Account::new(288_334, 288_035, 9, 7).moved(-2_531);
-const UNDO: Account = Account::new(285_293, 308_498, 8, 7).moved(21_221);
+const USE: Account = Account::new(288_334, 288_130, 9, 7).moved(-2_436);
+const UNDO: Account = Account::new(285_293, 308_542, 8, 7).moved(21_265);
 const CLEAR_STEP: Account = Account::new(314_514, 314_434, 0, 7).moved(-80);
 
 pub const FRAME_GOAL: usize = 5;

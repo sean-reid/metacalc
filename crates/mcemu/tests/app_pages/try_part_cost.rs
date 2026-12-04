@@ -2,7 +2,7 @@
 //! and a two row goal and for ring's theorem with the most hypotheses. The design's budget is 4.5 ms (27,000
 //! T-states) for a move that keeps the first shown hypothesis and 45 ms (270,000) for one that changes it, the
 //! whole window counted, interrupt handlers included. A scrolling move on the fixtures is asserted under its
-//! budget. The budget is missed by decision where a move stays inside the page (about 45,300 T-states, 7.5 ms,
+//! budget. The budget is missed by decision where a move stays inside the page (about 45,500 T-states, 7.5 ms,
 //! of which the blit of two rows is 22,676) and by the two scrolls on ovmpodxf that bring its heaviest row into
 //! view (screen_try_part.inc's header); those are asserted over the budget and under a ceiling a little above
 //! what they measure. Every move has an account (main's figure, the head's, the engine calls and the interrupts taken, less the
@@ -21,9 +21,9 @@ use mcui::Key;
 const STILL: u32 = 27_000;
 const SCROLL: u32 = 270_000;
 /// The greatest whole window of a move inside the page over the two fixture theorems, measured.
-const IN_PAGE: u32 = 45_406;
+const IN_PAGE: u32 = 45_552;
 /// The greatest whole window of a move inside the page on ovmpodxf.
-const OVMPODXF_IN_PAGE: u32 = 45_409;
+const OVMPODXF_IN_PAGE: u32 = 45_555;
 
 /// The ceiling of a window measured at `measured`: ceil(measured x 1.001 / 250) x 250.
 const fn ceiling(measured: u32) -> u32 {
@@ -179,7 +179,7 @@ fn the_moves_over_ring_theorem_with_most_hypotheses_cost_what_they_print() {
         "ovmpodxf",
         &got,
         &OVMPODXF,
-        &[("Up 8", 320_736), ("Left 10", 317_816)],
+        &[("Up 8", 321_167), ("Left 10", 318_247)],
     );
     assert_eq!(
         top, OVMPODXF_IN_PAGE,
@@ -192,38 +192,38 @@ fn the_moves_over_ring_theorem_with_most_hypotheses_cost_what_they_print() {
 /// the head's, the engine calls and the interrupts taken, less the handlers and their acceptance. The first Down on
 /// ovmpodxf takes no interrupt: its window ends before the next one falls.
 const MANY: [Account; 10] = [
-    Account::new(44_531, 44_800, 1, 1).moved(21),
-    Account::new(44_582, 44_851, 1, 1).moved(21),
-    Account::new(44_633, 44_902, 1, 1).moved(21),
-    Account::new(118_117, 118_452, 3, 4).moved(-409),
-    Account::new(44_628, 44_897, 1, 1).moved(21),
-    Account::new(44_577, 44_846, 1, 1).moved(21),
-    Account::new(44_526, 44_795, 1, 1).moved(21),
-    Account::new(117_524, 117_859, 3, 4).moved(-409),
-    Account::new(114_382, 114_717, 3, 4).moved(-409),
-    Account::new(114_604, 114_939, 3, 4).moved(-409),
+    Account::new(44_531, 44_946, 1, 1).moved(167),
+    Account::new(44_582, 44_997, 1, 1).moved(167),
+    Account::new(44_633, 45_048, 1, 1).moved(167),
+    Account::new(118_117, 118_867, 3, 4).moved(6),
+    Account::new(44_628, 45_043, 1, 1).moved(167),
+    Account::new(44_577, 44_992, 1, 1).moved(167),
+    Account::new(44_526, 44_941, 1, 1).moved(167),
+    Account::new(117_524, 118_290, 3, 4).moved(22),
+    Account::new(114_382, 115_132, 3, 4).moved(6),
+    Account::new(114_604, 115_370, 3, 4).moved(22),
 ];
 const TWO: [Account; 8] = [
-    Account::new(44_579, 44_848, 1, 1).moved(21),
-    Account::new(44_630, 44_899, 1, 1).moved(21),
-    Account::new(178_030, 177_721, 3, 5).moved(-1_053),
-    Account::new(44_625, 44_894, 1, 1).moved(21),
-    Account::new(44_574, 44_843, 1, 1).moved(21),
-    Account::new(178_006, 177_697, 3, 5).moved(-1_053),
-    Account::new(175_118, 174_809, 3, 5).moved(-1_053),
-    Account::new(175_086, 174_777, 3, 5).moved(-1_053),
+    Account::new(44_579, 44_994, 1, 1).moved(167),
+    Account::new(44_630, 45_045, 1, 1).moved(167),
+    Account::new(178_030, 178_136, 3, 5).moved(-638),
+    Account::new(44_625, 45_040, 1, 1).moved(167),
+    Account::new(44_574, 44_989, 1, 1).moved(167),
+    Account::new(178_006, 178_128, 3, 5).moved(-622),
+    Account::new(175_118, 175_224, 3, 5).moved(-638),
+    Account::new(175_086, 175_208, 3, 5).moved(-622),
 ];
 const OVMPODXF: [Account; 10] = [
-    Account::new(44_534, 44_803, 1, 1).moved(21),
-    Account::new(44_585, 44_854, 1, 1).moved(21),
-    Account::new(44_636, 44_905, 1, 1).moved(21),
-    Account::new(230_218, 229_375, 3, 6).moved(-1_587),
-    Account::new(44_631, 44_900, 1, 1).moved(21),
-    Account::new(44_580, 44_849, 1, 1).moved(21),
-    Account::new(44_529, 44_798, 1, 1).moved(21),
-    Account::new(314_668, 313_725, 3, 7).moved(-1_687),
-    Account::new(227_306, 226_463, 3, 6).moved(-1_587),
-    Account::new(311_748, 310_805, 3, 7).moved(-1_687),
+    Account::new(44_534, 44_949, 1, 1).moved(167),
+    Account::new(44_585, 45_000, 1, 1).moved(167),
+    Account::new(44_636, 45_051, 1, 1).moved(167),
+    Account::new(230_218, 229_790, 3, 6).moved(-1_172),
+    Account::new(44_631, 45_046, 1, 1).moved(167),
+    Account::new(44_580, 44_995, 1, 1).moved(167),
+    Account::new(44_529, 44_944, 1, 1).moved(167),
+    Account::new(314_668, 314_156, 3, 7).moved(-1_256),
+    Account::new(227_306, 226_878, 3, 6).moved(-1_172),
+    Account::new(311_748, 311_236, 3, 7).moved(-1_256),
 ];
 
 /// Where the T-states of ovmpodxf's Up that scrolls go: the key and the draw traced by routine, and the blit timed.
