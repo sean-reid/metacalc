@@ -113,7 +113,7 @@ pub fn prepared(
 }
 
 /// What the app's scan holds: the entries as label and goals left, whether it is done, and the mark.
-fn held(w: &mut Walker) -> (Vec<(String, usize)>, bool, bool) {
+pub fn held(w: &mut Walker) -> (Vec<(String, usize)>, bool, bool) {
     let (_, work) = appvar_in(&mut w.list, "MCWORK").expect("the workspace");
     let b = w.list.run.shell.app.label("EG_SIZE") as usize;
     let list = b + w.list.run.shell.app.label("CB_LIST") as usize;
@@ -129,7 +129,7 @@ fn held(w: &mut Walker) -> (Vec<(String, usize)>, bool, bool) {
 }
 
 /// The model's candidates as label and goals left.
-fn model_rows(w: &Walker) -> Vec<(String, usize)> {
+pub fn model_rows(w: &Walker) -> Vec<(String, usize)> {
     w.list
         .ui
         .candidates()

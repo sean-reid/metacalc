@@ -4,7 +4,9 @@
 ; power down and a wake.
 ;
 ; The reset, at every landing and nowhere else (tyu_land, and te_started for a fresh Try): ty_reset empties the list,
-; notes the goal in CB_GOAL, resolves the goal's term into CB_KEY and packs the engine's arities into CB_ARITY. A
+; notes the goal in CB_GOAL, resolves the goal's term into CB_KEY and packs the engine's arities into CB_ARITY. The
+; engine's table may lie above C000h, where lib_pack refuses it, so the reset copies its 128 bytes to APP_BUF + 72 (TS_ATAB,
+; 128 bytes, which only the reset touches and lib_pack reads) and packs from there into the 64 bytes at APP_BUF + 8. A
 ; goal that is a bare unknown (CB_UNK set), no goal, a term eg_resolve refuses and a refusal of lib_pack leave CB_DONE
 ; at CBD_NEVER, 2, with no scan; any other leaves it 0, and a scan that ends sets it to 1. The list area is blank for
 ; CBD_NEVER, except for the bare unknown, whose area says so, since the calculator cannot say what fits.
@@ -45,6 +47,10 @@ TC_AT		.equ TY_STK
 TC_ROW		.equ TY_STK + 1
 TC_LEFT		.equ TY_CONSTS
 TC_COUNT	.equ TY_SYN
+TS_ATAB		.equ TS_BLK_ARITY + CB_ARITY_SIZE
+#if (TS_ATAB + EG_ARITY_SIZE) > (APP_BUF + APP_BUF_SIZE)
+ .error "the reset's copy of the engine's arities does not fit APP_BUF"
+#endif
 #if TS_BLK_ARITY + CB_ARITY_SIZE > TY_TEXT + TB_SIZE
  .error "lib_scan's block and the packed arities are meant to lie over the constant strings of a draw"
 #endif
@@ -94,6 +100,10 @@ tr_pack:
 	ld hl, (TY_BASE)
 	ld de, EG_ARITY
 	add hl, de
+	ld de, TS_ATAB
+	ld bc, EG_ARITY_SIZE
+	ldir
+	ld hl, TS_ATAB
 	ld de, TS_BLK_ARITY
 	call tyf_lib_pack
 	or a
