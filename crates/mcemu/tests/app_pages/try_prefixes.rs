@@ -175,6 +175,17 @@ pub fn each_prefix(
     picked: &[&Prefix],
     body: &mut dyn FnMut(&mut Walker, &Prefix),
 ) {
+    each_prefix_opened(sweep, real, picked, &opened_on, body);
+}
+
+/// `each_prefix` with the rig that opens the first theorem's screen given: `open(built, real, stage, n)`.
+pub fn each_prefix_opened(
+    sweep: &Sweep,
+    real: bool,
+    picked: &[&Prefix],
+    open: &dyn Fn(&'static crate::app::Built, bool, usize, usize) -> Walker,
+    body: &mut dyn FnMut(&mut Walker, &Prefix),
+) {
     let mut walker: Option<Walker> = None;
     let mut at = 0;
     while at < picked.len() {
@@ -186,7 +197,7 @@ pub fn each_prefix(
             .collect();
         at += group.len();
         let w = match walker.as_mut() {
-            None => walker.insert(opened_on(sweep.built, real, sweep.stage(), n)),
+            None => walker.insert(open(sweep.built, real, sweep.stage(), n)),
             Some(w) => {
                 w.back();
                 crate::theorem_rig::calculator_model(&mut w.list.ui);

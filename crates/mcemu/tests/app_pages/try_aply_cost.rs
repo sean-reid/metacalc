@@ -14,7 +14,7 @@ use crate::theorem_rig::*;
 use crate::try_aply::{cursor_to, settled_try};
 use crate::try_exact::Mark;
 use crate::try_pending::*;
-use crate::try_prefixes::{each_prefix, prefixes};
+use crate::try_prefixes::{each_prefix, each_prefix_opened, prefixes};
 use crate::try_sweeps::{delete_log, plant_prefix};
 use crate::try_use::appvar_in;
 use mcui::Key;
@@ -232,4 +232,74 @@ fn zip3(got: [u32; 3], pin: [u32; 3]) -> [(&'static str, u32, u32); 3] {
         ("99th percentile", got[1], pin[1]),
         ("worst", got[2], pin[2]),
     ]
+}
+
+/// The sample of the steps of ring's proofs the cost test takes, picked by the same stride.
+fn sample(all: &[crate::try_prefixes::Prefix]) -> Vec<&crate::try_prefixes::Prefix> {
+    let apply: Vec<usize> = (0..all.len()).filter(|&i| all[i].next.1 < 0x4000).collect();
+    let stride = (apply.len() / 150).max(1);
+    apply.iter().step_by(stride).map(|&i| &all[i]).collect()
+}
+
+/// The same sample with every theorem marked checked in the app's table and the model's, so that the model takes the rows
+/// the app takes: each Aply on the proof's own next assertion is compared with the model, the frame it draws and the scan
+/// of the goal it lands on.
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
+fn aply_frames_over_ring_s_own_proofs_with_every_theorem_checked() {
+    let sweep = Sweep::shipped("ring");
+    let all = prefixes(&sweep);
+    let picked = sample(&all);
+    let lib = lib_of(sweep.built);
+    let (mut taken, mut past_list) = (0usize, 0usize);
+    each_prefix_opened(
+        &sweep,
+        true,
+        &picked,
+        &crate::try_marked::opened_checked,
+        &mut |w, p| {
+            let n = p.close.theorem;
+            let what = format!("{} step {}", p.label, p.close.step);
+            plant_prefix(w, &p.close);
+            w.list.ui.press(Key::F4);
+            w.list.log.push(Key::F4);
+            let want = w.list.shown();
+            w.tap(F4);
+            settled_phases_of(w, &want, &what, &|k| lib.label(k).to_string());
+            let list = app_list(w);
+            let model: Vec<String> = w.list.ui.candidates().into_iter().map(|c| c.0).collect();
+            let labels: Vec<&str> = list.iter().map(|&a| lib.label(usize::from(a))).collect();
+            assert_eq!(labels, model, "{what}: the app's list is the model's");
+            match list.iter().position(|&a| a == p.next.1) {
+                None => past_list += 1,
+                Some(at) => {
+                    put_cursor(w, at);
+                    for _ in 0..at {
+                        w.list.ui.press(Key::Down);
+                    }
+                    model_aply(w);
+                    let want = w.list.shown();
+                    tap_counting(&mut w.list, ENTER);
+                    let frame = next_try_blit(&mut w.list);
+                    crate::ui_support::same_frame(&format!("{what}: Aply"), &frame, &want);
+                    follow_scan(&mut w.list, &format!("{what}: the new goal's list"));
+                    taken += 1;
+                }
+            }
+            w.list.run.shell.forget_model();
+            w.list.ui.press(Key::Clear);
+            w.list.log.push(Key::Clear);
+            w.tap(CLEAR);
+            w.list.run.run(600_000);
+            assert_eq!(w.list.run.top_kind(), KIND_THEOREM, "{what}: CLEAR leaves");
+            w.list.run.shell.at_rest();
+            delete_log(w, n);
+        },
+    );
+    println!("Aply frames over ring: {taken} steps applied, {past_list} not in the list");
+    assert_eq!(
+        (taken, past_list),
+        (119, 32),
+        "steps applied, and steps not in the list"
+    );
 }

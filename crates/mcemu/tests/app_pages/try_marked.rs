@@ -51,3 +51,20 @@ pub fn opened_marked(
     walker.open();
     walker
 }
+
+/// `opened_on` with every assertion of the library checked in the app's table and in the model, on either OS.
+pub fn opened_checked(built: &'static Built, real: bool, stage: usize, n: usize) -> Walker {
+    let status = vec![Status::Checked; lib_of(built).len()];
+    let values = crate::table::values(built, &status);
+    let table = crate::table::of(built.library.as_ref().expect("a library"), &values);
+    if real {
+        return opened_marked(built, stage, n, &table, &status);
+    }
+    let mut walker = Walker::on_list(built, Some((&table, &status)), stage);
+    walker.mirrored = false;
+    calculator_model(&mut walker.list.ui);
+    walker.list.ui.set_marks(true);
+    walker.goto(n);
+    walker.open();
+    walker
+}
