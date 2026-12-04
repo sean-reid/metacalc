@@ -7,13 +7,14 @@ use crate::stubs_job::{defined, instruction, source};
 use std::collections::BTreeSet;
 
 /// The files of page 4's code that the scan reads, written here and not read from page_try.inc.
-pub const SCANNED: [&str; 11] = [
+pub const SCANNED: [&str; 12] = [
     "try_session.inc",
     "try_vars.inc",
     "screen_try.inc",
     "screen_try_key.inc",
     "screen_try_step.inc",
     "screen_try_replay.inc",
+    "screen_try_scan.inc",
     "screen_try_draw.inc",
     "screen_try_hyps.inc",
     "screen_try_part.inc",
@@ -27,7 +28,7 @@ const STUBS_FILE: &str = "far_eg.inc";
 const FAR_CALL_FILE: &str = "farcall.inc";
 
 /// The calls, jumps and djnz the scan follows in page 4's files.
-const SCANNED_OPERANDS: usize = 356;
+const SCANNED_OPERANDS: usize = 436;
 
 /// Lines (file, line number, the reason) allowed to jump through a register, restart or make a bcall. None is.
 const ALLOWED_JUMPS: [(&str, usize, &str); 0] = [];
@@ -151,7 +152,9 @@ fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
     assert_eq!(called, all, "the screen calls every engine stub");
     let readers: BTreeSet<String> = [
         "tyf_lib_conclusion",
+        "tyf_lib_pack",
         "tyf_lib_record",
+        "tyf_lib_scan",
         "tyf_lib_symbol_name",
     ]
     .map(String::from)
@@ -163,7 +166,7 @@ fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
 /// eg_wrappers.inc is, for each name of the list in turn, `tyw_eg_<name>:`, `ld ix, (TY_BASE)` and `jp eg_<name>`, and
 /// nothing else but comments.
 #[test]
-fn the_wrappers_file_names_nothing_but_ty_base_and_the_sixteen_entries() {
+fn the_wrappers_file_names_nothing_but_ty_base_and_the_seventeen_entries() {
     let text = source("eg_wrappers.inc");
     let mut code = text
         .lines()

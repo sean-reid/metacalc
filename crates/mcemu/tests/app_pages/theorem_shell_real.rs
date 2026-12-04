@@ -205,10 +205,10 @@ fn fold_unfold_the_soft_keys_and_clear_are_the_models_on_the_reference_os() {
     w.hold_preview();
     assert!(w.key(CLEAR, Key::Clear), "Libraries is drawn");
     assert_eq!(w.list.run.top_kind(), KIND_LIBRARIES);
-    assert_theorem_walk(
+    assert_walk_checks(
         "fold unfold the soft keys and clear are the mode",
         (7, 2, 2),
-        163,
+        (167, 167, 166),
         154,
     );
 }
