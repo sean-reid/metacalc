@@ -32,6 +32,8 @@ pub enum Picks {
 pub struct Hyp {
     pub id: StmtId,
     pub expr: Expr,
+    /// The bytes of its term as the engine writes it.
+    pub bytes: usize,
 }
 
 /// How a goal of the tree stands.
@@ -61,6 +63,8 @@ pub struct Snap {
     /// Nothing is open and no unknown is left.
     pub finished: bool,
     pub goal_expr: Option<Expr>,
+    /// The bytes of the goal's term as the engine writes it.
+    pub goal_bytes: Option<usize>,
     pub picks: Picks,
 }
 
@@ -208,8 +212,25 @@ impl Editor {
             .map(|&(id, term)| Hyp {
                 id,
                 expr: self.expr(term),
+                bytes: self.term_bytes(term),
             })
             .collect()
+    }
+
+    /// The bytes the engine writes for a term: one for each node, a variable included, and two for an unbound unknown.
+    fn term_bytes(&self, term: TermId) -> usize {
+        let store = self.trial.session().store();
+        match store.head(term) {
+            Some(Head::Meta(_)) => 2,
+            Some(Head::App(_)) => {
+                1 + store
+                    .children(term)
+                    .iter()
+                    .map(|&kid| self.term_bytes(kid))
+                    .sum::<usize>()
+            }
+            _ => 1,
+        }
     }
 
     fn expr(&self, term: TermId) -> Expr {
@@ -339,6 +360,8 @@ impl Editor {
             finished: self.trial.finished(),
             goal_expr: goal
                 .map(|g| self.expr(self.trial.session().goal(g).expect("open goal").term)),
+            goal_bytes: goal
+                .map(|g| self.term_bytes(self.trial.session().goal(g).expect("open goal").term)),
             picks,
         }
     }

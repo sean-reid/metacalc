@@ -301,6 +301,14 @@ impl Screen {
         }
     }
 
+    /// Whether the proving screen's goal is drawn with a node folded.
+    pub fn goal_folded(&self) -> Option<bool> {
+        match self {
+            Screen::Proving(s) => s.goal_folded(),
+            _ => None,
+        }
+    }
+
     pub fn state(&self, ctx: &Ctx) -> State {
         match self {
             Screen::Libraries(s) => s.state(),

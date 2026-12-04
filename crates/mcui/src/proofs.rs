@@ -103,9 +103,9 @@ impl Proofs {
     }
 
     /// Makes the proving screen behave as the calculator's does while it has no candidate
-    /// search, Apply, Auto or Tree, and no way to draw an unknown: the trial runs with the
-    /// finish off, the candidates are not searched, and those keys give a notice. Off turns the
-    /// search, the finish and the keys back on.
+    /// search, Apply, Auto or Tree: the trial runs with the finish off, the candidates are not
+    /// searched, and those keys give a notice. Off turns the search, the finish and the keys
+    /// back on.
     pub fn set_listless(&mut self, on: bool) {
         self.model.search = !on;
         self.model.finish = !on;

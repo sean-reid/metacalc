@@ -334,6 +334,12 @@ impl Ui {
         self.stack.last()?.goal_term_bytes()
     }
 
+    /// Whether the goal on the proving screen is drawn with a node folded.
+    #[doc(hidden)]
+    pub fn goal_folded(&self) -> Option<bool> {
+        self.stack.last()?.goal_folded()
+    }
+
     /// How many screens are open, the libraries screen included.
     pub fn depth(&self) -> usize {
         self.stack.len()

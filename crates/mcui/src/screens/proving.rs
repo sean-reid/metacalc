@@ -30,8 +30,8 @@ const MAX_DEPTH: usize = 8;
 
 /// `expr` fitted to `rows` lines of `width` pixels, or an ellipsis alone when the calculator would not hold it: its
 /// statement is past the caps or its term past the engine's room.
-fn drawn(expr: &crate::expr::Expr, width: usize, rows: usize) -> Layout {
-    if drawable(expr) {
+fn drawn(expr: &crate::expr::Expr, bytes: usize, width: usize, rows: usize) -> Layout {
+    if drawable(expr, bytes) {
         fitted(expr, width, rows)
     } else {
         layout(expr, &Folds::none(expr), width).clipped(width, 0)
@@ -101,7 +101,7 @@ impl Proving {
         let indent = text_width(&number(hyp_list.len())) + 2;
         let hyps = hyp_list
             .iter()
-            .map(|h| drawn(&h.expr, TEXT_WIDTH - indent, 1))
+            .map(|h| drawn(&h.expr, h.bytes, TEXT_WIDTH - indent, 1))
             .collect();
         let statement = fitted(
             &lib.statement(index).conclusion,
@@ -141,7 +141,16 @@ impl Proving {
 
     /// The bytes of the goal on screen as the engine writes its term.
     pub fn goal_term_bytes(&self) -> Option<usize> {
-        self.snap.goal_expr.as_ref().map(crate::caps::term_bytes)
+        self.snap.goal_bytes
+    }
+
+    /// Whether the goal on screen is drawn with a node folded.
+    pub fn goal_folded(&self) -> Option<bool> {
+        let expr = self.snap.goal_expr.as_ref()?;
+        Some(
+            drawable(expr, self.snap.goal_bytes?)
+                && crate::fold::fit_one(expr, STATEMENT_WIDTH, GOAL_ROWS).count() > 0,
+        )
     }
 
     /// The saved form of what is on screen.
@@ -151,9 +160,9 @@ impl Proving {
 
     /// Lays out the goal on screen.
     fn refresh(&mut self) {
-        self.goal = match &self.snap.goal_expr {
-            Some(expr) => drawn(expr, STATEMENT_WIDTH, GOAL_ROWS),
-            None => Layout::empty(),
+        self.goal = match (&self.snap.goal_expr, self.snap.goal_bytes) {
+            (Some(expr), Some(bytes)) => drawn(expr, bytes, STATEMENT_WIDTH, GOAL_ROWS),
+            _ => Layout::empty(),
         };
     }
 
