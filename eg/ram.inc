@@ -106,6 +106,7 @@ V_GOALID            .equ 67
 V_STEP              .equ 68
 V_PAIRCNT           .equ 69
 V_SNAP              .equ 71
+V_TRY               .equ 72
 V_OCCID             .equ 73
 V_SAVEF             .equ 74
 V_SAVEFSP           .equ 75

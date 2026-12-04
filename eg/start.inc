@@ -152,6 +152,7 @@ eg_start:
 	ld (EG_BASE),ix
 	ld (ix+V_STATE),0
 	ld (ix+V_SNAP),0
+	ld (ix+V_TRY),0
 	ld (ix+V_THEOREM),l
 	ld (ix+V_THEOREM+1),h
 	EG_CALL(eg_lib_assertion_count)

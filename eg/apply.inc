@@ -157,6 +157,9 @@ ea_pass:
 	call eg_uni
 	jp nz,ea_fail
 	call eg_goals_made
+	ld a,(ix+V_TRY)
+	or a
+	jp nz,eg_try_close
 	call eg_conds_add
 	jp nz,ea_fail
 	call eg_dv
