@@ -7,7 +7,26 @@ use crate::app::In;
 use crate::rig::*;
 use crate::vars_rig::*;
 
-fn a_new_proof_is_made_at_exactly_8005_bytes_free_and_refused_at_8004_with_nothing_made(
+#[test]
+fn the_workspace_is_the_engines_memory_and_the_screens_block_of_864_bytes() {
+    let b = built();
+    let at = |name: &str| usize::from(b.label(name));
+    assert_eq!(at("EG_SIZE"), 7670, "the engine's part");
+    assert_eq!(at("CB_SIZE"), 864, "the screen's block");
+    assert_eq!(at("TS_WSIZE"), WORK, "MCWORK");
+    assert_eq!(
+        (at("CB_ARITY"), at("CB_KEY"), at("CB_LIST")),
+        (8, 72, 264),
+        "the 8 byte state, the 64 packed arities, the 192 byte key, the list"
+    );
+    assert_eq!(
+        at("CB_LIST") + 3 * at("CB_MAX"),
+        at("CB_SIZE"),
+        "200 entries of 3 bytes"
+    );
+}
+
+fn a_new_proof_is_made_at_exactly_8869_bytes_free_and_refused_at_8868_with_nothing_made(
     real: bool,
 ) {
     for (want, ok) in [(NEW_NEEDS, true), (NEW_NEEDS - 1, false)] {
@@ -37,7 +56,7 @@ fn a_new_proof_is_made_at_exactly_8005_bytes_free_and_refused_at_8004_with_nothi
                 ours,
                 [
                     (&b"FILLER"[..], filler),
-                    (b"MCWORK", 7670),
+                    (b"MCWORK", WORK),
                     (b"MP0001", 304)
                 ],
                 "the workspace is made first and the log after it"
@@ -53,7 +72,7 @@ fn a_new_proof_is_made_at_exactly_8005_bytes_free_and_refused_at_8004_with_nothi
     }
 }
 
-fn a_saved_proof_needs_7686_bytes_free_and_a_short_log_is_grown_to_304_before_the_workspace(
+fn a_saved_proof_needs_8550_bytes_free_and_a_short_log_is_grown_to_304_before_the_workspace(
     real: bool,
 ) {
     for (log_len, want, ok) in [
@@ -82,10 +101,10 @@ fn a_saved_proof_needs_7686_bytes_free_and_a_short_log_is_grown_to_304_before_th
                 "the saved bytes are unharmed"
             );
             let work = after.vars.iter().find(|v| v.name == b"MCWORK").unwrap();
-            assert_eq!(work.data.len(), 7670);
+            assert_eq!(work.data.len(), WORK);
             assert_eq!(after.free, 1);
             if real {
-                let header = if log_len == 304 { 50_591 } else { 473_908 };
+                let header = if log_len == 304 { 50_591 } else { 453_172 };
                 pinned(&format!("ts_open saved ({log_len})"), back.tstates, header);
             }
         } else {
@@ -117,7 +136,7 @@ fn a_close_deletes_the_workspace_and_cuts_the_log_to_16_plus_3_a_step_and_twice_
             log_bytes(304, steps)[..len],
             "the log is cut to its steps, bytes intact"
         );
-        assert_eq!(done.free, open.free + 7670 + OVERHEAD + (304 - len));
+        assert_eq!(done.free, open.free + WORK + OVERHEAD + (304 - len));
         if real {
             let header = if steps == 96 { 54_603 } else { 86_422 };
             pinned(&format!("ts_close ({steps} steps)"), back.tstates, header);
@@ -144,7 +163,7 @@ fn a_close_with_no_session_deletes_only_a_leftover_workspace_and_the_putaway_pat
 ) {
     let mut c = caller(real);
     make(&mut c, "MP0009", 40, 0x11);
-    make(&mut c, "MCWORK", 7670, 0x22);
+    make(&mut c, "MCWORK", WORK, 0x22);
     let before = snapshot(&mut c);
     session_call(&mut c, "ts_close", 0xA5, 0xBEEF);
     let after = snapshot(&mut c);
@@ -201,7 +220,7 @@ fn a_find_gives_the_moved_addresses_with_both_variables_unharmed(real: bool) {
         entry_of(&mut c2, "MCWORK").3 + 2,
         entry_of(&mut c2, "MP0102").3 + 2,
     );
-    c2.m().load_ram(w_old, &vec![0x6C; 7670]);
+    c2.m().load_ram(w_old, &vec![0x6C; WORK]);
     let found = session_call(&mut c2, "ts_find", 0, 0);
     assert_eq!((found.status(), carry(&found)), (0, false));
     assert_eq!(
@@ -218,8 +237,8 @@ fn a_find_gives_the_moved_addresses_with_both_variables_unharmed(real: bool) {
     assert_eq!(moved.regs.hl, entry_of(&mut c2, "MCWORK").3 + 2);
     assert_eq!(moved.regs.de, entry_of(&mut c2, "MP0102").3 + 2);
     assert_eq!(
-        c2.m().read_ram(moved.regs.hl, 7670),
-        vec![0x6C; 7670],
+        c2.m().read_ram(moved.regs.hl, WORK),
+        vec![0x6C; WORK],
         "the workspace is unharmed"
     );
     assert_eq!(
@@ -328,14 +347,14 @@ twin!(
     a_close_with_nothing_to_close_is_one_lookup_and_leaves_the_os_as_it_found_it
 );
 twin!(
-    a_new_proof_is_made_at_8005_bytes_free_and_refused_at_8004_with_nothing_made,
-    on_the_reference_os_a_new_proof_is_made_at_8005_bytes_free_and_refused_at_8004,
-    a_new_proof_is_made_at_exactly_8005_bytes_free_and_refused_at_8004_with_nothing_made
+    a_new_proof_is_made_at_8869_bytes_free_and_refused_at_8868_with_nothing_made,
+    on_the_reference_os_a_new_proof_is_made_at_8869_bytes_free_and_refused_at_8868,
+    a_new_proof_is_made_at_exactly_8869_bytes_free_and_refused_at_8868_with_nothing_made
 );
 twin!(
-    a_saved_proof_needs_7686_bytes_free_and_a_short_log_is_grown_first,
-    on_the_reference_os_a_saved_proof_needs_7686_bytes_free,
-    a_saved_proof_needs_7686_bytes_free_and_a_short_log_is_grown_to_304_before_the_workspace
+    a_saved_proof_needs_8550_bytes_free_and_a_short_log_is_grown_first,
+    on_the_reference_os_a_saved_proof_needs_8550_bytes_free,
+    a_saved_proof_needs_8550_bytes_free_and_a_short_log_is_grown_to_304_before_the_workspace
 );
 twin!(
     a_close_cuts_the_log_to_16_plus_3_a_step_and_twice_is_the_same,

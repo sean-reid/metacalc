@@ -16,8 +16,11 @@ pub const PROG_PTR: u16 = 0x9830;
 pub const SYM_TABLE: u16 = 0xFE66;
 pub const APPVAR: u8 = 0x15;
 pub const OVERHEAD: usize = 15;
-pub const NEW_NEEDS: usize = 7670 + 304 + 2 * OVERHEAD + 1;
-pub const SAVED_NEEDS: usize = 7670 + OVERHEAD + 1;
+/// MCWORK: the engine's 7,670 bytes and the Try screen's block of 864.
+pub const WORK: usize = 7670 + 864;
+pub const NEW_NEEDS: usize = WORK + 304 + 2 * OVERHEAD + 1;
+pub const SAVED_NEEDS: usize = WORK + OVERHEAD + 1;
+const _: () = assert!(NEW_NEEDS == 8_869 && SAVED_NEEDS == 8_550);
 
 pub fn built() -> &'static Built {
     static BUILT: OnceLock<&'static Built> = OnceLock::new();
@@ -213,8 +216,8 @@ pub fn pinned(what: &str, measured: u32, header: u32) {
 /// What one far call across the Try page's boundary to the engine's page costs, in T-states.
 pub const CROSSING: u32 = 248;
 
-/// One window whose cost the move of the Try screen to its own page changed: what main (0c2aa26f) measures in the
-/// same window, what the branch (78458929) measures, and the engine calls the window holds.
+/// One window whose cost the screen's pages measure: the head's figure, the same less the engine calls' crossings, and
+/// the calls the window holds.
 #[derive(Clone, Copy)]
 pub struct Account {
     pub main: u32,

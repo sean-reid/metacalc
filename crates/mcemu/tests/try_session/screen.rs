@@ -386,7 +386,7 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
 }
 
 const STUB_ACCOUNTS: [Account; 6] = [
-    Account::new(268_214, 268_958, 3),
+    Account::new(288_972, 289_716, 3),
     Account::new(108_185, 109_177, 4),
     Account::new(4_414, 5_406, 4),
     Account::new(2_956, 2_956, 0),
@@ -394,7 +394,7 @@ const STUB_ACCOUNTS: [Account; 6] = [
     Account::new(25_722, 25_722, 0),
 ];
 const REAL_ACCOUNTS: [Account; 6] = [
-    Account::new(157_084, 157_828, 3),
+    Account::new(157_106, 157_850, 3),
     Account::new(114_069, 115_061, 4),
     Account::new(4_414, 5_406, 4),
     Account::new(2_956, 2_956, 0),

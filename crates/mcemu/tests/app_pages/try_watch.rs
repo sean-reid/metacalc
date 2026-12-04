@@ -66,7 +66,7 @@ fn writers(real: bool, range: (u16, u16)) -> (BTreeSet<String>, [usize; 6]) {
     let opened = drain(&mut w, "open of the saved proof");
     let (work, _) = appvar(&mut w, "MCWORK").expect("the workspace");
     let (log, _) = appvar(&mut w, &name).expect("the log");
-    let end = usize::from(work) + 2 + 7670;
+    let end = usize::from(work) + 2 + 7670 + 864;
     assert!(
         work < 0xC000 && end > 0xC000,
         "MCWORK {work:04X} to {end:04X} crosses C000h, the log is at {log:04X}"
