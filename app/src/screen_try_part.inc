@@ -25,6 +25,9 @@
 ; reference OS. Cost on the reference OS at 6 MHz, key to the end of the blit: a move inside the page is about 45,300 T-states
 ; (7.5 ms), of which the blit of two rows alone is 22,676; a move that scrolls is 118,110 to 235,038; on ring's theorem
 ; with 12 hypotheses an Up that scrolls is 320,701 and a page Left 317,781, the row coming into view being its heaviest hypothesis.
+; In the Candidates view, on a one row goal with 200 candidates, a move inside the page is 44,427 to 44,529 (21,763 to the blit,
+; the rest in it), a scroll by a row 120,359, a scroll by a page 209,281, and the idle call that finds a row inside the window
+; 140,428 to 184,921 to the end of the blit it asks for; none makes an engine call.
 
 TYP_LIST	.equ 5
 TYP_TITLE	.equ 6

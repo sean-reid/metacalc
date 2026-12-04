@@ -22,6 +22,11 @@
 ; and ports as the caller had them. Stack, the stub's return address counted, interrupts off: 30 bytes on the stub OS and 42 on the
 ; reference OS at the deepest instruction; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the
 ; reference OS. Destroys every register but IY.
+;
+; Cost on the reference OS at 6 MHz, key to the end of the blit of the new goal's frame, which the scan's first slice does not
+; join: the fixture's five steps 333,476 to 476,184 T-states with 8 to 11 engine calls each; over 119 steps of ring's own
+; proofs, each reached through its saved prefix, the median is 629,594, the 99th percentile 1,783,143 and the worst 2,893,430
+; (482 ms, step 18 of tfrlem5).
 
 tyk_aply:
 	inc e

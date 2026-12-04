@@ -31,9 +31,9 @@ pub struct Aplied {
     pub interrupts: u32,
 }
 
-/// Enter on the settled Try screen, to the end of the blit of the frame it draws; the model is not asked.
+/// Enter on the settled Try screen, to the end of the blit of the frame it draws; the model is not asked, and the caller has
+/// followed the scan.
 pub fn timed_aply(w: &mut Walker) -> Aplied {
-    follow_scan(&mut w.list, "before Aply");
     let entered = tap_counting(&mut w.list, ENTER);
     w.list.run.count_far_calls(TRY_PAGE, "far_page3");
     let first = w.list.run.far_calls();
@@ -67,16 +67,13 @@ fn app_list(w: &mut Walker) -> Vec<u16> {
         .collect()
 }
 
-/// Sets the frame's cursor bytes to row `at`, and the model's cursor to it by its own keys.
+/// Sets the frame's cursor bytes to row `at`. The model is left alone: it holds no status table in these rigs, so it would
+/// refuse the rows the app's table-less list takes.
 fn put_cursor(w: &mut Walker, at: usize) {
     let depth = w.list.run.depth() as u16;
     let frame = w.list.run.shell.app.label("SCR_STACK") + 16 * (depth - 1);
     w.list.run.shell.at_rest();
     w.list.run.shell.app.poke(frame + 12, &[at as u8, at as u8]);
-    for _ in 0..at {
-        w.list.ui.press(Key::Down);
-        w.list.log.push(Key::Down);
-    }
 }
 
 /// The model takes the Aply the app has taken.
@@ -102,10 +99,23 @@ fn figures(what: &str, all: &mut [u32]) -> [u32; 3] {
     got
 }
 
+/// The median, the 99th percentile and the worst over ring's sample, which the worst of (tfrlem5, step 18, a row 185 of 188) is
+/// under the owner's 500 ms by 106,570 T-states.
+const RING: [u32; 3] = [629_594, 1_783_143, 2_893_430];
+
+/// What each Aply of the fixture's steps measured, less handlers and their acceptance, and the engine calls it made.
+const FIXTURE: [(&str, &str, u32, u32); 5] = [
+    ("tid", "ax-mp", 476_184, 11),
+    ("tid", "ax-id2", 397_264, 11),
+    ("tnv", "g1", 465_412, 11),
+    ("tnv", "ax-id2", 333_476, 8),
+    ("tid", "ax-id", 369_383, 8),
+];
+
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn aply_costs_what_it_prints_on_the_fixture() {
-    let mut all = Vec::new();
+    let mut taken = Vec::new();
     for (theorem, rows) in [
         ("tid", &["ax-mp", "ax-id2"][..]),
         ("tnv", &["g1", "ax-id2"][..]),
@@ -123,10 +133,16 @@ fn aply_costs_what_it_prints_on_the_fixture() {
                 a.calls,
                 a.interrupts
             );
-            all.push(a);
+            taken.push((theorem, *row, a));
         }
     }
-    assert!(all.iter().all(|a| a.cost < LINE));
+    assert_eq!(taken.len(), FIXTURE.len());
+    for ((theorem, row, a), (t, r, pin, calls)) in taken.into_iter().zip(FIXTURE) {
+        assert_eq!((theorem, row), (t, r));
+        within(&format!("Aply {row} on {theorem}"), a.cost, pin);
+        assert_eq!(a.calls, calls, "Aply {row} on {theorem}: the engine calls");
+        assert!(a.cost < LINE, "Aply {row} on {theorem} is under 500 ms");
+    }
 }
 
 #[test]
@@ -163,24 +179,35 @@ fn aply_costs_what_it_prints_over_ring_s_own_proofs() {
                 );
                 costs.push(a);
                 taken += 1;
-                model_aply(w);
             }
         }
+        w.list.run.shell.forget_model();
+        w.list.ui.press(Key::Clear);
+        w.list.log.push(Key::Clear);
+        w.tap(CLEAR);
+        w.list.run.run(600_000);
+        assert_eq!(w.list.run.top_kind(), KIND_THEOREM, "{what}: CLEAR leaves");
         w.list.run.shell.at_rest();
-        assert!(w.key(CLEAR, Key::Clear), "{what}: CLEAR leaves");
         delete_log(w, n);
     });
     println!(
         "Aply over ring: {taken} steps applied, {past_list} not in the list (past its 200 or filtered)"
     );
-    assert!(taken >= 60, "a sample of at least 60 steps: {taken}");
+    assert_eq!(
+        (taken, past_list),
+        (119, 32),
+        "steps applied, and steps not in the list"
+    );
     let mut c: Vec<u32> = costs.iter().map(|a| a.cost).collect();
     let got = figures("Aply over ring", &mut c);
+    for (what, got, pin) in zip3(got, RING) {
+        within(&format!("Aply over ring: the {what}"), got, pin);
+    }
     let calls: Vec<u32> = costs.iter().map(|a| a.calls).collect();
-    println!(
-        "engine calls: min {:?} max {:?}",
-        calls.iter().min(),
-        calls.iter().max()
+    assert_eq!(
+        (calls.iter().min(), calls.iter().max()),
+        (Some(&8), Some(&11)),
+        "the engine calls of an Aply"
     );
     println!(
         "WORST {} T-states ({:.0} ms): the owner's line is {LINE} (500 ms): {}",
@@ -192,5 +219,17 @@ fn aply_costs_what_it_prints_over_ring_s_own_proofs() {
             "not passed"
         }
     );
-    let _ = within;
+    assert!(
+        got[2] <= LINE,
+        "the worst Aply passes 500 ms: {} T-states",
+        got[2]
+    );
+}
+
+fn zip3(got: [u32; 3], pin: [u32; 3]) -> [(&'static str, u32, u32); 3] {
+    [
+        ("median", got[0], pin[0]),
+        ("99th percentile", got[1], pin[1]),
+        ("worst", got[2], pin[2]),
+    ]
 }

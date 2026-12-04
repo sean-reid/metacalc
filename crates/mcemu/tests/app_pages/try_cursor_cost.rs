@@ -8,12 +8,21 @@
 
 use crate::app::TRY_PAGE;
 use crate::handled::{Handled, run_counting, step_counting};
+use crate::list_rig::within;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_cursor::try_of;
 use crate::try_exact::Mark;
 use crate::try_pending::*;
 use mcui::Key;
+
+/// What the moves measured, less handlers and their acceptance: the key's routine and the draw, then the blit, for the first
+/// move inside the page, a scroll by a row (two rows shifted and one drawn) and by a page (the list drawn again).
+const IN_PAGE: (u32, u32) = (21_763, 22_664);
+const SCROLL_ROW: (u32, u32) = (80_233, 40_126);
+const SCROLL_PAGE: (u32, u32) = (169_155, 40_126);
+/// The idle calls that find a row inside the window, from the call's entry to the end of the blit, for the first four rows.
+const ARRIVALS: [u32; 4] = [158_343, 140_428, 164_667, 184_921];
 
 /// A window's account: the T-states to the blit's entry and the blit's, less handlers and their acceptance, and the engine
 /// calls.
@@ -38,9 +47,9 @@ fn marked(w: &mut Walker, handled: Handled, calls: u32) -> Mark {
     }
 }
 
-/// The key `scan` tapped on the settled screen, timed to the blit's entry and to its end, the model not asked.
+/// The key `scan` tapped on the settled screen, timed to the blit's entry and to its end, the model not asked: the caller
+/// has followed the scan and told the model.
 pub fn timed_split(w: &mut Walker, scan: u8) -> Split {
-    follow_scan(&mut w.list, "before the key");
     let entered = tap_counting(&mut w.list, scan);
     w.list.run.count_far_calls(TRY_PAGE, "far_page3");
     let first = w.list.run.far_calls();
@@ -90,6 +99,7 @@ fn the_moves_of_the_candidates_view_cost_what_they_print() {
     follow_scan(&mut w.list, "the list fills");
     let mut got = Vec::new();
     let mut go = |w: &mut Walker, what: &'static str, scan: u8, key: Key| {
+        follow_scan(&mut w.list, "before the key");
         w.list.ui.press(key);
         w.list.log.push(key);
         let s = timed_split(w, scan);
@@ -103,10 +113,29 @@ fn the_moves_of_the_candidates_view_cost_what_they_print() {
     assert_eq!(go(&mut w, "inside the page", DOWN, Key::Down), (3, 0));
     assert_eq!(go(&mut w, "scroll by a row", DOWN, Key::Down), (4, 1));
     assert_eq!(go(&mut w, "scroll by a page", RIGHT, Key::Right), (8, 5));
-    assert_eq!(go(&mut w, "scroll back by a row", UP, Key::Up), (7, 5));
+    assert_eq!(go(&mut w, "inside the page, back", UP, Key::Up), (7, 5));
     for (what, s) in &got {
         assert_eq!(s.calls, 0, "{what}: the cursor asks the engine nothing");
     }
+    let (inside, row, page) = (got[0].1, got[3].1, got[4].1);
+    for (what, s, pin) in [
+        ("inside the page", inside, IN_PAGE),
+        ("scroll by a row", row, SCROLL_ROW),
+        ("scroll by a page", page, SCROLL_PAGE),
+    ] {
+        within(&format!("{what}: to the blit"), s.to_blit, pin.0);
+        within(&format!("{what}: the blit"), s.blit, pin.1);
+    }
+    let worst_inside = got
+        .iter()
+        .filter(|g| g.0.starts_with("inside"))
+        .map(|g| g.1.total())
+        .max()
+        .unwrap();
+    assert!(
+        worst_inside <= 45_300,
+        "a move inside the page does no worse than the Hyps view's 45,300: {worst_inside}"
+    );
 }
 
 /// The idle calls of the scan of `s1` that find a row inside the window, each from its entry to the end of the blit it asks
@@ -122,23 +151,19 @@ fn a_row_that_arrives_in_the_window_costs_what_it_prints() {
     let mut windows = Vec::new();
     for _ in 0..2_000 {
         let mut handled = Handled::default();
-        assert!(
-            run_counting(w.list.run.m(), idle, 20_000_000, &mut handled),
-            "an idle call"
-        );
+        if !run_counting(w.list.run.m(), idle, 20_000_000, &mut handled) {
+            break;
+        }
         let Some((found, false, _)) = scan_state(&mut w.list) else {
             break;
         };
         let (entry, snapshot) = (w.list.run.m().clock(), w.list.run.m().snapshot());
         step_counting(w.list.run.m(), &mut handled);
-        assert!(
-            run_counting(w.list.run.m(), idle, 20_000_000, &mut handled),
-            "the next idle call"
-        );
-        let Some((after, ..)) = scan_state(&mut w.list) else {
+        let ran = run_counting(w.list.run.m(), idle, 20_000_000, &mut handled);
+        let Some((after, ..)) = scan_state(&mut w.list).filter(|_| ran) else {
             break;
         };
-        if after > found {
+        if after > found && found < 4 {
             w.list.run.m().restore(&snapshot);
             let mut taken = Handled::default();
             assert!(
@@ -163,7 +188,10 @@ fn a_row_that_arrives_in_the_window_costs_what_it_prints() {
     }
     assert_eq!(
         windows.iter().map(|w| w.0).collect::<Vec<_>>(),
-        [1, 2, 3, 4, 5, 6],
-        "every hit of s1"
+        [1, 2, 3, 4],
+        "the hits of s1 that lie in the window of four rows"
     );
+    for ((n, cost), pin) in windows.iter().zip(ARRIVALS) {
+        within(&format!("the row {n} arrives"), *cost, pin);
+    }
 }
