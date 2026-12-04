@@ -52,7 +52,7 @@ fn engine_bytes(trial: &Trial, term: TermId) -> usize {
 }
 
 /// The expression the proving screen builds of a term.
-fn shape(trial: &Trial, term: TermId) -> Shape {
+pub fn shape(trial: &Trial, term: TermId) -> Shape {
     let session = trial.session();
     let (store, db) = (session.store(), session.db());
     match store.head(term) {

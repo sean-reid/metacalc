@@ -582,6 +582,12 @@ mod try_part_frames;
 mod try_pending;
 #[path = "app_pages/try_prefixes.rs"]
 mod try_prefixes;
+#[path = "app_pages/try_proofs.rs"]
+mod try_proofs;
+#[path = "app_pages/try_proofs_run.rs"]
+mod try_proofs_run;
+#[path = "app_pages/try_proofs_ship.rs"]
+mod try_proofs_ship;
 #[path = "app_pages/try_refuse.rs"]
 mod try_refuse;
 #[path = "app_pages/try_ring_cost.rs"]
