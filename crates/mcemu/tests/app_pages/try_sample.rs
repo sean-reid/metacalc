@@ -165,39 +165,44 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
     }
 }
 
-/// Main's figure, the head's and the engine calls of the four windows of `exact_saved`.
+/// Main's figure, the head's and the engine calls of the four windows of `exact_saved`. Try lands on a goal that holds
+/// an unknown: main drew the ellipsis row there and the head draws the goal, so Try's `moved` is that draw (the
+/// longest proof's goal is a term nested 33 deep). Undo lands on the goal before, which holds none, so its `moved`
+/// is the builder's saving.
 const EXACT_ONE: [Account; 4] = [
-    Account::new(485_279, 487_263, 8, 9),
-    Account::new(229_718, 231_454, 7, 4),
-    Account::new(408_053, 410_533, 10, 8),
-    Account::new(252_621, 254_357, 7, 4),
+    Account::new(485_279, 602_131, 8, 11).moved(114_868),
+    Account::new(229_718, 346_300, 7, 6).moved(114_846),
+    Account::new(408_053, 398_368, 10, 8).moved(-12_165),
+    Account::new(252_621, 242_170, 7, 4).moved(-12_187),
 ];
 const EXACT_LONG: [Account; 4] = [
-    Account::new(3_558_682, 3_568_602, 40, 65),
-    Account::new(2_956_388, 2_966_060, 39, 54),
-    Account::new(3_120_991, 3_131_159, 41, 57),
-    Account::new(2_845_316, 2_854_740, 38, 52),
+    Account::new(3_558_682, 8_688_159, 40, 79).moved(5_119_557),
+    Account::new(2_956_388, 8_085_595, 39, 68).moved(5_119_535),
+    Account::new(3_120_991, 7_954_304, 41, 70).moved(4_823_145),
+    Account::new(2_845_316, 7_677_863, 38, 65).moved(4_823_123),
 ];
 
 /// The open, first call and last call of Try on a saved proof of one step and of the longest: main's figure, the head's,
 /// the engine calls and the interrupts in the window, less the handlers and their acceptance. They end at an idle call's
-/// entry, so they are exact.
+/// entry, so they are exact. None draws the goal. `moved` is what eg_start (22) and a step of eg_apply (37 in the
+/// last call) spend on the try flag.
 const IDLE_ONE: [Account; 3] = [
-    Account::new(256_921, 257_169, 1, 5),
+    Account::new(256_921, 257_191, 1, 5).moved(22),
     Account::new(0, 0, 0, 0),
     Account::new(0, 0, 0, 0),
 ];
 const IDLE_LONG: [Account; 3] = [
-    Account::new(485_529, 485_777, 1, 9),
+    Account::new(485_529, 485_799, 1, 9).moved(22),
     Account::new(118_125, 118_125, 0, 2),
-    Account::new(105_973, 106_221, 1, 2),
+    Account::new(105_973, 106_258, 1, 2).moved(37),
 ];
 /// The final draw and the total of Try on a saved proof of one step and of the longest, measured. Both end at the first
 /// 2,000 T-state poll after the blit starts, so they are polled; the windows of `exact_saved` give the account of the total.
-const PARTS_ONE: [u32; 2] = [94_466, 424_169];
-const PARTS_LONG: [u32; 2] = [205_046, 3_571_759];
+/// The final draw is of a goal that holds an unknown, which main drew as the ellipsis row (94,466 and 205,046 there).
+const PARTS_ONE: [u32; 2] = [211_001, 540_737];
+const PARTS_LONG: [u32; 2] = [5_341_455, 8_708_700];
 /// Undo by replay of the longest, measured at the same poll.
-const UNDO_LONG: u32 = 3_123_970;
+const UNDO_LONG: u32 = 7_962_490;
 
 /// The saved logs of every `every`th theorem of ring from the model's own driver.
 fn ring_logs(every: usize) -> Vec<(usize, Vec<(u8, u16)>)> {
@@ -349,10 +354,12 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
     }
 }
 
-/// The proofs of the sample and the measured median, p99 and worst of Try and of Undo.
+/// The proofs of the sample and the measured median, p99 and worst of Try and of Undo. Of the counts, Undo's are the
+/// ones that moved: more replays pass 200 ms, since the goal each lands on is drawn, and ty_phase's estimate of the
+/// replay does not include that draw, so 19 of them show no mark where 8 did.
 const PINS: (usize, [u32; 3], [u32; 3]) = (
     180,
-    [910_663, 4_642_244, 12_756_391],
-    [766_098, 4_191_809, 11_750_912],
+    [912_874, 4_652_181, 12_778_491],
+    [810_215, 4_324_718, 12_942_213],
 );
-const COUNTS: [usize; 8] = [43, 4, 0, 0, 35, 8, 2, 0];
+const COUNTS: [usize; 8] = [43, 4, 0, 0, 48, 19, 0, 0];

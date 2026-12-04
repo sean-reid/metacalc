@@ -623,7 +623,7 @@ fn use_and_undo_cost_what_they_print() {
 }
 
 const USE: Account = Account::new(288_334, 290_566, 9, 5);
-const UNDO: Account = Account::new(285_293, 286_781, 6, 7);
+const UNDO: Account = Account::new(285_293, 286_341, 6, 7).moved(-440);
 const CLEAR_STEP: Account = Account::new(314_514, 314_514, 0, 6);
 
 pub const FRAME_GOAL: usize = 5;

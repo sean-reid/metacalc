@@ -149,13 +149,13 @@ fn the_keys_of_the_proving_screen_cost_what_they_print_over_ring_s_own_proofs() 
 /// polled. The test of exact windows beside this one gives the sample at the median and at the worst of each series
 /// a window that ends at the instruction after the blit, whose branch less main is exactly the calls times 248.
 const PINS: [(&str, [u32; 3]); 8] = [
-    ("Try on a new proof", [530679, 1021179, 1970063]),
-    ("Try on a saved proof", [806165, 7581281, 13436408]),
-    ("the final draw", [100534, 333581, 428212]),
-    ("the Hyps key", [438276, 1622014, 2014344]),
-    ("a move in the Hyps list", [22208, 209233, 472492]),
-    ("Use", [303877, 872917, 1109759]),
-    ("Undo by restore", [199320, 422551, 510839]),
+    ("Try on a new proof", [528571, 1015246, 1957942]),
+    ("Try on a saved proof", [874611, 7961259, 13659896]),
+    ("the final draw", [215055, 958660, 1503025]),
+    ("the Hyps key", [498610, 1921681, 2894096]),
+    ("a move in the Hyps list", [22208, 470476, 641191]),
+    ("Use", [358228, 1283075, 2584986]),
+    ("Undo by restore", [305880, 1035355, 1584131]),
     ("CLEAR with a step", [420171, 1652126, 1806772]),
 ];
 
@@ -165,7 +165,7 @@ const CALLS: [[u32; 2]; 8] = [
     [7, 7],
     [10, 52],
     [4, 4],
-    [10, 12],
+    [8, 8],
     [1, 3],
     [10, 10],
     [6, 6],
@@ -235,22 +235,49 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
     }
 }
 
-/// The series, the sample (as `figures` prints it for the median and the worst), and the account of its exact window.
+/// The series, the sample (as `figures` printed it for the median and the worst when main was measured, so the number
+/// is fixed and not the median now), and the account of its exact window. A window that draws a goal holding an
+/// unknown has main's ellipsis row in its main figure and the goal's draw in `moved`; one that does not has the
+/// builder's saving, a negative `moved`.
 const EXACT: [(usize, usize, Account); 16] = [
-    (0, 33, Account::new(590_439, 592_175, 7, 11)),
-    (0, 148, Account::new(2_009_232, 2_010_968, 7, 28)),
-    (1, 98, Account::new(859_399, 861_879, 10, 15)),
-    (1, 147, Account::new(13_211_714, 13_224_610, 52, 241)),
-    (2, 118, Account::new(1_165_303, 1_167_287, 8, 21)),
-    (2, 159, Account::new(4_016_393, 4_026_809, 42, 74)),
-    (3, 5, Account::new(498_252, 500_732, 10, 11)),
-    (3, 146, Account::new(2_045_663, 2_048_639, 12, 35)),
+    (0, 33, Account::new(590_439, 590_134, 7, 11).moved(-2_041)),
+    (
+        0,
+        148,
+        Account::new(2_009_232, 1_999_016, 7, 27).moved(-11_952),
+    ),
+    (1, 98, Account::new(859_399, 861_191, 10, 15).moved(-688)),
+    (
+        1,
+        147,
+        Account::new(13_211_714, 13_443_089, 52, 245).moved(218_479),
+    ),
+    (
+        2,
+        118,
+        Account::new(1_165_303, 1_163_626, 8, 21).moved(-3_661),
+    ),
+    (
+        2,
+        159,
+        Account::new(4_016_393, 4_177_712, 42, 76).moved(150_903),
+    ),
+    (3, 5, Account::new(498_252, 594_886, 10, 12).moved(94_154)),
+    (
+        3,
+        146,
+        Account::new(2_045_663, 2_028_936, 12, 35).moved(-19_703),
+    ),
     (4, 32, Account::new(44_534, 44_782, 1, 1)),
-    (4, 86, Account::new(501_299, 502_043, 3, 10)),
-    (5, 19, Account::new(367_777, 370_257, 10, 8)),
-    (5, 126, Account::new(1_159_013, 1_161_493, 10, 20)),
-    (6, 112, Account::new(265_736, 267_224, 6, 6)),
-    (6, 118, Account::new(569_910, 571_398, 6, 12)),
+    (4, 86, Account::new(501_299, 498_171, 3, 11).moved(-3_872)),
+    (5, 19, Account::new(367_777, 369_080, 10, 8).moved(-1_177)),
+    (
+        5,
+        126,
+        Account::new(1_159_013, 1_153_363, 10, 19).moved(-8_130),
+    ),
+    (6, 112, Account::new(265_736, 381_071, 6, 8).moved(113_847)),
+    (6, 118, Account::new(569_910, 567_696, 6, 12).moved(-3_702)),
     (7, 53, Account::new(484_883, 484_883, 0, 9)),
     (7, 157, Account::new(1_869_087, 1_869_087, 0, 11)),
 ];

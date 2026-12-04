@@ -531,14 +531,14 @@ fn try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing() {
     }
 }
 
-const FIXTURE_TRY: Account = Account::new(362_253, 363_989, 7, 6);
+const FIXTURE_TRY: Account = Account::new(362_253, 363_571, 7, 6).moved(-418);
 const FIXTURE_CLEAR: Account = Account::new(459_327, 459_327, 0, 8);
-const RING_MEDIAN: Account = Account::new(577_568, 579_304, 7, 11);
-const RING_WORST: Account = Account::new(889_704, 891_440, 7, 15);
+const RING_MEDIAN: Account = Account::new(577_568, 577_263, 7, 10).moved(-2_041);
+const RING_WORST: Account = Account::new(889_704, 886_332, 7, 15).moved(-5_108);
 
 /// The same window less handlers and acceptance: main's figure, the head's and the engine calls (main's whole window
 /// is 2,042,441 T-states, 340 ms).
-const ISMND: Account = Account::new(2_009_288, 2_011_024, 7, 28);
+const ISMND: Account = Account::new(2_009_288, 1_999_072, 7, 28).moved(-11_952);
 const SCREEN: &str = include_str!("../../../../app/src/screen_try.inc");
 
 /// A fresh Try on ismnd, assertion 3243 of ring and its slowest theorem to open, from the key to the end of the blit on

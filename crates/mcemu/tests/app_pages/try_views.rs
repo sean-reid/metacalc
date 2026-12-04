@@ -16,14 +16,18 @@ use mcui::fold::fit_one;
 pub const CROSSING: u32 = 248;
 
 /// One window the move of the screen to its own page changed: what main (0c2aa26f) measures in it, what the branch
-/// (78458929) measures, the engine calls it holds and the interrupts taken in it on the branch, all less the interrupt
-/// handlers and their acceptance. Main's count may differ: each run's own handlers are taken out of its figure.
+/// measures, the engine calls it holds and the interrupts taken in it on the branch, all less the interrupt handlers
+/// and their acceptance. Main's count may differ: each run's own handlers are taken out of its figure. `moved` is what
+/// the head spends beyond main's figure and the calls times the crossing: the goal's token builder on the data page,
+/// whose far calls into the reader are gone, takes T-states out of each draw by the goal's syntax nodes, and a goal
+/// that holds an unknown is drawn where main drew the ellipsis row, which adds the draw of its leaves.
 #[derive(Clone, Copy)]
 pub struct Account {
     pub main: u32,
     pub head: u32,
     pub calls: u32,
     pub interrupts: u32,
+    pub moved: i32,
 }
 
 impl Account {
@@ -33,11 +37,16 @@ impl Account {
             head,
             calls,
             interrupts,
+            moved: 0,
         }
     }
 
-    /// The head less main is the calls times the crossing, the window made the calls and took the interrupts the
-    /// account states, and it cost the head's figure.
+    pub const fn moved(self, by: i32) -> Self {
+        Account { moved: by, ..self }
+    }
+
+    /// The head less main is the calls times the crossing and `moved`, the window made the calls and took the
+    /// interrupts the account states, and it cost the head's figure.
     #[track_caller]
     pub fn holds(&self, what: &str, window: &Window) {
         self.holds_figures(what, window.exact(), window.calls, window.handled.taken);
@@ -52,9 +61,9 @@ impl Account {
         assert_eq!(calls, self.calls, "{what}: the engine calls");
         assert_eq!(interrupts, self.interrupts, "{what}: the interrupts taken");
         assert_eq!(
-            self.head - self.main,
-            self.calls * CROSSING,
-            "{what}: the head less main is the calls times {CROSSING}"
+            i64::from(self.head) - i64::from(self.main),
+            i64::from(self.calls * CROSSING) + i64::from(self.moved),
+            "{what}: the head less main is the calls times {CROSSING} and what moved"
         );
         assert_eq!(cost, self.head, "{what}: T-states");
     }
@@ -492,15 +501,19 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
         (
             "the view switch",
             switch,
-            Account::new(361_119, 364_095, 12, 6),
+            Account::new(361_119, 361_875, 12, 6).moved(-2_220),
         ),
         ("a cursor move", step, Account::new(44_531, 44_779, 1, 1)),
-        ("a page move", page, Account::new(212_576, 213_816, 5, 6)),
+        (
+            "a page move",
+            page,
+            Account::new(212_576, 212_579, 5, 6).moved(-1_237),
+        ),
         ("a notice", notice, Account::new(118_567, 118_567, 0, 3)),
         (
             "CLEAR on the notice",
             back,
-            Account::new(417_393, 420_369, 12, 8),
+            Account::new(417_393, 417_800, 12, 9).moved(-2_569),
         ),
     ];
     for (what, got, account) in keys {
