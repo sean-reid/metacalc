@@ -190,9 +190,9 @@ pub fn spread(v: &mut [u32]) -> [u32; 3] {
 /// What the scan of the fixture's goals costs, each figure within `within`'s band: found, first row, whole list, idle calls
 /// and the longest call.
 const FIXTURE: [(&str, u8, u32, u32, usize, u32); 3] = [
-    ("five", 6, 202_951, 952_387, 7, 118_948),
-    ("kl", 9, 200_081, 1_248_521, 10, 142_413),
-    ("big", 200, 200_965, 13_093_549, 200, 118_951),
+    ("five", 6, 207_869, 973_353, 7, 120_014),
+    ("kl", 9, 204_999, 1_272_685, 10, 143_479),
+    ("big", 200, 205_883, 13_320_253, 200, 120_017),
 ];
 
 /// The fixture's goals on the reference OS: the lists of `five`, `kl` and `big`. The first row is shown by the blit of the
@@ -287,7 +287,7 @@ pub fn ring_landings() -> Vec<Landing> {
 /// call and the count of idle calls, each within `within`'s band.
 const RING_FIRST: [u32; 3] = [231_416, 286_012, 319_110];
 const RING_WHOLE: [u32; 3] = [19_874_447, 43_539_252, 47_961_819];
-const RING_LONGEST: [u32; 3] = [181_025, 421_917, 655_548];
+const RING_LONGEST: [u32; 3] = [183_375, 421_917, 655_548];
 const RING_CALLS: [u32; 3] = [185, 262, 276];
 /// raleqbi1dv step 1, the median goal: first row, whole list, idle calls and longest call.
 const RALEQBI1DV: (u32, u32, usize, u32) = (233_005, 20_878_293, 166, 223_248);
@@ -462,14 +462,14 @@ const SLICES: [(usize, &str, Traced); 3] = [
     (
         0,
         "the first, a hit in the window",
-        (199_605, 51_708, 28_735, 37_943, 24_870),
+        (204_523, 55_972, 28_735, 37_943, 24_870),
     ),
     (
         1,
         "a hit in the window",
-        (131_453, 38_781, 10_413, 43_565, 13_760),
+        (135_343, 41_979, 10_413, 43_565, 13_760),
     ),
-    (50, "a hit outside it", (59_368, 12_927, 10_276, 32_151, 0)),
+    (50, "a hit outside it", (60_434, 13_993, 10_276, 32_151, 0)),
 ];
 
 /// What a slice costs beside the scan and the try: ts_find, the staging copies in try_idle itself and the patch of the

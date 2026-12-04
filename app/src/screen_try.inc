@@ -59,6 +59,8 @@
 ; notice, a pop and a wake leave scr_patch 0.
 ;
 ; Draw: described in screen_try_draw.inc.
+; A goal whose term is past 192 bytes is drawn as the ellipsis row alone and is never scanned (CBD_NEVER), so the list area is blank
+; and Aply answers the notice "No candidate"; the Hyps view, Use and Undo work as for any goal.
 ;
 ; The scan keeps its state in MCWORK (try_session.inc, screen_try_scan.inc), so the frame has no more of it than the
 ; cursor and the first row shown. The reset is at every landing and nowhere else: a fresh Try's enter, the end of a replay

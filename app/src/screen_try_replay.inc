@@ -10,9 +10,21 @@
 ; hold the log's length as it was before the open grew it, which a replay that fails cuts it back to; 0 for an Undo,
 ; whose log is cut and kept.
 ;
-; The estimate, in units of 256 T-states: 183 for the start and 3 for each syntax axiom (46,900 + 790 each) and 625 for
-; each step (160,000), over TY_BUSY_LINE = 4688 (1,200,000, 200 ms at 6 MHz). It reads the steps from the log's header
-; and the syntax axioms from the workspace, which the start has set.
+; The estimate, in units of 256 T-states: 183 for the start, 425 for the draw of the goal the replay lands on (108,800), 3
+; for each syntax axiom (790 each) and 625 for each step (160,000), over TY_BUSY_LINE = 4688 (1,200,000, 200 ms at 6 MHz). It
+; reads the steps from the log's header and the syntax axioms from the workspace, which the start has set. The 425 stands in for
+; a goal that is not known until the replay ends. Over ring's saved proofs and Undo by replay, with 82 units a byte, any figure
+; from 400 to 450 leaves the fewest replays over 200 ms unmarked and marks none under 150 ms.
+;
+; The last slice, the one in which eg_replay answers 0, knows the goal. When the mark is not up it adds 82 units (20,992
+; T-states) for each byte of the goal's resolved term (ty_drawn: eg_goal and eg_resolve into TY_TERM, two engine calls and
+; about 10,000 T-states; none, a goal the engine does not resolve and one past TY_TERM_ROOM, 192 bytes, count 0) to the
+; estimate, and when the sum passes the line it does what the first slice does: sets byte 4 to TYF_MARK and answers
+; SCR_REDRAW with carry set and scr_patch TYP_TITLE. The next idle call asks eg_replay again, which answers 0 again, finds the
+; goal again and lands, so the picture with the mark is on the LCD while the settled frame's draw runs. That is one more idle
+; call, 50,000 to 120,000 T-states in all with the mark's frame, and a key between the two is handled as between any two slices:
+; the frame is TYF_MARK and only CLEAR acts. A landing under the line draws at once. The settled frame that follows has no
+; mark, since the scan's mark is its own (screen_try_scan.inc) and goes up in the scan's first slice that leaves it running.
 ;
 ; The replay ends when eg_replay answers 0. The goal is then the frame's byte 5, the log header's goal for an open and
 ; the goal the undone group began on for an Undo, if that goal is open, else eg_following; eg_log_screen writes it to the
@@ -25,17 +37,24 @@
 ; a pending frame with scr_patch not 0 clears row 0 and draws the title again, leaving the keys.
 ;
 ; try_idle  In: HL = the frame. Out: SCR_STAY with carry clear when nothing is pending; SCR_STAY with carry set while
-;           steps are left; SCR_REDRAW with carry set once, for the mark; SCR_REDRAW with carry clear when the replay
-;           ended or failed. For a settled frame it is ty_scan's slice (screen_try_scan.inc). Destroys every register but IY.
+;           steps are left; SCR_REDRAW with carry set once, for the mark, in the first slice or the last; SCR_REDRAW with
+;           carry clear when the replay ended or failed. For a settled frame it is ty_scan's slice (screen_try_scan.inc).
+;           Destroys every register but IY.
 ;           Interrupts and ports as the caller had them; no OS call but the lookups. Stack, the stub's return address counted,
 ;           interrupts off: a slice that applies a step, a last one landing included, 34 bytes on the stub OS and 40 on the
 ;           reference OS; one that closes by a hypothesis and lands 26 and 40.
 ; ty_phase  In: A = the log's step count, IX = the workspace. Out: A = TYF_REPLAY or TYF_MARK. Destroys BC DE HL.
+; ty_late   In: A = the log's step count, IX = the workspace, C = the bytes of the goal the replay lands on. Out: A as ty_phase,
+;           for the estimate and the draw of that goal at 82 units a byte. Destroys BC DE HL.
+; ty_drawn  In: TY_BASE, TY_LOG, TY_GOAL, a replay that has ended. Out: A = ty_late's answer for the goal it lands on, 0 bytes
+;           for none, an unresolved goal and one past 192 bytes. Destroys every register but IY.
 
 TY_BUSY_LINE	.equ 4688
 TY_START	.equ 183
+TY_LANDING	.equ 425
 TY_PER_SYNTAX	.equ 3
 TY_PER_STEP	.equ 625
+TY_PER_BYTE	.equ 82
 
 ; In: TY_LOG, a log eg_open accepted. Out: carry set when a step applies an assertion the status table marks failed,
 ; found one step at a time with store_get through tyf_store_get; a step that closes by a hypothesis is out of the
@@ -74,6 +93,11 @@ tf_test:
 	ret
 
 ty_phase:
+	call ty_estimate
+	jr ty_verdict
+
+; In: A = the log's step count, IX = the workspace. Out: HL = the estimate in units. Destroys BC DE.
+ty_estimate:
 	ld c, a
 	ld a, (ix + V_NSYN)
 	ld e, a
@@ -82,17 +106,20 @@ ty_phase:
 	ld l, e
 	add hl, hl
 	add hl, de
-	ld de, TY_START
+	ld de, TY_START + TY_LANDING
 	add hl, de
 	ld de, TY_PER_STEP
 	ld a, c
 	or a
-	jr z, tp_sum
+	ret z
 	ld b, a
-tp_add:
+te_add:
 	add hl, de
-	djnz tp_add
-tp_sum:
+	djnz te_add
+	ret
+
+; In: HL = an estimate in units. Out: A = TYF_MARK when it is over TY_BUSY_LINE, else TYF_REPLAY. Destroys DE HL.
+ty_verdict:
 	ld de, TY_BUSY_LINE + 1
 	or a
 	sbc hl, de
@@ -100,6 +127,53 @@ tp_sum:
 	ret nc
 	ld a, TYF_REPLAY
 	ret
+
+; In: A = the log's step count, IX = the workspace, BC = the bytes of the goal the replay lands on, B 0. Out: A as ty_phase
+; answers for the estimate and the draw of that goal. Destroys BC DE HL.
+ty_late:
+	push bc
+	call ty_estimate
+	pop bc
+	ld a, c
+	or a
+	jr z, tl_sum
+	ld b, a
+	ld de, TY_PER_BYTE
+tl_add:
+	add hl, de
+	djnz tl_add
+tl_sum:
+	jr ty_verdict
+
+; In: TY_BASE, TY_LOG, TY_GOAL, a replay that has ended with the mark not up. Out: A = ty_late's answer for the goal the
+; replay lands on. A goal that is none, that the engine does not resolve or that is past the term's room counts 0 bytes.
+; Destroys every register but IY.
+ty_drawn:
+	ld a, (TY_GOAL)
+	inc a
+	jr z, tg_none
+	dec a
+	call tyf_eg_goal
+	or a
+	jr nz, tg_none
+	ld e, (hl)
+	inc hl
+	ld d, (hl)
+	ex de, hl
+	ld de, TY_TERM
+	ld bc, TY_TERM_ROOM
+	call tyf_eg_resolve
+	or a
+	jr z, tg_late
+tg_none:
+	ld bc, 0
+tg_late:
+	ld hl, (TY_LOG)
+	ld de, TS_STEPS
+	add hl, de
+	ld a, (hl)
+	ld ix, (TY_BASE)
+	jr ty_late
 
 ; In: A = a goal, FFh for none, TY_BASE. Out: A = that goal when it is open, else the first open goal, FFh for none.
 ; Destroys every register but IY.
@@ -149,8 +223,9 @@ ti_replay:
 	call ty_phase
 	cp TYF_MARK
 	jr nz, ti_step
+ti_mark:
 	ld ix, (TY_FRAME)
-	ld (ix + TYF_OPEN), a
+	ld (ix + TYF_OPEN), TYF_MARK
 	ld a, TYP_TITLE
 	ld (scr_patch), a
 	ld a, SCR_REDRAW
@@ -168,6 +243,14 @@ ti_step:
 	ld a, (ix + TYF_GOAL)
 	call ty_land
 	ld (TY_GOAL), a
+	ld ix, (TY_FRAME)
+	ld a, (ix + TYF_OPEN)
+	cp TYF_REPLAY
+	jr nz, ti_landed
+	call ty_drawn
+	cp TYF_MARK
+	jr z, ti_mark
+ti_landed:
 	jp tyu_land
 ti_more:
 	ld a, SCR_STAY

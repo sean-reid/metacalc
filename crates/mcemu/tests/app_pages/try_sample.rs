@@ -119,7 +119,7 @@ fn a_saved_proof_costs_what_it_prints_on_the_fixture() {
         assert_eq!(calls[0], 4, "{steps} steps: the final draw's calls");
         assert_eq!(
             calls[1],
-            if steps == 1 { 10 } else { 42 },
+            if steps == 1 { 12 } else { 42 },
             "{steps} steps: the whole"
         );
         for (what, (got, want)) in ["final draw", "total"].iter().zip(p.iter().zip(polled)) {
@@ -170,7 +170,7 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
 /// longest proof's goal is a term nested 33 deep). Undo lands on the goal before, which holds none, so its `moved`
 /// is the builder's saving.
 const EXACT_ONE: [Account; 4] = [
-    Account::new(485_279, 630_184, 10, 11).moved(142_425),
+    Account::new(485_279, 639_544, 12, 12).moved(151_289),
     Account::new(229_718, 374_298, 9, 6).moved(142_348),
     Account::new(408_053, 422_990, 12, 8).moved(11_961),
     Account::new(252_621, 266_737, 9, 4).moved(11_884),
@@ -193,13 +193,13 @@ const IDLE_ONE: [Account; 3] = [
 ];
 const IDLE_LONG: [Account; 3] = [
     Account::new(485_529, 485_854, 1, 9).moved(77),
-    Account::new(118_125, 52_309, 0, 1).moved(-65_816),
+    Account::new(118_125, 52_351, 0, 1).moved(-65_774),
     Account::new(105_973, 106_263, 1, 1).moved(42),
 ];
 /// The final draw and the total of Try on a saved proof of one step and of the longest, measured. Both end at the first
 /// 2,000 T-state poll after the blit starts, so they are polled; the windows of `exact_saved` give the account of the total.
 /// The final draw is of a goal that holds an unknown, which main drew as the ellipsis row (94,466 and 205,046 there).
-const PARTS_ONE: [u32; 2] = [225_158, 568_993];
+const PARTS_ONE: [u32; 2] = [223_072, 579_034];
 const PARTS_LONG: [u32; 2] = [5_353_192, 8_780_437];
 /// Undo by replay of the longest, measured at the same poll.
 const UNDO_LONG: u32 = 8_033_019;
@@ -354,12 +354,13 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
     }
 }
 
-/// The proofs of the sample and the measured median, p99 and worst of Try and of Undo. Of the counts, Undo's are the
-/// ones that moved: more replays pass 200 ms, since the goal each lands on is drawn, and ty_phase's estimate of the
-/// replay does not include that draw, so 19 of them show no mark where 8 did.
+/// The proofs of the sample and the measured median, p99 and worst of Try and of Undo. A replay is marked when its estimate
+/// passes 200 ms, and a replay that ends past the line when the bytes of the goal it lands on, drawn at 82 units each, take
+/// it over. Of the replays over 200 ms, Try's 2 unmarked are of 4 and 5 steps and land on no goal, Undo's 1 is of 3 steps and
+/// ends 275 T-states over the line; no replay under 150 ms shows the mark.
 const PINS: (usize, [u32; 3], [u32; 3]) = (
     180,
-    [914_837, 4_585_980, 12_749_402],
-    [852_409, 4_296_788, 12_983_976],
+    [914_761, 4_586_036, 12_750_168],
+    [868_458, 4_296_881, 12_983_359],
 );
-const COUNTS: [usize; 8] = [43, 4, 0, 0, 52, 23, 0, 0];
+const COUNTS: [usize; 8] = [50, 2, 1, 0, 55, 1, 2, 0];

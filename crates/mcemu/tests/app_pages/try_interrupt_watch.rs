@@ -15,7 +15,12 @@ use std::collections::BTreeSet;
 
 /// The routines that wrote each of three ranges while `op` ran: the engine's fixed block, the rest of FM_SCRATCH and R.
 type Writers = [BTreeSet<String>; 3];
-type Case<'a> = (&'a str, &'a dyn Fn(bool) -> Walker, &'a dyn Fn(&mut Walker), Writers);
+type Case<'a> = (
+    &'a str,
+    &'a dyn Fn(bool) -> Walker,
+    &'a dyn Fn(&mut Walker),
+    Writers,
+);
 
 fn ranges(w: &mut Walker) -> [(u16, u16); 3] {
     let app = &w.list.run.shell.app;

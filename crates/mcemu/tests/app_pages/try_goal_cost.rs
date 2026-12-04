@@ -180,13 +180,15 @@ fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_over_ring_s_samples(
     pinned("ring uses", &uses, RING_USES, RING_USES_EXACT);
 }
 
-/// `moved` in the replays is 37 T-states a slice for the try flag eg_apply tests.
-const FIXTURE_REPLAYS: [u32; 3] = [414_519, 7_034_707, 14_347_292];
+/// `moved` in the replays is 37 T-states a slice for the try flag eg_apply tests, the two engine calls and the resolve of
+/// the landing's check of the goal's bytes, and for a replay marked at its landing the last window is the landing slice
+/// alone; the ring median's main figure is the tip before the landing's mark.
+const FIXTURE_REPLAYS: [u32; 3] = [426_868, 7_034_815, 14_347_400];
 const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
-    (1, Account::new(381_543, 414_563, 9, 7).moved(30_788)),
+    (1, Account::new(381_543, 426_868, 11, 7).moved(42_597)),
     (
         4,
-        Account::new(14_127_473, 14_347_336, 23, 55).moved(214_159),
+        Account::new(14_127_473, 14_347_400, 23, 55).moved(214_223),
     ),
 ];
 const FIXTURE_USES: [u32; 3] = [377_426, 377_426, 605_828];
@@ -194,12 +196,12 @@ const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
     (0, Account::new(348_979, 377_521, 12, 8).moved(25_566)),
     (1, Account::new(565_561, 605_923, 12, 12).moved(37_386)),
 ];
-const RING_REPLAYS: [u32; 3] = [1_025_218, 11_570_354, 13_135_146];
+const RING_REPLAYS: [u32; 3] = [977_634, 11_570_462, 13_135_254];
 const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
-    (26, Account::new(977_421, 1_025_262, 11, 19).moved(45_113)),
+    (43, Account::new(966_102, 977_634, 15, 18).moved(7_812)),
     (
         155,
-        Account::new(13_069_091, 13_135_190, 71, 240).moved(48_491),
+        Account::new(13_069_091, 13_135_254, 71, 240).moved(48_555),
     ),
 ];
 const RING_USES: [u32; 3] = [497_577, 1_800_009, 2_427_192];

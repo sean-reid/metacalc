@@ -168,7 +168,7 @@ fn the_keys_of_the_proving_screen_cost_what_they_print_over_ring_s_own_proofs() 
 /// a window that ends at the instruction after the blit, whose branch less main is exactly the calls times 248.
 const PINS: [(&str, [u32; 3]); 8] = [
     ("Try on a new proof", [568_837, 1_083_673, 2_072_120]),
-    ("Try on a saved proof", [920_636, 7_947_125, 13_637_187]),
+    ("Try on a saved proof", [938_726, 7_947_158, 13_636_470]),
     ("the final draw", [229_099, 970_524, 1_517_486]),
     ("the Hyps key", [498_567, 1_921_790, 2_894_266]),
     ("a move in the Hyps list", [24_210, 470_511, 641_226]),
@@ -181,7 +181,7 @@ const PINS: [(&str, [u32; 3]); 8] = [
 /// gives the worst of each series.
 const CALLS: [[u32; 2]; 8] = [
     [9, 9],
-    [11, 54],
+    [13, 54],
     [4, 4],
     [8, 8],
     [1, 3],
@@ -265,7 +265,7 @@ const EXACT: [(usize, usize, Account); 16] = [
         148,
         Account::new(2_009_232, 2_110_822, 9, 29).moved(99_358),
     ),
-    (1, 98, Account::new(859_399, 899_426, 12, 16).moved(37_051)),
+    (1, 98, Account::new(859_399, 910_132, 14, 16).moved(47_261)),
     (
         1,
         147,
@@ -274,7 +274,7 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         2,
         118,
-        Account::new(1_165_303, 1_219_410, 10, 22).moved(51_627),
+        Account::new(1_165_303, 1_247_943, 12, 22).moved(79_664),
     ),
     (
         2,

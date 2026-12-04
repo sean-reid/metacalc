@@ -58,10 +58,16 @@ fn opened(r6s: usize) -> Ui {
 fn a_goal_of_190_bytes_has_its_list_and_one_of_193_has_none() {
     let fits = opened(3);
     assert_eq!(fits.goal_term_bytes(), Some(190));
-    assert!(!fits.candidates().is_empty(), "a goal of 190 bytes is searched");
+    assert!(
+        !fits.candidates().is_empty(),
+        "a goal of 190 bytes is searched"
+    );
     let ui = opened(4);
     assert_eq!(ui.goal_term_bytes(), Some(193));
-    assert!(ui.candidates().is_empty(), "no list for a goal of 193 bytes");
+    assert!(
+        ui.candidates().is_empty(),
+        "no list for a goal of 193 bytes"
+    );
     assert_eq!(at(&ui).candidate, None);
 }
 
