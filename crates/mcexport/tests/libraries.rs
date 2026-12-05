@@ -29,8 +29,10 @@ struct Tally {
     completed: Vec<String>,
     /// The theorems the command refused, by exit code.
     refused: BTreeMap<u8, Vec<String>>,
-    /// Statements written to the sample for metamath-exe, when `MC_EXPORT_SAMPLE` names a directory.
+    /// Statements in the sample for metamath-exe, written when `MC_EXPORT_SAMPLE` names a directory.
     sampled: usize,
+    /// Statements of the sample's database that are not the library's own.
+    differing: usize,
     /// The seconds the command spent, in total.
     command: f64,
 }
@@ -124,24 +126,51 @@ fn sweep(name: &str) -> Tally {
         assert_eq!(Verifier::new(&checked).verify(id), Ok(()), "{name} {label}");
     }
     let _ = std::fs::remove_dir_all(&temp);
+    let sample: Vec<&(String, String)> = statements
+        .iter()
+        .enumerate()
+        .filter(|(i, (label, _))| i % SAMPLE_EVERY == 0 || tally.completed.contains(label))
+        .map(|(_, statement)| statement)
+        .collect();
+    let sampled = splice_all(&text, &sample);
+    tally.sampled = sample.len();
+    tally.differing = differing(&text, &sampled);
     if let Some(out) = std::env::var_os("MC_EXPORT_SAMPLE") {
-        let sample: Vec<&(String, String)> = statements
-            .iter()
-            .enumerate()
-            .filter(|(i, (label, _))| i % SAMPLE_EVERY == 0 || tally.completed.contains(label))
-            .map(|(_, statement)| statement)
-            .collect();
         let out = std::path::Path::new(&out);
         std::fs::create_dir_all(out).unwrap();
-        std::fs::write(out.join(format!("{name}.mm")), splice_all(&text, &sample)).unwrap();
+        std::fs::write(out.join(format!("{name}.mm")), sampled).unwrap();
         std::fs::write(
             out.join(format!("{name}.proofs")),
             format!("{}\n", tally.theorems),
         )
         .unwrap();
-        tally.sampled = sample.len();
     }
     tally
+}
+
+/// The `$p` statements of a database as the library exports it, by label, with their whitespace
+/// folded.
+fn provables(text: &str) -> BTreeMap<&str, String> {
+    let tokens: Vec<&str> = text.split_whitespace().collect();
+    let mut found = BTreeMap::new();
+    for (at, token) in tokens.iter().enumerate() {
+        if *token == "$p" {
+            let end = at + tokens[at..].iter().position(|t| *t == "$.").unwrap();
+            found.insert(tokens[at - 1], tokens[at..=end].join(" "));
+        }
+    }
+    found
+}
+
+/// How many `$p` statements of `written` are not the statements of `original`, with the same
+/// labels in both.
+fn differing(original: &str, written: &str) -> usize {
+    let (before, after) = (provables(original), provables(written));
+    assert!(before.keys().eq(after.keys()));
+    before
+        .iter()
+        .filter(|(label, text)| after[*label] != **text)
+        .count()
 }
 
 /// `text` with each statement written in the place of its theorem's proof.
@@ -165,11 +194,11 @@ fn labels(refused: &BTreeMap<u8, Vec<String>>, code: u8) -> Vec<&str> {
 #[ignore = "needs the built libraries; run through scripts/require-tests.sh"]
 fn every_theorem_the_model_replays_is_exported_and_verified_or_refused_as_drive_predicts() {
     let started = Instant::now();
-    let mut seen = [0usize; 5];
-    for (name, theorems, exported, completed, caps, stuck) in [
-        ("prop", 756, 756, 2, 0, 0),
-        ("pred", 1127, 1127, 42, 0, 0),
-        ("ring", 3051, 3037, 477, 12, 2),
+    let mut seen = [0usize; 6];
+    for (name, theorems, exported, completed, caps, stuck, sampled) in [
+        ("prop", 756, 756, 2, 0, 0, 18),
+        ("pred", 1127, 1127, 42, 0, 0, 62),
+        ("ring", 3051, 3037, 477, 12, 2, 524),
     ] {
         let begun = Instant::now();
         let t = sweep(name);
@@ -201,6 +230,11 @@ fn every_theorem_the_model_replays_is_exported_and_verified_or_refused_as_drive_
         );
         assert_eq!(t.caps.len(), caps, "{name}: caps");
         assert_eq!(t.stuck.len(), stuck, "{name}: stuck");
+        assert_eq!(t.sampled, sampled, "{name}: sampled");
+        assert_eq!(
+            t.differing, sampled,
+            "{name}: statements the sample changes"
+        );
         for code in [FILE, USAGE, REJECTED] {
             assert_eq!(
                 labels(&t.refused, code),
@@ -229,6 +263,7 @@ fn every_theorem_the_model_replays_is_exported_and_verified_or_refused_as_drive_
         seen[2] += t.caps.len();
         seen[3] += t.stuck.len();
         seen[4] += labels(&t.refused, PROOF).len();
+        seen[5] += t.sampled;
     }
     assert!(
         seen.iter().all(|&n| n > 0),
