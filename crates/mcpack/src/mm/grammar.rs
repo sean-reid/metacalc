@@ -13,12 +13,23 @@ pub enum GrammarError {
 
 impl std::fmt::Display for GrammarError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let (kind, name) = match self {
-            GrammarError::UnknownSymbol(name) => ("UnknownSymbol", name),
-            GrammarError::UnsupportedRule(name) => ("UnsupportedRule", name),
-            GrammarError::LeftRecursion(name) => ("LeftRecursion", name),
-        };
-        write!(f, "{kind}(\"{}\")", super::shown(name.as_bytes()))
+        match self {
+            GrammarError::UnknownSymbol(name) => write!(
+                f,
+                "the constant {} is not in the database",
+                super::shown(name.as_bytes())
+            ),
+            GrammarError::UnsupportedRule(label) => write!(
+                f,
+                "the syntax axiom {} cannot be a grammar rule: its body is empty or repeats a variable, or it has a hypothesis that is not a variable of the body",
+                super::shown(label.as_bytes())
+            ),
+            GrammarError::LeftRecursion(label) => write!(
+                f,
+                "the syntax axiom {} is left-recursive: it can begin with its own typecode before any constant",
+                super::shown(label.as_bytes())
+            ),
+        }
     }
 }
 

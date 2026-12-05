@@ -29,9 +29,13 @@ fn corpus_theorems_replay_into_proofs_the_verifier_accepts() {
 
 #[test]
 fn corpus_databases_the_grammar_cannot_read_are_refused_up_front() {
-    for name in ["miu.mm", "anatomy.mm"] {
+    for (name, why) in [
+        ("miu.mm", "the syntax axiom we cannot be a grammar rule"),
+        ("anatomy.mm", "the constant |- is not in the database"),
+    ] {
         let report = replay_database(&corpus(name), |_| true, |_, _| true, false);
-        assert!(report.is_err(), "{name}");
+        let refused = report.err().unwrap_or_default();
+        assert!(refused.starts_with(why), "{name}: {refused}");
     }
 }
 
