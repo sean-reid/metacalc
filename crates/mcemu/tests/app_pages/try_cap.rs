@@ -52,7 +52,7 @@ fn the_cap(real: bool, theorem: &str, candidates: usize, shown: usize, last: &st
     let mut w = opened(built(), real, n);
     assert!(w.key(F4, Key::F4), "Try draws");
     let frames = follow_scan(&mut w.list, "the list fills");
-    assert!(frames.len() > 1, "the list fills over several frames");
+    assert_eq!(frames.len(), 5, "the list fills over five frames");
     let (rows, done, mark) = held_in(&mut w, built());
     assert!(done && !mark, "{theorem}: the scan is done, the mark down");
     assert_eq!(rows.len(), shown, "{theorem}: the rows in the block");
