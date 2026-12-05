@@ -214,6 +214,7 @@ vs_og_moved:
 	ld de,(vs_t3)
 	add hl,de
 	ld (VS_HEAP_END),hl
+VS_OG_DONE:
 	jp vs_sync
 
 ; In: HL = where the data is, DE = its length. Closes the gap in the heap.
@@ -253,6 +254,7 @@ vs_cg_moved:
 	or a
 	sbc hl,de
 	ld (VS_HEAP_END),hl
+VS_CG_DONE:
 	jp vs_sync
 
 ; In: HL = entry. Closes the gap in the symbol table.

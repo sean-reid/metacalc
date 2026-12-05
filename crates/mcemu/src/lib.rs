@@ -155,9 +155,10 @@ pub struct Machine {
 pub type PressHook = Box<dyn FnMut(&mut Machine, u8) + Send>;
 
 impl Machine {
-    /// Loads `rom`, resets, and runs the boot code up to `ENTRY`.
+    /// Loads `rom`, resets, and runs the boot code up to `ENTRY`. The free heap holds the stub's
+    /// fill, and so does every gap and freed tail its routines make from here on.
     pub fn new(rom: &[u8]) -> Result<Machine, BootError> {
-        ffi::Calc::new(rom)
+        let mut m = ffi::Calc::new(rom)
             .map(|calc| Machine {
                 calc,
                 apps: Default::default(),
@@ -165,7 +166,15 @@ impl Machine {
                 down: 0,
                 on_press: None,
             })
-            .ok_or(BootError)
+            .ok_or(BootError)?;
+        m.calc.fill_hooks(
+            stub::VS_OG_DONE,
+            stub::VS_CG_DONE,
+            [stub::VS_HEAP_END, stub::VS_T2, stub::VS_T3],
+            vars::HEAP_FILL,
+        );
+        m.fill_heap();
+        Ok(m)
     }
 
     /// Resets a real OS image and returns before it runs, so an app can be written into its flash
