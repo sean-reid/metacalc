@@ -452,7 +452,7 @@ fn the_list_of_a_sample_of_ring_goals_is_the_models_and_costs_what_the_figures_s
         71_427,
     );
     pin(
-        "the longest scan call at budget 16",
+        "the longest scan call at 128 units",
         *survey.scan_calls.iter().max().unwrap(),
         164_707,
     );

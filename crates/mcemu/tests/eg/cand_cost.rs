@@ -99,10 +99,16 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
     );
 
     // what one entry costs by its class, on calls of budget 1, which look at the entry at the place
-    // and nothing else: the loop's own span, from LSC_LOOP to LSC_LEAVE_BLK
-    let span = |eg: &mut Eg, goal: &[u8], k: u16, bound: u16| -> u32 {
-        let block = [k, bound, 1, eg.place().arities];
+    // and nothing else: the loop's own span, from LSC_LOOP to LSC_LEAVE_BLK. An entry that is not
+    // found goes round to the top of the loop, which finds the budget spent; `top` is that stretch.
+    let span = |eg: &mut Eg, goal: &[u8], k: u16, bound: u16, budget: u16| -> u32 {
+        let block = [k, bound, budget, eg.place().arities];
         until(eg, block, goal, "LSC_LEAVE_BLK") - until(eg, block, goal, "LSC_LOOP")
+    };
+    let top = {
+        let one = span(&mut eg, &median_goal, 0, 0, 1);
+        let two = span(&mut eg, &median_goal, 0, 0, 2);
+        2 * one - two
     };
     let (mut skipped, mut refused, mut rejected, mut found, mut bare) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -117,17 +123,23 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             }
             let s = eg.scan_once(goal, k, bound, 8);
             let compared = s.next == k + 1 && s.budget == 0;
-            let class = match (compared, s.status == 0, k >= run) {
-                (false, _, _) => &mut refused,
-                (true, true, false) => &mut found,
-                (true, false, false) => &mut rejected,
-                (true, _, true) => &mut bare,
+            let (class, own_top) = match (compared, s.status == 0, k >= run) {
+                (false, _, _) => (&mut refused, top),
+                (true, true, false) => (&mut found, 0),
+                (true, false, false) => (&mut rejected, top),
+                (true, _, true) => (&mut bare, if s.status == 0 { 0 } else { top }),
             };
-            let cost = span(&mut eg, goal, k, bound);
-            class.push(cost);
-            skipped.push(span(&mut eg, goal, k, 0));
+            class.push(span(&mut eg, goal, k, bound, 1) - own_top);
+            skipped.push(span(&mut eg, goal, k, 0, 1) - top);
         }
     }
+    let medians: Vec<u32> = [&skipped, &refused, &rejected, &found, &bare]
+        .iter()
+        .map(|costs| {
+            assert!(costs.len() >= 10, "{} cases", costs.len());
+            spread(costs)[0]
+        })
+        .collect();
     for (what, costs) in [
         ("skipped for the bound", &skipped),
         ("refused by its bytes", &refused),
@@ -141,25 +153,41 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             costs.len()
         );
     }
-    assert!(
-        [&skipped, &refused, &rejected, &found, &bare]
-            .iter()
-            .all(|c| c.len() >= 10),
-        "{} {} {} {} {}",
-        skipped.len(),
-        refused.len(),
-        rejected.len(),
-        found.len(),
-        bare.len()
-    );
+    println!("the top of the loop that finds the budget spent: {top} T-states");
+    for (what, median, pinned) in [
+        ("an entry skipped for the bound", medians[0], 0),
+        ("an entry refused by its bytes", medians[1], 0),
+        ("an entry compared and rejected", medians[2], 0),
+        ("an entry compared and found", medians[3], 0),
+        ("a bare entry compared", medians[4], 0),
+    ] {
+        pin(what, median, pinned);
+    }
     let (fixed_goal, fixed_bound) = (&median_goal, median_bound as u16);
     let fixed = {
-        let block = [0, fixed_bound, 1, place.arities];
-        let one = eg.scan_once(fixed_goal, 0, fixed_bound, 1).out.tstates - base;
-        one - (until(&mut eg, block, fixed_goal, "LSC_LEAVE_BLK")
-            - until(&mut eg, block, fixed_goal, "LSC_LOOP"))
+        let one = eg.scan_once(fixed_goal, 0, 0, 1).out.tstates - base;
+        one - span(&mut eg, fixed_goal, 0, 0, 1)
     };
-    println!("the call's fixed part: {fixed} T-states");
+    let block = [0, fixed_bound, 1, place.arities];
+    let mut last = 0;
+    let mut stages = Vec::new();
+    for label in [
+        "LSC_START",
+        "LSC_VEND",
+        "LSC_RUNS",
+        "LSC_RTOPS",
+        "LSC_INWALK",
+        "LSC_CUR",
+        "LSC_KDONE",
+        "LSC_DI",
+        "LSC_LOOP",
+    ] {
+        let t = until(&mut eg, block, fixed_goal, label);
+        stages.push((label, t - last));
+        last = t;
+    }
+    println!("the call's fixed part: {fixed} T-states; setup by stage {stages:?}");
+    pin("the call's fixed part", fixed, 0);
 
     // the copies, the setup before them and the stretch with interrupts off
     let bound = median_bound as u16;
@@ -211,11 +239,32 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
     pin("goal copy of 192 bytes", big_copy as u32, 4_658);
     pin("packed arities copied, 64 bytes", t_packed - t_zero, 1_570);
     pin("lib_pack, 123 syntax axioms", pack_cost, 12_284);
+    let longest_run = (0..host.arities.len())
+        .max_by_key(|&s| host.starts[s + 1] - host.starts[s])
+        .unwrap();
+    let label = &db
+        .stmt(
+            catalog
+                .assertion(usize::from(host.syntax[longest_run]))
+                .unwrap(),
+        )
+        .label;
+    assert_eq!(label, "wi", "the syntax axiom with the longest run");
+    let mut run_goal = vec![longest_run as u8];
+    for id in 0..host.arities[longest_run] {
+        run_goal.extend([0xFF, id]);
+    }
+    let run = host.starts[longest_run + 1] - host.starts[longest_run];
     for budget in [32u16, 128, 256] {
         let m = whole(&median_goal, median_bound as u16, budget);
-        let w = whole(&worst_goal, worst_bound as u16, budget);
+        let r = whole(&run_goal, worst_bound as u16, budget);
         println!(
-            "budget {budget}: median goal {m:?}, the 3,325 assertions {w:?} (total, longest call, calls, hits)"
+            "budget {budget}: median goal {m:?}, the longest run ({run} entries) with the bound at {worst_bound} {r:?} (total, longest call, calls, hits)"
         );
+        if budget == 256 {
+            pin("whole walk of the median goal at 256 units", m.0, 0);
+            pin("whole walk of the longest run at 256 units", r.0, 0);
+            pin("the longest call at 256 units", m.1.max(r.1), 0);
+        }
     }
 }

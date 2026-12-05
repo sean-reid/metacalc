@@ -11,7 +11,8 @@ use mcpack::mm::{Database, Grammar, Kind};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
-pub const BUDGET: u16 = 16;
+/// 16 compared entries, in lib_scan's units.
+pub const BUDGET: u16 = 16 * 8;
 
 /// Where the tests put the packed arities lib_scan copies, 64 bytes in bank B beside the block.
 pub const PACKED_AT: u16 = SCAN_BLOCK + 0x10;
