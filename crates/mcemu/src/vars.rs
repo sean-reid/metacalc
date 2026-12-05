@@ -54,19 +54,14 @@ impl Machine {
         out
     }
 
-    /// Puts the stub's fill over the whole heap, which takes no emulated time.
+    /// Puts the stub's fill over the whole heap, in the physical RAM pages, which takes no
+    /// emulated time. The heap starts in page 1 (8000h to BFFFh by default) and ends in page 0
+    /// (C000h to FFFFh by default), so the banks at the time do not matter.
     pub(crate) fn fill_heap(&mut self) {
-        self.set_heap(HEAP_FILL);
-    }
-
-    /// Zeroes the heap's addresses, for a rig that keeps its own bytes there and counts on zero.
-    pub fn zero_heap(&mut self) {
-        self.set_heap(0);
-    }
-
-    fn set_heap(&mut self, byte: u8) {
-        let len = usize::from(VAT_TOP + 1 - HEAP_START);
-        self.load_ram(HEAP_START, &vec![byte; len]);
+        let split = usize::from(HEAP_START) - 0x8000;
+        self.ram_page(1)[split..].fill(HEAP_FILL);
+        let top = usize::from(VAT_TOP) + 1 - 0xC000;
+        self.ram_page(0)[..top].fill(HEAP_FILL);
     }
 
     fn set_name(&mut self, ty: u8, name: &str) {

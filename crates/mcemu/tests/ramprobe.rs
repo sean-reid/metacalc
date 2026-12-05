@@ -13,6 +13,8 @@ const PAGES: std::ops::Range<u8> = 2..8;
 /// The probe prints one line per page with _NewLine, which the stub does not provide.
 const NEW_LINE: u16 = 0x452E;
 const LIMIT: u32 = 50_000_000;
+/// The stub's _PutC leaves HL at A11Ah, so the probe's string loop reads on from here to the first zero.
+const AFTER_PUT_C: u16 = 0xA11B;
 
 fn label(name: &str) -> u16 {
     LABELS
@@ -74,7 +76,7 @@ fn the_machine_that_boots_an_os_image_shares_pages_2_to_7_behind_every_bank() {
 #[test]
 fn the_probe_reports_pages_2_to_7_as_aliases_and_restores_what_it_touched() {
     let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
-    m.zero_heap();
+    m.load_ram(AFTER_PUT_C, &[0]);
     m.out_port(0x29, 0x17);
     m.out_port(0x2A, 0x27);
     m.out_port(0x2E, 0x45);

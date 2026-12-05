@@ -171,7 +171,7 @@ pub fn install(m: &mut Machine, built: &Built, script: &Script) {
     assert_defines();
     assert_free(built);
     assert!(script.slices.len() <= MAX_SLICES);
-    m.load_ram(STATE, &vec![0; usize::from(END - STATE)]);
+    m.load_ram(IDLE, &vec![0; usize::from(END - IDLE)]);
     m.load_ram(IDLE, CODE);
     let mut state = vec![0; 16];
     state[0] = script.slices.len() as u8;

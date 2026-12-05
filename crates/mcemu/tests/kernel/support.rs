@@ -170,6 +170,11 @@ pub struct Outcome {
     pub tstates: u32,
 }
 
+/// The test stub's variables, TEST_INIT_STATUS to the end of TEST_SC_OUT at FF00h to FF43h of the
+/// page in bank C, as offsets into RAM page 1, where a caller on page 1 keeps them at BF00h.
+const STUB_VARS: usize = 0x3F00;
+const STUB_VARS_LEN: usize = 0x44;
+
 impl Device {
     pub fn new() -> Device {
         Device::with_image(DEFAULT)
@@ -177,7 +182,7 @@ impl Device {
 
     pub fn with_image(image: Image) -> Device {
         let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
-        m.zero_heap();
+        m.ram_page(1)[STUB_VARS..STUB_VARS + STUB_VARS_LEN].fill(0);
         m.out_port(0x29, 0x17);
         m.out_port(0x2A, 0x27);
         m.out_port(0x2E, 0x45);

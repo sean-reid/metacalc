@@ -106,7 +106,7 @@ fn the_timer_flag_repeats_as_often_as_on_the_real_os() {
 #[test]
 fn the_timer_interrupt_reaches_the_stub_handler_about_108_times_a_second() {
     let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
-    m.zero_heap();
+    m.load_ram(0xA000, &[0; 2]);
     m.launch(BASE).expect("the app launches");
     m.load_ram(0x9000, IRQ_COUNT);
     // A second of 6 MHz T-states.

@@ -64,7 +64,6 @@ impl Rig {
     /// The app on the stub OS, launched and not yet run.
     pub fn stub(built: &'static Built, enter: Enter, script: &Script) -> Rig {
         let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
-        m.zero_heap();
         m.install_app(&built.file, BASE).expect("the app installs");
         m.launch(BASE).expect("the app launches");
         install_hooks(&mut m, built, enter);

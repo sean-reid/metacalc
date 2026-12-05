@@ -10,7 +10,7 @@ const LIMIT: u32 = 50_000;
 
 fn boot() -> Machine {
     let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
-    m.zero_heap();
+    m.load_ram(WATCH, &[0; LEN as usize]);
     m
 }
 

@@ -64,7 +64,6 @@ impl Rig {
 
     fn with_code(port5: u8, code: &[u8]) -> Rig {
         let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
-        m.zero_heap();
         m.out_port(0x29, 0x17);
         m.out_port(0x2A, 0x27);
         m.out_port(0x2E, 0x45);
@@ -138,6 +137,7 @@ fn the_first_launch_writes_exactly_the_two_regions_and_reports_a_first_run() {
 #[test]
 fn the_first_launch_touches_no_other_page() {
     let mut rig = Rig::new(0);
+    let before = rig.0.read_ram(0x8000, 0x4000);
     rig.launch();
     let bad: Vec<usize> = (0usize..)
         .zip(rig.0.ram_page(0).iter())
@@ -151,7 +151,7 @@ fn the_first_launch_touches_no_other_page() {
         bank_b
             .iter()
             .enumerate()
-            .all(|(i, &b)| scratch.contains(&i) || b == 0),
+            .all(|(i, &b)| scratch.contains(&i) || b == before[i]),
         "bank B changed outside the scratch"
     );
 }
