@@ -96,7 +96,7 @@
 ;                          decoder refuses it, and the numbers of the label order section are not
 ;                          checked at all. The candidate order section (id 7) is kept as its offset, and its length must fit
 ;                          16 bits and be 6 + 2 tops + LIB_CAND_ENTRY (4) times count, count at most the assertion count and
-;                          tops the trees' syntax axiom count, which is read where the trees and shapes are paired: the
+;                          tops the trees' syntax axiom count, which the check reads once the table's ends are known: the
 ;                          section without a trees section is refused too. Its starts and entries are not read at open:
 ;                          lib_scan checks the starts it reads and nothing checks an entry beyond the bound. Unknown
 ;                          ids are skipped. A glyph map for another font, or for another number of
@@ -353,6 +353,9 @@
 ;                          runs past its chunk or the next row, a group whose headers do not end on its next row,
 ;                          a group whose next row lies past its chunk's end, or a tree that runs out of its chunk,
 ;                          as the reader refuses them everywhere else.
+;                          The checks come in this order: 4; 2 for the goal's length, the block, the goal and the table, then for the
+;                          budget; 9 without a trees section, then without a candidate order section; 5 for the bound; 13;
+;                          2 for a goal that is not whole; 3 for the starts; 5 for a next above the walk; 3 from the loop.
 ;                          The walk. The candidate order section (7) lists the provable assertions best first: entries of
 ;                          LIB_CAND_ENTRY (4) bytes, the number (u16) and the roots of the first and second child of the
 ;                          conclusion's root, after the u16 count, the u16 tops and tops + 1 starts, start[s] being the
@@ -421,7 +424,7 @@
 ;                          when it is 80h, or w, or e and m is v. It touches no other byte of the state block, not the
 ;                          descriptor, the record window or the directory cache, and writes the caller's
 ;                          block only at the three exits above. Ports 5 and 7 and the interrupt state
-;                          are the caller's on every exit; IX and IY are kept. The stack goes 6 bytes
+;                          are the caller's on every exit; IX and IY are kept. The stack goes 4 bytes
 ;                          below the return address at the deepest, in the calls the call makes before
 ;                          it maps anything, and none in the loop. A goal that is not whole is
 ;                          found before the first entry is looked at, reading the goal's arities from the
