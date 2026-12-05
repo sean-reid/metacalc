@@ -92,7 +92,7 @@
 ; Waiting behind a call. A key is looked at between calls. The walk and the goal build run in slices (PVW_WALK_BUDGET
 ; 24 steps, PVW_GOAL_BUDGET 4; a build call keeps interrupts off for at most 121,429 T-states, 20 ms at 6 MHz, the
 ; worst of every goal of ring on the reference OS: a continue of rngabl 4, and 61,811 for the dearest first call,
-; lttri3 1, pinned in pw_goal_rom.rs; the walk's, pw.z80's header), but fm_nodes (536,882 T-states at the dearest goal
+; lttri3 1, pinned in pw_goal_rom.rs; the walk's, pw.z80's header), but fm_nodes (536,925 T-states at the dearest goal
 ; of ring, 89 ms), a cold fm_open (487,587) and fm_fit_each (3,158,816 on ring, 526 ms at 6 MHz) run whole, and a key
 ; waits behind whichever is running. The pop that goes back to the theorem screen runs its enter, which opens the
 ; theorem again: ring's median 296,770 and at most 1,784,609 T-states (screen_theorem.inc), and a cold fm_open of up to
@@ -104,7 +104,7 @@
 ; (T-states, the pin that holds it): the walk's first call (pw_shape at budget 24) 105,249 and a slice (pw_more)
 ; 106,307, pw_rom.rs; pw_find 46,485 at tfrlem9 place 58 and 20,125 at a node of 31 subgoals, pw_rom.rs and
 ; proof_off.rs; a goal build's first call at PVW_GOAL_BUDGET 61,811 and a continue 121,429, pw_goal_rom.rs; fm_put 53,255
-; (ring's largest conclusion, cold), fm_drop 7,606 and fm_trim 1,771, proof_pins.rs; fm_nodes 536,882 (the goal of
+; (ring's largest conclusion, cold), fm_drop 7,606 and fm_trim 1,771, proof_pins.rs; fm_nodes 536,925 (the goal of
 ; isrng with 354 tokens) and a cold fm_open 487,587, proof_off.rs; fm_fit_each 3,158,816 (isrng goal 48),
 ; proof_pins.rs, which a key waits behind for 526 ms. fm_select, fm_rows and the reads of proof_tc are not pinned. The
 ; same stretches on the stub OS are 14,636 in a walk slice, 41,784 in the first walk call and 37,242 in a build slice
