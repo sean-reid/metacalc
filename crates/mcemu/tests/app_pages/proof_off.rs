@@ -10,7 +10,7 @@ use crate::proof_view::Env;
 use crate::pw_rom::{BLOCK_AT, FIND_BLOCK, near, provable};
 
 const COLD_OPEN: u32 = 487_587;
-const NODES_DEAREST: u32 = 536_882;
+const NODES_DEAREST: u32 = 536_925;
 /// The theorem and goal whose view has the most tokens of ring (proof_pins.rs).
 const WIDEST: (&str, usize) = ("isrng", 48);
 const FIND_FAN: u32 = 20_125;
