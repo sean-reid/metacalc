@@ -117,9 +117,13 @@ fn model(cli: &Cli) -> Result<Exported, Refusal> {
             cli.database.display()
         )));
     }
-    let db = mm::parse(text).expect("the export of a library the kernel accepts parses");
-    let grammar = Grammar::new(&db, &[("|-", "wff")])
-        .expect("the kernel accepts only libraries whose syntax axioms form a grammar");
+    let db = mm::parse(text).map_err(|e| file(format!("{}: {e}", cli.database.display())))?;
+    let grammar = Grammar::new(&db, &[("|-", "wff")]).map_err(|e| {
+        file(format!(
+            "{}: it has no grammar the editor can use ({e})",
+            cli.library.display()
+        ))
+    })?;
     let catalog = Catalog::new(&db, &grammar, crc);
 
     let appvar = tifile::parse(&read(&cli.file)?)

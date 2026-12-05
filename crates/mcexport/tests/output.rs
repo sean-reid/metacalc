@@ -1,8 +1,7 @@
 mod rig;
 
 use mcexport::FILE;
-use mcpack::{library, mm};
-use rig::{Rig, SRC, run, text};
+use rig::{Rig, SRC, refused, run, text};
 
 const A1I_STEPS: [(u32, &str); 3] = [(0, "ax-mp"), (2, "ax-1"), (1, "a1i.e1")];
 
@@ -51,38 +50,42 @@ fn an_output_that_cannot_be_replaced_leaves_nothing_beside_it() {
 }
 
 #[test]
-fn a_library_whose_syntax_axioms_are_no_grammar_is_refused_by_the_kernel() {
+fn a_library_the_kernel_takes_but_the_editor_has_no_grammar_for_is_refused() {
     let head = "$c ( ) -> wff |- $.\n$v ph ps $.\nwph $f wff ph $.\nwps $f wff ps $.\nwi $a wff ( ph -> ps ) $.\n";
     let tail = "ax-1 $a |- ( ph -> ( ps -> ph ) ) $.\n";
-    let bad = [
-        "wc $a wff ph $.\n",
-        "wc $a wff ph ph $.\n",
-        "${ e $e |- ph $. wc $a wff ( ph ) $. $}\n",
-        "wc $a wff ph ps $.\nwd $a wff ph $.\n",
+    let rule = |label: &str| {
+        format!(
+            "the syntax axiom {label} cannot be a grammar rule: its body is empty or repeats a variable, or it has a hypothesis that is not a variable of the body"
+        )
+    };
+    let left = |label: &str| {
+        format!(
+            "the syntax axiom {label} is left-recursive: it can begin with its own typecode before any constant"
+        )
+    };
+    let cases = [
+        (format!("{head}wc $a wff ph $.\n{tail}"), left("wc")),
+        (format!("{head}wc $a wff ph ph $.\n{tail}"), rule("wc")),
+        (
+            format!("{head}${{ e $e |- ph $. wc $a wff ( ph ) $. $}}\n{tail}"),
+            rule("wc"),
+        ),
+        (
+            format!("{head}wc $a wff ph ps $.\nwd $a wff ph $.\n{tail}"),
+            left("wd"),
+        ),
+        (
+            "$c |- A $.\n$v x $.\nvx $f A x $.\nax $a |- x $.\n".to_string(),
+            "the constant wff is not in the database".to_string(),
+        ),
     ];
-    let good = Rig::new(&format!("{head}{tail}"));
-    assert!(good.text.contains("wi $a"));
-    for rule in bad {
-        let src = format!("{head}{rule}{tail}");
-        let db = mm::parse(src.clone().into_bytes()).unwrap();
-        assert!(mm::Grammar::new(&db, &[("|-", "wff")]).is_err(), "{src}");
-        let roots: Vec<_> = (0..db.stmts.len() as u32)
-            .filter(|&id| db.stmt(id).kind.is_assertion())
-            .collect();
-        let packed = library::pack(&db, &roots).expect("the library packs");
-        let path = good.write("bad.mclib", &packed);
-        let ran = run(&[
-            &text(&good.write("proof.8xv", b"")),
-            "--library",
-            &text(&path),
-            "--database",
-            &text(&good.database),
-        ]);
-        assert_eq!((ran.code, ran.out.as_str()), (FILE, ""), "{src}");
-        let prefix = format!(
-            "{}: it is not a library the kernel accepts, build it again with mcpack (",
-            path.display()
+    for (src, reason) in cases {
+        let rig = Rig::without_grammar(&src);
+        let proof = rig.write("proof.8xv", b"");
+        let message = format!(
+            "{}: it has no grammar the editor can use ({reason})",
+            rig.library.display()
         );
-        assert!(ran.err.starts_with(&prefix), "{src}: {}", ran.err);
+        refused(&rig, &proof, FILE, &message);
     }
 }

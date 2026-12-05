@@ -67,19 +67,31 @@ static NEXT: AtomicUsize = AtomicUsize::new(0);
 
 impl Rig {
     pub fn new(src: &str) -> Rig {
-        let dir = std::env::temp_dir().join(format!(
-            "mcexport-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
         let db = mm::parse(src.as_bytes().to_vec()).expect("the database parses");
         let grammar = Grammar::new(&db, &[("|-", "wff")]).expect("the grammar builds");
         let roots: Vec<_> = (0..db.stmts.len() as u32)
             .filter(|&id| db.stmt(id).kind.is_assertion())
             .collect();
         let kept = mm::closure(&db, &grammar, &roots).expect("the closure builds");
-        let mclib = library::pack(&db, &kept).expect("the library packs");
+        Rig::packed(&db, &kept)
+    }
+
+    /// A library of every statement of `src`, for a database with no grammar.
+    pub fn without_grammar(src: &str) -> Rig {
+        let db = mm::parse(src.as_bytes().to_vec()).expect("the database parses");
+        assert!(Grammar::new(&db, &[("|-", "wff")]).is_err());
+        let kept: Vec<_> = (0..db.stmts.len() as u32).collect();
+        Rig::packed(&db, &kept)
+    }
+
+    fn packed(db: &Database, kept: &[u32]) -> Rig {
+        let dir = std::env::temp_dir().join(format!(
+            "mcexport-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mclib = library::pack(db, kept).expect("the library packs");
         let text = library::export(&mclib).expect("the library exports");
         let (library, database) = (dir.join("test.mclib"), dir.join("test.mm"));
         std::fs::write(&library, &mclib).unwrap();
