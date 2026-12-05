@@ -170,3 +170,64 @@ pub fn run(args: &[&str]) -> Ran {
 pub fn text(path: &Path) -> String {
     path.display().to_string()
 }
+
+pub fn go(rig: &Rig, file: &Path, extra: &[&str]) -> Ran {
+    let mut args = vec![
+        text(file),
+        "--library".into(),
+        text(&rig.library),
+        "--database".into(),
+        text(&rig.database),
+    ];
+    args.extend(extra.iter().map(|s| s.to_string()));
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    run(&args)
+}
+
+/// The exit code and message of a refusal, with nothing on standard output and the `-o` path
+/// absent, or as it was when it existed.
+pub fn refused(rig: &Rig, file: &Path, code: u8, message: &str) {
+    refused_with(rig, &rig.library, &rig.database, file, code, message);
+}
+
+pub fn refused_with(
+    rig: &Rig,
+    library: &Path,
+    database: &Path,
+    file: &Path,
+    code: u8,
+    message: &str,
+) {
+    let out = rig.dir.join("out.mm");
+    let _ = std::fs::remove_file(&out);
+    let args = |extra: &[&str]| {
+        let mut args = vec![
+            text(file),
+            "--library".into(),
+            text(library),
+            "--database".into(),
+            text(database),
+        ];
+        args.extend(extra.iter().map(|s| s.to_string()));
+        args
+    };
+    let call = |args: &[String]| run(&args.iter().map(String::as_str).collect::<Vec<_>>());
+    let ran = call(&args(&[]));
+    assert_eq!(ran.err, format!("{message}\n"));
+    assert_eq!((ran.code, ran.out.as_str()), (code, ""));
+    let to = text(&out);
+    let ran = call(&args(&["-o", &to]));
+    assert_eq!(ran.err, format!("{message}\n"));
+    assert_eq!((ran.code, ran.out.as_str()), (code, ""));
+    assert!(!out.exists(), "-o was created");
+    std::fs::write(&out, "kept\n").unwrap();
+    let ran = call(&args(&["--output", &to]));
+    assert_eq!(ran.err, format!("{message}\n"));
+    assert_eq!((ran.code, ran.out.as_str()), (code, ""));
+    assert_eq!(std::fs::read_to_string(&out).unwrap(), "kept\n");
+}
+
+/// `proof` is the AppVar's bytes saved for `theorem`, written to a file named for it.
+pub fn file_of(rig: &Rig, theorem: &str, proof: &[u8]) -> PathBuf {
+    rig.write("proof.8xv", &rig.appvar(theorem, proof))
+}

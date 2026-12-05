@@ -2,8 +2,7 @@ mod rig;
 
 use mcexport::{FILE, OK, PROOF, USAGE};
 use mcpack::mm::{self, Verifier};
-use rig::{Ran, Rig, SRC, run, text};
-use std::path::Path;
+use rig::{Rig, SRC, file_of, go, refused, refused_with, run, text};
 
 const A1I: &str = "  a1i $p |- ( ps -> ph ) $= f.0 f.1 f.0 wi a1i.e1 f.0 f.1 ax-1 ax-mp $.\n";
 const ID: &str =
@@ -13,60 +12,6 @@ const T: &str = "  t $p |- ( ph -> ph ) $= f.0 f.1 f.2 f.1 f.2 axv ax $.\n";
 const A1I_STEPS: [(u32, &str); 3] = [(0, "ax-mp"), (2, "ax-1"), (1, "a1i.e1")];
 const ID_STEPS: [(u32, &str); 3] = [(0, "mpd"), (2, "ax-1"), (1, "ax-1")];
 const T_STEPS: [(u32, &str); 2] = [(0, "ax"), (1, "axv")];
-
-fn go(rig: &Rig, file: &Path, extra: &[&str]) -> Ran {
-    let mut args = vec![
-        text(file),
-        "--library".into(),
-        text(&rig.library),
-        "--database".into(),
-        text(&rig.database),
-    ];
-    args.extend(extra.iter().map(|s| s.to_string()));
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    run(&args)
-}
-
-/// The exit code and message of a refusal, with nothing on standard output and the `-o` path
-/// absent, or as it was when it existed.
-fn refused(rig: &Rig, file: &Path, code: u8, message: &str) {
-    refused_with(rig, &rig.library, &rig.database, file, code, message);
-}
-
-fn refused_with(rig: &Rig, library: &Path, database: &Path, file: &Path, code: u8, message: &str) {
-    let out = rig.dir.join("out.mm");
-    let _ = std::fs::remove_file(&out);
-    let args = |extra: &[&str]| {
-        let mut args = vec![
-            text(file),
-            "--library".into(),
-            text(library),
-            "--database".into(),
-            text(database),
-        ];
-        args.extend(extra.iter().map(|s| s.to_string()));
-        args
-    };
-    let call = |args: &[String]| run(&args.iter().map(String::as_str).collect::<Vec<_>>());
-    let ran = call(&args(&[]));
-    assert_eq!(ran.err, format!("{message}\n"));
-    assert_eq!((ran.code, ran.out.as_str()), (code, ""));
-    let to = text(&out);
-    let ran = call(&args(&["-o", &to]));
-    assert_eq!(ran.err, format!("{message}\n"));
-    assert_eq!((ran.code, ran.out.as_str()), (code, ""));
-    assert!(!out.exists(), "-o was created");
-    std::fs::write(&out, "kept\n").unwrap();
-    let ran = call(&args(&["--output", &to]));
-    assert_eq!(ran.err, format!("{message}\n"));
-    assert_eq!((ran.code, ran.out.as_str()), (code, ""));
-    assert_eq!(std::fs::read_to_string(&out).unwrap(), "kept\n");
-}
-
-/// `proof` is the AppVar's bytes saved for `theorem`, written to a file named for it.
-fn file_of(rig: &Rig, theorem: &str, proof: &[u8]) -> std::path::PathBuf {
-    rig.write("proof.8xv", &rig.appvar(theorem, proof))
-}
 
 fn resum(bytes: &mut [u8]) {
     let sum = bytes[..14]
