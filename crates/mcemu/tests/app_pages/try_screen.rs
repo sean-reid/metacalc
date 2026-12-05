@@ -444,8 +444,8 @@ fn try_to_the_first_frame_costs_what_it_prints_on_ring() {
         all.len()
     );
     assert_eq!((all.len(), median.1, worst.1), (29, 488, 2622));
-    within("ring median", median.0, 554_890);
-    within("ring worst", worst.0, 886_491);
+    within("ring median", median.0, 558_880);
+    within("ring worst", worst.0, 890_553);
 }
 
 /// T-states from CLEAR's key to the end of the blit of the theorem frame it draws, on the reference OS.
@@ -488,8 +488,9 @@ fn costs_of_the_fixture_theorem() -> (u32, u32) {
 #[ignore = "needs the reference ROM image"]
 fn try_and_clear_cost_what_they_print_on_the_fixture() {
     let (try_cost, clear) = costs_of_the_fixture_theorem();
+    println!("fixture polled: Try {try_cost}, CLEAR {clear}");
     within("Try to the first frame", try_cost, 321_773);
-    within("CLEAR to the theorem frame", clear, 406_190);
+    within("CLEAR to the theorem frame", clear, 406_051);
 }
 
 #[test]

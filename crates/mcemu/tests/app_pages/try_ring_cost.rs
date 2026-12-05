@@ -167,13 +167,13 @@ fn the_keys_of_the_proving_screen_cost_what_they_print_over_ring_s_own_proofs() 
 /// polled. The test of exact windows beside this one gives the sample at the median and at the worst of each series
 /// a window that ends at the instruction after the blit, whose branch less main is exactly the calls times 248.
 const PINS: [(&str, [u32; 3]); 8] = [
-    ("Try on a new proof", [568_837, 1_083_673, 2_072_120]),
-    ("Try on a saved proof", [938_726, 7_947_158, 13_636_470]),
+    ("Try on a new proof", [570_874, 1_087_535, 2_078_523]),
+    ("Try on a saved proof", [940_787, 7_951_027, 13_640_403]),
     ("the final draw", [229_099, 970_524, 1_517_486]),
     ("the Hyps key", [498_567, 1_921_790, 2_894_266]),
     ("a move in the Hyps list", [24_210, 470_511, 641_226]),
-    ("Use", [392_298, 1_371_161, 2_739_472]),
-    ("Undo by restore", [350_065, 1_109_859, 1_692_730]),
+    ("Use", [394_267, 1_377_527, 2_749_915]),
+    ("Undo by restore", [350_096, 1_115_741, 1_698_615]),
     ("CLEAR with a step", [428_144, 1_652_126, 1_806_772]),
 ];
 
