@@ -201,13 +201,13 @@ fn an_assertion_with_no_tree_is_skipped_and_the_next_groups_header_is_not_read_a
     let lib = decoded(&good).sections.unwrap().trees.unwrap();
     let at = row_at(&good, &host);
     let mut tried = 0;
-    for m in 0..lib.items.len() - 2 {
-        if lib.items[m].len() != 1 || lib.items[m][0].is_none() {
+    for (m, item) in lib.items.iter().enumerate().take(lib.items.len() - 2) {
+        if item.len() != 1 || item[0].is_none() {
             continue;
         }
         let start = row_value(&good, at, m) as usize;
         let end = row_value(&good, at, m + 1) as usize;
-        if end - start != size(&lib.items[m][0]) {
+        if end - start != size(&item[0]) {
             continue;
         }
         let next = usize::from(good[end]);
