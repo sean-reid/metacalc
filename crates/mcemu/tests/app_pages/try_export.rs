@@ -53,6 +53,7 @@ fn settled_try(real: bool, name: &str) -> (Walker, usize) {
 /// The text rows `rows` of the screen, as the model's canvas draws them centered, are on the frame the app shows.
 #[track_caller]
 fn says(w: &mut Walker, rows: &[(usize, &str)]) {
+    assert!(!rows.is_empty());
     let mut canvas = Canvas::default();
     for &(row, text) in rows {
         canvas.text_centered(row, text);
