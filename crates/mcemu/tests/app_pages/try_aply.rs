@@ -213,7 +213,7 @@ macro_rules! both {
 
 /// Aply on `label`, which the model does as the app does, and the log is the model's saved form.
 #[track_caller]
-fn aply(w: &mut Walker, n: usize, label: &str) {
+pub fn aply(w: &mut Walker, n: usize, label: &str) {
     cursor_to(w, label);
     assert!(w.key(ENTER, Key::Enter), "Aply {label} draws");
     same_cursor(w, 0, 0, 0);

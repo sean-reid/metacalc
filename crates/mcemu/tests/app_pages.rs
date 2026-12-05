@@ -542,8 +542,12 @@ mod timer_spacing;
 mod try_aply;
 #[path = "app_pages/try_aply_cost.rs"]
 mod try_aply_cost;
+#[path = "app_pages/try_budget.rs"]
+mod try_budget;
 #[path = "app_pages/try_cands.rs"]
 mod try_cands;
+#[path = "app_pages/try_cap.rs"]
+mod try_cap;
 #[path = "app_pages/try_cursor.rs"]
 mod try_cursor;
 #[path = "app_pages/try_cursor_cost.rs"]
