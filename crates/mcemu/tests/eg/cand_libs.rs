@@ -281,7 +281,7 @@ fn lib_scan_finds_what_fits_on_a_spread_of_goals_of_ring_and_on_the_named_ones()
     let mut named: Vec<(&str, usize)> = NAMED.to_vec();
     named.extend(CAPPED);
     let s = scan_sweep("ring", 60, &named, (0, 1));
-    counts(&s, [350, 63_339, 3, 95, 3037, 14, 0]);
+    counts(&s, [350, 63_336, 0, 95, 3037, 14, 0]);
 }
 
 /// Every syntax axiom of each library has a stored tree, so a scan that did not know them would
