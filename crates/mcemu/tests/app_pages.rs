@@ -604,6 +604,8 @@ mod try_sample;
 mod try_scan_cost;
 #[path = "app_pages/try_screen.rs"]
 mod try_screen;
+#[path = "app_pages/try_shape_room.rs"]
+mod try_shape_room;
 #[path = "app_pages/try_sweeps.rs"]
 mod try_sweeps;
 #[path = "app_pages/try_sweeps_ship.rs"]
