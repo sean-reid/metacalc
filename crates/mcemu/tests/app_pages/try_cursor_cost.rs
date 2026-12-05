@@ -3,8 +3,10 @@
 //! on a goal of one row and 200 candidates, and the idle call that finds a row inside the window, from its entry to the end
 //! of the blit it asks for. Each has an account: the T-states up to the blit's entry (the key's routine and the draw) and
 //! the blit's own, and the engine calls, which the cursor makes none of. The design's budget for a move that keeps the
-//! first row shown is 4.5 ms (27,000 T-states), which the Hyps view misses by decision at about 45,500; the figures here are
-//! printed and pinned within `within` (2% below, 1% above).
+//! first row shown is 4.5 ms (27,000 T-states). Both views miss it by decision: the Hyps view's greatest window is 45,552
+//! (try_part_cost::IN_PAGE, handlers included) and the Candidates move inside the page is 44,427 less handlers, which is
+//! asserted to be no worse than the Hyps figure. The figures here are printed and pinned within `within` (2% below, 1%
+//! above).
 
 use crate::app::TRY_PAGE;
 use crate::handled::{Handled, run_counting, step_counting};
@@ -13,6 +15,7 @@ use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_cursor::try_of;
 use crate::try_exact::Mark;
+use crate::try_part_cost::IN_PAGE as HYPS_IN_PAGE;
 use crate::try_pending::*;
 use mcui::Key;
 
@@ -133,8 +136,12 @@ fn the_moves_of_the_candidates_view_cost_what_they_print() {
         .max()
         .unwrap();
     assert!(
-        worst_inside <= 45_500,
-        "a move inside the page does no worse than the Hyps view's 45,500: {worst_inside}"
+        worst_inside > 27_000,
+        "a move inside the page meets 27,000: {worst_inside}"
+    );
+    assert!(
+        worst_inside <= HYPS_IN_PAGE,
+        "a move inside the page does no worse than the Hyps view's {HYPS_IN_PAGE}: {worst_inside}"
     );
 }
 

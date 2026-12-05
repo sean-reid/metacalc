@@ -3,7 +3,7 @@ use crate::scan::*;
 use crate::scanlib::*;
 use crate::secrig::ST_NONE;
 use crate::support::*;
-use crate::treelibs::axioms;
+use crate::treelibs::{axioms, variables};
 
 const NO_TREES: &str = "$c wff |- ( ) -> $.\n$v p q $.\nwp $f wff p $.\nwq $f wff q $.\nax-a $a |- ( p -> q ) $.\nax-b $a |- p $.\n";
 const TABLE: u16 = 0xA810;
@@ -132,6 +132,23 @@ fn a_library_with_more_than_127_syntax_axioms_is_refused_and_one_with_none_to_pa
         [MARK; 64],
         "a refusal at the count writes nothing"
     );
+
+    let bare = variables(3);
+    assert!(
+        arities_of(&bare).is_empty(),
+        "a trees section with no syntax axiom"
+    );
+    let mut rig = rig_over(&bare);
+    let (out, after) = pack_call(&mut rig, &[7; 128], None);
+    assert_eq!(out.status(), 0, "no syntax axiom to pack");
+    assert_eq!(out.af & 0x40, 0x40, "Z set for a pack");
+    assert_eq!(
+        after[1..65],
+        [0; 64],
+        "the whole destination is the zero it packs"
+    );
+    assert_eq!(after[0], MARK, "the byte before it is untouched");
+    assert_eq!(after[65], MARK, "the byte after it is untouched");
 }
 
 #[test]

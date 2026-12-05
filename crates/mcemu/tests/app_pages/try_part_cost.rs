@@ -21,7 +21,7 @@ use mcui::Key;
 const STILL: u32 = 27_000;
 const SCROLL: u32 = 270_000;
 /// The greatest whole window of a move inside the page over the two fixture theorems, measured.
-const IN_PAGE: u32 = 45_552;
+pub const IN_PAGE: u32 = 45_552;
 /// The greatest whole window of a move inside the page on ovmpodxf.
 const OVMPODXF_IN_PAGE: u32 = 45_555;
 
@@ -189,8 +189,8 @@ fn the_moves_over_ring_theorem_with_most_hypotheses_cost_what_they_print() {
 
 /// The accounts of the ten moves over the theorem with more than a page of hypotheses and a one row goal, of the eight
 /// over the one with a two row goal, and of the ten over ovmpodxf, in the order `walk` presses them: main's figure,
-/// the head's, the engine calls and the interrupts taken, less the handlers and their acceptance. The first Down on
-/// ovmpodxf takes no interrupt: its window ends before the next one falls.
+/// the head's, the engine calls and the interrupts taken, less the handlers and their acceptance. Every move
+/// inside the page takes one interrupt, the first Down on ovmpodxf too, and a scroll takes three.
 const MANY: [Account; 10] = [
     Account::new(44_531, 44_946, 1, 1).moved(167),
     Account::new(44_582, 44_997, 1, 1).moved(167),

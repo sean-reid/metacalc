@@ -105,15 +105,19 @@ fn the_estimate_is_compared_with_the_line_exactly(real: bool) {
         c.line * unit
     );
     let mut cases = vec![(0u8, 0u8), (255, 255)];
-    let mut boundaries = 0;
+    let mut boundaries = Vec::new();
     for steps in [0u8, 6, 7, 8, 9, 255] {
         let first = (0..=255u64).find(|&s| c.units(s, u64::from(steps)) > c.line);
         if let Some(over) = first.filter(|&over| over > 0) {
-            boundaries += 1;
+            boundaries.push((steps, over));
             cases.extend([(steps, over as u8 - 1), (steps, over as u8)]);
         }
     }
-    assert!(boundaries >= 1, "{boundaries} step counts have a boundary");
+    assert_eq!(
+        boundaries,
+        [(6, 111)],
+        "the step counts whose estimate crosses the line within 255 axioms: 0 steps stay under it, 7 or more are over it at 0 axioms"
+    );
     let mut marks = [0, 0];
     for (steps, syntax) in cases {
         let units = c.units(u64::from(syntax), u64::from(steps));

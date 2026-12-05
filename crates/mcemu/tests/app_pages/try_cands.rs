@@ -17,7 +17,8 @@ const CAP: usize = 200;
 /// `nocand` has nothing before it that fits. `g0` to `g5` are rules whose conclusion is a variable, with 0 to 5
 /// hypotheses; `five` and `six` are theorems that fit the same goals. `sym` has the hypothesis its conclusion repeats,
 /// which `kl` has as its own, so that applying `sym` leaves no goal. The 205 rules `m001` to `m205` come after them, so
-/// that `big` has 212 candidates and the list stops at 200. `bu` leaves a bare unknown.
+/// that `big` has 215 candidates (g0 to g5, five, six, sym and kl before m001, which is row 10, and the 205 rules) and the
+/// list stops at 200. `bu` leaves a bare unknown.
 fn statements() -> String {
     let mut out = String::from(
         "nocand $p |- ( ph <-> ps ) $= wph $.\n\

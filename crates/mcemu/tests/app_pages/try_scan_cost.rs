@@ -76,7 +76,7 @@ fn mark(list: &mut Lister, handled: Handled) -> Mark {
 }
 
 /// Presses F4 on the theorem screen and follows the machine through the landing and the scan to the blit that takes the
-/// mark down. `sample` says the first blit after the landing shows a row, which is asserted from the frame.
+/// mark down. The first blit after the landing that shows a found row is the figure of `first_row`.
 pub fn list_costs(w: &mut Walker) -> Listed {
     w.list.ui.press(Key::F4);
     w.list.log.push(Key::F4);

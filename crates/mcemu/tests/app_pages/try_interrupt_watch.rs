@@ -13,8 +13,9 @@ use crate::try_screen::opened;
 use mcui::Key;
 use std::collections::BTreeSet;
 
-/// The routines that wrote each of three ranges while `op` ran: the engine's fixed block, the rest of FM_SCRATCH and R.
-type Writers = [BTreeSet<String>; 3];
+/// The routines that wrote each of four ranges while `op` ran: the engine's fixed block, the rest of FM_SCRATCH, R and the
+/// tail of APP_BUF past the slice's 72 bytes.
+type Writers = [BTreeSet<String>; 4];
 type Case<'a> = (
     &'a str,
     &'a dyn Fn(bool) -> Walker,
@@ -22,7 +23,7 @@ type Case<'a> = (
     Writers,
 );
 
-fn ranges(w: &mut Walker) -> [(u16, u16); 3] {
+fn ranges(w: &mut Walker) -> [(u16, u16); 4] {
     let app = &w.list.run.shell.app;
     let fm = app.label("FM_SCRATCH");
     let fixed = app.label("EG_FIXED_SIZE");
@@ -30,10 +31,14 @@ fn ranges(w: &mut Walker) -> [(u16, u16); 3] {
         (fm, fm + fixed),
         (fm + fixed, fm + app.label("FM_SCRATCH_SIZE")),
         (app.label("TY_R"), app.label("TY_R_END")),
+        (
+            app.label("APP_BUF") + 72,
+            app.label("APP_BUF") + app.label("APP_BUF_SIZE"),
+        ),
     ]
 }
 
-/// The writers of the three ranges over `op`, which is run once for each, from a fresh rig of `make`.
+/// The writers of the four ranges over `op`, which is run once for each, from a fresh rig of `make`.
 fn writers_over(real: bool, make: &dyn Fn(bool) -> Walker, op: &dyn Fn(&mut Walker)) -> Writers {
     let mut out: Writers = Default::default();
     for (i, slot) in out.iter_mut().enumerate() {
@@ -89,7 +94,8 @@ fn named(of: &[&[&str]]) -> Writers {
 }
 
 /// The slice writes the engine's block and nothing of FM_SCRATCH past it; the first slices write R with the title's mark, and an
-/// arrow inside the page writes none of the three, since it inverts rows in place.
+/// arrow inside the page writes none of the three, since it inverts rows in place. The tail of APP_BUF takes the shell's
+/// APP_HELD byte (app_none, app_wait), the first slices' stage and, at a landing, the reset's copy (tr_pack) and the builder.
 fn what_writes(real: bool) {
     let mut first_r: Vec<&str> = DRAW_R.to_vec();
     first_r.extend(["try:try_copy", "try:try_mark_text", "try:try_stage"]);
@@ -113,25 +119,25 @@ fn what_writes(real: bool) {
             "first slices",
             &fresh_try,
             &|w| w.list.run.run(1_500_000),
-            named(&[slice, &[], &first_r]),
+            named(&[slice, &[], &first_r, &["entry:app_none", "try:try_stage"]]),
         ),
         (
             "steady slices",
             &|r| scanning(r).0,
             &|w| w.list.run.run(1_500_000),
-            named(&[slice, &[], &[]]),
+            named(&[slice, &[], &[], &["entry:app_none"]]),
         ),
         (
             "arrow inside the page",
             &settled_try,
             &|w| assert!(w.key(DOWN, Key::Down)),
-            named(&[&[], &[], &[]]),
+            named(&[&[], &[], &[], &["entry:app_wait"]]),
         ),
         (
             "arrow that scrolls",
             &scrolling,
             &|w| assert!(w.key(DOWN, Key::Down)),
-            named(&[&["reader:lr_hop2"], &[], &DRAW_R]),
+            named(&[&["reader:lr_hop2"], &[], &DRAW_R, &["entry:app_wait"]]),
         ),
         (
             "Aply",
@@ -155,6 +161,12 @@ fn what_writes(real: bool) {
                 ],
                 &[],
                 &aply_r,
+                &[
+                    "entry:app_wait",
+                    "reader:tt_push",
+                    "try:tr_pack",
+                    "try:try_stage",
+                ],
             ]),
         ),
     ];
