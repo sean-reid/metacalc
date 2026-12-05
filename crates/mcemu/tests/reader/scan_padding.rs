@@ -1,5 +1,5 @@
-//! The padding of the trees section is mcpack's contract with lib_scan: a library the packer wrote scans over every
-//! assertion with no status 3, the groups it pads to the end of a chunk included. The generated library crosses chunks;
+//! The padding of the trees section is mcpack's contract with lib_scan: a library the packer wrote scans over the
+//! groups it pads to the end of a chunk with no status 3. The generated library crosses chunks;
 //! the shipped three are read from MC_LIBRARIES.
 
 use crate::scan::*;
@@ -30,21 +30,29 @@ fn padded(bytes: &[u8], host: &Host) -> Vec<(usize, usize)> {
         .collect()
 }
 
-/// Scans every assertion below the last at a budget of 200, which `scan_all` asserts ends with no status but 0, 11 and 12,
-/// and compares what it finds with the rule's mirror.
+/// Scans the conclusion of each padded group, which compares that group and steps over its
+/// padding, at a budget of 200, which `scan_all` asserts ends with no status but 0, 11 and 12, and
+/// compares what it finds with the rule's mirror. A padded group that is a syntax axiom is not in
+/// the section, so the next one of the library stands in.
 fn scanned_whole(bytes: &[u8], what: &str, want: &[(usize, usize)]) {
     let host = Host::of(bytes);
     assert_eq!(padded(bytes, &host), want, "{what}: the padded groups");
     let bound = host.conclusions.len() - 1;
-    let (goal, hits) = goal_with_hits(&host, bound, 1);
     let mut rig = primed_rig(bytes);
-    let (found, calls) = rig.scan_all(READER, &goal, Some(&host.arities), bound as u16, 200);
-    assert_eq!(found, hits, "{what}: what the scan finds");
-    assert!(calls >= bound / 200, "{what}: {calls} calls over {bound}");
-    println!(
-        "{what}: {bound} assertions in {calls} calls, {} found, groups padded {want:?}",
-        found.len()
-    );
+    let mut compared = 0;
+    for &(m, _) in want {
+        let n = (m..bound)
+            .find(|&n| host.order.contains(&(n as u16)))
+            .expect("an assertion of the section at or after it");
+        let goal = host.conclusions[n].clone().expect("a tree");
+        let hits = host.expected(&goal, bound);
+        let (found, calls) = rig.scan_all(READER, &goal, Some(&host.arities), bound as u16, 200);
+        assert_eq!(found, hits, "{what}: what the scan finds for {n}");
+        assert!(found.contains(&(n as u16)), "{what}: {n} fits itself");
+        println!("{what}: group {m} (stands in {n}), {calls} calls, {} found", found.len());
+        compared += 1;
+    }
+    assert_eq!(compared, want.len());
 }
 
 #[test]

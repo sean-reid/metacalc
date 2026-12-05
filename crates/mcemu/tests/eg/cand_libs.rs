@@ -90,7 +90,7 @@ fn sets(t: &Trial, mirror: &Mirror, cache: &Parsed, goal: u32) -> (HashSet<u16>,
 
 /// lib_scan on the goal of every `every`th goal, and on the named ones, of the replayed proofs of
 /// a shipped library: the numbers it finds are the model's `fits` less the syntax axioms, which
-/// the mirror written from the header says too.
+/// the model's runs say too, in the section's order.
 pub fn scan_sweep(
     name: &str,
     every: usize,
@@ -143,7 +143,7 @@ pub fn scan_sweep(
                 "{name} {label} {at}: {} bytes",
                 term.len()
             );
-            let want = host.expected(&term, number);
+            let want = model_hits(&catalog, &mirror.syntax, &term, number);
             let (fit, unusable) = sets(t, &mirror, &cache, goal);
             let (got, _) = {
                 let mut found = Vec::new();

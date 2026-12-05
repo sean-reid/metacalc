@@ -16,17 +16,27 @@ fn size(t: &Option<mcpack::library::Tree>) -> usize {
         .map_or(0, |t| t.nodes.len() + 2 * usize::from(t.nodes.len() > 253))
 }
 
-/// The status of a scan that looks at assertion `m` alone in the library `bytes`.
+/// The place of assertion `m` in the walk of `goal`.
+fn place_of(host: &Host, m: usize, goal: &[u8]) -> u16 {
+    host.walk(goal)
+        .iter()
+        .position(|&n| usize::from(n) == m)
+        .expect("the assertion is in the goal's walk") as u16
+}
+
+/// The status of a scan that looks at assertion `m` alone in the library `bytes`, the places the
+/// block's next moved and the budget left.
 fn status_at(bytes: &[u8], host: &Host, m: usize, goal: &[u8]) -> (u8, u16, u16) {
     let mut rig = primed_rig(bytes);
+    let place = place_of(host, m, goal);
     let s = rig.scan_call(
         READER,
-        [m as u16, (m + 1) as u16, 1, READER.arities],
+        [place, (m + 1) as u16, 1, READER.arities],
         goal,
         Some(&host.arities),
         None,
     );
-    (s.status, s.next, s.budget)
+    (s.status, s.next - place, s.budget)
 }
 
 #[test]
@@ -55,7 +65,7 @@ fn a_zero_header_byte_inside_a_group_is_bad_bytes_and_the_group_is_not_read_to_i
         let got = status_at(&bytes, &host, m, &goal);
         assert_eq!(
             got,
-            (ST_BAD, m as u16, 1),
+            (ST_BAD, 0, 1),
             "group {m}: a 0 where the second header is"
         );
         bad += 1;
@@ -142,7 +152,7 @@ fn zero_padding_to_the_end_of_a_chunk_is_stepped_over_and_other_bytes_in_it_are_
         let mut bytes = p.bytes.clone();
         bytes[pad + offset] = 1;
         let got = status_at(&bytes, &p.host, p.m, &goal);
-        assert_eq!(got, (ST_BAD, p.m as u16, 1), "{what} padding byte is 1");
+        assert_eq!(got, (ST_BAD, 0, 1), "{what} padding byte is 1");
     }
 }
 
@@ -175,16 +185,17 @@ fn a_long_header_whose_length_word_runs_past_its_chunk_is_bad_bytes_whatever_the
         ] {
             let mut rig = primed_rig(&bytes);
             rig.m.ram_page(SPARE_PAGE)[..2].copy_from_slice(&seed);
+            let place = place_of(&p.host, p.m, &goal);
             let s = rig.scan_call(
                 READER,
-                [p.m as u16, (p.m + 1) as u16, 1, READER.arities],
+                [place, (p.m + 1) as u16, 1, READER.arities],
                 &goal,
                 Some(&p.host.arities),
                 None,
             );
             assert_eq!(
                 (s.status, s.next, s.budget),
-                (ST_BAD, p.m as u16, 1),
+                (ST_BAD, place, 1),
                 "the length word at {tail} bytes from the chunk's end, the spare page holding {seed:?}"
             );
         }
@@ -215,13 +226,15 @@ fn an_assertion_with_no_tree_is_skipped_and_the_next_groups_header_is_not_read_a
             continue;
         }
         let goal = vec![next as u8];
+        if !host.walk(&goal).contains(&(m as u16)) {
+            continue;
+        }
         let mut bytes = good.clone();
         bytes[start..end].fill(0xFE);
         let got = status_at(&bytes, &host, m, &goal);
-        assert_eq!(
-            (got.0, got.1),
-            (12, (m + 1) as u16),
-            "group {m} with no tree"
+        assert!(
+            matches!(got.0, 11 | 12) && got.1 == 1,
+            "group {m} with no tree is looked at and passed: {got:?}"
         );
         tried += 1;
     }

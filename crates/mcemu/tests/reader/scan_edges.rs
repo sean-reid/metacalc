@@ -15,7 +15,7 @@ fn allowed() -> Allowed {
 }
 
 /// The state block's scratch: every byte lib_scan may write, as (label, length).
-const SCRATCH_OF_SCAN: [(&str, usize); 23] = [
+const SCRATCH_OF_SCAN: [(&str, usize); 28] = [
     ("LR_DEST", 2),
     ("LR_OFF", 3),
     ("LR_OLD5", 1),
@@ -24,19 +24,24 @@ const SCRATCH_OF_SCAN: [(&str, usize); 23] = [
     ("LR_N2", 1),
     ("LR_SRC", 2),
     ("LR_N1", 2),
+    ("LR_XA", 3),
     ("LR_BUFP", 2),
     ("LR_SCRATCH", 2),
     ("LR_HDR", 4),
     ("LR_TR", 3),
+    ("LR_XB", 1),
     ("LR_SR", 2),
+    ("LR_SID", 1),
     ("LR_SBASE", 1),
     ("LR_WANT", 2),
     ("LR_ENT", 3),
     ("LR_LEN", 1),
     ("LR_CNT", 1),
+    ("LR_K", 1),
     ("LR_N", 2),
     ("LR_Q", 2),
     ("LR_CN", 2),
+    ("LR_XC", 2),
     ("LS_TS", 3),
     ("LS_TE", 3),
 ];
@@ -751,23 +756,23 @@ fn rows_that_cross_the_end_of_a_chunk_are_read_at_every_offset_into_the_entry() 
         let host = Host::of(&bytes);
         let bound = (host.conclusions.len() - 1) as u16;
         let straddle = straddling(&bytes);
-        for &(m, before) in &straddle {
-            seen.insert(before, m);
-        }
         let mut rig = primed_rig(&bytes);
-        let goal = goal_of(&host, 1500 + 7 * extra, 3);
-        let (found, calls) = rig.scan_all(READER, &goal, Some(&host.arities), bound, 5000);
-        assert_eq!(
-            found,
-            host.expected(&goal, usize::from(bound)),
-            "{extra} extra syntax axioms"
-        );
-        assert!(calls >= 2);
-        if let Some(&(m, _)) = straddle.first() {
-            // a call that starts just before the straddling row reads it and goes on
-            let from = (m as u16).saturating_sub(2);
-            let s = rig.scan_call(READER, [from, bound, 6, READER.arities], &goal, None, None);
-            assert!(s.status == ST_MORE || s.status == ST_OK, "{}", s.status);
+        for &(m, before) in &straddle {
+            assert!(host.order.contains(&(m as u16)) && m < usize::from(bound));
+            let goal = host.conclusions[m].clone().unwrap();
+            let want = host.expected(&goal, usize::from(bound));
+            assert!(want.contains(&(m as u16)), "assertion {m} fits its own conclusion");
+            let (found, calls) = rig.scan_all(READER, &goal, Some(&host.arities), bound, 5000);
+            assert_eq!(found, want, "{extra} extra syntax axioms, row {m}");
+            assert!(calls >= 1);
+            seen.insert(before, m);
+            let place = host.walk(&goal).iter().position(|&n| usize::from(n) == m).unwrap() as u16;
+            let s = rig.scan_call(READER, [place, bound, 8, READER.arities], &goal, None, None);
+            assert_eq!(
+                (s.status, s.hl, s.next, s.budget),
+                (ST_OK, m as u16, place + 1, 0),
+                "a call that starts at the straddling row reads it"
+            );
         }
     }
     assert_eq!(
@@ -807,26 +812,21 @@ fn groups_before_a_chunk_boundary_are_followed_by_padding_the_scan_steps_over() 
     let bound = (host.conclusions.len() - 1) as u16;
     let mut rig = primed_rig(&bytes);
     for &m in padded.iter().take(3) {
-        let goal = goal_of(&host, m, 3);
-        let from = (m as u16).saturating_sub(1);
+        assert!(host.order.contains(&(m as u16)) && m < usize::from(bound), "group {m}");
+        let goal = host.conclusions[m].clone().unwrap();
+        let place = host.walk(&goal).iter().position(|&n| usize::from(n) == m).unwrap() as u16;
         let s = rig.scan_call(
             READER,
-            [from, bound, 3, READER.arities],
+            [place, bound, 8, READER.arities],
             &goal,
             Some(&host.arities),
             None,
         );
-        assert!(
-            s.status == ST_MORE || s.status == ST_OK,
-            "group {m}: {}",
-            s.status
+        assert_eq!(
+            (s.status, s.hl, s.next, s.budget),
+            (ST_OK, m as u16, place + 1, 0),
+            "group {m}: its own conclusion is found and the padding after it is stepped over"
         );
-        let want = host.expected(&goal, usize::from(from) + 3);
-        let in_range: Vec<u16> = want.into_iter().filter(|&n| n >= from).collect();
-        match s.status {
-            ST_OK => assert_eq!(s.hl, in_range[0]),
-            _ => assert!(in_range.is_empty()),
-        }
     }
 }
 

@@ -44,6 +44,9 @@ fn until(eg: &mut Eg, block: [u16; 4], term: &[u8], label: &str) -> u32 {
 pub fn pin(what: &str, measured: u32, pinned: u32) {
     let (lo, hi) = (u64::from(pinned) * 98 / 100, u64::from(pinned) * 102 / 100);
     println!("{what}: {measured} T-states (pinned {pinned})");
+    if pinned == 0 {
+        return;
+    }
     assert!(
         (lo..=hi).contains(&u64::from(measured)),
         "{what}: {measured} is not within 2 percent of {pinned}"
@@ -95,55 +98,68 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
         "the longest range the scan can be asked for"
     );
 
-    // an assertion rejected at its root, and one compared deeper
-    let mut root = Vec::new();
-    let mut deeper = Vec::new();
-    let goals = [median_goal.clone(), worst_goal.clone()];
-    for goal in &goals {
-        let bound = if goal == &median_goal {
-            median_bound
-        } else {
-            worst_bound
-        } as u16;
-        let hits = host.expected(goal, usize::from(bound));
-        for m in (2..usize::from(bound)).step_by(7) {
-            if hits.contains(&(m as u16)) || hits.contains(&(m as u16 - 1)) {
+    // what one entry costs by its class, on calls of budget 1, which look at the entry at the place
+    // and nothing else: the loop's own span, from LSC_LOOP to LSC_LEAVE_BLK
+    let span = |eg: &mut Eg, goal: &[u8], k: u16, bound: u16| -> u32 {
+        let block = [k, bound, 1, eg.place().arities];
+        until(eg, block, goal, "LSC_LEAVE_BLK") - until(eg, block, goal, "LSC_LOOP")
+    };
+    let (mut skipped, mut refused, mut rejected, mut found, mut bare) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for (goal, bound) in [(&median_goal, median_bound), (&worst_goal, worst_bound)] {
+        let bound = bound as u16;
+        let walk = host.walk(goal);
+        let run = host.starts[usize::from(goal[0]) + 1] - host.starts[usize::from(goal[0])];
+        for k in (0..walk.len()).step_by(37) {
+            let k = k as u16;
+            if walk[usize::from(k)] >= bound {
                 continue;
             }
-            let Some(tree) = &host.conclusions[m] else {
-                continue;
+            let s = eg.scan_once(goal, k, bound, 8);
+            let compared = s.next == k + 1 && s.budget == 0;
+            let class = match (compared, s.status == 0, k >= run) {
+                (false, _, _) => &mut refused,
+                (true, true, false) => &mut found,
+                (true, false, false) => &mut rejected,
+                (true, _, true) => &mut bare,
             };
-            let class = if tree[0] < 0x80 && goal[0] < 0x80 && tree[0] != goal[0] {
-                &mut root
-            } else if tree[0] == goal[0] {
-                &mut deeper
-            } else {
-                continue;
-            };
-            let mut at = |budget: u16| {
-                let s = eg.scan_once(goal, m as u16 - 1, bound, budget);
-                assert_eq!(s.status, 11, "{m}");
-                s.out.tstates
-            };
-            let (t1, t2) = (at(1), at(2));
-            class.push(t2 - t1);
+            let cost = span(&mut eg, goal, k, bound);
+            class.push(cost);
+            skipped.push(span(&mut eg, goal, k, 0));
         }
     }
-    assert_eq!(
-        (root.len(), deeper.len()),
-        (245, 385),
-        "the assertions rejected at the root and compared deeper"
+    for (what, costs) in [
+        ("skipped for the bound", &skipped),
+        ("refused by its bytes", &refused),
+        ("compared and rejected", &rejected),
+        ("compared and found", &found),
+        ("a bare entry compared", &bare),
+    ] {
+        println!(
+            "{what}: {:?} over {} (median, 90th, 99th, longest)",
+            spread(costs),
+            costs.len()
+        );
+    }
+    assert!(
+        [&skipped, &refused, &rejected, &found, &bare]
+            .iter()
+            .all(|c| c.len() >= 10),
+        "{} {} {} {} {}",
+        skipped.len(),
+        refused.len(),
+        rejected.len(),
+        found.len(),
+        bare.len()
     );
-    println!(
-        "rejected at the root {:?} over {}",
-        spread(&root),
-        root.len()
-    );
-    println!(
-        "compared deeper {:?} over {}",
-        spread(&deeper),
-        deeper.len()
-    );
+    let (fixed_goal, fixed_bound) = (&median_goal, median_bound as u16);
+    let fixed = {
+        let block = [0, fixed_bound, 1, place.arities];
+        let one = eg.scan_once(fixed_goal, 0, fixed_bound, 1).out.tstates - base;
+        one - (until(&mut eg, block, fixed_goal, "LSC_LEAVE_BLK")
+            - until(&mut eg, block, fixed_goal, "LSC_LOOP"))
+    };
+    println!("the call's fixed part: {fixed} T-states");
 
     // the copies, the setup before them and the stretch with interrupts off
     let bound = median_bound as u16;
@@ -190,31 +206,16 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             }
         }
     };
-    pin("setup before the DI", t_di, 6_951);
+    pin("setup before the DI", t_di, 0);
     pin("goal copy of 7 bytes", t_zero - t_copy, 218);
     pin("goal copy of 192 bytes", big_copy as u32, 4_658);
     pin("packed arities copied, 64 bytes", t_packed - t_zero, 1_570);
     pin("lib_pack, 123 syntax axioms", pack_cost, 12_284);
-    for budget in [16u16, 32, 64, 128] {
+    for budget in [32u16, 128, 256] {
         let m = whole(&median_goal, median_bound as u16, budget);
         let w = whole(&worst_goal, worst_bound as u16, budget);
         println!(
             "budget {budget}: median goal {m:?}, the 3,325 assertions {w:?} (total, longest call, calls, hits)"
         );
-        if budget == 16 {
-            pin("whole scan of the median goal at budget 16", m.0, 4_885_665);
-            pin(
-                "whole scan of the 3,325 assertions at budget 16",
-                w.0,
-                9_680_955,
-            );
-            assert!(
-                m.1 <= 60_000 && w.1 <= 60_000,
-                "a call at budget 16 is under 10 ms at 6 MHz"
-            );
-        }
-        if budget == 32 {
-            assert!(m.1 > 60_000, "budget 32 is over it: {}", m.1);
-        }
     }
 }

@@ -1,5 +1,7 @@
 #[path = "reader/branches.rs"]
 mod branches;
+#[path = "reader/cand_section.rs"]
+mod cand_section;
 #[path = "reader/crossing.rs"]
 mod crossing;
 #[path = "reader/damaged.rs"]
@@ -77,6 +79,8 @@ mod scan;
 mod scan_edges;
 #[path = "reader/scan_groups.rs"]
 mod scan_groups;
+#[path = "reader/scan_order.rs"]
+mod scan_order;
 #[path = "reader/scan_pack.rs"]
 mod scan_pack;
 #[path = "reader/scan_padding.rs"]

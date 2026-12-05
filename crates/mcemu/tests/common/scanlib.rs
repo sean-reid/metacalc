@@ -1,5 +1,9 @@
 use crate::support::*;
+use mcedit::{Catalog, Store, TermId, fits};
 use mcpack::library::Node;
+use mcpack::mm::{self, Grammar, StmtId};
+use std::collections::HashMap;
+use std::rc::Rc;
 
 pub const ST_MORE: u8 = 11;
 pub const ST_END: u8 = 12;
@@ -26,13 +30,19 @@ pub struct Host {
     pub syntax: Vec<u16>,
     /// Each assertion's conclusion in the goal encoding, none where the grammar read nothing.
     pub conclusions: Vec<Option<Vec<u8>>>,
+    /// The candidate order section's assertion numbers, in its order.
+    pub order: Vec<u16>,
+    /// The candidate order section's run starts.
+    pub starts: Vec<u16>,
 }
 
 impl Host {
     pub fn of(bytes: &[u8]) -> Host {
         let library = decoded(bytes);
         let constants = library.constants.len();
-        let trees = library.sections.unwrap().trees.unwrap();
+        let sections = library.sections.unwrap();
+        let candidate = sections.candidate_order.unwrap();
+        let trees = sections.trees.unwrap();
         let conclusions = trees
             .items
             .iter()
@@ -58,6 +68,8 @@ impl Host {
             arities: trees.syntax.iter().map(|s| s.arity as u8).collect(),
             syntax: trees.syntax.iter().map(|s| s.assertion as u16).collect(),
             conclusions,
+            order: candidate.entries.iter().map(|e| e.number).collect(),
+            starts: candidate.starts,
         }
     }
 
@@ -95,18 +107,101 @@ impl Host {
             .is_some_and(|(g, t)| g == goal.len() && t == tree.len())
     }
 
-    /// The assertions below `bound` the scan must find: a tree that fits, and not a syntax axiom.
-    pub fn expected(&self, goal: &[u8], bound: usize) -> Vec<u16> {
-        (0..bound)
-            .filter(|&n| {
-                self.conclusions[n]
-                    .as_ref()
-                    .is_some_and(|tree| self.fits(goal, tree))
-                    && !self.syntax.contains(&(n as u16))
-            })
-            .map(|n| n as u16)
+    /// The numbers lib_scan's walk of `goal` visits, in order: the run of its root, then the bare run.
+    pub fn walk(&self, goal: &[u8]) -> Vec<u16> {
+        let tops = self.arities.len();
+        let at = |s: usize| usize::from(self.starts[s]);
+        let run = if goal[0] < 0x80 {
+            at(usize::from(goal[0]))..at(usize::from(goal[0]) + 1)
+        } else {
+            0..0
+        };
+        run.chain(at(tops)..self.order.len())
+            .map(|i| self.order[i])
             .collect()
     }
+
+    /// The assertions below `bound` the scan must find, in the section's order: a tree that fits
+    /// by the header's rule, and not a syntax axiom.
+    pub fn expected(&self, goal: &[u8], bound: usize) -> Vec<u16> {
+        self.order
+            .iter()
+            .copied()
+            .filter(|&n| {
+                usize::from(n) < bound
+                    && self.conclusions[usize::from(n)]
+                        .as_ref()
+                        .is_some_and(|tree| self.fits(goal, tree))
+                    && !self.syntax.contains(&n)
+            })
+            .collect()
+    }
+}
+
+/// The catalog of a source text, which lives as long as the test binary.
+pub fn leaked_catalog(src: &str) -> Rc<Catalog<'static>> {
+    let db: &'static mm::Database = Box::leak(Box::new(mm::parse(src.as_bytes().to_vec()).unwrap()));
+    let grammar: &'static Grammar<'static> =
+        Box::leak(Box::new(Grammar::new(db, &[("|-", "wff")]).unwrap()));
+    Catalog::new(db, grammar, 0)
+}
+
+fn build(
+    store: &mut Store,
+    catalog: &Catalog,
+    syntax: &[StmtId],
+    goal: &[u8],
+    at: usize,
+) -> (TermId, usize) {
+    let db = catalog.db;
+    match goal[at] {
+        0xFF => {
+            let wff = db.syms.iter().position(|s| !s.is_var).unwrap() as u32;
+            (store.new_meta(wff), at + 2)
+        }
+        b if b >= 0x80 => {
+            let var = db.syms.iter().position(|s| s.is_var).unwrap() as u32;
+            (store.var(var), at + 1)
+        }
+        b => {
+            let stmt = syntax[usize::from(b)];
+            let (mut kids, mut next) = (Vec::new(), at + 1);
+            for _ in 0..db.stmt(stmt).frame.hyps.len() {
+                let (kid, end) = build(store, catalog, syntax, goal, next);
+                kids.push(kid);
+                next = end;
+            }
+            (store.app(stmt, &kids), next)
+        }
+    }
+}
+
+/// The syntax axioms of a library in its syntax table's order, as statements of `catalog`.
+pub fn syntax_stmts(catalog: &Catalog, host: &Host) -> Vec<StmtId> {
+    host.syntax
+        .iter()
+        .map(|&n| catalog.assertion(usize::from(n)).unwrap())
+        .collect()
+}
+
+/// What the model says lib_scan finds below `bound`: the run of the goal's root and then the bare
+/// run of `Catalog::runs`, each assertion kept when its number is below the bound and `fits` says
+/// so, in that order. `syntax` is the library's syntax table as statements.
+pub fn model_hits(catalog: &Catalog, syntax: &[StmtId], goal: &[u8], bound: usize) -> Vec<u16> {
+    let mut store = Store::new(catalog.db, HashMap::new());
+    let (term, end) = build(&mut store, catalog, syntax, goal, 0);
+    assert_eq!(end, goal.len(), "a whole goal");
+    let top = (goal[0] < 0x80).then(|| syntax[usize::from(goal[0])]);
+    let (run, bare) = catalog.runs(top);
+    run.iter()
+        .chain(bare)
+        .filter_map(|&id| {
+            let number = catalog.number(id).unwrap();
+            let tree = catalog.parsed(id).unwrap();
+            (number < bound && fits(&store, catalog.db, term, &tree.conclusion))
+                .then_some(number as u16)
+        })
+        .collect()
 }
 
 pub struct Scan {
@@ -201,7 +296,7 @@ impl Rig {
                     next = s.next;
                 }
                 ST_MORE => {
-                    assert_eq!(s.budget, 0, "a call that says more spent its budget");
+                    assert!(s.budget < 8, "a call that says more has less than a compare left");
                     next = s.next;
                 }
                 ST_END => return (found, calls),

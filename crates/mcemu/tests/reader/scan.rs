@@ -24,6 +24,11 @@ fn expr(seed: &mut u64, depth: usize) -> String {
 /// `count` axioms of random shapes and hypotheses, a syntax axiom with its own constant after
 /// every 40th and `extra` more at the start, so the table's length and the sections' places move.
 pub fn scan_library(count: usize, extra: usize) -> Vec<u8> {
+    pack_with_sections(&scan_source(count, extra))
+}
+
+/// The source of `scan_library`.
+pub fn scan_source(count: usize, extra: usize) -> String {
     let mut src = String::from("$c wff |- ( ) -> & -. T. $.\n$v p q r s $.\n");
     src += "wp $f wff p $.\nwq $f wff q $.\nwr $f wff r $.\nws $f wff s $.\n";
     src += "wn $a wff -. p $.\nwi $a wff ( p -> q ) $.\nwa $a wff ( p & q ) $.\nwt $a wff T. $.\n";
@@ -49,7 +54,7 @@ pub fn scan_library(count: usize, extra: usize) -> Vec<u8> {
         );
     }
     src = src.replacen("$c wff", &format!("$c{constants} wff"), 1);
-    pack_with_sections(&(src + &body))
+    src + &body
 }
 
 /// The rows of the trees section that cross the end of a chunk: (row number, bytes before the end).
@@ -143,66 +148,61 @@ pub fn goal_with_hits(host: &Host, bound: usize, at_least: usize) -> (Vec<u8>, V
 }
 
 #[test]
-fn a_hit_on_the_last_budgeted_assertion_is_found_and_one_past_it_is_more_then_found() {
+fn a_hit_on_the_last_budgeted_entry_is_found_and_one_unit_less_is_more_then_found() {
     let bytes = scan_library(300, 0);
     let host = Host::of(&bytes);
     let bound = 290u16;
     let mut rig = primed(&bytes);
     let (goal, want) = goal_with_hits(&host, usize::from(bound), 4);
-    for from in [0u16, want[0] + 1, want[1] + 1, want[1] + 6] {
+    let walk = host.walk(&goal);
+    let place = |n: u16| walk.iter().position(|&w| w == n).unwrap() as u16;
+    for from in [0u16, place(want[0]) + 1, place(want[1]) + 1, place(want[1]) + 6] {
         let hit = *want
             .iter()
-            .find(|&&h| h >= from)
+            .find(|&&h| place(h) >= from)
             .expect("a hit after the start");
-        let fits = hit - from + 1;
-        assert!(
-            fits >= 2,
-            "the first hit is not the first assertion looked at"
-        );
-        let on = rig.scan_call(
-            READER,
-            [from, bound, fits, ARITIES_AT],
-            &goal,
-            Some(&host.arities),
-            None,
-        );
+        let call = |rig: &mut Rig, budget: u16, table: Option<&[u8]>| {
+            rig.scan_call(READER, [from, bound, budget, ARITIES_AT], &goal, table, None)
+        };
+        let needed = (1..600u16)
+            .find(|&b| call(&mut rig, b, Some(&host.arities)).status == ST_OK)
+            .expect("the hit is found within 600 units");
+        let on = call(&mut rig, needed, None);
         assert_eq!(
             (on.status, on.hl, on.next, on.budget),
-            (ST_OK, hit, hit + 1, 0),
-            "budget {fits}"
+            (ST_OK, hit, place(hit) + 1, 0),
+            "budget {needed}"
         );
-        let one_short = rig.scan_call(
-            READER,
-            [from, bound, fits - 1, ARITIES_AT],
-            &goal,
-            None,
-            None,
+        assert!(
+            needed >= LSC_COMPARE + place(hit) - from || needed == 1,
+            "a compared entry takes 8 and every one before it 1: {needed}"
         );
-        assert_eq!(
-            (one_short.status, one_short.next, one_short.budget),
-            (ST_MORE, hit, 0),
-            "budget {}",
-            fits - 1
-        );
-        let after = rig.scan_call(READER, [hit, bound, 1, ARITIES_AT], &goal, None, None);
+        if needed > 1 {
+            let short = call(&mut rig, needed - 1, None);
+            assert_eq!(
+                (short.status, short.next, short.budget),
+                (ST_MORE, place(hit), LSC_COMPARE - 1),
+                "budget {}",
+                needed - 1
+            );
+        }
+        let after = rig.scan_call(READER, [place(hit), bound, 1, ARITIES_AT], &goal, None, None);
         assert_eq!(
             (after.status, after.hl),
             (ST_OK, hit),
             "the next call finds it"
         );
-        let spare = rig.scan_call(
-            READER,
-            [from, bound, fits + 40, ARITIES_AT],
-            &goal,
-            None,
-            None,
-        );
-        assert!(
-            spare.budget > 0 && spare.budget < fits + 40,
+        let spare = call(&mut rig, needed + 40, None);
+        assert_eq!(
+            (spare.status, spare.budget),
+            (ST_OK, 40),
             "the block keeps the budget left"
         );
     }
 }
+
+/// What a compared entry costs in units of budget.
+pub const LSC_COMPARE: u16 = 8;
 
 pub const ARITIES_AT: u16 = READER.arities;
 
@@ -212,23 +212,20 @@ fn the_bound_is_not_looked_at_and_a_scan_to_it_ends() {
     let host = Host::of(&bytes);
     let mut rig = primed(&bytes);
     let (goal, want) = goal_with_hits(&host, 290, 3);
-    let hit = want[2];
+    let hit = *want.iter().max().unwrap();
     let to =
         |rig: &mut Rig, bound: u16| rig.scan_all(READER, &goal, Some(&host.arities), bound, 9).0;
-    assert_eq!(
-        to(&mut rig, hit),
-        &want[..2],
-        "a hit at the bound is not found"
-    );
-    assert_eq!(to(&mut rig, hit + 1), &want[..3], "one past it is");
-    let end = rig.scan_call(READER, [hit, hit, 5, ARITIES_AT], &goal, None, None);
+    let below: Vec<u16> = want.iter().copied().filter(|&n| n < hit).collect();
+    assert_eq!(to(&mut rig, hit), below, "a hit at the bound is not found");
+    assert_eq!(to(&mut rig, hit + 1), want, "one past it is");
+    assert_eq!(to(&mut rig, 0), Vec::<u16>::new(), "every entry is skipped");
+    let sum = host.walk(&goal).len() as u16;
+    let end = rig.scan_call(READER, [sum, 290, 5, ARITIES_AT], &goal, None, None);
     assert_eq!(
         (end.status, end.next, end.budget),
-        (ST_END, hit, 5),
-        "next at the bound ends at once"
+        (ST_END, sum, 5),
+        "next at the end of the walk ends at once"
     );
-    let stop = rig.scan_call(READER, [0, 0, 5, ARITIES_AT], &goal, None, None);
-    assert_eq!(stop.status, ST_END);
 }
 
 #[test]
