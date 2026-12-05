@@ -188,7 +188,14 @@ pub fn spread(v: &mut [u32]) -> [u32; 3] {
 }
 
 /// What the scan of the fixture's goals costs, each figure within `within`'s band: found, first row, whole list, idle calls
-/// and the longest call.
+/// and the longest call. The reference OS rig plants the status table MCSTAT before the list opens (e0cf4e40, which came
+/// after the pins of 2769f5c5 and before those of a4590c2d), so each idle call's ts_find walks one entry more and each row
+/// drawn reads the table through the OS. Measured on this head with the table planted and without it, for `five`, `kl` and
+/// `big`: the first row costs 4,918 more with the table (207,908 against 202,990, 205,038 against 200,120, 205,922 against
+/// 201,004), the longest call 1,066 more, and the whole list 20,966, 24,164 and 226,704 more, which is 1,066 an idle call
+/// (7, 10 and 200) and 13,504 whatever the goal: four rows drawn in the window at 2,824 each and 2,208 for the title's two
+/// patches, not split. The first row of `five` without the table is 39 T-states over the 202,951 pinned at 2769f5c5, so
+/// the landing's mark estimate (939bc3f7) and everything else since add at most 39 to it; the 4,918 is the table's.
 const FIXTURE: [(&str, u8, u32, u32, usize, u32); 3] = [
     ("five", 6, 207_869, 973_353, 7, 120_014),
     ("kl", 9, 204_999, 1_272_685, 10, 143_479),
