@@ -6,6 +6,7 @@
 use crate::app::*;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
+use crate::try_interrupt::block;
 use crate::try_pending::*;
 use crate::try_screen::*;
 use crate::try_use::{FRAME_GOAL, appvar, log_name, same_log};
@@ -160,8 +161,9 @@ fn same_bytes(a: &[u8], b: &[u8], what: &str) {
 /// the model's and the session, the copy, the log and the variables are as they were once CLEAR has brought the screen back.
 #[track_caller]
 pub fn barred_here(w: &mut Walker, n: usize, what: &str) {
-    let (was, frame) = (snap(w, n), live_frame(w));
+    let (was, frame, scan) = (snap(w, n), live_frame(w), block(w));
     notice_and_back(w, ENTER, Key::Enter, what);
+    assert_eq!(block(w), scan, "{what}: the scan's block");
     let now = snap(w, n);
     assert_eq!(now.session, was.session, "{what}: the session");
     assert_eq!(
@@ -179,14 +181,16 @@ pub fn barred_here(w: &mut Walker, n: usize, what: &str) {
 #[track_caller]
 pub fn refused(w: &mut Walker, n: usize, label: &str, what: &str) {
     cursor_to(w, label);
-    let (was, frame) = (snap(w, n), live_frame(w));
+    let (was, frame, scan) = (snap(w, n), live_frame(w), block(w));
     assert!(w.key(ENTER, Key::Enter), "{what}: the notice is drawn");
+    assert_eq!(block(w), scan, "{what}: the scan's block under the notice");
     assert_eq!(w.list.run.top_kind(), KIND_NOTICE, "{what}");
     assert!(w.key(CLEAR, Key::Clear), "{what}: CLEAR draws the screen");
     assert_eq!(w.list.run.top_kind(), KIND_TRY, "{what}: back");
     let now = snap(w, n);
     same_bytes(&now.session, &was.session, &format!("{what}: the session"));
     assert_eq!(now.log, was.log, "{what}: the log");
+    assert_eq!(block(w), scan, "{what}: the scan's block");
     assert_eq!(now.state, 1, "{what}: the copy is saved, not valid");
     assert_eq!(
         now.copy,
@@ -396,7 +400,10 @@ fn no_candidate(real: bool) {
     assert!(drew, "the notice is drawn");
     assert_eq!(found, 0, "the list is still empty");
     assert_eq!(w.list.run.top_kind(), KIND_NOTICE);
+    let under = block(&mut w);
+    assert_eq!((under.count, under.done), (0, 0), "the scan is not done");
     w.list.run.run(300_000);
+    assert_eq!(block(&mut w), under, "the notice leaves the scan's block");
     assert!(w.key(CLEAR, Key::Clear));
     follow_scan(&mut w.list, "the scan goes on");
     let _ = n;
@@ -481,6 +488,7 @@ fn at_96_steps(real: bool) {
     let now = snap(&mut w, n);
     assert_eq!((now.state, now.copy), (snapshot.state, snapshot.copy));
     assert_eq!(now.session, snapshot.session);
+    assert_eq!(now.log, snapshot.log, "the 97th step: the log");
 }
 
 both! {
