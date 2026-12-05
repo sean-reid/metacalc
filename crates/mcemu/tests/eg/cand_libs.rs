@@ -148,7 +148,13 @@ pub fn scan_sweep(
             let (got, _) = {
                 let mut found = Vec::new();
                 let mut next = 0u16;
+                let mut calls = 0usize;
                 loop {
+                    calls += 1;
+                    assert!(
+                        calls <= 2 * number + 4,
+                        "{name} {label} {at}: lib_scan did not reach its end, next is {next}"
+                    );
                     let s = eg.rig.scan_call(
                         place,
                         [next, number as u16, 2000, place.arities],

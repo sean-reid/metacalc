@@ -266,3 +266,18 @@ fn lib_pack_keeps_ports_the_interrupt_state_and_the_state_block_and_goes_2_bytes
         }
     }
 }
+
+#[test]
+fn exactly_128_syntax_axioms_are_refused_and_127_are_not() {
+    for (n, want) in [(127usize, 0u8), (128, ST_REFUSED)] {
+        let many = axioms(n);
+        let mut table = arities_of(&many);
+        table.resize(128, 0);
+        let mut rig = rig_over(&many);
+        let (out, after) = pack_call(&mut rig, &table, None);
+        assert_eq!(out.status(), want, "{n} syntax axioms");
+        if want != 0 {
+            assert_eq!(after[1..65], [MARK; 64], "{n}: nothing written");
+        }
+    }
+}

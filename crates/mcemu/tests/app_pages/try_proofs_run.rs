@@ -225,11 +225,12 @@ fn keys_to(w: &mut Walker, row: usize) -> usize {
 
 /// The cursor on `row` by keys, every frame the model's.
 fn cursor_to(w: &mut Walker, row: usize, label: &str, here: &str) {
-    loop {
+    for keys in 0.. {
         let (at, page) = at_of(w);
         if at == row {
             break;
         }
+        assert!(keys <= 200, "{here}: the cursor does not reach row {row}");
         let (scan, key) = toward(at, page, row);
         assert!(w.key(scan, key), "{here}: the cursor moves");
     }
@@ -321,11 +322,12 @@ fn aply_soon(w: &mut Walker, row: usize, here: &str) -> bool {
     if done {
         return false;
     }
-    loop {
+    for keys in 0.. {
         let (at, page) = at_of(w);
         if at == row {
             break;
         }
+        assert!(keys <= 200, "{here}: the cursor does not reach row {row}");
         let (scan, key) = toward(at, page, row);
         let (drew, _, _) = key_while_filling(w, &mut now, scan, key);
         assert!(drew, "{here}: the cursor moves");

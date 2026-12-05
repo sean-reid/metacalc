@@ -376,3 +376,29 @@ fn a_theorem_of_32_essential_hypotheses_starts_and_one_of_33_is_a_library_fault(
         );
     }
 }
+
+#[test]
+fn a_try_does_not_look_at_the_pairs_so_a_symbol_that_is_not_a_variable_answers_0() {
+    let fx = Fx::new("");
+    let d1 = fx.number("d1");
+    let constants = usize::from(fx.good[12]);
+    for (name, symbol) in [
+        ("below the constants", 0u8),
+        ("a variable the statement lacks", (constants + 2) as u8),
+    ] {
+        let bad = edited(&fx.good, |b| {
+            let at = pairs(b, d1);
+            assert_eq!(le16(b, at), 1, "one pair");
+            b[at + 3] = symbol;
+        });
+        let mut eg = fx.live("tp", &bad, WS_BELOW, false);
+        let before = State::read(&mut eg).session();
+        let status = eg.try_apply(0, d1).status();
+        assert_eq!(status, OK, "{name}");
+        assert_eq!(
+            State::read(&mut eg).session(),
+            before,
+            "{name}: the session changed"
+        );
+    }
+}

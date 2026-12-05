@@ -190,3 +190,40 @@ fn a_long_header_whose_length_word_runs_past_its_chunk_is_bad_bytes_whatever_the
         }
     }
 }
+
+/// A group of one tree that stores no tree for its conclusion (a header of FEh, which the packer writes for a statement with
+/// none) is skipped, whatever the byte after it is: here that byte, the next group's first header, names a syntax axiom of
+/// no arguments, and a goal of that axiom alone would fit if the byte were read as a node.
+#[test]
+fn an_assertion_with_no_tree_is_skipped_and_the_next_groups_header_is_not_read_as_its_node() {
+    let good = scan_library(300, 0);
+    let host = Host::of(&good);
+    let lib = decoded(&good).sections.unwrap().trees.unwrap();
+    let at = row_at(&good, &host);
+    let mut tried = 0;
+    for m in 0..lib.items.len() - 2 {
+        if lib.items[m].len() != 1 || lib.items[m][0].is_none() {
+            continue;
+        }
+        let start = row_value(&good, at, m) as usize;
+        let end = row_value(&good, at, m + 1) as usize;
+        if end - start != size(&lib.items[m][0]) {
+            continue;
+        }
+        let next = usize::from(good[end]);
+        if next >= host.arities.len() || host.arities[next] != 0 {
+            continue;
+        }
+        let goal = vec![next as u8];
+        let mut bytes = good.clone();
+        bytes[start..end].fill(0xFE);
+        let got = status_at(&bytes, &host, m, &goal);
+        assert_eq!(
+            (got.0, got.1),
+            (12, (m + 1) as u16),
+            "group {m} with no tree"
+        );
+        tried += 1;
+    }
+    assert!(tried >= 3, "{tried} groups tried");
+}

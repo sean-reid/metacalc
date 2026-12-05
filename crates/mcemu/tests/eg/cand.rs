@@ -69,7 +69,7 @@ impl Eg {
     /// Every number lib_scan finds below `bound`, and the longest call.
     pub fn scan_numbers(&mut self, term: &[u8], bound: u16, budget: u16) -> (Vec<u16>, u32) {
         let (mut found, mut next, mut longest) = (Vec::new(), 0u16, 0u32);
-        loop {
+        for _ in 0..2 * usize::from(bound) + 4 {
             let s = self.scan_once(term, next, bound, budget);
             longest = longest.max(s.out.tstates);
             match s.status {
@@ -82,6 +82,7 @@ impl Eg {
                 other => panic!("lib_scan status {other} at {next}"),
             }
         }
+        panic!("lib_scan did not reach its end below {bound}: next is {next}")
     }
 }
 

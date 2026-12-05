@@ -73,7 +73,8 @@ fn down_in_slice(w: &mut Walker, scan: u8) -> (Block, Block, u16) {
     assert_eq!(at_press.done, 0, "the scan was running");
     w.list.run.press(scan);
     let code = u16::from(code_of(scan));
-    loop {
+    for stops in 0.. {
+        assert!(stops < 64, "the key did not reach scr_key");
         w.list.run.run_to("scr_key", WAIT);
         if w.list.run.m().regs().af >> 8 == code {
             break;

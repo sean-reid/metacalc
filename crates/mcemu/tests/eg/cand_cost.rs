@@ -171,6 +171,10 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
         let (mut next, mut total, mut calls, mut longest, mut found) =
             (0u16, 0u32, 0usize, 0u32, 0usize);
         loop {
+            assert!(
+                calls <= 2 * usize::from(bound) + 4,
+                "lib_scan did not reach its end below {bound}: next is {next}"
+            );
             let s = eg.scan_once(goal, next, bound, budget);
             total += s.out.tstates - base;
             longest = longest.max(s.out.tstates - base);
