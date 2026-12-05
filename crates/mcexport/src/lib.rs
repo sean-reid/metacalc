@@ -7,10 +7,11 @@
 
 mod refusal;
 pub mod tifile;
+mod verify;
 
 use clap::Parser;
 use clap::error::ErrorKind;
-use mcedit::{Catalog, GoalId, Trial};
+use mcedit::{Catalog, Trial};
 use mcpack::library;
 use mcpack::mm::{self, Database, Grammar};
 use std::ffi::OsString;
@@ -89,8 +90,12 @@ fn read(path: &Path) -> Result<Vec<u8>, Refusal> {
 /// theorem's. Nothing is written.
 fn statement(cli: &Cli) -> Result<String, Refusal> {
     let bytes = read(&cli.library)?;
-    let exported =
-        library::export(&bytes).map_err(|e| file(format!("{}: {e}", cli.library.display())))?;
+    let exported = library::export(&bytes).map_err(|e| {
+        file(format!(
+            "{}: it is not a library the kernel accepts, build it again with mcpack ({e})",
+            cli.library.display()
+        ))
+    })?;
     let crc = library::crc32(&bytes[8..]);
     let text = read(&cli.database)?;
     if text != exported.as_bytes() {
@@ -147,7 +152,7 @@ fn finish(trial: &Trial, db: &Database, source: &str) -> Result<String, Refusal>
             }
         );
         for goal in open {
-            let shown = trial.session().show_goal(goal as GoalId);
+            let shown = trial.session().show_goal(goal);
             message.push('\n');
             message.push_str(&shown.unwrap_or_default());
         }
@@ -157,25 +162,8 @@ fn finish(trial: &Trial, db: &Database, source: &str) -> Result<String, Refusal>
         return Err(proof(refusal::unfinished(trial, db)));
     }
     let done = trial.export().map_err(|e| proof(refusal::error(&e, db)))?;
-    check(source, db, &done)?;
+    verify::check(source, db, &done)?;
     Ok(done.statement(db))
-}
-
-/// Has the reference verifier check `done` as the theorem's proof in the database text, cut at
-/// the theorem. The theorems after it cannot depend on a proof, so they are not read.
-fn check(source: &str, db: &Database, done: &mcedit::Finished) -> Result<(), Refusal> {
-    use mcedit::oracle::{Failure, verify_spliced};
-    let label = &db.stmt(done.theorem).label;
-    verify_spliced(source, db, done).map_err(|e| {
-        let why = match e {
-            Failure::Rejected(e) => format!("rejects it: {}", refusal::rejected(e)),
-            other => format!("cannot check it: {other:?}"),
-        };
-        Refusal {
-            code: REJECTED,
-            message: format!("the reference verifier {why} (statement {label})"),
-        }
-    })
 }
 
 /// Runs the command on `args`, the program name first, writing the statement to `out` or to the
