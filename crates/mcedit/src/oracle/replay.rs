@@ -114,7 +114,7 @@ pub fn spliced_database(
 ) -> Result<Database, Failure> {
     let label = &db.stmt(finished.theorem).label;
     let (text, cut) = splice_at(src, label, &finished.statement(db))
-        .map_err(|e| Failure::Splice(format!("{e:?}")))?;
+        .map_err(|e| Failure::Splice(e.to_string()))?;
     mcpack::mm::parse(close_scopes(&text, cut).into_bytes())
         .map_err(|e| Failure::Parse(e.to_string()))
 }
@@ -152,10 +152,10 @@ pub fn replay_as_new(
         open.push_str(&db.syms[sym as usize].name);
     }
     open.push_str(" $= ? $.\n");
-    let blank = splice(src, label, &open).map_err(|e| Failure::Splice(format!("{e:?}")))?;
+    let blank = splice(src, label, &open).map_err(|e| Failure::Splice(e.to_string()))?;
     let unproved = parse(&blank)?;
     let grammar =
-        Grammar::new(&unproved, &[("|-", "wff")]).map_err(|e| Failure::Parse(format!("{e:?}")))?;
+        Grammar::new(&unproved, &[("|-", "wff")]).map_err(|e| Failure::Parse(e.to_string()))?;
     let catalog = Catalog::new(&unproved, &grammar, 0);
     let done = replay_proof(&catalog, theorem, &root, refine)?;
     let spliced = spliced_database(&blank, &unproved, &done.finished)?;

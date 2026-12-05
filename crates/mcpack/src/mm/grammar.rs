@@ -28,6 +28,15 @@ pub enum SyntaxError {
     Ambiguous,
 }
 
+impl std::fmt::Display for SyntaxError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            SyntaxError::NoParse => "no syntax axiom of the grammar builds it",
+            SyntaxError::Ambiguous => "the grammar builds it in more than one way",
+        })
+    }
+}
+
 /// A statement's structure: a `$f` leaf, or a syntax axiom applied to one subtree per mandatory hypothesis, in hypothesis order.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Tree {

@@ -74,11 +74,33 @@ impl fmt::Display for Cap {
     }
 }
 
+impl fmt::Display for Saved {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Saved::Length => f.write_str("its length does not match the steps its header counts"),
+            Saved::Magic => f.write_str("it does not start with MCTP"),
+            Saved::Version => f.write_str("it was saved by another version of the app"),
+            Saved::Library => f.write_str("it was made with another library"),
+            Saved::Sum => f.write_str("its checksum is wrong, so it is damaged"),
+            Saved::Theorem => f.write_str("it names a theorem that is not in this library"),
+            Saved::Tag(i) => write!(
+                f,
+                "step {} has a type the saved form does not define, so it is damaged",
+                i + 1
+            ),
+            Saved::GroupMark => {
+                f.write_str("the first step does not start a group, so it is damaged")
+            }
+            Saved::Replay(i, why) => write!(f, "step {} does not replay: {why}", i + 1),
+        }
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::NotATheorem => f.write_str("the statement is not a theorem of this library"),
-            Error::Syntax(e) => write!(f, "its statement does not parse ({e:?})"),
+            Error::Syntax(e) => write!(f, "its statement does not parse: {e}"),
             Error::NoSuchGoal => f.write_str("the step names a goal the proof does not have"),
             Error::GoalNotOpen => f.write_str("the goal it names is already closed"),
             Error::NotAnAssertion => f.write_str(
@@ -115,7 +137,7 @@ impl fmt::Display for Error {
             Error::BareUnknown => f.write_str("the goal is an unknown, which nothing applies to"),
             Error::HasUnknowns => f.write_str("the goal still holds an unknown"),
             Error::Barred => f.write_str("the assertion is one this proof may not use"),
-            Error::Saved(why) => write!(f, "the saved proof does not open ({why:?})"),
+            Error::Saved(why) => write!(f, "the saved proof does not open: {why}"),
             Error::Corrupt => f.write_str("the proof's state is damaged"),
         }
     }

@@ -1,5 +1,6 @@
 //! The messages of every refusal after the files are read, each saying what to do.
 
+use mcedit::oracle::Failure;
 use mcedit::{Error, Saved, Trial, ViolationKind};
 use mcpack::mm::{Database, ProofError};
 
@@ -38,12 +39,6 @@ pub fn saved(why: &Saved, bytes: &[u8], library: u32, db: &Database) -> String {
             "the AppVar's {} bytes do not match the steps its header counts. The calculator cuts the AppVar to its steps when Try is left, so a file saved before leaving does not open: leave Try, then save the AppVar again",
             bytes.len()
         ),
-        Saved::Magic => {
-            "the AppVar is not a saved proof: it does not start with MCTP".to_string()
-        }
-        Saved::Version => {
-            "the AppVar was saved by another version of the app than this tool reads".to_string()
-        }
         Saved::Library => {
             let theirs = match Trial::saved_library(bytes) {
                 Some(sum) => format!("{sum:08x}"),
@@ -52,6 +47,12 @@ pub fn saved(why: &Saved, bytes: &[u8], library: u32, db: &Database) -> String {
             format!(
                 "the proof was made with another library: it was saved against checksum {theirs} and the library given has {library:08x}; give the library the calculator holds"
             )
+        }
+        Saved::Magic => {
+            "the AppVar is not a saved proof: it does not start with MCTP".to_string()
+        }
+        Saved::Version => {
+            "the AppVar was saved by another version of the app than this tool reads".to_string()
         }
         Saved::Sum => {
             "the AppVar's own checksum is wrong, so it is damaged; save it from the calculator again"
@@ -79,8 +80,13 @@ pub fn unfinished(trial: &Trial, db: &Database) -> String {
     let metas = trial.session().store().unbound().count();
     let mut out = String::from("the proof has no goal open but is not finished");
     if metas > 0 {
+        let (noun, verb) = if metas == 1 {
+            ("unknown has", "it")
+        } else {
+            ("unknowns have", "them")
+        };
         out.push_str(&format!(
-            "\n{metas} unknowns have no value: the finish found no variable for them that breaks no distinct variable rule"
+            "\n{metas} {noun} no value: the finish found no variable for {verb} that breaks no distinct variable rule"
         ));
     }
     for v in &status.violations {
@@ -111,5 +117,53 @@ pub fn rejected(e: ProofError) -> &'static str {
         ProofError::DisjointViolation => "a distinct variable rule is broken",
         ProofError::StackNotSingleton => "the proof does not leave exactly one statement",
         ProofError::WrongConclusion => "the proof ends in a statement other than the theorem",
+    }
+}
+
+/// What follows "the reference verifier" when its step fails.
+pub fn failure(e: Failure) -> String {
+    match e {
+        Failure::Rejected(e) => format!("rejects it: {}", rejected(e)),
+        Failure::Splice(why) => {
+            format!("cannot check it: the statement does not go into the database ({why})")
+        }
+        Failure::Parse(why) => {
+            format!("cannot check it: the database with the statement in it does not parse ({why})")
+        }
+        Failure::Original(e) => format!(
+            "cannot check it: the proof the database holds for the theorem is rejected ({})",
+            rejected(e)
+        ),
+        Failure::Session(e) => {
+            format!("cannot check it: the model refused a step of the proof it rebuilt ({e})")
+        }
+        Failure::NeedsRefine => {
+            "cannot check it: an unknown is left that only a compound term could fill".to_string()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_failures_the_command_cannot_reach_read_as_sentences() {
+        assert_eq!(
+            failure(Failure::Original(ProofError::Incomplete)),
+            "cannot check it: the proof the database holds for the theorem is rejected (the proof is incomplete)"
+        );
+        assert_eq!(
+            failure(Failure::Session(Error::NoSuchGoal)),
+            "cannot check it: the model refused a step of the proof it rebuilt (the step names a goal the proof does not have)"
+        );
+        assert_eq!(
+            failure(Failure::NeedsRefine),
+            "cannot check it: an unknown is left that only a compound term could fill"
+        );
+        assert_eq!(
+            failure(Failure::Rejected(ProofError::Incomplete)),
+            "rejects it: the proof is incomplete"
+        );
     }
 }
