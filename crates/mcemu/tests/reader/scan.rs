@@ -156,13 +156,24 @@ fn a_hit_on_the_last_budgeted_entry_is_found_and_one_unit_less_is_more_then_foun
     let (goal, want) = goal_with_hits(&host, usize::from(bound), 4);
     let walk = host.walk(&goal);
     let place = |n: u16| walk.iter().position(|&w| w == n).unwrap() as u16;
-    for from in [0u16, place(want[0]) + 1, place(want[1]) + 1, place(want[1]) + 6] {
+    for from in [
+        0u16,
+        place(want[0]) + 1,
+        place(want[1]) + 1,
+        place(want[1]) + 6,
+    ] {
         let hit = *want
             .iter()
             .find(|&&h| place(h) >= from)
             .expect("a hit after the start");
         let call = |rig: &mut Rig, budget: u16, table: Option<&[u8]>| {
-            rig.scan_call(READER, [from, bound, budget, ARITIES_AT], &goal, table, None)
+            rig.scan_call(
+                READER,
+                [from, bound, budget, ARITIES_AT],
+                &goal,
+                table,
+                None,
+            )
         };
         let needed = (1..600u16)
             .find(|&b| call(&mut rig, b, Some(&host.arities)).status == ST_OK)
@@ -186,7 +197,13 @@ fn a_hit_on_the_last_budgeted_entry_is_found_and_one_unit_less_is_more_then_foun
                 needed - 1
             );
         }
-        let after = rig.scan_call(READER, [place(hit), bound, 1, ARITIES_AT], &goal, None, None);
+        let after = rig.scan_call(
+            READER,
+            [place(hit), bound, 1, ARITIES_AT],
+            &goal,
+            None,
+            None,
+        );
         assert_eq!(
             (after.status, after.hl),
             (ST_OK, hit),

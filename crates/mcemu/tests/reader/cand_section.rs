@@ -18,7 +18,10 @@ const HAVE_CAND: u8 = 128;
 
 fn section(bytes: &[u8]) -> (usize, usize) {
     let row = row_of(bytes, CANDIDATE_ORDER);
-    (get32(bytes, row + 1) as usize, get32(bytes, row + 5) as usize)
+    (
+        get32(bytes, row + 1) as usize,
+        get32(bytes, row + 5) as usize,
+    )
 }
 
 /// The library with `n` more bytes before the table, for a section that grows.
@@ -39,7 +42,11 @@ fn a_library_with_the_section_opens_with_bit_7_and_without_it_with_bit_7_clear()
     let (mut rig, status, host) = both(&good);
     assert_eq!((status, host), (ST_OK, true));
     let (at, len) = section(&good);
-    assert_eq!((at % 4, len % 4), (0, 2), "the length is two off a multiple of four");
+    assert_eq!(
+        (at % 4, len % 4),
+        (0, 2),
+        "the length is two off a multiple of four"
+    );
     assert_eq!(rig.sections().1 & HAVE_CAND, HAVE_CAND);
     let state = rig.section_state();
     assert_eq!(state.have & HAVE_CAND, HAVE_CAND);
@@ -64,8 +71,14 @@ fn each_damage_of_the_section_is_refused_at_open_beside_the_undamaged_library() 
     assert_eq!((tops, count), (6, 11));
     let cases: Vec<(&str, Vec<u8>)> = vec![
         ("the undamaged library", good.clone()),
-        ("a length one short", with(&good, |b| put32(b, row + 5, len as u32 - 1))),
-        ("a length one long", with(&good, |b| put32(b, row + 5, len as u32 + 1))),
+        (
+            "a length one short",
+            with(&good, |b| put32(b, row + 5, len as u32 - 1)),
+        ),
+        (
+            "a length one long",
+            with(&good, |b| put32(b, row + 5, len as u32 + 1)),
+        ),
         (
             "a count above the assertion count",
             with(&roomy(&good, 4 * (assertions + 1 - count)), |b| {

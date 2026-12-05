@@ -761,12 +761,19 @@ fn rows_that_cross_the_end_of_a_chunk_are_read_at_every_offset_into_the_entry() 
             assert!(host.order.contains(&(m as u16)) && m < usize::from(bound));
             let goal = host.conclusions[m].clone().unwrap();
             let want = host.expected(&goal, usize::from(bound));
-            assert!(want.contains(&(m as u16)), "assertion {m} fits its own conclusion");
+            assert!(
+                want.contains(&(m as u16)),
+                "assertion {m} fits its own conclusion"
+            );
             let (found, calls) = rig.scan_all(READER, &goal, Some(&host.arities), bound, 5000);
             assert_eq!(found, want, "{extra} extra syntax axioms, row {m}");
             assert!(calls >= 1);
             seen.insert(before, m);
-            let place = host.walk(&goal).iter().position(|&n| usize::from(n) == m).unwrap() as u16;
+            let place = host
+                .walk(&goal)
+                .iter()
+                .position(|&n| usize::from(n) == m)
+                .unwrap() as u16;
             let s = rig.scan_call(READER, [place, bound, 8, READER.arities], &goal, None, None);
             assert_eq!(
                 (s.status, s.hl, s.next, s.budget),
@@ -812,9 +819,16 @@ fn groups_before_a_chunk_boundary_are_followed_by_padding_the_scan_steps_over() 
     let bound = (host.conclusions.len() - 1) as u16;
     let mut rig = primed_rig(&bytes);
     for &m in padded.iter().take(3) {
-        assert!(host.order.contains(&(m as u16)) && m < usize::from(bound), "group {m}");
+        assert!(
+            host.order.contains(&(m as u16)) && m < usize::from(bound),
+            "group {m}"
+        );
         let goal = host.conclusions[m].clone().unwrap();
-        let place = host.walk(&goal).iter().position(|&n| usize::from(n) == m).unwrap() as u16;
+        let place = host
+            .walk(&goal)
+            .iter()
+            .position(|&n| usize::from(n) == m)
+            .unwrap() as u16;
         let s = rig.scan_call(
             READER,
             [place, bound, 8, READER.arities],

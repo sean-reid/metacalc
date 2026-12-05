@@ -101,7 +101,8 @@ fn every_hit_comes_in_the_models_order_through_to_the_end_at_every_budget() {
                 "{name}: the model and the section's order"
             );
             for budget in [1, 2, 7, 8, 9, 15, 16, 17, 23, 64, 1000] {
-                let (got, calls) = rig.scan_all(READER, &goal, Some(&f.host.arities), bound, budget);
+                let (got, calls) =
+                    rig.scan_all(READER, &goal, Some(&f.host.arities), bound, budget);
                 assert_eq!(got, want, "{name}, bound {bound}, budget {budget}");
                 hits += got.len();
                 calls_total += calls;
@@ -121,7 +122,13 @@ fn the_bound_skips_an_entry_at_it_and_looks_at_one_below_it_and_the_place_moves_
     assert_eq!(hits, [5, 14, 15]);
     for &n in &hits {
         let k = walk.iter().position(|&w| w == n).unwrap() as u16;
-        let at = rig.scan_call(READER, [k, n, 1, READER.arities], &goal, Some(&f.host.arities), None);
+        let at = rig.scan_call(
+            READER,
+            [k, n, 1, READER.arities],
+            &goal,
+            Some(&f.host.arities),
+            None,
+        );
         assert_eq!(
             (at.status, at.next, at.budget),
             (ST_MORE, k + 1, 0),
@@ -141,7 +148,13 @@ fn the_bound_skips_an_entry_at_it_and_looks_at_one_below_it_and_the_place_moves_
 /// (it took all 8, so the block says the next place and 0 left) and what was found.
 fn one_entry(rig: &mut Rig, f: &Fixture, goal: &[u8], number: u16) -> (bool, Option<u16>) {
     let k = f.walk(goal).iter().position(|&w| w == number).unwrap() as u16;
-    let s = rig.scan_call(READER, [k, BOUND_MAX, 8, READER.arities], goal, Some(&f.host.arities), None);
+    let s = rig.scan_call(
+        READER,
+        [k, BOUND_MAX, 8, READER.arities],
+        goal,
+        Some(&f.host.arities),
+        None,
+    );
     let compared = s.next == k + 1 && s.budget == 0;
     assert!(
         matches!(s.status, ST_OK | ST_MORE | ST_END),
@@ -160,20 +173,104 @@ fn clauses() -> Vec<Clause> {
     let equal = vec![WI, WN, P, Q];
     let one_child = vec![WN, P];
     vec![
-        ("80h passes under a syntax child", g1.clone(), 5, None, true, true),
-        ("80h and an equal index pass", g1.clone(), 6, None, true, true),
-        ("an unknown child passes any byte", unknown.clone(), 8, None, true, true),
-        ("a variable of the theorem refuses a syntax byte", unknown, 7, None, false, false),
+        (
+            "80h passes under a syntax child",
+            g1.clone(),
+            5,
+            None,
+            true,
+            true,
+        ),
+        (
+            "80h and an equal index pass",
+            g1.clone(),
+            6,
+            None,
+            true,
+            true,
+        ),
+        (
+            "an unknown child passes any byte",
+            unknown.clone(),
+            8,
+            None,
+            true,
+            true,
+        ),
+        (
+            "a variable of the theorem refuses a syntax byte",
+            unknown,
+            7,
+            None,
+            false,
+            false,
+        ),
         ("an equal index passes", equal.clone(), 8, None, true, true),
         ("a different index is refused", equal, 6, None, false, false),
-        ("a root with one child: FFh meets no child", one_child.clone(), 10, None, true, true),
-        ("a variable child is refused for a syntax byte", one_child.clone(), 11, None, false, false),
-        ("7Fh is refused where the byte is a plain index", vec![WI, WI, P, Q, P], 8, None, false, false),
-        ("7Fh passes", vec![WI, WI, P, Q, P], 8, Some((0x7F, P)), true, false),
-        ("the bytes are trusted over a tree that fits", g1, 5, Some((WN, P)), false, false),
-        ("7Fh does not pass for a variable of the theorem", vec![WI, P, Q], 9, Some((P, 0x7F)), false, false),
-        ("7Fh passes for a syntax child", vec![WI, P, WN, Q], 9, Some((P, 0x7F)), true, false),
-        ("no child there takes FFh, 80h and 7Fh only", one_child, 10, Some((P, WI)), false, false),
+        (
+            "a root with one child: FFh meets no child",
+            one_child.clone(),
+            10,
+            None,
+            true,
+            true,
+        ),
+        (
+            "a variable child is refused for a syntax byte",
+            one_child.clone(),
+            11,
+            None,
+            false,
+            false,
+        ),
+        (
+            "7Fh is refused where the byte is a plain index",
+            vec![WI, WI, P, Q, P],
+            8,
+            None,
+            false,
+            false,
+        ),
+        (
+            "7Fh passes",
+            vec![WI, WI, P, Q, P],
+            8,
+            Some((0x7F, P)),
+            true,
+            false,
+        ),
+        (
+            "the bytes are trusted over a tree that fits",
+            g1,
+            5,
+            Some((WN, P)),
+            false,
+            false,
+        ),
+        (
+            "7Fh does not pass for a variable of the theorem",
+            vec![WI, P, Q],
+            9,
+            Some((P, 0x7F)),
+            false,
+            false,
+        ),
+        (
+            "7Fh passes for a syntax child",
+            vec![WI, P, WN, Q],
+            9,
+            Some((P, 0x7F)),
+            true,
+            false,
+        ),
+        (
+            "no child there takes FFh, 80h and 7Fh only",
+            one_child,
+            10,
+            Some((P, WI)),
+            false,
+            false,
+        ),
     ]
 }
 
@@ -209,14 +306,25 @@ fn each_inequality_of_the_starts_broken_answers_3_with_the_block_as_it_was() {
         ("start[root] above start[root + 1]", vec![WI, P, Q], 1, 8),
         ("start[root + 1] above count", vec![WI, P, Q], 2, 12),
         ("start[tops] above count", vec![WI, P, Q], tops, 12),
-        ("start[tops] above count, a variable root", vec![P], tops, 12),
+        (
+            "start[tops] above count, a variable root",
+            vec![P],
+            tops,
+            12,
+        ),
     ];
     for (what, goal, s, value) in cases {
         let mut bytes = f.bytes.clone();
         bytes[start_at(s)..start_at(s) + 2].copy_from_slice(&value.to_le_bytes());
         let mut rig = primed(&bytes);
         let before = rig.peek(READER.block, 8);
-        let s = rig.scan_call(READER, [3, BOUND_MAX, 9, READER.arities], &goal, Some(&f.host.arities), None);
+        let s = rig.scan_call(
+            READER,
+            [3, BOUND_MAX, 9, READER.arities],
+            &goal,
+            Some(&f.host.arities),
+            None,
+        );
         assert_eq!(s.status, 3, "{what}");
         let mut block = Vec::new();
         for w in [3u16, BOUND_MAX, 9, READER.arities] {
@@ -226,7 +334,13 @@ fn each_inequality_of_the_starts_broken_answers_3_with_the_block_as_it_was() {
         assert_ne!(before, vec![0; 8]);
     }
     let mut rig = primed(&f.bytes);
-    let ok = rig.scan_call(READER, [3, BOUND_MAX, 9, READER.arities], &[WI, P, Q], Some(&f.host.arities), None);
+    let ok = rig.scan_call(
+        READER,
+        [3, BOUND_MAX, 9, READER.arities],
+        &[WI, P, Q],
+        Some(&f.host.arities),
+        None,
+    );
     assert_ne!(ok.status, 3, "the undamaged library");
 }
 
@@ -241,12 +355,24 @@ fn a_library_without_the_section_says_9_and_a_next_past_the_walk_says_5() {
     let have = primed(&f.bytes).sections().1;
     assert_eq!(have & 128, 128);
     assert_eq!(rig.sections(), (ST_OK, have & !128));
-    let s = rig.scan_call(READER, [0, BOUND_MAX, 9, READER.arities], &[WI, P, Q], Some(&f.host.arities), None);
+    let s = rig.scan_call(
+        READER,
+        [0, BOUND_MAX, 9, READER.arities],
+        &[WI, P, Q],
+        Some(&f.host.arities),
+        None,
+    );
     assert_eq!(s.status, 9);
     let mut rig = primed(&f.bytes);
     let goal = vec![WI, P, Q];
     assert_eq!(f.walk(&goal).len(), 7);
-    let over = rig.scan_call(READER, [8, BOUND_MAX, 5, READER.arities], &goal, Some(&f.host.arities), None);
+    let over = rig.scan_call(
+        READER,
+        [8, BOUND_MAX, 5, READER.arities],
+        &goal,
+        Some(&f.host.arities),
+        None,
+    );
     assert_eq!(over.status, 5);
     assert_eq!(rig.peek(READER.block, 6), [8, 0, 15, 0, 5, 0]);
     let end = rig.scan_call(READER, [7, BOUND_MAX, 5, READER.arities], &goal, None, None);
@@ -260,21 +386,54 @@ fn a_skipped_or_refused_entry_takes_1_unit_and_a_compared_one_8() {
     let f = fixture(WALK);
     let mut rig = primed(&f.bytes);
     let goal = vec![WI, P, Q];
-    assert_eq!(f.walk(&goal), [6, 7, 8, 9, 5, 14, 15], "refused, refused, refused, refused, hit, hit, hit");
+    assert_eq!(
+        f.walk(&goal),
+        [6, 7, 8, 9, 5, 14, 15],
+        "refused, refused, refused, refused, hit, hit, hit"
+    );
     let call = |rig: &mut Rig, k: u16, bound: u16, budget: u16| {
-        let s = rig.scan_call(READER, [k, bound, budget, READER.arities], &goal, Some(&f.host.arities), None);
+        let s = rig.scan_call(
+            READER,
+            [k, bound, budget, READER.arities],
+            &goal,
+            Some(&f.host.arities),
+            None,
+        );
         (s.status, s.hl, s.next, s.budget)
     };
-    assert_eq!(call(&mut rig, 0, BOUND_MAX, 12), (ST_OK, 5, 5, 0), "4 refused and 1 compared");
-    assert_eq!(call(&mut rig, 0, BOUND_MAX, 11), (ST_MORE, call(&mut rig, 0, BOUND_MAX, 11).1, 4, 7));
-    assert_eq!(call(&mut rig, 0, BOUND_MAX, 4), (ST_MORE, call(&mut rig, 0, BOUND_MAX, 4).1, 4, 0), "four refused");
-    assert_eq!(call(&mut rig, 0, 6, 4), (ST_MORE, call(&mut rig, 0, 6, 4).1, 4, 0), "four skipped");
+    assert_eq!(
+        call(&mut rig, 0, BOUND_MAX, 12),
+        (ST_OK, 5, 5, 0),
+        "4 refused and 1 compared"
+    );
+    assert_eq!(
+        call(&mut rig, 0, BOUND_MAX, 11),
+        (ST_MORE, call(&mut rig, 0, BOUND_MAX, 11).1, 4, 7)
+    );
+    assert_eq!(
+        call(&mut rig, 0, BOUND_MAX, 4),
+        (ST_MORE, call(&mut rig, 0, BOUND_MAX, 4).1, 4, 0),
+        "four refused"
+    );
+    assert_eq!(
+        call(&mut rig, 0, 6, 4),
+        (ST_MORE, call(&mut rig, 0, 6, 4).1, 4, 0),
+        "four skipped"
+    );
     assert_eq!(call(&mut rig, 0, 6, 12), (ST_OK, 5, 5, 0));
     assert_eq!(call(&mut rig, 4, BOUND_MAX, 9), (ST_OK, 5, 5, 1));
     assert_eq!(call(&mut rig, 5, BOUND_MAX, 16), (ST_OK, 14, 6, 8));
-    assert_eq!(call(&mut rig, 6, BOUND_MAX, 7), (ST_OK, 15, 7, 0), "below 8 still looks at one entry");
+    assert_eq!(
+        call(&mut rig, 6, BOUND_MAX, 7),
+        (ST_OK, 15, 7, 0),
+        "below 8 still looks at one entry"
+    );
     assert_eq!(call(&mut rig, 5, BOUND_MAX, 12), (ST_OK, 14, 6, 4));
-    assert_eq!(call(&mut rig, 5, BOUND_MAX, 1), (ST_OK, 14, 6, 0), "a budget of 1 compares the first entry");
+    assert_eq!(
+        call(&mut rig, 5, BOUND_MAX, 1),
+        (ST_OK, 14, 6, 0),
+        "a budget of 1 compares the first entry"
+    );
 }
 
 /// The assertions whose 8 bytes of rows reach into the next chunk of the library.
@@ -313,7 +472,9 @@ fn runs_and_rows_that_cross_the_end_of_a_chunk_find_what_the_model_finds() {
             );
             let j = (end - first) / 4;
             let s = (0..tops)
-                .find(|&s| usize::from(f.host.starts[s]) <= j && j < usize::from(f.host.starts[s + 1]))
+                .find(|&s| {
+                    usize::from(f.host.starts[s]) <= j && j < usize::from(f.host.starts[s + 1])
+                })
                 .unwrap_or(0);
             let mut goal = vec![s as u8];
             for id in 0..f.host.arities[s] {
@@ -336,7 +497,10 @@ fn runs_and_rows_that_cross_the_end_of_a_chunk_find_what_the_model_finds() {
             .into_iter()
             .filter(|&m| f.host.order.contains(&(m as u16)) && m < usize::from(bound))
             .collect();
-        assert!(!split.is_empty(), "extra {extra}: rows reach into a chunk's end");
+        assert!(
+            !split.is_empty(),
+            "extra {extra}: rows reach into a chunk's end"
+        );
         for &m in split.iter().take(6) {
             let tree = f.host.conclusions[m].clone().unwrap();
             assert!(goal_ok(&f.host, &tree), "goal of {m}");
@@ -366,9 +530,19 @@ fn the_syntax_axioms_own_number_is_rejected_when_a_forged_entry_lists_it() {
     );
     let mut rig = primed(&bytes);
     let (found, _) = rig.scan_all(READER, &goal, Some(&f.host.arities), BOUND_MAX, 100);
-    assert_eq!(found, [14, 15], "entry 5 now says 1, which is wi's number, and is not found");
+    assert_eq!(
+        found,
+        [14, 15],
+        "entry 5 now says 1, which is wi's number, and is not found"
+    );
     let place = f.walk(&goal).iter().position(|&n| n == 5).unwrap() as u16;
-    let s = rig.scan_call(READER, [place, BOUND_MAX, 8, READER.arities], &goal, None, None);
+    let s = rig.scan_call(
+        READER,
+        [place, BOUND_MAX, 8, READER.arities],
+        &goal,
+        None,
+        None,
+    );
     assert_eq!(
         (s.status, s.next, s.budget),
         (ST_MORE, place + 1, 0),

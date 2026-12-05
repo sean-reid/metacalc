@@ -49,7 +49,10 @@ fn scanned_whole(bytes: &[u8], what: &str, want: &[(usize, usize)]) {
         let (found, calls) = rig.scan_all(READER, &goal, Some(&host.arities), bound as u16, 200);
         assert_eq!(found, hits, "{what}: what the scan finds for {n}");
         assert!(found.contains(&(n as u16)), "{what}: {n} fits itself");
-        println!("{what}: group {m} (stands in {n}), {calls} calls, {} found", found.len());
+        println!(
+            "{what}: group {m} (stands in {n}), {calls} calls, {} found",
+            found.len()
+        );
         compared += 1;
     }
     assert_eq!(compared, want.len());
