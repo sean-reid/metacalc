@@ -79,6 +79,8 @@ mod scan_edges;
 mod scan_groups;
 #[path = "reader/scan_pack.rs"]
 mod scan_pack;
+#[path = "reader/scan_padding.rs"]
+mod scan_padding;
 #[allow(dead_code)]
 #[path = "common/scanlib.rs"]
 mod scanlib;

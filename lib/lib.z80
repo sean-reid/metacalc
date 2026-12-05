@@ -341,10 +341,16 @@
 ;                          never needs, or a next above the bound; 13 for a library with more than 127
 ;                          syntax axioms, which a caller shows as an empty list; 3 for rows of the trees section that fall (a row equal to the one before is an empty group, skipped), are more
 ;                          than 16 KB apart or pass the section's end, a fourth byte that is not 0 in
-;                          a row, a header byte of 0, a tree whose header (a long one's length bytes included)
+;                          a row, a header byte of 0 that is not the padding below, a tree whose header (a long one's length bytes included)
 ;                          runs past its chunk or the next row, a group whose headers do not end on its next row,
 ;                          a group whose next row lies past its chunk's end, or a tree that runs out of its chunk,
 ;                          as the reader refuses them everywhere else.
+;                          A header byte of 0 is the padding at a chunk's end and nothing else: the zero bytes that
+;                          fill a group out to the end of its 16 KB chunk, every one of them up to the chunk's end, where
+;                          the group's next row lies. That padding is crates/mcpack's contract for the
+;                          trees section: Writer::item (library/sections/frame.rs) pads an item that would cross a multiple
+;                          of 16 KB with zero bytes to the multiple, and the trees section's items are written through it
+;                          (sections/trees.rs, encode). A library packed by anything else must do the same.
 ;                          An assertion is found when its conclusion, the last tree of its group,
 ;                          fits the goal by the rule of crates/mcedit's fits, which is not unification:
 ;                          the two roots are the same syntax axiom and then the children are compared in
