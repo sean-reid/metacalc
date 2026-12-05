@@ -17,7 +17,9 @@
 ; In: TY_NUM the theorem, TY_BASE the workspace, TY_TERM and TY_TLEN the term, not empty. Out: Z when the tokens are in
 ; TY_TOK, their end in TY_OUT, and TY_IDS holds the count of unknowns in its first byte, then one id each. NZ when the goal
 ; is to be the ellipsis row: a term that does not fit the room, a reader status, a conclusion of more than TY_CONC_MAX
-; symbols (the axiom's conclusion and shape are written to TY_CONC and TY_SHAPE, the room that follows TY_IDS in R; the
+; symbols, a shape of more than TY_SHAPE_MAX parts, one less than
+; TY_CONC_MAX (the axiom's conclusion and shape are written to TY_CONC and TY_SHAPE, the room that follows TY_IDS in R, and
+; lib_shape is given TY_SHAPE_MAX as its size, so it writes nothing past R; the
 ; longest of a syntax axiom is 14 symbols in ring, 8 in prop, pred and the fixture), parts that are not the conclusion's
 ; symbols after the typecode, a term that is not used up. A term of at most TY_TERM_ROOM bytes holds at most
 ; TY_IDS_MAX unknowns, so the ids never pass their room. Reads TY_VARS, the term and the workspace's arity table;
@@ -219,6 +221,7 @@ tt_expand:
 	ld l, a
 	ld h, 0
 	ld de, TY_SHAPE
+	ld bc, TY_SHAPE_MAX
 	call lib_shape
 	or a
 	ret nz

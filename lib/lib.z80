@@ -176,10 +176,13 @@
 ;                          grammar read nothing from, and for a library without trees.
 ;   lib_shapes        out: A = status, 9 without the section; E:HL = the section's offset in the
 ;                          library, BC = its length, to copy with lib_read
-;   lib_shape         in:  HL = syntax index; DE = buffer of 255 bytes
+;   lib_shape         in:  HL = syntax index; DE = buffer; BC = its size, 1 to 255 (255 for no bound)
 ;                     out: B = part count, the part bytes in the buffer, 0 for a constant and k + 1
-;                          for the child k. Status 9 without the section, 5 for an index past the
-;                          table, 3 for bytes the format forbids: no parts, more than 255 bytes, an
+;                          for the child k. Status 2 for a buffer that is not BC bytes in bank B clear
+;                          of the state block, and for a shape of more than BC bytes, which is found
+;                          before anything is written to the buffer and after the checks that give
+;                          9, 5 and the 3 for an item with no parts or outside the table. Status 9 without
+;                          the section, 5 for an index past the table, 3 for bytes the format forbids: no parts, more than 255 bytes, an
 ;                          item outside the table's end or the section, an item across a 16 KB
 ;                          chunk, a child past the arity the trees list or one repeated or missing.
 ;                          The arity is read from the trees entry as stored, as lib_syntax returns
@@ -381,7 +384,7 @@
 ; hypothesis, symbol, title or syntax number out of range, 6 and 7 and 8 a damaged trailer, table
 ; or section index at open, 9 nothing there (no such section, or no tree for a statement), 10 a glyph
 ; map for another font. An accessor checks, in this order, that the reader is
-; open (4), that its buffer is 255 bytes in bank B clear of the state block (2, whatever the
+; open (4), that its buffer is 255 bytes (lib_shape: BC bytes) in bank B clear of the state block (2, whatever the
 ; string's length), that the section is there (9) and its glyph map usable (10), and its numbers
 ; (5). The section routines use no shadow register and no port: every library byte comes through
 ; lr_read, so the interrupt rules above hold for them as they do for lib_read. A lib_record that

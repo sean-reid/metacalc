@@ -16,9 +16,10 @@ lib_shapes:
 lib_shape:
 	ld (lr_bufp),de
 	ld (lr_cn),hl
+	ld (lr_q),bc
 	call lr_need
 	ret nz
-	ld bc,255
+	ld bc,(lr_q)
 	call lr_chkbuf
 	ret nz
 	ld a,(ls_have)
@@ -52,6 +53,12 @@ lib_shape:
 	or a
 	jp z,lr_bad
 	ld (lr_len),a
+	ld e,a
+	ld d,0
+	ld hl,(lr_q)
+	or a
+	sbc hl,de
+	jp c,lr_bad_arg
 	ld hl,(lr_hdr)
 	xor a
 	ld de,ls_sh

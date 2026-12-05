@@ -46,7 +46,8 @@ TY_IDS		.equ TY_R
 TY_IDS_MAX	.equ 96
 TY_CONC		.equ TY_IDS + 1 + TY_IDS_MAX
 TY_SHAPE	.equ TY_CONC + TY_CONC_MAX
-#if TY_SHAPE + TY_CONC_MAX - 1 > TY_R_END
+TY_SHAPE_MAX	.equ TY_CONC_MAX - 1
+#if TY_SHAPE + TY_SHAPE_MAX > TY_R_END
  .error "the goal builder's ids, conclusion and shape do not fit R"
 #endif
 #if TY_IDS_MAX * 2 < TY_TERM_ROOM
