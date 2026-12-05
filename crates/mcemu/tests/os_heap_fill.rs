@@ -194,8 +194,8 @@ fn assert_same(m: &mut Machine, before: &(Vec<u8>, Vec<u8>, Vec<u8>)) {
     assert_eq!(after.2, before.2, "the OS's pointers");
 }
 
-/// An insert and a cut of 5 bytes, then every free byte marked again, so the stub's length words
-/// hold 5 and a fill that read them would write A5h.
+/// An insert and a cut of 5 bytes, then every free byte marked again, so a fill that writes when
+/// the length is 0 lands on a marker.
 fn used_scene() -> Scene {
     let mut s = scene();
     insert(&mut s.m, s.ptr[1], 5);

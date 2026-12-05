@@ -13,7 +13,8 @@ const PAGES: std::ops::Range<u8> = 2..8;
 /// The probe prints one line per page with _NewLine, which the stub does not provide.
 const NEW_LINE: u16 = 0x452E;
 const LIMIT: u32 = 50_000_000;
-/// The stub's _PutC leaves HL at A11Ah, so the probe's string loop reads on from here to the first zero.
+/// The stub's _PutC leaves HL at A11Ah and the probe's string loop steps one past it, so it reads from
+/// here to the first zero.
 const AFTER_PUT_C: u16 = 0xA11B;
 
 fn label(name: &str) -> u16 {
