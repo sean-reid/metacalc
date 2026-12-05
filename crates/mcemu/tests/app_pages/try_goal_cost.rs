@@ -186,30 +186,30 @@ fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_over_ring_s_samples(
 /// measurement of main.
 const FIXTURE_REPLAYS: [u32; 3] = [430_072, 7_034_815, 14_350_604];
 const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
-    (1, Account::new(381_543, 430_072, 11, 7).moved(45_801)),
+    (1, Account::new(381_543, 430_399, 11, 7).moved(46_128)),
     (
         4,
-        Account::new(14_127_473, 14_350_604, 23, 54).moved(217_427),
+        Account::new(14_127_473, 14_357_580, 23, 55).moved(224_403),
     ),
 ];
 const FIXTURE_USES: [u32; 3] = [377_426, 377_426, 605_828];
 const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
-    (0, Account::new(348_979, 380_725, 12, 8).moved(28_770)),
-    (1, Account::new(565_561, 609_127, 12, 12).moved(40_590)),
+    (0, Account::new(348_979, 380_834, 12, 8).moved(28_879)),
+    (1, Account::new(565_561, 609_781, 12, 13).moved(41_244)),
 ];
 const RING_REPLAYS: [u32; 3] = [980_838, 11_570_462, 13_138_458];
 const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
-    (43, Account::new(966_102, 980_838, 15, 18).moved(11_016)),
+    (43, Account::new(966_102, 981_056, 15, 18).moved(11_234)),
     (
         155,
-        Account::new(13_069_091, 13_138_458, 71, 240).moved(51_759),
+        Account::new(13_069_091, 13_139_003, 71, 240).moved(52_304),
     ),
 ];
 const RING_USES: [u32; 3] = [497_577, 1_800_009, 2_427_192];
 const RING_USES_EXACT: [(usize, Account); 2] = [
-    (56, Account::new(457_408, 500_876, 12, 11).moved(40_492)),
+    (56, Account::new(457_408, 501_203, 12, 11).moved(40_819)),
     (
         63,
-        Account::new(2_272_175, 2_430_491, 12, 33).moved(155_340),
+        Account::new(2_272_175, 2_434_960, 12, 33).moved(159_809),
     ),
 ];

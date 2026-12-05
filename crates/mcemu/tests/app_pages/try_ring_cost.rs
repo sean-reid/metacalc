@@ -259,44 +259,44 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
 /// unknown has main's ellipsis row in its main figure and the goal's draw in `moved`; one that does not has the
 /// builder's saving, a negative `moved`.
 const EXACT: [(usize, usize, Account); 16] = [
-    (0, 33, Account::new(590_439, 631_530, 9, 12).moved(38_859)),
+    (0, 33, Account::new(590_439, 631_857, 9, 12).moved(39_186)),
     (
         0,
         148,
-        Account::new(2_009_232, 2_114_026, 9, 29).moved(102_562),
+        Account::new(2_009_232, 2_117_950, 9, 29).moved(106_486),
     ),
-    (1, 98, Account::new(859_399, 913_336, 14, 16).moved(50_465)),
+    (1, 98, Account::new(859_399, 913_445, 14, 16).moved(50_574)),
     (
         1,
         147,
-        Account::new(13_211_714, 13_423_067, 54, 245).moved(197_961),
+        Account::new(13_211_714, 13_423_503, 54, 245).moved(198_397),
     ),
     (
         2,
         118,
-        Account::new(1_165_303, 1_251_147, 12, 22).moved(82_868),
+        Account::new(1_165_303, 1_252_019, 12, 22).moved(83_740),
     ),
     (
         2,
         159,
-        Account::new(4_016_393, 4_218_893, 44, 77).moved(191_588),
+        Account::new(4_016_393, 4_219_220, 44, 77).moved(191_915),
     ),
-    (3, 5, Account::new(498_252, 595_093, 10, 12).moved(94_361)),
+    (3, 5, Account::new(498_252, 595_747, 10, 12).moved(95_015)),
     (
         3,
         146,
-        Account::new(2_045_663, 2_029_106, 12, 35).moved(-19_533),
+        Account::new(2_045_663, 2_033_793, 12, 36).moved(-14_846),
     ),
     (4, 32, Account::new(44_534, 44_949, 1, 1).moved(167)),
-    (4, 86, Account::new(501_299, 498_621, 3, 11).moved(-3_422)),
-    (5, 19, Account::new(367_777, 408_164, 12, 9).moved(37_411)),
+    (4, 86, Account::new(501_299, 499_602, 3, 11).moved(-2_441)),
+    (5, 19, Account::new(367_777, 408_273, 12, 9).moved(37_520)),
     (
         5,
         126,
-        Account::new(1_159_013, 1_239_168, 12, 20).moved(77_179),
+        Account::new(1_159_013, 1_241_130, 12, 21).moved(79_141),
     ),
-    (6, 112, Account::new(265_736, 423_112, 8, 9).moved(155_392)),
-    (6, 118, Account::new(569_910, 626_674, 8, 13).moved(54_780)),
+    (6, 112, Account::new(265_736, 423_330, 8, 9).moved(155_610)),
+    (6, 118, Account::new(569_910, 627_546, 8, 13).moved(55_652)),
     (7, 53, Account::new(484_883, 484_883, 0, 9)),
     (7, 157, Account::new(1_869_087, 1_869_087, 0, 11)),
 ];

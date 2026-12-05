@@ -518,13 +518,13 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
         (
             "a page move",
             page,
-            Account::new(212_576, 213_029, 5, 6).moved(-787),
+            Account::new(212_576, 213_138, 5, 6).moved(-678),
         ),
         ("a notice", notice, Account::new(118_567, 118_567, 0, 3)),
         (
             "CLEAR on the notice",
             back,
-            Account::new(417_393, 417_970, 12, 9).moved(-2_399),
+            Account::new(417_393, 418_079, 12, 9).moved(-2_290),
         ),
     ];
     for (what, got, account) in keys {

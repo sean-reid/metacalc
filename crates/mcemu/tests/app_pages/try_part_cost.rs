@@ -179,7 +179,7 @@ fn the_moves_over_ring_theorem_with_most_hypotheses_cost_what_they_print() {
         "ovmpodxf",
         &got,
         &OVMPODXF,
-        &[("Up 8", 321_167), ("Left 10", 318_247)],
+        &[("Up 8", 321_494), ("Left 10", 318_574)],
     );
     assert_eq!(
         top, OVMPODXF_IN_PAGE,
@@ -206,24 +206,24 @@ const MANY: [Account; 10] = [
 const TWO: [Account; 8] = [
     Account::new(44_579, 44_994, 1, 1).moved(167),
     Account::new(44_630, 45_045, 1, 1).moved(167),
-    Account::new(178_030, 178_136, 3, 5).moved(-638),
+    Account::new(178_030, 178_245, 3, 5).moved(-529),
     Account::new(44_625, 45_040, 1, 1).moved(167),
     Account::new(44_574, 44_989, 1, 1).moved(167),
-    Account::new(178_006, 178_128, 3, 5).moved(-622),
-    Account::new(175_118, 175_224, 3, 5).moved(-638),
-    Account::new(175_086, 175_208, 3, 5).moved(-622),
+    Account::new(178_006, 178_237, 3, 5).moved(-513),
+    Account::new(175_118, 175_333, 3, 5).moved(-529),
+    Account::new(175_086, 175_317, 3, 5).moved(-513),
 ];
 const OVMPODXF: [Account; 10] = [
     Account::new(44_534, 44_949, 1, 1).moved(167),
     Account::new(44_585, 45_000, 1, 1).moved(167),
     Account::new(44_636, 45_051, 1, 1).moved(167),
-    Account::new(230_218, 229_790, 3, 6).moved(-1_172),
+    Account::new(230_218, 230_008, 3, 6).moved(-954),
     Account::new(44_631, 45_046, 1, 1).moved(167),
     Account::new(44_580, 44_995, 1, 1).moved(167),
     Account::new(44_529, 44_944, 1, 1).moved(167),
-    Account::new(314_668, 314_156, 3, 7).moved(-1_256),
-    Account::new(227_306, 226_878, 3, 6).moved(-1_172),
-    Account::new(311_748, 311_236, 3, 7).moved(-1_256),
+    Account::new(314_668, 314_483, 3, 7).moved(-929),
+    Account::new(227_306, 227_096, 3, 6).moved(-954),
+    Account::new(311_748, 311_563, 3, 7).moved(-929),
 ];
 
 /// Where the T-states of ovmpodxf's Up that scrolls go: the key and the draw traced by routine, and the blit timed.
