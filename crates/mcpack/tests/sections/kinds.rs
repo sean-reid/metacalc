@@ -66,7 +66,18 @@ fn every_library_with_sections_has_a_kinds_section_after_the_others() {
         let bytes = pack(&db, &closure(&db)).unwrap();
         let sections = decode(&bytes).unwrap().sections.unwrap();
         let ids: Vec<u8> = sections.table.iter().map(|e| e.id).collect();
-        assert_eq!(ids, [1, 2, 3, 4, library::LABEL_ORDER, KINDS]);
+        assert_eq!(
+            ids,
+            [
+                1,
+                2,
+                3,
+                4,
+                library::LABEL_ORDER,
+                library::CANDIDATE_ORDER,
+                KINDS
+            ]
+        );
         assert_eq!(KINDS, 5);
         library::check(&bytes).unwrap();
     }

@@ -79,6 +79,27 @@
 //!            length is 2 + 2 * count; it may cross a multiple of CHUNK between two entries, and
 //!            the decoder refuses a count or length that does not fit, a number at or above the
 //!            count, a repeat, and two neighbours out of label order
+//! candidates id 7, written after label order when the library has a trees section and not
+//!            otherwise: entry count (u16, at most the library's assertion count), syntax
+//!            axiom count (u16, equal to the trees section's), start (u16) for each syntax
+//!            axiom and one more, then the entries of four bytes: assertion number (u16), c1
+//!            (u8), c2 (u8); the length is 6 + 2 * axioms + 4 * count and must fit a u16; the
+//!            entries are every assertion whose statement has the provable typecode and whose
+//!            conclusion has a tree, the run of the first syntax axiom first, then the run of
+//!            the second, and so on in syntax table order, then the run of conclusions that are
+//!            a bare variable; start[s] is the index of the first entry of the run of syntax
+//!            axiom s, start[axioms] that of the bare run, which ends at the count, and the
+//!            starts never fall nor pass the count; a run holds the assertions whose
+//!            conclusion tree has that syntax axiom at its root, the larger conclusion first,
+//!            size being the syntax nodes of the tree with variables not counted, and a tie to
+//!            the lower number; the bare run is in number order; c1 and c2 are the roots of the
+//!            first and second child of the conclusion's root: the syntax index 00h..7Eh, 7Fh
+//!            for an index of 127 or above, 80h for a variable, FFh for no such child, and both
+//!            FFh in the bare run; the decoder refuses a length that does not fit, a count above
+//!            the assertion count, an axiom count that is not the trees section's, a start that
+//!            falls or passes the count, a number at or above the assertion count, and the
+//!            section without a trees section; the library check compares the section with the
+//!            records and trees
 //! ```
 //!
 //! A record is only usable if its float hypotheses come before its essential ones and name
@@ -108,10 +129,12 @@ pub use read::{
 };
 pub use replace::{Arg, Built, Context, Fault, Proof, Rebuild, Saved, Trace};
 pub use sections::{
-    AXIOM_CAPACITY, ENTRY_LEN, Entry, GLYPHS, GlyphMap, Glyphs, KINDS, Kinds, LABEL_ORDER,
-    LabelOrder, Node, Part, SHAPE_CAPACITY, SHAPES, SectionCheckError, SectionError, Sections,
-    Shapes, SyntaxAxiom, TITLES, TRAILER_LEN, TRAILER_MAGIC, TRAILER_VERSION, TREES, Title, Tree,
-    Trees, VARIABLE_CAPACITY, locate as locate_sections, titles_in_order, verify_sections,
+    AXIOM_CAPACITY, CANDIDATE_ORDER, CHILD_LONG, CHILD_NONE, CHILD_VARIABLE, CandidateEntry,
+    CandidateOrder, ENTRY_LEN, ENTRY_WIDTH, Entry, GLYPHS, GlyphMap, Glyphs, KINDS, Kinds,
+    LABEL_ORDER, LabelOrder, Node, Part, SHAPE_CAPACITY, SHAPES, SectionCheckError, SectionError,
+    Sections, Shapes, SyntaxAxiom, TITLES, TRAILER_LEN, TRAILER_MAGIC, TRAILER_VERSION, TREES,
+    Title, Tree, Trees, VARIABLE_CAPACITY, locate as locate_sections, titles_in_order,
+    verify_sections,
 };
 pub use stages::{Stage, StagesError, parse as parse_stages, render as render_stages, stages};
 pub use walk::{
