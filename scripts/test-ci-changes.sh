@@ -36,6 +36,9 @@ expect library-page "docs site" docs/src/libraries/prop.md
 expect guide-page "docs libraries site" docs/src/guide/examples.md
 expect screens "$crate" crates/mcui/src/data.rs
 expect editor "$crate" crates/mcedit/src/ops.rs
+expect exporter "$crate" crates/mcexport/src/lib.rs
+expect exporter-test "$crate" crates/mcexport/tests/command.rs
+expect exporter-manifest "rust emu audit app libraries site" crates/mcexport/Cargo.toml
 expect packer "$crate" crates/mcpack/src/library/pack.rs
 expect font "rust emu app libraries site" crates/mcglyph/src/z80.rs
 expect font-manifest "rust emu audit app libraries site" crates/mcglyph/Cargo.toml

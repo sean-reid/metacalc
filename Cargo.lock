@@ -244,6 +244,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcexport"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "mcedit",
+ "mcpack",
+]
+
+[[package]]
 name = "mcglyph"
 version = "0.1.0"
 

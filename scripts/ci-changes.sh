@@ -20,7 +20,7 @@ while IFS= read -r path; do
 	crates/mcsend/Cargo.toml) rust=true emu=true audit=true app=true libraries=true installer=true ;;
 	crates/*/Cargo.toml) rust=true emu=true audit=true app=true libraries=true ;;
 	crates/mcglyph/*) rust=true emu=true app=true libraries=true ;;
-	crates/mcpack/* | crates/mcedit/* | crates/mcui/* | crates/mcemu/*)
+	crates/mcpack/* | crates/mcedit/* | crates/mcexport/* | crates/mcui/* | crates/mcemu/*)
 		rust=true emu=true libraries=true
 		;;
 	crates/mcsend/*) rust=true audit=true app=true installer=true ;;
