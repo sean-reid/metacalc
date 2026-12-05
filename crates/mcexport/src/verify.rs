@@ -22,35 +22,11 @@ pub(super) fn check(source: &str, db: &Database, done: &Finished) -> Result<(), 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcedit::{Catalog, Trial};
-    use mcpack::mm::{self, Grammar};
-
-    const SRC: &str = "
-$c ( ) -> wff |- $.
-$v ph ps $.
-wph $f wff ph $.
-wps $f wff ps $.
-wi $a wff ( ph -> ps ) $.
-ax-1 $a |- ( ph -> ( ps -> ph ) ) $.
-th1 $p |- ( ph -> ( ph -> ph ) ) $= wph wph ax-1 $.
-";
-
-    /// The exported proof of th1 and the database it goes into.
-    fn exported() -> (Database, Finished) {
-        let db = mm::parse(SRC.as_bytes().to_vec()).unwrap();
-        let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
-        let catalog = Catalog::new(&db, &grammar, 0);
-        let theorem = db.find("th1").unwrap();
-        let mut trial = Trial::start(catalog, theorem).unwrap();
-        trial.apply(0, db.find("ax-1").unwrap()).unwrap();
-        let done = trial.export().unwrap();
-        drop(trial);
-        (db, done)
-    }
+    use crate::fixture::{SRC, th1_done};
 
     #[test]
     fn a_statement_the_verifier_accepts_passes() {
-        let (db, done) = exported();
+        let (db, done) = th1_done();
         assert_eq!(
             done.statement(&db),
             "  th1 $p |- ( ph -> ( ph -> ph ) ) $= wph wph ax-1 $.\n"
@@ -60,7 +36,7 @@ th1 $p |- ( ph -> ( ph -> ph ) ) $= wph wph ax-1 $.
 
     #[test]
     fn a_proof_the_verifier_rejects_is_refused_with_its_exit_code_and_reason() {
-        let (db, mut done) = exported();
+        let (db, mut done) = th1_done();
         done.proof = done.proof.split_off(2);
         assert_eq!(done.proof.len(), 1);
         let refused = check(SRC, &db, &done).unwrap_err();
@@ -69,7 +45,7 @@ th1 $p |- ( ph -> ( ph -> ph ) ) $= wph wph ax-1 $.
             refused.message,
             "the reference verifier rejects it: a step needs more hypotheses than the stack holds (statement th1)"
         );
-        let (db, mut done) = exported();
+        let (db, mut done) = th1_done();
         done.proof.pop();
         assert_eq!(done.proof.len(), 2);
         let refused = check(SRC, &db, &done).unwrap_err();

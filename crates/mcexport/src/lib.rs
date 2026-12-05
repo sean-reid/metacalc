@@ -5,13 +5,15 @@
 //! unknowns left their variables, and the reference verifier checks the statement in the
 //! database before it is written.
 
+#[cfg(test)]
+mod fixture;
 mod refusal;
 pub mod tifile;
 mod verify;
 
 use clap::Parser;
 use clap::error::ErrorKind;
-use mcedit::{Catalog, Trial};
+use mcedit::{Catalog, Finished, Trial};
 use mcpack::library;
 use mcpack::mm::{self, Database, Grammar};
 use std::ffi::OsString;
@@ -63,6 +65,7 @@ struct Cli {
     output: Option<PathBuf>,
 }
 
+#[derive(Debug)]
 struct Refusal {
     code: u8,
     message: String,
@@ -86,11 +89,18 @@ fn read(path: &Path) -> Result<Vec<u8>, Refusal> {
     std::fs::read(path).map_err(|e| file(format!("{}: {e}", path.display())))
 }
 
-/// Replays the proof in the file against the library and gives the statement that replaces the
-/// theorem's. Nothing is written.
-fn statement(cli: &Cli) -> Result<String, Refusal> {
+/// What the model exports, with the database it is checked in and written into.
+struct Exported {
+    db: Database,
+    source: String,
+    done: Finished,
+}
+
+/// Replays the proof in the file against the library and exports it with the model. Nothing is
+/// written and the reference verifier has not looked at it.
+fn model(cli: &Cli) -> Result<Exported, Refusal> {
     let bytes = read(&cli.library)?;
-    let exported = library::export(&bytes).map_err(|e| {
+    let source = library::export(&bytes).map_err(|e| {
         file(format!(
             "{}: it is not a library the kernel accepts, build it again with mcpack ({e})",
             cli.library.display()
@@ -98,7 +108,7 @@ fn statement(cli: &Cli) -> Result<String, Refusal> {
     })?;
     let crc = library::crc32(&bytes[8..]);
     let text = read(&cli.database)?;
-    if text != exported.as_bytes() {
+    if text != source.as_bytes() {
         return Err(file(format!(
             "{}: it is not the export of {}; write it with `mcpack export {} -o {}`",
             cli.database.display(),
@@ -107,14 +117,9 @@ fn statement(cli: &Cli) -> Result<String, Refusal> {
             cli.database.display()
         )));
     }
-    let source = exported;
-    let db = mm::parse(text).map_err(|e| file(format!("{}: {e}", cli.database.display())))?;
-    let grammar = Grammar::new(&db, &[("|-", "wff")]).map_err(|e| {
-        file(format!(
-            "{}: the syntax axioms do not form a usable grammar: {e}",
-            cli.database.display()
-        ))
-    })?;
+    let db = mm::parse(text).expect("the export of a library the kernel accepts parses");
+    let grammar = Grammar::new(&db, &[("|-", "wff")])
+        .expect("the kernel accepts only libraries whose syntax axioms form a grammar");
     let catalog = Catalog::new(&db, &grammar, crc);
 
     let appvar = tifile::parse(&read(&cli.file)?)
@@ -135,11 +140,12 @@ fn statement(cli: &Cli) -> Result<String, Refusal> {
             catalog.number(theorem).unwrap_or_default()
         )));
     }
-    finish(&trial, &db, &source)
+    let done = exported(&trial, &db)?;
+    Ok(Exported { db, source, done })
 }
 
-/// Exports a trial whose steps replayed, and has the verifier check the statement.
-fn finish(trial: &Trial, db: &Database, source: &str) -> Result<String, Refusal> {
+/// Exports a trial whose steps replayed.
+fn exported(trial: &Trial, db: &Database) -> Result<Finished, Refusal> {
     let open = trial.session().status().open;
     if !open.is_empty() {
         let mut message = format!(
@@ -161,9 +167,47 @@ fn finish(trial: &Trial, db: &Database, source: &str) -> Result<String, Refusal>
     if !trial.finished() {
         return Err(proof(refusal::unfinished(trial, db)));
     }
-    let done = trial.export().map_err(|e| proof(refusal::error(&e, db)))?;
-    verify::check(source, db, &done)?;
-    Ok(done.statement(db))
+    trial.export().map_err(|e| proof(refusal::error(&e, db)))
+}
+
+/// Has the reference verifier check the statement in the database, then writes it to `out` or,
+/// whole or not at all, to the file `output` names.
+fn deliver(
+    source: &str,
+    db: &Database,
+    done: &Finished,
+    output: Option<&Path>,
+    out: &mut dyn Write,
+) -> Result<(), Refusal> {
+    verify::check(source, db, done)?;
+    let text = done.statement(db);
+    match output {
+        Some(path) => replace(path, &text),
+        None => out
+            .write_all(text.as_bytes())
+            .map_err(|e| file(format!("standard output: {e}"))),
+    }
+}
+
+/// Writes `text` to a new file beside `path` and renames it over `path`, so a failure leaves
+/// whatever `path` held.
+fn replace(path: &Path, text: &str) -> Result<(), Refusal> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let new = path.with_file_name(format!(".{name}.{}.new", std::process::id()));
+    let failed = |e: std::io::Error| file(format!("{}: {e}", path.display()));
+    let mut handle = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&new)
+        .map_err(failed)?;
+    let renamed = handle
+        .write_all(text.as_bytes())
+        .map_err(failed)
+        .and_then(|()| std::fs::rename(&new, path).map_err(failed));
+    if renamed.is_err() {
+        let _ = std::fs::remove_file(&new);
+    }
+    renamed
 }
 
 /// Runs the command on `args`, the program name first, writing the statement to `out` or to the
@@ -188,14 +232,8 @@ where
             };
         }
     };
-    let written = statement(&cli).and_then(|text| match &cli.output {
-        Some(path) => {
-            std::fs::write(path, text).map_err(|e| file(format!("{}: {e}", path.display())))
-        }
-        None => out
-            .write_all(text.as_bytes())
-            .map_err(|e| file(format!("standard output: {e}"))),
-    });
+    let written =
+        model(&cli).and_then(|m| deliver(&m.source, &m.db, &m.done, cli.output.as_deref(), out));
     match written {
         Ok(()) => OK,
         Err(refusal) => {
@@ -208,10 +246,72 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixture::{SRC, th1_done};
     use clap::CommandFactory;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("mcexport-unit-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn files(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
 
     #[test]
     fn cli_definition_is_consistent() {
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn a_proof_the_verifier_rejects_writes_nothing() {
+        let (db, mut done) = th1_done();
+        done.proof.pop();
+        let dir = scratch("rejected");
+        let old = dir.join("old.mm");
+        let new = dir.join("new.mm");
+        std::fs::write(&old, "kept\n").unwrap();
+        for (target, existed) in [(&old, true), (&new, false)] {
+            let mut out = Vec::new();
+            let refused = deliver(SRC, &db, &done, Some(target), &mut out).unwrap_err();
+            assert_eq!(refused.code, REJECTED);
+            assert_eq!(
+                refused.message,
+                "the reference verifier rejects it: the proof does not leave exactly one statement (statement th1)"
+            );
+            assert!(out.is_empty());
+            assert_eq!(target.exists(), existed);
+        }
+        assert_eq!(std::fs::read(&old).unwrap(), b"kept\n");
+        let mut out = Vec::new();
+        let refused = deliver(SRC, &db, &done, None, &mut out).unwrap_err();
+        assert_eq!(refused.code, REJECTED);
+        assert!(out.is_empty());
+        assert_eq!(files(&dir), ["old.mm"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_proof_the_verifier_accepts_is_written_whole() {
+        let (db, done) = th1_done();
+        let statement = "  th1 $p |- ( ph -> ( ph -> ph ) ) $= wph wph ax-1 $.\n";
+        let mut out = Vec::new();
+        deliver(SRC, &db, &done, None, &mut out).unwrap();
+        assert_eq!(out, statement.as_bytes());
+        let dir = scratch("accepted");
+        let target = dir.join("out.mm");
+        std::fs::write(&target, "kept\n").unwrap();
+        let mut out = Vec::new();
+        deliver(SRC, &db, &done, Some(&target), &mut out).unwrap();
+        assert!(out.is_empty());
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), statement);
+        assert_eq!(files(&dir), ["out.mm"]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
