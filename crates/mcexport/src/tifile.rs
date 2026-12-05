@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! 0   8 bytes   "**TI83F*"
-//! 8   3 bytes   1Ah 0Ah and a product byte, which is not checked
+//! 8   3 bytes   1Ah 0Ah and a product byte; it and the version byte of a 0Dh header take any value
 //! 11  42 bytes  comment
 //! 53  2 bytes   length of the entries
 //! 55            the entries, here one:
@@ -201,7 +201,8 @@ fn number_of(name: &[u8]) -> Option<u16> {
 }
 
 /// Reads a variable file holding one proof's AppVar. Every field is checked, in file order, the
-/// checksum before the entry's own fields.
+/// checksum before the entry's own fields, except that the type is checked as soon as the header
+/// length is known to be 0Bh or 0Dh, before the entry's lengths.
 pub fn parse(file: &[u8]) -> Result<AppVar, FileError> {
     if file.len() < MIN_FILE {
         return Err(FileError::Short(file.len()));
@@ -230,6 +231,9 @@ pub fn parse(file: &[u8]) -> Result<AppVar, FileError> {
     if header != SHORT_HEADER && header != LONG_HEADER {
         return Err(FileError::HeaderLength(header));
     }
+    if entries.get(4).is_some_and(|&kind| kind != APPVAR) {
+        return Err(FileError::Type(entries[4]));
+    }
     let data_at = 4 + header;
     if entries.len() < data_at {
         return Err(FileError::Truncated);
@@ -247,9 +251,6 @@ pub fn parse(file: &[u8]) -> Result<AppVar, FileError> {
     }
     if first < available {
         return Err(FileError::More(available - first));
-    }
-    if entries[4] != APPVAR {
-        return Err(FileError::Type(entries[4]));
     }
     if header == LONG_HEADER && !matches!(entries[14], 0 | ARCHIVED) {
         return Err(FileError::Flag(entries[14]));

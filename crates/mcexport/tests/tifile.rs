@@ -407,7 +407,7 @@ fn a_second_variable_is_refused() {
     }
     .bytes();
     programs.extend(&one);
-    assert!(matches!(fault(&file(&programs)), FileError::More(_)));
+    assert_eq!(fault(&file(&programs)), FileError::Type(0x05));
 }
 
 #[test]
@@ -449,11 +449,13 @@ fn the_flag_byte_is_ram_or_archive() {
 
 #[test]
 fn the_version_byte_and_the_short_header_are_accepted() {
-    let versioned = Entry {
-        version: 5,
-        ..Entry::valid(&[9])
-    };
-    assert_eq!(parse(&file(&versioned.bytes())).unwrap().data, [9]);
+    for version in 0..=255 {
+        let versioned = Entry {
+            version,
+            ..Entry::valid(&[9])
+        };
+        assert_eq!(parse(&file(&versioned.bytes())).unwrap().data, [9]);
+    }
     let short = Entry {
         header: 0x0b,
         ..Entry::valid(&[9, 8])
@@ -541,9 +543,50 @@ fn faults_are_reported_in_file_order_with_the_checksum_before_the_entry() {
     let at = bytes.len() - 2;
     bytes[at] ^= 1;
     assert!(matches!(fault(&bytes), FileError::Checksum { .. }));
+    entry.second = 9;
+    assert_eq!(entry_fault(&entry), FileError::Type(0x06));
+    entry.second = 5;
     entry.kind = 0x15;
     entry.second = 9;
     let mut bytes = file(&entry.bytes());
     bytes[0] = b'x';
     assert_eq!(fault(&bytes), FileError::Signature);
+}
+
+#[test]
+fn the_type_is_checked_as_soon_as_the_header_length_is_known() {
+    let wrong = |header, first, second, body: &[u8]| Entry {
+        header,
+        kind: 0x06,
+        first,
+        second,
+        body: body.to_vec(),
+        ..Entry::valid(&[1, 2, 3])
+    };
+    for header in [0x0b, 0x0d] {
+        let cases = [
+            ("the sizes disagree", wrong(header, 3, 9, &[1, 0, 7])),
+            (
+                "the size runs past the entries",
+                wrong(header, 9, 9, &[1, 0, 7]),
+            ),
+            ("bytes follow the size", wrong(header, 1, 1, &[1, 0, 7])),
+        ];
+        for (what, entry) in cases {
+            let right = Entry {
+                kind: 0x15,
+                ..entry.clone()
+            };
+            assert!(
+                matches!(
+                    entry_fault(&right),
+                    FileError::Sizes { .. } | FileError::EntryLength { .. } | FileError::More(_)
+                ),
+                "{what}: the length fault is there without the type"
+            );
+            assert_eq!(entry_fault(&entry), FileError::Type(0x06), "{what}");
+        }
+    }
+    let odd = wrong(0x0c, 3, 9, &[1, 0, 7]);
+    assert_eq!(entry_fault(&odd), FileError::HeaderLength(0x0c));
 }
