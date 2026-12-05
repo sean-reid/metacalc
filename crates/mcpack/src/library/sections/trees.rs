@@ -211,10 +211,12 @@ pub(super) fn prepare(
                 return Err(PackError::TooLarge(db.stmt(id).label.clone()));
             }
             let conclusion = at + 1 == trees.len();
-            if conclusion && db.syms[db.stmt(id).expr[0] as usize].name == PROVABLE.0 {
-                if let Some(head) = cand_order::head(&Tree { nodes }, arity) {
-                    heads.push((number, head));
-                }
+            let provable = db.syms[db.stmt(id).expr[0] as usize].name == PROVABLE.0;
+            if let Some(head) = (conclusion && provable)
+                .then(|| cand_order::head(&Tree { nodes }, arity))
+                .flatten()
+            {
+                heads.push((number, head));
             }
             item.push(Some(bytes));
         }

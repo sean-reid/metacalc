@@ -401,7 +401,7 @@ fn a_count_above_the_assertions_is_refused() {
         refused("count", &bytes, &bad);
     }
     let bad = edited(&bytes, |r| {
-        r.entries.truncate(0);
+        r.entries.clear();
         r.count = 0xFFFF;
     });
     refused("a count of 65535", &bytes, &bad);
