@@ -72,41 +72,6 @@ static int halt_stops(TilemCalc *calc, dword op, void *data)
 	return !calc->z80.r.iff1 || (uint16_t)(calc->z80.r.pc.w.l - 1) < STUB_END;
 }
 
-static uint16_t ram_word(TilemCalc *calc, uint16_t addr)
-{
-	return calc->mem[calc->hw.mem_ltop(calc, addr)] | calc->mem[calc->hw.mem_ltop(calc, (uint16_t)(addr + 1))] << 8;
-}
-
-static void fill_bytes(TilemCalc *calc, uint16_t from, uint16_t n, uint8_t value)
-{
-	uint32_t i;
-
-	for (i = 0; i < n; i++)
-		calc->mem[calc->hw.mem_ltop(calc, (uint16_t)(from + i))] = value;
-}
-
-/* Runs at the tail of the stub's gap opener, after the heap end has risen: the gap is the bytes
-   at the start word. It costs no emulated time. */
-static int fill_gap(TilemCalc *calc, dword addr, void *data)
-{
-	McFill *f = data;
-
-	(void)addr;
-	fill_bytes(calc, ram_word(calc, f->start), ram_word(calc, f->len), f->value);
-	return 0;
-}
-
-/* Runs at the tail of the stub's gap closer, after the heap end has fallen: the freed bytes
-   are the length word's count from the new end. */
-static int fill_freed(TilemCalc *calc, dword addr, void *data)
-{
-	McFill *f = data;
-
-	(void)addr;
-	fill_bytes(calc, ram_word(calc, f->heap_end), ram_word(calc, f->len), f->value);
-	return 0;
-}
-
 /* The calculator has one spare RAM page for 82h to 87h; the core models six. */
 #define SPARE_FIRST 0x82
 #define SPARE_LAST 0x87
@@ -192,6 +157,43 @@ static McState *state_of(TilemCalc *calc)
 		}
 	pthread_mutex_unlock(&states_lock);
 	return i < MAX_MACHINES ? &states[i] : NULL;
+}
+
+static uint16_t ram_word(TilemCalc *calc, uint16_t addr)
+{
+	return calc->mem[calc->hw.mem_ltop(calc, addr)] | calc->mem[calc->hw.mem_ltop(calc, (uint16_t)(addr + 1))] << 8;
+}
+
+static void fill_bytes(TilemCalc *calc, uint16_t from, uint16_t n, uint8_t value)
+{
+	uint32_t i;
+
+	for (i = 0; i < n; i++)
+		calc->mem[calc->hw.mem_ltop(calc, (uint16_t)(from + i))] = value;
+}
+
+/* Runs at the tail of the stub's gap opener, after the heap end has risen: the gap is the bytes
+   at the start word. It costs no emulated time. */
+static int fill_gap(TilemCalc *calc, dword addr, void *data)
+{
+	McFill *f = &state_of(calc)->fill;
+
+	(void)addr;
+	(void)data;
+	fill_bytes(calc, ram_word(calc, f->start), ram_word(calc, f->len), f->value);
+	return 0;
+}
+
+/* Runs at the tail of the stub's gap closer, after the heap end has fallen: the freed bytes
+   are the length word's count from the new end. */
+static int fill_freed(TilemCalc *calc, dword addr, void *data)
+{
+	McFill *f = &state_of(calc)->fill;
+
+	(void)addr;
+	(void)data;
+	fill_bytes(calc, ram_word(calc, f->heap_end), ram_word(calc, f->len), f->value);
+	return 0;
 }
 
 /* A window set with mcemu_set_lcd_busy_window replaces the core's 50 clocks, then scales like it. */
@@ -386,8 +388,8 @@ void mcemu_fill_hooks(TilemCalc *calc, uint16_t opened, uint16_t closed, uint16_
 	if (!st)
 		abort();
 	st->fill = (McFill){ heap_end, start, len, value };
-	tilem_z80_add_breakpoint(calc, TILEM_BREAK_MEM_EXEC, opened, opened, 0xffff, fill_gap, &st->fill);
-	tilem_z80_add_breakpoint(calc, TILEM_BREAK_MEM_EXEC, closed, closed, 0xffff, fill_freed, &st->fill);
+	tilem_z80_add_breakpoint(calc, TILEM_BREAK_MEM_EXEC, opened, opened, 0xffff, fill_gap, NULL);
+	tilem_z80_add_breakpoint(calc, TILEM_BREAK_MEM_EXEC, closed, closed, 0xffff, fill_freed, NULL);
 }
 
 /* A calculator that boots a real OS image from reset, with no stub entry and no HALT stop. An

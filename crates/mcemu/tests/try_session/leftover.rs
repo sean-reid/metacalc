@@ -74,14 +74,9 @@ fn a_refusal_after_the_open_leaves_nothing_whatever_the_heap_held(real: bool) {
         "eg_start refused"
     );
     let left = names(&mut c);
-    let log = snapshot(&mut c)
-        .vars
-        .into_iter()
-        .find(|v| v.name.starts_with(b"MP"))
-        .map(|v| v.data[..16].to_vec());
     assert!(
         !left.iter().any(|v| v.starts_with("MP") || v == "MCWORK"),
-        "{}: {left:?} remain, the log starts {log:02X?}",
+        "{}: {left:?} remain",
         os_name(real)
     );
     assert_eq!(snapshot(&mut c), before, "the variables and the free RAM");
