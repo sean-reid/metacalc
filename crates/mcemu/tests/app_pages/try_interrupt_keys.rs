@@ -6,6 +6,7 @@ use crate::checkrig::WAIT;
 use crate::list_rig::code_of;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
+use crate::try_cands::{held_in, model_rows};
 use crate::try_cursor::key_while_filling;
 use crate::try_interrupt::{Block, block, built, cursor_on, number};
 use crate::try_open::plant;
@@ -28,6 +29,15 @@ macro_rules! twin {
             $body(true);
         }
     };
+}
+
+/// The settled scan's whole list, label and goals left, is the model's rows, the scan is done and its mark is down.
+#[track_caller]
+fn the_list_is_the_models(w: &mut Walker, what: &str) {
+    let (rows, done, mark) = held_in(w, built());
+    assert!(done && !mark, "{what}: the scan is done, the mark down");
+    assert_eq!(rows.len(), 151, "{what}: the 150 rules and ax-mp");
+    assert_eq!(rows, model_rows(w), "{what}: the whole list is the model's");
 }
 
 /// Try on `two` with the scan running and six rows found, the cursor on the last.
@@ -157,10 +167,9 @@ fn on_during_a_scan(real: bool) {
         "the scan went on while ON was down: {at_press:?} then {after:?}"
     );
     assert_eq!(w.list.run.scr_keys(), keys, "ON reached no screen");
-    let (found, done, mark) = scan_state(&mut w.list).expect("a settled Try screen");
-    let _ = (found, done, mark);
     follow_scan(&mut w.list, "after ON");
     assert_eq!(block(&mut w).done, 1);
+    the_list_is_the_models(&mut w, "after ON");
     assert_eq!(w.list.run.top_kind(), KIND_TRY);
     assert!(w.key(CLEAR, Key::Clear));
 }
@@ -202,6 +211,7 @@ fn power_mid_scan(real: bool) {
         );
         follow_scan(&mut w.list, "after the wake");
         assert_eq!(block(&mut w).done, 1);
+        the_list_is_the_models(&mut w, &format!("after the wake, wipe {wipe}"));
         w.list
             .run
             .shell
@@ -233,6 +243,7 @@ fn variable_moved_mid_scan(real: bool) {
         end.done == 1 && end.list[..was.list.len()] == was.list[..],
         "{was:?} then {end:?}"
     );
+    the_list_is_the_models(&mut w, "after the variables moved");
     crate::try_sweeps::delete(&mut w, "ZZNEW");
     assert!(w.key(CLEAR, Key::Clear));
 }

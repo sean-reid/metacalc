@@ -180,7 +180,13 @@ fn aply(real: bool, out: &mut Vec<Entry>) {
                 == ax_mp
         })
         .expect("ax-mp is in the list");
+    assert_ne!(row, 0, "ax-mp's row is not the one a landing zeroes to");
     c.m().load_ram(at + 12, &[row as u8]);
+    assert_eq!(
+        frame_bytes(&mut c, at)[12],
+        row as u8,
+        "the cursor is on ax-mp's row before the key"
+    );
     let back = off(&mut c, "try_key_far", KEY_ENTER, at);
     assert_eq!(back.status(), REDRAW, "Aply lands");
     keep(out, "key, Aply", back);

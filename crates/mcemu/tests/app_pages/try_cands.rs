@@ -115,10 +115,15 @@ pub fn prepared(
 
 /// What the app's scan holds: the entries as label and goals left, whether it is done, and the mark.
 pub fn held(w: &mut Walker) -> (Vec<(String, usize)>, bool, bool) {
+    held_in(w, built())
+}
+
+/// `held` over the library `built` the walker has open.
+pub fn held_in(w: &mut Walker, built: &'static Built) -> (Vec<(String, usize)>, bool, bool) {
     let (_, work) = appvar_in(&mut w.list, "MCWORK").expect("the workspace");
     let b = w.list.run.shell.app.label("EG_SIZE") as usize;
     let list = b + w.list.run.shell.app.label("CB_LIST") as usize;
-    let lib = lib_of(built());
+    let lib = lib_of(built);
     let rows = (0..usize::from(work[b + 2]))
         .map(|i| {
             let at = list + 3 * i;

@@ -40,13 +40,13 @@ fn the_list_of_a_goal_past_192_bytes_is_blank_and_every_key_works(real: bool) {
     assert_eq!(w.list.run.top_kind(), KIND_NOTICE);
     assert!(w.key(CLEAR, Key::Clear));
     assert!(w.key(F2, Key::F2));
-    assert!(
-        w.key(ENTER, Key::Enter),
-        "Use: the model's notice or landing"
+    assert!(w.key(ENTER, Key::Enter), "Use: the model's notice");
+    assert_eq!(
+        w.list.run.top_kind(),
+        KIND_NOTICE,
+        "Use on the hypothesis of a goal past 192 bytes shows the model's notice"
     );
-    if w.list.run.top_kind() == KIND_NOTICE {
-        assert!(w.key(CLEAR, Key::Clear));
-    }
+    assert!(w.key(CLEAR, Key::Clear));
     w.list.ui.press(Key::F4);
     w.list.log.push(Key::F4);
     let after = w.list.shown();
