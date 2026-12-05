@@ -180,8 +180,9 @@
 ;                     out: B = part count, the part bytes in the buffer, 0 for a constant and k + 1
 ;                          for the child k. Status 2 for a buffer that is not BC bytes in bank B clear
 ;                          of the state block, and for a shape of more than BC bytes, which is found
-;                          before anything is written to the buffer and after the checks that give
-;                          9, 5 and the 3 for an item with no parts or outside the table. Status 9 without
+;                          before anything is written to the buffer: after the checks that give 9, 5 and
+;                          the 3 for an item with no parts or more than 255 bytes, and before the 3 for an
+;                          item outside the table, the section or its chunk. Status 9 without
 ;                          the section, 5 for an index past the table, 3 for bytes the format forbids: no parts, more than 255 bytes, an
 ;                          item outside the table's end or the section, an item across a 16 KB
 ;                          chunk, a child past the arity the trees list or one repeated or missing.
@@ -351,6 +352,8 @@
 ;                          trees section: Writer::item (library/sections/frame.rs) pads an item that would cross a multiple
 ;                          of 16 KB with zero bytes to the multiple, and the trees section's items are written through it
 ;                          (sections/trees.rs, encode). A library packed by anything else must do the same.
+;                          The padding is stepped over with interrupts off and outside the budget: less than one
+;                          item in a library mcpack wrote, up to a chunk of zero bytes in a damaged one.
 ;                          An assertion is found when its conclusion, the last tree of its group,
 ;                          fits the goal by the rule of crates/mcedit's fits, which is not unification:
 ;                          the two roots are the same syntax axiom and then the children are compared in

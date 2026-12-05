@@ -48,8 +48,8 @@ TC_ROW		.equ TY_STK + 1
 TC_LEFT		.equ TY_CONSTS
 TC_COUNT	.equ TY_SYN
 TS_ATAB		.equ TS_BLK_ARITY + CB_ARITY_SIZE
-#if (TS_ATAB + EG_ARITY_SIZE) > (APP_BUF + APP_BUF_SIZE)
- .error "the reset's copy of the engine's arities does not fit APP_BUF"
+#if (TS_ATAB + EG_ARITY_SIZE) > (APP_TEXT + APP_TEXT_SIZE)
+ .error "the reset's copy of the engine's arities does not fit APP_TEXT"
 #endif
 #if TS_BLK_ARITY + CB_ARITY_SIZE > TY_TEXT + TB_SIZE
  .error "lib_scan's block and the packed arities are meant to lie over the constant strings of a draw"

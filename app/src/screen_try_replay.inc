@@ -14,7 +14,8 @@
 ; for each syntax axiom (790 each) and 625 for each step (160,000), over TY_BUSY_LINE = 4688 (1,200,000, 200 ms at 6 MHz). It
 ; reads the steps from the log's header and the syntax axioms from the workspace, which the start has set. The 425 stands in for
 ; a goal that is not known until the replay ends. Over ring's saved proofs and Undo by replay, with 82 units a byte, any figure
-; from 400 to 450 leaves the fewest replays over 200 ms unmarked and marks none under 150 ms.
+; from 400 to 450 leaves the fewest replays over 200 ms unmarked and marks none under 150 ms. The last slice's bytes are
+; added to the 425, not put in its place: the two figures are fitted together.
 ;
 ; The last slice, the one in which eg_replay answers 0, knows the goal. When the mark is not up it adds 82 units (20,992
 ; T-states) for each byte of the goal's resolved term (ty_drawn: eg_goal and eg_resolve into TY_TERM, two engine calls and
