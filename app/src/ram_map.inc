@@ -49,7 +49,9 @@
 ;                           regions, from APP_COUNTS to APP_FRAME, each placed by APP_VAR. What the
 ;                           screen builds is every one but APP_ON and APP_HELD, the shell's bytes: a screen
 ;                           never builds them again, and a power down's overwrite of them is harmless
-;                           because the shell sets them after every app_key, the only call that waits for a key
+;                           because the shell sets them after every app_key, the only call that waits for a key.
+;                           The Try screen's candidate reset borrows bytes 72 to 199, inside APP_TEXT, from its copy of
+;                           the engine's arities to lib_pack's return (TS_ATAB, screen_try_scan.inc)
 ;   APP_STAGE         B     the shell's staging area for constant strings, 128 bytes in saveSScreen
 ;                           after APP_BUF: the canvas reads a string with its own page mapped, so the
 ;                           entry page copies the strings of the screen it draws here first

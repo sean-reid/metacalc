@@ -75,6 +75,11 @@
 ; unassigned, TRY_VARS. A draw clears the tag of APP_STAGE, since R lies over the staged strings, and stages nothing of
 ; the entry page. The other 69 bytes of the unassigned 101, from APP_SENTINEL less 101, are left free for the tests' call
 ; driver (crates/mcemu/tests/try_session/rig.rs).
+;
+; The reset of the candidate scan borrows APP_BUF + 72 to +200 (TS_ATAB, screen_try_scan.inc) from the copy of the engine's
+; arities to the return of lib_pack. Every reset ends in a full draw (tyu_land answers SCR_REDRAW, te_started returns to a push)
+; and the builder's tokens and work stack, the draw's strings and a key's or slice's patch are built inside the draw or the patch
+; that uses them, so none of them is live then; the lib_scan staging in APP_BUF + 0 to +72 is copied again by every slice.
 
 TYF_OPEN	.equ 4
 TYF_GOAL	.equ 5
