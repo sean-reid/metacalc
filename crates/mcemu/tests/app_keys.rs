@@ -118,7 +118,6 @@ impl Rig {
     /// The app launched on the stub and run `ms` milliseconds before the test begins.
     fn stub_after(app: &[u8], ms: u32) -> Rig {
         let mut m = Machine::new(STUB_ROM).unwrap();
-        m.load_ram(0x8000 + COUNT as u16, &[0; 3]);
         m.load_ram(0x8000 + MSG as u16, &[0]);
         m.install_app(app, STUB_BASE).unwrap();
         m.launch(STUB_BASE).unwrap();
