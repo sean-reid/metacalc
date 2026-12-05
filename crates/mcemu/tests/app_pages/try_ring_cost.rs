@@ -173,7 +173,7 @@ const PINS: [(&str, [u32; 3]); 8] = [
     ("the Hyps key", [498_567, 1_921_790, 2_894_266]),
     ("a move in the Hyps list", [24_210, 470_511, 641_226]),
     ("Use", [392_298, 1_371_161, 2_739_472]),
-    ("Undo by restore", [345_954, 1_109_859, 1_692_730]),
+    ("Undo by restore", [350_065, 1_109_859, 1_692_730]),
     ("CLEAR with a step", [428_144, 1_652_126, 1_806_772]),
 ];
 
@@ -259,27 +259,27 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
 /// unknown has main's ellipsis row in its main figure and the goal's draw in `moved`; one that does not has the
 /// builder's saving, a negative `moved`.
 const EXACT: [(usize, usize, Account); 16] = [
-    (0, 33, Account::new(590_439, 628_326, 9, 12).moved(35_655)),
+    (0, 33, Account::new(590_439, 631_530, 9, 12).moved(38_859)),
     (
         0,
         148,
-        Account::new(2_009_232, 2_110_822, 9, 29).moved(99_358),
+        Account::new(2_009_232, 2_114_026, 9, 29).moved(102_562),
     ),
-    (1, 98, Account::new(859_399, 910_132, 14, 16).moved(47_261)),
+    (1, 98, Account::new(859_399, 913_336, 14, 16).moved(50_465)),
     (
         1,
         147,
-        Account::new(13_211_714, 13_419_863, 54, 245).moved(194_757),
+        Account::new(13_211_714, 13_423_067, 54, 245).moved(197_961),
     ),
     (
         2,
         118,
-        Account::new(1_165_303, 1_247_943, 12, 22).moved(79_664),
+        Account::new(1_165_303, 1_251_147, 12, 22).moved(82_868),
     ),
     (
         2,
         159,
-        Account::new(4_016_393, 4_215_689, 44, 77).moved(188_384),
+        Account::new(4_016_393, 4_218_893, 44, 77).moved(191_588),
     ),
     (3, 5, Account::new(498_252, 595_093, 10, 12).moved(94_361)),
     (
@@ -289,14 +289,14 @@ const EXACT: [(usize, usize, Account); 16] = [
     ),
     (4, 32, Account::new(44_534, 44_949, 1, 1).moved(167)),
     (4, 86, Account::new(501_299, 498_621, 3, 11).moved(-3_422)),
-    (5, 19, Account::new(367_777, 404_960, 12, 9).moved(34_207)),
+    (5, 19, Account::new(367_777, 408_164, 12, 9).moved(37_411)),
     (
         5,
         126,
-        Account::new(1_159_013, 1_235_964, 12, 20).moved(73_975),
+        Account::new(1_159_013, 1_239_168, 12, 20).moved(77_179),
     ),
-    (6, 112, Account::new(265_736, 419_908, 8, 9).moved(152_188)),
-    (6, 118, Account::new(569_910, 623_470, 8, 12).moved(51_576)),
+    (6, 112, Account::new(265_736, 423_112, 8, 9).moved(155_392)),
+    (6, 118, Account::new(569_910, 626_674, 8, 13).moved(54_780)),
     (7, 53, Account::new(484_883, 484_883, 0, 9)),
     (7, 157, Account::new(1_869_087, 1_869_087, 0, 11)),
 ];

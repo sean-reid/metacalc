@@ -171,16 +171,16 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
 /// is the builder's saving. A replay that ends under the line makes the landing's check of the goal's bytes: two
 /// engine calls and about 10,000 T-states in `moved`.
 const EXACT_ONE: [Account; 4] = [
-    Account::new(485_279, 639_544, 12, 12).moved(151_289),
-    Account::new(229_718, 383_658, 11, 7).moved(151_212),
-    Account::new(408_053, 428_800, 14, 8).moved(17_275),
-    Account::new(252_621, 272_547, 11, 4).moved(17_198),
+    Account::new(485_279, 642_748, 12, 12).moved(154_493),
+    Account::new(229_718, 386_862, 11, 7).moved(154_416),
+    Account::new(408_053, 432_004, 14, 8).moved(20_479),
+    Account::new(252_621, 275_751, 11, 4).moved(20_402),
 ];
 const EXACT_LONG: [Account; 4] = [
-    Account::new(3_558_682, 8_760_454, 42, 80).moved(5_191_356),
-    Account::new(2_956_388, 8_223_609, 41, 70).moved(5_257_053),
-    Account::new(3_120_991, 8_023_163, 43, 72).moved(4_891_508),
-    Account::new(2_845_316, 7_812_441, 40, 67).moved(4_957_205),
+    Account::new(3_558_682, 8_763_658, 42, 80).moved(5_194_560),
+    Account::new(2_956_388, 8_226_813, 41, 70).moved(5_260_257),
+    Account::new(3_120_991, 8_026_367, 43, 72).moved(4_894_712),
+    Account::new(2_845_316, 7_815_645, 40, 67).moved(4_960_409),
 ];
 
 /// The open, first call and last call of Try on a saved proof of one step and of the longest: main's figure, the head's,

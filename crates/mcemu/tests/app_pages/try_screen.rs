@@ -488,7 +488,7 @@ fn costs_of_the_fixture_theorem() -> (u32, u32) {
 #[ignore = "needs the reference ROM image"]
 fn try_and_clear_cost_what_they_print_on_the_fixture() {
     let (try_cost, clear) = costs_of_the_fixture_theorem();
-    within("Try to the first frame", try_cost, 317_711);
+    within("Try to the first frame", try_cost, 321_773);
     within("CLEAR to the theorem frame", clear, 406_190);
 }
 
@@ -547,14 +547,14 @@ fn try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing() {
     }
 }
 
-const FIXTURE_TRY: Account = Account::new(362_253, 385_189, 9, 6).moved(20_704);
+const FIXTURE_TRY: Account = Account::new(362_253, 388_393, 9, 6).moved(23_908);
 const FIXTURE_CLEAR: Account = Account::new(459_327, 470_871, 0, 9).moved(11_544);
-const RING_MEDIAN: Account = Account::new(577_568, 615_455, 9, 11).moved(35_655);
-const RING_WORST: Account = Account::new(889_704, 941_075, 9, 16).moved(49_139);
+const RING_MEDIAN: Account = Account::new(577_568, 618_659, 9, 11).moved(38_859);
+const RING_WORST: Account = Account::new(889_704, 944_279, 9, 16).moved(52_343);
 
 /// The same window less handlers and acceptance: main's figure, the head's and the engine calls (main's whole window
 /// is 2,042,441 T-states, 340 ms).
-const ISMND: Account = Account::new(2_009_288, 2_110_878, 9, 29).moved(99_358);
+const ISMND: Account = Account::new(2_009_288, 2_114_082, 9, 29).moved(102_562);
 const SCREEN: &str = include_str!("../../../../app/src/screen_try.inc");
 
 /// A fresh Try on ismnd, assertion 3243 of ring and its slowest theorem to open, from the key to the end of the blit on

@@ -184,32 +184,32 @@ fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_over_ring_s_samples(
 /// the landing's check of the goal's bytes, and for a replay marked at its landing the last window is the landing slice
 /// alone. The ring median's first figure (966,102) is the branch's tip at 9d1e90ec, before the landing's mark, not a
 /// measurement of main.
-const FIXTURE_REPLAYS: [u32; 3] = [426_868, 7_034_815, 14_347_400];
+const FIXTURE_REPLAYS: [u32; 3] = [430_072, 7_034_815, 14_350_604];
 const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
-    (1, Account::new(381_543, 426_868, 11, 7).moved(42_597)),
+    (1, Account::new(381_543, 430_072, 11, 7).moved(45_801)),
     (
         4,
-        Account::new(14_127_473, 14_347_400, 23, 55).moved(214_223),
+        Account::new(14_127_473, 14_350_604, 23, 54).moved(217_427),
     ),
 ];
 const FIXTURE_USES: [u32; 3] = [377_426, 377_426, 605_828];
 const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
-    (0, Account::new(348_979, 377_521, 12, 8).moved(25_566)),
-    (1, Account::new(565_561, 605_923, 12, 12).moved(37_386)),
+    (0, Account::new(348_979, 380_725, 12, 8).moved(28_770)),
+    (1, Account::new(565_561, 609_127, 12, 12).moved(40_590)),
 ];
-const RING_REPLAYS: [u32; 3] = [977_634, 11_570_462, 13_135_254];
+const RING_REPLAYS: [u32; 3] = [980_838, 11_570_462, 13_138_458];
 const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
-    (43, Account::new(966_102, 977_634, 15, 18).moved(7_812)),
+    (43, Account::new(966_102, 980_838, 15, 18).moved(11_016)),
     (
         155,
-        Account::new(13_069_091, 13_135_254, 71, 240).moved(48_555),
+        Account::new(13_069_091, 13_138_458, 71, 240).moved(51_759),
     ),
 ];
 const RING_USES: [u32; 3] = [497_577, 1_800_009, 2_427_192];
 const RING_USES_EXACT: [(usize, Account); 2] = [
-    (56, Account::new(457_408, 497_672, 12, 10).moved(37_288)),
+    (56, Account::new(457_408, 500_876, 12, 11).moved(40_492)),
     (
         63,
-        Account::new(2_272_175, 2_427_287, 12, 33).moved(152_136),
+        Account::new(2_272_175, 2_430_491, 12, 33).moved(155_340),
     ),
 ];
