@@ -12,6 +12,14 @@
 ; pTemp the byte below the lowest entry, progPtr the top of the first named entry, which is
 ; VAT_TOP since every entry here is one, so free memory is OPS + 1 - FPS.
 ; The state is lazy: a zero VS_HEAP_END means nothing is initialised; _AppInit initialises it.
+; Memory the store hands out or frees holds A5h, a value that is no valid count, flag or
+; terminator. A new variable's data is filled here, by vs_create. The host fills the rest, in no
+; emulated time: the whole free heap at boot and after a RAM clear, and, from a breakpoint at
+; VS_OG_DONE and VS_CG_DONE, the gap vs_open_gap opens (vs_t3 bytes at vs_t2) and the bytes
+; vs_close_gap frees (vs_t3 bytes from the new VS_HEAP_END). Every caller of the two is covered.
+; The symbol table bytes a delete frees are not filled and keep what they held. TI-OS 2.43 is
+; looser: _CreateAppVar zeroes the first 60 data bytes of a new variable, and a gap or a freed
+; tail keeps what the bytes held.
 HEAP_START        .equ $9D95
 VAT_TOP           .equ $FE66
 ARC_PAGE          .equ $50
@@ -185,7 +193,8 @@ vs_sp_skip:
 	add ix,de
 	jr vs_sp_next
 
-; In: HL = where the new data goes, DE = its length. Opens the gap in the heap.
+; In: HL = where the new data goes, DE = its length. Opens the gap in the heap. At VS_OG_DONE the
+; heap end has risen, and the host fills the gap.
 vs_open_gap:
 	ld (vs_t2),hl
 	ld (vs_t3),de
@@ -217,7 +226,8 @@ vs_og_moved:
 VS_OG_DONE:
 	jp vs_sync
 
-; In: HL = where the data is, DE = its length. Closes the gap in the heap.
+; In: HL = where the data is, DE = its length. Closes the gap in the heap. At VS_CG_DONE the
+; heap end has fallen, and the host fills the freed bytes past it.
 vs_close_gap:
 	ld (vs_t2),hl
 	ld (vs_t3),de
