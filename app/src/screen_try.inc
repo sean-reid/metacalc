@@ -1,5 +1,5 @@
 ; Kind 10, the proving screen as Proving in crates/mcui/src/screens/proving.rs draws it with the search on, database order, no
-; finish and no Auto or Tree: the goal in up to two rows, "hyps: N" under it, the candidate list (screen_try_scan.inc) with
+; finish and no Auto or Tree: the goal in up to two rows, "hyps: N" under it, the candidate list (screen_try_list.inc) with
 ; its cursor and the keys Aply, Hyp, Auto, Undo and Tree.
 ; The Try key of the theorem screen pushes it. The routines run on the Try page beside the session's
 ; AppVars (try_session.inc); the entry page has a stub for each (screens.inc). The screen calls the engine (eg/), which is on

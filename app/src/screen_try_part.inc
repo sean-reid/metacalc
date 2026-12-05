@@ -11,7 +11,7 @@
 ;               or 0 when it left the page. The list's rows are moved by one row that many times (ui_shift_rows), the old
 ;               cursor's row is inverted back, and the rows that came into view are drawn, each with the cursor when it is
 ;               the new one: the last rows when the rows moved up, the first when they moved down.
-;   TYP_TITLE to TYP_TITLE_ROW  (6 to 10) the scan's, 5 plus the bits of its flags (try_scan_patch, screen_try_scan.inc): bit 0
+;   TYP_TITLE to TYP_TITLE_ROW  (6 to 10) the scan's, 5 plus the bits of its flags (try_scan_patch, screen_try_list.inc): bit 0
 ;               row 0 cleared and drawn as the full draw would, with the mark as the block says, bit 1 the candidate list's
 ;               rows cleared and drawn again (the text of an empty list), bit 2 the row of the entry the slice added, which lies
 ;               in the window, drawn as try_cands draws it. Bit 0 comes first when both are set. They write APP_STAGE's data (R)

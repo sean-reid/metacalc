@@ -7,7 +7,7 @@ use crate::stubs_job::{defined, instruction, source};
 use std::collections::BTreeSet;
 
 /// The files of page 4's code that the scan reads, written here and not read from page_try.inc.
-pub const SCANNED: [&str; 13] = [
+pub const SCANNED: [&str; 14] = [
     "try_session.inc",
     "try_vars.inc",
     "screen_try.inc",
@@ -16,6 +16,7 @@ pub const SCANNED: [&str; 13] = [
     "screen_try_apply.inc",
     "screen_try_replay.inc",
     "screen_try_scan.inc",
+    "screen_try_list.inc",
     "screen_try_draw.inc",
     "screen_try_hyps.inc",
     "screen_try_part.inc",
