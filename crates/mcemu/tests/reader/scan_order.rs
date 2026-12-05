@@ -9,8 +9,8 @@ use mcpack::mm::StmtId;
 use std::rc::Rc;
 
 /// Syntax axioms wn 0, wi 1, wa 2, wt 3 and wz 4 (no statement has its top), then the provable
-/// assertions 5 to 15. The section holds [11, 10] for wn, [6, 7, 8, 9, 5] for wi (2, 2, 2, 2
-/// nodes then 1, ties by number), [12] for wa, [13] for wt and the bare run [14, 15].
+/// assertions 5 to 16. The section holds [11, 10] for wn, [6, 7, 8, 9, 5] for wi (2, 2, 2, 2
+/// nodes then 1, ties by number), [12] for wa, [13] for wt and the bare run [14, 15, 16].
 pub const WALK: &str = "$c wff |- ( ) -> & -. T. Z $.\n$v p q r s $.\n\
     wp $f wff p $.\nwq $f wff q $.\nwr $f wff r $.\nws $f wff s $.\n\
     wn $a wff -. p $.\nwi $a wff ( p -> q ) $.\nwa $a wff ( p & q ) $.\n\
@@ -18,7 +18,8 @@ pub const WALK: &str = "$c wff |- ( ) -> & -. T. Z $.\n$v p q r s $.\n\
     a5 $a |- ( p -> q ) $.\na6 $a |- ( ( p -> q ) -> r ) $.\n\
     a7 $a |- ( p -> ( q -> r ) ) $.\na8 $a |- ( -. p -> q ) $.\n\
     a9 $a |- ( p -> T. ) $.\na10 $a |- -. p $.\na11 $a |- -. ( p -> q ) $.\n\
-    a12 $a |- ( p & q ) $.\na13 $a |- T. $.\na14 $a |- p $.\na15 $a |- q $.\n";
+    a12 $a |- ( p & q ) $.\na13 $a |- T. $.\na14 $a |- p $.\na15 $a |- q $.\n\
+    a16 $a |- q $.\n";
 
 pub const WN: u8 = 0;
 pub const WI: u8 = 1;
@@ -28,7 +29,8 @@ pub const WZ: u8 = 4;
 pub const P: u8 = 0x80;
 pub const Q: u8 = 0x81;
 pub const R: u8 = 0x82;
-pub const BOUND_MAX: u16 = 15;
+/// The last assertion is never a candidate, since the bound is below the assertion count.
+pub const BOUND_MAX: u16 = 16;
 
 pub struct Fixture {
     pub bytes: Vec<u8>,
@@ -88,7 +90,7 @@ fn goals() -> Vec<(&'static str, Vec<u8>)> {
 #[test]
 fn every_hit_comes_in_the_models_order_through_to_the_end_at_every_budget() {
     let f = fixture(WALK);
-    assert_eq!(f.host.order, [11, 10, 6, 7, 8, 9, 5, 12, 13, 14, 15]);
+    assert_eq!(f.host.order, [11, 10, 6, 7, 8, 9, 5, 12, 13, 14, 15, 16]);
     assert_eq!(f.host.starts, [0, 2, 7, 8, 9, 9]);
     let mut rig = primed(&f.bytes);
     let (mut hits, mut calls_total) = (0, 0);
@@ -109,7 +111,12 @@ fn every_hit_comes_in_the_models_order_through_to_the_end_at_every_budget() {
             }
         }
     }
-    println!("ORD hits {hits} calls {calls_total}");
+    println!("hits {hits} in {calls_total} calls");
+    assert_eq!(
+        (hits, calls_total),
+        (550, 1420),
+        "the model's hits over every goal, bound and budget, and the calls the Z80 made for them"
+    );
 }
 
 #[test]
@@ -304,13 +311,13 @@ fn each_inequality_of_the_starts_broken_answers_3_with_the_block_as_it_was() {
     let start_at = |s: usize| offset_of(&f.bytes, CANDIDATE_ORDER) as usize + 4 + 2 * s;
     let cases: [(&str, Vec<u8>, usize, u16); 4] = [
         ("start[root] above start[root + 1]", vec![WI, P, Q], 1, 8),
-        ("start[root + 1] above count", vec![WI, P, Q], 2, 12),
-        ("start[tops] above count", vec![WI, P, Q], tops, 12),
+        ("start[root + 1] above count", vec![WI, P, Q], 2, 13),
+        ("start[tops] above count", vec![WI, P, Q], tops, 13),
         (
             "start[tops] above count, a variable root",
             vec![P],
             tops,
-            12,
+            13,
         ),
     ];
     for (what, goal, s, value) in cases {
@@ -365,18 +372,18 @@ fn a_library_without_the_section_says_9_and_a_next_past_the_walk_says_5() {
     assert_eq!(s.status, 9);
     let mut rig = primed(&f.bytes);
     let goal = vec![WI, P, Q];
-    assert_eq!(f.walk(&goal).len(), 7);
+    assert_eq!(f.walk(&goal).len(), 8);
     let over = rig.scan_call(
         READER,
-        [8, BOUND_MAX, 5, READER.arities],
+        [9, BOUND_MAX, 5, READER.arities],
         &goal,
         Some(&f.host.arities),
         None,
     );
     assert_eq!(over.status, 5);
-    assert_eq!(rig.peek(READER.block, 6), [8, 0, 15, 0, 5, 0]);
-    let end = rig.scan_call(READER, [7, BOUND_MAX, 5, READER.arities], &goal, None, None);
-    assert_eq!((end.status, end.next, end.budget), (ST_END, 7, 5));
+    assert_eq!(rig.peek(READER.block, 6), [9, 0, 16, 0, 5, 0]);
+    let end = rig.scan_call(READER, [8, BOUND_MAX, 5, READER.arities], &goal, None, None);
+    assert_eq!((end.status, end.next, end.budget), (ST_END, 8, 5));
     let last = rig.scan_call(READER, [6, BOUND_MAX, 5, READER.arities], &goal, None, None);
     assert_eq!((last.status, last.hl, last.next), (ST_OK, 15, 7));
 }
@@ -388,8 +395,8 @@ fn a_skipped_or_refused_entry_takes_1_unit_and_a_compared_one_8() {
     let goal = vec![WI, P, Q];
     assert_eq!(
         f.walk(&goal),
-        [6, 7, 8, 9, 5, 14, 15],
-        "refused, refused, refused, refused, hit, hit, hit"
+        [6, 7, 8, 9, 5, 14, 15, 16],
+        "refused, refused, refused, refused, hit, hit, hit, the theorem"
     );
     let call = |rig: &mut Rig, k: u16, bound: u16, budget: u16| {
         let s = rig.scan_call(

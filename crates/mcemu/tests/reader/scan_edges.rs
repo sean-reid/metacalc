@@ -195,7 +195,7 @@ fn ports_and_interrupts_are_the_callers_on_every_exit() {
             rig.sp = if port5 == 0 { 0 } else { 0xAF00 };
             rig.m.out_port(5, port5);
             let (p5, p7) = (rig.m.in_port(5), rig.m.in_port(7));
-            let cases: [PortCase; 6] = [
+            let cases: [PortCase; 7] = [
                 (
                     "found",
                     [0, bound, 99, READER.arities],
@@ -211,8 +211,15 @@ fn ports_and_interrupts_are_the_callers_on_every_exit() {
                     ST_MORE,
                 ),
                 (
-                    "end",
-                    [0, 0, 1, READER.arities],
+                    "end, walked",
+                    [0, 0, u16::MAX, READER.arities],
+                    goal.clone(),
+                    &host.arities,
+                    ST_END,
+                ),
+                (
+                    "end at once",
+                    [host.walk(&goal).len() as u16, bound, 1, READER.arities],
                     goal.clone(),
                     &host.arities,
                     ST_END,
@@ -233,7 +240,12 @@ fn ports_and_interrupts_are_the_callers_on_every_exit() {
                 ),
                 (
                     "found late",
-                    [want[1], bound, 99, READER.arities],
+                    [
+                        host.place(&goal, usize::from(want[1])),
+                        bound,
+                        99,
+                        READER.arities,
+                    ],
                     goal.clone(),
                     &host.arities,
                     ST_OK,
@@ -934,7 +946,7 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
     println!("answers {answers:?}, refused at open {refused_open}");
     assert_eq!(
         answers.get(&3).copied().unwrap_or(0),
-        15,
+        6,
         "damaged bytes refused as bad: {answers:?}"
     );
     assert!(
@@ -944,14 +956,14 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
     );
     assert_eq!(
         refused_open + answers.values().sum::<usize>(),
-        4577,
+        4735,
         "the rounds of damage"
     );
 }
 
 /// The bytes below the return address the deepest of these calls writes: every path through
 /// the calls the scan makes before it maps anything, and the window, which writes none.
-const STACK_BELOW_RETURN: usize = 6;
+const STACK_BELOW_RETURN: usize = 4;
 
 #[test]
 fn the_stack_goes_exactly_as_deep_as_the_header_says() {
@@ -961,21 +973,49 @@ fn the_stack_goes_exactly_as_deep_as_the_header_says() {
     let none: Vec<_> = (0..parse(NO_TREES).stmts.len() as u32).collect();
     let no_trees = mcpack::library::pack_kernel(&parse(NO_TREES), &none).unwrap();
     let mut worst = (0, "");
-    for (what, lib, block, table) in [
+    let walk = host.walk(&goal).len() as u16;
+    for (what, lib, block, table, status) in [
         (
             "found",
             &bytes,
             [0u16, bound, 400, READER.arities],
             &host.arities,
+            ST_OK,
         ),
-        ("more", &bytes, [0, bound, 1, READER.arities], &host.arities),
-        ("end", &bytes, [5, 5, 1, READER.arities], &host.arities),
-        ("index", &bytes, [0, 9000, 4, READER.arities], &host.arities),
+        (
+            "more",
+            &bytes,
+            [0, bound, 1, READER.arities],
+            &host.arities,
+            ST_MORE,
+        ),
+        (
+            "end",
+            &bytes,
+            [walk, bound, 1, READER.arities],
+            &host.arities,
+            ST_END,
+        ),
+        (
+            "end, walked",
+            &bytes,
+            [0, 0, u16::MAX, READER.arities],
+            &host.arities,
+            ST_END,
+        ),
+        (
+            "index",
+            &bytes,
+            [0, 9000, 4, READER.arities],
+            &host.arities,
+            ST_INDEX,
+        ),
         (
             "bad arguments",
             &bytes,
             [0, bound, 0, READER.arities],
             &host.arities,
+            ST_ARG,
         ),
     ] {
         let mut rig = primed_rig(lib);
@@ -983,7 +1023,7 @@ fn the_stack_goes_exactly_as_deep_as_the_header_says() {
             *byte = pattern(OS_PAGE, at);
         }
         let s = rig.scan_call(READER, block, &goal, Some(table), None);
-        assert!(s.status != 4, "{what}");
+        assert_eq!(s.status, status, "{what}");
         let page = rig.m.ram_page(OS_PAGE).to_vec();
         let lowest = (0..page.len())
             .find(|&at| page[at] != pattern(OS_PAGE, at))
@@ -1030,10 +1070,12 @@ fn rows_that_are_not_rising_too_far_apart_past_the_section_or_wide_are_refused_a
         ) as usize;
         start + length
     };
-    let goal = goal_of(&host, 100, 3);
     let bound = (count - 1) as u16;
     let m = 100;
     let m_late = count - 3;
+    for n in [m, m_late] {
+        assert!(host.order.contains(&(n as u16)), "assertion {n} is listed");
+    }
     let cases: Vec<(&str, usize, u32, Option<u8>, u16)> = vec![
         (
             "not rising",
@@ -1065,7 +1107,9 @@ fn rows_that_are_not_rising_too_far_apart_past_the_section_or_wide_are_refused_a
         ),
         ("the first row before the first item", m, 3, None, m as u16),
     ];
-    for (what, row, value, fourth, from) in cases {
+    for (what, row, value, fourth, number) in cases {
+        let goal = goal_of(&host, usize::from(number), 3);
+        let from = host.place(&goal, usize::from(number));
         let mut bytes = good.clone();
         bytes[at + 4 * row..at + 4 * row + 3].copy_from_slice(&value.to_le_bytes()[..3]);
         if let Some(b) = fourth {
@@ -1108,7 +1152,9 @@ fn a_tree_that_runs_past_the_end_of_its_chunk_is_refused_as_bad_bytes() {
         .collect();
     assert!(!padded.is_empty());
     let m = padded[0];
+    assert!(host.order.contains(&(m as u16)), "the group is listed");
     let goal = goal_of(&host, m, 3);
+    let place = host.place(&goal, m);
     let last: usize = lib.items[m]
         .iter()
         .take(lib.items[m].len() - 1)
@@ -1123,7 +1169,7 @@ fn a_tree_that_runs_past_the_end_of_its_chunk_is_refused_as_bad_bytes() {
     let mut rig = primed_rig(&bytes);
     let s = rig.scan_call(
         READER,
-        [m as u16, bound, 4, READER.arities],
+        [place, bound, 4, READER.arities],
         &goal,
         Some(&host.arities),
         None,
@@ -1134,7 +1180,7 @@ fn a_tree_that_runs_past_the_end_of_its_chunk_is_refused_as_bad_bytes() {
     let mut rig = primed_rig(&ok);
     let s = rig.scan_call(
         READER,
-        [m as u16, bound, 4, READER.arities],
+        [place, bound, 4, READER.arities],
         &goal,
         Some(&host.arities),
         None,

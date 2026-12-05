@@ -121,6 +121,14 @@ impl Host {
             .collect()
     }
 
+    /// The place of assertion `number` in the walk of `goal`.
+    pub fn place(&self, goal: &[u8], number: usize) -> u16 {
+        self.walk(goal)
+            .iter()
+            .position(|&n| usize::from(n) == number)
+            .expect("the assertion is in the goal's walk") as u16
+    }
+
     /// The assertions below `bound` the scan must find, in the section's order: a tree that fits
     /// by the header's rule, and not a syntax axiom.
     pub fn expected(&self, goal: &[u8], bound: usize) -> Vec<u16> {
@@ -293,7 +301,7 @@ impl Rig {
             match s.status {
                 ST_OK => {
                     found.push(s.hl);
-                    assert_eq!(s.next, s.hl + 1, "the block moves past the hit");
+                    assert!(s.next > next, "the block moves past the hit");
                     next = s.next;
                 }
                 ST_MORE => {

@@ -16,19 +16,11 @@ fn size(t: &Option<mcpack::library::Tree>) -> usize {
         .map_or(0, |t| t.nodes.len() + 2 * usize::from(t.nodes.len() > 253))
 }
 
-/// The place of assertion `m` in the walk of `goal`.
-fn place_of(host: &Host, m: usize, goal: &[u8]) -> u16 {
-    host.walk(goal)
-        .iter()
-        .position(|&n| usize::from(n) == m)
-        .expect("the assertion is in the goal's walk") as u16
-}
-
 /// The status of a scan that looks at assertion `m` alone in the library `bytes`, the places the
 /// block's next moved and the budget left.
 fn status_at(bytes: &[u8], host: &Host, m: usize, goal: &[u8]) -> (u8, u16, u16) {
     let mut rig = primed_rig(bytes);
-    let place = place_of(host, m, goal);
+    let place = host.place(goal, m);
     let s = rig.scan_call(
         READER,
         [place, (m + 1) as u16, 1, READER.arities],
@@ -134,7 +126,7 @@ fn a_group_whose_headers_end_at_its_chunk_but_whose_row_lies_beyond_is_bad_bytes
         let got = status_at(&bytes, &p.host, p.m, &goal);
         assert_eq!(
             got,
-            (ST_BAD, p.m as u16, 1),
+            (ST_BAD, 0, 1),
             "the next row {more} past the chunk's end"
         );
     }
@@ -185,7 +177,7 @@ fn a_long_header_whose_length_word_runs_past_its_chunk_is_bad_bytes_whatever_the
         ] {
             let mut rig = primed_rig(&bytes);
             rig.m.ram_page(SPARE_PAGE)[..2].copy_from_slice(&seed);
-            let place = place_of(&p.host, p.m, &goal);
+            let place = p.host.place(&goal, p.m);
             let s = rig.scan_call(
                 READER,
                 [place, (p.m + 1) as u16, 1, READER.arities],

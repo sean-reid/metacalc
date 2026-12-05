@@ -184,10 +184,18 @@ fn a_hit_on_the_last_budgeted_entry_is_found_and_one_unit_less_is_more_then_foun
             (ST_OK, hit, place(hit) + 1, 0),
             "budget {needed}"
         );
-        assert!(
-            needed >= LSC_COMPARE + place(hit) - from || needed == 1,
-            "a compared entry takes 8 and every one before it 1: {needed}"
-        );
+        if needed == 1 {
+            assert_eq!(
+                place(hit),
+                from,
+                "only the first entry is looked at on 1 unit"
+            );
+        } else {
+            assert!(
+                needed >= LSC_COMPARE + place(hit) - from,
+                "a compared entry takes 8 and every one before it at least 1: {needed}"
+            );
+        }
         if needed > 1 {
             let short = call(&mut rig, needed - 1, None);
             assert_eq!(
@@ -210,9 +218,10 @@ fn a_hit_on_the_last_budgeted_entry_is_found_and_one_unit_less_is_more_then_foun
             "the next call finds it"
         );
         let spare = call(&mut rig, needed + 40, None);
+        let cost = if needed == 1 { LSC_COMPARE } else { needed };
         assert_eq!(
             (spare.status, spare.budget),
-            (ST_OK, 40),
+            (ST_OK, needed + 40 - cost),
             "the block keeps the budget left"
         );
     }

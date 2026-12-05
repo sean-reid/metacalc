@@ -251,7 +251,13 @@ fn the_table_holds_28_rows_and_the_host_alone_accepts_a_29th() {
         rig.sections(),
         (
             ST_OK,
-            HAVE_TITLES | HAVE_GLYPHS | HAVE_TREES | HAVE_SHAPES | HAVE_KINDS | HAVE_ORDER
+            HAVE_TITLES
+                | HAVE_GLYPHS
+                | HAVE_TREES
+                | HAVE_SHAPES
+                | HAVE_KINDS
+                | HAVE_ORDER
+                | HAVE_CAND
         )
     );
     let (_, status, host) = both(&with_rows(&good, 29));
@@ -317,7 +323,13 @@ fn a_glyph_map_for_another_font_or_symbol_count_opens_and_is_unusable() {
         rig.sections(),
         (
             ST_OK,
-            HAVE_TITLES | HAVE_GLYPHS | HAVE_TREES | HAVE_SHAPES | HAVE_KINDS | HAVE_ORDER
+            HAVE_TITLES
+                | HAVE_GLYPHS
+                | HAVE_TREES
+                | HAVE_SHAPES
+                | HAVE_KINDS
+                | HAVE_ORDER
+                | HAVE_CAND
         )
     );
     assert_eq!(rig.title_count().0, ST_OK, "the other sections still read");
