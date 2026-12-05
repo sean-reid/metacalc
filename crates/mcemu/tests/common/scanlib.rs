@@ -140,7 +140,8 @@ impl Host {
 
 /// The catalog of a source text, which lives as long as the test binary.
 pub fn leaked_catalog(src: &str) -> Rc<Catalog<'static>> {
-    let db: &'static mm::Database = Box::leak(Box::new(mm::parse(src.as_bytes().to_vec()).unwrap()));
+    let db: &'static mm::Database =
+        Box::leak(Box::new(mm::parse(src.as_bytes().to_vec()).unwrap()));
     let grammar: &'static Grammar<'static> =
         Box::leak(Box::new(Grammar::new(db, &[("|-", "wff")]).unwrap()));
     Catalog::new(db, grammar, 0)
@@ -296,7 +297,10 @@ impl Rig {
                     next = s.next;
                 }
                 ST_MORE => {
-                    assert!(s.budget < 8, "a call that says more has less than a compare left");
+                    assert!(
+                        s.budget < 8,
+                        "a call that says more has less than a compare left"
+                    );
                     next = s.next;
                 }
                 ST_END => return (found, calls),
