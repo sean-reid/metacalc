@@ -12,7 +12,7 @@ use crate::try_goals::{prepared, steps};
 use crate::try_prefixes::*;
 use crate::try_screen::*;
 use crate::try_sweeps::*;
-use crate::try_views::Account;
+use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE};
 use mcui::Key;
 
 const MS: f64 = 6000.0;
@@ -180,36 +180,76 @@ fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_over_ring_s_samples(
     pinned("ring uses", &uses, RING_USES, RING_USES_EXACT);
 }
 
-/// `moved` in the replays is 37 T-states a slice for the try flag eg_apply tests, the two engine calls and the resolve of
-/// the landing's check of the goal's bytes, and for a replay marked at its landing the last window is the landing slice
-/// alone. The ring median's first figure (966,102) is the branch's tip at 9d1e90ec, before the landing's mark, not a
-/// measurement of main.
+/// The replays' windows hold one landing: ARITY_COPY and the shape check's nodes are the terms, and `left` holds the 37
+/// T-states a slice of the try flag eg_apply tests, the two engine calls and the resolve of the landing's check of the goal's
+/// bytes, the busy mark's estimate at the landing and the goal's draw, not split. For a replay marked at its landing the last
+/// window is the landing slice alone.
 const FIXTURE_REPLAYS: [u32; 3] = [430_399, 7_040_526, 14_357_580];
 const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
-    (1, Account::new(381_543, 430_399, 11, 7).moved(46_128)),
+    (
+        1,
+        Account::new(381_543, 430_399, 11, 7)
+            .moved(3 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(42_597),
+    ),
     (
         4,
-        Account::new(14_127_473, 14_357_580, 23, 55).moved(224_403),
+        Account::new(14_127_473, 14_357_580, 23, 55)
+            .moved(64 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(214_223),
     ),
 ];
 const FIXTURE_USES: [u32; 3] = [380_834, 380_834, 609_781];
 const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
-    (0, Account::new(348_979, 380_834, 12, 8).moved(28_879)),
-    (1, Account::new(565_561, 609_781, 12, 13).moved(41_244)),
+    (
+        0,
+        Account::new(348_979, 380_834, 12, 8)
+            .moved(SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(25_566),
+    ),
+    (
+        1,
+        Account::new(565_561, 609_781, 12, 13)
+            .moved(6 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(37_386),
+    ),
 ];
 const RING_REPLAYS: [u32; 3] = [981_056, 11_579_007, 13_139_003];
 const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
-    (43, Account::new(966_102, 981_056, 15, 18).moved(11_234)),
+    (
+        43,
+        // main's 966,102 is the branch's tip at 9d1e90ec, before the landing's busy mark, not a measurement of main
+        Account::new(966_102, 981_056, 15, 18)
+            .moved(2 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(7_812),
+    ),
     (
         155,
-        Account::new(13_069_091, 13_139_003, 71, 240).moved(52_304),
+        Account::new(13_069_091, 13_139_003, 71, 240)
+            .moved(5 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(48_555),
     ),
 ];
 const RING_USES: [u32; 3] = [501_203, 1_806_251, 2_434_960];
 const RING_USES_EXACT: [(usize, Account); 2] = [
-    (56, Account::new(457_408, 501_203, 12, 11).moved(40_819)),
+    (
+        56,
+        Account::new(457_408, 501_203, 12, 11)
+            .moved(3 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(37_288),
+    ),
     (
         63,
-        Account::new(2_272_175, 2_434_960, 12, 33).moved(159_809),
+        Account::new(2_272_175, 2_434_960, 12, 33)
+            .moved(41 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(152_136),
     ),
 ];

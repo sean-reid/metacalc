@@ -216,14 +216,24 @@ pub fn pinned(what: &str, measured: u32, header: u32) {
 /// What one far call across the Try page's boundary to the engine's page costs, in T-states.
 pub const CROSSING: u32 = 248;
 
-/// One window whose cost the screen's pages measure: the head's figure, the same less the engine calls' crossings, and
-/// the calls the window holds.
+/// What the stub OS's create spends filling the 864 bytes the Try screen's block adds to MCWORK: `ldir` at 24 T-states a byte.
+pub const MCWORK_FILL: i32 = 20_736;
+
+/// What eg_start spends on the try flag.
+pub const TRY_FLAG_START: i32 = 22;
+
+/// What the landing's copy of the engine's 128 arities to APP_BUF + 72 adds to a window with one landing in it.
+pub const ARITY_COPY: i32 = 3_204;
+
+/// One window whose cost the screen's pages measure: what main measured, the head's figure, the calls the window holds,
+/// the terms accounted for and what is left. The head less main is the calls times the crossing, the terms and `left`.
 #[derive(Clone, Copy)]
 pub struct Account {
     pub main: u32,
     pub head: u32,
     pub calls: u32,
     pub moved: i32,
+    pub left: i32,
 }
 
 impl Account {
@@ -233,22 +243,32 @@ impl Account {
             head,
             calls,
             moved: 0,
+            left: 0,
         }
     }
 
-    /// What the head spends beyond main's figure and the calls' crossings: a landing on a goal resolves the goal's key for
-    /// the scan, two more engine calls, and packs the engine's arities.
+    /// Adds a term the head spends beyond main's figure and the crossings that is accounted for.
     pub const fn moved(self, by: i32) -> Self {
-        Account { moved: by, ..self }
+        Account {
+            moved: self.moved + by,
+            ..self
+        }
     }
 
-    /// The head less main is the calls times the crossing exactly, the calls counted in the window are those the
-    /// account states, and the window costs the head's figure.
+    /// States the part of the difference that is not accounted for: in the landing's windows the resolve of the goal's key
+    /// and lib_pack, the candidate block's reset and the rest of a landing, and where a draw builds its tokens on the data
+    /// page the far calls into the reader it no longer makes.
+    pub const fn left(self, by: i32) -> Self {
+        Account { left: by, ..self }
+    }
+
+    /// The head less main is the calls times the crossing, the terms and what is left, the calls counted in the window are
+    /// those the account states, and the window costs the head's figure.
     #[track_caller]
     pub fn holds(&self, what: &str, measured: u32, counted: u32) {
         println!(
-            "{what}: {measured} T-states, main {}, {} calls",
-            self.main, counted
+            "{what}: {measured} T-states, main {}, {} calls, left {}",
+            self.main, counted, self.left
         );
         assert_eq!(
             counted, self.calls,
@@ -256,8 +276,8 @@ impl Account {
         );
         assert_eq!(
             i64::from(self.head) - i64::from(self.main),
-            i64::from(self.calls * CROSSING) + i64::from(self.moved),
-            "{what}: the head less main is the calls times {CROSSING} and what moved"
+            i64::from(self.calls * CROSSING) + i64::from(self.moved) + i64::from(self.left),
+            "{what}: the head less main is the calls times {CROSSING}, the terms and what is left"
         );
         assert_eq!(measured, self.head, "{what}: T-states measured");
     }

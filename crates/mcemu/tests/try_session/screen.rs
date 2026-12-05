@@ -385,20 +385,32 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
     }
 }
 
+/// Main's figures. The enter holds a landing: the stub OS's fill of MCWORK, eg_start's flag and the arity copy are the
+/// terms, and 7,543 more is the landing's resolve of the goal's key, lib_pack on the fixture and the block's reset, not split.
+/// The draw, facts, tokens and fm figures differ from main's by what `left` states: tokens and fm are 729 and 1,330
+/// fewer where the builder runs on the data page, facts is 1,391 more, the draw of the fixture's goal is dearer by 7,035
+/// on the stub and 12,919 on the reference OS; none of the four is measured apart.
 const STUB_ACCOUNTS: [Account; 6] = [
-    Account::new(288_972, 300_959, 5).moved(10_747),
-    Account::new(108_185, 116_652, 4).moved(7_475),
-    Account::new(4_414, 5_406, 4),
-    Account::new(2_956, 2_956, 0),
-    Account::new(15_093, 15_093, 0),
+    Account::new(268_214, 300_959, 5)
+        .moved(MCWORK_FILL)
+        .moved(TRY_FLAG_START)
+        .moved(ARITY_COPY)
+        .left(7_543),
+    Account::new(108_625, 116_652, 4).left(7_035),
+    Account::new(3_023, 5_406, 4).left(1_391),
+    Account::new(3_685, 2_956, 0).left(-729),
+    Account::new(16_423, 15_093, 0).left(-1_330),
     Account::new(25_722, 25_722, 0),
 ];
 const REAL_ACCOUNTS: [Account; 6] = [
-    Account::new(157_106, 169_093, 5).moved(10_747),
-    Account::new(114_069, 128_420, 4).moved(13_359),
-    Account::new(4_414, 5_406, 4),
-    Account::new(2_956, 2_956, 0),
-    Account::new(15_093, 15_093, 0),
+    Account::new(157_084, 169_093, 5)
+        .moved(TRY_FLAG_START)
+        .moved(ARITY_COPY)
+        .left(7_543),
+    Account::new(114_509, 128_420, 4).left(12_919),
+    Account::new(3_023, 5_406, 4).left(1_391),
+    Account::new(3_685, 2_956, 0).left(-729),
+    Account::new(16_423, 15_093, 0).left(-1_330),
     Account::new(92_180, 92_180, 0),
 ];
 twin!(

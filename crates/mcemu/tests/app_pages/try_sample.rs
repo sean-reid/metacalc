@@ -14,7 +14,7 @@ use crate::try_open::*;
 use crate::try_pending::*;
 use crate::try_screen::*;
 use crate::try_use::*;
-use crate::try_views::Account;
+use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE, TRY_FLAG_START, TRY_FLAG_STEP};
 use mcedit::oracle::drive;
 use mcedit::{Act, Catalog};
 use mcpack::mm::{self, Grammar};
@@ -26,7 +26,7 @@ const MS: f64 = 6000.0;
 /// key to the first idle call), the first idle call and the last, each less its handlers and their acceptance. The
 /// final draw and the whole end at a poll after the blit starts, so they are raw clock differences with handlers inside:
 /// they and the far calls to the engine's page in each of the two.
-fn parts(steps: usize) -> ([Exact; 3], [u32; 2], [u32; 2]) {
+fn parts(steps: usize) -> ([Exact; 3], [u32; 2], [u32; 2], Vec<u8>) {
     let (mut w, _, _) = kept(true, "nv", steps as u8, &chain(steps));
     w.list.ui.press(Key::F4);
     w.list.log.push(Key::F4);
@@ -34,15 +34,17 @@ fn parts(steps: usize) -> ([Exact; 3], [u32; 2], [u32; 2]) {
     let first = start_counting(&mut w);
     let idle = w.list.run.shell.app.label("try_idle_far");
     let mut handled = entered.handled;
-    let mut marks = Vec::new();
+    let (mut marks, mut phases) = (Vec::new(), Vec::new());
     loop {
         assert!(
             run_counting(w.list.run.m(), idle, WAIT, &mut handled),
             "an idle call was reached"
         );
-        if live_frame(&mut w)[PHASE] == SETTLED {
+        let phase = live_frame(&mut w)[PHASE];
+        if phase == SETTLED {
             break;
         }
+        phases.push(phase);
         marks.push(Mark {
             clock: w.list.run.m().clock(),
             handled,
@@ -74,6 +76,7 @@ fn parts(steps: usize) -> ([Exact; 3], [u32; 2], [u32; 2]) {
         idles,
         [r.total - r.settled, r.total],
         [r.calls.1 - r.calls.0, r.calls.1],
+        phases,
     )
 }
 
@@ -94,7 +97,7 @@ fn undo_of(steps: usize) -> (u32, Vec<u8>) {
 fn a_saved_proof_costs_what_it_prints_on_the_fixture() {
     let long = longest();
     for (steps, idle, polled) in [(1, IDLE_ONE, PARTS_ONE), (long, IDLE_LONG, PARTS_LONG)] {
-        let (windows, p, calls) = parts(steps);
+        let (windows, p, calls, phases) = parts(steps);
         println!(
             "Try on a saved proof of {steps} steps: open {} first call {} last call {} final draw {} total {} ({:.0} ms); engine calls in the final draw and the whole {calls:?}",
             windows[0].cost,
@@ -114,6 +117,18 @@ fn a_saved_proof_costs_what_it_prints_on_the_fixture() {
                 e.cost,
                 e.calls,
                 e.interrupts,
+            );
+        }
+        if steps == 1 {
+            assert!(
+                phases.iter().all(|&p| p == REPLAYING),
+                "{steps} steps: no mark: {phases:?}"
+            );
+        } else {
+            assert_eq!(
+                phases[..2],
+                [REPLAYING, MARKED],
+                "{steps} steps: the first call is the one that puts the mark up, with no step run"
             );
         }
         assert_eq!(calls[0], 4, "{steps} steps: the final draw's calls");
@@ -166,36 +181,68 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
 }
 
 /// Main's figure, the head's and the engine calls of the four windows of `exact_saved`. Try lands on a goal that holds
-/// an unknown: main drew the ellipsis row there and the head draws the goal, so Try's `moved` is that draw (the
-/// longest proof's goal is a term nested 33 deep). Undo lands on the goal before, which holds none, so its `moved`
-/// is the builder's saving. A replay that ends under the line makes the landing's check of the goal's bytes: two
-/// engine calls and about 10,000 T-states in `moved`.
+/// an unknown: main drew the ellipsis row there and the head draws the goal, which is most of Try's `left` (the
+/// longest proof's goal is a term nested 33 deep). Undo lands on the goal before, which holds none; its `left` is not
+/// accounted for. A replay that ends under the line makes the landing's check of the goal's bytes: two engine calls and
+/// about 10,000 T-states in `left`.
 const EXACT_ONE: [Account; 4] = [
-    Account::new(485_279, 642_966, 12, 12).moved(154_711),
-    Account::new(229_718, 387_080, 11, 7).moved(154_634),
-    Account::new(408_053, 432_113, 14, 8).moved(20_588),
-    Account::new(252_621, 275_860, 11, 4).moved(20_511),
+    Account::new(485_279, 642_966, 12, 12)
+        .moved(2 * SHAPE_NODE)
+        .moved(ARITY_COPY)
+        .left(151_289),
+    Account::new(229_718, 387_080, 11, 7)
+        .moved(2 * SHAPE_NODE)
+        .moved(ARITY_COPY)
+        .left(151_212),
+    Account::new(408_053, 432_113, 14, 8)
+        .moved(SHAPE_NODE)
+        .moved(ARITY_COPY)
+        .left(17_275),
+    Account::new(252_621, 275_860, 11, 4)
+        .moved(SHAPE_NODE)
+        .moved(ARITY_COPY)
+        .left(17_198),
 ];
 const EXACT_LONG: [Account; 4] = [
-    Account::new(3_558_682, 8_767_364, 42, 80).moved(5_198_266),
-    Account::new(2_956_388, 8_230_519, 41, 70).moved(5_263_963),
-    Account::new(3_120_991, 8_029_964, 43, 72).moved(4_898_309),
-    Account::new(2_845_316, 7_819_242, 40, 67).moved(4_964_006),
+    Account::new(3_558_682, 8_767_364, 42, 80)
+        .moved(34 * SHAPE_NODE)
+        .moved(ARITY_COPY)
+        .left(5_191_356),
+    Account::new(2_956_388, 8_230_519, 41, 70)
+        .moved(34 * SHAPE_NODE)
+        .moved(ARITY_COPY)
+        .left(5_257_053),
+    Account::new(3_120_991, 8_029_964, 43, 72)
+        .moved(33 * SHAPE_NODE)
+        .moved(ARITY_COPY)
+        .left(4_891_508),
+    Account::new(2_845_316, 7_819_242, 40, 67)
+        .moved(33 * SHAPE_NODE)
+        .moved(ARITY_COPY)
+        .left(4_957_205),
 ];
 
 /// The open, first call and last call of Try on a saved proof of one step and of the longest: main's figure, the head's,
 /// the engine calls and the interrupts in the window, less the handlers and their acceptance. They end at an idle call's
-/// entry, so they are exact. None draws the goal. `moved` is what eg_start (22) and a step of eg_apply (37 in the
-/// last call) spend on the try flag.
+/// entry, so they are exact. None draws the goal. The long proof's first call is the one that puts the mark up and runs
+/// no step: main redrew the whole pending frame for it (118,125) and the head patches row 0 alone (TYP_TITLE, 52,351), so
+/// that window is 65,774 shorter and holds one interrupt less. The open's 77 is eg_start's try flag (22) and 55 not
+/// accounted for; the last call's 42 is a step's try flag (37) and 5 not accounted for.
 const IDLE_ONE: [Account; 3] = [
-    Account::new(256_921, 257_246, 1, 5).moved(77),
+    Account::new(256_921, 257_246, 1, 5)
+        .moved(TRY_FLAG_START)
+        .left(55),
     Account::new(0, 0, 0, 0),
     Account::new(0, 0, 0, 0),
 ];
 const IDLE_LONG: [Account; 3] = [
-    Account::new(485_529, 485_854, 1, 9).moved(77),
-    Account::new(118_125, 52_351, 0, 1).moved(-65_774),
-    Account::new(105_973, 106_263, 1, 1).moved(42),
+    Account::new(485_529, 485_854, 1, 9)
+        .moved(TRY_FLAG_START)
+        .left(55),
+    Account::new(118_125, 52_351, 0, 1).left(-65_774),
+    Account::new(105_973, 106_263, 1, 1)
+        .moved(TRY_FLAG_STEP)
+        .left(5),
 ];
 /// The final draw and the total of Try on a saved proof of one step and of the longest, measured. Both end at the first
 /// 2,000 T-state poll after the blit starts, so they are polled; the windows of `exact_saved` give the account of the total.

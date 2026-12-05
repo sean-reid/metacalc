@@ -15,15 +15,27 @@ use mcui::fold::fit_one;
 /// What one far call to the engine adds to a window: the crossing, measured with the site's load of IX gone.
 pub const CROSSING: u32 = 248;
 
-/// One window the move of the screen to its own page changed: what main (0c2aa26f) measures in it, what the branch
+/// What lib_shape's room check adds to a draw for each syntax node of a goal it builds.
+pub const SHAPE_NODE: i32 = 109;
+
+/// What the view check of the shared arrow routines adds to a move of the Hyps cursor inside the page.
+pub const VIEW_CHECK: i32 = 146;
+
+/// What eg_start spends on the try flag, and what a step of eg_apply does.
+pub const TRY_FLAG_START: i32 = 22;
+pub const TRY_FLAG_STEP: i32 = 37;
+
+/// What the landing's copy of the engine's 128 arities to APP_BUF + 72 adds to a window with one landing in it.
+pub const ARITY_COPY: i32 = 3_204;
+
+/// One window the move of the screen to its own page changed: what main (0c2aa26f) measured in it, what the branch
 /// measures, the engine calls it holds and the interrupts taken in it on the branch, all less the interrupt handlers
-/// and their acceptance. Main's count may differ: each run's own handlers are taken out of its figure. `moved` is what
-/// the head spends beyond main's figure and the calls times the crossing: the goal's token builder on the data page,
-/// whose far calls into the reader are gone, takes T-states out of each draw by the goal's syntax nodes, and a goal
-/// that holds an unknown is drawn where main drew the ellipsis row, which adds the draw of its leaves. A landing on a goal
-/// also resolves the goal's key for the candidate scan (eg_goal and eg_resolve: two more engine calls) and packs the
-/// engine's arities (a copy of 128 bytes and lib_pack), 10,747 T-states beyond the crossings on the fixture, and the Candidates draw lays out the
-/// list's rows.
+/// and their acceptance. Main's count may differ: each run's own handlers are taken out of its figure. The head less
+/// main is the calls times the crossing, the terms `moved` adds up and `left`: the part of the difference nothing here
+/// accounts for. The terms are SHAPE_NODE for each syntax node of a goal drawn and ARITY_COPY for each landing; the
+/// builder's far calls into the reader that the head no longer makes, a goal drawn where main drew the ellipsis row, the
+/// landing's resolve of the goal's key and lib_pack, the try flag of eg_start (22) and of a step of eg_apply (37), the
+/// candidate block's reset and the title patch are in `left` where they are in the window, none measured apart.
 #[derive(Clone, Copy)]
 pub struct Account {
     pub main: u32,
@@ -31,6 +43,7 @@ pub struct Account {
     pub calls: u32,
     pub interrupts: u32,
     pub moved: i32,
+    pub left: i32,
 }
 
 impl Account {
@@ -41,15 +54,25 @@ impl Account {
             calls,
             interrupts,
             moved: 0,
+            left: 0,
         }
     }
 
+    /// Adds a term the head spends beyond main's figure and the crossings that is accounted for.
     pub const fn moved(self, by: i32) -> Self {
-        Account { moved: by, ..self }
+        Account {
+            moved: self.moved + by,
+            ..self
+        }
     }
 
-    /// The head less main is the calls times the crossing and `moved`, the window made the calls and took the
-    /// interrupts the account states, and it cost the head's figure.
+    /// States the part of the difference that is not accounted for.
+    pub const fn left(self, by: i32) -> Self {
+        Account { left: by, ..self }
+    }
+
+    /// The head less main is the calls times the crossing, the terms and what is left, the window made the calls and took
+    /// the interrupts the account states, and it cost the head's figure.
     #[track_caller]
     pub fn holds(&self, what: &str, window: &Window) {
         self.holds_figures(what, window.exact(), window.calls, window.handled.taken);
@@ -58,15 +81,15 @@ impl Account {
     #[track_caller]
     pub fn holds_figures(&self, what: &str, cost: u32, calls: u32, interrupts: u32) {
         println!(
-            "{what}: {cost} T-states exact, main {}, {calls} calls, {interrupts} interrupts",
-            self.main
+            "{what}: {cost} T-states exact, main {}, {calls} calls, {interrupts} interrupts, left {}",
+            self.main, self.left
         );
         assert_eq!(calls, self.calls, "{what}: the engine calls");
         assert_eq!(interrupts, self.interrupts, "{what}: the interrupts taken");
         assert_eq!(
             i64::from(self.head) - i64::from(self.main),
-            i64::from(self.calls * CROSSING) + i64::from(self.moved),
-            "{what}: the head less main is the calls times {CROSSING} and what moved"
+            i64::from(self.calls * CROSSING) + i64::from(self.moved) + i64::from(self.left),
+            "{what}: the head less main is the calls times {CROSSING}, the terms and what is left"
         );
         assert_eq!(cost, self.head, "{what}: T-states");
     }
@@ -508,23 +531,29 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
         (
             "the view switch",
             switch,
-            Account::new(361_119, 376_372, 12, 7).moved(12_277),
+            Account::new(361_119, 376_372, 12, 7).left(12_277),
         ),
         (
             "a cursor move",
             step,
-            Account::new(44_531, 44_946, 1, 1).moved(167),
+            Account::new(44_531, 44_946, 1, 1)
+                .moved(VIEW_CHECK)
+                .left(21),
         ),
         (
             "a page move",
             page,
-            Account::new(212_576, 213_138, 5, 6).moved(-678),
+            Account::new(212_576, 213_138, 5, 6)
+                .moved(SHAPE_NODE)
+                .left(-787),
         ),
         ("a notice", notice, Account::new(118_567, 118_567, 0, 3)),
         (
             "CLEAR on the notice",
             back,
-            Account::new(417_393, 418_079, 12, 9).moved(-2_290),
+            Account::new(417_393, 418_079, 12, 9)
+                .moved(SHAPE_NODE)
+                .left(-2_399),
         ),
     ];
     for (what, got, account) in keys {

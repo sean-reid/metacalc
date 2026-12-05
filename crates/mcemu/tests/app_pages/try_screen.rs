@@ -7,7 +7,7 @@ use crate::list_rig::*;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_exact::exact_key;
-use crate::try_views::Account;
+use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE};
 use mcemu::{Machine, Stop};
 use mcui::Key;
 use mcui::canvas::STATEMENT_WIDTH;
@@ -548,14 +548,25 @@ fn try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing() {
     }
 }
 
-const FIXTURE_TRY: Account = Account::new(362_253, 388_393, 9, 6).moved(23_908);
-const FIXTURE_CLEAR: Account = Account::new(459_327, 470_871, 0, 9).moved(11_544);
-const RING_MEDIAN: Account = Account::new(577_568, 618_986, 9, 11).moved(39_186);
-const RING_WORST: Account = Account::new(889_704, 945_369, 9, 16).moved(53_433);
+const FIXTURE_TRY: Account = Account::new(362_253, 388_393, 9, 6)
+    .moved(ARITY_COPY)
+    .left(20_704);
+const FIXTURE_CLEAR: Account = Account::new(459_327, 470_871, 0, 9).left(11_544);
+const RING_MEDIAN: Account = Account::new(577_568, 618_986, 9, 11)
+    .moved(3 * SHAPE_NODE)
+    .moved(ARITY_COPY)
+    .left(35_655);
+const RING_WORST: Account = Account::new(889_704, 945_369, 9, 16)
+    .moved(10 * SHAPE_NODE)
+    .moved(ARITY_COPY)
+    .left(49_139);
 
 /// The same window less handlers and acceptance: main's figure, the head's and the engine calls (main's whole window
 /// is 2,042,441 T-states, 340 ms).
-const ISMND: Account = Account::new(2_009_288, 2_118_006, 9, 29).moved(106_486);
+const ISMND: Account = Account::new(2_009_288, 2_118_006, 9, 29)
+    .moved(36 * SHAPE_NODE)
+    .moved(ARITY_COPY)
+    .left(99_358);
 const SCREEN: &str = include_str!("../../../../app/src/screen_try.inc");
 
 /// A fresh Try on ismnd, assertion 3243 of ring and its slowest theorem to open, from the key to the end of the blit on

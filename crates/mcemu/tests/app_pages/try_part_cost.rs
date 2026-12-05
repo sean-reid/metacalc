@@ -14,7 +14,8 @@ use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_screen::*;
 use crate::try_views::{
-    Account, Window, in_hyps, timed_to_the_end_of_the_blit, views_built, walked,
+    Account, SHAPE_NODE, VIEW_CHECK, Window, in_hyps, timed_to_the_end_of_the_blit, views_built,
+    walked,
 };
 use mcui::Key;
 
@@ -190,40 +191,88 @@ fn the_moves_over_ring_theorem_with_most_hypotheses_cost_what_they_print() {
 /// The accounts of the ten moves over the theorem with more than a page of hypotheses and a one row goal, of the eight
 /// over the one with a two row goal, and of the ten over ovmpodxf, in the order `walk` presses them: main's figure,
 /// the head's, the engine calls and the interrupts taken, less the handlers and their acceptance. Every move
-/// inside the page takes one interrupt, the first Down on ovmpodxf too, and a scroll takes three.
+/// inside the page takes one interrupt, the first Down on ovmpodxf too, and a scroll takes four to seven.
 const MANY: [Account; 10] = [
-    Account::new(44_531, 44_946, 1, 1).moved(167),
-    Account::new(44_582, 44_997, 1, 1).moved(167),
-    Account::new(44_633, 45_048, 1, 1).moved(167),
-    Account::new(118_117, 118_867, 3, 4).moved(6),
-    Account::new(44_628, 45_043, 1, 1).moved(167),
-    Account::new(44_577, 44_992, 1, 1).moved(167),
-    Account::new(44_526, 44_941, 1, 1).moved(167),
-    Account::new(117_524, 118_290, 3, 4).moved(22),
-    Account::new(114_382, 115_132, 3, 4).moved(6),
-    Account::new(114_604, 115_370, 3, 4).moved(22),
+    Account::new(44_531, 44_946, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(44_582, 44_997, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(44_633, 45_048, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(118_117, 118_867, 3, 4).left(6),
+    Account::new(44_628, 45_043, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(44_577, 44_992, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(44_526, 44_941, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(117_524, 118_290, 3, 4).left(22),
+    Account::new(114_382, 115_132, 3, 4).left(6),
+    Account::new(114_604, 115_370, 3, 4).left(22),
 ];
 const TWO: [Account; 8] = [
-    Account::new(44_579, 44_994, 1, 1).moved(167),
-    Account::new(44_630, 45_045, 1, 1).moved(167),
-    Account::new(178_030, 178_245, 3, 5).moved(-529),
-    Account::new(44_625, 45_040, 1, 1).moved(167),
-    Account::new(44_574, 44_989, 1, 1).moved(167),
-    Account::new(178_006, 178_237, 3, 5).moved(-513),
-    Account::new(175_118, 175_333, 3, 5).moved(-529),
-    Account::new(175_086, 175_317, 3, 5).moved(-513),
+    Account::new(44_579, 44_994, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(44_630, 45_045, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(178_030, 178_245, 3, 5)
+        .moved(SHAPE_NODE)
+        .left(-638),
+    Account::new(44_625, 45_040, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(44_574, 44_989, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(178_006, 178_237, 3, 5)
+        .moved(SHAPE_NODE)
+        .left(-622),
+    Account::new(175_118, 175_333, 3, 5)
+        .moved(SHAPE_NODE)
+        .left(-638),
+    Account::new(175_086, 175_317, 3, 5)
+        .moved(SHAPE_NODE)
+        .left(-622),
 ];
 const OVMPODXF: [Account; 10] = [
-    Account::new(44_534, 44_949, 1, 1).moved(167),
-    Account::new(44_585, 45_000, 1, 1).moved(167),
-    Account::new(44_636, 45_051, 1, 1).moved(167),
-    Account::new(230_218, 230_008, 3, 6).moved(-954),
-    Account::new(44_631, 45_046, 1, 1).moved(167),
-    Account::new(44_580, 44_995, 1, 1).moved(167),
-    Account::new(44_529, 44_944, 1, 1).moved(167),
-    Account::new(314_668, 314_483, 3, 7).moved(-929),
-    Account::new(227_306, 227_096, 3, 6).moved(-954),
-    Account::new(311_748, 311_563, 3, 7).moved(-929),
+    Account::new(44_534, 44_949, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(44_585, 45_000, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(44_636, 45_051, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(230_218, 230_008, 3, 6)
+        .moved(2 * SHAPE_NODE)
+        .left(-1_172),
+    Account::new(44_631, 45_046, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(44_580, 44_995, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(44_529, 44_944, 1, 1)
+        .moved(VIEW_CHECK)
+        .left(21),
+    Account::new(314_668, 314_483, 3, 7)
+        .moved(3 * SHAPE_NODE)
+        .left(-1_256),
+    Account::new(227_306, 227_096, 3, 6)
+        .moved(2 * SHAPE_NODE)
+        .left(-1_172),
+    Account::new(311_748, 311_563, 3, 7)
+        .moved(3 * SHAPE_NODE)
+        .left(-1_256),
 ];
 
 /// Where the T-states of ovmpodxf's Up that scrolls go: the key and the draw traced by routine, and the blit timed.

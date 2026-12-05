@@ -104,6 +104,9 @@ fn a_saved_proof_needs_8550_bytes_free_and_a_short_log_is_grown_to_304_before_th
             assert_eq!(work.data.len(), WORK);
             assert_eq!(after.free, 1);
             if real {
+                // The log's growth by 204 bytes moves the filler the test leaves above it, which is 864 bytes
+                // smaller now that the free room asked for is 864 bytes more: 24 T-states a byte, 20,736 less
+                // than 473,908. A log of 304 bytes grows nothing and stays 50,591.
                 let header = if log_len == 304 { 50_591 } else { 453_172 };
                 pinned(&format!("ts_open saved ({log_len})"), back.tstates, header);
             }
