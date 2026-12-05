@@ -7,12 +7,16 @@ use crate::stubs_job::{defined, instruction, source};
 use std::collections::BTreeSet;
 
 /// The files of page 4's code that the scan reads, written here and not read from page_try.inc.
-pub const SCANNED: [&str; 10] = [
+pub const SCANNED: [&str; 14] = [
     "try_session.inc",
+    "try_vars.inc",
     "screen_try.inc",
     "screen_try_key.inc",
     "screen_try_step.inc",
+    "screen_try_apply.inc",
     "screen_try_replay.inc",
+    "screen_try_scan.inc",
+    "screen_try_list.inc",
     "screen_try_draw.inc",
     "screen_try_hyps.inc",
     "screen_try_part.inc",
@@ -26,7 +30,7 @@ const STUBS_FILE: &str = "far_eg.inc";
 const FAR_CALL_FILE: &str = "farcall.inc";
 
 /// The calls, jumps and djnz the scan follows in page 4's files.
-const SCANNED_OPERANDS: usize = 409;
+const SCANNED_OPERANDS: usize = 487;
 
 /// Lines (file, line number, the reason) allowed to jump through a register, restart or make a bcall. None is.
 const ALLOWED_JUMPS: [(&str, usize, &str); 0] = [];
@@ -77,6 +81,7 @@ fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
     }
     let page4_end = 0x4000 + built.used[4] as u16;
     let (mut scanned, mut eg, mut reader) = (0, BTreeSet::new(), BTreeSet::new());
+    let mut builder_calls = 0;
     for (file, body) in &bodies {
         let mut pushed: Option<usize> = None;
         for (n, line) in body.lines().enumerate() {
@@ -134,6 +139,9 @@ fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
             if let Some(name) = target.strip_prefix("tyf_eg_") {
                 eg.insert(name.to_string());
             }
+            if target == "tyf_try_tokens" {
+                builder_calls += 1;
+            }
             if target.starts_with("tyf_lib_") {
                 reader.insert(target.to_string());
             }
@@ -146,21 +154,21 @@ fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
     assert_eq!(called, all, "the screen calls every engine stub");
     let readers: BTreeSet<String> = [
         "tyf_lib_conclusion",
+        "tyf_lib_pack",
         "tyf_lib_record",
-        "tyf_lib_shape",
-        "tyf_lib_symbol_counts",
+        "tyf_lib_scan",
         "tyf_lib_symbol_name",
-        "tyf_lib_syntax",
     ]
     .map(String::from)
     .into();
     assert_eq!(reader, readers, "the reader stubs the screen calls");
+    assert_eq!(builder_calls, 1, "the screen calls the token builder once");
 }
 
 /// eg_wrappers.inc is, for each name of the list in turn, `tyw_eg_<name>:`, `ld ix, (TY_BASE)` and `jp eg_<name>`, and
 /// nothing else but comments.
 #[test]
-fn the_wrappers_file_names_nothing_but_ty_base_and_the_sixteen_entries() {
+fn the_wrappers_file_names_nothing_but_ty_base_and_the_eighteen_entries() {
     let text = source("eg_wrappers.inc");
     let mut code = text
         .lines()

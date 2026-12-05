@@ -61,6 +61,7 @@ pub struct Trial<'a> {
     finish: Finish,
     finish_cap: usize,
     finish_on: bool,
+    candidate_order: AutoOrder,
     work: usize,
     frames: usize,
     barred: HashSet<StmtId>,
@@ -85,6 +86,7 @@ impl<'a> Trial<'a> {
             finish: Finish::default(),
             finish_cap: MAX_ASSIGNS,
             finish_on: true,
+            candidate_order: AutoOrder::Candidates,
             work: 0,
             frames: 0,
             barred: HashSet::new(),
@@ -221,6 +223,7 @@ impl<'a> Trial<'a> {
         fresh.barred.clone_from(&self.barred);
         fresh.finish_cap = self.finish_cap;
         fresh.finish_on = self.finish_on;
+        fresh.candidate_order = self.candidate_order;
         fresh.replay(&self.log[..at]).map_err(|(_, e)| e)?;
         *self = fresh;
         Ok(goal)

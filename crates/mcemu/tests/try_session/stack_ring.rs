@@ -140,9 +140,17 @@ fn report(real: bool) {
     spread("tyf_eg_goal", &[(16, 3049)]);
     spread("tyf_eg_hyp", &[(20, 1597)]);
     spread("tyf_eg_resolve", &[(22, 1452), (28, 1597)]);
-    spread(
-        "tyf_lib_conclusion",
-        &[(26, 1451), (28, 1), (30, 23), (32, 1574)],
+    spread("tyf_try_tokens", &[(26, 1451), (28, 24), (32, 1574)]);
+    let d = &swept.by_stub["tyf_try_tokens"];
+    assert_eq!((d.bytes, d.theorems[0].as_str()), (32, "mp2"));
+    assert_eq!(
+        d.chain.crossings(),
+        ["entry>try", "try>reader"],
+        "the builder's crossing is open at its deepest"
+    );
+    assert!(
+        d.chain.deepest.starts_with("reader:"),
+        "the builder is deepest inside the reader"
     );
     for (stub, bytes, first) in [
         ("tyf_eg_goal", 16, "mp2"),

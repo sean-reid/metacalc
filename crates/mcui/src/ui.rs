@@ -191,6 +191,76 @@ impl Ui {
         self.proofs.set_listless(on);
     }
 
+    /// Whether the proving screen searches and draws the candidates and Apply acts. Set it before
+    /// opening a proof.
+    #[doc(hidden)]
+    pub fn set_search(&mut self, on: bool) {
+        self.proofs.set_search(on);
+    }
+
+    /// Whether a step that leaves no goal open runs the finish. Set it before opening a proof.
+    #[doc(hidden)]
+    pub fn set_finish(&mut self, on: bool) {
+        self.proofs.set_finish(on);
+    }
+
+    /// Whether the keys Auto and Tree are built. Set it before opening a proof.
+    #[doc(hidden)]
+    pub fn set_keys(&mut self, on: bool) {
+        self.proofs.set_keys(on);
+    }
+
+    /// Whether the candidates are listed in database order, not section order. Set it before
+    /// opening a proof.
+    #[doc(hidden)]
+    pub fn set_database_order(&mut self, on: bool) {
+        self.proofs.set_database_order(on);
+    }
+
+    /// Whether every landing of a proving screen starts with its list still filling, nothing found
+    /// and no busy mark in the title. Set it before opening a proof.
+    #[doc(hidden)]
+    pub fn set_lagging(&mut self, on: bool) {
+        self.proofs.set_lagging(on);
+    }
+
+    /// Whether the title shows the busy mark on the proving screen on top while its list is filling;
+    /// without it the title shows the open count, as the calculator's does before the scan's first
+    /// slice.
+    #[doc(hidden)]
+    pub fn set_filling_mark(&mut self, on: bool) {
+        if let Some(Screen::Proving(screen)) = self.stack.last_mut() {
+            screen.set_filling_mark(on);
+        }
+    }
+
+    /// Whether the candidate rows carry the mark of an unchecked or failed theorem. Set it before
+    /// opening a proof.
+    #[doc(hidden)]
+    pub fn set_marks(&mut self, on: bool) {
+        self.proofs.set_marks(on);
+    }
+
+    /// Draws the candidate list of the proving screen on top as one that is still filling: the
+    /// first `rows` of it and the busy mark in the title, and the cursor and Apply act inside them.
+    /// `None` is the whole list.
+    #[doc(hidden)]
+    pub fn set_filling(&mut self, rows: Option<usize>) {
+        if let Some(Screen::Proving(screen)) = self.stack.last_mut() {
+            screen.set_filling(rows);
+        }
+    }
+
+    /// Every candidate of the goal on the proving screen on top: label, goals it would leave and the
+    /// mark's glyph. Empty for a goal that is a bare unknown and for any other screen.
+    #[doc(hidden)]
+    pub fn candidates(&self) -> Vec<(String, usize, Option<char>)> {
+        match self.stack.last() {
+            Some(Screen::Proving(screen)) => screen.candidate_rows(),
+            _ => Vec::new(),
+        }
+    }
+
     /// Hands back a proof saved earlier; the proving screen of its theorem opens on it. The
     /// status table's count of proofs is taken to include it already.
     pub fn restore_proof(&mut self, proof: SavedProof) -> Result<(), RestoreError> {
@@ -204,7 +274,7 @@ impl Ui {
         if theorem >= lib.len() {
             return Err(RestoreError::NoSuchTheorem);
         }
-        Editor::start(lib, theorem, Some(&proof), self.proofs.listless())
+        Editor::start(lib, theorem, Some(&proof), self.proofs.model())
             .map_err(RestoreError::Unreadable)?;
         self.proofs.restore(proof)
     }
@@ -294,6 +364,24 @@ impl Ui {
             .last()
             .expect("a screen is always open")
             .state(&ctx)
+    }
+
+    /// The tokens of the goal on the proving screen, typecode first.
+    #[doc(hidden)]
+    pub fn goal_tokens(&self) -> Option<Vec<String>> {
+        self.stack.last()?.goal_tokens()
+    }
+
+    /// The bytes of the goal on the proving screen as the engine writes its term.
+    #[doc(hidden)]
+    pub fn goal_term_bytes(&self) -> Option<usize> {
+        self.stack.last()?.goal_term_bytes()
+    }
+
+    /// Whether the goal on the proving screen is drawn with a node folded.
+    #[doc(hidden)]
+    pub fn goal_folded(&self) -> Option<bool> {
+        self.stack.last()?.goal_folded()
     }
 
     /// How many screens are open, the libraries screen included.

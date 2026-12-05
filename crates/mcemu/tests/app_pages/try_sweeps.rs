@@ -54,7 +54,7 @@ pub fn roots(sweep: &Sweep, real: bool, ns: &[usize], want: &Kinds) {
 }
 
 /// The AppVar `name` deleted from wherever the shell waits.
-fn delete(w: &mut Walker, name: &str) {
+pub fn delete(w: &mut Walker, name: &str) {
     let f = os_run(w, &["ts_os_find"], name, [0x1234, 0x1234, 0]);
     os_run(w, &["ts_os_delete"], name, [f.bc, f.de, f.hl]);
     assert!(appvar(w, name).is_none(), "{name} is deleted");
@@ -198,7 +198,7 @@ pub fn visit(
             None => walker.insert(opened_on(sweep.built, real, sweep.stage(), n)),
             Some(w) => {
                 w.back();
-                w.list.ui.set_listless(true);
+                crate::theorem_rig::calculator_model(&mut w.list.ui);
                 w.hold_preview();
                 w.goto(n);
                 w.hold_preview();

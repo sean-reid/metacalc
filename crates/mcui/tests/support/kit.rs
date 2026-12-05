@@ -67,6 +67,16 @@ ${ tt.1 $e |- ch $.
    tt $p |- ( ph -> ( ps -> ch ) ) $= wph wps wch wi wps wch tt.1 axs axs $. $}
 ";
 
+/// Writes the sum of every byte but the sum's own two into `bytes`.
+pub fn summed(mut bytes: Vec<u8>) -> Vec<u8> {
+    let sum = [&bytes[..14], &bytes[16..]]
+        .concat()
+        .iter()
+        .fold(0u16, |a, &b| a.wrapping_add(u16::from(b)));
+    bytes[14..16].copy_from_slice(&sum.to_le_bytes());
+    bytes
+}
+
 pub fn pack(src: &str) -> Vec<u8> {
     let bytes = pack_all(&db(src)).expect("the library packs");
     library::check(&bytes).expect("the kernel accepts the library");

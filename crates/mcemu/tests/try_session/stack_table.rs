@@ -31,7 +31,7 @@ pub const TABLE: &[Row] = &[
         1,
         [
             (30, "draw:tf_run_text[entry>try,try>draw]"),
-            (40, "os[entry>try,try>entry]"),
+            (42, "os[entry>try,try>entry]"),
         ],
     ),
     (
@@ -217,6 +217,30 @@ pub const TABLE: &[Row] = &[
         ],
     ),
     (
+        "key, arrow in Candidates",
+        1,
+        [
+            (28, "os[entry>try,try>entry]"),
+            (42, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, Aply",
+        1,
+        [
+            (30, "reader:lr_overlap[entry>try,try>kernel,kernel>reader]"),
+            (42, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "draw, after Aply",
+        1,
+        [
+            (30, "draw:tf_run_text[entry>try,try>draw]"),
+            (42, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
         "idle, a replay of 1 step, slice 1",
         1,
         [
@@ -341,6 +365,7 @@ const DRAW: &str = include_str!("../../../../app/src/screen_try_draw.inc");
 const PART: &str = include_str!("../../../../app/src/screen_try_part.inc");
 const STEP: &str = include_str!("../../../../app/src/screen_try_step.inc");
 const REPLAY: &str = include_str!("../../../../app/src/screen_try_replay.inc");
+const APPLY: &str = include_str!("../../../../app/src/screen_try_apply.inc");
 
 /// A header with its comment marks and line breaks taken out.
 fn flat(text: &str) -> String {
@@ -386,7 +411,11 @@ fn the_headers_state_the_stack_the_table_measures() {
         assert!(screen.contains(&want), "screen_try.inc lacks: {want}");
     }
     let (cand, hyps) = (b("draw, Candidates"), b("draw, Hyps"));
-    assert_eq!(b("draw, after Use"), cand, "the Candidates draw after Use");
+    assert_eq!(
+        b("draw, after Use"),
+        (cand.0, 40),
+        "the draw after Use: as the Candidates draw on the stub OS, and on the reference OS without the list's rows"
+    );
     let want = format!(
         "{} bytes on the stub OS and {} on the reference OS in the Candidates view, {} and {} in the Hyps view,",
         cand.0, cand.1, hyps.0, hyps.1
@@ -419,6 +448,25 @@ fn the_headers_state_the_stack_the_table_measures() {
     assert!(
         flat(STEP).contains(&want),
         "screen_try_step.inc lacks: {want}"
+    );
+    assert_eq!(
+        b("key, arrow in Candidates"),
+        b("key, arrow a scroll"),
+        "an arrow in either view"
+    );
+    let aply = b("key, Aply");
+    let want = format!(
+        "{} bytes on the stub OS and {} on the reference OS at the deepest instruction",
+        aply.0, aply.1
+    );
+    assert!(
+        flat(APPLY).contains(&want),
+        "screen_try_apply.inc lacks: {want}"
+    );
+    assert_eq!(
+        b("draw, after Aply"),
+        cand,
+        "the draw after Aply is the Candidates draw"
     );
     let (applies, lands) = (
         b("idle, a replay of 1 step, slice 1"),

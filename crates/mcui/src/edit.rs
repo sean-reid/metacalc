@@ -3,9 +3,9 @@
 
 use crate::data::{Lib, PROVABLE};
 use crate::expr::{Expr, Shape};
-use crate::proofs::SavedProof;
+use crate::proofs::{Model, SavedProof};
 use crate::status::Mark;
-use mcedit::{Act, AutoOutcome, Candidates, Error, GoalId, Head, Saved, TermId, Trial};
+use mcedit::{Act, AutoOrder, AutoOutcome, Candidates, Error, GoalId, Head, Saved, TermId, Trial};
 use mcpack::mm::StmtId;
 use std::collections::{HashMap, HashSet};
 
@@ -26,12 +26,16 @@ pub enum Picks {
     Unknown,
     /// No search was made, so there is nothing to draw.
     Hidden,
+    /// The goal's term is past what the calculator holds for a search, so its list is empty and drawn blank.
+    Unscanned,
     List(Vec<Pick>),
 }
 
 pub struct Hyp {
     pub id: StmtId,
     pub expr: Expr,
+    /// The bytes of its term as the engine writes it.
+    pub bytes: usize,
 }
 
 /// How a goal of the tree stands.
@@ -61,6 +65,8 @@ pub struct Snap {
     /// Nothing is open and no unknown is left.
     pub finished: bool,
     pub goal_expr: Option<Expr>,
+    /// The bytes of the goal's term as the engine writes it.
+    pub goal_bytes: Option<usize>,
     pub picks: Picks,
 }
 
@@ -75,8 +81,8 @@ pub struct Editor {
     undone: usize,
     /// The assertions no step may use, with the mark the list shows beside each.
     barred: HashMap<StmtId, Mark>,
-    /// Whether the candidates are left unsearched.
-    listless: bool,
+    /// Whether the candidates are searched.
+    search: bool,
 }
 
 const TOO_LARGE: &str = "Its proof is too large";
@@ -115,13 +121,13 @@ fn rests_on(trial: &Trial<'_>, rejected: &HashSet<StmtId>) -> bool {
 
 impl Editor {
     /// A trial on theorem `theorem` of `lib`: a new one, or the one `saved` holds. Also gives the
-    /// goal that was on screen when it was saved. With `listless` the finish is off and `snap`
-    /// searches no candidates.
+    /// goal that was on screen when it was saved. `model` says whether the finish runs, whether
+    /// `snap` searches candidates and in what order they are listed.
     pub fn start(
         lib: &Lib,
         theorem: usize,
         saved: Option<&SavedProof>,
-        listless: bool,
+        model: Model,
     ) -> Result<(Editor, Option<GoalId>), &'static str> {
         if !lib.is_theorem(theorem) {
             return Err("an axiom has no proof");
@@ -143,7 +149,7 @@ impl Editor {
         let id = lib.stmt_of(theorem).ok_or("the library does not export")?;
         let (mut trial, screen) = match saved {
             Some(saved) => {
-                Trial::open_with(catalog, &saved.bytes, !listless).map_err(|e| match e {
+                Trial::open_with(catalog, &saved.bytes, model.finish).map_err(|e| match e {
                     Error::Saved(Saved::Library) => "the library has changed",
                     Error::Cap(_) | Error::TooLarge => "its statement is too large",
                     _ => "the saved proof is damaged",
@@ -154,9 +160,7 @@ impl Editor {
                     Error::Cap(_) | Error::TooLarge => "its statement is too large",
                     _ => "it proves a syntax statement",
                 })?;
-                if listless {
-                    trial.set_finish(false);
-                }
+                trial.set_finish(model.finish);
                 (trial, None)
             }
         };
@@ -168,13 +172,16 @@ impl Editor {
         }
         let barred = barred(lib);
         trial.bar(barred.keys().copied());
+        if model.database {
+            trial.set_candidate_order(AutoOrder::Database);
+        }
         let editor = Editor {
             replayed: trial.log().len(),
             trial,
             lead: lib.statement(theorem).conclusion.lead.clone(),
             undone: 0,
             barred,
-            listless,
+            search: model.search,
         };
         Ok((editor, screen))
     }
@@ -207,8 +214,25 @@ impl Editor {
             .map(|&(id, term)| Hyp {
                 id,
                 expr: self.expr(term),
+                bytes: self.term_bytes(term),
             })
             .collect()
+    }
+
+    /// The bytes the engine writes for a term: one for each node, a variable included, and two for an unbound unknown.
+    fn term_bytes(&self, term: TermId) -> usize {
+        let store = self.trial.session().store();
+        match store.head(term) {
+            Some(Head::Meta(_)) => 2,
+            Some(Head::App(_)) => {
+                1 + store
+                    .children(term)
+                    .iter()
+                    .map(|&kid| self.term_bytes(kid))
+                    .sum::<usize>()
+            }
+            _ => 1,
+        }
     }
 
     fn expr(&self, term: TermId) -> Expr {
@@ -315,7 +339,13 @@ impl Editor {
             .filter(|&g| session.is_open(g))
             .or_else(|| self.trial.following(after));
         let picks = match goal {
-            Some(_) if self.listless => Picks::Hidden,
+            Some(_) if !self.search => Picks::Hidden,
+            Some(g)
+                if self.term_bytes(self.trial.session().goal(g).expect("open goal").term)
+                    > crate::caps::MAX_TERM_BYTES =>
+            {
+                Picks::Unscanned
+            }
             Some(g) => match self.trial.candidates(g, CANDIDATES) {
                 Ok(Candidates::List(found)) => Picks::List(
                     found
@@ -338,6 +368,8 @@ impl Editor {
             finished: self.trial.finished(),
             goal_expr: goal
                 .map(|g| self.expr(self.trial.session().goal(g).expect("open goal").term)),
+            goal_bytes: goal
+                .map(|g| self.term_bytes(self.trial.session().goal(g).expect("open goal").term)),
             picks,
         }
     }

@@ -39,7 +39,13 @@ fn every(watch: &mut Watch, rig: &mut Rig, tag: &str, buf: u16, want: Option<u8>
         ("LIB_TREE", at(index, 0)),
         ("LIB_TREE", at(0, 0x7000)),
         ("LIB_SHAPES", Regs::default()),
-        ("LIB_SHAPE", at(index, 0)),
+        (
+            "LIB_SHAPE",
+            Regs {
+                bc: 255,
+                ..at(index, 0)
+            },
+        ),
         ("LIB_ARITIES", at(index, 0x100)),
     ] {
         let status = watch.call(rig, &format!("{tag}: {target}"), target, regs);
@@ -64,6 +70,7 @@ fn every_status_of_every_section_routine_comes_with_matching_flags() {
         let state = rig.label("LIB_STATE");
         let regs = Regs {
             de: state,
+            bc: if target == "LIB_SHAPE" { 255 } else { 0 },
             ..Regs::default()
         };
         assert_eq!(watch.call(&mut rig, "state buffer", target, regs), ST_ARG);
@@ -112,6 +119,7 @@ fn every_status_of_every_section_routine_comes_with_matching_flags() {
     }
     let shape = Regs {
         de: BUF,
+        bc: 255,
         ..Regs::default()
     };
     assert_eq!(

@@ -16,8 +16,11 @@ pub const PROG_PTR: u16 = 0x9830;
 pub const SYM_TABLE: u16 = 0xFE66;
 pub const APPVAR: u8 = 0x15;
 pub const OVERHEAD: usize = 15;
-pub const NEW_NEEDS: usize = 7670 + 304 + 2 * OVERHEAD + 1;
-pub const SAVED_NEEDS: usize = 7670 + OVERHEAD + 1;
+/// MCWORK: the engine's 7,670 bytes and the Try screen's block of 864.
+pub const WORK: usize = 7670 + 864;
+pub const NEW_NEEDS: usize = WORK + 304 + 2 * OVERHEAD + 1;
+pub const SAVED_NEEDS: usize = WORK + OVERHEAD + 1;
+const _: () = assert!(NEW_NEEDS == 8_869 && SAVED_NEEDS == 8_550);
 
 pub fn built() -> &'static Built {
     static BUILT: OnceLock<&'static Built> = OnceLock::new();
@@ -213,36 +216,68 @@ pub fn pinned(what: &str, measured: u32, header: u32) {
 /// What one far call across the Try page's boundary to the engine's page costs, in T-states.
 pub const CROSSING: u32 = 248;
 
-/// One window whose cost the move of the Try screen to its own page changed: what main (0c2aa26f) measures in the
-/// same window, what the branch (78458929) measures, and the engine calls the window holds.
+/// What the stub OS's create spends filling the 864 bytes the Try screen's block adds to MCWORK: `ldir` at 24 T-states a byte.
+pub const MCWORK_FILL: i32 = 20_736;
+
+/// What eg_start spends on the try flag.
+pub const TRY_FLAG_START: i32 = 22;
+
+/// What the landing's copy of the engine's 128 arities to APP_BUF + 72 adds to a window with one landing in it.
+pub const ARITY_COPY: i32 = 3_204;
+
+/// One window whose cost the screen's pages measure: what main measured, the head's figure, the calls the window holds,
+/// the terms accounted for and what is left. The head less main is the calls times the crossing, the terms and `left`.
 #[derive(Clone, Copy)]
 pub struct Account {
     pub main: u32,
     pub head: u32,
     pub calls: u32,
+    pub moved: i32,
+    pub left: i32,
 }
 
 impl Account {
     pub const fn new(main: u32, head: u32, calls: u32) -> Self {
-        Account { main, head, calls }
+        Account {
+            main,
+            head,
+            calls,
+            moved: 0,
+            left: 0,
+        }
     }
 
-    /// The head less main is the calls times the crossing exactly, the calls counted in the window are those the
-    /// account states, and the window costs the head's figure.
+    /// Adds a term the head spends beyond main's figure and the crossings that is accounted for.
+    pub const fn moved(self, by: i32) -> Self {
+        Account {
+            moved: self.moved + by,
+            ..self
+        }
+    }
+
+    /// States the part of the difference that is not accounted for: in the landing's windows the resolve of the goal's key
+    /// and lib_pack, the candidate block's reset and the rest of a landing, and where a draw builds its tokens on the data
+    /// page the far calls into the reader it no longer makes.
+    pub const fn left(self, by: i32) -> Self {
+        Account { left: by, ..self }
+    }
+
+    /// The head less main is the calls times the crossing, the terms and what is left, the calls counted in the window are
+    /// those the account states, and the window costs the head's figure.
     #[track_caller]
     pub fn holds(&self, what: &str, measured: u32, counted: u32) {
         println!(
-            "{what}: {measured} T-states, main {}, {} calls",
-            self.main, counted
+            "{what}: {measured} T-states, main {}, {} calls, left {}",
+            self.main, counted, self.left
         );
         assert_eq!(
             counted, self.calls,
             "{what}: the engine calls in the window"
         );
         assert_eq!(
-            self.head - self.main,
-            self.calls * CROSSING,
-            "{what}: the head less main is the calls times {CROSSING}"
+            i64::from(self.head) - i64::from(self.main),
+            i64::from(self.calls * CROSSING) + i64::from(self.moved) + i64::from(self.left),
+            "{what}: the head less main is the calls times {CROSSING}, the terms and what is left"
         );
         assert_eq!(measured, self.head, "{what}: T-states measured");
     }

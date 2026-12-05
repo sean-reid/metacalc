@@ -8,13 +8,14 @@ use crate::stubs_job::{defined, source};
 use crate::stubs_scan::SCANNED;
 
 /// The engine's entries the Try screen calls, by the name after `eg_`, written here and not read from the app.
-pub const ENTRIES: [&str; 16] = [
+pub const ENTRIES: [&str; 18] = [
     "start",
     "open",
     "replay",
     "undo",
     "save",
     "restore",
+    "apply",
     "close",
     "log_start",
     "log_append",
@@ -25,6 +26,7 @@ pub const ENTRIES: [&str; 16] = [
     "counts",
     "resolve",
     "unbound",
+    "try",
 ];
 
 /// The word the wrappers load IX from: TRY_VARS (89CBh) and 2.
@@ -59,7 +61,7 @@ fn named(built: &Built, prefix: &str) -> Vec<String> {
 
 /// Every stub and wrapper the app has is on the list, and every name of the list has a stub, a wrapper and an entry.
 #[test]
-fn the_apps_engine_stubs_and_wrappers_are_the_sixteen_of_the_list() {
+fn the_apps_engine_stubs_and_wrappers_are_the_eighteen_of_the_list() {
     let built = with_library();
     let mut want: Vec<String> = ENTRIES.iter().map(|e| e.to_string()).collect();
     want.sort_unstable();
@@ -120,14 +122,15 @@ fn each_engine_stub_loads_its_wrapper_which_loads_ix_and_jumps_to_its_entry() {
     }
 }
 
-/// The two reader stubs of page 4 load their routine and go through far_page2.
+/// The two stubs of far_eg.inc that reach the data page, the reader's record and the goal's token builder, load their
+/// routine and go through far_page2.
 #[test]
-fn page_4s_two_reader_stubs_load_their_routine_and_go_through_far_page2() {
+fn page_4s_record_and_token_builder_stubs_load_their_routine_and_go_through_far_page2() {
     let built = with_library();
     let pages = mcemu::decode_app(&built.file).unwrap();
     for (stub_name, routine) in [
         ("tyf_lib_record", "lib_record"),
-        ("tyf_lib_symbol_counts", "lib_symbol_counts"),
+        ("tyf_try_tokens", "try_tokens"),
     ] {
         let at = usize::from(built.label(stub_name) - 0x4000);
         assert_eq!(
@@ -172,7 +175,7 @@ const TRY_PAGE_INDEX: usize = 4;
 
 /// Every FAR_JUMP_ line of page 4's sources in the order the scan reads them, with the label before it, the macro's page
 /// and the routine it names, written here and not read from the sources.
-const FAR_JUMPS: [(&str, &str, &str); 51] = [
+const FAR_JUMPS: [(&str, &str, &str); 54] = [
     ("ts_far_find", "ENTRY", "ts_os_find"),
     ("ts_far_enough", "ENTRY", "ts_os_enough"),
     ("ts_far_create", "ENTRY", "ts_os_create"),
@@ -197,8 +200,6 @@ const FAR_JUMPS: [(&str, &str, &str); 51] = [
     ("tyf_fm_clip", "DRAW", "fm_clip"),
     ("tyf_fm_draw", "DRAW", "fm_draw"),
     ("tyf_fm_statement", "DRAW", "fm_statement"),
-    ("tyf_lib_syntax", "DATA", "lib_syntax"),
-    ("tyf_lib_shape", "DATA", "lib_shape"),
     ("tyf_lib_conclusion", "DATA", "lib_conclusion"),
     ("tyf_lib_symbol_name", "DATA", "lib_symbol_name"),
     ("tyf_label", "ENTRY", "list_label_text"),
@@ -206,12 +207,14 @@ const FAR_JUMPS: [(&str, &str, &str); 51] = [
     ("tyf_dec", "ENTRY", "app_dec16"),
     ("tyf_push", "ENTRY", "screen_push_param"),
     ("tyf_store_get", "ENTRY", "store_get"),
+    ("tyf_ui_list_row", "DRAW", "ui_list_row"),
     ("tyf_eg_start", "KERNEL", "tyw_eg_start"),
     ("tyf_eg_open", "KERNEL", "tyw_eg_open"),
     ("tyf_eg_replay", "KERNEL", "tyw_eg_replay"),
     ("tyf_eg_undo", "KERNEL", "tyw_eg_undo"),
     ("tyf_eg_save", "KERNEL", "tyw_eg_save"),
     ("tyf_eg_restore", "KERNEL", "tyw_eg_restore"),
+    ("tyf_eg_apply", "KERNEL", "tyw_eg_apply"),
     ("tyf_eg_close", "KERNEL", "tyw_eg_close"),
     ("tyf_eg_log_start", "KERNEL", "tyw_eg_log_start"),
     ("tyf_eg_log_append", "KERNEL", "tyw_eg_log_append"),
@@ -222,8 +225,11 @@ const FAR_JUMPS: [(&str, &str, &str); 51] = [
     ("tyf_eg_counts", "KERNEL", "tyw_eg_counts"),
     ("tyf_eg_resolve", "KERNEL", "tyw_eg_resolve"),
     ("tyf_eg_unbound", "KERNEL", "tyw_eg_unbound"),
+    ("tyf_eg_try", "KERNEL", "tyw_eg_try"),
     ("tyf_lib_record", "DATA", "lib_record"),
-    ("tyf_lib_symbol_counts", "DATA", "lib_symbol_counts"),
+    ("tyf_lib_scan", "DATA", "lib_scan"),
+    ("tyf_lib_pack", "DATA", "lib_pack"),
+    ("tyf_try_tokens", "DATA", "try_tokens"),
 ];
 
 /// The far entry each FAR_JUMP_ macro writes.

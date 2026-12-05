@@ -283,23 +283,32 @@ twin!(
 );
 
 const FOLLOWING: Account = Account::new(1_300, 1_300, 0);
+/// Main's figures for Use, the save, the close, the append, the draw after Use, Undo, CLEAR with a step and the putaway.
+/// Use's `left` (455) holds the step's try flag (37), the shared tail (95) and the landing's two cursor bytes (44) that the
+/// commits that added them measured, and 279 not accounted for; the draw after Use has 51 not accounted for. Undo's window
+/// is a landing: ARITY_COPY is its term and 7,548 is the landing's resolve of the goal's key, lib_pack and the block's reset
+/// (7,543 in the enter of screen.rs) and 5 more, not split.
 const STUB_ACCOUNTS: [Account; 8] = [
-    Account::new(96_168, 97_656, 6),
+    Account::new(96_168, 98_111, 6).left(455),
     Account::new(80_505, 80_505, 0),
     Account::new(4_996, 4_996, 0),
     Account::new(665, 665, 0),
-    Account::new(106_915, 107_659, 3),
-    Account::new(89_834, 90_330, 2),
+    Account::new(106_915, 107_710, 3).left(51),
+    Account::new(89_834, 101_578, 4)
+        .moved(ARITY_COPY)
+        .left(7_548),
     Account::new(22_081, 22_081, 0),
     Account::new(21_842, 21_842, 0),
 ];
 const REAL_ACCOUNTS: [Account; 8] = [
-    Account::new(102_052, 103_540, 6),
+    Account::new(102_052, 103_995, 6).left(455),
     Account::new(80_505, 80_505, 0),
     Account::new(4_996, 4_996, 0),
     Account::new(665, 665, 0),
-    Account::new(112_799, 113_543, 3),
-    Account::new(95_718, 96_214, 2),
+    Account::new(112_799, 113_594, 3).left(51),
+    Account::new(95_718, 107_462, 4)
+        .moved(ARITY_COPY)
+        .left(7_548),
     Account::new(85_040, 85_040, 0),
     Account::new(84_801, 84_801, 0),
 ];

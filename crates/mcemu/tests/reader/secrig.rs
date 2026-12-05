@@ -138,11 +138,26 @@ impl Rig {
         let regs = Regs {
             hl: i,
             de: BUF,
+            bc: 255,
             ..Regs::default()
         };
         let out = self.call("LIB_SHAPE", regs);
         let len = usize::from(out.bc >> 8);
         (out.status(), self.peek(BUF, len))
+    }
+
+    /// One lib_shape call with a room of `room` bytes at BUF seeded with `marker`: (status, the 64
+    /// bytes from BUF).
+    pub fn shape_room(&mut self, i: u16, room: u16, marker: u8) -> (u8, Vec<u8>) {
+        self.poke(BUF, &[marker; 64]);
+        let regs = Regs {
+            hl: i,
+            de: BUF,
+            bc: room,
+            ..Regs::default()
+        };
+        let out = self.call("LIB_SHAPE", regs);
+        (out.status(), self.peek(BUF, 64))
     }
 
     /// Statement `k` of assertion `n`, FFh for the conclusion. `bytes` holds what the call copied.

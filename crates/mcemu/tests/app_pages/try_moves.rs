@@ -137,11 +137,11 @@ fn start_replay(w: &mut Walker, n: usize, marked: bool) {
     w.list.ui.press(Key::F4);
     w.list.log.push(Key::F4);
     w.tap(F4);
-    let pending = w.list.run.next_blit();
+    let pending = crate::try_pending::next_try_blit(&mut w.list);
     assert_eq!(live_frame(w)[PHASE], REPLAYING);
     same_frame("pending", &pending, &pending_frame(n, false));
     if marked {
-        let mark = w.list.run.next_blit();
+        let mark = crate::try_pending::next_try_blit(&mut w.list);
         assert_eq!(live_frame(w)[PHASE], MARKED);
         same_frame("the mark", &mark, &pending_frame(n, true));
     }
@@ -192,9 +192,7 @@ fn slices(real: bool, steps: usize) -> (usize, Vec<u8>) {
         assert!(calls < 100, "the replay of {steps} steps never ends");
         go_on(&mut w);
     }
-    let want = w.list.shown();
-    w.list.run.run(600_000);
-    same_frame("settled", &w.list.run.frame(), &want);
+    follow_scan(&mut w.list, "settled");
     let (_, held) = appvar(&mut w, &log_name(n)).expect("the log");
     assert_eq!(held.len(), 304);
     (calls, phases)

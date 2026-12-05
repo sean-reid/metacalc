@@ -538,16 +538,50 @@ mod theorem_watch;
 mod tick;
 #[path = "app_pages/timer_spacing.rs"]
 mod timer_spacing;
+#[path = "app_pages/try_aply.rs"]
+mod try_aply;
+#[path = "app_pages/try_aply_cost.rs"]
+mod try_aply_cost;
+#[path = "app_pages/try_budget.rs"]
+mod try_budget;
+#[path = "app_pages/try_cands.rs"]
+mod try_cands;
+#[path = "app_pages/try_cap.rs"]
+mod try_cap;
+#[path = "app_pages/try_cursor.rs"]
+mod try_cursor;
+#[path = "app_pages/try_cursor_cost.rs"]
+mod try_cursor_cost;
 #[path = "app_pages/try_exact.rs"]
 mod try_exact;
+#[path = "app_pages/try_goal_cost.rs"]
+mod try_goal_cost;
+#[path = "app_pages/try_goals.rs"]
+mod try_goals;
+#[path = "app_pages/try_high.rs"]
+mod try_high;
+#[path = "app_pages/try_interrupt.rs"]
+mod try_interrupt;
+#[path = "app_pages/try_interrupt_big.rs"]
+mod try_interrupt_big;
+#[path = "app_pages/try_interrupt_keys.rs"]
+mod try_interrupt_keys;
+#[path = "app_pages/try_interrupt_watch.rs"]
+mod try_interrupt_watch;
+#[path = "app_pages/try_limits.rs"]
+mod try_limits;
 #[path = "app_pages/try_mark.rs"]
 mod try_mark;
+#[path = "app_pages/try_marked.rs"]
+mod try_marked;
 #[path = "app_pages/try_moves.rs"]
 mod try_moves;
 #[path = "app_pages/try_notices.rs"]
 mod try_notices;
 #[path = "app_pages/try_open.rs"]
 mod try_open;
+#[path = "app_pages/try_over32.rs"]
+mod try_over32;
 #[path = "app_pages/try_part.rs"]
 mod try_part;
 #[path = "app_pages/try_part_cost.rs"]
@@ -556,14 +590,26 @@ mod try_part_cost;
 mod try_part_frames;
 #[path = "app_pages/try_pending.rs"]
 mod try_pending;
+#[path = "app_pages/try_prefixes.rs"]
+mod try_prefixes;
+#[path = "app_pages/try_proofs.rs"]
+mod try_proofs;
+#[path = "app_pages/try_proofs_run.rs"]
+mod try_proofs_run;
+#[path = "app_pages/try_proofs_ship.rs"]
+mod try_proofs_ship;
 #[path = "app_pages/try_refuse.rs"]
 mod try_refuse;
 #[path = "app_pages/try_ring_cost.rs"]
 mod try_ring_cost;
 #[path = "app_pages/try_sample.rs"]
 mod try_sample;
+#[path = "app_pages/try_scan_cost.rs"]
+mod try_scan_cost;
 #[path = "app_pages/try_screen.rs"]
 mod try_screen;
+#[path = "app_pages/try_shape_room.rs"]
+mod try_shape_room;
 #[path = "app_pages/try_sweeps.rs"]
 mod try_sweeps;
 #[path = "app_pages/try_sweeps_ship.rs"]

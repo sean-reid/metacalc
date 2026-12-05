@@ -1,4 +1,4 @@
-//! The Try page's 16 stubs into the engine called from page 4 with IX seeded wrong, against the engine's own entry
+//! The Try page's 18 stubs into the engine called from page 4 with IX seeded wrong, against the engine's own entry
 //! called directly with IX = the workspace, from one machine state restored for each: the registers the header of
 //! eg/eg.z80 names as outputs, the workspace, the engine's fixed block, the log and the term buffer.
 
@@ -140,6 +140,12 @@ fn cases() -> Vec<Case> {
             outs: "DE",
         },
         Case {
+            name: "apply",
+            prep: no_prep,
+            args: |_| input(2, SEED_BC, 0, number("ax-mp") as u16),
+            outs: "EHL",
+        },
+        Case {
             name: "close",
             prep: no_prep,
             args: |_| input(2, SEED_BC, SEED_DE, 1),
@@ -198,6 +204,12 @@ fn cases() -> Vec<Case> {
             prep: no_prep,
             args: |_| input(SEED_A, SEED_BC, SEED_DE, SEED_HL),
             outs: "B",
+        },
+        Case {
+            name: "try",
+            prep: no_prep,
+            args: |_| input(2, SEED_BC, SEED_DE, number("ax-mp") as u16),
+            outs: "E",
         },
     ]
 }
@@ -334,8 +346,9 @@ fn each_engine_stub_called_from_page_4_with_ix_wrong_answers_and_writes_what_the
     }
 }
 
+/// eg_apply calls the hook DE holds, so a landing on it is made with DE = 0, as the Try page calls it.
 #[test]
-fn no_two_of_the_sixteen_entries_answer_and_write_alike() {
+fn no_two_of_the_eighteen_entries_answer_and_write_alike() {
     let (mut c, b, base) = caller();
     let all = ready(&mut c, b, &base);
     let list = cases();
@@ -346,7 +359,11 @@ fn no_two_of_the_sixteen_entries_answer_and_write_alike() {
                 continue;
             }
             c.m().restore(&all[i].snapshot);
-            let back = direct(&mut c, other.name, all[i].input);
+            let mut input = all[i].input;
+            if other.name == "apply" {
+                input.de = 0;
+            }
+            let back = direct(&mut c, other.name, input);
             let got = seen(&mut c, b, &back, mine.outs);
             assert_ne!(
                 got, all[i].expect,
@@ -356,7 +373,7 @@ fn no_two_of_the_sixteen_entries_answer_and_write_alike() {
             landed += 1;
         }
     }
-    assert_eq!(landed, 16 * 15);
+    assert_eq!(landed, 18 * 17);
 }
 
 #[test]

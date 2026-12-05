@@ -1,5 +1,15 @@
 #[path = "eg/bind.rs"]
 mod bind;
+#[path = "eg/cand.rs"]
+mod cand;
+#[path = "eg/cand_caps.rs"]
+mod cand_caps;
+#[path = "eg/cand_cost.rs"]
+mod cand_cost;
+#[path = "eg/cand_libs.rs"]
+mod cand_libs;
+#[path = "eg/cand_survey.rs"]
+mod cand_survey;
 #[path = "eg/caps.rs"]
 mod caps;
 #[path = "eg/cost.rs"]
@@ -31,6 +41,9 @@ mod replay;
 #[allow(dead_code)]
 #[path = "eg/rig.rs"]
 mod rig;
+#[allow(dead_code)]
+#[path = "common/scanlib.rs"]
+mod scanlib;
 #[path = "eg/screen.rs"]
 mod screen;
 #[path = "eg/snap.rs"]

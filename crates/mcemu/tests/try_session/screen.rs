@@ -2,7 +2,7 @@
 //! them, on the stub OS and, ignored, on the reference OS 2.43: what each leaves of the machine, the
 //! stack it uses, the variables it makes and gives back, and what it costs.
 
-use crate::app::{Built, In, TRY_PAGE, around};
+use crate::app::{Built, DATA_PAGE, In, TRY_PAGE, around};
 use crate::engine::{SRC, fixture, with_model};
 use crate::realos::BASE;
 use crate::rig::*;
@@ -159,7 +159,7 @@ fn the_enter_the_draw_and_the_key_leave_the_machine_as_they_found_it(real: bool)
         let (off, on) = (seen[0], seen[1]);
         assert_eq!(
             off,
-            (42, 40, 8, 38),
+            (42, 42, 42, 38),
             "interrupts off, the OS's own calls included"
         );
         for (low, high) in [(off.0, on.0), (off.1, on.1), (off.2, on.2), (off.3, on.3)] {
@@ -169,7 +169,7 @@ fn the_enter_the_draw_and_the_key_leave_the_machine_as_they_found_it(real: bool)
             );
         }
     } else {
-        assert_eq!(seen[0], (28, 30, 8, 24), "the header's figures");
+        assert_eq!(seen[0], (28, 30, 28, 24), "the header's figures");
         let (off, on) = (seen[0], seen[1]);
         for (low, high) in [(off.0, on.0), (off.1, on.1), (off.2, on.2), (off.3, on.3)] {
             assert!(
@@ -348,7 +348,7 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
     let at = put_frame(&mut c, n);
     let enter = stub(&mut c, "try_enter_far", 0, at, false);
     let draw = stub(&mut c, "try_draw_far", 0, at, false);
-    let mut part = |label: &str| {
+    let mut part = |page: u8, label: &str| {
         let input = In {
             a: 0xA5,
             f: 0xFF,
@@ -356,9 +356,13 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
             de: 0x5678,
             hl: at,
         };
-        c.call(TRY_PAGE, label, input, 0x1111, false, true)
+        c.call(page, label, input, 0x1111, false, true)
     };
-    let (facts, tokens, put) = (part("try_facts"), part("try_tokens"), part("try_put"));
+    let (facts, tokens, put) = (
+        part(TRY_PAGE, "try_facts"),
+        part(DATA_PAGE, "try_tokens"),
+        part(TRY_PAGE, "try_put"),
+    );
     let clear = stub(&mut c, "try_key_far", KEY_CLEAR, at, false);
     println!(
         "{}: enter {}, draw {}, of it facts {}, tokens {}, fm {}; CLEAR {}",
@@ -381,20 +385,32 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
     }
 }
 
+/// Main's figures. The enter holds a landing: the stub OS's fill of MCWORK, eg_start's flag and the arity copy are the
+/// terms, and 7,543 more is the landing's resolve of the goal's key, lib_pack on the fixture and the block's reset, not split.
+/// The draw, facts, tokens and fm figures differ from main's by what `left` states: tokens and fm are 729 and 1,330
+/// fewer where the builder runs on the data page, facts is 1,391 more, the draw of the fixture's goal is dearer by 7,035
+/// on the stub and 12,919 on the reference OS; none of the four is measured apart.
 const STUB_ACCOUNTS: [Account; 6] = [
-    Account::new(268_214, 268_958, 3),
-    Account::new(108_625, 109_617, 4),
-    Account::new(3_023, 4_015, 4),
-    Account::new(3_685, 3_685, 0),
-    Account::new(16_423, 16_423, 0),
+    Account::new(268_214, 300_959, 5)
+        .moved(MCWORK_FILL)
+        .moved(TRY_FLAG_START)
+        .moved(ARITY_COPY)
+        .left(7_543),
+    Account::new(108_625, 116_652, 4).left(7_035),
+    Account::new(3_023, 5_406, 4).left(1_391),
+    Account::new(3_685, 2_956, 0).left(-729),
+    Account::new(16_423, 15_093, 0).left(-1_330),
     Account::new(25_722, 25_722, 0),
 ];
 const REAL_ACCOUNTS: [Account; 6] = [
-    Account::new(157_084, 157_828, 3),
-    Account::new(114_509, 115_501, 4),
-    Account::new(3_023, 4_015, 4),
-    Account::new(3_685, 3_685, 0),
-    Account::new(16_423, 16_423, 0),
+    Account::new(157_084, 169_093, 5)
+        .moved(TRY_FLAG_START)
+        .moved(ARITY_COPY)
+        .left(7_543),
+    Account::new(114_509, 128_420, 4).left(12_919),
+    Account::new(3_023, 5_406, 4).left(1_391),
+    Account::new(3_685, 2_956, 0).left(-729),
+    Account::new(16_423, 15_093, 0).left(-1_330),
     Account::new(92_180, 92_180, 0),
 ];
 twin!(
@@ -476,8 +492,20 @@ fn the_hyps_view_and_the_notice_keys_leave_the_machine_and_use_the_stack_they_pr
     if real {
         assert_eq!(seen, [(8, 46, 42, 14, 8), (8, 46, 42, 14, 8)]);
     } else {
-        assert_eq!(seen[0], seen[1], "interrupts add nothing here");
         assert_eq!(seen[0], (8, 32, 28, 14, 8));
+        let (off, on) = (seen[0], seen[1]);
+        for (low, high) in [
+            (off.0, on.0),
+            (off.1, on.1),
+            (off.2, on.2),
+            (off.3, on.3),
+            (off.4, on.4),
+        ] {
+            assert!(
+                (low..=low + 2).contains(&high),
+                "{low} with interrupts off, {high} on, the stub's handler frame 2"
+            );
+        }
     }
 }
 twin!(

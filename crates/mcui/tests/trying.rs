@@ -6,19 +6,10 @@ mod support;
 use mcui::Key::*;
 use mcui::Ui;
 use support::kit::{
-    TWO_STEPS, at, kept, marked, marks, notice, offered, pack, refused, select, steps_of, try_open,
+    TWO_STEPS, at, kept, marked, marks, notice, offered, pack, refused, select, steps_of, summed,
+    try_open,
 };
 use support::{LOGIC, check_frame, index_of, press, ui_over};
-
-/// Writes the sum of every byte but the sum's own two into `bytes`.
-fn summed(mut bytes: Vec<u8>) -> Vec<u8> {
-    let sum = [&bytes[..14], &bytes[16..]]
-        .concat()
-        .iter()
-        .fold(0u16, |a, &b| a.wrapping_add(u16::from(b)));
-    bytes[14..16].copy_from_slice(&sum.to_le_bytes());
-    bytes
-}
 
 #[test]
 fn a_saved_proof_is_the_logs_bytes() {

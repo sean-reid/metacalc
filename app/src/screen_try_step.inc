@@ -16,6 +16,9 @@
 ; which is open again. A log with no step answers "Nothing to undo" before any engine call, which leaves the workspace's
 ; bytes as they were, and so does a status of eg_restore or eg_undo that is not 0.
 ;
+; Aply (screen_try_apply.inc) ends as Use does: tyu_logged appends the step, finds the next goal and lands, and tyu_why maps an engine
+; status to the notice's number. tyu_room says whether the log has room for another step.
+;
 ; In: E = the frame's goal byte for Use, TY_FRAME. Out: A = SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_STAY.
 ; Interrupts and ports as the caller had them. Stack, the stub's return address counted, interrupts off: 26 bytes on the
 ; stub OS (32 for Undo by replay) and 40 on the reference OS; an interrupt taken adds the handler's frame, 2 bytes on the
@@ -36,17 +39,7 @@ tyk_use:
 	call tyf_eg_hyp
 	or a
 	jr nz, tyu_stay
-	ld hl, (TY_LOG)
-	ld bc, TS_STEPS
-	add hl, bc
-	ld c, (hl)
-	inc hl
-	ld b, (hl)
-	ld a, b
-	or a
-	jr nz, tyu_big
-	ld a, c
-	cp EG_MAX_STEPS
+	call tyu_room
 	jr nc, tyu_big
 	call tyf_eg_save
 	or a
@@ -61,9 +54,14 @@ tyk_use:
 	jr nz, tyu_refused
 	ld ix, (TY_FRAME)
 	ld e, (ix + TYF_AT)
+	ld d, $40
+
+; In: DE = the step's word, TY_BASE, TY_LOG, TY_FRAME. Appends the step to the log as the first of its group, finds the goal
+; that follows the frame's and lands on it (tyu_land). Out: as tyk_use. Destroys every register but IY.
+tyu_logged:
+	ld ix, (TY_FRAME)
 	ld a, (ix + TYF_GOAL)
 	or $80
-	ld d, $40
 	ld hl, (TY_LOG)
 	call tyf_eg_log_append
 	or a
@@ -75,27 +73,48 @@ tyk_use:
 	ld (TY_GOAL), a
 	jp tyu_land
 
+; In: TY_LOG. Out: carry set when the log has room for another step.
+tyu_room:
+	ld hl, (TY_LOG)
+	ld bc, TS_STEPS
+	add hl, bc
+	ld c, (hl)
+	inc hl
+	ld b, (hl)
+	ld a, b
+	or a
+	ret nz
+	ld a, c
+	cp EG_MAX_STEPS
+	ret
+
 tyu_big:
 	ld c, TYT_BIG
 	jr tyu_push
 tyu_refused:
+	call tyu_why
+	jr tyu_push
+
+; In: A = a refused step's status. Out: C = the number of its notice, for Use's title.
+tyu_why:
 	ld c, TYT_BIG
 	cp EG_CAP_CONDS
-	jr z, tyu_push
+	ret z
 	cp EG_CAP_GOALS
 	jr c, tyu_other
 	cp EG_CONSTRUCTOR
-	jr c, tyu_push
+	ret c
 	ld c, TYT_NOMATCH
 	cp EG_DISTINCT
-	jr c, tyu_push
+	ret c
 	ld c, TYT_DISTINCT
-	jr z, tyu_push
+	ret z
 	ld c, TYT_BIG
 	cp EG_TOO_LARGE
-	jr z, tyu_push
+	ret z
 tyu_other:
 	ld c, TYT_REFUSED
+	ret
 tyu_push:
 	ld b, NOTICE_TRY
 	ld a, KIND_NOTICE
@@ -144,6 +163,7 @@ tyu_land:
 	ld hl, (TY_LOG)
 	ld a, (TY_GOAL)
 	call tyf_eg_log_screen
+	call ty_reset
 	ld ix, (TY_FRAME)
 	ld a, (TY_GOAL)
 	ld (ix + TYF_GOAL), a
@@ -154,6 +174,8 @@ tyu_land:
 	ld (ix + TYF_VIEW), a
 	ld (ix + TYF_AT), a
 	ld (ix + TYF_TOP), a
+	ld (ix + TYF_CUR), a
+	ld (ix + TYF_FIRST), a
 	ld a, SCR_REDRAW
 	ret
 tyu_nothing:

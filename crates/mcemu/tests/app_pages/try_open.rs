@@ -224,7 +224,7 @@ pub fn refused_in(mut w: Walker, n: usize, bytes: &[u8], text: &str) {
     let want = model::notice("Prove", text);
     let mut frames = Vec::new();
     for _ in 0..200 {
-        let frame = w.list.run.next_blit();
+        let frame = crate::try_pending::next_try_blit(&mut w.list);
         let done = frame == want;
         frames.push(frame);
         if done {
@@ -292,10 +292,10 @@ fn a_key_during_the_replay_is_dropped_and_clear_leaves_with_the_log_as_it_was(re
     let (mut w, n, bytes) = kept(real, "nv", k as u8, &chain(k));
     let before = variables(&mut w);
     w.tap(F4);
-    let pending = w.list.run.next_blit();
+    let pending = crate::try_pending::next_try_blit(&mut w.list);
     assert_eq!(live_frame(&mut w)[PHASE], REPLAYING);
     same_frame("pending", &pending, &pending_frame(n, false));
-    let first = w.list.run.next_blit();
+    let first = crate::try_pending::next_try_blit(&mut w.list);
     let lf = live_frame(&mut w);
     show("the busy mark", &first);
     assert_eq!(lf[PHASE], MARKED, "replaying with the mark: {lf:?}");

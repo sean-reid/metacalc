@@ -4,6 +4,7 @@
 //! reference OS.
 
 use crate::app::*;
+use crate::list_rig::Lister;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_pending::*;
@@ -53,25 +54,47 @@ pub fn log_name(n: usize) -> String {
 
 /// The AppVar `name`: the address of its size word and its bytes.
 pub fn appvar(w: &mut Walker, name: &str) -> Option<(u16, Vec<u8>)> {
-    let m = w.list.run.m();
+    appvar_in(&mut w.list, name)
+}
+
+/// `len` bytes of RAM from `at`, read from the pages the OS keeps there (page 1 below C000h, page 0 above) whatever port 5
+/// maps at the moment: a stop inside a reader call has the spare page mapped over bank C.
+pub fn ram_pages(m: &mut mcemu::Machine, at: u16, len: usize) -> Vec<u8> {
+    (usize::from(at)..usize::from(at) + len)
+        .map(|a| {
+            if a < 0xC000 {
+                m.ram_page(1)[a - 0x8000]
+            } else {
+                m.ram_page(0)[a - 0xC000]
+            }
+        })
+        .collect()
+}
+
+/// `appvar` for a lister.
+pub fn appvar_in(list: &mut Lister, name: &str) -> Option<(u16, Vec<u8>)> {
+    let m = list.run.m();
+    let word = |m: &mut mcemu::Machine, at: u16| {
+        let b = ram_pages(m, at, 2);
+        u16::from_le_bytes([b[0], b[1]])
+    };
     let (named, low) = (word(m, 0x9830), word(m, 0x982E));
     let mut at = 0xFE66;
     while at > low {
-        let b = m.read_ram(at - 6, 7);
+        let b = ram_pages(m, at - 6, 7);
         if at > named {
             at -= 9;
             continue;
         }
         let len = usize::from(b[0]);
-        let stored: Vec<u8> = m
-            .read_ram(at - 6 - len as u16, len)
+        let stored: Vec<u8> = ram_pages(m, at - 6 - len as u16, len)
             .into_iter()
             .rev()
             .collect();
         let data = u16::from_le_bytes([b[3], b[2]]);
         if stored == name.as_bytes() {
             let size = usize::from(word(m, data));
-            return Some((data, m.read_ram(data + 2, size)));
+            return Some((data, ram_pages(m, data + 2, size)));
         }
         at -= 7 + len as u16;
     }
@@ -219,13 +242,13 @@ fn frame_addr(w: &mut Walker) -> u16 {
 
 /// Waits for the frame a tap draws and lets the blit finish.
 pub fn settle(w: &mut Walker) {
-    w.list.run.next_blit();
+    crate::try_pending::next_try_blit(&mut w.list);
     w.list.run.run(300_000);
 }
 
 /// The proving screen of `theorem` in the Candidates view, in both the app and the model, after `steps` that the
 /// engine took from the start: the model opens the saved proof, the app is given the same bytes and replays them.
-/// The goal on screen is `goal`.
+/// The goal on screen is `goal`. The goal is put under the scan by resetting it, as a landing does.
 pub fn seeded(real: bool, theorem: &str, steps: &[(u8, u16)], goal: u8) -> (Walker, usize) {
     let n = number(theorem);
     let mut w = opened(built(), real, n);
@@ -247,6 +270,7 @@ pub fn seeded(real: bool, theorem: &str, steps: &[(u8, u16)], goal: u8) -> (Walk
     w.tap(F4);
     settle(&mut w);
     assert_eq!(w.list.run.top_kind(), KIND_TRY);
+    drain_scan(&mut w.list, "before the seeded steps");
     let (work, _) = appvar(&mut w, "MCWORK").expect("the workspace");
     let (log, was) = appvar(&mut w, &log_name(n)).expect("the log");
     assert_eq!(
@@ -266,16 +290,17 @@ pub fn seeded(real: bool, theorem: &str, steps: &[(u8, u16)], goal: u8) -> (Walk
     );
     let at = frame_addr(&mut w);
     w.list.run.shell.app.poke(at + 5, &[goal]);
+    let app = &mut w.list.run.shell.app;
+    let (base, goal_at) = (app.label("TY_BASE"), app.label("TY_GOAL"));
+    app.poke(base, &(work + 2).to_le_bytes());
+    app.poke(goal_at, &[goal]);
+    engine(&mut w, TRY_PAGE, "ty_reset", 0, 0, 0, 0);
     let redraw = if goal == 0xFF { [F5, CLEAR] } else { [F2, F2] };
     for scan in redraw {
         w.tap(scan);
         settle(&mut w);
     }
-    same_frame(
-        "the screen after the seeded steps",
-        &w.list.run.frame(),
-        &w.list.shown(),
-    );
+    follow_scan(&mut w.list, "the screen after the seeded steps");
     (w, n)
 }
 
@@ -444,7 +469,7 @@ fn the_log_takes_the_step_that_fills_it_and_the_next_is_refused_untouched(real: 
     w.list.run.shell.app.poke(log + 2, &full);
     let vars = variables(&mut w);
     w.tap(ENTER);
-    let drawn = w.list.run.next_blit();
+    let drawn = crate::try_pending::next_try_blit(&mut w.list);
     w.list.run.run(2_000);
     same_frame(
         "the 97th step",
@@ -622,9 +647,11 @@ fn use_and_undo_cost_what_they_print() {
     }
 }
 
-const USE: Account = Account::new(288_334, 290_566, 9, 5);
-const UNDO: Account = Account::new(285_293, 286_781, 6, 7);
-const CLEAR_STEP: Account = Account::new(314_514, 314_514, 0, 6);
+const USE: Account = Account::new(288_334, 288_130, 9, 7).left(-2_436);
+const UNDO: Account = Account::new(285_293, 311_746, 8, 7)
+    .moved(ARITY_COPY)
+    .left(21_265);
+const CLEAR_STEP: Account = Account::new(314_514, 314_434, 0, 7).left(-80);
 
 pub const FRAME_GOAL: usize = 5;
 pub const FRAME_VIEW: usize = 6;

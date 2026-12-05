@@ -18,7 +18,7 @@ pub use catalog::Catalog;
 pub use dv::{Violation, ViolationKind};
 pub use error::Error;
 pub use export::{Dummy, Finished, Label};
-pub use search::{AUTO_BUDGET, AUTO_DEPTH, Candidate, Candidates};
+pub use search::{AUTO_BUDGET, AUTO_DEPTH, Candidate, Candidates, fits};
 pub use session::{Checkpoint, Goal, GoalId, GoalState, Op, Outcome, Session, Sizes, Status};
 pub use term::{
     Clash, Head, MAX_FRAMES, MAX_TERM_DEPTH, MAX_TERM_NODES, MAX_VISITS, MetaId, Peak, Piece,

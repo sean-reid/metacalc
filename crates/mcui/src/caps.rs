@@ -29,6 +29,17 @@ pub const MAX_SAVED_STEPS: usize = 256;
 /// Hypotheses of a theorem whose proof the goal walk reads, floats included.
 pub const MAX_THEOREM_HYPOTHESES: usize = 112;
 
+/// Bytes of a term the calculator's proving screen draws, as the engine writes it: a byte for each node, a variable of the
+/// theorem included, and two for an unbound unknown. A node that has one child and no token still takes its byte, though the
+/// expression holds only the child.
+pub const MAX_TERM_BYTES: usize = 192;
+
+/// Whether the proving screen draws `expr` as a statement, and not as an ellipsis alone, when the engine writes its term in
+/// `bytes`: it is inside the caps of one statement and its term fits the engine's room.
+pub fn drawable(expr: &Expr, bytes: usize) -> bool {
+    statement_within(expr) && bytes <= MAX_TERM_BYTES
+}
+
 /// Whether one statement is inside the per-statement caps.
 pub fn statement_within(expr: &Expr) -> bool {
     expr.tokens().len() <= MAX_STATEMENT_TOKENS && expr.len() <= MAX_STATEMENT_NODES

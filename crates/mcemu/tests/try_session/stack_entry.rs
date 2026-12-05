@@ -152,6 +152,54 @@ fn steps(real: bool, out: &mut Vec<Entry>) {
     );
 }
 
+/// Aply on the goal of `two`: the list scanned by idle calls, the cursor set to ax-mp's row, and the key, then the draw.
+fn aply(real: bool, out: &mut Vec<Entry>) {
+    let two = number_in(&step_source(), "two");
+    let ax_mp = number_in(&step_source(), "ax-mp");
+    let (mut c, at) = entered(real, step_built(), two);
+    narrow(&mut c);
+    for _ in 0..10_000 {
+        if !carry(&off(&mut c, "try_idle_far", 0xA5, at)) {
+            break;
+        }
+    }
+    keep(
+        out,
+        "key, arrow in Candidates",
+        off(&mut c, "try_key_far", KEY_DOWN, at),
+    );
+    c.m().load_ram(at + 12, &[0, 0]);
+    let (work, _) = crate::step::bases(&mut c, two);
+    let block = c
+        .m()
+        .read_ram(work + k("EG_SIZE") as u16, k("CB_LIST") + 3 * 255);
+    let count = usize::from(block[2]);
+    let row = (0..count)
+        .find(|&i| {
+            u16::from_le_bytes([block[k("CB_LIST") + 3 * i], block[k("CB_LIST") + 3 * i + 1]])
+                == ax_mp
+        })
+        .expect("ax-mp is in the list");
+    assert_ne!(row, 0, "ax-mp's row is not the one a landing zeroes to");
+    c.m().load_ram(at + 12, &[row as u8]);
+    assert_eq!(
+        frame_bytes(&mut c, at)[12],
+        row as u8,
+        "the cursor is on ax-mp's row before the key"
+    );
+    let back = off(&mut c, "try_key_far", KEY_ENTER, at);
+    assert_eq!(back.status(), REDRAW, "Aply lands");
+    keep(out, "key, Aply", back);
+    c.m().load_ram(k("scr_patch") as u16, &[0]);
+    keep(
+        out,
+        "draw, after Aply",
+        off(&mut c, "try_draw_far", 0xA5, at),
+    );
+    let none = frame_bytes(&mut c, at);
+    assert_eq!(none[12..14], [0, 0], "a landing zeroes the cursor");
+}
+
 /// The log of `two` as the open of its session writes it, with `steps` after the header.
 fn two_log(real: bool, n: u16, steps: &[(u8, u16)]) -> Vec<u8> {
     let (mut c, _) = entered(real, step_built(), n);
@@ -198,6 +246,7 @@ pub fn entries(real: bool) -> Vec<Entry> {
     partial(real, &mut out);
     saved_proofs(real, &mut out);
     steps(real, &mut out);
+    aply(real, &mut out);
     idle_slices(real, &mut out);
     out
 }

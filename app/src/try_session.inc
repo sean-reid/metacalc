@@ -2,7 +2,10 @@
 ; through a stub of this page to a thin routine of the entry page (try_os.inc); everything else is
 ; here.
 ;
-; The workspace is MCWORK, EG_SIZE bytes, the engine's memory (eg/ram.inc). The log is MP and the
+; The workspace is MCWORK, TS_WSIZE bytes: the engine's memory, EG_SIZE bytes (eg/ram.inc), and after it the block the
+; Try screen owns, CB_SIZE bytes (screen_try_scan.inc says what is in it; this file only makes room). The engine never
+; reads or writes past EG_SIZE, and the block lies wholly inside the variable, so the rule that the workspace must not
+; wrap past FFFFh covers both. The log is MP and the
 ; theorem's assertion number as four uppercase hex digits, EG_LOG_MAX bytes while the session is
 ; open: the header and steps of crates/mcedit's Trial::save, which eg_log_start, eg_log_append and
 ; eg_open take as their buffer. A log at rest is cut to EG_LOG_HEADER + 3 x its steps, which is the
@@ -34,13 +37,13 @@ TS_NONE         .equ 4      ; find: no session is open, or a variable of it is m
 ;             out: A = status. TS_NEW: BC = 0. TS_SAVED: BC = the log's length as it
 ;                  was, which is EG_LOG_HEADER + 3 x steps for a log ts_close cut. Every other
 ;                  register is destroyed and so is OP1. A session already open is closed first.
-;                  TS_NEW needs EG_SIZE + EG_LOG_MAX + 2 x TS_OVERHEAD + TS_SLACK bytes free
-;                  (8,005), checked once before anything is made, workspace first and then log;
-;                  TS_SAVED needs EG_SIZE + TS_OVERHEAD + TS_SLACK (7,686) and the growth of the log,
+;                  TS_NEW needs TS_WSIZE + EG_LOG_MAX + 2 x TS_OVERHEAD + TS_SLACK bytes free
+;                  (8,869), checked once before anything is made, workspace first and then log;
+;                  TS_SAVED needs TS_WSIZE + TS_OVERHEAD + TS_SLACK (8,550) and the growth of the log,
 ;                  checked once before the log is grown and the workspace made. A step is saved in
 ;                  place, since the log is already EG_LOG_MAX long and eg_log_append writes inside
 ;                  it; no step makes an OS call, and no _InsertMem follows the workspace, which it
-;                  would move across a copy of 7,670 bytes. TS_DAMAGED leaves everything as it was.
+;                  would move across a copy of 8,534 bytes. TS_DAMAGED leaves everything as it was.
 ; ts_find     out: A = 0, HL = the workspace's base, DE = the log's first byte, BC = the log's
 ;                  length, carry clear; or TS_NONE with carry set. Destroys every register but IY, and OP1.
 ; ts_close    out: nothing. Deletes MCWORK, if there, then cuts the log of the open session to
@@ -52,7 +55,7 @@ TS_NONE         .equ 4      ; find: no session is open, or a variable of it is m
 ; ts_count    out: A = how many AppVars named MP and four more characters the symbol table holds,
 ;                  mod 256. Reads RAM only. Destroys every register but IY.
 ; Cost in T-states on the reference OS at 6 MHz, pinned by the tests of tests/try_session/vars.rs:
-; ts_open 85,354 new, 50,591 saved with a 304 byte log, 473,908 saved with a 100 byte log (the
+; ts_open 85,354 new, 50,591 saved with a 304 byte log, 453,172 saved with a 100 byte log (the
 ; insert moves what lies above it); ts_find 12,953; ts_close 86,422 with 1 or 2 steps, 54,603 with
 ; 96 (nothing to cut), 5,228 with no session open (5,465 through far_ts_close, which every launch
 ; and putaway pays); ts_count 5,951 with no proof, 12,111 with 16.
@@ -60,6 +63,32 @@ TS_OVERHEAD     .equ 15     ; a symbol table entry of 13 bytes and the size word
 TS_SLACK        .equ 1      ; the byte store_open also keeps free
 TS_MAGIC        .equ $A5
 TS_STEPS        .equ 12     ; the step count in the log's header
+
+CB_MAX          .equ 200    ; entries of the candidate list
+CB_NEXT         .equ 0
+CB_COUNT        .equ 2
+CB_DONE         .equ 3
+CB_GOAL         .equ 4
+CB_KLEN         .equ 5
+CB_MARK         .equ 6
+CB_UNK          .equ 7
+CB_ARITY        .equ 8
+CB_ARITY_SIZE   .equ 64
+CB_KEY          .equ CB_ARITY + CB_ARITY_SIZE
+CB_KEY_SIZE     .equ 192
+CB_LIST         .equ CB_KEY + CB_KEY_SIZE
+CB_LIST_SIZE    .equ CB_MAX * 3
+CB_SIZE         .equ CB_LIST + CB_LIST_SIZE
+TS_WSIZE         .equ EG_SIZE + CB_SIZE
+#if CB_KEY_SIZE != EG_ITEM_SIZE
+ .error "the block's key is the engine's item buffer's size"
+#endif
+#if CB_SIZE != 864
+ .error "the block is the scan's 8 bytes, the 64 packed arities, the 192 byte key and 200 entries of 3 bytes"
+#endif
+#if TS_WSIZE + EG_LOG_MAX + (2 * TS_OVERHEAD) + TS_SLACK > $FFFF
+ .error "the session's needs do not fit 16 bits"
+#endif
 
 ts_flag         .equ (SCR_VARS + SCR_VARS_SIZE - SESSION_VARS_SIZE)
 ts_num          .equ (ts_flag + 1)
@@ -163,7 +192,7 @@ ts_open:
 	jr c, ts_bad_pop
 ts_sized:
 	push hl
-	ld de, EG_SIZE + TS_OVERHEAD + TS_SLACK
+	ld de, TS_WSIZE + TS_OVERHEAD + TS_SLACK
 	add hl, de
 	call ts_far_enough
 	pop hl
@@ -189,17 +218,17 @@ ts_sized:
 	ld (hl), EG_LOG_MAX & $FF
 ts_work:
 	call ts_name_work
-	ld hl, EG_SIZE
+	ld hl, TS_WSIZE
 	call ts_far_create
 	pop bc
 	ld a, TS_SAVED
 	jr ts_opened
 ts_make:
-	ld hl, EG_SIZE + EG_LOG_MAX + (2 * TS_OVERHEAD) + TS_SLACK
+	ld hl, TS_WSIZE + EG_LOG_MAX + (2 * TS_OVERHEAD) + TS_SLACK
 	call ts_far_enough
 	jr c, ts_full
 	call ts_name_work
-	ld hl, EG_SIZE
+	ld hl, TS_WSIZE
 	call ts_far_create
 	ld hl, (ts_num)
 	call ts_name_log

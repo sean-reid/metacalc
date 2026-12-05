@@ -61,6 +61,9 @@ pub const NO_SESSION: u8 = 100;
 pub const NO_TERM: u8 = 101;
 pub const NO_SNAP: u8 = 102;
 
+/// Where the tests put lib_scan's block, in bank B clear of the reader's state at A900h.
+pub const SCAN_BLOCK: u16 = 0xA200;
+
 pub const LOG_LENGTH: u8 = 1;
 pub const LOG_MAGIC: u8 = 2;
 pub const LOG_VERSION: u8 = 3;
@@ -258,6 +261,14 @@ impl Eg {
     pub fn apply(&mut self, goal: u8, number: usize) -> Out {
         let regs = self.regs(goal, number as u16);
         self.call("EG_APPLY", regs)
+    }
+
+    /// eg_try with A and HL as eg_apply takes them.
+    pub fn try_apply(&mut self, goal: u8, number: usize) -> Out {
+        let mut regs = self.regs(goal, number as u16);
+        regs.de = 0x5A5A;
+        regs.bc = 0x5A5A;
+        self.call("EG_TRY", regs)
     }
 
     pub fn start(&mut self, theorem: usize) -> u8 {

@@ -176,10 +176,14 @@
 ;                          grammar read nothing from, and for a library without trees.
 ;   lib_shapes        out: A = status, 9 without the section; E:HL = the section's offset in the
 ;                          library, BC = its length, to copy with lib_read
-;   lib_shape         in:  HL = syntax index; DE = buffer of 255 bytes
+;   lib_shape         in:  HL = syntax index; DE = buffer; BC = its size, 1 to 255 (255 for no bound)
 ;                     out: B = part count, the part bytes in the buffer, 0 for a constant and k + 1
-;                          for the child k. Status 9 without the section, 5 for an index past the
-;                          table, 3 for bytes the format forbids: no parts, more than 255 bytes, an
+;                          for the child k. Status 2 for a buffer that is not BC bytes in bank B clear
+;                          of the state block, and for a shape of more than BC bytes, which is found
+;                          before anything is written to the buffer: after the checks that give 9, 5 and
+;                          the 3 for an item with no parts or more than 255 bytes, and before the 3 for an
+;                          item outside the table, the section or its chunk. Status 9 without
+;                          the section, 5 for an index past the table, 3 for bytes the format forbids: no parts, more than 255 bytes, an
 ;                          item outside the table's end or the section, an item across a 16 KB
 ;                          chunk, a child past the arity the trees list or one repeated or missing.
 ;                          The arity is read from the trees entry as stored, as lib_syntax returns
@@ -299,12 +303,97 @@
 ;                          lr_hoff, lr_want, lr_wbase, lr_wp, lr_wlen, lr_cnt, lr_q, lr_dcbase,
 ;                          lr_read's lr_dest, lr_old5, lr_iff, lr_page1, lr_n2, lr_src and lr_n1,
 ;                          and the descriptor), the block and the bounce buffer.
-; Statuses (LIB_ERR_*): 1 offset or length past the library, 2 a count or destination that is
+;   lib_pack          in:  HL = the engine's table of syntax arities, 128 bytes (one for each syntax axiom,
+;                          the rest not read), DE = 64 bytes for the packed form, both wholly in bank B and
+;                          clear of the state block
+;                     out: A = status, zero set exactly when it is 0. 0: the destination holds the arities
+;                          four bits each, the even index in the low half, the entries past the library's
+;                          syntax axioms 0. 4 before lib_open, 2 for a table or destination not wholly in bank
+;                          B or touching the state block, 9 without a trees section, 13 for a library with more
+;                          than 127 syntax axioms or an arity above 15 among the entries for its syntax axioms,
+;                          which a caller shows as an empty list. Only 13 for an arity writes the destination,
+;                          up to the entry it refused; every other status leaves it as it was. Writes the
+;                          state block's lr_bufp and lr_scratch and no port, no shadow register and no other
+;                          byte; interrupts and ports are the caller's. The stack goes 2 bytes below the
+;                          return address when the table and the destination lie above the state block and 4 when
+;                          either lies below its end, where lr_overlap pushes DE. The table of lib_scan is packed once for as many calls as it serves.
+;   lib_scan          in:  HL = a block of 8 bytes in bank B, clear of the state block, which the call reads and
+;                          writes: next (u16, the first assertion to look at), bound (u16, the
+;                          theorem's number: assertions from next up to bound - 1 are looked at), budget
+;                          (u16, at least 1: how many assertions this call looks at at most) and arities
+;                          (u16, the address of the table of syntax arities packed by lib_pack, 64 bytes in bank B
+;                          clear of the state block, which the call copies as they are);
+;                          DE = the goal, BC = its length, 1 to 192, the goal in bank B clear of the state
+;                          block, as eg_resolve writes a term: a syntax index below the number of syntax
+;                          axioms, a variable of the theorem 80h to FEh, an unbound unknown FFh and its
+;                          id. The goal must be one whole term whose root is not an unknown.
+;                     out: A = status, zero set exactly when it is 0:
+;                          0 found: HL = the assertion's number, the block's next = HL + 1;
+;                          11 more: the budget ran out, the block's next is the first assertion not yet
+;                          looked at;
+;                          12 end: next reached bound, which is also the answer at once for a call with
+;                          next = bound;
+;                          with those three the block's budget is what is left. Any other status leaves
+;                          the block as it was: 4 before lib_open, 2 for a block, goal or table not
+;                          wholly in bank B or touching the state block, a length of 0 or above 192, a
+;                          budget of 0, or a goal that is not one whole term, whose syntax index is not
+;                          one of the library's, or that is an unknown alone; 9 without a trees section;
+;                          5 for a bound at or above the assertion count, which the last assertion
+;                          never needs, or a next above the bound; 13 for a library with more than 127
+;                          syntax axioms, which a caller shows as an empty list; 3 for rows of the trees section that fall (a row equal to the one before is an empty group, skipped), are more
+;                          than 16 KB apart or pass the section's end, a fourth byte that is not 0 in
+;                          a row, a header byte of 0 that is not the padding below, a tree whose header (a long one's length bytes included)
+;                          runs past its chunk or the next row, a group whose headers do not end on its next row,
+;                          a group whose next row lies past its chunk's end, or a tree that runs out of its chunk,
+;                          as the reader refuses them everywhere else.
+;                          A header byte of 0 is the padding at a chunk's end and nothing else: the zero bytes that
+;                          fill a group out to the end of its 16 KB chunk, every one of them up to the chunk's end, where
+;                          the group's next row lies. That padding is crates/mcpack's contract for the
+;                          trees section: Writer::item (library/sections/frame.rs) pads an item that would cross a multiple
+;                          of 16 KB with zero bytes to the multiple, and the trees section's items are written through it
+;                          (sections/trees.rs, encode). A library packed by anything else must do the same.
+;                          The padding is stepped over with interrupts off and outside the budget: less than one
+;                          item in a library mcpack wrote, up to a chunk of zero bytes in a damaged one.
+;                          An assertion is found when its conclusion, the last tree of its group,
+;                          fits the goal by the rule of crates/mcedit's fits, which is not unification:
+;                          the two roots are the same syntax axiom and then the children are compared in
+;                          turn; a variable of the assertion matches any subterm of the goal; an unknown
+;                          of the goal matches any subtree of the assertion; a variable of the theorem in
+;                          the goal matches only a variable of the assertion; a repeated variable is not
+;                          required to match the same term and typecodes are not compared. An assertion
+;                          with no tree for its conclusion is skipped, and so is the syntax axiom whose
+;                          tree has the goal's root: every syntax axiom has a stored tree, a node of
+;                          itself over its variables, so the rule passes it, and it is the only one of
+;                          them that can pass, so a hit is refused when its number is the number the
+;                          syntax table gives the goal's root, which the call reads once before it
+;                          starts. The two theorems of a library that are not of the provable typecode
+;                          and have a tree can be found, and eg_apply refuses them.
+;                          The trees section is read in place: the row of each assertion and the row of
+;                          the next give its group, whose headers are stepped to the last. The goal and
+;                          the packed arities are first copied to LIB_BOUNCE, the goal from its start and
+;                          the table at its 193rd byte, 64 bytes, so a call writes the goal's length of
+;                          bytes and the last 64 of the bounce buffer and no other byte of the spare page. Interrupts are off from the copies to the return, and the stack is not
+;                          used between the port 5 write that maps the spare page and the one that puts
+;                          the caller's back, in the loop either: bank B shows the library page or the
+;                          caller's RAM by turns, so the loop keeps what it needs in the state block's
+;                          scratch (lr_bufp, lr_scratch, lr_cn, lr_len, lr_cnt, lr_n, lr_sr, lr_q, lr_tr,
+;                          lr_ent, lr_sbase, lr_want and lr_id, lr_n1, lr_src, lr_n2, lr_dest to lr_off, lr_old5,
+;                          lr_iff, lr_page1, lr_hdr, ls_ts, ls_te) and in the shadow registers, which it
+;                          leaves destroyed. It touches no other byte of the state block, not the
+;                          descriptor, the record window or the directory cache, and writes the caller's
+;                          block only at the three exits above. Ports 5 and 7 and the interrupt state
+;                          are the caller's on every exit; IX and IY are kept. The stack goes 6 bytes
+;                          below the return address at the deepest, in the calls the call makes before
+;                          it maps anything, and none in the loop. A goal that is not whole is
+;                          found before the first assertion is looked at, reading the goal's arities from the
+;                          packed table in the caller's RAM.
+;                          The routine is assembled when LIB_BOUNCE is a multiple of 256 and its size is 256.
+; Statuses (LIB_ERR_*; lib_scan adds 11 more, 12 end and 13 refused, which lib_pack answers too): 1 offset or length past the library, 2 a count or destination that is
 ; not allowed, 3 bytes the format forbids, 4 lib_open has not succeeded, 5 an assertion,
 ; hypothesis, symbol, title or syntax number out of range, 6 and 7 and 8 a damaged trailer, table
 ; or section index at open, 9 nothing there (no such section, or no tree for a statement), 10 a glyph
 ; map for another font. An accessor checks, in this order, that the reader is
-; open (4), that its buffer is 255 bytes in bank B clear of the state block (2, whatever the
+; open (4), that its buffer is 255 bytes (lib_shape: BC bytes) in bank B clear of the state block (2, whatever the
 ; string's length), that the section is there (9) and its glyph map usable (10), and its numbers
 ; (5). The section routines use no shadow register and no port: every library byte comes through
 ; lr_read, so the interrupt rules above hold for them as they do for lib_read. A lib_record that
@@ -330,5 +419,6 @@
 #include "lib/trees.inc"
 #include "lib/shapes.inc"
 #include "lib/kinds.inc"
+#include "lib/scan.inc"
 #include "lib/order.inc"
 #include "lib/proof.inc"

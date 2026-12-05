@@ -285,6 +285,30 @@ impl Screen {
         }
     }
 
+    /// The tokens of the goal the proving screen shows, none on any other screen or with no goal.
+    pub fn goal_tokens(&self) -> Option<Vec<String>> {
+        match self {
+            Screen::Proving(s) => s.goal_tokens(),
+            _ => None,
+        }
+    }
+
+    /// The bytes of the goal the proving screen shows as the engine writes its term.
+    pub fn goal_term_bytes(&self) -> Option<usize> {
+        match self {
+            Screen::Proving(s) => s.goal_term_bytes(),
+            _ => None,
+        }
+    }
+
+    /// Whether the proving screen's goal is drawn with a node folded.
+    pub fn goal_folded(&self) -> Option<bool> {
+        match self {
+            Screen::Proving(s) => s.goal_folded(),
+            _ => None,
+        }
+    }
+
     pub fn state(&self, ctx: &Ctx) -> State {
         match self {
             Screen::Libraries(s) => s.state(),

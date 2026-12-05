@@ -7,7 +7,7 @@ use crate::list_rig::*;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_exact::exact_key;
-use crate::try_views::Account;
+use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE};
 use mcemu::{Machine, Stop};
 use mcui::Key;
 use mcui::canvas::STATEMENT_WIDTH;
@@ -34,7 +34,7 @@ pub fn opened_on(built: &'static Built, real: bool, stage: usize, n: usize) -> W
         Walker::on_list(built, None, stage)
     };
     walker.mirrored = false;
-    walker.list.ui.set_listless(true);
+    crate::theorem_rig::calculator_model(&mut walker.list.ui);
     walker.goto(n);
     walker.open();
     walker
@@ -48,7 +48,8 @@ pub fn word(m: &mut Machine, at: u16) -> u16 {
 pub type Vars = (Vec<(u8, Vec<u8>, Vec<u8>)>, u16);
 
 /// The bytes of the workspace the engine writes in every resolve and nothing reads between calls: its pointers
-/// and temporary (V_PA to V_FSP, V_TMP to V_BASE_ID) and the frame area. They hold what the last hypothesis
+/// and temporary (V_PA to V_FSP, V_TMP to V_BASE_ID), the frame area, and the Try screen's block, which the scan
+/// changes in every idle slice. They hold what the last hypothesis
 /// resolved left, which a partial draw that resolves fewer hypotheses than a full one leaves differently.
 fn engine_scratch(w: &mut Walker) -> Vec<std::ops::Range<usize>> {
     let app = &mut w.list.run.shell.app;
@@ -58,6 +59,7 @@ fn engine_scratch(w: &mut Walker) -> Vec<std::ops::Range<usize>> {
         at("V_PA")..at("V_FSP"),
         at("V_TMP")..at("V_BASE_ID"),
         frames..frames + at("EG_FRAMES_SIZE"),
+        at("EG_SIZE")..at("EG_SIZE") + at("CB_SIZE"),
     ]
 }
 
@@ -178,7 +180,7 @@ pub fn every(built: &'static Built, real: bool, stage: usize, ns: &[usize]) -> C
     for (i, &n) in ns.iter().enumerate() {
         if i > 0 {
             walker.back();
-            walker.list.ui.set_listless(true);
+            crate::theorem_rig::calculator_model(&mut walker.list.ui);
             walker.hold_preview();
             walker.goto(n);
             walker.hold_preview();
@@ -263,6 +265,7 @@ fn every_other_key_changes_nothing(real: bool) {
     let mut walker = opened(built, real, n);
     assert!(walker.key(F4, Key::F4));
     assert_eq!(walker.list.run.top_kind(), KIND_TRY);
+    crate::try_pending::follow_scan(&mut walker.list, "before the keys");
     for scan in KEYS {
         let blits = walker.list.run.blits();
         let (vars, frame) = (variables(&mut walker), walker.list.run.frame());
@@ -343,6 +346,17 @@ fn putaway_real() {
 
 /// T-states from the key's entry to scr_key to the end of the blit of the frame it draws, on the reference OS.
 pub fn timed_try(walker: &mut Walker) -> u32 {
+    timed_try_counted(walker).0
+}
+
+/// `timed_try` and the far calls from page 4 to the engine's page that the window made, counted to the end of the window
+/// and not through the scan's slices that run after it.
+pub fn timed_try_counted(walker: &mut Walker) -> (u32, u32) {
+    walker
+        .list
+        .run
+        .count_far_calls(crate::app::TRY_PAGE, "far_page3");
+    let calls = walker.list.run.far_calls();
     let before = walker.list.shown();
     let blits = walker.list.run.blits();
     walker.list.ui.press(Key::F4);
@@ -358,8 +372,9 @@ pub fn timed_try(walker: &mut Walker) -> u32 {
     }
     assert!(walker.list.run.blits() > blits, "the frame was drawn");
     let end = walker.list.run.m().clock();
+    let calls = walker.list.run.far_calls() - calls;
     walker.list.run.run(300_000);
-    end.wrapping_sub(entered.clock)
+    (end.wrapping_sub(entered.clock), calls)
 }
 
 /// The cost of Try to the first frame over `ns`, with the assertion each belongs to, for those that open
@@ -370,7 +385,7 @@ pub fn costs(built: &'static Built, real: bool, stage: usize, ns: &[usize]) -> V
     for (i, &n) in ns.iter().enumerate() {
         if i > 0 {
             walker.back();
-            walker.list.ui.set_listless(true);
+            crate::theorem_rig::calculator_model(&mut walker.list.ui);
             walker.hold_preview();
             walker.goto(n);
             walker.hold_preview();
@@ -429,12 +444,13 @@ fn try_to_the_first_frame_costs_what_it_prints_on_ring() {
         all.len()
     );
     assert_eq!((all.len(), median.1, worst.1), (29, 488, 2622));
-    within("ring median", median.0, 516_629);
-    within("ring worst", worst.0, 834_273);
+    within("ring median", median.0, 558_880);
+    within("ring worst", worst.0, 890_553);
 }
 
 /// T-states from CLEAR's key to the end of the blit of the theorem frame it draws, on the reference OS.
 fn timed_clear(walker: &mut Walker) -> u32 {
+    crate::try_pending::follow_scan(&mut walker.list, "before CLEAR");
     let (before, blits) = (walker.list.shown(), walker.list.run.blits());
     walker.list.ui.press(Key::Clear);
     walker.list.log.push(Key::Clear);
@@ -472,8 +488,9 @@ fn costs_of_the_fixture_theorem() -> (u32, u32) {
 #[ignore = "needs the reference ROM image"]
 fn try_and_clear_cost_what_they_print_on_the_fixture() {
     let (try_cost, clear) = costs_of_the_fixture_theorem();
-    within("Try to the first frame", try_cost, 297_601);
-    within("CLEAR to the theorem frame", clear, 394_075);
+    println!("fixture polled: Try {try_cost}, CLEAR {clear}");
+    within("Try to the first frame", try_cost, 321_773);
+    within("CLEAR to the theorem frame", clear, 406_051);
 }
 
 #[test]
@@ -531,14 +548,25 @@ fn try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing() {
     }
 }
 
-const FIXTURE_TRY: Account = Account::new(362_253, 363_989, 7, 6);
-const FIXTURE_CLEAR: Account = Account::new(459_327, 459_327, 0, 8);
-const RING_MEDIAN: Account = Account::new(577_568, 579_304, 7, 11);
-const RING_WORST: Account = Account::new(889_704, 891_440, 7, 15);
+const FIXTURE_TRY: Account = Account::new(362_253, 388_393, 9, 6)
+    .moved(ARITY_COPY)
+    .left(20_704);
+const FIXTURE_CLEAR: Account = Account::new(459_327, 470_871, 0, 9).left(11_544);
+const RING_MEDIAN: Account = Account::new(577_568, 618_986, 9, 11)
+    .moved(3 * SHAPE_NODE)
+    .moved(ARITY_COPY)
+    .left(35_655);
+const RING_WORST: Account = Account::new(889_704, 945_369, 9, 16)
+    .moved(10 * SHAPE_NODE)
+    .moved(ARITY_COPY)
+    .left(49_139);
 
 /// The same window less handlers and acceptance: main's figure, the head's and the engine calls (main's whole window
 /// is 2,042,441 T-states, 340 ms).
-const ISMND: Account = Account::new(2_009_288, 2_011_024, 7, 28);
+const ISMND: Account = Account::new(2_009_288, 2_118_006, 9, 29)
+    .moved(36 * SHAPE_NODE)
+    .moved(ARITY_COPY)
+    .left(99_358);
 const SCREEN: &str = include_str!("../../../../app/src/screen_try.inc");
 
 /// A fresh Try on ismnd, assertion 3243 of ring and its slowest theorem to open, from the key to the end of the blit on

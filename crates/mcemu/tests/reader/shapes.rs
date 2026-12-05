@@ -288,6 +288,27 @@ fn only_axiom(parts: usize) -> Vec<u8> {
 }
 
 #[test]
+fn a_shape_longer_than_the_room_is_refused_before_it_is_written() {
+    let bytes = only_axiom(14);
+    let shape = items_of(&bytes)[0].clone();
+    assert_eq!(shape.len(), 14);
+    let mut rig = opened(&bytes);
+    for marker in [0xA5, 0x00] {
+        for room in [14u16, 15, 255] {
+            let (status, mem) = rig.shape_room(0, room, marker);
+            assert_eq!(status, ST_OK, "room {room}");
+            assert_eq!(mem[..14], shape[..], "room {room}");
+            assert!(mem[14..].iter().all(|&b| b == marker), "room {room}");
+        }
+        for room in [13u16, 1, 0] {
+            let (status, mem) = rig.shape_room(0, room, marker);
+            assert_eq!(status, ST_ARG, "room {room}");
+            assert!(mem.iter().all(|&b| b == marker), "room {room}");
+        }
+    }
+}
+
+#[test]
 fn an_axiom_of_255_parts_reads_and_one_of_256_is_refused() {
     let good = only_axiom(254);
     assert_eq!(items_of(&good), [vec![0; 254]]);
@@ -367,11 +388,13 @@ fn the_checks_run_in_order_closed_then_buffer_then_section_then_index() {
     let state = Regs {
         hl: 60000,
         de: Rig::with_library(&good).label("LIB_STATE"),
+        bc: 255,
         ..Regs::default()
     };
     let past = Regs {
         hl: 60000,
         de: BUF,
+        bc: 255,
         ..Regs::default()
     };
     let mut closed = Rig::with_library(&good);

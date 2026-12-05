@@ -144,37 +144,45 @@ twin!(
     the_scan_costs_what_it_prints_a_step
 );
 
+/// The enter's figure is main's with the terms the head adds: the stub OS's create fills MCWORK's 864 more bytes, which the
+/// reference OS's does not, and eg_start's try flag on both.
 const STUB_SCANS: [(u16, Account, Account); 3] = [
     (
         1,
         Account::new(4_360, 4_360, 0),
-        Account::new(270_231, 270_479, 1),
+        Account::new(270_231, 291_237, 1)
+            .moved(MCWORK_FILL)
+            .moved(TRY_FLAG_START),
     ),
     (
         33,
         Account::new(139_304, 139_304, 0),
-        Account::new(427_191, 427_439, 1),
+        Account::new(427_191, 448_197, 1)
+            .moved(MCWORK_FILL)
+            .moved(TRY_FLAG_START),
     ),
     (
         96,
         Account::new(404_975, 404_975, 0),
-        Account::new(732_632, 732_880, 1),
+        Account::new(732_632, 753_638, 1)
+            .moved(MCWORK_FILL)
+            .moved(TRY_FLAG_START),
     ),
 ];
 const REAL_SCANS: [(u16, Account, Account); 3] = [
     (
         1,
         Account::new(7_268, 7_268, 0),
-        Account::new(162_812, 163_060, 1),
+        Account::new(162_812, 163_082, 1).moved(TRY_FLAG_START),
     ),
     (
         33,
         Account::new(235_268, 235_268, 0),
-        Account::new(412_828, 413_076, 1),
+        Account::new(412_828, 413_098, 1).moved(TRY_FLAG_START),
     ),
     (
         96,
         Account::new(684_143, 684_143, 0),
-        Account::new(872_950, 873_198, 1),
+        Account::new(872_950, 873_220, 1).moved(TRY_FLAG_START),
     ),
 ];

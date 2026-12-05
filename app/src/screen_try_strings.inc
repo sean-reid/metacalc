@@ -1,6 +1,10 @@
 ; The Try screen's constant strings as glyph codes ended by 0, on the Try page: the notices' titles and lines, which
 ; try_notice_text copies to NT_TITLE, NT_LINE and NT_MORE (and the notice the screen draws itself, to TN_TITLE and
 ; TN_LINES), and the draw's block, which try_stage copies to TY_TEXT.
+tc_unknown:
+	.db UI_FONT_CH_6E, UI_FONT_CH_6F, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_6B, UI_FONT_CH_6E, UI_FONT_CH_6F, UI_FONT_CH_77, UI_FONT_CH_6E, UI_FONT_CH_20, UI_FONT_CH_79, UI_FONT_CH_65, UI_FONT_CH_74, 0
+tc_none:
+	.db UI_FONT_CH_6E, UI_FONT_CH_6F, UI_FONT_CH_20, UI_FONT_CH_63, UI_FONT_CH_61, UI_FONT_CH_6E, UI_FONT_CH_64, UI_FONT_CH_69, UI_FONT_CH_64, UI_FONT_CH_61, UI_FONT_CH_74, UI_FONT_CH_65, UI_FONT_CH_73, 0
 try_prove:
 	.db UI_FONT_CH_50, UI_FONT_CH_72, UI_FONT_CH_6F, UI_FONT_CH_76, UI_FONT_CH_65, 0
 try_axiom:
@@ -63,8 +67,18 @@ try_failed2:
 	.db UI_FONT_CH_61, UI_FONT_CH_20, UI_FONT_CH_74, UI_FONT_CH_68, UI_FONT_CH_65, UI_FONT_CH_6f, UI_FONT_CH_72, UI_FONT_CH_65, UI_FONT_CH_6d, UI_FONT_CH_20, UI_FONT_CH_74, UI_FONT_CH_68, UI_FONT_CH_61, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_66, UI_FONT_CH_61, UI_FONT_CH_69, UI_FONT_CH_6c, UI_FONT_CH_65, UI_FONT_CH_64, 0
 try_failed3:
 	.db UI_FONT_CH_69, UI_FONT_CH_74, UI_FONT_CH_73, UI_FONT_CH_20, UI_FONT_CH_63, UI_FONT_CH_68, UI_FONT_CH_65, UI_FONT_CH_63, UI_FONT_CH_6b, 0
+try_nocand:
+	.db UI_FONT_CH_4e, UI_FONT_CH_6f, UI_FONT_CH_20, UI_FONT_CH_63, UI_FONT_CH_61, UI_FONT_CH_6e, UI_FONT_CH_64, UI_FONT_CH_69, UI_FONT_CH_64, UI_FONT_CH_61, UI_FONT_CH_74, UI_FONT_CH_65, 0
+try_notknown:
+	.db UI_FONT_CH_4e, UI_FONT_CH_6f, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_6b, UI_FONT_CH_6e, UI_FONT_CH_6f, UI_FONT_CH_77, UI_FONT_CH_6e, UI_FONT_CH_20, UI_FONT_CH_79, UI_FONT_CH_65, UI_FONT_CH_74, 0
+try_unchecked1:
+	.db UI_FONT_CH_49, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_68, UI_FONT_CH_61, UI_FONT_CH_73, UI_FONT_CH_20, UI_FONT_CH_6e, UI_FONT_CH_6f, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_62, UI_FONT_CH_65, UI_FONT_CH_65, UI_FONT_CH_6e, 0
+try_unchecked2:
+	.db UI_FONT_CH_63, UI_FONT_CH_68, UI_FONT_CH_65, UI_FONT_CH_63, UI_FONT_CH_6b, UI_FONT_CH_65, UI_FONT_CH_64, 0
+try_barred:
+	.db UI_FONT_CH_49, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_66, UI_FONT_CH_61, UI_FONT_CH_69, UI_FONT_CH_6c, UI_FONT_CH_65, UI_FONT_CH_64, UI_FONT_CH_20, UI_FONT_CH_69, UI_FONT_CH_74, UI_FONT_CH_73, UI_FONT_CH_20, UI_FONT_CH_63, UI_FONT_CH_68, UI_FONT_CH_65, UI_FONT_CH_63, UI_FONT_CH_6b, 0
 ; Every string a notice copies fits its buffer, a size in bytes with the 0: NT_TITLE_SIZE, NT_LINE_SIZE and NT_MORE_SIZE for the
-; texts try_notice_text builds (0 to TYT_REFUSED), TN_TITLE_SIZE and TN_STRIDE for the notice the screen draws itself (TYT_LIBRARY
+; texts try_notice_text builds (0 to TYT_REFUSED, and TYT_NOMATCH_A on), TN_TITLE_SIZE and TN_STRIDE for the notice the screen draws itself (TYT_LIBRARY
 ; to TYT_FAILED). A string runs to the label of the one after it.
 #macro TRY_FITS(string, after, size)
 #if (after - string) > size
@@ -101,7 +115,12 @@ TRY_FITS(try_full2, try_full3, TN_STRIDE)
 TRY_FITS(try_full3, try_failed1, TN_STRIDE)
 TRY_FITS(try_failed1, try_failed2, TN_STRIDE)
 TRY_FITS(try_failed2, try_failed3, TN_STRIDE)
-TRY_FITS(try_failed3, try_block, TN_STRIDE)
+TRY_FITS(try_failed3, try_nocand, TN_STRIDE)
+TRY_FITS(try_nocand, try_notknown, NT_LINE_SIZE)
+TRY_FITS(try_notknown, try_unchecked1, NT_LINE_SIZE)
+TRY_FITS(try_unchecked1, try_unchecked2, NT_LINE_SIZE)
+TRY_FITS(try_unchecked2, try_barred, NT_MORE_SIZE)
+TRY_FITS(try_barred, try_block, NT_LINE_SIZE)
 try_block:
 tb_aply:
 	.db UI_KEY_FONT_CH_41, UI_KEY_FONT_CH_70, UI_KEY_FONT_CH_6C, UI_KEY_FONT_CH_79, 0

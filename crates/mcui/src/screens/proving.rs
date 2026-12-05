@@ -2,10 +2,11 @@ use super::{Ctx, Nav, Screen, State, View, notice::Notice, reveal, step};
 use crate::canvas::{
     CONTENT_ROWS, Canvas, GUTTER, MARGIN, STATEMENT_WIDTH, TEXT_WIDTH, text_width,
 };
+use crate::caps::drawable;
 use crate::edit::{Editor, Hyp, Node, Picks, Snap, Standing};
-use crate::fold::{Folds, Layout, fitted, has_unknown, layout};
+use crate::fold::{Folds, Layout, fitted, layout};
 use crate::key::Key;
-use crate::proofs::SavedProof;
+use crate::proofs::{Model, SavedProof};
 use crate::status::Mark;
 use mcedit::GoalId;
 
@@ -26,6 +27,16 @@ const STATEMENT_ROWS: usize = 4;
 /// Pixels an outline row steps in for each level of the tree.
 const INDENT: usize = 3;
 const MAX_DEPTH: usize = 8;
+
+/// `expr` fitted to `rows` lines of `width` pixels, or an ellipsis alone when the calculator would not hold it: its
+/// statement is past the caps or its term past the engine's room.
+fn drawn(expr: &crate::expr::Expr, bytes: usize, width: usize, rows: usize) -> Layout {
+    if drawable(expr, bytes) {
+        fitted(expr, width, rows)
+    } else {
+        layout(expr, &Folds::none(expr), width).clipped(width, 0)
+    }
+}
 
 #[derive(Default, Clone, Copy)]
 struct Cursor {
@@ -65,7 +76,10 @@ pub struct Proving {
     hyp: Cursor,
     tree: Cursor,
     saved: SavedProof,
-    listless: bool,
+    model: Model,
+    /// The candidate list is still filling: how many rows are found, and whether the title shows
+    /// the busy mark.
+    filling: Option<(usize, bool)>,
 }
 
 fn number(n: usize) -> String {
@@ -78,7 +92,7 @@ impl Proving {
     pub fn open(ctx: &Ctx, library: usize, index: usize) -> Screen {
         let held = ctx.proofs.find(library, index);
         let lib = &ctx.libs[library];
-        let (mut editor, screen) = match Editor::start(lib, index, held, ctx.proofs.listless()) {
+        let (mut editor, screen) = match Editor::start(lib, index, held, ctx.proofs.model()) {
             Ok(started) => started,
             Err(why) => return Notice::screen("Prove", &[why]),
         };
@@ -90,7 +104,7 @@ impl Proving {
         let indent = text_width(&number(hyp_list.len())) + 2;
         let hyps = hyp_list
             .iter()
-            .map(|h| fitted(&h.expr, TEXT_WIDTH - indent, 1))
+            .map(|h| drawn(&h.expr, h.bytes, TEXT_WIDTH - indent, 1))
             .collect();
         let statement = fitted(
             &lib.statement(index).conclusion,
@@ -116,10 +130,31 @@ impl Proving {
             hyp: Cursor::default(),
             tree: Cursor::default(),
             saved,
-            listless: ctx.proofs.listless(),
+            model: ctx.proofs.model(),
+            filling: ctx.proofs.model().lagging.then_some((0, false)),
         };
         proving.refresh();
         Screen::Proving(Box::new(proving))
+    }
+
+    /// The tokens of the goal on screen, typecode first.
+    pub fn goal_tokens(&self) -> Option<Vec<String>> {
+        let expr = self.snap.goal_expr.as_ref()?;
+        Some(expr.tokens().into_iter().map(String::from).collect())
+    }
+
+    /// The bytes of the goal on screen as the engine writes its term.
+    pub fn goal_term_bytes(&self) -> Option<usize> {
+        self.snap.goal_bytes
+    }
+
+    /// Whether the goal on screen is drawn with a node folded.
+    pub fn goal_folded(&self) -> Option<bool> {
+        let expr = self.snap.goal_expr.as_ref()?;
+        Some(
+            drawable(expr, self.snap.goal_bytes?)
+                && crate::fold::fit_one(expr, STATEMENT_WIDTH, GOAL_ROWS).count() > 0,
+        )
     }
 
     /// The saved form of what is on screen.
@@ -129,12 +164,9 @@ impl Proving {
 
     /// Lays out the goal on screen.
     fn refresh(&mut self) {
-        self.goal = match &self.snap.goal_expr {
-            Some(expr) if self.listless && has_unknown(expr) => {
-                layout(expr, &Folds::none(expr), STATEMENT_WIDTH).clipped(STATEMENT_WIDTH, 0)
-            }
-            Some(expr) => fitted(expr, STATEMENT_WIDTH, GOAL_ROWS),
-            None => Layout::empty(),
+        self.goal = match (&self.snap.goal_expr, self.snap.goal_bytes) {
+            (Some(expr), Some(bytes)) => drawn(expr, bytes, STATEMENT_WIDTH, GOAL_ROWS),
+            _ => Layout::empty(),
         };
     }
 
@@ -171,6 +203,7 @@ impl Proving {
             Err(why) => return Nav::push(Notice::screen(title, &[why])),
         };
         self.snap = self.editor.snap(goal, after);
+        self.filling = self.model.lagging.then_some((0, false));
         self.saved.bytes = self.editor.save(self.snap.goal);
         self.picks = Cursor::default();
         self.hyp = Cursor::default();
@@ -191,7 +224,11 @@ impl Proving {
         let pick = match &self.snap.picks {
             Picks::Hidden => return Nav::push(Notice::unavailable("Apply")),
             Picks::Unknown => return Nav::push(Notice::screen("Apply", &["Not known yet"])),
-            Picks::List(list) => list.get(self.picks.at).map(|p| p.assertion),
+            Picks::Unscanned => None,
+            Picks::List(list) => list
+                .get(self.picks.at)
+                .filter(|_| self.picks.at < self.held(list))
+                .map(|p| p.assertion),
         };
         let Some(assertion) = pick else {
             return Nav::push(Notice::screen("Apply", &["No candidate"]));
@@ -217,7 +254,7 @@ impl Proving {
         let Some(goal) = self.snap.goal else {
             return Nav::Stay;
         };
-        if self.listless {
+        if !self.model.keys {
             return Nav::push(Notice::unavailable("Auto"));
         }
         self.run("Auto", |editor| {
@@ -244,6 +281,45 @@ impl Proving {
         nav
     }
 
+    /// How many candidates the screen holds: all of them, or the first rows found while the
+    /// list is filling.
+    fn held(&self, list: &[crate::edit::Pick]) -> usize {
+        self.filling.map_or(list.len(), |(n, _)| n.min(list.len()))
+    }
+
+    /// Every candidate of the goal on screen as label, goals it would leave and mark, whatever has
+    /// been found so far.
+    pub(crate) fn candidate_rows(&self) -> Vec<(String, usize, Option<char>)> {
+        match &self.snap.picks {
+            Picks::List(list) => list
+                .iter()
+                .map(|p| {
+                    (
+                        p.label.clone(),
+                        p.new_goals,
+                        self.mark_of(p).map(Mark::glyph),
+                    )
+                })
+                .collect(),
+            Picks::Unknown | Picks::Hidden | Picks::Unscanned => Vec::new(),
+        }
+    }
+
+    fn mark_of(&self, pick: &crate::edit::Pick) -> Option<Mark> {
+        pick.mark.filter(|_| self.model.marks)
+    }
+
+    pub(crate) fn set_filling(&mut self, rows: Option<usize>) {
+        let mark = self.filling.is_none_or(|(_, mark)| mark);
+        self.filling = rows.map(|n| (n, mark));
+    }
+
+    pub(crate) fn set_filling_mark(&mut self, on: bool) {
+        if let Some((n, _)) = self.filling {
+            self.filling = Some((n, on));
+        }
+    }
+
     pub fn press(&mut self, _ctx: &Ctx, key: Key) -> Nav {
         if key == Key::Clear {
             return match self.view {
@@ -268,8 +344,8 @@ impl Proving {
             (View::Candidates, Key::Up | Key::Down | Key::Left | Key::Right) => {
                 let rows = self.list_rows();
                 let len = match &self.snap.picks {
-                    Picks::List(list) => list.len(),
-                    Picks::Unknown | Picks::Hidden => 0,
+                    Picks::List(list) => self.held(list),
+                    Picks::Unknown | Picks::Hidden | Picks::Unscanned => 0,
                 };
                 self.picks.go(len, key, rows);
             }
@@ -285,7 +361,7 @@ impl Proving {
             (_, Key::F3) => return self.auto(),
             (_, Key::F4) => return self.undo(),
             (View::Tree, Key::F5) => self.view = View::Candidates,
-            (_, Key::F5) if self.listless => return Nav::push(Notice::unavailable("Tree")),
+            (_, Key::F5) if !self.model.keys => return Nav::push(Notice::unavailable("Tree")),
             (_, Key::F5) => {
                 self.view = View::Tree;
                 self.open_tree();
@@ -356,17 +432,19 @@ impl Proving {
                 }
             }
             _ => match &self.snap.picks {
-                Picks::Hidden => {}
+                Picks::Hidden | Picks::Unscanned => {}
                 Picks::Unknown => canvas.text_centered(hyps_row + 1 + rows / 2, "not known yet"),
-                Picks::List(list) if list.is_empty() => {
-                    canvas.text_centered(hyps_row + 1 + rows / 2, "no candidates");
+                Picks::List(list) if self.held(list) == 0 => {
+                    if self.filling.is_none() {
+                        canvas.text_centered(hyps_row + 1 + rows / 2, "no candidates");
+                    }
                 }
                 Picks::List(list) => {
-                    let shown = rows.min(list.len().saturating_sub(self.picks.top));
+                    let shown = rows.min(self.held(list).saturating_sub(self.picks.top));
                     for row in 0..shown {
                         let at = self.picks.top + row;
                         let pick = &list[at];
-                        let goals = match pick.mark {
+                        let goals = match self.mark_of(pick) {
                             Some(mark) => format!("{} +{}", mark.glyph(), pick.new_goals),
                             None => format!("+{}", pick.new_goals),
                         };
@@ -384,7 +462,12 @@ impl Proving {
 
     pub fn draw(&self, ctx: &Ctx, canvas: &mut Canvas) {
         let lib = &ctx.libs[self.library];
-        canvas.title(lib.label(self.theorem), &format!("{} open", self.snap.open));
+        let right = if self.filling.is_some_and(|(_, mark)| mark) {
+            mcglyph::ELLIPSIS.to_string()
+        } else {
+            format!("{} open", self.snap.open)
+        };
+        canvas.title(lib.label(self.theorem), &right);
         match (self.view, self.snap.goal) {
             (View::Tree, _) => self.draw_tree(canvas),
             (_, None) => self.draw_finished(canvas),
@@ -405,7 +488,9 @@ impl Proving {
 
     pub fn state(&self, ctx: &Ctx) -> State {
         let highlighted = match (&self.snap.picks, self.view) {
-            (Picks::List(list), View::Candidates) => list.get(self.picks.at),
+            (Picks::List(list), View::Candidates) if self.picks.at < self.held(list) => {
+                list.get(self.picks.at)
+            }
             _ => None,
         };
         State::Proving {
@@ -421,7 +506,7 @@ impl Proving {
             },
             candidate: highlighted.map(|p| p.label.clone()),
             new_goals: highlighted.map(|p| p.new_goals),
-            mark: highlighted.and_then(|p| p.mark).map(Mark::glyph),
+            mark: highlighted.and_then(|p| self.mark_of(p)).map(Mark::glyph),
             steps: self.editor.steps(),
             replayed: self.editor.replayed(),
             undone: self.editor.undone(),

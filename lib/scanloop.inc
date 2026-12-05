@@ -1,0 +1,398 @@
+; The window of lib_scan: the loop over the assertions, which runs with interrupts off and the spare
+; page in bank C. Nothing here pushes, pops, calls or returns until lsc_out.
+
+lsc_loop:
+	ld hl,(lsc_n)
+	ld de,(lsc_end)
+	or a
+	sbc hl,de
+	ld a,LIB_SCAN_END
+	jp z,lsc_leave_blk
+	ld hl,(lsc_bud)
+	ld a,h
+	or l
+	ld a,LIB_SCAN_MORE
+	jp z,lsc_leave_blk
+	dec hl
+	ld (lsc_bud),hl
+	ld hl,(lsc_rowad)
+	ld a,h
+	cp $BF
+	jr nz,lsc_rfast
+	ld a,l
+	cp $FD
+	jp nc,lsc_rslow
+lsc_rfast:
+	ld a,(lsc_rowpg)
+	out (7),a
+	ld c,(hl)
+	inc hl
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld b,(hl)
+	inc hl
+	ex af,af'
+	out (7),a
+	ex af,af'
+	ld a,h
+	cp $C0
+	jr nz,lsc_rset
+	ld hl,$8000
+	ld a,(lsc_rowpg)
+	dec a
+	ld (lsc_rowpg),a
+lsc_rset:
+	ld (lsc_rowad),hl
+lsc_havrow:
+	ld a,b
+	or a
+	jp nz,lsc_bad
+	ld h,e
+	ld l,c
+	ld a,d
+	ld (lsc_rnew),hl
+	ld (lsc_rnew+2),a
+	ld de,(lsc_r)
+	or a
+	sbc hl,de
+	ld c,a
+	ld a,(lsc_r+2)
+	ld b,a
+	ld a,c
+	sbc a,b
+	jp c,lsc_bad
+	or a
+	jp nz,lsc_bad
+	ld a,h
+	cp $41
+	jp nc,lsc_bad
+	cp $40
+	jr nz,lsc_dok
+	ld a,l
+	or a
+	jp nz,lsc_bad
+lsc_dok:
+	ex de,hl
+	ld hl,(lsc_secend)
+	ld bc,(lsc_rnew)
+	or a
+	sbc hl,bc
+	ld a,(lsc_rnew+2)
+	ld c,a
+	ld a,(lsc_secend+2)
+	sbc a,c
+	jp c,lsc_bad
+	ld hl,(lsc_r)
+	ld a,(lsc_r+2)
+	LSC_CONV()
+	ld b,a
+	ld a,l
+	add a,e
+	ld c,a
+	ld a,h
+	adc a,d
+	jp c,lsc_bad
+	cp $C0
+	jr c,lsc_noclamp
+	jp nz,lsc_bad
+	ld a,c
+	or a
+	jp nz,lsc_bad
+	ld a,$C0
+lsc_noclamp:
+	ld d,a
+	ld e,c
+	ld a,b
+	out (7),a
+	ld b,d
+	ld c,e
+	ld de,0
+lsc_hw:
+	ld a,h
+	cp b
+	jr c,lsc_hw1
+	jr nz,lsc_hwend
+	ld a,l
+	cp c
+	jr nc,lsc_hwend
+lsc_hw1:
+	ld a,(hl)
+	or a
+	jr z,lsc_hz
+	ld d,h
+	ld e,l
+	cp $FE
+	jr z,lsc_hnone
+	cp $FF
+	jr z,lsc_hlong
+	inc hl
+	add a,l
+	ld l,a
+	jr nc,lsc_hw
+	inc h
+	jr lsc_hw
+lsc_hnone:
+	inc hl
+	jr lsc_hw
+lsc_hlong:
+	inc hl
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	add hl,de
+	jp c,lsc_bad
+	inc hl
+	inc hl
+	inc hl
+	jr lsc_hw
+lsc_hz:
+	ld a,b
+	cp $C0
+	jp nz,lsc_bad
+lsc_hzl:
+	ld a,(hl)
+	or a
+	jp nz,lsc_bad
+	inc hl
+	ld a,h
+	cp $C0
+	jr nz,lsc_hzl
+lsc_hwend:
+	or a
+	sbc hl,bc
+	jr z,lsc_hok
+	jp nc,lsc_bad
+lsc_hok:
+	ld a,d
+	or e
+	jp z,lsc_next
+	ex de,hl
+	ld a,(hl)
+	cp $FE
+	jp z,lsc_next
+	inc hl
+	cp $FF
+	jr nz,lsc_cstart
+	inc hl
+	inc hl
+lsc_cstart:
+	ld de,SCAN_GOAL
+	ld bc,1
+lsc_cmp:
+	bit 6,h
+	jp nz,lsc_bad
+	bit 7,(hl)
+	jr nz,lsc_cavar
+	ld a,(de)
+	cp $FF
+	jr z,lsc_cunk
+	cp (hl)
+	jp nz,lsc_next
+	inc hl
+	inc e
+	LSC_ARITY()
+	dec bc
+	add a,c
+	ld c,a
+	jr nc,lsc_c1
+	inc b
+lsc_c1:
+	ld a,b
+	or c
+	jr nz,lsc_cmp
+	jp lsc_match
+lsc_cavar:
+	ld a,(hl)
+	inc a
+	jp z,lsc_bad
+	inc hl
+	dec bc
+	exx
+	ld c,1
+	exx
+lsc_gsk:
+	ld a,(de)
+	inc e
+	cp $80
+	jr c,lsc_gsyn
+	cp $FF
+	jr nz,lsc_gleaf
+	inc e
+lsc_gleaf:
+	exx
+	dec c
+	exx
+	jr nz,lsc_gsk
+	jr lsc_cnext
+lsc_gsyn:
+	LSC_ARITY()
+	exx
+	add a,c
+	dec a
+	ld c,a
+	exx
+	jr nz,lsc_gsk
+lsc_cnext:
+	ld a,b
+	or c
+	jr nz,lsc_cmp
+	jp lsc_match
+lsc_cunk:
+	inc e
+	inc e
+	exx
+	ld bc,1
+	exx
+lsc_ask:
+	bit 6,h
+	jp nz,lsc_bad
+	ld a,(hl)
+	inc hl
+	cp $80
+	jr nc,lsc_aleaf
+	cp $7F
+	jp z,lsc_bad
+	LSC_ARITY()
+	exx
+	add a,c
+	ld c,a
+	jr nc,lsc_ask1
+	inc b
+lsc_ask1:
+	dec bc
+	ld a,b
+	or c
+	exx
+	jr nz,lsc_ask
+	jr lsc_ucont
+lsc_aleaf:
+	cp $FF
+	jp z,lsc_bad
+	exx
+	dec bc
+	ld a,b
+	or c
+	exx
+	jr nz,lsc_ask
+lsc_ucont:
+	dec bc
+	jr lsc_cnext
+lsc_match:
+	ex af,af'
+	out (7),a
+	ex af,af'
+	ld hl,(lsc_n)
+	ld de,(lsc_syn)
+	or a
+	sbc hl,de
+	jr z,lsc_adv
+	ld hl,(lsc_n)
+	ld (lsc_hit),hl
+	inc hl
+	ld (lsc_n),hl
+	xor a
+	jr lsc_leave_blk
+lsc_next:
+	ex af,af'
+	out (7),a
+	ex af,af'
+lsc_adv:
+	ld hl,(lsc_n)
+	inc hl
+	ld (lsc_n),hl
+	ld hl,(lsc_rnew)
+	ld (lsc_r),hl
+	ld a,(lsc_rnew+2)
+	ld (lsc_r+2),a
+	jp lsc_loop
+
+; The row of a library entry that crosses the end of a chunk, read a byte at a time.
+lsc_rslow:
+	ld a,(lsc_rowpg)
+	exx
+	ld d,a
+	ld hl,lsc_row4
+	ld b,4
+	exx
+lsc_rsl:
+	exx
+	ld a,d
+	out (7),a
+	exx
+	ld a,(hl)
+	inc hl
+	bit 6,h
+	jr z,lsc_rsl2
+	ld hl,$8000
+	exx
+	dec d
+	exx
+lsc_rsl2:
+	ex af,af'
+	out (7),a
+	ex af,af'
+	exx
+	ld (hl),a
+	inc hl
+	dec b
+	exx
+	jr nz,lsc_rsl
+	exx
+	ld a,d
+	ld h,SCAN_PAGE
+	exx
+	ld (lsc_rowpg),a
+	ld (lsc_rowad),hl
+	ld hl,lsc_row4
+	ld c,(hl)
+	inc hl
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld b,(hl)
+	jp lsc_havrow
+
+; in: A = the status. Puts port 7 back, then, with lsc_leave_blk, writes the block, then puts port 5
+; and the interrupt state back.
+lsc_bad:
+	ld a,LIB_ERR_BAD
+lsc_leave:
+	ex af,af'
+	out (7),a
+	ex af,af'
+	ld (lsc_stat),a
+	jr lsc_out
+lsc_leave_blk:
+	ex af,af'
+	out (7),a
+	ex af,af'
+	ld (lsc_stat),a
+	ld hl,(lsc_blk)
+	ld de,(lsc_n)
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	inc hl
+	inc hl
+	inc hl
+	ld de,(lsc_bud)
+	ld (hl),e
+	inc hl
+	ld (hl),d
+lsc_out:
+	ld a,(lsc_p5)
+	out (5),a
+lsc_win_end:
+	ld a,(lsc_iff)
+	or a
+	ld hl,(lsc_hit)
+	ld a,(lsc_stat)
+	jr z,lsc_ret
+	ei
+lsc_ret:
+	or a
+	ret

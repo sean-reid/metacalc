@@ -66,7 +66,39 @@ struct Held {
 pub struct Proofs {
     known: usize,
     held: Vec<Held>,
-    listless: bool,
+    model: Model,
+}
+
+/// What the proving screen does beyond the calculator's present build, each part on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Model {
+    /// The candidates are searched and drawn, and Apply acts.
+    pub search: bool,
+    /// A step that leaves no goal open gives the unknowns left a variable.
+    pub finish: bool,
+    /// The keys Auto and Tree are built.
+    pub keys: bool,
+    /// The candidates are listed in database order, not section order.
+    pub database: bool,
+    /// A screen starts every landing with its list still filling: no row found and no busy mark in
+    /// the title yet, until the test that drives it says how far the scan has come.
+    pub lagging: bool,
+    /// The candidate list marks the unchecked and the failed; off for a calculator that holds no
+    /// status table.
+    pub marks: bool,
+}
+
+impl Default for Model {
+    fn default() -> Model {
+        Model {
+            search: true,
+            finish: true,
+            keys: true,
+            database: false,
+            lagging: false,
+            marks: true,
+        }
+    }
 }
 
 impl Proofs {
@@ -74,19 +106,46 @@ impl Proofs {
         Proofs {
             known,
             held: Vec::new(),
-            listless: false,
+            model: Model::default(),
         }
     }
 
     /// Makes the proving screen behave as the calculator's does while it has no candidate
-    /// search, Apply, Auto or Tree, and no way to draw an unknown: the trial runs with the
-    /// finish off, the candidates are not searched, and those keys give a notice.
+    /// search, Apply, Auto or Tree: the trial runs with the finish off, the candidates are not
+    /// searched, and those keys give a notice. Off turns the search, the finish and the keys
+    /// back on.
     pub fn set_listless(&mut self, on: bool) {
-        self.listless = on;
+        self.model.search = !on;
+        self.model.finish = !on;
+        self.model.keys = !on;
     }
 
-    pub fn listless(&self) -> bool {
-        self.listless
+    pub fn set_search(&mut self, on: bool) {
+        self.model.search = on;
+    }
+
+    pub fn set_finish(&mut self, on: bool) {
+        self.model.finish = on;
+    }
+
+    pub fn set_keys(&mut self, on: bool) {
+        self.model.keys = on;
+    }
+
+    pub fn set_database_order(&mut self, on: bool) {
+        self.model.database = on;
+    }
+
+    pub fn set_marks(&mut self, on: bool) {
+        self.model.marks = on;
+    }
+
+    pub fn set_lagging(&mut self, on: bool) {
+        self.model.lagging = on;
+    }
+
+    pub fn model(&self) -> Model {
+        self.model
     }
 
     /// The table's count, or the proofs restored against it if they are more, plus the proofs

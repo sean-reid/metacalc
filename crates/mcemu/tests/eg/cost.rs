@@ -188,12 +188,12 @@ fn what_a_step_a_start_and_a_replay_cost_over_ring() {
     assert_eq!(depths, RING_DEPTHS);
 }
 
-const RING_APPLY: Pin = ([81_792, 134_621, 249_805, 772_807], "isring", 56);
+const RING_APPLY: Pin = ([81_818, 134_647, 249_831, 772_833], "isring", 56);
 const RING_CLOSE: Pin = ([17_027, 64_540, 260_197, 573_008], "tfrlem3a", 14);
-const RING_START: Pin = ([144_091, 165_243, 200_705, 290_111], "rglcom4d", 0);
-const RING_REPLAY: Pin = ([414_880, 1_226_661, 5_710_809, 12_797_809], "grpinva", 51);
-const RING_REPLAYS_OVER: [usize; 3] = [2597, 182, 28];
-const RING_LONGEST: u32 = 773_619;
+const RING_START: Pin = ([144_113, 165_265, 200_727, 290_133], "rglcom4d", 0);
+const RING_REPLAY: Pin = ([414_954, 1_227_125, 5_712_053, 12_798_611], "grpinva", 51);
+const RING_REPLAYS_OVER: [usize; 3] = [2598, 182, 28];
+const RING_LONGEST: u32 = 773_645;
 const RING_DEPTHS: [(&str, usize); 8] = [
     ("EG_APPLY", 12),
     ("EG_CLOSE", 12),

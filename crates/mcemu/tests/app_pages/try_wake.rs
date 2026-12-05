@@ -90,13 +90,13 @@ fn replay(real: bool, steps: usize, marked: bool, down: Option<usize>) -> (Vec<u
     w.list.log.push(Key::F4);
     let want = w.list.shown();
     w.tap(F4);
-    let pending = w.list.run.next_blit();
+    let pending = crate::try_pending::next_try_blit(&mut w.list);
     same_frame("pending", &pending, &pending_frame(n, false));
     let phases = match down {
         None => settled_phases(&mut w, &want, "undisturbed").1,
         Some(slices) => {
             if marked {
-                let mark = w.list.run.next_blit();
+                let mark = crate::try_pending::next_try_blit(&mut w.list);
                 same_frame("the mark", &mark, &pending_frame(n, true));
             }
             for _ in 0..slices {

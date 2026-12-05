@@ -3,8 +3,9 @@
 ; has no screen and keeps no state outside the workspace. Built so far: start a session on a
 ; theorem, apply an assertion to a goal, close a goal with a hypothesis, the step log with open,
 ; replay in slices, undo by replay or by a saved copy of the session, a goal's entry, the counts, a
-; term as bytes, the goal that follows another, the unknowns still unbound and a hypothesis's term. Not built: the finish that binds the unknowns
-; left, the candidate scan.
+; term as bytes, the goal that follows another, the unknowns still unbound, a hypothesis's term and
+; eg_try, the dry mode of eg_apply that the candidate list asks of each assertion lib_scan finds. Not built: the
+; finish that binds the unknowns left.
 ;
 ; Memory. The workspace, EG_SIZE bytes (7,670), is placed by the caller anywhere in the memory the
 ; caller sees and passed in IX at every entry. Everything stored in it is an offset from its base,
@@ -51,7 +52,7 @@
 ; and its three pushes (6). The reader's documented worst, 16 bytes below its return address, would
 ; give 6 + 2 + 16 = 24 from eg_replay; no run reaches it, so the reader's calls from the engine
 ; stay within 10 below their return address. Over every ring proof: eg_replay 18, eg_open 16,
-; eg_apply 12, eg_close 12, eg_start 12, eg_log_start 6, eg_log_append 2, eg_log_screen 2. On the
+; eg_apply 12, eg_try 14 (eg_apply's and the call to it), eg_close 12, eg_start 12, eg_log_start 6, eg_log_append 2, eg_log_screen 2. On the
 ; fixture proofs only (a1i, t1, bk): eg_undo 16 (its 4 and eg_start's 12), eg_restore 4 (the cut
 ; of the log), eg_save 2, eg_following 6, eg_resolve 8, eg_goal 2, eg_counts 0, eg_unbound 2, eg_hyp 2, and eg_close 10,
 ; where the ring's 12 is the figure to rely on. Each interrupt taken adds 2 and its handler's own.
@@ -76,6 +77,31 @@
 ;                      The first accepted step after eg_save makes the copy valid.
 ;                      The hook is called with HL = the number and returns A nonzero when the
 ;                      assertion is barred; it keeps IY.
+;   eg_try        in:  A = a goal, HL = an assertion number
+;                 out: A = status, the zero flag set exactly when it is 0. It makes eg_apply's checks in
+;                      eg_apply's order with no hook and answers what the step would do, leaving the session
+;                      as it was: the same entry as eg_apply with V_TRY set, so that the step skips
+;                      eg_conds_add and eg_dv and, once eg_close_equal has run, takes the step back with
+;                      eg_rollback instead of keeping it.
+;                      0: E = the goals the step would leave open, the assertion's essential hypotheses
+;                      less those eg_close_equal closes against a hypothesis of the theorem. A step the
+;                      distinct variable rules would refuse answers 0, because they are not looked at, and so
+;                      does one whose disjoint pairs eg_conds_add would refuse (a failed read, a symbol that is
+;                      not a variable of the statement);
+;                      EG_CAP_GOALS, EG_CAP_UNKNOWNS, EG_CAP_HEAP or EG_CAP_CONDS: E = the assertion's number
+;                      of essential hypotheses, which the caps are met before the unification knows, so a
+;                      caller that lists an assertion for its shape lists it with this count;
+;                      EG_TOO_LARGE: the visits or the frames passed their cap in the unification or the
+;                      equality tests of eg_close_equal; every other status as eg_apply answers it, so
+;                      EG_BARRED never, and E is not set.
+;                      What it changes is what a refused step changes: the bytes above the tops of the
+;                      goal, unknown, heap and condition tables, the transient region from EG_TRAIL and
+;                      every variable but V_NGOAL, V_NUNK, V_HEAP, V_NCOND, V_NHYP, V_NPAIR, V_THEOREM,
+;                      V_NSYN, V_NCONST, V_NOPEN, V_STATE, V_SNAP and V_PROV. V_TRY, 0 outside a try, is 0
+;                      again at the return. The log, the copy eg_save made and V_SNAP are not touched: a try
+;                      between eg_save and the step neither makes the copy valid nor spoils it. HL, BC and D
+;                      are destroyed, IX and IY kept, and interrupts and ports 5, 7 and 20 are the caller's
+;                      as for eg_apply.
 ;   eg_close      in:  A = a goal, HL = the index of an essential hypothesis of the theorem
 ;                 out: as eg_apply.
 ;
@@ -278,6 +304,7 @@ EG_LOG_REPLAY       .equ 9
 #include "eg/step.inc"
 #include "eg/apply.inc"
 #include "eg/close.inc"
+#include "eg/try.inc"
 #include "eg/log.inc"
 #include "eg/replay.inc"
 #include "eg/undo.inc"

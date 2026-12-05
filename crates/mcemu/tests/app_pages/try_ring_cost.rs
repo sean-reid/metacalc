@@ -12,7 +12,7 @@ use crate::try_exact::{exact_key, exact_replay};
 use crate::try_pending::*;
 use crate::try_screen::*;
 use crate::try_sweeps::*;
-use crate::try_views::{Account, timed_key};
+use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE, VIEW_CHECK, timed_key};
 use mcui::Key;
 
 const MS: f64 = 6000.0;
@@ -23,10 +23,12 @@ type Sample = (u32, u32, usize);
 
 /// What `window` costs and how many engine calls it makes.
 fn counted(w: &mut Walker, n: usize, window: impl FnOnce(&mut Walker) -> u32) -> Sample {
+    follow_scan(&mut w.list, "before the window");
     w.list.run.count_far_calls(TRY_PAGE, "far_page3");
     let before = w.list.run.far_calls();
     let cost = window(w);
-    (cost, w.list.run.far_calls() - before, n)
+    let end = take_window_calls().unwrap_or_else(|| w.list.run.far_calls());
+    (cost, end - before, n)
 }
 
 /// The median, the 99th percentile and the worst of `all`, printed, with the engine calls in the samples that give the
@@ -63,6 +65,20 @@ fn figures(what: &str, all: Vec<Sample>) -> ([u32; 3], [u32; 2]) {
     (got, [median.1, worst.1])
 }
 
+/// The model holds the proof the last close planted for `n` after the app's log is deleted; a proof with no step makes
+/// it open the theorem as a new one, which is what the app does.
+fn as_new(w: &mut Walker, sweep: &Sweep, n: usize) {
+    let mut h = lib_of(sweep.built).crc().to_le_bytes().to_vec();
+    h.splice(0..0, *b"MCTP\x01");
+    w.list
+        .ui
+        .restore_proof(mcui::SavedProof {
+            library: 0,
+            bytes: crate::try_use::saved(&h, n, 0xFF, &[]),
+        })
+        .expect("the model takes a proof with no step as a new one");
+}
+
 #[derive(Default)]
 struct Series {
     fresh: Vec<Sample>,
@@ -91,7 +107,9 @@ fn the_keys_of_the_proving_screen_cost_what_they_print_over_ring_s_own_proofs() 
         &|i| i % EVERY == 0,
         &mut |w, _, c| {
             let n = c.theorem;
-            s.fresh.push(counted(w, n, timed_try));
+            as_new(w, &sweep, n);
+            let (cost, calls) = timed_try_counted(w);
+            s.fresh.push((cost, calls, n));
             assert!(w.key(CLEAR, Key::Clear), "CLEAR leaves a new proof");
             plant_prefix(w, c);
             w.list.run.count_far_calls(TRY_PAGE, "far_page3");
@@ -149,26 +167,26 @@ fn the_keys_of_the_proving_screen_cost_what_they_print_over_ring_s_own_proofs() 
 /// polled. The test of exact windows beside this one gives the sample at the median and at the worst of each series
 /// a window that ends at the instruction after the blit, whose branch less main is exactly the calls times 248.
 const PINS: [(&str, [u32; 3]); 8] = [
-    ("Try on a new proof", [530679, 1021179, 1970063]),
-    ("Try on a saved proof", [806165, 7581281, 13436408]),
-    ("the final draw", [100534, 333581, 428212]),
-    ("the Hyps key", [438276, 1622014, 2014344]),
-    ("a move in the Hyps list", [22208, 209233, 472492]),
-    ("Use", [303877, 872917, 1109759]),
-    ("Undo by restore", [199320, 422551, 510839]),
-    ("CLEAR with a step", [420171, 1652126, 1806772]),
+    ("Try on a new proof", [570_874, 1_087_535, 2_078_523]),
+    ("Try on a saved proof", [940_787, 7_951_027, 13_640_403]),
+    ("the final draw", [229_099, 970_524, 1_517_486]),
+    ("the Hyps key", [498_567, 1_921_790, 2_894_266]),
+    ("a move in the Hyps list", [24_210, 470_511, 641_226]),
+    ("Use", [394_267, 1_377_527, 2_749_915]),
+    ("Undo by restore", [350_096, 1_115_741, 1_698_615]),
+    ("CLEAR with a step", [428_144, 1_652_126, 1_806_772]),
 ];
 
 /// The engine calls, far calls from page 4 to the engine's page, in the sample that gives the median and in the one that
 /// gives the worst of each series.
 const CALLS: [[u32; 2]; 8] = [
-    [7, 7],
-    [10, 52],
+    [9, 9],
+    [13, 54],
     [4, 4],
-    [10, 12],
+    [8, 8],
     [1, 3],
-    [10, 10],
-    [6, 6],
+    [12, 12],
+    [8, 8],
     [0, 0],
 ];
 
@@ -199,6 +217,7 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
         &|i| i % EVERY == 0,
         &mut |w, _, c| {
             let n = c.theorem;
+            as_new(w, &sweep, n);
             all[0].push((n, exact_key(w, F4, Key::F4)));
             assert!(w.key(CLEAR, Key::Clear), "CLEAR leaves a new proof");
             plant_prefix(w, c);
@@ -235,22 +254,120 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
     }
 }
 
-/// The series, the sample (as `figures` prints it for the median and the worst), and the account of its exact window.
+/// The series, the sample (as `figures` printed it for the median and the worst when main was measured, so the number
+/// is fixed and not the median now), and the account of its exact window. A window that draws a goal holding an
+/// unknown has main's ellipsis row in its main figure and the goal's draw in `left`; one that does not has the
+/// builder's saving, a negative `left`.
 const EXACT: [(usize, usize, Account); 16] = [
-    (0, 33, Account::new(590_439, 592_175, 7, 11)),
-    (0, 148, Account::new(2_009_232, 2_010_968, 7, 28)),
-    (1, 98, Account::new(859_399, 861_879, 10, 15)),
-    (1, 147, Account::new(13_211_714, 13_224_610, 52, 241)),
-    (2, 118, Account::new(1_165_303, 1_167_287, 8, 21)),
-    (2, 159, Account::new(4_016_393, 4_026_809, 42, 74)),
-    (3, 5, Account::new(498_252, 500_732, 10, 11)),
-    (3, 146, Account::new(2_045_663, 2_048_639, 12, 35)),
-    (4, 32, Account::new(44_534, 44_782, 1, 1)),
-    (4, 86, Account::new(501_299, 502_043, 3, 10)),
-    (5, 19, Account::new(367_777, 370_257, 10, 8)),
-    (5, 126, Account::new(1_159_013, 1_161_493, 10, 20)),
-    (6, 112, Account::new(265_736, 267_224, 6, 6)),
-    (6, 118, Account::new(569_910, 571_398, 6, 12)),
+    (
+        0,
+        33,
+        Account::new(590_439, 631_857, 9, 12)
+            .moved(3 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(35_655),
+    ),
+    (
+        0,
+        148,
+        Account::new(2_009_232, 2_117_950, 9, 29)
+            .moved(36 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(99_358),
+    ),
+    (
+        1,
+        98,
+        Account::new(859_399, 913_445, 14, 16)
+            .moved(SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(47_261),
+    ),
+    (
+        1,
+        147,
+        Account::new(13_211_714, 13_423_503, 54, 245)
+            .moved(4 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(194_757),
+    ),
+    (
+        2,
+        118,
+        Account::new(1_165_303, 1_252_019, 12, 22)
+            .moved(8 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(79_664),
+    ),
+    (
+        2,
+        159,
+        Account::new(4_016_393, 4_219_220, 44, 77)
+            .moved(3 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(188_384),
+    ),
+    (
+        3,
+        5,
+        Account::new(498_252, 595_747, 10, 12)
+            .moved(6 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(91_157),
+    ),
+    (
+        3,
+        146,
+        Account::new(2_045_663, 2_033_793, 12, 36)
+            .moved(43 * SHAPE_NODE)
+            .left(-19_533),
+    ),
+    (
+        4,
+        32,
+        Account::new(44_534, 44_949, 1, 1)
+            .moved(VIEW_CHECK)
+            .left(21),
+    ),
+    (
+        4,
+        86,
+        Account::new(501_299, 499_602, 3, 11)
+            .moved(9 * SHAPE_NODE)
+            .left(-3_422),
+    ),
+    (
+        5,
+        19,
+        Account::new(367_777, 408_273, 12, 9)
+            .moved(SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(34_207),
+    ),
+    (
+        5,
+        126,
+        Account::new(1_159_013, 1_241_130, 12, 21)
+            .moved(18 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(73_975),
+    ),
+    (
+        6,
+        112,
+        Account::new(265_736, 423_330, 8, 9)
+            .moved(2 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(152_188),
+    ),
+    (
+        6,
+        118,
+        Account::new(569_910, 627_546, 8, 13)
+            .moved(8 * SHAPE_NODE)
+            .moved(ARITY_COPY)
+            .left(51_576),
+    ),
     (7, 53, Account::new(484_883, 484_883, 0, 9)),
     (7, 157, Account::new(1_869_087, 1_869_087, 0, 11)),
 ];

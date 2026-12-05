@@ -1,0 +1,232 @@
+use crate::support::*;
+use mcpack::library::Node;
+
+pub const ST_MORE: u8 = 11;
+pub const ST_END: u8 = 12;
+pub const ST_REFUSED: u8 = 13;
+
+/// Where a test puts the caller's block, the goal and the packed arity table (64 bytes), all in bank B.
+#[derive(Clone, Copy)]
+pub struct Place {
+    pub block: u16,
+    pub goal: u16,
+    pub arities: u16,
+}
+
+/// The scratch area bank B keeps for tests in the reader's image.
+pub const READER: Place = Place {
+    block: 0xA800,
+    arities: 0xA810,
+    goal: 0xA8A0,
+};
+
+/// What the library's trees section holds, as the host decoder reads it.
+pub struct Host {
+    pub arities: Vec<u8>,
+    pub syntax: Vec<u16>,
+    /// Each assertion's conclusion in the goal encoding, none where the grammar read nothing.
+    pub conclusions: Vec<Option<Vec<u8>>>,
+}
+
+impl Host {
+    pub fn of(bytes: &[u8]) -> Host {
+        let library = decoded(bytes);
+        let constants = library.constants.len();
+        let trees = library.sections.unwrap().trees.unwrap();
+        let conclusions = trees
+            .items
+            .iter()
+            .map(|item| {
+                item.last().unwrap().as_ref().map(|tree| {
+                    tree.nodes
+                        .iter()
+                        .map(|node| match *node {
+                            Node::Axiom(i) => {
+                                assert!(i < 127);
+                                i as u8
+                            }
+                            Node::Variable(v) => {
+                                assert!(v >= constants && v - constants < 127);
+                                0x80 + (v - constants) as u8
+                            }
+                        })
+                        .collect()
+                })
+            })
+            .collect();
+        Host {
+            arities: trees.syntax.iter().map(|s| s.arity as u8).collect(),
+            syntax: trees.syntax.iter().map(|s| s.assertion as u16).collect(),
+            conclusions,
+        }
+    }
+
+    /// The end of the subterm at `at`: a goal's unknown is two bytes.
+    pub fn end(&self, term: &[u8], at: usize) -> usize {
+        match term[at] {
+            0xFF => at + 2,
+            b if b >= 0x80 => at + 1,
+            b => (0..self.arities[usize::from(b)]).fold(at + 1, |p, _| self.end(term, p)),
+        }
+    }
+
+    /// The structural rule as the header of lib_scan words it: the ends reached, or none.
+    fn fits_at(&self, goal: &[u8], g: usize, tree: &[u8], t: usize) -> Option<(usize, usize)> {
+        let a = tree[t];
+        if a >= 0x80 {
+            return Some((self.end(goal, g), t + 1));
+        }
+        match goal[g] {
+            0xFF => Some((g + 2, self.end(tree, t))),
+            b if b >= 0x80 => None,
+            b if b != a => None,
+            _ => {
+                let (mut g, mut t) = (g + 1, t + 1);
+                for _ in 0..self.arities[usize::from(a)] {
+                    (g, t) = self.fits_at(goal, g, tree, t)?;
+                }
+                Some((g, t))
+            }
+        }
+    }
+
+    pub fn fits(&self, goal: &[u8], tree: &[u8]) -> bool {
+        self.fits_at(goal, 0, tree, 0)
+            .is_some_and(|(g, t)| g == goal.len() && t == tree.len())
+    }
+
+    /// The assertions below `bound` the scan must find: a tree that fits, and not a syntax axiom.
+    pub fn expected(&self, goal: &[u8], bound: usize) -> Vec<u16> {
+        (0..bound)
+            .filter(|&n| {
+                self.conclusions[n]
+                    .as_ref()
+                    .is_some_and(|tree| self.fits(goal, tree))
+                    && !self.syntax.contains(&(n as u16))
+            })
+            .map(|n| n as u16)
+            .collect()
+    }
+}
+
+pub struct Scan {
+    pub status: u8,
+    pub hl: u16,
+    pub out: Out,
+    pub next: u16,
+    pub budget: u16,
+}
+
+/// The arity table of the engine packed as lib_pack packs it: four bits each, the even index in the
+/// low half, 64 bytes. An entry above 15 is a bug of the caller.
+pub fn pack(table: &[u8]) -> Vec<u8> {
+    assert!(table.len() <= 128, "at most 128 entries");
+    let mut out = vec![0u8; 64];
+    for (i, &a) in table.iter().enumerate() {
+        assert!(a <= 15, "an arity of {a} does not pack");
+        out[i / 2] |= a << (4 * (i % 2));
+    }
+    out
+}
+
+/// As `pack` for the entries that fit and the first 128, for the tests that give lib_scan a table
+/// the packer would refuse.
+pub fn pack_lossy(table: &[u8]) -> Vec<u8> {
+    let kept: Vec<u8> = table.iter().take(128).map(|a| a & 15).collect();
+    pack(&kept)
+}
+
+impl Rig {
+    /// One call of lib_scan: the block and the goal are written first, and the arities too when
+    /// they are given (the table is otherwise where `place` says already).
+    pub fn scan_call(
+        &mut self,
+        place: Place,
+        block: [u16; 4],
+        goal: &[u8],
+        arities: Option<&[u8]>,
+        regs: Option<Regs>,
+    ) -> Scan {
+        let mut bytes = Vec::new();
+        for word in block {
+            bytes.extend(word.to_le_bytes());
+        }
+        self.poke(place.block, &bytes);
+        if let Some(table) = arities {
+            self.poke(place.arities, &pack_lossy(table));
+        }
+        self.poke(place.goal, goal);
+        let regs = regs.unwrap_or(Regs {
+            a: 0xA5,
+            bc: goal.len() as u16,
+            de: place.goal,
+            hl: place.block,
+            ..Regs::default()
+        });
+        let out = self.call("LIB_SCAN", regs);
+        let after = self.peek(place.block, 8);
+        Scan {
+            status: out.status(),
+            hl: out.hl,
+            out,
+            next: u16::from_le_bytes([after[0], after[1]]),
+            budget: u16::from_le_bytes([after[4], after[5]]),
+        }
+    }
+
+    /// Every number lib_scan finds below `bound` at `budget` assertions a call, and the calls made.
+    pub fn scan_all(
+        &mut self,
+        place: Place,
+        goal: &[u8],
+        arities: Option<&[u8]>,
+        bound: u16,
+        budget: u16,
+    ) -> (Vec<u16>, usize) {
+        let (mut found, mut calls, mut next) = (Vec::new(), 0, 0u16);
+        loop {
+            let s = self.scan_call(
+                place,
+                [next, bound, budget, place.arities],
+                goal,
+                arities,
+                None,
+            );
+            calls += 1;
+            assert!(calls < 100_000, "the scan does not end");
+            match s.status {
+                ST_OK => {
+                    found.push(s.hl);
+                    assert_eq!(s.next, s.hl + 1, "the block moves past the hit");
+                    next = s.next;
+                }
+                ST_MORE => {
+                    assert_eq!(s.budget, 0, "a call that says more spent its budget");
+                    next = s.next;
+                }
+                ST_END => return (found, calls),
+                other => panic!("status {other} at {next} goal {goal:02X?}"),
+            }
+        }
+    }
+}
+
+/// Goals from a conclusion: itself, and with each of a spread of subterms an unknown.
+pub fn goals_from(host: &Host, tree: &[u8], id: u8) -> Vec<Vec<u8>> {
+    let mut out = vec![tree.to_vec()];
+    for at in 0..tree.len() {
+        if at % 3 != 0 && at + 1 != tree.len() {
+            continue;
+        }
+        let end = host.end(tree, at);
+        let mut goal = tree[..at].to_vec();
+        goal.extend([0xFF, id]);
+        goal.extend(&tree[end..]);
+        out.push(goal);
+    }
+    out
+}
+
+pub fn goal_ok(host: &Host, goal: &[u8]) -> bool {
+    goal.len() <= 192 && goal[0] != 0xFF && host.end(goal, 0) == goal.len()
+}

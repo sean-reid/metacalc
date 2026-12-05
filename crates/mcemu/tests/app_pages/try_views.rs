@@ -15,15 +15,35 @@ use mcui::fold::fit_one;
 /// What one far call to the engine adds to a window: the crossing, measured with the site's load of IX gone.
 pub const CROSSING: u32 = 248;
 
-/// One window the move of the screen to its own page changed: what main (0c2aa26f) measures in it, what the branch
-/// (78458929) measures, the engine calls it holds and the interrupts taken in it on the branch, all less the interrupt
-/// handlers and their acceptance. Main's count may differ: each run's own handlers are taken out of its figure.
+/// What lib_shape's room check adds to a draw for each syntax node of a goal it builds.
+pub const SHAPE_NODE: i32 = 109;
+
+/// What the view check of the shared arrow routines adds to a move of the Hyps cursor inside the page.
+pub const VIEW_CHECK: i32 = 146;
+
+/// What eg_start spends on the try flag, and what a step of eg_apply does.
+pub const TRY_FLAG_START: i32 = 22;
+pub const TRY_FLAG_STEP: i32 = 37;
+
+/// What the landing's copy of the engine's 128 arities to APP_BUF + 72 adds to a window with one landing in it.
+pub const ARITY_COPY: i32 = 3_204;
+
+/// One window the move of the screen to its own page changed: what main (0c2aa26f) measured in it, what the branch
+/// measures, the engine calls it holds and the interrupts taken in it on the branch, all less the interrupt handlers
+/// and their acceptance. Main's count may differ: each run's own handlers are taken out of its figure. The head less
+/// main is the calls times the crossing, the terms `moved` adds up and `left`: the part of the difference nothing here
+/// accounts for. The terms are SHAPE_NODE for each syntax node of a goal drawn and ARITY_COPY for each landing; the
+/// builder's far calls into the reader that the head no longer makes, a goal drawn where main drew the ellipsis row, the
+/// landing's resolve of the goal's key and lib_pack, the try flag of eg_start (22) and of a step of eg_apply (37), the
+/// candidate block's reset and the title patch are in `left` where they are in the window, none measured apart.
 #[derive(Clone, Copy)]
 pub struct Account {
     pub main: u32,
     pub head: u32,
     pub calls: u32,
     pub interrupts: u32,
+    pub moved: i32,
+    pub left: i32,
 }
 
 impl Account {
@@ -33,11 +53,26 @@ impl Account {
             head,
             calls,
             interrupts,
+            moved: 0,
+            left: 0,
         }
     }
 
-    /// The head less main is the calls times the crossing, the window made the calls and took the interrupts the
-    /// account states, and it cost the head's figure.
+    /// Adds a term the head spends beyond main's figure and the crossings that is accounted for.
+    pub const fn moved(self, by: i32) -> Self {
+        Account {
+            moved: self.moved + by,
+            ..self
+        }
+    }
+
+    /// States the part of the difference that is not accounted for.
+    pub const fn left(self, by: i32) -> Self {
+        Account { left: by, ..self }
+    }
+
+    /// The head less main is the calls times the crossing, the terms and what is left, the window made the calls and took
+    /// the interrupts the account states, and it cost the head's figure.
     #[track_caller]
     pub fn holds(&self, what: &str, window: &Window) {
         self.holds_figures(what, window.exact(), window.calls, window.handled.taken);
@@ -46,15 +81,15 @@ impl Account {
     #[track_caller]
     pub fn holds_figures(&self, what: &str, cost: u32, calls: u32, interrupts: u32) {
         println!(
-            "{what}: {cost} T-states exact, main {}, {calls} calls, {interrupts} interrupts",
-            self.main
+            "{what}: {cost} T-states exact, main {}, {calls} calls, {interrupts} interrupts, left {}",
+            self.main, self.left
         );
         assert_eq!(calls, self.calls, "{what}: the engine calls");
         assert_eq!(interrupts, self.interrupts, "{what}: the interrupts taken");
         assert_eq!(
-            self.head - self.main,
-            self.calls * CROSSING,
-            "{what}: the head less main is the calls times {CROSSING}"
+            i64::from(self.head) - i64::from(self.main),
+            i64::from(self.calls * CROSSING) + i64::from(self.moved) + i64::from(self.left),
+            "{what}: the head less main is the calls times {CROSSING}, the terms and what is left"
         );
         assert_eq!(cost, self.head, "{what}: T-states");
     }
@@ -370,6 +405,7 @@ fn a_power_down_with_the_proving_screen_up_redraws_it_as_it_was(real: bool) {
             assert!(w.key(DOWN, Key::Down));
             same_cursor(&mut w, 1, 2, 0);
         }
+        crate::try_pending::follow_scan(&mut w.list, "before the power down");
         let (vars, frame) = (variables(&mut w), w.frame());
         w.list.run.run(600_000);
         w.list.run.shell.power_down();
@@ -381,7 +417,7 @@ fn a_power_down_with_the_proving_screen_up_redraws_it_as_it_was(real: bool) {
         assert_eq!(after, shown, "a letter changes nothing on the model");
         w.list.run.shell.expect_model(shown, after.clone());
         w.tap(LETTER);
-        let drawn = w.list.run.next_blit();
+        let drawn = crate::try_pending::next_try_blit(&mut w.list);
         w.list.run.run(2_000);
         assert_eq!(w.list.run.blits(), blits + 1, "one frame for the refresh");
         same_frame("after an auto power down", &drawn, &after);
@@ -403,6 +439,7 @@ fn power_down_real() {
 
 /// T-states from `scan`'s entry to scr_key to the end of the blit of the frame the key draws, on the reference OS.
 pub fn timed_key(w: &mut Walker, scan: u8, key: Key, what: &str) -> u32 {
+    crate::try_pending::follow_scan(&mut w.list, "before the key");
     let (before, blits) = (w.list.shown(), w.list.run.blits());
     w.list.ui.press(key);
     w.list.log.push(key);
@@ -417,6 +454,7 @@ pub fn timed_key(w: &mut Walker, scan: u8, key: Key, what: &str) -> u32 {
     }
     assert!(w.list.run.blits() > blits, "{what}: the frame was drawn");
     let end = w.list.run.m().clock();
+    crate::try_pending::note_window_calls(&mut w.list);
     w.list.run.run(300_000);
     end.wrapping_sub(entered.clock)
 }
@@ -445,6 +483,7 @@ impl Window {
 /// The window of `key`, tapped as `scan`, to the shell's arming of the sentinel that follows the blit's return,
 /// of the one frame it draws.
 pub fn timed_to_the_end_of_the_blit(w: &mut Walker, scan: u8, key: Key) -> Window {
+    crate::try_pending::follow_scan(&mut w.list, "before the key");
     let (before, blits) = (w.list.shown(), w.list.run.blits());
     w.list.ui.press(key);
     w.list.log.push(key);
@@ -492,15 +531,29 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
         (
             "the view switch",
             switch,
-            Account::new(361_119, 364_095, 12, 6),
+            Account::new(361_119, 376_372, 12, 7).left(12_277),
         ),
-        ("a cursor move", step, Account::new(44_531, 44_779, 1, 1)),
-        ("a page move", page, Account::new(212_576, 213_816, 5, 6)),
+        (
+            "a cursor move",
+            step,
+            Account::new(44_531, 44_946, 1, 1)
+                .moved(VIEW_CHECK)
+                .left(21),
+        ),
+        (
+            "a page move",
+            page,
+            Account::new(212_576, 213_138, 5, 6)
+                .moved(SHAPE_NODE)
+                .left(-787),
+        ),
         ("a notice", notice, Account::new(118_567, 118_567, 0, 3)),
         (
             "CLEAR on the notice",
             back,
-            Account::new(417_393, 420_369, 12, 8),
+            Account::new(417_393, 418_079, 12, 9)
+                .moved(SHAPE_NODE)
+                .left(-2_399),
         ),
     ];
     for (what, got, account) in keys {

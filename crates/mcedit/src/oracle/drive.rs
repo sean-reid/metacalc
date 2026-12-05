@@ -45,6 +45,9 @@ pub struct Driven<'a> {
     /// assertion.
     pub closed_by_hypothesis: usize,
     pub closed_otherwise: usize,
+    /// The assertion or hypothesis of the step the driver stopped on, when `end` is a refusal of
+    /// that step; none when the proof was driven to its end.
+    pub attempt: Option<StmtId>,
 }
 
 /// Replays the proof the reference check accepts for `theorem` through a trial, taking the goals
@@ -68,6 +71,7 @@ pub fn drive_with<'a>(
     let mut end = End::Finished;
     let (mut closed_by_hypothesis, mut closed_otherwise) = (0, 0);
     let mut after = None;
+    let mut attempt = None;
     while let Some(goal) = trial.following(after) {
         before(&mut trial, goal);
         let node = todo
@@ -82,18 +86,22 @@ pub fn drive_with<'a>(
         let made = match done {
             Ok(made) => made,
             Err(Error::Cap(cap)) => {
+                attempt = Some(node.label);
                 end = End::Refused { cap, step };
                 break;
             }
             Err(Error::Search) => {
+                attempt = Some(node.label);
                 end = End::Search { step };
                 break;
             }
             Err(Error::BareUnknown) => {
+                attempt = Some(node.label);
                 end = End::Stuck { step, goal };
                 break;
             }
             Err(Error::Distinct(_)) => {
+                attempt = Some(node.label);
                 end = End::Unfinished(Unfinished::Rule);
                 break;
             }
@@ -124,5 +132,6 @@ pub fn drive_with<'a>(
         end,
         closed_by_hypothesis,
         closed_otherwise,
+        attempt,
     })
 }

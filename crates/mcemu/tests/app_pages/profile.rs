@@ -141,6 +141,7 @@ impl Names {
         labels_in_files(&root.join("app/src"), "try_session", &mut sets[4]);
         labels_in_files(&root.join("app/src"), "far_eg", &mut sets[4]);
         labels_in_files(&root.join("app/src"), "eg_wrappers", &mut sets[3]);
+        labels_in_files(&root.join("app/src"), "try_build", &mut sets[2]);
         let far: Vec<String> = [
             "FAR_JUMP",
             "FAR_PAGE0",

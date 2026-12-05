@@ -24,6 +24,17 @@ fn the_stack_the_engine_uses_is_what_the_header_says() {
         let mut both = Both::start_in(eg, &mirror, label).unwrap();
         for logged in driven.trial.log() {
             assert_eq!(both.eg.save().status(), OK);
+            if let mcedit::Act::Apply(_) = logged.step.act {
+                let (_, number) = both.entry_of(logged.step.act);
+                let tried = both
+                    .eg
+                    .try_apply(logged.step.goal as u8, usize::from(number));
+                assert_eq!(
+                    tried.status(),
+                    OK,
+                    "{label}: the step the proof takes lists"
+                );
+            }
             let (status, error) = both.step(logged.step.goal, logged.step.act);
             assert_eq!((status, error), (OK, None));
             both.compare(label);
@@ -59,6 +70,7 @@ fn the_stack_the_engine_uses_is_what_the_header_says() {
         ("EG_RESTORE", 4),
         ("EG_SAVE", 2),
         ("EG_START", 12),
+        ("EG_TRY", 14),
         ("EG_UNBOUND", 2),
         ("EG_UNDO", 16),
     ];

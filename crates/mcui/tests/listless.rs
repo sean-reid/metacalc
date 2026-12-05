@@ -259,7 +259,7 @@ fn a_proof_that_ends_with_an_unknown_unbound_is_not_valid_yet() {
 }
 
 #[test]
-fn a_goal_with_an_unknown_is_one_ellipsis_row_and_use_and_undo_still_work() {
+fn a_goal_with_an_unknown_is_drawn_with_its_unknown_and_use_and_undo_still_work() {
     let bytes = proving_bytes();
     let saved = saved_after(&bytes, "id", &["mpd"]);
     let mut ui = restored(&bytes, "id", saved.clone());
@@ -268,14 +268,18 @@ fn a_goal_with_an_unknown_is_one_ellipsis_row_and_use_and_undo_still_work() {
     let goal = now.goal;
     assert!(goal.is_some());
     check_frame(&ui.frame(), "proving-listless-unknown-goal");
-    assert!(ends_in_ellipsis(&ui.frame(), 1));
-    assert!(rows_blank(&ui.frame(), 16, 17), "the goal is one row");
+    assert!(!ends_in_ellipsis(&ui.frame(), 1));
     let mut off = ui_over(bytes, &[], &[]);
     off.restore_proof(saved).unwrap();
     try_open(&mut off, "id");
     assert!(
         !ends_in_ellipsis(&off.frame(), 1),
         "the switched-off goal shows its tokens"
+    );
+    let (on_goal, off_goal) = (ui.frame(), off.frame());
+    assert!(
+        (8..16).all(|y| (0..96).all(|x| on_goal.get(x, y) == off_goal.get(x, y))),
+        "the goal row is the same with the switch off or on"
     );
 
     ui.press_settled(F2);
