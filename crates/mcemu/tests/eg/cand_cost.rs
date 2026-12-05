@@ -44,9 +44,6 @@ fn until(eg: &mut Eg, block: [u16; 4], term: &[u8], label: &str) -> u32 {
 pub fn pin(what: &str, measured: u32, pinned: u32) {
     let (lo, hi) = (u64::from(pinned) * 98 / 100, u64::from(pinned) * 102 / 100);
     println!("{what}: {measured} T-states (pinned {pinned})");
-    if pinned == 0 {
-        return;
-    }
     assert!(
         (lo..=hi).contains(&u64::from(measured)),
         "{what}: {measured} is not within 2 percent of {pinned}"
@@ -116,7 +113,7 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
         let bound = bound as u16;
         let walk = host.walk(goal);
         let run = host.starts[usize::from(goal[0]) + 1] - host.starts[usize::from(goal[0])];
-        for k in (0..walk.len()).step_by(37) {
+        for k in (0..walk.len()).step_by(5) {
             let k = k as u16;
             if walk[usize::from(k)] >= bound {
                 continue;
@@ -133,6 +130,14 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             skipped.push(span(&mut eg, goal, k, 0, 1) - top);
         }
     }
+    println!(
+        "cases: {} skipped, {} refused, {} rejected, {} found, {} bare",
+        skipped.len(),
+        refused.len(),
+        rejected.len(),
+        found.len(),
+        bare.len()
+    );
     let medians: Vec<u32> = [&skipped, &refused, &rejected, &found, &bare]
         .iter()
         .map(|costs| {
@@ -155,11 +160,11 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
     }
     println!("the top of the loop that finds the budget spent: {top} T-states");
     for (what, median, pinned) in [
-        ("an entry skipped for the bound", medians[0], 0),
-        ("an entry refused by its bytes", medians[1], 0),
-        ("an entry compared and rejected", medians[2], 0),
-        ("an entry compared and found", medians[3], 0),
-        ("a bare entry compared", medians[4], 0),
+        ("an entry skipped for the bound", medians[0], 461),
+        ("an entry refused by its bytes", medians[1], 561),
+        ("an entry compared and rejected", medians[2], 3_416),
+        ("an entry compared and found", medians[3], 4_199),
+        ("a bare entry compared", medians[4], 4_116),
     ] {
         pin(what, median, pinned);
     }
@@ -187,7 +192,7 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
         last = t;
     }
     println!("the call's fixed part: {fixed} T-states; setup by stage {stages:?}");
-    pin("the call's fixed part", fixed, 0);
+    pin("the call's fixed part", fixed, 13_568);
 
     // the copies, the setup before them and the stretch with interrupts off
     let bound = median_bound as u16;
@@ -234,7 +239,7 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             }
         }
     };
-    pin("setup before the DI", t_di, 0);
+    pin("setup before the DI", t_di, 11_125);
     pin("goal copy of 7 bytes", t_zero - t_copy, 218);
     pin("goal copy of 192 bytes", big_copy as u32, 4_658);
     pin("packed arities copied, 64 bytes", t_packed - t_zero, 1_570);
@@ -262,9 +267,13 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             "budget {budget}: median goal {m:?}, the longest run ({run} entries) with the bound at {worst_bound} {r:?} (total, longest call, calls, hits)"
         );
         if budget == 256 {
-            pin("whole walk of the median goal at 256 units", m.0, 0);
-            pin("whole walk of the longest run at 256 units", r.0, 0);
-            pin("the longest call at 256 units", m.1.max(r.1), 0);
+            pin("whole walk of the median goal at 256 units", m.0, 3_517_167);
+            pin(
+                "whole walk of the longest run at 256 units",
+                r.0,
+                33_670_156,
+            );
+            pin("the longest call at 256 units", m.1.max(r.1), 156_630);
         }
     }
 }
