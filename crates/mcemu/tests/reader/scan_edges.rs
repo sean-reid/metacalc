@@ -120,7 +120,7 @@ fn a_scan_writes_only_the_callers_block_the_bounce_buffer_and_the_readers_scratc
             .0
             .len();
     }
-    assert!(hits > 20, "{hits}");
+    assert_eq!(hits, 1559, "the candidates the twelve scans find");
     assert_isolated(&mut rig, &before, "a scan");
     let after = state_block(&mut rig);
     let mask = scratch_mask();
@@ -803,7 +803,7 @@ fn groups_before_a_chunk_boundary_are_followed_by_padding_the_scan_steps_over() 
             row(m + 1) - row(m) > own
         })
         .collect();
-    assert!(padded.len() >= 2, "{} padded groups", padded.len());
+    assert_eq!(padded.len(), 2, "padded groups");
     let bound = (host.conclusions.len() - 1) as u16;
     let mut rig = primed_rig(&bytes);
     for &m in padded.iter().take(3) {
@@ -918,16 +918,21 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
         );
     }
     println!("answers {answers:?}, refused at open {refused_open}");
-    assert!(
-        answers.get(&3).copied().unwrap_or(0) >= 3,
-        "damaged bytes were refused as bad: {answers:?}"
+    assert_eq!(
+        answers.get(&3).copied().unwrap_or(0),
+        13,
+        "damaged bytes refused as bad: {answers:?}"
     );
     assert!(
         answers.contains_key(&ST_OK)
             || answers.contains_key(&ST_MORE)
             || answers.contains_key(&ST_END)
     );
-    assert!(refused_open + answers.values().sum::<usize>() >= 120);
+    assert_eq!(
+        refused_open + answers.values().sum::<usize>(),
+        4544,
+        "the rounds of damage"
+    );
 }
 
 /// The bytes below the return address the deepest of these calls writes: every path through

@@ -99,7 +99,7 @@ fn lib_scan_finds_what_the_header_rule_accepts_in_order_over_a_library_that_cros
             goals.extend(goals_from(&host, tree, 3));
         }
     }
-    assert!(goals.len() > 25, "{}", goals.len());
+    assert_eq!(goals.len(), 47, "goals of every 331st assertion");
     let mut hits = 0;
     for goal in goals.iter().filter(|g| goal_ok(&host, g)) {
         let want = host.expected(goal, usize::from(bound));
@@ -107,7 +107,7 @@ fn lib_scan_finds_what_the_header_rule_accepts_in_order_over_a_library_that_cros
         assert_eq!(got, want, "goal {goal:02X?}");
         hits += got.len();
     }
-    assert!(hits > 80, "{hits}");
+    assert_eq!(hits, 60212, "the candidates the scans find");
 }
 
 pub fn primed(bytes: &[u8]) -> Rig {
@@ -251,7 +251,7 @@ fn every_syntax_axiom_that_passes_the_structural_rule_is_rejected_by_number() {
         assert_eq!(found, host.expected(&tree, usize::from(bound)));
         passed += 1;
     }
-    assert!(passed >= 4, "{passed}");
+    assert_eq!(passed, 11, "syntax axioms that pass the structural rule");
     let unusable = host
         .conclusions
         .iter()
