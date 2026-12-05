@@ -64,6 +64,7 @@ impl Rig {
 
     fn with_code(port5: u8, code: &[u8]) -> Rig {
         let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
+        m.zero_heap();
         m.out_port(0x29, 0x17);
         m.out_port(0x2A, 0x27);
         m.out_port(0x2E, 0x45);

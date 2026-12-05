@@ -74,6 +74,7 @@ fn the_machine_that_boots_an_os_image_shares_pages_2_to_7_behind_every_bank() {
 #[test]
 fn the_probe_reports_pages_2_to_7_as_aliases_and_restores_what_it_touched() {
     let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
+    m.zero_heap();
     m.out_port(0x29, 0x17);
     m.out_port(0x2A, 0x27);
     m.out_port(0x2E, 0x45);

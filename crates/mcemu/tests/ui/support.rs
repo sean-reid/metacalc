@@ -687,6 +687,7 @@ fn run_marked(
         "the script reaches the end of bank B"
     );
     let mut m = Machine::new(rom).expect("the ROM boots");
+    m.zero_heap();
     if window != 0 {
         m.set_lcd_busy_window(window);
     }
