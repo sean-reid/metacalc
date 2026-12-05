@@ -193,7 +193,7 @@ fn five_candidates(real: bool) {
         frames.len(),
         frames.iter().map(|f| f.found).collect::<Vec<_>>()
     );
-    assert!(frames.len() >= 2, "the list fills over more than one frame");
+    assert_eq!(frames.len(), 5, "the list fills over five frames");
     let (last, rest) = frames.split_last().unwrap();
     assert!(
         rest.iter().all(|f| f.mark),

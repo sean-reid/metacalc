@@ -307,7 +307,7 @@ fn the_scan_over_ring_landings_costs_what_it_prints() {
         found.iter().min().unwrap(),
         found.iter().max().unwrap()
     );
-    assert!(few >= 1 && many >= 30, "the sample spans few to many");
+    assert_eq!((few, many), (1, 37), "the sample spans few to many");
     assert!(
         *found.iter().min().unwrap() >= 1 && *found.iter().max().unwrap() == 200,
         "every landing lists something and the cap is reached"
@@ -582,12 +582,18 @@ fn block_found(list: &mut Lister) -> u8 {
 
 /// The stack of a slice, from its return address down, on both OSes.
 fn slices_hold_their_stack(real: bool, want: u16) {
+    let mut got = Vec::new();
     for name in ["five", "kl", "big"] {
         let (deepest, calls, hits) = slice_depth(real, name);
         println!("SLICESTACK {name} real {real}: {deepest} bytes over {calls} calls, {hits} found");
-        assert!(hits >= 6, "{name}: the calls that found something");
         assert_eq!(deepest, want, "{name}: the deepest slice");
+        got.push((name, calls, hits));
     }
+    assert_eq!(
+        got,
+        [("five", 7, 6), ("kl", 10, 9), ("big", 200, 200)],
+        "the calls of each scan and the calls that found something"
+    );
 }
 
 #[test]

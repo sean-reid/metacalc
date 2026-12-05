@@ -207,10 +207,7 @@ fn an_unknown_under_the_bound_variable_is_drawn(real: bool) {
 fn a_goal_that_folds_to_two_rows_holds_its_unknowns(real: bool) {
     let (_, s) = opened_with(real, "tlong", &steps(&[("r1", 3)]));
     assert_eq!(s.unknowns().len(), 3, "{s:?}");
-    assert!(
-        s.tokens.len() >= 34,
-        "too long for two rows unfolded: {s:?}"
-    );
+    assert_eq!(s.tokens.len(), 34, "too long for two rows unfolded: {s:?}");
     assert_eq!((s.rows, s.tlen), (2, s.bytes));
 }
 
