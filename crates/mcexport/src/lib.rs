@@ -194,20 +194,34 @@ fn deliver(
 }
 
 /// Writes `text` to a new file beside `path` and renames it over `path`, so a failure leaves
-/// whatever `path` held.
+/// whatever `path` held. A symlink at `path` is followed and stays a link, and a file it replaces
+/// keeps its permissions.
 fn replace(path: &Path, text: &str) -> Result<(), Refusal> {
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let new = path.with_file_name(format!(".{name}.{}.new", std::process::id()));
     let failed = |e: std::io::Error| file(format!("{}: {e}", path.display()));
+    let linked = std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
+    let target = if linked {
+        std::fs::canonicalize(path).map_err(failed)?
+    } else {
+        path.to_path_buf()
+    };
+    let name = target.file_name().unwrap_or_default().to_string_lossy();
+    let new = target.with_file_name(format!(".{name}.{}.new", std::process::id()));
     let mut handle = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&new)
         .map_err(failed)?;
-    let renamed = handle
-        .write_all(text.as_bytes())
-        .map_err(failed)
-        .and_then(|()| std::fs::rename(&new, path).map_err(failed));
+    let written =
+        handle
+            .write_all(text.as_bytes())
+            .and_then(|()| match std::fs::metadata(&target) {
+                Ok(old) => handle.set_permissions(old.permissions()),
+                Err(_) => Ok(()),
+            });
+    drop(handle);
+    let renamed = written
+        .and_then(|()| std::fs::rename(&new, &target))
+        .map_err(failed);
     if renamed.is_err() {
         let _ = std::fs::remove_file(&new);
     }

@@ -53,6 +53,9 @@ w $p |- ( ph -> ph ) $= wph wph axv $.
 last $p |- ( ph -> ( ph -> ph ) ) $= wph wph ax-1 $.
 ";
 
+pub const A1I: &str = "  a1i $p |- ( ps -> ph ) $= f.0 f.1 f.0 wi a1i.e1 f.0 f.1 ax-1 ax-mp $.\n";
+pub const A1I_STEPS: [(u32, &str); 3] = [(0, "ax-mp"), (2, "ax-1"), (1, "a1i.e1")];
+
 /// A library packed from `src` and the database it exports to, in a directory of their own.
 pub struct Rig {
     pub dir: PathBuf,

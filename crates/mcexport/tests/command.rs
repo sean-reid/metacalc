@@ -2,14 +2,12 @@ mod rig;
 
 use mcexport::{FILE, OK, PROOF, USAGE};
 use mcpack::mm::{self, Verifier};
-use rig::{Rig, SRC, file_of, go, refused, refused_with, run, text};
+use rig::{A1I, A1I_STEPS, Rig, SRC, file_of, go, refused, refused_with, run, text};
 
-const A1I: &str = "  a1i $p |- ( ps -> ph ) $= f.0 f.1 f.0 wi a1i.e1 f.0 f.1 ax-1 ax-mp $.\n";
 const ID: &str =
     "  id $p |- ( ph -> ph ) $= f.0 f.0 f.0 wi f.0 f.0 f.0 f.0 wi ax-1 f.0 f.0 ax-1\n    mpd $.\n";
 const T: &str = "  t $p |- ( ph -> ph ) $= f.0 f.1 f.2 f.1 f.2 axv ax $.\n";
 
-const A1I_STEPS: [(u32, &str); 3] = [(0, "ax-mp"), (2, "ax-1"), (1, "a1i.e1")];
 const ID_STEPS: [(u32, &str); 3] = [(0, "mpd"), (2, "ax-1"), (1, "ax-1")];
 const T_STEPS: [(u32, &str); 2] = [(0, "ax"), (1, "axv")];
 
