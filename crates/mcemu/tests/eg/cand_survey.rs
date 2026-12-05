@@ -457,7 +457,7 @@ fn the_list_of_a_sample_of_ring_goals_is_the_models_and_costs_what_the_figures_s
         164_707,
     );
     assert_eq!(survey.depths["EG_TRY"], 14);
-    assert!(survey.lists.len() >= 200, "{}", survey.lists.len());
+    assert_eq!(survey.lists.len(), 220, "the goals of the sample");
     for (label, step) in CAPPED {
         assert!(
             survey

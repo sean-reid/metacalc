@@ -129,11 +129,10 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             class.push(t2 - t1);
         }
     }
-    assert!(
-        root.len() > 150 && deeper.len() > 15,
-        "{} {}",
-        root.len(),
-        deeper.len()
+    assert_eq!(
+        (root.len(), deeper.len()),
+        (245, 385),
+        "the assertions rejected at the root and compared deeper"
     );
     println!(
         "rejected at the root {:?} over {}",

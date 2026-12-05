@@ -205,12 +205,13 @@ pub fn check_goal(both: &mut Both, goal: u32, found: &mut Found, ctx: &str) -> V
 
 /// A try between eg_save and the step neither makes the copy valid nor spoils it: the real step
 /// of the first assertion that lists, then eg_restore, give back the session the save took.
-pub fn tries_and_the_copy(both: &mut Both, goal: u32, list: &[(u16, u8)], ctx: &str) {
+/// True when some listed row steps, so the test ran.
+pub fn tries_and_the_copy(both: &mut Both, goal: u32, list: &[(u16, u8)], ctx: &str) -> bool {
     let Some(&(n, _)) = list
         .iter()
         .find(|&&(n, _)| both.eg.try_apply(goal as u8, usize::from(n)).status() == OK)
     else {
-        return;
+        return false;
     };
     let log_before = both.eg.log_bytes(LOG_AT);
     assert_eq!(both.eg.save().status(), OK);
@@ -248,15 +249,17 @@ pub fn tries_and_the_copy(both: &mut Both, goal: u32, list: &[(u16, u8)], ctx: &
         "{ctx}: the session after eg_restore is the one eg_save took"
     );
     assert_eq!(both.eg.log_bytes(LOG_AT), log_before, "{ctx}: the log");
+    true
 }
 
-/// Takes every step of the theorem's own proof, calling `at_goal` on each goal first.
+/// Takes every step of the theorem's own proof, calling `at_goal` on each goal first. True when the proof ran to its end,
+/// false when a step was refused.
 pub fn drive(
     both: &mut Both,
     db: &Database,
     root: Rc<ProofNode>,
     mut at_goal: impl FnMut(&mut Both, u32, usize),
-) {
+) -> bool {
     let mut todo: HashMap<u32, Rc<ProofNode>> = HashMap::from([(0, root)]);
     let (mut after, mut taken) = (None, 0);
     while let Some(goal) = both.trial.following(after) {
@@ -271,7 +274,7 @@ pub fn drive(
         };
         let (status, error) = both.step(goal, act);
         if error.is_some() {
-            return;
+            return false;
         }
         assert_eq!(status, OK);
         let session = both.trial.session();
@@ -283,6 +286,7 @@ pub fn drive(
         taken += 1;
         after = Some(goal);
     }
+    true
 }
 
 #[test]
@@ -294,20 +298,35 @@ fn the_scan_and_the_try_list_what_the_model_lists_on_every_goal_of_the_fixture_p
         let catalog = Catalog::new(&db, &grammar, 0);
         let mirror = Mirror::new(&db, catalog, &bytes);
         let mut found = Found::default();
+        let (mut copies, mut ended) = (0, 0);
         for label in ["a1i", "t1", "bk"] {
             let theorem = db.find(label).unwrap();
             let root = proof_tree(&db, theorem).unwrap();
             let mut both = Both::start(&bytes, WS_BELOW, &mirror, label).unwrap();
             both.thorough = false;
             both.eg.rig.sp = STACK_TOP;
-            drive(&mut both, &db, root, |both, goal, step| {
+            ended += usize::from(drive(&mut both, &db, root, |both, goal, step| {
                 let ctx = format!("{label} step {step}");
                 let list = check_goal(both, goal, &mut found, &ctx);
-                tries_and_the_copy(both, goal, &list, &ctx);
-            });
+                copies += usize::from(tries_and_the_copy(both, goal, &list, &ctx));
+            }));
         }
-        println!("{found:?}");
-        assert!(found.goals >= 6, "{found:?}");
+        println!(
+            "{found:?}, the copy test ran on {copies} goals, {ended} proofs driven to their end"
+        );
+        assert_eq!(found.goals, 8, "{found:?}");
+        assert_eq!(copies, 8, "goals where the copy test ran");
+        assert_eq!(ended, 3, "proofs driven to their end");
+        assert_eq!(
+            found.statuses,
+            BTreeMap::from([(OK, 16)]),
+            "every try the scan finds is accepted: no cap, no refusal"
+        );
+        assert_eq!(
+            (found.extras, found.s, found.listed),
+            (0, 16, 16),
+            "{found:?}"
+        );
     });
 }
 

@@ -2,10 +2,10 @@ use crate::library::shipped;
 use crate::mirror::Mirror;
 use crate::rig::*;
 use crate::scanlib::*;
-use mcedit::oracle::drive_with;
+use mcedit::oracle::{End, drive_with};
 use mcedit::{Catalog, Trial, fits};
 use mcpack::mm::{self, Grammar};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 
 /// The goals of the heap cap r1a found, by theorem and step.
 pub const CAPPED: [(&str, usize); 12] = [
@@ -45,6 +45,10 @@ pub struct Sweep {
     pub found: usize,
     pub extras: usize,
     pub longest_goal: usize,
+    pub visited: Vec<(String, usize)>,
+    pub finished: usize,
+    pub ended_early: usize,
+    pub failed: usize,
 }
 
 /// Each assertion's parse and whether it is of the provable typecode, once.
@@ -117,7 +121,7 @@ pub fn scan_sweep(
         let label = db.stmt(theorem).label.clone();
         let number = catalog.number(theorem).unwrap();
         let step = std::cell::Cell::new(0usize);
-        let _ = drive_with(&catalog, theorem, |t, goal| {
+        let driven = drive_with(&catalog, theorem, |t, goal| {
             let at = step.replace(step.get() + 1);
             let gi = index;
             index += 1;
@@ -176,50 +180,93 @@ pub fn scan_sweep(
                 );
                 unusable_found += 1;
             }
+            if wanted {
+                sweep.visited.push((label.clone(), at));
+            }
             sweep.goals += 1;
             sweep.found += got.len();
             sweep.longest_goal = sweep.longest_goal.max(term.len());
         });
+        match driven {
+            Ok(d) if matches!(d.end, End::Finished) => sweep.finished += 1,
+            Ok(_) => sweep.ended_early += 1,
+            Err(_) => sweep.failed += 1,
+        }
         at_theorem += 1;
     }
+    for &(label, at) in named {
+        assert_eq!(
+            sweep
+                .visited
+                .iter()
+                .filter(|v| v.0 == label && v.1 == at)
+                .count(),
+            1,
+            "{name}: the named goal {label} step {at} was visited once"
+        );
+    }
+    assert_eq!(sweep.visited.len(), named.len(), "{name}: only the named");
     sweep.extras = unusable_found;
     println!("{name}: {sweep:?} over {at_theorem} theorems");
     sweep
 }
 
+/// The sweep's counts: goals scanned, candidates found, extras, longest goal, proofs finished, proofs that end early and
+/// proofs the driver fails on.
+#[track_caller]
+fn counts(s: &Sweep, want: [usize; 7]) {
+    assert_eq!(
+        [
+            s.goals,
+            s.found,
+            s.extras,
+            s.longest_goal,
+            s.finished,
+            s.ended_early,
+            s.failed
+        ],
+        want,
+        "{s:?}"
+    );
+}
+
 macro_rules! prop_part {
-    ($name:ident, $k:expr) => {
+    ($name:ident, $k:expr, $want:expr) => {
         #[test]
         #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
         fn $name() {
             let s = scan_sweep("prop", 1, &[], ($k, 4));
-            assert!(s.goals >= 500, "{s:?}");
+            counts(&s, $want);
         }
     };
 }
 
 prop_part!(
     lib_scan_finds_what_fits_on_every_goal_of_prop_part_0_of_4,
-    0
+    0,
+    [594, 52_483, 0, 55, 189, 0, 0]
 );
 prop_part!(
     lib_scan_finds_what_fits_on_every_goal_of_prop_part_1_of_4,
-    1
+    1,
+    [635, 53_148, 0, 27, 189, 0, 0]
 );
 prop_part!(
     lib_scan_finds_what_fits_on_every_goal_of_prop_part_2_of_4,
-    2
+    2,
+    [619, 54_289, 0, 17, 189, 0, 0]
 );
 prop_part!(
     lib_scan_finds_what_fits_on_every_goal_of_prop_part_3_of_4,
-    3
+    3,
+    [625, 55_248, 0, 22, 189, 0, 0]
 );
 
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
 fn lib_scan_finds_what_fits_on_a_spread_of_goals_of_pred() {
     let s = scan_sweep("pred", 12, &[], (0, 1));
-    assert!(s.goals >= 300, "{s:?}");
+    counts(&s, [344, 37_046, 0, 35, 1127, 0, 0]);
 }
 
 #[test]
@@ -228,7 +275,7 @@ fn lib_scan_finds_what_fits_on_a_spread_of_goals_of_ring_and_on_the_named_ones()
     let mut named: Vec<(&str, usize)> = NAMED.to_vec();
     named.extend(CAPPED);
     let s = scan_sweep("ring", 60, &named, (0, 1));
-    assert!(s.goals >= 320, "{s:?}");
+    counts(&s, [350, 63_339, 3, 95, 3037, 14, 0]);
 }
 
 /// Every syntax axiom of each library has a stored tree, so a scan that did not know them would
@@ -236,7 +283,6 @@ fn lib_scan_finds_what_fits_on_a_spread_of_goals_of_ring_and_on_the_named_ones()
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
 fn the_unusable_assertions_of_the_three_libraries_have_trees_or_not_as_counted() {
-    let mut seen = BTreeMap::new();
     for (name, syntax, unusable_theorems) in [("prop", 12, 0), ("pred", 18, 2), ("ring", 123, 2)] {
         let (src, bytes) = shipped(name);
         let db = mm::parse(src.into_bytes()).unwrap();
@@ -269,9 +315,12 @@ fn the_unusable_assertions_of_the_three_libraries_have_trees_or_not_as_counted()
             syntax_with_tree, syntax,
             "{name}: every syntax axiom has a stored tree"
         );
-        seen.insert(name, (without, theorem_with_tree));
+        assert_eq!(
+            theorem_with_tree, unusable_theorems,
+            "{name}: every other assertion of another typecode has a stored tree"
+        );
+        assert_eq!(without, 0, "{name}: none of them is without a tree");
     }
-    println!("{seen:?}");
 }
 
 /// The trees section's start and length, from the library's trailer.
@@ -295,7 +344,7 @@ fn trees_section(bytes: &[u8]) -> (usize, usize) {
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
 fn no_group_of_trees_of_the_three_libraries_crosses_a_chunk() {
     const CHUNK: usize = 1 << 14;
-    for name in ["prop", "pred", "ring"] {
+    for (name, want_padded) in [("prop", 1), ("pred", 1), ("ring", 4)] {
         let (_, bytes) = shipped(name);
         let lib = mcpack::library::decode(&bytes)
             .unwrap()
@@ -332,9 +381,10 @@ fn no_group_of_trees_of_the_three_libraries_crosses_a_chunk() {
             lib.items.len()
         );
         assert_eq!(crossing, 0, "{name}");
-        assert!(
-            padded >= 1,
-            "{name}: at least one chunk border has a padded group"
+        assert_eq!(
+            (padded, straddling_rows),
+            (want_padded, 0),
+            "{name}: the groups padded to the next chunk and the rows that straddle one"
         );
     }
 }
