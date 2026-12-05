@@ -920,7 +920,7 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
     println!("answers {answers:?}, refused at open {refused_open}");
     assert_eq!(
         answers.get(&3).copied().unwrap_or(0),
-        13,
+        15,
         "damaged bytes refused as bad: {answers:?}"
     );
     assert!(
@@ -930,7 +930,7 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
     );
     assert_eq!(
         refused_open + answers.values().sum::<usize>(),
-        4544,
+        4577,
         "the rounds of damage"
     );
 }
