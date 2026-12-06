@@ -3,8 +3,8 @@
 ; has no screen and keeps no state outside the workspace. Built so far: start a session on a
 ; theorem, apply an assertion to a goal, close a goal with a hypothesis, the step log with open,
 ; replay in slices, undo by replay or by a saved copy of the session, a goal's entry, the counts, a
-; term as bytes, the goal that follows another, the unknowns still unbound, a hypothesis's term and
-; eg_try, the dry mode of eg_apply that the candidate list asks of each assertion lib_scan finds. Not built: the
+; term as bytes, the goal that follows another, a row of the goal tree and the row of a goal, the
+; unknowns still unbound, a hypothesis's term and eg_try, the dry mode of eg_apply that the candidate list asks of each assertion lib_scan finds. Not built: the
 ; finish that binds the unknowns left.
 ;
 ; Memory. The workspace, EG_SIZE bytes (7,670), is placed by the caller anywhere in the memory the
@@ -54,7 +54,7 @@
 ; stay within 10 below their return address. Over every ring proof: eg_replay 18, eg_open 16,
 ; eg_apply 12, eg_try 14 (eg_apply's and the call to it), eg_close 12, eg_start 12, eg_log_start 6, eg_log_append 2, eg_log_screen 2. On the
 ; fixture proofs only (a1i, t1, bk): eg_undo 16 (its 4 and eg_start's 12), eg_restore 4 (the cut
-; of the log), eg_save 2, eg_following 6, eg_resolve 8, eg_goal 2, eg_counts 0, eg_unbound 2, eg_hyp 2, and eg_close 10,
+; of the log), eg_save 2, eg_following 6, eg_resolve 8, eg_row 2, eg_row_of 2, eg_goal 2, eg_counts 0, eg_unbound 2, eg_hyp 2, and eg_close 10,
 ; where the ring's 12 is the figure to rely on. Each interrupt taken adds 2 and its handler's own.
 ;
 ;   eg_start      in:  HL = the number of a theorem with trees
@@ -177,6 +177,34 @@
 ;   eg_following  in:  A = a goal, FFh for none. out: 0 and E = the open goal after it in tree order,
 ;                      wrapping, a goal that is an unbound unknown behind the others; FFh when none
 ;                      is open. The same as crates/mcedit's Session::following. Uses the trail area.
+;   eg_row        in:  A = a row of the goal tree, 0 the root, the rows in the order of crates/mcedit's Session::tree_order:
+;                      preorder, the children of an applied goal in goal order. Every goal is a row.
+;                 out: A = 0 with E = the row's goal, D = its depth (0 the root), C = its standing, HL = the offset of its term
+;                      as eg_hyp gives one, which eg_resolve takes unchanged, and B = the number of rows, the goal count. The
+;                      standing is EG_ROW_OPEN (0) for an open goal, EG_ROW_PARTIAL (1) for an applied goal with an open goal at
+;                      or under one of its children, EG_ROW_DONE (2) when nothing at or under it is open: a closed goal, or an
+;                      applied one whose subtree is all closed, one with no child included. EG_NO_GOAL for a row at or past the
+;                      number of rows, FFh included, with B = the number of rows and C, D, E and HL destroyed; EG_NO_SESSION,
+;                      checked first, with B destroyed.
+;   eg_row_of     in:  A = a goal. out: A = 0 with E, D, C and HL as eg_row gives them for the goal's row and B = that row;
+;                      EG_NO_GOAL for a goal at or past the number of goals, FFh included, with B = the number of rows;
+;                      EG_NO_SESSION.
+;   Both are one walk of the tree from the root to the row. For an applied goal it goes on through the goal's subtree until
+;   it finds an open goal or leaves the subtree, which is where its cost grows. They destroy A, B, C, D, E, H, L and the flags,
+;   keep IX and IY, leave interrupts and ports 5, 7 and 20 as the caller had them, touch no port and not the reader, and read
+;   V_STATE, V_NGOAL and the goal table. They write the base word EG_BASE of the fixed block and the trail area from EG_TRAIL:
+;   the walk's stack from its start, 3 bytes for each ancestor of the goal it is at that has a sibling still to come, 141
+;   bytes at most (47 levels, which 96 goals allow), and its 16 bytes of state at the end of the area. No variable, table,
+;   condition, hypothesis or pair is written, so the bytes eg_save copies are as they were. The stack below the entry's stack
+;   pointer is 2 bytes, the call to the walk's step, which calls nothing. Cost in T-states of a call made directly, as the
+;   eg target measures it: about 1,700 and 690 for each row the walk passes, which puts the last row of a tree of 96 goals at
+;   67,367 (eg_row) and 67,343 (eg_row_of) and the first row of such a tree with every goal closed at 67,377 and 67,353, the
+;   dearest calls, 11.2 ms at 6 MHz; the first row of a tree of 96 goals with open leaves is 5,787 and a middle row 34,823.
+;   The far call from the Try page adds about 700. A candidate scan that is between two slices keeps what it has found in
+;   the block after EG_SIZE (try_session.inc: its place in the library's walk, its count, mark, key, packed arities and list),
+;   which no entry of the engine writes, and each slice copies the key into EG_ITEM and the arities and lib_scan's block into
+;   the app's buffer from there before it calls lib_scan. Nothing a slice needs is in the trail or in the base word, so these
+;   entries may be called between two slices. They do not touch EG_ITEM or V_TRY.
 ;   eg_resolve    in:  HL = a term's offset (a goal entry's first word, an unknown's binding), DE =
 ;                      where to write, BC = the room. out: 0, BC = bytes written, the term in
 ;                      preorder with each bound unknown replaced by its binding and an unbound one
@@ -279,6 +307,10 @@ EG_NO_SESSION       .equ 100
 EG_NO_TERM          .equ 101
 EG_NO_SNAP          .equ 102
 
+EG_ROW_OPEN         .equ 0
+EG_ROW_PARTIAL      .equ 1
+EG_ROW_DONE         .equ 2
+
 EG_LOG_LENGTH       .equ 1
 EG_LOG_MAGIC        .equ 2
 EG_LOG_VERSION      .equ 3
@@ -309,3 +341,4 @@ EG_LOG_REPLAY       .equ 9
 #include "eg/replay.inc"
 #include "eg/undo.inc"
 #include "eg/order.inc"
+#include "eg/row.inc"

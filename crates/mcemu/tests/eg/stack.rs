@@ -40,6 +40,10 @@ fn the_stack_the_engine_uses_is_what_the_header_says() {
             both.compare(label);
             assert_eq!(both.eg.unbound().0, OK);
             assert_eq!(both.eg.hyp(0).0, OK);
+            for goal in 0..both.trial.session().goal_count() as u8 {
+                assert_eq!(both.eg.row(goal).0, OK);
+                assert_eq!(both.eg.row_of(goal).0, OK);
+            }
         }
         let log = both.eg.log_bytes(LOG_AT);
         assert_eq!(both.eg.restore(LOG_AT).status(), OK, "{label}: restore");
@@ -68,6 +72,8 @@ fn the_stack_the_engine_uses_is_what_the_header_says() {
         ("EG_REPLAY", 18),
         ("EG_RESOLVE", 8),
         ("EG_RESTORE", 4),
+        ("EG_ROW", 2),
+        ("EG_ROW_OF", 2),
         ("EG_SAVE", 2),
         ("EG_START", 12),
         ("EG_TRY", 14),

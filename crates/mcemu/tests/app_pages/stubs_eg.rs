@@ -8,7 +8,7 @@ use crate::stubs_job::{defined, source};
 use crate::stubs_scan::SCANNED;
 
 /// The engine's entries the Try screen calls, by the name after `eg_`, written here and not read from the app.
-pub const ENTRIES: [&str; 18] = [
+pub const ENTRIES: [&str; 20] = [
     "start",
     "open",
     "replay",
@@ -27,7 +27,12 @@ pub const ENTRIES: [&str; 18] = [
     "resolve",
     "unbound",
     "try",
+    "row",
+    "row_of",
 ];
+
+/// The entries of the list the screen does not call yet.
+pub const NOT_CALLED_YET: [&str; 2] = ["row", "row_of"];
 
 /// The word the wrappers load IX from: TRY_VARS (89CBh) and 2.
 pub const TY_BASE: u16 = 0x89CD;
@@ -61,7 +66,7 @@ fn named(built: &Built, prefix: &str) -> Vec<String> {
 
 /// Every stub and wrapper the app has is on the list, and every name of the list has a stub, a wrapper and an entry.
 #[test]
-fn the_apps_engine_stubs_and_wrappers_are_the_eighteen_of_the_list() {
+fn the_apps_engine_stubs_and_wrappers_are_the_twenty_of_the_list() {
     let built = with_library();
     let mut want: Vec<String> = ENTRIES.iter().map(|e| e.to_string()).collect();
     want.sort_unstable();
@@ -175,7 +180,7 @@ const TRY_PAGE_INDEX: usize = 4;
 
 /// Every FAR_JUMP_ line of page 4's sources in the order the scan reads them, with the label before it, the macro's page
 /// and the routine it names, written here and not read from the sources.
-const FAR_JUMPS: [(&str, &str, &str); 54] = [
+const FAR_JUMPS: [(&str, &str, &str); 56] = [
     ("ts_far_find", "ENTRY", "ts_os_find"),
     ("ts_far_enough", "ENTRY", "ts_os_enough"),
     ("ts_far_create", "ENTRY", "ts_os_create"),
@@ -226,6 +231,8 @@ const FAR_JUMPS: [(&str, &str, &str); 54] = [
     ("tyf_eg_resolve", "KERNEL", "tyw_eg_resolve"),
     ("tyf_eg_unbound", "KERNEL", "tyw_eg_unbound"),
     ("tyf_eg_try", "KERNEL", "tyw_eg_try"),
+    ("tyf_eg_row", "KERNEL", "tyw_eg_row"),
+    ("tyf_eg_row_of", "KERNEL", "tyw_eg_row_of"),
     ("tyf_lib_record", "DATA", "lib_record"),
     ("tyf_lib_scan", "DATA", "lib_scan"),
     ("tyf_lib_pack", "DATA", "lib_pack"),

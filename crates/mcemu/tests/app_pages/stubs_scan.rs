@@ -2,7 +2,7 @@
 //! its stubs, and the kernel page's wrappers name nothing but TY_BASE and the engine's entries.
 
 use crate::app::*;
-use crate::stubs_eg::ENTRIES;
+use crate::stubs_eg::{ENTRIES, NOT_CALLED_YET};
 use crate::stubs_job::{defined, instruction, source};
 use std::collections::BTreeSet;
 
@@ -150,8 +150,14 @@ fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
     let called: BTreeSet<&str> = eg.iter().map(String::as_str).collect();
     println!("{scanned} calls and jumps, engine stubs called {called:?}, reader stubs {reader:?}");
     assert_eq!(scanned, SCANNED_OPERANDS, "the calls and jumps scanned");
-    let all: BTreeSet<&str> = ENTRIES.into_iter().collect();
-    assert_eq!(called, all, "the screen calls every engine stub");
+    let all: BTreeSet<&str> = ENTRIES
+        .into_iter()
+        .filter(|e| !NOT_CALLED_YET.contains(e))
+        .collect();
+    assert_eq!(
+        called, all,
+        "the screen calls every engine stub but those not called yet"
+    );
     let readers: BTreeSet<String> = [
         "tyf_lib_conclusion",
         "tyf_lib_pack",
@@ -168,7 +174,7 @@ fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
 /// eg_wrappers.inc is, for each name of the list in turn, `tyw_eg_<name>:`, `ld ix, (TY_BASE)` and `jp eg_<name>`, and
 /// nothing else but comments.
 #[test]
-fn the_wrappers_file_names_nothing_but_ty_base_and_the_eighteen_entries() {
+fn the_wrappers_file_names_nothing_but_ty_base_and_the_twenty_entries() {
     let text = source("eg_wrappers.inc");
     let mut code = text
         .lines()

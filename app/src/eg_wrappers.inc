@@ -55,3 +55,9 @@ tyw_eg_unbound:
 tyw_eg_try:
 	ld ix, (TY_BASE)
 	jp eg_try
+tyw_eg_row:
+	ld ix, (TY_BASE)
+	jp eg_row
+tyw_eg_row_of:
+	ld ix, (TY_BASE)
+	jp eg_row_of

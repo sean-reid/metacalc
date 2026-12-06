@@ -356,6 +356,24 @@ impl Eg {
         (out.status(), out.de as u8)
     }
 
+    /// eg_row of `row`, with every register the answer sets seeded to a value it is not: the status and the registers.
+    pub fn row(&mut self, row: u8) -> (u8, Out) {
+        let mut regs = self.regs(row, 0x5A5A);
+        regs.bc = 0x5A5A;
+        regs.de = 0x5A5A;
+        let out = self.call("EG_ROW", regs);
+        (out.status(), out)
+    }
+
+    /// eg_row_of `goal`, seeded as `row` is: the status and the registers.
+    pub fn row_of(&mut self, goal: u8) -> (u8, Out) {
+        let mut regs = self.regs(goal, 0x5A5A);
+        regs.bc = 0x5A5A;
+        regs.de = 0x5A5A;
+        let out = self.call("EG_ROW_OF", regs);
+        (out.status(), out)
+    }
+
     /// eg_goal: the status and the entry's address.
     pub fn goal_at(&mut self, goal: u8) -> (u8, u16) {
         let out = self.call("EG_GOAL", self.regs(goal, 0x5A5A));
