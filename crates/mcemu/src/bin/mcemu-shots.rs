@@ -7,15 +7,16 @@ use std::process::ExitCode;
 const USAGE: &str = "usage: mcemu-shots [--scale N] [--labels FILE] APP.8xk SCRIPT OUTDIR";
 
 const HELP: &str = "\
-Installs APP.8xk on the stub OS, runs SCRIPT against it and writes OUTDIR/NAME.png for each shot,
-the 96x64 screen at SCALE times its size (default 4), lit pixels dark on light.
+Installs APP.8xk on the stub OS, runs SCRIPT against it and writes OUTDIR/NAME.png for each shot:
+the 96x64 screen inside a border of 2 LCD pixels, so 100x68 LCD pixels, each SCALE pixels square
+(default 4), lit pixels dark on light, with a grid between LCD pixels from a scale of 4.
 
   --scale N      pixels per LCD pixel, 1 to 16
   --labels FILE  the build's label file; default is the .lab beside APP.8xk
 
 Script, one step a line; # starts a comment and blank lines are skipped:
   KEY            tap the key once, in lower or upper case
-  KEY N          tap it N times, N from 1; the app settles before each tap
+  KEY N          tap it N times, N from 1 to 999; the app settles before each tap
   shot NAME      settle, then capture; NAME is [a-z0-9-]+ and unique in the script
   shot NAME after N idle
                  only on the line after a key line (comments, blanks and limit aside): the key is
@@ -23,7 +24,8 @@ Script, one step a line; # starts a comment and blank lines are skipped:
                  taken at the Nth, N from 1, and the step fails at once, naming the entries seen,
                  if the app is at rest before the Nth. The tap's own waits (the hold, the OS
                  forgetting the key) have fixed limits that limit does not change.
-  limit T        the T-state limit of each wait from here on, up to 2147483647 (default 60000000)
+  limit T        the T-state limit of each wait from here on, T from 1 to 2147483647 (default
+                 60000000)
 
 Key names are the rigs' scancode constants of the mcemu tests (F1 to F5, ENTER, CLEAR, DOWN, LEFT,
 RIGHT, UP, SECOND, MODE, LETTER, ONE) and the legend printed on every other key of the keypad:
@@ -31,13 +33,16 @@ RIGHT, UP, SECOND, MODE, LETTER, ONE) and the legend printed on every other key 
 POWER, NEG, DOT, COMMA, DEL, VARS, STAT, APPS, XTON, STO, LN, LOG, GRAPH, TRACE, ZOOM, WINDOW and
 Y=; the full list is KEYS in crates/mcemu/src/drive.rs.
 
-The script is parsed before the machine is made. PNGs are written only after the whole script ran;
-on any failure OUTDIR holds nothing this tool made.
+The script is parsed before the machine is made, and a script with no shot line is refused. PNGs
+are written only after the whole script ran. If writing fails, files of OUTDIR that were replaced
+get their bytes back, the rest this tool made is removed, and so are the directories it made.
 
 Exit codes:
   0  every shot written, or --help
-  1  a run fault: a limit hit, the app left, a label missing, a file unreadable or unwritable
-  2  a usage fault or a script fault, reported as SCRIPT:LINE: message";
+  1  a run fault: a limit hit, the app left, a label missing or off the app's page (4000h to
+     7FFFh), a file unreadable (the script too) or unwritable
+  2  a usage fault, a script fault reported as SCRIPT:LINE: message, or a script with no shot
+     line, reported as SCRIPT: message";
 
 struct Args {
     scale: usize,
@@ -97,8 +102,8 @@ fn main() -> ExitCode {
     let text = match std::fs::read_to_string(&args.script) {
         Ok(text) => text,
         Err(e) => {
-            eprintln!("mcemu-shots: {name}: {e}\n{USAGE}");
-            return ExitCode::from(2);
+            eprintln!("mcemu-shots: {name}: {e}");
+            return ExitCode::from(1);
         }
     };
     let lines = match script::parse(&text) {

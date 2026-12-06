@@ -16,6 +16,8 @@ fn help_exits_0_and_prints_the_usage_the_grammar_and_the_exit_codes() {
             "fixed limits that limit does not change",
             "Exit codes:",
             "SCRIPT:LINE: message",
+            "so 100x68 LCD pixels, each SCALE pixels square",
+            "KEY N          tap it N times, N from 1 to 999",
             "KEYS in crates/mcemu/src/drive.rs",
         ] {
             assert!(out.stdout.contains(part), "{flag}: help lacks {part:?}");
@@ -70,7 +72,7 @@ fn a_fault_in_the_arguments_exits_2_with_the_usage_and_makes_nothing() {
 }
 
 #[test]
-fn a_script_that_cannot_be_read_exits_2() {
+fn a_script_that_cannot_be_read_is_a_run_fault_exiting_1_without_the_usage() {
     let dir = scratch("unreadable");
     let missing = dir.join("none.shots");
     let out_dir = dir.join("out");
@@ -79,7 +81,16 @@ fn a_script_that_cannot_be_read_exits_2() {
         missing.to_str().unwrap(),
         out_dir.to_str().unwrap(),
     ]);
-    assert_eq!(out.code, 2);
-    assert!(out.stderr.contains("none.shots"), "{}", out.stderr);
+    assert_eq!(out.code, 1, "{}", out.stderr);
+    assert!(
+        out.stderr.starts_with(&format!(
+            "mcemu-shots: {}: No such file or directory",
+            missing.display()
+        )),
+        "{}",
+        out.stderr
+    );
+    assert!(!out.stderr.contains("usage:"), "{}", out.stderr);
+    assert_eq!(out.stdout, "");
     assert!(!out_dir.exists());
 }

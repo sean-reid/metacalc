@@ -20,6 +20,8 @@ mod pic;
 mod realos;
 #[path = "shots/rig.rs"]
 mod rig;
+#[path = "shots/rollback.rs"]
+mod rollback;
 #[path = "shots/run.rs"]
 mod run;
 #[path = "shots/sample.rs"]

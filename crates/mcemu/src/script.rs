@@ -36,7 +36,7 @@ pub struct Line {
     pub step: Step,
 }
 
-/// What is wrong with a script, and the line it is on; 0 where no line is to blame.
+/// What is wrong with a script, and the line it is on.
 #[derive(Debug, PartialEq, Eq)]
 pub struct ScriptError {
     pub line: usize,
@@ -313,14 +313,14 @@ pub fn run(
     Ok(shots)
 }
 
-/// Writes `NAME.png` into `dir` for every shot, making `dir` if it is not there. Every PNG is written
-/// under a temporary name first, a temporary left by an earlier run being overwritten, and renamed
-/// once all are written. A failure before the first rename leaves a file that was there as it was
-/// and removes what this call made, the directory too if it made it. A rename that fails midway
-/// leaves the PNGs renamed before it in place and removes the temporaries not yet renamed. A shot
-/// whose path is a directory is refused before anything is written.
+/// Writes `NAME.png` into `dir` for every shot, making `dir` and the parents it needs if they are
+/// not there. Every PNG is written under a temporary name first, a temporary left by an earlier
+/// run being overwritten, and renamed once all are written. On any failure every file that was
+/// there is back with its bytes, every file this call made is gone, and so are the directories it
+/// made. A shot whose path is a directory is refused before anything is written.
 pub fn write(dir: &Path, shots: &[Shot]) -> std::io::Result<()> {
-    let made = !dir.exists();
+    let mut made: Vec<&Path> = dir.ancestors().take_while(|d| !d.exists()).collect();
+    made.retain(|d| !d.as_os_str().is_empty());
     std::fs::create_dir_all(dir)?;
     let paths: Vec<(PathBuf, PathBuf)> = shots
         .iter()
@@ -331,21 +331,29 @@ pub fn write(dir: &Path, shots: &[Shot]) -> std::io::Result<()> {
             )
         })
         .collect();
-    let mut temps = Vec::new();
-    let result = stage(shots, &paths, &mut temps);
+    let (mut temps, mut placed) = (Vec::new(), Vec::new());
+    let result = stage(shots, &paths, &mut temps, &mut placed);
     if result.is_err() {
         temps.iter().for_each(|p| drop(std::fs::remove_file(p)));
-        if made {
-            drop(std::fs::remove_dir(dir));
+        for (path, was) in placed.iter().rev() {
+            drop(match was {
+                Some(bytes) => std::fs::write(path, bytes),
+                None => std::fs::remove_file(path),
+            });
         }
+        made.iter().for_each(|d| drop(std::fs::remove_dir(d)));
     }
     result
 }
+
+/// A file this call put in place, and the bytes it replaced, if it replaced any.
+type Placed = (PathBuf, Option<Vec<u8>>);
 
 fn stage(
     shots: &[Shot],
     paths: &[(PathBuf, PathBuf)],
     temps: &mut Vec<PathBuf>,
+    placed: &mut Vec<Placed>,
 ) -> std::io::Result<()> {
     if let Some((path, _)) = paths.iter().find(|(path, _)| path.is_dir()) {
         return Err(std::io::Error::other(format!(
@@ -363,7 +371,13 @@ fn stage(
         file.write_all(&shot.png)?;
     }
     for (path, temp) in paths {
+        let was = match std::fs::read(path) {
+            Ok(bytes) => Some(bytes),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e),
+        };
         std::fs::rename(temp, path)?;
+        placed.push((path.clone(), was));
         temps.retain(|t| t != temp);
     }
     Ok(())
