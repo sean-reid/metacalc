@@ -204,7 +204,7 @@ fn a_library_the_kernel_does_not_accept_is_refused() {
     let damaged = rig.write("damaged.mclib", &flipped);
     for library in [junk, damaged] {
         let message = format!(
-            "{}: it is not a library the kernel accepts, build it again with mcpack (the packed library does not load: Malformed)",
+            "{}: it is not a library the kernel accepts, build it again with mcpack (the packed library does not load: the library is cut short, points outside itself or fails its checksum)",
             text(&library)
         );
         refused_with(&rig, &library, &rig.database, &file, FILE, &message);

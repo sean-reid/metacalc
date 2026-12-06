@@ -27,7 +27,7 @@ fn a_proof_that_outgrows_the_host_limit_is_refused_by_name() {
     assert_eq!(failed, [("t".to_string(), KernelError::OutOfMemory)]);
     let message = CheckError::Assertions(failed).to_string();
     assert!(
-        message.contains("t: OutOfMemory: the proof needs more than 131072 stack symbols"),
+        message.contains("t: the proof needs more than 131072 stack symbols"),
         "{message}"
     );
 }
@@ -151,4 +151,113 @@ fn records_that_share_or_cross_or_reorder_are_refused_by_decode_and_check() {
         point(&mut shared, &[first, first, third]);
         assert!(kernel_accepts(&shared), "the kernel model has no such rule");
     }
+}
+
+#[test]
+fn every_kernel_error_says_its_reason_in_a_sentence() {
+    use KernelError::*;
+    let said = [
+        (
+            Malformed,
+            "the library is cut short, points outside itself or fails its checksum",
+        ),
+        (
+            BadRecord,
+            "a record breaks a rule every record must keep, whatever its proof says",
+        ),
+        (
+            NotATheorem,
+            "the assertion is not a theorem, so it has no proof to check",
+        ),
+        (
+            ForwardReference,
+            "a proof names an assertion that does not come before its own",
+        ),
+        (OutOfMemory, "the check ran out of working memory"),
+        (
+            StackUnderflow,
+            "a proof step needs more entries than the stack holds",
+        ),
+        (
+            BadBackReference,
+            "a proof names a saved step it has not saved",
+        ),
+        (
+            TypecodeMismatch,
+            "a proof step gives an expression the wrong typecode for a variable",
+        ),
+        (
+            HypothesisMismatch,
+            "a proof step gives an expression that is not the hypothesis it must match",
+        ),
+        (
+            DisjointViolation,
+            "a proof step breaks a distinct variable rule",
+        ),
+        (
+            StackNotSingleton,
+            "a proof does not end with exactly one expression on the stack",
+        ),
+        (
+            WrongConclusion,
+            "a proof ends with an expression other than the theorem's statement",
+        ),
+        (
+            LooseReference,
+            "a proof names its references out of first-use order, or leaves one unused",
+        ),
+        (
+            WorkLimit,
+            "the check would pass the limit on the work one assertion may take",
+        ),
+        (
+            BadSymbol,
+            "a symbol name is empty, has a byte outside 21h to 7Eh or a $, or equals another name",
+        ),
+    ];
+    let position = |e: KernelError| match e {
+        Malformed => 0,
+        BadRecord => 1,
+        NotATheorem => 2,
+        ForwardReference => 3,
+        OutOfMemory => 4,
+        StackUnderflow => 5,
+        BadBackReference => 6,
+        TypecodeMismatch => 7,
+        HypothesisMismatch => 8,
+        DisjointViolation => 9,
+        StackNotSingleton => 10,
+        WrongConclusion => 11,
+        LooseReference => 12,
+        WorkLimit => 13,
+        BadSymbol => 14,
+    };
+    for (i, (error, sentence)) in said.iter().enumerate() {
+        assert_eq!(
+            position(*error),
+            i,
+            "{error:?} is out of place in the table"
+        );
+        assert_eq!(error.to_string(), *sentence, "{error:?}");
+    }
+    assert_eq!(said.len(), 15);
+}
+
+#[test]
+fn a_library_that_does_not_load_says_why_in_words() {
+    let message = CheckError::Load(KernelError::Malformed).to_string();
+    assert_eq!(
+        message,
+        "the packed library does not load: the library is cut short, points outside itself or fails its checksum"
+    );
+}
+
+#[test]
+fn a_rejected_assertion_is_listed_with_its_sentence() {
+    let message =
+        CheckError::Assertions(vec![("th".into(), KernelError::WrongConclusion)]).to_string();
+    assert_eq!(
+        message,
+        "th: a proof ends with an expression other than the theorem's statement\n1 assertions failed the kernel check"
+    );
 }

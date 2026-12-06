@@ -292,7 +292,7 @@ fn the_command_names_the_assertion_the_kernel_refuses() {
     assert_eq!(
         stderr,
         format!(
-            "{}: ax-m: BadRecord\n1 assertions failed the kernel check\n",
+            "{}: ax-m: a record breaks a rule every record must keep, whatever its proof says\n1 assertions failed the kernel check\n",
             library.display()
         )
     );

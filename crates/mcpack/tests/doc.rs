@@ -344,7 +344,7 @@ fn doc_refuses_a_library_that_loads_but_fails_the_kernel() {
     assert_eq!(
         String::from_utf8(out.stderr).unwrap(),
         format!(
-            "{}: bad: DisjointViolation\n1 assertions failed the kernel check\n",
+            "{}: bad: a proof step breaks a distinct variable rule\n1 assertions failed the kernel check\n",
             library.display()
         )
     );
