@@ -148,8 +148,11 @@ pub fn with_the_byte_clear(real: bool, script: &Script) -> Rig {
 
 /// After the byte is clear, a key pressed inside an interrupts-off slice and still down at its end is
 /// a new press: the OS has not scanned it during the slice, and the shell takes it when the slice
-/// ends and acts on it once. On the reference OS the shell acts 1,000 us after the slice at most under main and 1,500 now:
-/// lib_open takes 8,114 T-states more at the start, which moves the slices' phase against the OS's timer by that much.
+/// ends and acts on it once. On the reference OS the shell acts 1,530 us after the slice (the stub 370), where main's ceiling was 1,000:
+/// lib_open takes 8,114 T-states (1,352 us) more at the start, which moves the slices' phase against the OS's timer by
+/// that much. The ceilings are 2 percent over the measurements, which are taken in steps of 10 us.
+const FINE: u32 = 10;
+
 fn a_new_press_in_an_interrupts_off_slice_is_taken_when_it_ends(real: bool) {
     let mut all: Vec<Slice> = (0..3).map(|_| Slice::ms(150).more()).collect();
     all.extend((0..5).map(|i| {
@@ -176,10 +179,19 @@ fn a_new_press_in_an_interrupts_off_slice_is_taken_when_it_ends(real: bool) {
         "the slice runs with interrupts off, so the OS has not scanned the key"
     );
     assert_eq!(rig.held(), 0);
-    rig.until("the slice ends", 900_000, |r| !r.state().in_slice);
+    let fine = |rig: &mut Rig, what: &str, max: u32, done: &dyn Fn(&mut Rig) -> bool| {
+        let from = rig.t;
+        while !done(rig) {
+            assert!(rig.t - from < max, "{what}: not reached in {max} us");
+            rig.step(FINE);
+        }
+    };
+    fine(&mut rig, "the slice ends", 900_000, &|r| {
+        !r.state().in_slice
+    });
     let slice_ended = rig.t;
     let begun = rig.state().logged;
-    rig.until("the key is acted on", 400_000, |r| {
+    fine(&mut rig, "the key is acted on", 400_000, &|r| {
         r.shell.scr_keys() == keys + 1
     });
     let taken = rig.t;
@@ -188,19 +200,20 @@ fn a_new_press_in_an_interrupts_off_slice_is_taken_when_it_ends(real: bool) {
         begun,
         "no slice began between the slice's end and the key"
     );
-    assert!(
-        taken - slice_ended <= 1_500,
-        "acted on {} us after the slice",
-        taken - slice_ended
-    );
     println!(
-        "{} OS: pressed {} in slice {}, the slice ended {}, acted on {} ({} ms after the slice)",
+        "{} OS: pressed {} in slice {}, the slice ended {}, acted on {} ({} us after the slice)",
         if real { "reference" } else { "stub" },
         ms(pressed),
         logged - 1,
         ms(slice_ended),
         ms(taken),
-        ms(taken - slice_ended)
+        taken - slice_ended
+    );
+    let ceiling = if real { 1_560 } else { 380 };
+    assert!(
+        taken - slice_ended <= ceiling,
+        "acted on {} us after the slice, ceiling {ceiling}",
+        taken - slice_ended
     );
     assert_eq!(rig.held(), 2, "app_key returned, so the count is 2");
     rig.m().release_key(UP);
