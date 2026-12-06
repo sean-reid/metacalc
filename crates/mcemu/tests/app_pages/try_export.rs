@@ -239,17 +239,11 @@ fn a1i_finished_saved_open(real: bool) {
     let (name, open, steps) = open_form(&mut w, n);
     assert_eq!(steps, 3);
     let tail = &open[16 + 3 * steps..];
-    if real {
-        assert!(
-            tail.iter().all(|&b| b == 0),
-            "the reference OS leaves zeros"
-        );
-    } else {
-        assert!(
-            tail.iter().any(|&b| b != 0),
-            "the tail adds to a sum, so reading it would fail"
-        );
-    }
+    let fill = if real { 0x00 } else { 0xA5 };
+    assert!(
+        tail.iter().all(|&b| b == fill),
+        "the OS left {fill:02X}h under a new variable"
+    );
     let (ran, text) = export("a1i-open", &name, &open);
     assert_eq!((ran.code, ran.out.as_str(), ran.err.as_str()), (0, A1I, ""));
     verified(&text, "a1i", &ran.out);
