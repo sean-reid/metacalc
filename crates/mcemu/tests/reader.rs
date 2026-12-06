@@ -75,6 +75,8 @@ mod refs;
 mod safety;
 #[path = "reader/scan.rs"]
 mod scan;
+#[path = "reader/scan_checks.rs"]
+mod scan_checks;
 #[path = "reader/scan_edges.rs"]
 mod scan_edges;
 #[path = "reader/scan_groups.rs"]

@@ -193,7 +193,7 @@ lsc_rtops:
 	ld bc,2
 	call lr_rd
 	ret nz
-	ld hl,(lr_tr)
+	ld hl,(lr_ent)
 	ld de,(lr_hdr+2)
 	or a
 	sbc hl,de
@@ -212,7 +212,6 @@ lsc_rtops:
 	jp c,lr_bad
 	ld (lsc_lim),hl
 	add hl,bc
-	jp c,lr_bad
 	ld (lsc_end),hl
 	ld de,(lsc_n)
 	or a

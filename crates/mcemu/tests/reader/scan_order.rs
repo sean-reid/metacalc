@@ -556,30 +556,3 @@ fn the_syntax_axioms_own_number_is_rejected_when_a_forged_entry_lists_it() {
         "the entry was compared and rejected"
     );
 }
-
-#[test]
-fn the_checks_of_a_call_come_in_the_order_the_header_gives() {
-    let f = fixture(WALK);
-    let goal = vec![WI, P, Q];
-    let table = Some(f.host.arities.as_slice());
-    let status = |bytes: &[u8], block: [u16; 4], goal: &[u8]| {
-        primed(bytes)
-            .scan_call(READER, block, goal, table, None)
-            .status
-    };
-    let (past, arities) = (BOUND_MAX + 99, READER.arities);
-    let without = with(&f.bytes, |b| {
-        let row = row_of(b, CANDIDATE_ORDER);
-        b[row] = 0x63;
-    });
-    let tops = f.host.arities.len();
-    let start = offset_of(&f.bytes, CANDIDATE_ORDER) as usize + 4 + 2 * tops;
-    let mut broken = f.bytes.clone();
-    broken[start..start + 2].copy_from_slice(&(f.host.order.len() as u16 + 1).to_le_bytes());
-    assert_eq!(status(&without, [0, BOUND_MAX, 0, arities], &goal), 2);
-    assert_eq!(status(&without, [0, past, 9, arities], &goal), 9);
-    assert_eq!(status(&f.bytes, [0, past, 9, arities], &[WI, P]), 5);
-    assert_eq!(status(&broken, [0, BOUND_MAX, 9, arities], &[WI, P]), 2);
-    assert_eq!(status(&broken, [99, BOUND_MAX, 9, arities], &goal), 3);
-    assert_eq!(status(&f.bytes, [99, BOUND_MAX, 9, arities], &goal), 5);
-}
