@@ -1,5 +1,7 @@
 use crate::support::*;
-use mcpack::library::{ENTRY_LEN, GLYPHS, SHAPES, TRAILER_LEN, TREES, crc32, pack_kernel};
+use mcpack::library::{
+    CANDIDATE_ORDER, ENTRY_LEN, GLYPHS, SHAPES, TRAILER_LEN, TREES, crc32, pack_kernel,
+};
 use mcpack::mm::StmtId;
 use std::sync::OnceLock;
 
@@ -163,14 +165,17 @@ pub fn with(bytes: &[u8], change: impl FnOnce(&mut Vec<u8>)) -> Vec<u8> {
     out
 }
 
-/// The fixture with its trees and shapes sections renamed to ids nobody reads: a glyph map and
-/// neither of the two.
+/// The fixture with its trees, shapes and candidate order sections renamed to ids nobody reads: a
+/// glyph map and none of the three. The candidate order section goes with the trees, which a
+/// library that has it must have.
 pub fn unstructured() -> Vec<u8> {
     let good = library();
     let (trees, shapes) = (row_of(&good, TREES), row_of(&good, SHAPES));
+    let order = row_of(&good, CANDIDATE_ORDER);
     with(&good, |b| {
         b[trees] = 40;
         b[shapes] = 41;
+        b[order] = 42;
     })
 }
 

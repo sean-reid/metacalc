@@ -1469,12 +1469,18 @@ fn assemble_reader(out: &Path) {
         ("pw_test", &["WITH_PW"][..]),
         (
             "eg_test",
-            &["WITH_ENGINE", "LIB_STATE=$A900", "EG_FIXED=$B000"][..],
+            &[
+                "WITH_ENGINE",
+                "LIB_NO_FIND",
+                "LIB_STATE=$A900",
+                "EG_FIXED=$B000",
+            ][..],
         ),
         (
             "eg_fixed_test",
             &[
                 "WITH_ENGINE",
+                "LIB_NO_FIND",
                 "LIB_STATE=$A900",
                 "EG_FIXED=$B000",
                 "EG_FIXED_BASE=$8100",
@@ -1495,7 +1501,7 @@ fn assemble_reader(out: &Path) {
     spasm(
         src,
         &out.join("fm_test.bin"),
-        &["WITH_FM", "IMAGE_ORG=$1400"],
+        &["WITH_FM", "IMAGE_ORG=$1000"],
         &fm_args,
     );
     spasm(
@@ -1507,7 +1513,7 @@ fn assemble_reader(out: &Path) {
     spasm(
         src,
         &out.join("fm_short.bin"),
-        &["WITH_FM", "IMAGE_ORG=$1400", "FM_RUN_MAX=8"],
+        &["WITH_FM", "IMAGE_ORG=$1000", "FM_RUN_MAX=8"],
         &fm_args,
     );
     for (defines, refusal) in [
@@ -1567,7 +1573,7 @@ fn assemble_reader(out: &Path) {
         ),
     ] {
         let mut defines = defines.to_vec();
-        defines.extend(["WITH_FM", "IMAGE_ORG=$1400"]);
+        defines.extend(["WITH_FM", "IMAGE_ORG=$1000"]);
         expect(src, &out.join("fm_probe.bin"), &defines, &fm_args, refusal);
     }
     spasm(

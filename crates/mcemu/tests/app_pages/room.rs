@@ -115,6 +115,35 @@ fn the_far_entries_are_the_same_bytes_on_the_entry_page_and_the_draw_page() {
 }
 
 #[test]
+fn the_app_carries_the_label_order_routines_and_nothing_in_it_sets_lib_no_find() {
+    for built in [plain(), with_library()] {
+        for name in ["lib_find_range", "lib_find_walk", "lib_find_copy"] {
+            let at = built.label(name);
+            assert!(
+                (0x4000..0x8000).contains(&at),
+                "{name} is in a code page: {at:04X}"
+            );
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut seen = 0;
+    for dir in ["app", "app/src", "scr", "scripts"] {
+        for entry in std::fs::read_dir(root.join(dir)).unwrap().flatten() {
+            let Ok(text) = std::fs::read_to_string(entry.path()) else {
+                continue;
+            };
+            seen += 1;
+            assert!(
+                !text.contains("LIB_NO_FIND"),
+                "{} sets LIB_NO_FIND",
+                entry.path().display()
+            );
+        }
+    }
+    assert!(seen > 50, "the app's sources were read: {seen} files");
+}
+
+#[test]
 fn a_font_directory_without_font_inc_stops_the_build() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("pages-no-font");
     std::fs::create_dir_all(&dir).unwrap();

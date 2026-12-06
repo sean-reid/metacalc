@@ -444,6 +444,9 @@
 ; read, as the host decoder refuses it for the whole library. Strings are at most 255 symbols by
 ; the format.
 
+; LIB_NO_FIND, set only by a test image that never calls them, leaves out lib_find_range,
+; lib_find_walk and lib_find_copy. The app never sets it.
+
 #ifndef LIB_EMBEDDED
 .org $4000
 #endif
@@ -462,5 +465,7 @@
 #include "lib/shapes.inc"
 #include "lib/kinds.inc"
 #include "lib/scan.inc"
+#ifndef LIB_NO_FIND
 #include "lib/order.inc"
+#endif
 #include "lib/proof.inc"
