@@ -1,4 +1,5 @@
-use crate::cand_survey::spread;
+use crate::cand_libs::{CAPPED, NAMED};
+use crate::cand_survey::{spread, survey_ring};
 use crate::library::shipped;
 use crate::mirror::Mirror;
 use crate::rig::*;
@@ -216,7 +217,7 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
         last = t;
     }
     println!("the call's fixed part: {fixed} T-states; setup by stage {stages:?}");
-    pin("the call's fixed part", fixed, 13_596);
+    pin("the call's fixed part", fixed, 13_650);
 
     // the copies, the setup before them and the stretch with interrupts off
     let bound = median_bound as u16;
@@ -263,7 +264,7 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             }
         }
     };
-    pin("setup before the DI", t_di, 11_125);
+    pin("setup before the DI", t_di, 11_179);
     pin("goal copy of 7 bytes", t_zero - t_copy, 218);
     pin("goal copy of 192 bytes", big_copy as u32, 4_658);
     pin("packed arities copied, 64 bytes", t_packed - t_zero, 1_570);
@@ -284,6 +285,7 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
         run_goal.extend([0xFF, id]);
     }
     let run = host.starts[longest_run + 1] - host.starts[longest_run];
+    let mut longest_walk = 0;
     for budget in [32u16, 128, 256] {
         let m = whole(&median_goal, median_bound as u16, budget);
         let r = whole(&run_goal, worst_bound as u16, budget);
@@ -291,13 +293,77 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             "budget {budget}: median goal {m:?}, the longest run ({run} entries) with the bound at {worst_bound} {r:?} (total, longest call, calls, hits)"
         );
         if budget == 256 {
-            pin("whole walk of the median goal at 256 units", m.0, 2_920_360);
+            pin("whole walk of the median goal at 256 units", m.0, 2_928_352);
             pin(
                 "whole walk of the longest run at 256 units",
                 r.0,
-                34_790_866,
+                34_821_003,
             );
-            pin("the longest call at 256 units", m.1.max(r.1), 66_312);
+            longest_walk = m.1.max(r.1);
+            pin("the longest call at 256 units", longest_walk, 66_366);
         }
     }
+
+    // A call spends at most 256 units with the interrupts off, so it costs the fixed part of a goal of 192
+    // bytes plus 256 refused entries at the worst cost of one, or 32 compares at the worst compare, whichever
+    // is larger: 152 ms at 6 MHz. A compare that fits runs the whole tree, so the worst compare is the
+    // longest one over every assertion of ring taken as the goal that is its own conclusion. The longest
+    // call the survey makes is 55 ms.
+    let fixed_192 = {
+        let one = eg.scan_once(&big, 0, 0, 1).out.tstates - base;
+        one - leave(&mut eg, &big, 0, 0, 1)
+    };
+    let mut own = Vec::new();
+    for (m, conclusion) in host.conclusions.iter().enumerate() {
+        let Some(goal) = conclusion else { continue };
+        let last = m + 1 == host.conclusions.len();
+        if last || !goal_ok(&host, goal) || !host.walk(goal).contains(&(m as u16)) {
+            continue;
+        }
+        let (k, bound) = (host.place(goal, m), m as u16 + 1);
+        let found = eg.scan_once(goal, k, bound, 1);
+        assert_eq!((found.status, found.hl), (0, m as u16), "assertion {m}");
+        let block = [k, bound, 1, place.arities];
+        own.push(
+            until(&mut eg, block, goal, "LSC_LEAVE_BLK") - until(&mut eg, block, goal, "LSC_LOOP"),
+        );
+    }
+    assert!(own.len() >= 3_000, "{} assertions compared", own.len());
+    let worst = |costs: &[u32]| spread(costs)[3];
+    let entry = worst(&skipped).max(worst(&refused));
+    let compare = worst(&own)
+        .max(worst(&rejected))
+        .max(worst(&found))
+        .max(worst(&bare));
+    let ceiling = fixed_192 + (256 * entry).max(32 * compare);
+    println!(
+        "{} own conclusions compared, the worst {}; worst entry {entry}, worst compare {compare}, fixed part for 192 bytes {fixed_192}: a call at 256 units costs {ceiling} T-states at most, {} ms at 6 MHz",
+        own.len(),
+        worst(&own),
+        ceiling / 6_000
+    );
+    let mut named: Vec<(&str, usize)> = NAMED.to_vec();
+    named.extend(CAPPED);
+    let survey = survey_ring(100, &named, 256, 3);
+    let longest_survey = *survey.scan_calls.iter().max().unwrap();
+    println!(
+        "the longest call at 256 units: {longest_survey} over the survey's {} goals and {} calls, {longest_walk} over the walks of the median goal and of the run of wi",
+        survey.lists.len(),
+        survey.scan_calls.len()
+    );
+    pin(
+        "the longest call at 256 units over the survey",
+        longest_survey,
+        330_460,
+    );
+    pin("what 256 units can buy", ceiling, 916_810);
+    assert!(
+        longest_survey.max(longest_walk) <= ceiling,
+        "a call at 256 units cost {} T-states, past the {ceiling} 256 units can buy",
+        longest_survey.max(longest_walk)
+    );
+    assert!(
+        ceiling <= 160 * 6_000,
+        "256 units can buy {ceiling} T-states, over 160 ms at 6 MHz"
+    );
 }

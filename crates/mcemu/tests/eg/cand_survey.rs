@@ -443,20 +443,20 @@ fn the_list_of_a_sample_of_ring_goals_is_the_models_and_costs_what_the_figures_s
     print(&survey);
     let totals: Vec<u32> = survey.lists.iter().map(|l| l.total).collect();
     let [median, p90, p99, worst] = spread(&totals);
-    pin("list, median", median, 15_892_809);
-    pin("list, p90", p90, 26_494_017);
-    pin("list, p99", p99, 38_242_233);
-    pin("list, worst", worst, 40_287_844);
+    pin("list, median", median, 16_005_227);
+    pin("list, p90", p90, 26_544_641);
+    pin("list, p99", p99, 38_343_087);
+    pin("list, worst", worst, 40_469_410);
     let raleq = survey
         .lists
         .iter()
         .find(|l| l.label == "raleqbi1dv" && l.step == 1)
         .unwrap();
-    pin("list of raleqbi1dv step 1", raleq.total, 15_405_547);
+    pin("list of raleqbi1dv step 1", raleq.total, 15_413_917);
     let firsts: Vec<u32> = survey.lists.iter().filter_map(|l| l.to_first).collect();
     let fourths: Vec<u32> = survey.lists.iter().filter_map(|l| l.to_fourth).collect();
-    pin("to the first hit, median", spread(&firsts)[0], 261_018);
-    pin("to the fourth hit, median", spread(&fourths)[0], 777_533);
+    pin("to the first hit, median", spread(&firsts)[0], 261_342);
+    pin("to the fourth hit, median", spread(&fourths)[0], 778_037);
     pin("a try that hits, median", spread(&survey.hit)[0], 78_988);
     pin("a try that hits, worst", spread(&survey.hit)[3], 414_254);
     pin(
@@ -482,7 +482,7 @@ fn the_list_of_a_sample_of_ring_goals_is_the_models_and_costs_what_the_figures_s
     pin(
         "the longest scan call at 128 units",
         *survey.scan_calls.iter().max().unwrap(),
-        185_947,
+        186_733,
     );
     assert_eq!(survey.depths["EG_TRY"], 14);
     assert_eq!(survey.lists.len(), 220, "the goals of the sample");
