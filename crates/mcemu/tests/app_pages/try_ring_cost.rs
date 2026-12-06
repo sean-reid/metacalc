@@ -259,7 +259,9 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
 /// unknown has main's ellipsis row in its main figure and the goal's draw in `left`; one that does not has the
 /// builder's saving, a negative `left`.
 /// The Hyps key of sample 5 and the Undo of sample 112 cost 37 T-states less than main's figures. A flat profile of
-/// sample 5's window by routine differs from main's in lw_seek alone, 2,133 against 2,170.
+/// sample 5's window by routine differs from main's in lw_seek alone, 2,133 against 2,170. 37 is what lw_seek takes
+/// when the offset lies below the window's base (220) over when the window holds it (183), so one seek of the window
+/// went from a miss to a hit; the library's offsets after the new section moved. Which seek it is has not been found.
 const EXACT: [(usize, usize, Account); 16] = [
     (
         0,

@@ -23,7 +23,8 @@ use mcui::Key;
 /// move inside the page, a scroll by a row (two rows shifted and one drawn) and by a page (the list drawn again).
 const IN_PAGE: (u32, u32) = (21_763, 22_664);
 /// The scroll by a page draws the list again, and the rows it draws are the ones section order puts there: 3,072 more
-/// than main's 169,155 to the blit.
+/// than main's 169,155 to the blit. The scroll by a row draws the fifth row, g3 here and g4 on main (s1 now leads the
+/// list and main had it after g5), 24 fewer than main's 80,233: a row's draw follows its text.
 const SCROLL_ROW: (u32, u32) = (80_209, 40_126);
 const SCROLL_PAGE: (u32, u32) = (172_227, 40_126);
 /// The idle calls that find a row inside the window, from the call's entry to the end of the blit, for the first four rows.
@@ -105,6 +106,19 @@ fn show(what: &str, s: Split) {
 fn the_moves_of_the_candidates_view_cost_what_they_print() {
     let mut w = try_of(true, "b1");
     follow_scan(&mut w.list, "the list fills");
+    let labels: Vec<String> = w
+        .list
+        .ui
+        .candidates()
+        .iter()
+        .take(9)
+        .map(|c| c.0.to_string())
+        .collect();
+    assert_eq!(
+        labels,
+        ["s1", "g0", "g1", "g2", "g3", "g4", "g5", "m001", "m002"],
+        "the rows of the list: the run's s1 first, then the bare rules"
+    );
     let mut got = Vec::new();
     let mut go = |w: &mut Walker, what: &'static str, scan: u8, key: Key| {
         follow_scan(&mut w.list, "before the key");
