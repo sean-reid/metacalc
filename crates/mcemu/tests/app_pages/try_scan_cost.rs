@@ -327,28 +327,28 @@ pub fn ring_landings() -> Vec<Landing> {
 /// First row, main's 231,416, 286,012 and 319,110: main's first call walked 32 assertions in database order and found a
 /// hit in the first of them for the median goal (ax-mp, assertion 0), so one call showed the row. The walk now begins with
 /// the larger conclusions of the root's run, and the first row waits for the first hit in it: the median landing shows it
-/// after 2 idle calls (26 of the 63 after 1), the 99th percentile after 9 and the worst after 11, 1,463,431 and 1,493,914.
-/// Of raleqbi1dv step 1's 763,444, the 8 calls to its first row are 625,868 and the 138,008 outside them (the landing's
+/// after 2 idle calls (26 of the 63 after 1), the 99th percentile after 9 and the worst after 11, 1,465,330 and 1,494,970.
+/// Of raleqbi1dv step 1's 763,876, the 8 calls to its first row are 625,868 and the 138,008 outside them (the landing's
 /// blit to the first call, the blit of the row) are main's too. The walk to its first hit, place 1786 of 2,010, is 944
 /// entries skipped for the bound at 101 T-states, 836 refused by their bytes at 187, 6 compared and rejected at about 3,962
 /// and the hit at 4,779: 95,344 + 156,332 + 23,772 + 4,779 = 280,227. The calls add about 32,000 each beyond their entries
 /// (lib_scan's fixed part, 13,650, and try_idle's own work), 7 x 32,000 for the calls with no hit, and the eighth call
 /// is 133,892 for its 36 entries because it tries the hit and draws the row.
 /// Whole list, main's 19,874,447, 43,539,252 and 47,961,819: the same hits are tried and drawn, so the difference is
-/// the walk. For raleqbi1dv main's 20,878,293 over 166 calls is now 18,981,099 over 148: the walk is 998 skipped, 866
+/// the walk. For raleqbi1dv main's 20,878,293 over 166 calls is now 18,989,091 over 148: the walk is 998 skipped, 866
 /// refused and 146 compared (6 rejected and 140 hits) entries, 955,572 T-states by the class costs, where main compared
 /// every assertion below the bound in a call of 32 and a call costs about 32,000 beyond its entries: 18 fewer calls are
-/// 0.58 million of the 1.90 million, and the 1,337 entries below the bound that are not hits cost main the rest, about
+/// 0.58 million of the 1.89 million, and the 1,337 entries below the bound that are not hits cost main the rest, about
 /// 1,000 each against 101 or 187 now. Calls, main's 185, 262 and 276 against 150, 214 and 214, fall for the same reason:
 /// a call buys 256 units, which is 256 entries when they are skipped or refused and 32 when they are compared.
-const RING_FIRST: [u32; 3] = [338_767, 1_463_431, 1_493_914];
-const RING_WHOLE: [u32; 3] = [18_981_099, 37_059_070, 42_096_609];
-const RING_LONGEST: [u32; 3] = [176_993, 443_745, 661_089];
+const RING_FIRST: [u32; 3] = [339_187, 1_465_330, 1_494_970];
+const RING_WHOLE: [u32; 3] = [18_989_091, 37_095_750, 42_107_113];
+const RING_LONGEST: [u32; 3] = [177_021, 443_956, 661_143];
 const RING_CALLS: [u32; 3] = [150, 214, 214];
 /// raleqbi1dv step 1, the median goal: first row, whole list, idle calls and longest call. Main's were 233,005,
-/// 20,878,293, 166 and 223,248; the account is above, the longest call is 5,541 over main's, of which 5,305 is the
+/// 20,878,293, 166 and 223,248; the account is above, the longest call is 5,595 over main's, of which 5,305 is the
 /// reads of the run starts every call makes.
-const RALEQBI1DV: (u32, u32, usize, u32) = (763_444, 18_981_099, 148, 228_789);
+const RALEQBI1DV: (u32, u32, usize, u32) = (763_876, 18_989_091, 148, 228_843);
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
@@ -416,6 +416,16 @@ fn the_scan_over_ring_landings_costs_what_it_prints() {
         l.calls.len(),
         l.longest().window.cost,
         l.whole.interrupts
+    );
+    let to_row: Vec<u32> = l.calls[..l.first_calls]
+        .iter()
+        .map(|c| c.window.cost)
+        .collect();
+    println!(
+        "SCANRING raleqbi1dv step 1: {} calls to the first row cost {} ({to_row:?}), {} outside them",
+        l.first_calls,
+        to_row.iter().sum::<u32>(),
+        l.first_row.unwrap().cost - to_row.iter().sum::<u32>()
     );
     assert_eq!((l.found, l.calls.len()), (139, RALEQBI1DV.2));
     within(
