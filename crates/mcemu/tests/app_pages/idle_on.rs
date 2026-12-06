@@ -112,8 +112,10 @@ twin!(
 /// The OS's state with ON still down and with it up, for ON held while `work` is pending and
 /// released after the work ends, or pressed on a screen with nothing pending. The times are from the
 /// moment the shell began to wait in app_key for good, which is when the OS's power down timer
-/// starts to count: ON down 300 ms after it, ON up 700 ms after it.
-fn on_state(real: bool, work: bool) -> (OsState, OsState, Vec<u8>) {
+/// starts to count: ON down 300 ms after it, ON up 700 ms after it. The plain run starts its wait `plain_from` us
+/// into the rig, and the work run ignores it. Returns the two snapshots, the masks after the second and the
+/// microsecond the wait began at.
+fn on_state(real: bool, work: bool, plain_from: u32) -> (OsState, OsState, Vec<u8>, u32) {
     let script = if work {
         slices(4, false)
     } else {
@@ -130,10 +132,15 @@ fn on_state(real: bool, work: bool) -> (OsState, OsState, Vec<u8>) {
         });
         rig.t
     } else {
-        rig.step(100_000);
+        rig.step(plain_from + 100_000);
         rig.m().press_key(Machine::KEY_ON);
-        0
+        plain_from
     };
+    println!(
+        "{} OS, work {work}: the wait began {waiting_since} us ({} T-states) into the rig",
+        os_name(real),
+        u64::from(waiting_since) * 6
+    );
     let to = |rig: &mut Rig, since: u32| {
         let now = rig.t;
         rig.step((waiting_since + since).saturating_sub(now));
@@ -149,7 +156,7 @@ fn on_state(real: bool, work: bool) -> (OsState, OsState, Vec<u8>) {
             rig.os_state().mask
         })
         .collect();
-    (down, up, masks)
+    (down, up, masks, waiting_since)
 }
 
 /// The OS drops a bit of the interrupt mask for a moment every 11 ms, and deeper (to 9 and 8) in bursts that repeat about
@@ -160,10 +167,10 @@ const MASK_STEP: u32 = 1_000;
 const MASK_SAMPLES: usize = 8_000;
 /// The fewest deep episodes (clusters of dips) an 8 s window held in the measured runs is 4.
 const DEEP_EPISODES: usize = 3;
-/// The ticks of the power down timer's low byte over the 400 ms between the snapshots, which the byte wraps at 256: 38 in
-/// steady state at every phase measured, 44 for a wait that began at the boot, 39 at the odd phase.
-const TICKS: std::ops::RangeInclusive<i32> = 32..=48;
-const TICKS_APART: u32 = 6;
+/// The ticks of the power down timer over the 400 ms between the snapshots: 38 in steady state at every phase measured,
+/// 39 at the odd phase. A wait that began at the boot counted 44 where the work run, which began after 672.5 ms of work,
+/// counted 38, so the plain run waits from the T-state the work run did and the two are at one phase of the OS's timers.
+const TICKS: std::ops::RangeInclusive<i32> = 37..=39;
 
 fn distinct(masks: &[u8]) -> Vec<u8> {
     let mut seen = masks.to_vec();
@@ -232,8 +239,8 @@ fn most_common(masks: &[u8]) -> u8 {
 /// in the mask they hold and the ones they pass through, but for the power down timer, which
 /// counts from when each began to wait.
 fn on_after_the_work_ends_leaves_the_os_state_of_a_plain_wait(real: bool) {
-    let (work_down, work_up, work_masks) = on_state(real, true);
-    let (plain_down, plain_up, plain_masks) = on_state(real, false);
+    let (work_down, work_up, work_masks, began) = on_state(real, true, 0);
+    let (plain_down, plain_up, plain_masks, _) = on_state(real, false, began);
     println!("{} OS, ON down, work: {work_down:?}", os_name(real));
     println!("{} OS, ON down, none: {plain_down:?}", os_name(real));
     println!("{} OS, ON up, work: {work_up:?}", os_name(real));
@@ -262,7 +269,6 @@ fn on_after_the_work_ends_leaves_the_os_state_of_a_plain_wait(real: bool) {
             (plain.scan, plain.key),
             "{what}: key bytes"
         );
-        assert_eq!(work.timers.1, plain.timers.1, "{what}: timer byte 2");
     }
     assert_eq!(
         work_up.flags, plain_up.flags,
@@ -323,6 +329,10 @@ fn on_after_the_work_ends_leaves_the_os_state_of_a_plain_wait(real: bool) {
             work.0.abs_diff(plain.0) <= 1,
             "the shallow dips of the two runs"
         );
+        assert!(
+            work.1.abs_diff(plain.1) <= 1,
+            "the deep episodes of the two runs"
+        );
     } else {
         assert_eq!(
             (work_dips, plain_dips),
@@ -330,8 +340,10 @@ fn on_after_the_work_ends_leaves_the_os_state_of_a_plain_wait(real: bool) {
             "the stub OS's mask never dips"
         );
     }
-    let ticks =
-        |s: OsState, t: OsState| (i32::from(s.timers.0) - i32::from(t.timers.0)).rem_euclid(256);
+    let ticks = |s: OsState, t: OsState| {
+        let both = |o: OsState| i32::from(o.timers.1) << 8 | i32::from(o.timers.0);
+        both(s) - both(t)
+    };
     let (work_ticks, plain_ticks) = (ticks(work_down, work_up), ticks(plain_down, plain_up));
     println!(
         "{} OS: the power down timer ticked {work_ticks} (work) and {plain_ticks} (none) between the snapshots",
@@ -343,7 +355,7 @@ fn on_after_the_work_ends_leaves_the_os_state_of_a_plain_wait(real: bool) {
             "the timer counted down between the two snapshots"
         );
         assert!(
-            work_ticks.abs_diff(plain_ticks) <= TICKS_APART,
+            work_ticks.abs_diff(plain_ticks) <= 1,
             "the power down timers count down alike"
         );
     } else {
