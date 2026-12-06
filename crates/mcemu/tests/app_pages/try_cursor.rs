@@ -18,6 +18,7 @@ use std::sync::OnceLock;
 
 pub const WIDE: &str = "( ( ( ph -> ps ) -> ( ps -> ph ) ) -> ( ( ps -> ph ) -> ( ph -> ps ) ) )";
 const CAP: usize = 200;
+const PADS: usize = 1000;
 const ARROWS: [(u8, Key); 4] = [
     (UP, Key::Up),
     (DOWN, Key::Down),
@@ -27,7 +28,8 @@ const ARROWS: [(u8, Key); 4] = [
 
 /// `nil` has no candidate. `n001` to `n200` fit no goal of the others. `g0` to `g5` are rules whose conclusion is a
 /// variable, so they fit every goal. `s1` and `s2` have six candidates, a one row and a two row goal, two hypotheses
-/// each; `b1` and `b2` come after 205 more rules and have the 200 the list holds.
+/// each; `b1` and `b2` come after 205 more rules and have the 200 the list holds. `b3` has the same list but its root
+/// has 1000 rules in front that its bytes refuse, so its first three slices, 256 units each, find no row.
 fn statements() -> String {
     let mut out = String::from("nil $p |- ( ph <-> ps ) $= wph $.\n");
     for i in 1..=200 {
@@ -53,6 +55,10 @@ fn statements() -> String {
     }
     out += &two("b1", "( ch -> ch )");
     out += &two("b2", WIDE);
+    for i in 1..=PADS {
+        out += &format!("w{i:03} $a |- ( ( ph -> ps ) /\\ ps ) $.\n");
+    }
+    out += &two("b3", "( ch /\\ ch )");
     out
 }
 
@@ -362,7 +368,7 @@ both! {
 /// the scan running. A hit outside the window draws nothing, so the rows past the page are waited for by running the machine.
 /// Returns the rows found and the cursor when the key came, and whether it drew; the frames after it are the model's.
 fn filling_key(real: bool, rows: u8, chase: bool, scan: u8, key: Key) -> (u8, usize, bool) {
-    let mut w = try_of(real, "b1");
+    let mut w = try_of(real, "b3");
     let mut now = (0u8, false);
     while now.0 < rows.min(4) || (rows == 0 && !now.1) {
         let (f, done, mark) = step_scan(&mut w, now);
