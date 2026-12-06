@@ -502,8 +502,7 @@ fn the_list_of_a_sample_of_ring_goals_is_the_models_and_costs_what_the_figures_s
         }
         .push(cost);
     }
-    // Main's first three hits of a goal were mostly bare-conclusion rules (ax-mp and its kin, lowest numbers); the first
-    // three now are entries of the root's run, whose larger conclusions cost more to commit: main's median was 71,427.
+    // Of the first three hits of a goal, 629 of 637 committed are entries of the root's run; main's median was 71,427.
     assert_eq!(
         (bare_cost.len(), run_cost.len()),
         (8, 629),
