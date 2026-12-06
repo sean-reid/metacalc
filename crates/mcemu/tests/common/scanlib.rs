@@ -34,6 +34,16 @@ pub struct Host {
     pub order: Vec<u16>,
     /// The candidate order section's run starts.
     pub starts: Vec<u16>,
+    /// The two child bytes of each entry of the order.
+    pub children: Vec<(u8, u8)>,
+}
+
+/// What lib_scan does with an entry of the walk, by the header's rules, and what it costs in units.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Class {
+    Skipped,
+    Refused,
+    Compared,
 }
 
 impl Host {
@@ -70,6 +80,7 @@ impl Host {
             conclusions,
             order: candidate.entries.iter().map(|e| e.number).collect(),
             starts: candidate.starts,
+            children: candidate.entries.iter().map(|e| (e.c1, e.c2)).collect(),
         }
     }
 
@@ -119,6 +130,45 @@ impl Host {
         run.chain(at(tops)..self.order.len())
             .map(|i| self.order[i])
             .collect()
+    }
+
+    /// Whether an entry's child byte `e` passes the goal's byte `g` at that position, `None` where the goal has no
+    /// child there.
+    fn passes(e: u8, g: Option<u8>) -> bool {
+        match g {
+            None => e == 0x7F || e == 0xFF,
+            Some(0xFF) => true,
+            Some(g) if g >= 0x80 => e == 0x80,
+            Some(g) => e == 0x80 || e == 0x7F || e == g,
+        }
+    }
+
+    /// The class of place `place` in the walk of `goal` below `bound`: an entry at or above the bound is skipped, an
+    /// entry of the root's run whose child bytes the goal does not pass is refused, the rest are compared.
+    pub fn class(&self, goal: &[u8], bound: usize, place: usize) -> Class {
+        let walk = self.walk(goal);
+        if usize::from(walk[place]) >= bound {
+            return Class::Skipped;
+        }
+        let root = usize::from(goal[0]);
+        let run = if goal[0] < 0x80 {
+            usize::from(self.starts[root + 1] - self.starts[root])
+        } else {
+            0
+        };
+        if place >= run {
+            return Class::Compared;
+        }
+        let entry = usize::from(self.starts[root]) + place;
+        let (c1, c2) = self.children[entry];
+        let arity = self.arities[root];
+        let first = (arity >= 1).then(|| goal[1]);
+        let second = (arity >= 2).then(|| goal[self.end(goal, 1)]);
+        if Self::passes(c1, first) && Self::passes(c2, second) {
+            Class::Compared
+        } else {
+            Class::Refused
+        }
     }
 
     /// The place of assertion `number` in the walk of `goal`.

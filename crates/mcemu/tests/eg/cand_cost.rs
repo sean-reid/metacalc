@@ -125,6 +125,15 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             }
             let s = eg.scan_once(goal, k, bound, 8);
             let compared = s.next == k + 1 && s.budget == 0;
+            assert_eq!(
+                host.class(goal, usize::from(bound), usize::from(k)),
+                if compared {
+                    Class::Compared
+                } else {
+                    Class::Refused
+                },
+                "place {k} of the walk of {goal:02X?}"
+            );
             let alone = leave(&mut eg, goal, k, 0, 1);
             let skip = (leave(&mut eg, goal, k, 0, 1 + MORE) - alone) / u32::from(MORE);
             skipped.push(skip);
@@ -146,6 +155,29 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
             }
         }
     }
+    // the median goal's walk by class, from the model: before its first hit and whole
+    let hits = model_hits(&catalog, &mirror.syntax, &median_goal, median_bound);
+    let first = usize::from(host.place(&median_goal, usize::from(hits[0])));
+    let all: Vec<Class> = (0..host.walk(&median_goal).len())
+        .map(|p| host.class(&median_goal, median_bound, p))
+        .collect();
+    let by_class = |classes: &[Class]| {
+        [Class::Skipped, Class::Refused, Class::Compared]
+            .map(|c| classes.iter().filter(|&&x| x == c).count())
+    };
+    println!(
+        "the median goal: first hit {} at place {first}; before it and in the whole walk (skipped, refused, compared) {:?} and {:?}, {} hits",
+        hits[0],
+        by_class(&all[..=first]),
+        by_class(&all),
+        hits.len()
+    );
+    assert_eq!(
+        by_class(&all[..=first]),
+        [944, 836, 7],
+        "before the first hit"
+    );
+    assert_eq!(by_class(&all), [998, 866, 146], "the whole walk");
     println!(
         "cases: {} skipped, {} refused, {} rejected, {} found, {} bare",
         skipped.len(),
