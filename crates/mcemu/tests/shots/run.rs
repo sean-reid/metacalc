@@ -50,9 +50,13 @@ fn a_limit_too_small_for_the_first_settle_fails_on_its_line_and_writes_nothing()
 #[test]
 fn a_limit_hit_after_valid_shots_writes_none_of_them() {
     let app = app("late-limit-app");
-    let text = "shot libs\nf3\nshot about\nlimit 1000\nshot never after 1 idle\n";
+    let text = "shot libs\nf3\nshot about\nclear\nlimit 1000\nshot never after 1 idle\n";
     let ran = run_script("late-limit", text, &app, &[], false);
-    assert_failed(&ran, 5, "the app never reached scr_idle in 1000 T-states");
+    assert_failed(
+        &ran,
+        6,
+        "the app never reached scr_idle in 1000 T-states: at ",
+    );
     assert_eq!(ran.after, None);
 }
 
@@ -144,6 +148,46 @@ fn names(files: &Option<Vec<(String, Vec<u8>)>>) -> Vec<&str> {
 }
 
 #[test]
+fn a_count_stops_at_the_entry_after_the_release_and_an_app_at_rest_before_it_fails_at_once() {
+    let app = app("count-app");
+    let ran = run_script("count-one", "f3\nshot a after 1 idle\n", &app, &[], false);
+    assert_eq!(ran.out.code, 0, "{}", ran.out.stderr);
+    let settled = run_script("count-settled", "f3\nshot a\n", &app, &[], false);
+    assert_eq!(settled.out.code, 0, "{}", settled.out.stderr);
+    assert!(
+        ran.after == settled.after,
+        "the first entry shows the settled screen"
+    );
+    let cases = [
+        ("count-two", "f3\nshot a after 2 idle\n", 2, 1, 2),
+        (
+            "count-limit",
+            "f3\nlimit 50000000\n# n\n\nshot a after 3 idle\n",
+            5,
+            1,
+            3,
+        ),
+        ("count-ignored", "down\nshot a after 1 idle\n", 2, 0, 1),
+        (
+            "count-second",
+            "f3\nshot a\ndown\nshot b after 1 idle\n",
+            4,
+            0,
+            1,
+        ),
+    ];
+    for (name, text, line, seen, wanted) in cases {
+        for kept in [false, true] {
+            let ran = run_script(name, text, &app, &[], kept);
+            let message = format!(
+                "the app settled after {seen} of {wanted} entries of scr_idle since the key's release"
+            );
+            assert_failed(&ran, line, &format!("{message}\n"));
+        }
+    }
+}
+
+#[test]
 fn a_run_writes_one_png_per_shot_at_the_scale_asked_for() {
     let app = app("write-app");
     let text = "shot libs\nf3\nshot about\nclear\nshot back after 1 idle\n";
@@ -207,10 +251,16 @@ fn a_shot_that_cannot_be_written_leaves_the_output_directory_as_it_was() {
             }
             std::fs::write(out.join("keep.txt"), b"mine").unwrap();
         });
-        assert!(
-            ran.before.as_ref().is_some_and(|b| b.len() == 5),
-            "{blocked}"
-        );
+        let mut held: Vec<String> = ["a", "b", "c"]
+            .iter()
+            .map(|o| {
+                let dir = if *o == blocked { "/" } else { "" };
+                format!("{o}.png{dir}")
+            })
+            .collect();
+        held.push("keep.txt".into());
+        held.sort();
+        assert_eq!(names(&ran.before), held, "{blocked}: the setup");
         assert_eq!(ran.out.code, 1, "{blocked}: {}", ran.out.stderr);
         assert!(
             ran.out

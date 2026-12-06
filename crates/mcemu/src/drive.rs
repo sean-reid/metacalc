@@ -1,7 +1,7 @@
 //! Driving the launched app by keys: the labels of a build, the keypad's scancodes, a tap that keeps
 //! the OS's gap between presses, and the waits that bring the app to its key wait.
 
-use crate::{Machine, Reached, Stop};
+use crate::{Machine, Reached, ReachedEither, Stop};
 use std::fmt;
 
 /// The address of `name` in the text of a build's label file, `name = $4A3C` a line, compared
@@ -134,17 +134,23 @@ pub fn key_named(name: &str) -> Option<&'static Key> {
 }
 
 /// The OS's last-key byte, which the stub clears at the fifth keypad scan with no key down.
-const KBD_KEY: u16 = 0x8445;
-/// What port 7 reads while bank B shows the RAM the app keeps its variables in, and the page port 5
-/// shows in bank C inside a reader, fm or kernel call.
-const RAM_BANK_B: u8 = 0x81;
-const SPARE_PAGE: u8 = 3;
+pub const KBD_KEY: u16 = 0x8445;
+/// What port 7 reads while bank B shows the RAM the app keeps its variables in.
+pub const RAM_BANK_B: u8 = 0x81;
+/// The page port 5 shows in bank C inside a reader, fm or kernel call (LIB_SPARE_PAGE in lib/ram.inc).
+pub const SPARE_PAGE: u8 = 3;
 const FLASH_PAGE_SIZE: usize = 0x4000;
 /// T-states a key is held down for, and the longest the machine runs on after its release for the
 /// scan code to clear (five scans of 9.3 ms is 280,000 at 6 MHz).
 const HOLD: u32 = 120_000;
 const CLEAR_LIMIT: u32 = 2_000_000;
 const SLICE: u32 = 20_000;
+
+/// Whether the CPU is inside a reader, fm or kernel call, where bank B can show the library's flash
+/// page and bank C the spare RAM page. It reads ports 5 and 7, which have no side effects.
+pub fn in_call(m: &mut Machine) -> bool {
+    m.in_port(7) != RAM_BANK_B || m.in_port(5) == SPARE_PAGE
+}
 
 /// Where `run_to_label` gave up: the pc and the page port 6 shows.
 #[derive(Debug, PartialEq, Eq)]
@@ -186,8 +192,11 @@ pub enum Fail {
     Stopped(Stop),
     /// A key was down where the app must be at rest.
     KeyDown(u8),
-    /// The named point was entered this many times already since the last key.
-    Past(String, u32),
+    /// The app was at rest after `seen` of the `wanted` entries of scr_idle a tap counts.
+    Settled { seen: u32, wanted: u32 },
+    /// The limit passed before the next entry of scr_idle a tap counts; the machine was at `pc` on
+    /// `page`.
+    Missed { limit: u32, pc: u16, page: u8 },
 }
 
 impl fmt::Display for Fail {
@@ -200,11 +209,32 @@ impl fmt::Display for Fail {
             Fail::Stopped(Stop::Returned) => write!(f, "the app returned from its entry point"),
             Fail::Stopped(stop) => write!(f, "the machine stopped: {stop:?}"),
             Fail::KeyDown(scan) => write!(f, "key {scan:02X} is down"),
-            Fail::Past(name, n) => {
-                write!(f, "{name} was entered {n} times since the last key already")
-            }
+            Fail::Settled { seen, wanted } => write!(
+                f,
+                "the app settled after {seen} of {wanted} entries of scr_idle since the key's release"
+            ),
+            Fail::Missed { limit, pc, page } => write!(
+                f,
+                "the app never reached scr_idle in {limit} T-states: at {pc:04X} on page {page:02X}"
+            ),
         }
     }
+}
+
+/// What a tap counts once the key is up: entries of the instruction at `at`, up to the `n`th, each
+/// reached within `limit` T-states of the one before.
+#[derive(Clone, Copy, Debug)]
+pub struct Count {
+    pub at: u16,
+    pub n: u32,
+    pub limit: u32,
+}
+
+/// What the app passed on its way: the idle call, or app_wait where the shell blocks in app_key.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Event {
+    Idle,
+    Wait,
 }
 
 /// The app on the stub OS, driven by keys from its boot to its key wait and from key wait to key wait.
@@ -215,8 +245,6 @@ pub struct Driver {
     /// Whether the app has reached app_wait since the last key it was given: it stands there or
     /// blocks in app_key.
     idle: bool,
-    /// How many times the point `tap` was told to count was the next to run since the last key.
-    counted: u32,
 }
 
 impl Driver {
@@ -227,7 +255,6 @@ impl Driver {
             base,
             wait,
             idle: false,
-            counted: 0,
         }
     }
 
@@ -235,38 +262,74 @@ impl Driver {
         usize::from(self.base) * FLASH_PAGE_SIZE + usize::from(at - 0x4000)
     }
 
-    /// What ended a run that came back short of the point asked for: the machine stopped, or the
-    /// limit passed.
-    fn gave_up(&mut self, what: String) -> Fail {
+    /// Where a run that came back short of the point asked for stands, `Ok((pc, page))` when only
+    /// the limit passed and the machine stopped in the app's own code otherwise.
+    fn stood(&mut self) -> Result<(u16, u8), Fail> {
         let (pc, page) = (self.m.pc(), self.m.in_port(6));
         match self.m.resume(1).stop {
-            Stop::Limit => Fail::Limit { what, pc, page },
-            stop => Fail::Stopped(stop),
+            Stop::Limit => Ok((pc, page)),
+            stop => Err(Fail::Stopped(stop)),
         }
     }
 
-    /// Runs on for `budget` T-states, or until `stop` hits, and counts how many times the instruction
-    /// at `at` on the base page was the next to run. The run goes on past a hit, except the last
-    /// one `stop` allows, where the machine stays.
-    fn watch(&mut self, at: u16, budget: u32, stop: Option<u32>) -> Result<u32, Fail> {
-        let (start, mut hits) = (self.m.clock(), 0);
+    /// What ended a run that came back short of the point asked for: the machine stopped, or the
+    /// limit passed.
+    fn gave_up(&mut self, what: String) -> Fail {
+        match self.stood() {
+            Ok((pc, page)) => Fail::Limit { what, pc, page },
+            Err(fail) => fail,
+        }
+    }
+
+    /// Runs on for `budget` T-states, or until `each` answers true for an event, and tells it each
+    /// time the instruction at `idle` or app_wait is the next to run, the machine standing there
+    /// after the one it answers true for. Without an `idle` only app_wait is an event.
+    fn run_events(
+        &mut self,
+        idle: Option<u16>,
+        budget: u32,
+        each: &mut dyn FnMut(Event) -> bool,
+    ) -> Result<(), Fail> {
+        let start = self.m.clock();
+        let (first, second) = (idle.unwrap_or(self.wait), self.wait);
         loop {
             let spent = self.m.clock().wrapping_sub(start);
-            if spent >= budget || stop == Some(hits) {
-                return Ok(hits);
+            if spent >= budget {
+                return Ok(());
             }
-            if self.m.physical_pc() == self.physical(at) {
-                self.m.resume(1);
+            let at = self.m.physical_pc();
+            if at == self.physical(first) || at == self.physical(second) {
+                let run = self.m.resume(1);
+                if run.stop != Stop::Limit {
+                    return Err(Fail::Stopped(run.stop));
+                }
                 continue;
             }
-            match self.m.run_to(self.base, at, budget - spent) {
-                Reached::Target => hits += 1,
-                Reached::Vector38 => {}
-                Reached::Limit => {
+            match self
+                .m
+                .run_to_either(self.base, first, second, budget - spent)
+            {
+                ReachedEither::First => {
+                    let event = if idle.is_some() {
+                        Event::Idle
+                    } else {
+                        Event::Wait
+                    };
+                    if each(event) {
+                        return Ok(());
+                    }
+                }
+                ReachedEither::Second => {
+                    if each(Event::Wait) {
+                        return Ok(());
+                    }
+                }
+                ReachedEither::Vector38 => {}
+                ReachedEither::Limit => {
                     if self.m.clock().wrapping_sub(start) < budget {
                         return Err(self.gave_up("the run ended early".into()));
                     }
-                    return Ok(hits);
+                    return Ok(());
                 }
             }
         }
@@ -275,8 +338,7 @@ impl Driver {
     /// Whether the OS has cleared its last-key byte. Inside a reader, fm or kernel call bank B can
     /// show the library's flash page and bank C the spare RAM page, so the byte is not read there.
     fn cleared(&mut self) -> bool {
-        let in_call = self.m.in_port(7) != RAM_BANK_B || self.m.in_port(5) == SPARE_PAGE;
-        !in_call && self.m.read_ram(KBD_KEY, 1)[0] == 0
+        !in_call(&mut self.m) && self.m.read_ram(KBD_KEY, 1)[0] == 0
     }
 
     /// Runs on until `cleared`, which is what lets the same key be taken again.
@@ -296,33 +358,66 @@ impl Driver {
         )))
     }
 
-    /// Gives the app `key` as a hand does: held for `HOLD` T-states, then released, and run on until
-    /// the OS has cleared its last-key byte. The app is settled if it reached app_wait on the way;
-    /// `settle` waits for the rest. A key `_GetKey` keeps to itself leaves the app as idle as it was.
+    /// Gives the app `key` as a hand does: held for `HOLD` T-states, then released. The key is up
+    /// again on every way out. Without a `count` the machine then runs on until the OS has cleared
+    /// its last-key byte, and the app is settled if it reached app_wait on the way; `settle` waits
+    /// for the rest. A key `_GetKey` keeps to itself leaves the app as idle as it was.
     ///
-    /// With a `count` of `(at, n)` the run counts the times the instruction at `at` is the next to
-    /// run, from the press, and stops at the `n`th if that comes after the release, in the middle of the
-    /// wait for the byte, which the next tap finishes; `reach` goes on from there.
-    pub fn tap(&mut self, key: &Key, count: Option<(u16, u32)>) -> Result<(), Fail> {
+    /// With a `count` nothing is counted while the key is down. Once it is up the run counts the
+    /// entries of `count.at` and leaves the machine at the `n`th, in the middle of the OS's wait for
+    /// the byte, which the next tap finishes; the app is not settled, so `settle` goes on from there.
+    /// If the app is at rest before the `n`th, the tap fails at once.
+    pub fn tap(&mut self, key: &Key, count: Option<Count>) -> Result<(), Fail> {
         self.clear(key)?;
-        let prior = self.idle && key.silent;
-        let (at, goal) = count.map_or((self.wait, None), |(at, n)| (at, Some(n)));
+        let mut rest = self.idle && key.silent;
+        let idle = count.map(|c| c.at);
         self.m.press_key(key.scan);
-        let mut hits = self.watch(at, HOLD, None)?;
+        let held = self.run_events(idle, HOLD, &mut |event| {
+            rest = event == Event::Wait;
+            false
+        });
         self.m.release_key(key.scan);
-        let mut spent = 0;
-        while goal.is_none_or(|n| hits < n) && !self.cleared() {
-            if spent >= CLEAR_LIMIT {
-                return Err(self.gave_up(format!(
-                    "the OS held {} in {CLEAR_LIMIT} T-states",
-                    key.name
-                )));
+        held?;
+        let Some(count) = count else {
+            let mut spent = 0;
+            while !self.cleared() {
+                if spent >= CLEAR_LIMIT {
+                    return Err(self.gave_up(format!(
+                        "the OS held {} in {CLEAR_LIMIT} T-states",
+                        key.name
+                    )));
+                }
+                self.run_events(None, SLICE, &mut |_| {
+                    rest = true;
+                    false
+                })?;
+                spent += SLICE;
             }
-            hits += self.watch(at, SLICE, goal.map(|n| n.saturating_sub(hits)))?;
-            spent += SLICE;
+            self.idle = rest;
+            return Ok(());
+        };
+        self.idle = false;
+        let wanted = count.n;
+        if rest {
+            return Err(Fail::Settled { seen: 0, wanted });
         }
-        self.idle = prior || (goal.is_none() && hits > 0);
-        self.counted = if goal.is_some() { hits } else { 0 };
+        let mut seen = 0;
+        while seen < wanted {
+            let mut got = None;
+            self.run_events(idle, count.limit, &mut |event| {
+                got = Some(event);
+                true
+            })?;
+            match got {
+                Some(Event::Idle) => seen += 1,
+                Some(Event::Wait) => return Err(Fail::Settled { seen, wanted }),
+                None => {
+                    let limit = count.limit;
+                    let (pc, page) = self.stood()?;
+                    return Err(Fail::Missed { limit, pc, page });
+                }
+            }
+        }
         Ok(())
     }
 
@@ -340,29 +435,6 @@ impl Driver {
             }
             self.idle = true;
         }
-        Ok(())
-    }
-
-    /// Runs on until the instruction at `at` has been the next to run `n` times since the last key,
-    /// each within `limit` T-states; the tap that took the key counted its share. Past `n` already
-    /// is an error. `name` is what the point is called in the errors.
-    pub fn reach(&mut self, at: u16, name: &str, n: u32, limit: u32) -> Result<(), Fail> {
-        if n < self.counted {
-            return Err(Fail::Past(name.into(), self.counted));
-        }
-        let base = self.base;
-        while self.counted < n {
-            if self.m.physical_pc() == self.physical(at) {
-                self.m.resume(1);
-            }
-            if run_to_label(&mut self.m, base, at, limit).is_err() {
-                return Err(
-                    self.gave_up(format!("the app never reached {name} in {limit} T-states"))
-                );
-            }
-            self.counted += 1;
-        }
-        self.idle = false;
         Ok(())
     }
 }

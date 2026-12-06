@@ -42,10 +42,6 @@ fn a_key_tapped_twice_lands_where_the_model_does_after_two_presses() {
     let scripts = [
         ("taps-count", "enter\ndown 2\nshot last\n"),
         ("taps-lines", two),
-        (
-            "taps-after",
-            "enter\ndown\nshot first after 1 idle\ndown\nshot last\n",
-        ),
     ];
     for (name, text) in scripts {
         assert!(

@@ -37,6 +37,7 @@ unsafe extern "C" {
     fn mcemu_khz(calc: *const Raw) -> i32;
     fn mcemu_clock(calc: *const Raw) -> u32;
     fn mcemu_run_to(calc: *mut Raw, physical: u32, limit: i32) -> i32;
+    fn mcemu_run_to_either(calc: *mut Raw, first: u32, second: u32, limit: i32) -> i32;
     fn mcemu_out_unlocked(calc: *mut Raw, port: u8, value: u8);
     fn mcemu_get_regs(calc: *const Raw, out: *mut Regs);
     fn mcemu_set_regs(calc: *mut Raw, regs: *const Regs);
@@ -263,6 +264,13 @@ impl Calc {
     pub fn run_to(&mut self, physical: u32, limit: i32) -> i32 {
         // SAFETY: the handle is live.
         unsafe { mcemu_run_to(self.0.as_ptr(), physical, limit) }
+    }
+
+    /// 1 or 3 when the run reached the first or the second address, 2 when it reached 0038h first,
+    /// 0 at the limit.
+    pub fn run_to_either(&mut self, first: u32, second: u32, limit: i32) -> i32 {
+        // SAFETY: the handle is live.
+        unsafe { mcemu_run_to_either(self.0.as_ptr(), first, second, limit) }
     }
 
     pub fn clock(&self) -> u32 {

@@ -7,7 +7,7 @@ use std::path::Path;
 const NO_APP: &str = "/nonexistent/metacalc.8xk";
 
 /// A script, the line the fault is on and what it says.
-const FAULTS: [(&str, &str, usize, &str); 20] = [
+const FAULTS: [(&str, &str, usize, &str); 25] = [
     (
         "unknown-key",
         "f1\nshot a\nF9\n",
@@ -41,8 +41,8 @@ const FAULTS: [(&str, &str, usize, &str); 20] = [
     ),
     (
         "duplicate",
-        "shot one\nenter\nshot two\nshot one after 2 idle\n",
-        4,
+        "shot one\nenter\nshot two\nenter\nshot one after 2 idle\n",
+        5,
         "shot name one is already used on line 1",
     ),
     ("zero-count", "enter\nf1 0\n", 2, "a count is at least 1"),
@@ -82,6 +82,36 @@ const FAULTS: [(&str, &str, usize, &str); 20] = [
     ),
     ("after-no-idle", "shot a after 2\n", 1, "after takes N idle"),
     ("after-no-count", "shot a after\n", 1, "after takes N idle"),
+    (
+        "huge-limit",
+        "limit 2147483648\n",
+        1,
+        "a limit is at most 2147483647 T-states",
+    ),
+    (
+        "huge-limit-late",
+        "enter\nlimit 99999999999\n",
+        2,
+        "bad count 99999999999",
+    ),
+    (
+        "after-first",
+        "shot a after 1 idle\n",
+        1,
+        "after N idle goes on the line after a key",
+    ),
+    (
+        "after-a-shot",
+        "enter\nshot a\nshot b after 1 idle\n",
+        3,
+        "after N idle goes on the line after a key",
+    ),
+    (
+        "after-limit-only",
+        "shot a\nlimit 5\nshot b after 1 idle\n",
+        3,
+        "after N idle goes on the line after a key",
+    ),
     (
         "huge-count",
         "down 99999999999\n",
@@ -130,7 +160,7 @@ fn a_fault_after_valid_steps_still_stops_everything() {
 
 #[test]
 fn comments_blank_lines_case_and_the_key_names_of_the_walks_parse() {
-    let text = "# the walk\n\n  F2  # find\nmath\nALPHA\n1\nx^2\nX^-1\nsin\nprgm\n(\n)\nmul\nf4 3\n2nd\nmode\nshot a-1 # first\nshot b after 2 idle\nlimit 5000\n";
+    let text = "# the walk\n\n  F2  # find\nmath\nALPHA\n1\nx^2\nX^-1\nsin\nprgm\n(\n)\nmul\nf4 3\n2nd\nmode\nshot a-1 # first\nf2 # key\n\n# note\nlimit 2147483647\nshot b after 2 idle\n";
     let ran = run_script("grammar", text, Path::new(NO_APP), &[], false);
     assert_eq!(ran.out.code, 1, "{}", ran.out.stderr);
     assert!(

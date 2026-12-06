@@ -1,5 +1,5 @@
-//! A TI-84 Plus SE on the TilEm core, for tests. The C core is built from the TilEm
-//! source named by `TILEM_SRC`.
+//! A TI-84 Plus SE on the TilEm core, for the tests that run the Z80 and for mcemu-shots. The C core
+//! is built from the TilEm source named by `TILEM_SRC`.
 
 mod app;
 pub mod drive;
@@ -92,6 +92,16 @@ pub enum Reached {
     Target,
     /// 0038h is the next instruction: an interrupt in mode 1 was taken, or an RST 38h ran. The
     /// target was not reached; another `run_to` goes on from there.
+    Vector38,
+    Limit,
+}
+
+/// What ended a `run_to_either`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReachedEither {
+    First,
+    Second,
+    /// As `Reached::Vector38`.
     Vector38,
     Limit,
 }
@@ -272,6 +282,36 @@ impl Machine {
             1 => Reached::Target,
             2 => Reached::Vector38,
             _ => Reached::Limit,
+        }
+    }
+
+    /// `run_to` for two addresses of flash page `page`: stops at whichever is the next to execute first.
+    pub fn run_to_either(
+        &mut self,
+        page: u8,
+        first: u16,
+        second: u16,
+        limit: u32,
+    ) -> ReachedEither {
+        assert!(
+            (0x4000..0x8000).contains(&first) && (0x4000..0x8000).contains(&second),
+            "the addresses are in bank A"
+        );
+        assert!(
+            usize::from(page) < self.calc.rom_size() / FLASH_PAGE_SIZE,
+            "flash page out of range"
+        );
+        let physical =
+            |at: u16| (usize::from(page) * FLASH_PAGE_SIZE + usize::from(at - 0x4000)) as u32;
+        let limit = i32::try_from(limit).expect("limit fits in i32");
+        match self
+            .calc
+            .run_to_either(physical(first), physical(second), limit)
+        {
+            1 => ReachedEither::First,
+            3 => ReachedEither::Second,
+            2 => ReachedEither::Vector38,
+            _ => ReachedEither::Limit,
         }
     }
 

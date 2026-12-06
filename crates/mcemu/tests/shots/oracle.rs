@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 type Files = Vec<(String, Vec<u8>)>;
 
 const SCALE: usize = 4;
-/// The candidates the Try screen has drawn when scr_idle has been entered three times since F4.
+/// The candidates the Try screen has drawn at the third entry of scr_idle after F4's release.
 const FILLED: usize = 2;
 /// The pixel rows of the title and of the third candidate row.
 const TITLE: std::ops::Range<usize> = 1..8;

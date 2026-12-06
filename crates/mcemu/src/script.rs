@@ -1,6 +1,6 @@
 //! A key script for the app: parsing it, running it on the stub OS, and the PNG of each shot.
 
-use crate::drive::{Driver, Fail, Key, find_label, key_named};
+use crate::drive::{Count, Driver, Fail, Key, find_label, key_named};
 use crate::{LCD_HEIGHT, LCD_WIDTH, Machine, STUB_ROM};
 use mcglyph::{Bitmap, png};
 use std::collections::HashMap;
@@ -12,14 +12,16 @@ use std::path::{Path, PathBuf};
 pub const BASE: u8 = 0x69;
 /// The T-states each wait gets until a script says otherwise: a normal screen settles in far less.
 pub const DEFAULT_LIMIT: u32 = 60_000_000;
+/// The most a `limit` can say: a run is asked for its T-states as an i32.
+pub const MAX_LIMIT: u32 = i32::MAX as u32;
 
 /// One step of a script.
 #[derive(Debug)]
 pub enum Step {
     /// Taps the key `n` times.
     Key(&'static Key, u32),
-    /// Settles, then captures the screen under `name`; with `after`, captures instead when
-    /// scr_idle has been entered that many times since the last key.
+    /// Settles, then captures the screen under `name`; with `after`, captures instead at that many
+    /// entries of scr_idle after the release of the key on the line before.
     Shot { name: String, after: Option<u32> },
     /// The T-state limit of each wait from here on.
     Limit(u32),
@@ -75,6 +77,7 @@ fn shot(
     words: &[&str],
     line: usize,
     seen: &mut HashMap<String, usize>,
+    after_key: bool,
 ) -> Result<Step, ScriptError> {
     let name = *words
         .get(1)
@@ -108,6 +111,12 @@ fn shot(
             ));
         }
     };
+    if after.is_some() && !after_key {
+        return Err(ScriptError::at(
+            line,
+            "after N idle goes on the line after a key",
+        ));
+    }
     Ok(Step::Shot {
         name: name.to_string(),
         after,
@@ -130,10 +139,28 @@ pub fn parse(text: &str) -> Result<Vec<Line>, ScriptError> {
             continue;
         };
         let step = match first {
-            "shot" => shot(&words, number, &mut seen)?,
+            "shot" => {
+                let after_key = matches!(
+                    lines
+                        .iter()
+                        .rev()
+                        .map(|l: &Line| &l.step)
+                        .find(|s| !matches!(s, Step::Limit(_))),
+                    Some(Step::Key(..))
+                );
+                shot(&words, number, &mut seen, after_key)?
+            }
             "limit" => match &words[1..] {
                 [] => return Err(ScriptError::at(number, "limit needs a number of T-states")),
-                [t] => Step::Limit(count(t, number)?),
+                [t] => match count(t, number)? {
+                    n if n > MAX_LIMIT => {
+                        return Err(ScriptError::at(
+                            number,
+                            format!("a limit is at most {MAX_LIMIT} T-states"),
+                        ));
+                    }
+                    n => Step::Limit(n),
+                },
                 [_, extra, ..] => {
                     return Err(ScriptError::at(
                         number,
@@ -194,6 +221,27 @@ fn boot(app: &[u8], labels: &str, line: usize) -> Result<Driver, ScriptError> {
     Ok(Driver::new(m, BASE, wait))
 }
 
+/// What the shot that follows a key counts after the key's release, and the line it is on: the
+/// next step that is not a `limit`, when it has an `after`. `limit` is the one in force at the key,
+/// and a `limit` between the key and the shot is the one the count gets.
+fn counted(
+    ahead: &[Line],
+    labels: &str,
+    mut limit: u32,
+) -> Result<Option<(usize, Count)>, ScriptError> {
+    for Line { number, step } in ahead {
+        match step {
+            Step::Limit(t) => limit = *t,
+            Step::Shot { after: Some(n), .. } => {
+                let at = label(labels, "scr_idle", *number)?;
+                return Ok(Some((*number, Count { at, n: *n, limit })));
+            }
+            _ => break,
+        }
+    }
+    Ok(None)
+}
+
 /// Runs `lines` on `app` installed on the stub OS, with the addresses of `labels`, and gives back
 /// every shot at `scale` times the screen. Nothing is written; the first fault ends the run.
 pub fn run(
@@ -218,32 +266,25 @@ pub fn run(
         match step {
             Step::Limit(_) => {}
             Step::Key(key, n) => {
-                let ahead = lines[i + 1..]
-                    .iter()
-                    .find(|l| !matches!(l.step, Step::Limit(_)));
-                let caught = match ahead {
-                    Some(Line {
-                        number,
-                        step: Step::Shot { after: Some(n), .. },
-                    }) => Some((label(labels, "scr_idle", *number)?, *n)),
-                    _ => None,
-                };
+                let caught = counted(&lines[i + 1..], labels, limit)?;
                 for k in 0..*n {
                     let last = k + 1 == *n;
                     d.settle(limit).map_err(at)?;
-                    d.tap(key, caught.filter(|_| last)).map_err(at)?;
-                    if !(last && caught.is_some()) {
+                    let count = caught.filter(|_| last);
+                    let line = |e: &Fail| match (e, count) {
+                        (Fail::Settled { .. } | Fail::Missed { .. }, Some((line, _))) => line,
+                        _ => *number,
+                    };
+                    d.tap(key, count.map(|(_, c)| c))
+                        .map_err(|e| ScriptError::at(line(&e), e.to_string()))?;
+                    if count.is_none() {
                         d.settle(limit).map_err(at)?;
                     }
                 }
             }
             Step::Shot { name, after } => {
-                match after {
-                    None => d.settle(limit).map_err(at)?,
-                    Some(n) => {
-                        let idle = label(labels, "scr_idle", *number)?;
-                        d.reach(idle, "scr_idle", *n, limit).map_err(at)?;
-                    }
+                if after.is_none() {
+                    d.settle(limit).map_err(at)?;
                 }
                 shots.push(Shot {
                     name: name.clone(),

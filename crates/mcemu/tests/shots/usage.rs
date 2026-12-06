@@ -13,6 +13,7 @@ fn help_exits_0_and_prints_the_usage_the_grammar_and_the_exit_codes() {
             "KEY N",
             "shot NAME after N idle",
             "limit T",
+            "fixed limits that limit does not change",
             "Exit codes:",
             "SCRIPT:LINE: message",
             "KEYS in crates/mcemu/src/drive.rs",

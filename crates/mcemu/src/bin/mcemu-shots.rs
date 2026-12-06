@@ -18,9 +18,12 @@ Script, one step a line; # starts a comment and blank lines are skipped:
   KEY N          tap it N times, N from 1; the app settles before each tap
   shot NAME      settle, then capture; NAME is [a-z0-9-]+ and unique in the script
   shot NAME after N idle
-                 capture when scr_idle has been entered N more times since the last key,
-                 N from 1, without waiting for the app to settle
-  limit T        the T-state limit of each wait from here on (default 60000000)
+                 only on the line after a key line (comments, blanks and limit aside): the key is
+                 held and released, scr_idle entries are counted from the release, the shot is
+                 taken at the Nth, N from 1, and the step fails at once, naming the entries seen,
+                 if the app is at rest before the Nth. The tap's own waits (the hold, the OS
+                 forgetting the key) have fixed limits that limit does not change.
+  limit T        the T-state limit of each wait from here on, up to 2147483647 (default 60000000)
 
 Key names are the rigs' scancode constants of the mcemu tests (F1 to F5, ENTER, CLEAR, DOWN, LEFT,
 RIGHT, UP, SECOND, MODE, LETTER, ONE) and the legend printed on every other key of the keypad:

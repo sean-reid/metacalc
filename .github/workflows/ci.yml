@@ -191,7 +191,7 @@ jobs:
       - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --locked -p mcemu --test shots -- --ignored --exact oracle::every_shot_of_the_sample_is_the_models_frame_for_the_same_keys --nocapture
       - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --locked -p mcemu --test shots -- --ignored --exact oracle::the_filling_shot_differs_from_the_settled_one_in_the_title_and_the_third_candidate_row --nocapture
       - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --locked -p mcemu --test shots -- --ignored --exact oracle::two_runs_of_the_sample_write_the_same_bytes --nocapture
-      - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --locked -p mcemu --test shots -- --ignored --exact sample::a_count_below_the_one_already_reached_fails_on_its_line_and_writes_nothing --nocapture
+      - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --locked -p mcemu --test shots -- --ignored --exact sample::a_count_past_the_fill_fails_on_its_line_and_writes_nothing --nocapture
 
   library-exports:
     needs: [changes, libraries]
