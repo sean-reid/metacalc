@@ -85,6 +85,8 @@ mod scan_order;
 mod scan_pack;
 #[path = "reader/scan_padding.rs"]
 mod scan_padding;
+#[path = "reader/scan_stretch.rs"]
+mod scan_stretch;
 #[allow(dead_code)]
 #[path = "common/scanlib.rs"]
 mod scanlib;
