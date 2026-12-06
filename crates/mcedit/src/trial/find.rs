@@ -38,7 +38,7 @@ struct Search<'s> {
 
 impl Trial<'_> {
     /// The assertions before the theorem that the calculator would list for `goal`, up to
-    /// `limit`, in section order or in database order as `set_candidate_order` says. Each is
+    /// `limit`, in section order. Each is
     /// tried by a dry apply that makes the checks of `attempt` in its order, except the distinct
     /// variable rules, and rolls everything back. An assertion whose apply would pass a cap is
     /// listed when its conclusion passes `fits`, with a `new_goals` of every hypothesis; one
@@ -57,12 +57,6 @@ impl Trial<'_> {
         self.listing(goal, limit, false)
     }
 
-    /// Lists candidates in database order instead of section order.
-    #[doc(hidden)]
-    pub fn set_candidate_order(&mut self, order: AutoOrder) {
-        self.candidate_order = order;
-    }
-
     fn listing(&mut self, goal: GoalId, limit: usize, dry: bool) -> Result<Candidates, Error> {
         self.session.open_goal(goal)?;
         if self.session.is_bare(goal) {
@@ -70,7 +64,7 @@ impl Trial<'_> {
         }
         let target = self.session.goals[goal as usize].term;
         let mut found = Vec::new();
-        for assertion in self.order_for(goal, self.candidate_order) {
+        for assertion in self.order_for(goal, AutoOrder::Candidates) {
             if found.len() >= limit {
                 break;
             }

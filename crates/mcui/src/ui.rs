@@ -210,13 +210,6 @@ impl Ui {
         self.proofs.set_keys(on);
     }
 
-    /// Whether the candidates are listed in database order, not section order. Set it before
-    /// opening a proof.
-    #[doc(hidden)]
-    pub fn set_database_order(&mut self, on: bool) {
-        self.proofs.set_database_order(on);
-    }
-
     /// Whether every landing of a proving screen starts with its list still filling, nothing found
     /// and no busy mark in the title. Set it before opening a proof.
     #[doc(hidden)]

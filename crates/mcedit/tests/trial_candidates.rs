@@ -1,8 +1,8 @@
 mod support;
 
 use mcedit::{
-    AutoOrder, Candidates, Cap, Catalog, Error, GoalId, MAX_CONDITIONS, MAX_FRAMES, MAX_GOALS,
-    MAX_HEAP, MAX_UNKNOWNS, MAX_VISITS, Trial, fits,
+    Candidates, Cap, Catalog, Error, GoalId, MAX_CONDITIONS, MAX_FRAMES, MAX_GOALS, MAX_HEAP,
+    MAX_UNKNOWNS, MAX_VISITS, Trial, fits,
 };
 use std::rc::Rc;
 use support::{catalog, id, snapshot, start};
@@ -52,16 +52,6 @@ fn listed(t: &mut Trial, goal: GoalId, labels: &[&str]) -> Listed {
         .iter()
         .filter_map(|l| all.iter().find(|(label, _)| label == l).cloned())
         .collect()
-}
-
-/// `listed` in the section order and again in database order, which must agree on the set.
-fn listed_both(t: &mut Trial, goal: GoalId, labels: &[&str]) -> Listed {
-    let section = listed(t, goal, labels);
-    t.set_candidate_order(AutoOrder::Database);
-    let database = listed(t, goal, labels);
-    t.set_candidate_order(AutoOrder::Candidates);
-    assert_eq!(section, database);
-    section
 }
 
 fn entry(label: &str, goals: usize) -> (String, usize) {
@@ -124,7 +114,7 @@ fn the_goals_cap_is_met_before_unification_and_listed_by_shape() {
     let mut t = start(&cat, "t");
     t.apply(0, id(&cat, "m94")).unwrap();
     assert_eq!(t.counts().goals, MAX_GOALS - 1);
-    let under = listed_both(&mut t, 1, &GOALS_SET);
+    let under = listed(&mut t, 1, &GOALS_SET);
     // gpass and gover pass the cap and do not unify, gbad does not fit, gok leaves its
     // hypothesis equal to the theorem's, gtwo is over by one and fits
     assert_eq!(under, [entry("gtwo", 2), entry("gok", 0), entry("gfit", 1)]);
@@ -138,7 +128,7 @@ fn the_goals_cap_is_met_before_unification_and_listed_by_shape() {
     let mut t = start(&cat, "t");
     t.apply(0, id(&cat, "m95")).unwrap();
     assert_eq!(t.counts().goals, MAX_GOALS);
-    let at = listed_both(&mut t, 1, &GOALS_SET);
+    let at = listed(&mut t, 1, &GOALS_SET);
     assert_eq!(
         at,
         [
@@ -175,7 +165,7 @@ fn the_unknowns_cap_is_met_before_unification_and_listed_by_shape() {
     assert_eq!(t.counts().unknowns, MAX_UNKNOWNS - 3);
     let goal = newest(&t);
     // k3 unifies and adds 3; u3 adds 3 and does not unify; u4 adds 4 and ubad does not fit
-    let found = listed_both(&mut t, goal, &["k3", "u3", "u4", "ubad"]);
+    let found = listed(&mut t, goal, &["k3", "u3", "u4", "ubad"]);
     assert_eq!(found, [entry("k3", 1), entry("u4", 1)]);
     t.apply(goal, id(&cat, "u3")).unwrap_err();
     refused(&mut t, goal, "u4", Cap::Unknowns);
@@ -184,7 +174,7 @@ fn the_unknowns_cap_is_met_before_unification_and_listed_by_shape() {
     chain(&mut t, "k3", 1);
     assert_eq!(t.counts().unknowns, MAX_UNKNOWNS);
     let goal = newest(&t);
-    let found = listed_both(&mut t, goal, &["k3", "u3", "u4", "ubad"]);
+    let found = listed(&mut t, goal, &["k3", "u3", "u4", "ubad"]);
     assert_eq!(found, [entry("k3", 1), entry("u3", 1), entry("u4", 1)]);
     refused(&mut t, goal, "k3", Cap::Unknowns);
 }
@@ -211,7 +201,7 @@ fn the_heap_cap_is_met_before_unification_and_listed_by_shape() {
     // 29 bytes of room: hpass costs 11 + 8 + 8 + 2, hover one more
     assert_eq!(MAX_HEAP - t.counts().heap, 29);
     let goal = newest(&t);
-    let found = listed_both(&mut t, goal, &["hb", "hpass", "hover", "hbad"]);
+    let found = listed(&mut t, goal, &["hb", "hpass", "hover", "hbad"]);
     assert_eq!(found, [entry("hb", 1), entry("hover", 3)]);
     t.apply(goal, id(&cat, "hpass")).unwrap_err();
     refused(&mut t, goal, "hover", Cap::Heap);
@@ -253,7 +243,7 @@ fn the_conditions_cap_is_met_before_unification_and_listed_by_shape() {
     // 6 of room: cpass stores 6 pairs, cover 7
     assert_eq!(MAX_CONDITIONS - t.counts().conditions, 6);
     let goal = newest(&t);
-    let found = listed_both(&mut t, goal, &["dvk", "cpass", "cover", "cbad"]);
+    let found = listed(&mut t, goal, &["dvk", "cpass", "cover", "cbad"]);
     assert_eq!(found, [entry("dvk", 1), entry("cover", 1)]);
     t.apply(goal, id(&cat, "cpass")).unwrap_err();
     refused(&mut t, goal, "cover", Cap::Conditions);
@@ -272,7 +262,7 @@ fn dv_db() -> String {
 fn a_candidate_that_breaks_a_distinct_variable_rule_is_listed_and_refused_by_apply() {
     let cat = catalog(&dv_db());
     let mut t = start(&cat, "t");
-    assert_eq!(listed_both(&mut t, 0, &["dvx"]), [entry("dvx", 0)]);
+    assert_eq!(listed(&mut t, 0, &["dvx"]), [entry("dvx", 0)]);
     let before = snapshot(&t);
     assert!(matches!(
         t.apply(0, id(&cat, "dvx")),
@@ -281,7 +271,7 @@ fn a_candidate_that_breaks_a_distinct_variable_rule_is_listed_and_refused_by_app
     assert_eq!(snapshot(&t), before);
     // the same assertion under a theorem that declares the pair applies
     let mut s = start(&cat, "s");
-    assert_eq!(listed_both(&mut s, 0, &["dvx"]), [entry("dvx", 0)]);
+    assert_eq!(listed(&mut s, 0, &["dvx"]), [entry("dvx", 0)]);
     s.apply(0, id(&cat, "dvx")).unwrap();
 }
 
@@ -489,47 +479,37 @@ ${ t $p |- ( ph -> ( ph -> ph ) ) $= ? $. $}
 a7 $a |- ( ph -> ph ) $.
 ";
 
+const LABELS: [&str; 6] = ["a2", "a4", "a5", "c1", "a3", "b1"];
+
 #[test]
-fn database_order_lists_the_sections_set_by_rising_statement_number() {
+fn candidates_come_larger_conclusions_first_then_bare_ones_and_a_limit_cuts_the_front() {
     let cat = catalog(ORDER_SRC);
     let mut t = start(&cat, "t");
     let all = |t: &mut Trial, limit| match t.candidates(0, limit).unwrap() {
         Candidates::List(l) => l,
         other => panic!("{other:?}"),
     };
-    let section = all(&mut t, usize::MAX);
-    t.set_candidate_order(AutoOrder::Database);
-    let database = all(&mut t, usize::MAX);
-    let mut sorted = section.clone();
-    sorted.sort_by_key(|c| c.assertion);
-    assert_eq!(database, sorted);
-    assert_eq!(database.len(), 6);
-    // the section order puts the larger conclusions first, so it is not the database's
-    assert_ne!(section, database);
-    assert!(database.iter().all(|c| c.assertion < id(&cat, "t")));
-    for limit in [0, 1, 3, database.len(), database.len() + 5] {
+    let found = all(&mut t, usize::MAX);
+    let labels: Vec<&str> = found
+        .iter()
+        .map(|c| cat.db.stmt(c.assertion).label.as_str())
+        .collect();
+    assert_eq!(labels, LABELS);
+    assert!(found.iter().all(|c| c.assertion < id(&cat, "t")));
+    for limit in [0, 1, 3, found.len(), found.len() + 5] {
         let cut = all(&mut t, limit);
-        assert_eq!(cut, database[..limit.min(database.len())], "{limit}");
+        assert_eq!(cut, found[..limit.min(found.len())], "{limit}");
     }
-    // under a limit the two orders keep different assertions
-    let few = all(&mut t, 2);
-    t.set_candidate_order(AutoOrder::Candidates);
-    assert_ne!(all(&mut t, 2), few);
 }
 
 #[test]
-fn the_order_survives_undo() {
+fn undo_gives_the_same_list_back() {
     let cat = catalog(ORDER_SRC);
     let mut t = start(&cat, "t");
-    t.set_candidate_order(AutoOrder::Database);
     let Ok(Candidates::List(first)) = t.candidates(0, usize::MAX) else {
         panic!("no list");
     };
     t.apply(0, id(&cat, "c1")).unwrap();
-    let Ok(Candidates::List(inner)) = t.candidates(1, usize::MAX) else {
-        panic!("no list");
-    };
-    assert!(inner.len() >= 2 && inner.windows(2).all(|w| w[0].assertion < w[1].assertion));
     assert_eq!(t.undo(), Ok(0));
     let Ok(Candidates::List(again)) = t.candidates(0, usize::MAX) else {
         panic!("no list");

@@ -13,7 +13,6 @@ fn calc(bytes: Vec<u8>, label: &str) -> Ui {
     let mut ui = ui_over(bytes, &[], &[]);
     ui.set_finish(false);
     ui.set_keys(false);
-    ui.set_database_order(true);
     try_open(&mut ui, label);
     ui
 }
@@ -71,17 +70,17 @@ fn a_list_still_filling_shows_the_rows_found_and_the_mark_in_the_title() {
 fn the_cursor_and_the_candidate_act_inside_the_rows_found() {
     let mut ui = calc(proving_bytes(), "tmany");
     ui.set_filling(Some(2));
-    assert_eq!(at(&ui).candidate.as_deref(), Some("ax-mp"));
+    assert_eq!(at(&ui).candidate.as_deref(), Some("a1i"));
     press(&mut ui, &[Down; 6]);
     assert_eq!(
         at(&ui).candidate.as_deref(),
-        Some("a1i"),
+        Some("mpd"),
         "Down stops at the last row found"
     );
     ui.set_filling(Some(0));
     assert_eq!(at(&ui).candidate, None, "no row found, no candidate");
     ui.set_filling(None);
-    assert_eq!(at(&ui).candidate.as_deref(), Some("a1i"));
+    assert_eq!(at(&ui).candidate.as_deref(), Some("mpd"));
     assert_eq!(at(&ui).view, View::Candidates);
 }
 

@@ -3,7 +3,7 @@
 //! libraries; run them through scripts/require-tests.sh with --release and --ignored.
 
 use mcedit::oracle::{Failure, drive_with};
-use mcedit::{AutoOrder, Candidate, Candidates, Catalog, Error, Trial, fits};
+use mcedit::{Candidate, Candidates, Catalog, Error, Trial, fits};
 use mcpack::library;
 use mcpack::mm::{self, Grammar};
 
@@ -68,15 +68,6 @@ fn run(name: &str) -> (Tally, Vec<String>) {
                     db.stmt(c.assertion).label
                 );
             }
-            let mut by_number = new.clone();
-            by_number.sort_by_key(|c| c.assertion);
-            t.set_candidate_order(AutoOrder::Database);
-            let database = list(t, goal);
-            t.set_candidate_order(AutoOrder::Candidates);
-            assert_eq!(
-                database, by_number,
-                "{name} {label} step {at}: database order"
-            );
             if new == old {
                 return;
             }

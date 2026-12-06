@@ -687,14 +687,13 @@ impl Walker {
     }
 }
 
-/// The proving screen as the calculator draws it: the candidate list drawn in database order, no finish and no Auto
+/// The proving screen as the calculator draws it: the candidate list drawn in section order, no finish and no Auto
 /// or Tree, the cursor and Apply acting in the Candidates view, and no marks on the rows (the rigs hold no status
 /// table unless they plant one).
 pub fn calculator_model(ui: &mut mcui::Ui) {
     ui.set_search(true);
     ui.set_finish(false);
     ui.set_keys(false);
-    ui.set_database_order(true);
     ui.set_lagging(true);
     ui.set_marks(false);
 }
@@ -704,6 +703,5 @@ pub fn own_model(ui: &mut mcui::Ui) {
     ui.set_search(true);
     ui.set_finish(true);
     ui.set_keys(true);
-    ui.set_database_order(false);
     ui.set_lagging(false);
 }

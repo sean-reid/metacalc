@@ -291,7 +291,6 @@ pub fn ring_landings() -> Vec<Landing> {
     let mut out = Vec::new();
     each_prefix(&sweep, true, &picked, &mut |w, p| {
         crate::try_sweeps::plant_prefix(w, &p.close);
-        w.list.ui.set_database_order(false);
         let listed = list_costs(w);
         println!(
             "SCANRING {} step {}: found {} first row {:?} whole {} calls {} longest {} at {}",
@@ -541,7 +540,6 @@ fn the_scan_over_the_slowest_ring_goals_costs_what_it_prints() {
     let mut got: Vec<(String, usize, u32, usize, u32, u32)> = Vec::new();
     each_prefix(&sweep, true, &refs, &mut |w, p| {
         crate::try_sweeps::plant_prefix(w, &p.close);
-        w.list.ui.set_database_order(false);
         let listed = list_costs(w);
         let row = listed.first_row.expect("a row is shown");
         let long = listed.longest_to_first_row();
