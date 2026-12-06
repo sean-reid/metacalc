@@ -48,7 +48,11 @@ Press `Y=`, the key under Fold. It hides the part of the statement the cursor is
 
 ![The theorem screen with the conclusion folded to ⊢ and an ellipsis and the hypotheses still shown.](getting-started/theorem-folded.png)
 
-Press `Y=` again to show it. Press `WINDOW`, the key under Dist, to list the pairs of variables that must stand for different things. Syl has none, and the screen reads none. Press `CLEAR` to come back.
+Press `Y=` again to show it. Press `WINDOW`, the key under Dist, to list the pairs of variables that must stand for different things. Syl has none.
+
+![The Dist screen for syl: dv 0 in the title and the word none.](getting-started/dist.png)
+
+Press `CLEAR` to come back.
 
 ## Why it holds
 

@@ -23,6 +23,10 @@ shot theorem
 f1
 shot theorem-folded
 f1
+f2
+# Dist: syl has no distinct-variable condition.
+shot dist
+clear
 f3
 # Why: the goal, the theorem used and its subgoals.
 shot why
