@@ -8,7 +8,8 @@ use crate::realos::BASE;
 use crate::shellrig::*;
 use crate::table;
 use crate::ui_support::same_frame;
-use mcemu::{Machine, Reached};
+use mcemu::Machine;
+use mcemu::drive::run_to_label;
 use mcui::{Installed, Key, Status};
 use std::cell::Cell;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -252,25 +253,11 @@ impl Run {
     /// `run_to` for the instruction at `label` on the page numbered `page`, as port 6 reads there.
     pub fn run_to_on(&mut self, page: u8, label: &str, limit: u32) {
         let at = self.shell.app.label(label);
-        let m = self.m();
-        let start = m.clock();
-        loop {
-            match m.run_to(page, at, limit) {
-                Reached::Target => return,
-                Reached::Vector38 => {}
-                Reached::Limit => {
-                    let (pc, page) = (m.pc(), m.in_port(6));
-                    panic!(
-                        "the app never reached {label} in {limit} T-states: at {pc:04X} on page {page:02X}"
-                    )
-                }
-            }
-            if m.clock().wrapping_sub(start) >= limit {
-                let (pc, page) = (m.pc(), m.in_port(6));
-                panic!(
-                    "the app never reached {label} in {limit} T-states: at {pc:04X} on page {page:02X}"
-                );
-            }
+        if let Err(missed) = run_to_label(self.m(), page, at, limit) {
+            let (pc, page) = (missed.pc, missed.page);
+            panic!(
+                "the app never reached {label} in {limit} T-states: at {pc:04X} on page {page:02X}"
+            )
         }
     }
 

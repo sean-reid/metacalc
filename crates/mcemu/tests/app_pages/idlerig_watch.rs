@@ -9,8 +9,7 @@ const STUB_OS_LABELS: &str = include_str!(concat!(env!("OUT_DIR"), "/os.lab"));
 
 /// The OS's break flag byte and the scan code byte.
 pub const KBD_SCAN: u16 = 0x843F;
-/// The OS's byte for the key it last reported.
-pub const KBD_KEY: u16 = 0x8445;
+pub use mcemu::drive::KBD_KEY;
 const FLAGS: u16 = 0x89F0;
 pub const APD_TIMERS: u16 = 0x8448;
 

@@ -1,0 +1,27 @@
+# Walk 1 on prop: check the stage so the rows are marked, then a1i by Try, Aply twice and Use.
+limit 600000000
+f2
+shot check-done
+limit 60000000
+f1
+shot libraries
+enter
+shot list
+f2
+math
+alpha
+1
+x^2
+enter
+shot theorem
+f4
+shot try-filling after 3 idle
+shot try-goal
+enter
+shot try-after-aply
+down
+enter
+f2
+shot hyps
+enter
+shot finished
