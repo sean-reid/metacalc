@@ -1055,15 +1055,26 @@ fn compared_in_the_first_calls(
 
 /// The bytes below the return address the deepest of these calls writes: every path through
 /// the calls the scan makes before it maps anything, and the window, which writes none.
-const STACK_BELOW_RETURN: usize = 4;
+pub const STACK_BELOW_RETURN: usize = 4;
 
 /// The bytes of stack a call of lib_scan on `goal` with `block` writes, the driver's return address included.
 fn stack_used(lib: &[u8], block: [u16; 4], goal: &[u8], table: &[u8]) -> (u8, usize) {
+    stack_used_at(READER, lib, block, goal, table)
+}
+
+/// `stack_used` with the block, the goal and the table where `place` says.
+pub fn stack_used_at(
+    place: Place,
+    lib: &[u8],
+    block: [u16; 4],
+    goal: &[u8],
+    table: &[u8],
+) -> (u8, usize) {
     let mut rig = primed_rig(lib);
     for (at, byte) in rig.m.ram_page(OS_PAGE).iter_mut().enumerate() {
         *byte = pattern(OS_PAGE, at);
     }
-    let s = rig.scan_call(READER, block, goal, Some(table), None);
+    let s = rig.scan_call(place, block, goal, Some(table), None);
     let page = rig.m.ram_page(OS_PAGE).to_vec();
     let lowest = (0..page.len())
         .find(|&at| page[at] != pattern(OS_PAGE, at))
