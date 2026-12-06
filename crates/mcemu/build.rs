@@ -1478,6 +1478,7 @@ fn assemble_reader(out: &Path) {
                 "LIB_NO_FIND",
                 "LIB_STATE=$A900",
                 "EG_FIXED=$B000",
+                "IMAGE_ORG=$3E00",
             ][..],
         ),
         (
@@ -1488,6 +1489,7 @@ fn assemble_reader(out: &Path) {
                 "LIB_STATE=$A900",
                 "EG_FIXED=$B000",
                 "EG_FIXED_BASE=$8100",
+                "IMAGE_ORG=$3E00",
             ][..],
         ),
         (
