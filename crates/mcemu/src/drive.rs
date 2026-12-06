@@ -200,8 +200,8 @@ pub enum Fail {
     Stopped(Stop),
     /// A key was down where the app must be at rest.
     KeyDown(u8),
-    /// The point was reached this many times already since the last key.
-    Past(u32),
+    /// The named point was entered this many times already since the last key.
+    Past(String, u32),
 }
 
 impl fmt::Display for Fail {
@@ -214,10 +214,9 @@ impl fmt::Display for Fail {
             Fail::Stopped(Stop::Returned) => write!(f, "the app returned from its entry point"),
             Fail::Stopped(stop) => write!(f, "the machine stopped: {stop:?}"),
             Fail::KeyDown(scan) => write!(f, "key {scan:02X} is down"),
-            Fail::Past(n) => write!(
-                f,
-                "the point was reached {n} times since the last key already"
-            ),
+            Fail::Past(name, n) => {
+                write!(f, "{name} was entered {n} times since the last key already")
+            }
         }
     }
 }
@@ -360,10 +359,10 @@ impl Driver {
 
     /// Runs on until the instruction at `at` has been the next to run `n` times since the last key,
     /// each within `limit` T-states; the tap that took the key counted its share. Past `n` already
-    /// is an error.
-    pub fn reach(&mut self, at: u16, n: u32, limit: u32) -> Result<(), Fail> {
+    /// is an error. `name` is what the point is called in the errors.
+    pub fn reach(&mut self, at: u16, name: &str, n: u32, limit: u32) -> Result<(), Fail> {
         if n < self.counted {
-            return Err(Fail::Past(self.counted));
+            return Err(Fail::Past(name.into(), self.counted));
         }
         let base = self.base;
         while self.counted < n {
@@ -371,7 +370,9 @@ impl Driver {
                 self.m.resume(1);
             }
             if run_to_label(&mut self.m, base, at, limit).is_err() {
-                return Err(self.gave_up(format!("the app never reached it in {limit} T-states")));
+                return Err(
+                    self.gave_up(format!("the app never reached {name} in {limit} T-states"))
+                );
             }
             self.counted += 1;
         }

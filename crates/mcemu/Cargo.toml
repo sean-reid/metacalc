@@ -1,11 +1,14 @@
 [package]
 name = "mcemu"
-description = "Test-only TI-84 Plus SE emulator harness over the TilEm core"
+description = "TI-84 Plus SE emulator harness over the TilEm core, and the mcemu-shots screen capture tool"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false
+
+[dependencies]
+mcglyph = { path = "../mcglyph" }
 
 [build-dependencies]
 cc = "1"
@@ -13,6 +16,5 @@ mcglyph = { path = "../mcglyph" }
 
 [dev-dependencies]
 mcedit = { path = "../mcedit" }
-mcglyph = { path = "../mcglyph" }
 mcpack = { path = "../mcpack" }
 mcui = { path = "../mcui" }

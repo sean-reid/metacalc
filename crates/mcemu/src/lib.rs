@@ -5,6 +5,7 @@ mod app;
 pub mod drive;
 mod ffi;
 mod launch;
+pub mod script;
 mod vars;
 mod stub {
     include!(concat!(env!("OUT_DIR"), "/stub_labels.rs"));

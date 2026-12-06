@@ -1,0 +1,176 @@
+//! A script run on the smallest build of the app, the one with no library: how a run fails and what a
+//! run writes. `make -C app` needs SPASM, which the default suite has.
+
+use crate::built;
+use crate::rig::*;
+use std::path::PathBuf;
+
+/// The plain app written as `metacalc.8xk` beside its `metacalc.lab`, in a directory of its own.
+fn app(name: &str) -> PathBuf {
+    let dir = scratch(name);
+    let plain = built::plain();
+    std::fs::write(dir.join("metacalc.8xk"), &plain.file).unwrap();
+    std::fs::write(dir.join("metacalc.lab"), &plain.labels).unwrap();
+    dir.join("metacalc.8xk")
+}
+
+fn without(labels: &str, name: &str) -> String {
+    labels
+        .lines()
+        .filter(|l| {
+            !l.split_once(" = ")
+                .is_some_and(|(key, _)| key.eq_ignore_ascii_case(name))
+        })
+        .map(|l| format!("{l}\n"))
+        .collect()
+}
+
+fn assert_failed(ran: &Ran, line: usize, message: &str) {
+    let prefix = format!("{}:{line}: {message}", ran.script.display());
+    assert!(
+        ran.out.stderr.starts_with(&prefix),
+        "stderr is {:?}, which does not start {prefix:?}",
+        ran.out.stderr
+    );
+    assert_eq!(ran.out.code, 1, "{}", ran.out.stderr);
+    assert_eq!(ran.out.stdout, "");
+    assert_eq!(ran.after, ran.before, "the output directory");
+}
+
+#[test]
+fn a_limit_too_small_for_the_first_settle_fails_on_its_line_and_writes_nothing() {
+    let app = app("limit-app");
+    for kept in [false, true] {
+        let ran = run_script("limit", "limit 1000\nshot a\n", &app, &[], kept);
+        assert_failed(&ran, 2, "the app never settled in 1000 T-states: at ");
+        assert!(
+            ran.out.stderr.trim_end().ends_with("on page 69"),
+            "{}",
+            ran.out.stderr
+        );
+    }
+}
+
+#[test]
+fn a_limit_hit_after_valid_shots_writes_none_of_them() {
+    let app = app("late-limit-app");
+    let text = "shot libs\nf3\nshot about\nlimit 1000\nshot never after 1 idle\n";
+    let ran = run_script("late-limit", text, &app, &[], false);
+    assert_failed(&ran, 5, "the app never reached scr_idle in 1000 T-states");
+    assert_eq!(ran.after, None);
+}
+
+#[test]
+fn the_app_leaving_fails_on_the_line_of_the_key_that_left() {
+    let app = app("leave-app");
+    let ran = run_script("leave", "shot libs\nclear\nshot gone\n", &app, &[], false);
+    assert_failed(&ran, 2, "the app left to the home screen");
+    assert_eq!(ran.after, None);
+}
+
+#[test]
+fn a_label_file_without_a_label_the_run_needs_fails_on_the_line_that_needs_it() {
+    let app = app("labels-app");
+    let labels = built::plain().labels.clone();
+    for (missing, text, line) in [
+        ("app_wait", "shot a\n", 1),
+        ("scr_idle", "shot a\nenter\nshot b after 1 idle\n", 3),
+    ] {
+        let dir = scratch(&format!("labels-{missing}"));
+        let file = dir.join("some.lab");
+        std::fs::write(&file, without(&labels, missing)).unwrap();
+        let ran = run_script(
+            &format!("labels-{missing}-run"),
+            text,
+            &app,
+            &["--labels", file.to_str().unwrap()],
+            false,
+        );
+        assert_failed(&ran, line, &format!("the label file has no {missing}"));
+    }
+    let ran = run_script(
+        "labels-gone",
+        "shot a\n",
+        &app,
+        &["--labels", "/nonexistent/x.lab"],
+        false,
+    );
+    assert_eq!(ran.out.code, 1);
+    assert!(
+        ran.out.stderr.contains("/nonexistent/x.lab"),
+        "{}",
+        ran.out.stderr
+    );
+    assert_eq!(ran.after, None);
+}
+
+/// The size of the PNG in `bytes`, from its IHDR.
+fn size(bytes: &[u8]) -> (u32, u32) {
+    assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+    let at = |i: usize| u32::from_be_bytes(bytes[i..i + 4].try_into().unwrap());
+    (at(16), at(20))
+}
+
+/// The byte the PNG writer gives a lit pixel, which its stored blocks keep as they are.
+const INK: u8 = 0x14;
+
+fn names(files: &Option<Vec<(String, Vec<u8>)>>) -> Vec<&str> {
+    files
+        .as_ref()
+        .expect("the output directory is there")
+        .iter()
+        .map(|(n, _)| n.as_str())
+        .collect()
+}
+
+#[test]
+fn a_run_writes_one_png_per_shot_at_the_scale_asked_for() {
+    let app = app("write-app");
+    let text = "shot libs\nf3\nshot about\nclear\nshot back after 1 idle\n";
+    for (extra, scale) in [
+        (vec![], 4),
+        (vec!["--scale", "2"], 2),
+        (vec!["--scale", "1"], 1),
+    ] {
+        let ran = run_script(&format!("write-{scale}"), text, &app, &extra, false);
+        assert_eq!(ran.out.code, 0, "{}", ran.out.stderr);
+        assert_eq!(names(&ran.after), ["about.png", "back.png", "libs.png"]);
+        let want: Vec<String> = ["libs", "about", "back"]
+            .iter()
+            .map(|n| format!("{n}.png"))
+            .collect();
+        let printed: Vec<&str> = ran.out.stdout.lines().collect();
+        assert_eq!(printed.len(), 3, "{}", ran.out.stdout);
+        for (line, name) in printed.iter().zip(&want) {
+            assert!(line.ends_with(&format!("/out/{name}")), "{line}");
+        }
+        let (w, h) = (100 * scale, 68 * scale);
+        for (name, bytes) in ran.after.as_ref().unwrap() {
+            assert_eq!(size(bytes), (w, h), "{name} at scale {scale}");
+        }
+    }
+}
+
+#[test]
+fn the_shots_of_a_run_are_the_screens_the_app_drew() {
+    let app = app("screens-app");
+    let ran = run_script("screens", "shot libs\nf3\nshot about\n", &app, &[], true);
+    assert_eq!(ran.out.code, 0, "{}", ran.out.stderr);
+    let files = ran.after.unwrap();
+    let get = |n: &str| &files.iter().find(|(f, _)| f == n).expect(n).1;
+    assert_eq!(files.len(), 3, "the file that was there stays");
+    assert_ne!(
+        get("libs.png"),
+        get("about.png"),
+        "F3 opened another screen"
+    );
+    for (name, floor) in [("libs.png", 22_000), ("about.png", 17_000)] {
+        let ink = get(name).iter().filter(|&&b| b == INK).count();
+        println!("{name}: {ink} ink bytes");
+        assert!(
+            ink > floor,
+            "{name} has {ink} ink bytes: the screen is blank"
+        );
+    }
+    assert_eq!(get("keep.txt"), b"mine");
+}

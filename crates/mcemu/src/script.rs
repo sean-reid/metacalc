@@ -1,0 +1,275 @@
+//! A key script for the app: parsing it, running it on the stub OS, and the PNG of each shot.
+
+use crate::drive::{Driver, Fail, Key, find_label, key_named};
+use crate::{LCD_HEIGHT, LCD_WIDTH, Machine, STUB_ROM};
+use mcglyph::{Bitmap, png};
+use std::collections::HashMap;
+use std::fmt;
+use std::path::Path;
+
+/// The flash page the app is installed on, as the real OS enters it.
+pub const BASE: u8 = 0x69;
+/// The T-states each wait gets until a script says otherwise: a normal screen settles in far less.
+pub const DEFAULT_LIMIT: u32 = 60_000_000;
+
+/// One step of a script.
+#[derive(Debug)]
+pub enum Step {
+    /// Taps the key `n` times.
+    Key(&'static Key, u32),
+    /// Settles, then captures the screen under `name`; with `after`, captures instead when
+    /// scr_idle has been entered that many times since the last key.
+    Shot { name: String, after: Option<u32> },
+    /// The T-state limit of each wait from here on.
+    Limit(u32),
+}
+
+/// A step and the line it is on, counted from 1.
+#[derive(Debug)]
+pub struct Line {
+    pub number: usize,
+    pub step: Step,
+}
+
+/// What is wrong with a script, and the line it is on; 0 where no line is to blame.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ScriptError {
+    pub line: usize,
+    pub message: String,
+}
+
+impl ScriptError {
+    fn at(line: usize, message: impl Into<String>) -> ScriptError {
+        ScriptError {
+            line,
+            message: message.into(),
+        }
+    }
+}
+
+impl fmt::Display for ScriptError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.line, self.message)
+    }
+}
+
+impl std::error::Error for ScriptError {}
+
+fn count(word: &str, line: usize) -> Result<u32, ScriptError> {
+    match word.parse::<u32>() {
+        Ok(0) => Err(ScriptError::at(line, "a count is at least 1")),
+        Ok(n) => Ok(n),
+        Err(_) => Err(ScriptError::at(line, format!("bad count {word}"))),
+    }
+}
+
+fn valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+fn shot(
+    words: &[&str],
+    line: usize,
+    seen: &mut HashMap<String, usize>,
+) -> Result<Step, ScriptError> {
+    let name = *words
+        .get(1)
+        .ok_or_else(|| ScriptError::at(line, "shot needs a name"))?;
+    if !valid_name(name) {
+        return Err(ScriptError::at(
+            line,
+            format!("bad shot name {name}: use a-z, 0-9 and -"),
+        ));
+    }
+    if let Some(first) = seen.insert(name.to_string(), line) {
+        return Err(ScriptError::at(
+            line,
+            format!("shot name {name} is already used on line {first}"),
+        ));
+    }
+    let after = match &words[2..] {
+        [] => None,
+        ["after", n, "idle"] => Some(count(n, line)?),
+        ["after", _, "idle", extra, ..] => {
+            return Err(ScriptError::at(
+                line,
+                format!("unexpected {extra} after idle"),
+            ));
+        }
+        ["after", ..] => return Err(ScriptError::at(line, "after takes N idle")),
+        [extra, ..] => {
+            return Err(ScriptError::at(
+                line,
+                format!("unexpected {extra} after the name"),
+            ));
+        }
+    };
+    Ok(Step::Shot {
+        name: name.to_string(),
+        after,
+    })
+}
+
+/// The steps of `text`, one a line, `#` starting a comment. Every fault names its line.
+pub fn parse(text: &str) -> Result<Vec<Line>, ScriptError> {
+    let mut lines = Vec::new();
+    let mut seen = HashMap::new();
+    for (i, raw) in text.lines().enumerate() {
+        let number = i + 1;
+        let words: Vec<&str> = raw
+            .split('#')
+            .next()
+            .unwrap_or("")
+            .split_whitespace()
+            .collect();
+        let Some(&first) = words.first() else {
+            continue;
+        };
+        let step = match first {
+            "shot" => shot(&words, number, &mut seen)?,
+            "limit" => match &words[1..] {
+                [] => return Err(ScriptError::at(number, "limit needs a number of T-states")),
+                [t] => Step::Limit(count(t, number)?),
+                [_, extra, ..] => {
+                    return Err(ScriptError::at(
+                        number,
+                        format!("unexpected {extra} after the limit"),
+                    ));
+                }
+            },
+            name => {
+                let key = key_named(name).ok_or_else(|| {
+                    ScriptError::at(number, format!("unknown key or step {name}"))
+                })?;
+                match &words[1..] {
+                    [] => Step::Key(key, 1),
+                    [n] => Step::Key(key, count(n, number)?),
+                    [_, extra, ..] => {
+                        return Err(ScriptError::at(
+                            number,
+                            format!("unexpected {extra} after the count"),
+                        ));
+                    }
+                }
+            }
+        };
+        lines.push(Line { number, step });
+    }
+    Ok(lines)
+}
+
+/// A captured screen: the name the script gave it and the bytes of its PNG.
+pub struct Shot {
+    pub name: String,
+    pub png: Vec<u8>,
+}
+
+fn capture(m: &mut Machine, scale: usize) -> Vec<u8> {
+    let lcd = m.lcd();
+    let mut bitmap = Bitmap::new(LCD_WIDTH, LCD_HEIGHT);
+    for y in 0..LCD_HEIGHT {
+        for x in 0..LCD_WIDTH {
+            bitmap.set(x, y, lcd.pixel(x, y));
+        }
+    }
+    png::encode(&bitmap, scale)
+}
+
+/// The labels the run needs, found in `labels`.
+fn label(labels: &str, name: &str, line: usize) -> Result<u16, ScriptError> {
+    find_label(labels, name)
+        .ok_or_else(|| ScriptError::at(line, format!("the label file has no {name}")))
+}
+
+fn boot(app: &[u8], labels: &str, line: usize) -> Result<Driver, ScriptError> {
+    let wait = label(labels, "app_wait", line)?;
+    let fail = |what: &str, e: &dyn fmt::Display| ScriptError::at(line, format!("{what}: {e}"));
+    let mut m = Machine::new(STUB_ROM).map_err(|e| fail("the stub ROM", &e))?;
+    m.install_app(app, BASE).map_err(|e| fail("the app", &e))?;
+    m.launch(BASE).map_err(|e| fail("the app", &e))?;
+    Ok(Driver::new(m, BASE, wait))
+}
+
+/// Runs `lines` on `app` installed on the stub OS, with the addresses of `labels`, and gives back
+/// every shot at `scale` times the screen. Nothing is written; the first fault ends the run.
+pub fn run(
+    app: &[u8],
+    labels: &str,
+    lines: &[Line],
+    scale: usize,
+) -> Result<Vec<Shot>, ScriptError> {
+    let mut driver: Option<Driver> = None;
+    let mut limit = DEFAULT_LIMIT;
+    let mut shots = Vec::new();
+    for (i, Line { number, step }) in lines.iter().enumerate() {
+        let at = |e: Fail| ScriptError::at(*number, e.to_string());
+        if let Step::Limit(t) = step {
+            limit = *t;
+            continue;
+        }
+        if driver.is_none() {
+            driver = Some(boot(app, labels, *number)?);
+        }
+        let d = driver.as_mut().expect("the machine was made above");
+        match step {
+            Step::Limit(_) => {}
+            Step::Key(key, n) => {
+                let ahead = lines[i + 1..]
+                    .iter()
+                    .find(|l| !matches!(l.step, Step::Limit(_)));
+                let caught = match ahead {
+                    Some(Line {
+                        number,
+                        step: Step::Shot { after: Some(n), .. },
+                    }) => Some((label(labels, "scr_idle", *number)?, *n)),
+                    _ => None,
+                };
+                for k in 0..*n {
+                    let last = k + 1 == *n;
+                    d.settle(limit).map_err(at)?;
+                    d.tap(key, caught.filter(|_| last)).map_err(at)?;
+                    if !(last && caught.is_some()) {
+                        d.settle(limit).map_err(at)?;
+                    }
+                }
+            }
+            Step::Shot { name, after } => {
+                match after {
+                    None => d.settle(limit).map_err(at)?,
+                    Some(n) => {
+                        let idle = label(labels, "scr_idle", *number)?;
+                        d.reach(idle, "scr_idle", *n, limit).map_err(at)?;
+                    }
+                }
+                shots.push(Shot {
+                    name: name.clone(),
+                    png: capture(&mut d.m, scale),
+                });
+            }
+        }
+    }
+    Ok(shots)
+}
+
+/// Writes `NAME.png` into `dir` for every shot, making `dir` if it is not there. On a failure it
+/// removes what it wrote, and the directory if it made it.
+pub fn write(dir: &Path, shots: &[Shot]) -> std::io::Result<()> {
+    let made = !dir.exists();
+    std::fs::create_dir_all(dir)?;
+    let mut written = Vec::new();
+    for shot in shots {
+        let path = dir.join(format!("{}.png", shot.name));
+        written.push(path.clone());
+        if let Err(e) = std::fs::write(&path, &shot.png) {
+            written.iter().for_each(|p| drop(std::fs::remove_file(p)));
+            if made {
+                drop(std::fs::remove_dir(dir));
+            }
+            return Err(e);
+        }
+    }
+    Ok(())
+}
