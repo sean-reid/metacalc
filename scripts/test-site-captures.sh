@@ -3,8 +3,11 @@
 # Runs site-captures.sh with the real mcemu-shots on the app built from the libraries in
 # MC_LIBRARIES. Checks that it fails, naming the page and the file, for a page link with no capture,
 # a capture no page links, a script that fails, two scripts that make the same capture, a link form
-# that is not read, a page name with a dot linking another directory, and an app that does not
-# assemble. Checks that a good page gets 300 by 204 pixel PNGs, no *.shots files and the same bytes
+# that is not read, a page name with a dot linking another directory, a script with no shot line, and
+# an app that does not assemble. The tool refuses a script with no shot line, so a run that succeeds
+# and writes no PNG is reached with a cargo on PATH that answers the mcemu-shots call with success
+# and passes every other call on. The good build runs from another directory, which fails where
+# TILEM_SRC comes from .cargo/config.toml alone unless the script moves to the repo. Checks that a good page gets 300 by 204 pixel PNGs, no *.shots files and the same bytes
 # on a second run, and that a page with no script is left alone without the app being assembled.
 set -eu
 
@@ -69,6 +72,28 @@ grep -q "site-captures: the app did not assemble" "$tmp/err" || fail "no-app: st
 echo "ok no-app"
 
 page '![a](p/a.png)'
+printf 'f3\n' >"$tmp/guide/p/one.shots"
+expect no-shot-line "site-captures: p: one.shots failed"
+grep -q 'has no shot line' "$tmp/err" || fail "no-shot-line: the tool's refusal is not shown"
+
+mkdir "$tmp/bin"
+real=$(command -v cargo)
+cat >"$tmp/bin/cargo" <<SILENT
+#!/bin/sh
+case " \$* " in *" mcemu-shots "*) exit 0 ;; esac
+exec "$real" "\$@"
+SILENT
+chmod +x "$tmp/bin/cargo"
+page '![a](p/a.png)'
+printf 'shot a\n' >"$tmp/guide/p/one.shots"
+if PATH=$tmp/bin:$PATH sh "$root/scripts/site-captures.sh" "$libs" "$tmp/guide" >/dev/null 2>"$tmp/err"; then
+	fail "no-capture: succeeded"
+fi
+grep -q "site-captures: p: one.shots made no capture" "$tmp/err" || fail "no-capture: stderr was: $(cat "$tmp/err")"
+grep -q "p.md links p/a.png, which no script made" "$tmp/err" || fail "no-capture: the run did not go on to the other faults"
+echo "ok no-capture"
+
+page '![a](p/a.png)'
 printf 'shot a\nnokey\nshot b\n' >"$tmp/guide/p/one.shots"
 expect unknown-key "unknown key or step nokey"
 
@@ -89,7 +114,7 @@ page '![a](p/a.png)
 ![b](p/b.png)'
 printf 'shot a\n' >"$tmp/guide/p/one.shots"
 printf 'f3\nshot b\n' >"$tmp/guide/p/two.shots"
-sh "$root/scripts/site-captures.sh" "$libs" "$tmp/guide" >/dev/null 2>"$tmp/err" || { cat "$tmp/err" >&2; fail "build: exited nonzero"; }
+(cd "$tmp" && sh "$root/scripts/site-captures.sh" "$libs" "$tmp/guide" >/dev/null 2>"$tmp/err") || { cat "$tmp/err" >&2; fail "build: exited nonzero"; }
 for png in a b; do
 	[ "$(od -An -tx1 -j16 -N8 "$tmp/guide/p/$png.png" | tr -d ' \n')" = 0000012c000000cc ] ||
 		fail "build: $png.png is not 300 by 204"

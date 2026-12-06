@@ -7,13 +7,15 @@
 # guidedir/NAME. The scripts are then deleted. Nothing is assembled when no page has a script.
 # The link form read is ](NAME/x.png) in Markdown and nothing else: an HTML img tag, a link with a
 # title and ./NAME/x.png are not read, so their capture is reported as not linked.
-# Fails, after reporting every fault it found, when a script fails, two scripts of a page make the
+# Fails, after reporting every fault it found, when a script fails or makes no PNG, two scripts of a page make the
 # same PNG, a page links NAME/x.png that no script made, or a script made a PNG the page does not link.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 libdir=$(cd "${1:?usage: site-captures.sh libdir guidedir}" && pwd)
 guidedir=$(cd "${2:?usage: site-captures.sh libdir guidedir}" && pwd)
+# Cargo reads .cargo/config.toml, which names TilEm's source, from the working directory.
+cd "$root"
 
 mcemu_shots() { cargo run --locked -q --manifest-path "$root/Cargo.toml" -p mcemu --bin mcemu-shots -- "$@"; }
 
@@ -51,6 +53,7 @@ for name in $pages; do
 			continue
 		fi
 		for png in "$out"/*.png; do
+			[ -e "$png" ] || { fault "$name: $shots made no capture"; break; }
 			png=$(basename "$png")
 			first=$(awk -v png="$png" '$1 == png { print $2; exit }' "$made")
 			if [ -n "$first" ]; then
