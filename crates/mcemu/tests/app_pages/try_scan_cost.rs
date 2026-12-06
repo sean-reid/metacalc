@@ -31,6 +31,10 @@ pub struct Listed {
     pub calls: Vec<Call>,
     pub found: u8,
     pub frames: usize,
+    /// The idle calls up to and including the one whose blit showed the first row.
+    pub first_calls: usize,
+    /// The assertion at the head of the list when the first row was shown.
+    pub head: Option<u16>,
 }
 
 impl Listed {
@@ -40,6 +44,14 @@ impl Listed {
             .iter()
             .max_by_key(|c| c.window.cost)
             .expect("an idle call")
+    }
+
+    /// The longest of the idle calls before the first row is shown, that one included.
+    pub fn longest_to_first_row(&self) -> Call {
+        *self.calls[..self.first_calls]
+            .iter()
+            .max_by_key(|c| c.window.cost)
+            .expect("an idle call before the first row")
     }
 }
 
@@ -54,6 +66,13 @@ fn block(list: &mut Lister) -> Option<(u16, u8, bool, bool)> {
         work[at + 3] != 0,
         work[at + 6] != 0,
     ))
+}
+
+/// The assertion the list the scan builds holds first.
+fn list_head(list: &mut Lister) -> Option<u16> {
+    let (_, work) = appvar_in(list, "MCWORK")?;
+    let at = (list.run.shell.app.label("EG_SIZE") + list.run.shell.app.label("CB_LIST")) as usize;
+    Some(u16::from_le_bytes([work[at], work[at + 1]]))
 }
 
 /// Steps the machine until the instruction at `ret`, in RAM where the far call's trampoline returns to, is next.
@@ -93,6 +112,7 @@ pub fn list_costs(w: &mut Walker) -> Listed {
     );
     let mut last_blit = mark(&mut w.list, handled);
     let (mut landing, mut first_row, mut frames) = (None, None, 1);
+    let (mut first_calls, mut head) = (0, None);
     let mut calls = Vec::new();
     for _ in 0..20_000 {
         assert!(
@@ -158,6 +178,8 @@ pub fn list_costs(w: &mut Walker) -> Listed {
         let start = landing.expect("the landing");
         if drew && found > 0 && first_row.is_none() {
             first_row = Some(start.to(&last_blit));
+            first_calls = calls.len();
+            head = list_head(&mut w.list);
             let rows = w.frame()[9] as usize;
             let frame = w.list.run.frame();
             assert!(
@@ -174,6 +196,8 @@ pub fn list_costs(w: &mut Walker) -> Listed {
                 calls,
                 found,
                 frames,
+                first_calls,
+                head,
             };
         }
     }
@@ -267,6 +291,7 @@ pub fn ring_landings() -> Vec<Landing> {
     let mut out = Vec::new();
     each_prefix(&sweep, true, &picked, &mut |w, p| {
         crate::try_sweeps::plant_prefix(w, &p.close);
+        w.list.ui.set_database_order(false);
         let listed = list_costs(w);
         println!(
             "SCANRING {} step {}: found {} first row {:?} whole {} calls {} longest {} at {}",
@@ -378,6 +403,217 @@ fn the_scan_over_ring_landings_costs_what_it_prints() {
         l.longest().window.cost,
         RALEQBI1DV.3,
     );
+}
+
+/// The goals the scan should find slowest in ring, each a theorem and the step of its proof the screen offers the goal at.
+const WORST: [(&str, usize); 32] = [
+    ("onprc", 3),
+    ("rngdir", 43),
+    ("tfrlem13", 3),
+    ("tfrlem5", 11),
+    ("o2timesd", 37),
+    ("cbvraldva2", 0),
+    ("caovdirg", 0),
+    ("axc11rv", 0),
+    ("grpinvalem", 0),
+    ("grpinva", 0),
+    ("grpinvid1", 7),
+    ("00id", 3),
+    ("tfrlem11", 56),
+    ("riota2f", 5),
+    ("riota2df", 0),
+    ("eqfnfv", 0),
+    ("ringcomlem", 10),
+    ("grpinvf", 0),
+    ("mgmidcl", 6),
+    ("mgmlrid", 7),
+    ("ringgrpd", 0),
+    ("grpinva", 43),
+    ("grpinvalem", 34),
+    ("iscmnd", 0),
+    ("mp2", 1),
+    ("mp2b", 1),
+    ("a1i", 0),
+    ("ax1w", 0),
+    ("mp1i", 0),
+    ("a2i", 0),
+    ("mpd", 0),
+    ("imim2i", 1),
+];
+
+/// What the scan costs for each of `WORST`: the landing's blit to the first row's, the idle calls to it, the longest of
+/// them, and the whole list. Pinned from the printed figures as (theorem, step, first row, calls, longest, whole).
+const WORST_COSTS: [(&str, usize, u32, usize, u32, u32); 32] = [
+    ("onprc", 3, 2_654_563, 24, 153_732, 20_471_570),
+    ("rngdir", 43, 3_633_601, 17, 322_113, 43_351_228),
+    ("tfrlem13", 3, 2_049_343, 18, 168_186, 21_602_982),
+    ("tfrlem5", 11, 3_621_477, 17, 418_264, 40_022_933),
+    ("o2timesd", 37, 2_348_476, 15, 249_119, 31_434_780),
+    ("cbvraldva2", 0, 2_019_302, 16, 214_763, 21_376_271),
+    ("caovdirg", 0, 2_357_219, 14, 237_324, 33_578_950),
+    ("axc11rv", 0, 1_985_130, 15, 180_955, 23_251_036),
+    ("grpinvalem", 0, 1_683_895, 12, 226_206, 40_260_340),
+    ("grpinva", 0, 1_712_267, 12, 238_529, 46_329_560),
+    ("grpinvid1", 7, 1_781_173, 11, 236_840, 30_635_390),
+    ("00id", 3, 1_688_420, 11, 206_643, 28_112_468),
+    ("tfrlem11", 56, 1_734_328, 11, 191_276, 32_471_496),
+    ("riota2f", 5, 1_567_103, 11, 168_135, 29_077_527),
+    ("riota2df", 0, 1_536_490, 11, 180_220, 33_665_475),
+    ("eqfnfv", 0, 1_542_031, 11, 165_833, 27_525_500),
+    ("ringcomlem", 10, 921_443, 8, 169_539, 19_469_522),
+    ("grpinvf", 0, 851_194, 8, 141_817, 16_020_963),
+    ("mgmidcl", 6, 935_079, 8, 200_798, 19_610_908),
+    ("mgmlrid", 7, 935_434, 8, 200_798, 19_611_727),
+    ("ringgrpd", 0, 895_828, 8, 164_369, 17_813_319),
+    ("grpinva", 43, 887_821, 8, 184_789, 25_984_154),
+    ("grpinvalem", 34, 886_335, 8, 179_781, 24_838_534),
+    ("iscmnd", 0, 930_008, 8, 208_610, 22_050_511),
+    ("mp2", 1, 646_192, 8, 123_180, 736_670),
+    ("mp2b", 1, 650_937, 8, 126_870, 933_415),
+    ("a1i", 0, 637_184, 8, 115_106, 1_070_419),
+    ("ax1w", 0, 712_784, 9, 99_128, 1_317_968),
+    ("mp1i", 0, 619_468, 8, 99_466, 1_252_452),
+    ("a2i", 0, 730_749, 9, 107_010, 1_470_214),
+    ("mpd", 0, 618_511, 8, 99_466, 1_375_804),
+    ("imim2i", 1, 729_669, 9, 112_665, 1_590_546),
+];
+
+/// The goals of `WORST` as prefixes in the library's order: a step of 0 is the theorem's own goal, with nothing saved.
+fn worst_prefixes(all: &[crate::try_prefixes::Prefix]) -> Vec<crate::try_prefixes::Prefix> {
+    use crate::sweep_rig::Close;
+    use crate::try_prefixes::Prefix;
+    let mut out = Vec::new();
+    for &(label, step) in &WORST {
+        let of = |k: usize| all.iter().find(|p| p.label == label && p.close.step == k);
+        let theorem = of(1)
+            .or(of(2))
+            .expect("a prefix of the theorem")
+            .close
+            .theorem;
+        out.push(match of(step) {
+            Some(p) => Prefix {
+                close: Close {
+                    theorem,
+                    step,
+                    hyp: 0,
+                    prefix: p.close.prefix.clone(),
+                    after: Vec::new(),
+                    leading: false,
+                },
+                label: label.to_string(),
+                stats: None,
+                next: p.next,
+            },
+            None => {
+                assert_eq!(step, 0, "{label} step {step} is a saved prefix");
+                Prefix {
+                    close: Close {
+                        theorem,
+                        step,
+                        hyp: 0,
+                        prefix: Vec::new(),
+                        after: Vec::new(),
+                        leading: false,
+                    },
+                    label: label.to_string(),
+                    stats: None,
+                    next: (0, 0),
+                }
+            }
+        });
+    }
+    out.sort_by_key(|p| (p.close.theorem, p.close.step));
+    out
+}
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
+fn the_scan_over_the_slowest_ring_goals_costs_what_it_prints() {
+    use crate::list_rig::within;
+    use crate::sweep_rig::Sweep;
+    use crate::try_prefixes::{each_prefix, prefixes};
+    let sweep = Sweep::shipped("ring");
+    let lib = lib_of(sweep.built);
+    let all = prefixes(&sweep);
+    let picked = worst_prefixes(&all);
+    assert_eq!(picked.len(), WORST.len(), "every goal is reached");
+    let refs: Vec<&crate::try_prefixes::Prefix> = picked.iter().collect();
+    let mut got: Vec<(String, usize, u32, usize, u32, u32)> = Vec::new();
+    each_prefix(&sweep, true, &refs, &mut |w, p| {
+        crate::try_sweeps::plant_prefix(w, &p.close);
+        w.list.ui.set_database_order(false);
+        let listed = list_costs(w);
+        let row = listed.first_row.expect("a row is shown");
+        let long = listed.longest_to_first_row();
+        let model = w.list.ui.candidates();
+        let head = listed.head.expect("a list head at the first row");
+        assert_eq!(
+            lib.label(usize::from(head)),
+            model.first().expect("the model lists a candidate").0,
+            "{} step {}: the first row is the model's first candidate",
+            p.label,
+            p.close.step
+        );
+        assert!(
+            row.whole <= FIRST_ROW_BUDGET,
+            "{} step {}",
+            p.label,
+            p.close.step
+        );
+        println!(
+            "SCANWORST {} step {}: found {} first row {} idle calls to it {} longest to it {} (at {}) whole {} calls {} longest {}",
+            p.label,
+            p.close.step,
+            listed.found,
+            row.cost,
+            listed.first_calls,
+            long.window.cost,
+            long.next,
+            listed.whole.cost,
+            listed.calls.len(),
+            listed.longest().window.cost
+        );
+        got.push((
+            p.label.clone(),
+            p.close.step,
+            row.cost,
+            listed.first_calls,
+            long.window.cost,
+            listed.whole.cost,
+        ));
+        assert!(w.key(crate::shellrig::CLEAR, Key::Clear), "CLEAR leaves");
+        if crate::try_use::appvar(w, &crate::try_use::log_name(p.close.theorem)).is_some() {
+            crate::try_sweeps::delete_log(w, p.close.theorem);
+        }
+    });
+    assert_eq!(got.len(), WORST.len(), "every goal was measured");
+    let mut first: Vec<u32> = got.iter().map(|g| g.2).collect();
+    let mut whole: Vec<u32> = got.iter().map(|g| g.5).collect();
+    let mut longest: Vec<u32> = got.iter().map(|g| g.4).collect();
+    println!(
+        "SCANWORST first row {:?}, whole {:?}, longest call to it {:?}",
+        spread(&mut first),
+        spread(&mut whole),
+        spread(&mut longest)
+    );
+    for g in &got {
+        let pin = WORST_COSTS
+            .iter()
+            .find(|c| (c.0, c.1) == (g.0.as_str(), g.1))
+            .unwrap_or_else(|| panic!("{} step {} has pinned costs", g.0, g.1));
+        within(&format!("{} step {}: first row", g.0, g.1), g.2, pin.2);
+        assert_eq!(
+            g.3, pin.3,
+            "{} step {}: idle calls to the first row",
+            g.0, g.1
+        );
+        within(
+            &format!("{} step {}: longest call to it", g.0, g.1),
+            g.4,
+            pin.4,
+        );
+        within(&format!("{} step {}: whole list", g.0, g.1), g.5, pin.5);
+    }
 }
 
 /// One idle call of the scan traced an instruction at a time from its entry to the end of the blit it asks for, if any,
