@@ -43,6 +43,7 @@ LR_VAR(lr_page1, $07, 1)
 LR_VAR(lr_n2, $08, 1)
 LR_VAR(lr_src, $09, 2)
 LR_VAR(lr_n1, $0B, 2)
+LR_VAR(lr_xa, $0D, 3)
 
 LR_AT($10)
 LR_VAR(lr_open, $10, 2)
@@ -69,12 +70,14 @@ LR_VAR(lr_dclen, $34, 1)
 LR_VAR(lr_hk, $35, 1)
 LR_VAR(lr_hoff, $36, 3)
 LR_VAR(ls_od, $39, 3)
+LR_VAR(ls_co, $3C, 3)
 
 LR_AT($40)
 LR_VAR(lr_bufp, $40, 2)
 LR_VAR(lr_scratch, $42, 2)
 LR_VAR(lr_hdr, $44, 4)
 LR_VAR(lr_tr, $48, 3)
+LR_VAR(lr_xb, $4B, 1)
 LR_AT($4C)
 LR_VAR(lr_sr, $4C, 2)
 LR_VAR(lr_sid, $4E, 1)
@@ -96,6 +99,7 @@ LR_VAR(lr_dcbase, $80, 2)
 LR_VAR(lr_q, $82, 2)
 LR_VAR(lr_dc, $84, 32)
 LR_VAR(lr_cn, $A4, 2)
+LR_VAR(lr_xc, $A6, 2)
 
 LR_AT($A8)
 LR_AT($2A8)
@@ -116,6 +120,9 @@ LS_FONT             .equ 8
 LS_SHAPES           .equ 16
 LS_KINDS            .equ 32
 LS_ORDER            .equ 64
+LS_CAND             .equ 128
+LIB_CAND_ENTRY      .equ 4
+LIB_CAND_ID         .equ 7
 LS_FIRST            .equ 6
 
 ls_lo               .equ lr_n

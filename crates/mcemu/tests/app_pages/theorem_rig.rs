@@ -694,6 +694,5 @@ pub fn own_model(ui: &mut mcui::Ui) {
     ui.set_search(true);
     ui.set_finish(true);
     ui.set_keys(true);
-    ui.set_database_order(false);
     ui.set_lagging(false);
 }

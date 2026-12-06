@@ -1,8 +1,8 @@
 //! The cursor of the Try screen's candidate list, through the shell: every arrow from the top, the middle, the last row
 //! found and the 200th, settled and while the list fills, each frame the model's with its list cut to the rows found
-//! and the blit sending exactly the rows the partial draw wrote (app/src/screen_try_part.inc). The library puts
-//! two hundred theorems that fit no goal before the rules, so that a goal's first hit comes after the scan's sixth slice,
-//! and holds goals of one and two rows. Each body runs on the stub OS and, ignored, on the reference OS.
+//! and the blit sending exactly the rows the partial draw wrote (app/src/screen_try_part.inc). A thousand rules that the bytes of `b3`'s goal refuse
+//! stand in front of it, so its first row comes in the fourth slice, and the library holds goals of one and two rows.
+//! Each body runs on the stub OS and, ignored, on the reference OS.
 
 use crate::app::*;
 use crate::frame_rig::Mask;
@@ -18,6 +18,7 @@ use std::sync::OnceLock;
 
 pub const WIDE: &str = "( ( ( ph -> ps ) -> ( ps -> ph ) ) -> ( ( ps -> ph ) -> ( ph -> ps ) ) )";
 const CAP: usize = 200;
+const PADS: usize = 1000;
 const ARROWS: [(u8, Key); 4] = [
     (UP, Key::Up),
     (DOWN, Key::Down),
@@ -27,7 +28,8 @@ const ARROWS: [(u8, Key); 4] = [
 
 /// `nil` has no candidate. `n001` to `n200` fit no goal of the others. `g0` to `g5` are rules whose conclusion is a
 /// variable, so they fit every goal. `s1` and `s2` have six candidates, a one row and a two row goal, two hypotheses
-/// each; `b1` and `b2` come after 205 more rules and have the 200 the list holds.
+/// each; `b1` and `b2` come after 205 more rules and have the 200 the list holds. `b3` has the same list but its root
+/// has 1000 rules in front that its bytes refuse, so its first three slices, 256 units each, find no row.
 fn statements() -> String {
     let mut out = String::from("nil $p |- ( ph <-> ps ) $= wph $.\n");
     for i in 1..=200 {
@@ -53,6 +55,10 @@ fn statements() -> String {
     }
     out += &two("b1", "( ch -> ch )");
     out += &two("b2", WIDE);
+    for i in 1..=PADS {
+        out += &format!("w{i:03} $a |- ( ( ph -> ps ) /\\ ps ) $.\n");
+    }
+    out += &two("b3", "( ch /\\ ch )");
     out
 }
 
@@ -360,15 +366,22 @@ both! {
 
 /// The scan advanced until it holds `rows`, the cursor following the newest row when `chase` says, then `scan, key` pressed with
 /// the scan running. A hit outside the window draws nothing, so the rows past the page are waited for by running the machine.
+/// A slice that draws lands one row, so the counts to four are exact; past four the machine runs in steps of 3,000 T-states,
+/// several slices each, and the count the key meets is the OS's timing: 5, 6 and 7 on the stub, 6 and 7 on the reference OS.
 /// Returns the rows found and the cursor when the key came, and whether it drew; the frames after it are the model's.
 fn filling_key(real: bool, rows: u8, chase: bool, scan: u8, key: Key) -> (u8, usize, bool) {
-    let mut w = try_of(real, "b1");
+    let mut w = try_of(real, "b3");
     let mut now = (0u8, false);
     while now.0 < rows.min(4) || (rows == 0 && !now.1) {
         let (f, done, mark) = step_scan(&mut w, now);
         assert!(
+            f <= now.0 + 1,
+            "a slice that draws lands one row: {f} after {}",
+            now.0
+        );
+        assert!(
             !done,
-            "b1 does not end here: {f} rows, mark {mark}, target {rows}"
+            "b3 does not end here: {f} rows, mark {mark}, target {rows}"
         );
         now = (f, mark);
         if chase && f >= 2 && f <= rows {
@@ -417,11 +430,18 @@ fn the_arrows_while_the_list_fills(real: bool) {
             "{found} rows, cursor {at}, key {scan:02X}"
         );
     }
-    let found: std::collections::BTreeSet<u8> = seen.keys().map(|k| k.0).collect();
-    assert!(
-        (0..=6).all(|n| found.contains(&n)),
-        "every count from none to more than a page: {found:?}"
-    );
+    let found: Vec<u8> = seen
+        .keys()
+        .map(|k| k.0)
+        .collect::<std::collections::BTreeSet<u8>>()
+        .into_iter()
+        .collect();
+    let want: &[u8] = if real {
+        &[0, 1, 2, 3, 4, 6, 7]
+    } else {
+        &[0, 1, 2, 3, 4, 5, 6, 7]
+    };
+    assert_eq!(found, want, "the counts a key meets while the list fills");
     assert!(
         seen.keys()
             .any(|&(found, at, _)| found > 0 && at + 1 == usize::from(found)),

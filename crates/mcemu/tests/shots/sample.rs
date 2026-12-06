@@ -15,7 +15,7 @@ fn a_count_past_the_fill_fails_on_its_line_and_writes_nothing() {
     let app = prop();
     let sample = Path::new(SAMPLE);
     let text = std::fs::read_to_string(sample).unwrap().replace(
-        "shot try-filling after 3 idle",
+        "shot try-filling after 5 idle",
         "shot try-filling after 9 idle",
     );
     let ran = run_script("sample-past", &text, &app, &[], false);
@@ -25,7 +25,7 @@ fn a_count_past_the_fill_fails_on_its_line_and_writes_nothing() {
         .unwrap()
         + 1;
     let want = format!(
-        "{}:{line}: the app settled after 5 of 9 entries of scr_idle since the key's release\n",
+        "{}:{line}: the app settled after 7 of 9 entries of scr_idle since the key's release\n",
         ran.script.display()
     );
     assert_eq!(ran.out.stderr, want);

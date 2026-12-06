@@ -3,8 +3,9 @@ use crate::cand_cost::pin;
 use crate::cand_libs::{CAPPED, NAMED};
 use crate::library::shipped;
 use crate::mirror::Mirror;
-use crate::oracle::Both;
+use crate::oracle::{Both, status_of};
 use crate::rig::*;
+use crate::scanlib::Host;
 use crate::support::*;
 use mcedit::Catalog;
 use mcedit::oracle::proof_tree;
@@ -44,6 +45,11 @@ pub struct Survey {
     pub cap: Vec<u32>,
     pub miss: BTreeMap<u8, Vec<u32>>,
     pub committed_hit: Vec<u32>,
+    /// The assertion of each of `committed_hit`.
+    pub committed_of: Vec<u16>,
+    /// Listed assertions whose committed step the model refuses for distinct variables, as the
+    /// dry step that listed them does not check those.
+    pub committed_distinct: Vec<u32>,
     pub committed_miss: BTreeMap<u8, Vec<u32>>,
     pub paired_hit: Vec<(u32, u32)>,
     pub scan_calls: Vec<u32>,
@@ -181,9 +187,21 @@ pub fn committed_beside(
         if listed && (status != OK || hit_seen >= hits) {
             continue;
         }
+        let mut want = OK;
         if status == OK {
             hit_seen += 1;
-            assert_eq!(both.eg.save().status(), OK);
+            let stmt = both.mirror.catalog.assertion(usize::from(n)).unwrap();
+            let mark = both.trial.mark();
+            let model = both.trial.apply(goal, stmt);
+            both.trial.rollback(mark);
+            want = model.as_ref().map_or_else(status_of, |_| OK);
+            assert!(
+                want == OK || want == DISTINCT,
+                "the model refuses a listed assertion with {want}"
+            );
+            if want == OK {
+                assert_eq!(both.eg.save().status(), OK);
+            }
         }
         flush_record(&mut both.eg);
         let try_cost = both.eg.try_apply(goal as u8, usize::from(n)).tstates - base;
@@ -191,11 +209,20 @@ pub fn committed_beside(
         let out = both.eg.apply(goal as u8, usize::from(n));
         let cost = out.tstates - base;
         if status == OK {
-            assert_eq!(out.status(), OK, "the committed step of a listed assertion");
-            survey.committed_hit.push(cost);
-            survey.paired_hit.push((try_cost, cost));
-            assert_eq!(both.eg.log_append(LOG_AT, goal as u8 | 0x80, n), OK);
-            assert_eq!(both.eg.restore(LOG_AT).status(), OK);
+            assert_eq!(
+                out.status(),
+                want,
+                "the committed step of a listed assertion {n}"
+            );
+            if want == OK {
+                survey.committed_hit.push(cost);
+                survey.committed_of.push(n);
+                survey.paired_hit.push((try_cost, cost));
+                assert_eq!(both.eg.log_append(LOG_AT, goal as u8 | 0x80, n), OK);
+                assert_eq!(both.eg.restore(LOG_AT).status(), OK);
+            } else {
+                survey.committed_distinct.push(cost);
+            }
         } else {
             assert!(out.status() != OK, "a refused try is a refused step");
             survey
@@ -330,6 +357,11 @@ pub fn print(survey: &Survey) {
         spread(&survey.committed_hit),
         survey.committed_hit.len()
     );
+    println!(
+        "committed beside: a hit the model refuses for distinct variables {:?} over {}",
+        survey.committed_distinct.iter().max(),
+        survey.committed_distinct.len()
+    );
     for (status, v) in &survey.committed_miss {
         println!(
             "committed beside: miss {status} {:?} over {}",
@@ -415,46 +447,88 @@ fn the_list_of_a_sample_of_ring_goals_is_the_models_and_costs_what_the_figures_s
     print(&survey);
     let totals: Vec<u32> = survey.lists.iter().map(|l| l.total).collect();
     let [median, p90, p99, worst] = spread(&totals);
-    pin("list, median", median, 16_604_305);
-    pin("list, p90", p90, 27_560_256);
-    pin("list, p99", p99, 38_464_015);
-    pin("list, worst", worst, 44_944_860);
+    // Main's totals were 16,604,305, 27,560,256, 38,464,015 and 44,944,860, raleqbi1dv step 1's 17,231,368: the same hits
+    // are tried, so the walk is the difference. Of raleqbi1dv's 1,817,451, the 140 tries and the commits are the same
+    // work; the entries a call skips or refuses (1,864 of the 2,010 on the walk, at 101 and 187) replace main's compares.
+    pin("list, median", median, 16_005_227);
+    pin("list, p90", p90, 26_544_641);
+    pin("list, p99", p99, 38_343_087);
+    pin("list, worst", worst, 40_469_410);
     let raleq = survey
         .lists
         .iter()
         .find(|l| l.label == "raleqbi1dv" && l.step == 1)
         .unwrap();
-    pin("list of raleqbi1dv step 1", raleq.total, 17_231_368);
+    pin("list of raleqbi1dv step 1", raleq.total, 15_413_917);
     let firsts: Vec<u32> = survey.lists.iter().filter_map(|l| l.to_first).collect();
     let fourths: Vec<u32> = survey.lists.iter().filter_map(|l| l.to_fourth).collect();
-    pin("to the first hit, median", spread(&firsts)[0], 80_431);
-    pin("to the fourth hit, median", spread(&fourths)[0], 409_309);
-    pin("a try that hits, median", spread(&survey.hit)[0], 77_539);
-    pin("a try that hits, worst", spread(&survey.hit)[3], 379_336);
+    // Main's first hit came in the first call (80,431 at the median, about the try's 77,539). The first hit is now
+    // after the walk of the root's run: raleqbi1dv step 1's is 591,605, the 280,227 of its 944 skipped, 836 refused and 7
+    // compared entries (cand_cost), 15 calls of 13,650 at 128 units (204,750), and 106,628 for the hit's try.
+    pin("to the first hit, median", spread(&firsts)[0], 261_342);
+    pin("to the fourth hit, median", spread(&fourths)[0], 778_037);
+    // The tries rose 1.4 to 2.7 percent from main's 77,539, 37,065, 57,363 and 47,879 because a list of 200 is capped and the
+    // order puts different assertions in it: larger conclusions are tried first.
+    pin("a try that hits, median", spread(&survey.hit)[0], 78_988);
+    pin("a try that hits, worst", spread(&survey.hit)[3], 414_254);
     pin(
         "a try that meets a cap, median",
         spread(&survey.cap)[0],
-        37_065,
+        37_880,
     );
     pin(
         "a try refused for the constructor, median",
         spread(&survey.miss[&90])[0],
-        57_363,
+        58_920,
     );
     pin(
         "a try refused by the occurs check, median",
         spread(&survey.miss[&91])[0],
-        47_879,
+        48_551,
+    );
+    let (_, bytes) = shipped("ring");
+    let host = Host::of(&bytes);
+    let bare = |n: u16| {
+        host.conclusions[usize::from(n)]
+            .as_ref()
+            .is_some_and(|c| c.len() == 1)
+    };
+    let (mut bare_cost, mut run_cost) = (Vec::new(), Vec::new());
+    for (&n, &cost) in survey.committed_of.iter().zip(&survey.committed_hit) {
+        if bare(n) {
+            &mut bare_cost
+        } else {
+            &mut run_cost
+        }
+        .push(cost);
+    }
+    // Of the first three hits of a goal, 629 of 637 committed are entries of the root's run, and the committed step's median is pinned below (main 71,427).
+    assert_eq!(
+        (bare_cost.len(), run_cost.len()),
+        (8, 629),
+        "the committed hits by kind"
+    );
+    pin(
+        "the committed step beside a bare conclusion, median",
+        spread(&bare_cost)[0],
+        66_237,
+    );
+    pin(
+        "the committed step beside a run's entry, median",
+        spread(&run_cost)[0],
+        85_605,
     );
     pin(
         "the committed step beside a hit, median",
         spread(&survey.committed_hit)[0],
-        71_427,
+        84_881,
     );
+    // Main's longest call, at 16 assertions, was 164,707: 22,026 more. Each call reads the run starts, 5,305 of it; the
+    // other 16,721 is not found.
     pin(
-        "the longest scan call at budget 16",
+        "the longest scan call at 128 units",
         *survey.scan_calls.iter().max().unwrap(),
-        164_707,
+        186_733,
     );
     assert_eq!(survey.depths["EG_TRY"], 14);
     assert_eq!(survey.lists.len(), 220, "the goals of the sample");

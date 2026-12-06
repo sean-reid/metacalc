@@ -45,6 +45,12 @@ pub struct Played {
     pub past_list: usize,
     /// Of the steps by Aply: those taken on a row as soon as it was found, and those whose cursor was set through the frame.
     pub soon: usize,
+    /// Of the steps by Aply: those the rule asks to take mid-scan, those of them with rows enough left past the row to
+    /// find, and those of them whose scan was no longer at its start at the landing or had ended before the row came.
+    pub soon_asked: usize,
+    pub soon_room: usize,
+    pub soon_moved: usize,
+    pub soon_ended: usize,
     pub set: usize,
     /// Goals the proofs land on, those whose settled list was compared with the model's, those with 200 rows, with none, and
     /// the bare unknowns and the goals drawn as the ellipsis row.
@@ -62,6 +68,9 @@ pub struct Played {
     pub refused_unlisted: Vec<(String, String)>,
     pub rows_over_32_hyps: usize,
     pub most_tokens: usize,
+    /// The row of the list each Aply on a listed assertion took, in the order of the run. A run is pinned with these taken
+    /// out.
+    pub ranks: Vec<usize>,
 }
 
 struct Ctx<'a> {
@@ -309,8 +318,9 @@ fn took(w: &mut Walker, plan: &Plan, mv: &Move, here: &str) {
 
 /// Aply on `row` as soon as the scan has found it: the model is told the rows found at each key. When the scan has ended
 /// by then the keys are the settled ones. Returns whether the scan was still filling at the Aply.
-fn aply_soon(w: &mut Walker, row: usize, here: &str) -> bool {
+fn aply_soon(w: &mut Walker, ctx: &mut Ctx, row: usize, here: &str) -> bool {
     if scan_state(&mut w.list) != Some((0, false, false)) {
+        ctx.played.soon_moved += 1;
         return false;
     }
     let mut now = (0u8, false);
@@ -320,6 +330,7 @@ fn aply_soon(w: &mut Walker, row: usize, here: &str) -> bool {
         (now, done) = ((found, mark), ended);
     }
     if done {
+        ctx.played.soon_ended += 1;
         return false;
     }
     for keys in 0.. {
@@ -391,10 +402,13 @@ fn play(w: &mut Walker, ctx: &mut Ctx, plan: &Plan, keyed: bool) {
                     ctx.played.past_list += 1;
                     continue;
                 };
-                let soon =
-                    (ctx.rules.soon)(ctx.aplies) && rows.len() > row + keys_to(w, row) + SPARE;
+                ctx.played.ranks.push(row);
+                let asked = (ctx.rules.soon)(ctx.aplies);
+                let soon = asked && rows.len() > row + keys_to(w, row) + SPARE;
                 ctx.aplies += 1;
-                let filling = soon && aply_soon(w, row, &here);
+                ctx.played.soon_asked += usize::from(asked);
+                ctx.played.soon_room += usize::from(soon);
+                let filling = soon && aply_soon(w, ctx, row, &here);
                 if !filling {
                     settle_list(w, ctx, &here, &rows);
                     let by_keys = keyed || row < KEYED_ROWS;

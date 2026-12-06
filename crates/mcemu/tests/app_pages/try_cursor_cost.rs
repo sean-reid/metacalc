@@ -22,10 +22,16 @@ use mcui::Key;
 /// What the moves measured, less handlers and their acceptance: the key's routine and the draw, then the blit, for the first
 /// move inside the page, a scroll by a row (two rows shifted and one drawn) and by a page (the list drawn again).
 const IN_PAGE: (u32, u32) = (21_763, 22_664);
-const SCROLL_ROW: (u32, u32) = (80_233, 40_126);
-const SCROLL_PAGE: (u32, u32) = (169_155, 40_126);
+/// The scroll by a page draws the list again, and the rows it draws are the ones section order puts there: 3,072 more
+/// than main's 169,155 to the blit. The scroll by a row draws the fifth row, g3 here and g4 on main (s1 now leads the
+/// list and main had it after g5), 24 fewer than main's 80,233: a row's draw follows its text.
+const SCROLL_ROW: (u32, u32) = (80_209, 40_126);
+const SCROLL_PAGE: (u32, u32) = (172_227, 40_126);
 /// The idle calls that find a row inside the window, from the call's entry to the end of the blit, for the first four rows.
-const ARRIVALS: [u32; 4] = [158_343, 140_428, 164_667, 184_921];
+/// The first row of `s1` is the first slice's, which also puts the mark up and draws the title, 28,934 more than main's
+/// 158,343; main found it after the slices that skipped the 200 rules of another root. The other three are the calls
+/// that find the next rows: 5,313, 5,334 and 5,334 more than main's 140,428, 164,667 and 184,921.
+const ARRIVALS: [u32; 4] = [187_277, 145_741, 170_001, 190_255];
 
 /// A window's account: the T-states to the blit's entry and the blit's, less handlers and their acceptance, and the engine
 /// calls.
@@ -100,6 +106,19 @@ fn show(what: &str, s: Split) {
 fn the_moves_of_the_candidates_view_cost_what_they_print() {
     let mut w = try_of(true, "b1");
     follow_scan(&mut w.list, "the list fills");
+    let labels: Vec<String> = w
+        .list
+        .ui
+        .candidates()
+        .iter()
+        .take(9)
+        .map(|c| c.0.to_string())
+        .collect();
+    assert_eq!(
+        labels,
+        ["s1", "g0", "g1", "g2", "g3", "g4", "g5", "m001", "m002"],
+        "the rows of the list: the run's s1 first, then the bare rules"
+    );
     let mut got = Vec::new();
     let mut go = |w: &mut Walker, what: &'static str, scan: u8, key: Key| {
         follow_scan(&mut w.list, "before the key");

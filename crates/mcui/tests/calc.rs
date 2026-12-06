@@ -1,4 +1,4 @@
-//! The proving screen as the calculator's will be: candidates searched and drawn in database
+//! The proving screen as the calculator's will be: candidates searched and drawn in section
 //! order, no finish, and the keys Auto and Tree not built.
 
 mod support;
@@ -12,12 +12,11 @@ const TOO_LARGE: &str = "Its proof is too large";
 const UNCHECKED: &str = "It has not been checked";
 const FAILED: &str = "It failed its check";
 
-/// A screen with the search on, the finish off, the keys not built and database order.
+/// A screen with the search on, the finish off and the keys not built.
 fn calc_over(bytes: Vec<u8>, unchecked: &[&str], failed: &[&str]) -> Ui {
     let mut ui = ui_over(bytes, unchecked, failed);
     ui.set_finish(false);
     ui.set_keys(false);
-    ui.set_database_order(true);
     ui
 }
 
@@ -31,9 +30,10 @@ fn frame(ui: &Ui, name: &str) {
     check_frame(&ui.frame(), name);
 }
 
-/// The goal `tmany` proves has twelve candidates, more than the list has rows.
+/// The goal `tmany` proves has twelve candidates, more than the list has rows: the run of its
+/// root's syntax axiom with the larger conclusions first, then the two bare conclusions.
 const TMANY: [&str; 12] = [
-    "ax-mp", "a1i", "mpd", "syl", "id", "foo", "axa1", "axa2", "axa3", "axa4", "axa5", "axa6",
+    "a1i", "mpd", "syl", "id", "axa1", "axa2", "axa3", "axa4", "axa5", "axa6", "ax-mp", "foo",
 ];
 
 fn tmany() -> Ui {
@@ -56,32 +56,32 @@ fn row(label: &str, goals: usize) -> (Option<String>, Option<usize>, Option<char
 }
 
 #[test]
-fn candidates_come_in_database_order_and_scroll_by_row_and_by_page() {
+fn candidates_come_in_section_order_and_scroll_by_row_and_by_page() {
     let mut ui = tmany();
     assert_eq!(offered(&mut ui), TMANY);
 
     let mut ui = tmany();
     let top = ui.frame();
     frame(&ui, "proving-calc-top");
-    assert_eq!(on(&ui), row("ax-mp", 2));
-    ui.press_settled(Down);
     assert_eq!(on(&ui), row("a1i", 1));
+    ui.press_settled(Down);
+    assert_eq!(on(&ui), row("mpd", 2));
     assert!(ui.frame() != top);
     frame(&ui, "proving-calc-moved");
 
     press(&mut ui, &[Down; 3]);
-    assert_eq!(on(&ui), row("id", 0));
+    assert_eq!(on(&ui), row("axa1", 0));
     frame(&ui, "proving-calc-row");
     assert!(ui.frame() != top);
 
     let mut paged = tmany();
     paged.press_settled(Right);
-    assert_eq!(on(&paged), row("id", 0));
+    assert_eq!(on(&paged), row("axa1", 0));
     frame(&paged, "proving-calc-page");
     paged.press_settled(Right);
-    assert_eq!(on(&paged), row("axa3", 0));
+    assert_eq!(on(&paged), row("axa5", 0));
     paged.press_settled(Left);
-    assert_eq!(on(&paged), row("id", 0));
+    assert_eq!(on(&paged), row("axa1", 0));
 }
 
 #[test]
@@ -324,7 +324,7 @@ fn undo_after_aply_gives_the_candidates_back() {
     ui.press_settled(F4);
     let now = at(&ui);
     assert_eq!((now.steps, now.open, now.goal), (0, 1, Some(0)));
-    assert_eq!(on(&ui), row("ax-mp", 2));
+    assert_eq!(on(&ui), row("a1i", 1));
     assert!(ui.frame() == start);
     frame(&ui, "proving-calc-undo");
     assert_eq!(kept(&ui), []);
@@ -368,19 +368,6 @@ fn each_switch_acts_alone() {
     refused(&mut ui, &[F5], "Tree", "Not available yet", None);
     aply(&mut ui, "id");
     assert!(at(&ui).finished);
-
-    // database order: the same twelve, in statement order
-    let mut ui = proving_with(|ui| ui.set_database_order(true));
-    try_open(&mut ui, "tmany");
-    assert_eq!(offered(&mut ui), TMANY);
-    let mut ui = proving_with(|_| {});
-    try_open(&mut ui, "tmany");
-    let mut section = offered(&mut ui);
-    assert_ne!(section, TMANY);
-    section.sort();
-    let mut database = TMANY.map(String::from).to_vec();
-    database.sort();
-    assert_eq!(section, database);
 }
 
 #[test]
@@ -408,7 +395,6 @@ fn listless_is_the_three_switches_off_together() {
 
     // off again, the three are on, and the order stays as it was set
     let mut ui = ui_over(proving_bytes(), &[], &[]);
-    ui.set_database_order(true);
     ui.set_listless(true);
     ui.set_listless(false);
     try_open(&mut ui, "tmany");

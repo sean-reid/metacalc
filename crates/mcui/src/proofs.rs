@@ -78,8 +78,6 @@ pub struct Model {
     pub finish: bool,
     /// The keys Auto and Tree are built.
     pub keys: bool,
-    /// The candidates are listed in database order, not section order.
-    pub database: bool,
     /// A screen starts every landing with its list still filling: no row found and no busy mark in
     /// the title yet, until the test that drives it says how far the scan has come.
     pub lagging: bool,
@@ -94,7 +92,6 @@ impl Default for Model {
             search: true,
             finish: true,
             keys: true,
-            database: false,
             lagging: false,
             marks: true,
         }
@@ -130,10 +127,6 @@ impl Proofs {
 
     pub fn set_keys(&mut self, on: bool) {
         self.model.keys = on;
-    }
-
-    pub fn set_database_order(&mut self, on: bool) {
-        self.model.database = on;
     }
 
     pub fn set_marks(&mut self, on: bool) {

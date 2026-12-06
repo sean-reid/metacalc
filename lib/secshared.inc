@@ -238,7 +238,7 @@ lsx_kinds:
 lsx_order:
 	ld a,(ls_have)
 	and LS_ORDER
-	ret z
+	jr z,lsx_cand
 	ld hl,ls_od
 	ld c,2
 	call lsx_head
@@ -248,6 +248,91 @@ lsx_order:
 	or a
 	sbc hl,de
 	jp nz,lsx_bad_section
+
+; The candidate order section: found by its id in the table, which lsx_ends has turned into ends.
+; Checks its length against the counts it opens with and the trees' count.
+; out: Z, or NZ and A = status. Destroys all but IX, IY.
+#if LIB_CAND_ENTRY != 4
+ .error "the candidate order checks multiply by shifts for an entry of 4 bytes"
+#endif
+lsx_cand:
+	xor a
+	ld (lr_want),a
+lsx_cand_row:
+	ld a,(lr_want)
+	ld hl,lr_sid
+	cp (hl)
+	jr nc,lsx_cand_none
+	call lsx_rowptr
+	ld a,(hl)
+	cp LIB_CAND_ID
+	jr z,lsx_cand_found
+	ld hl,lr_want
+	inc (hl)
+	jr lsx_cand_row
+lsx_cand_none:
+	xor a
+	ret
+lsx_cand_found:
+	inc hl
+	ld de,ls_co
+	ld bc,3
+	ldir
+	inc hl
+	ld de,lr_ent
+	ld bc,3
+	ldir
+	ld a,(ls_have)
+	or LS_CAND
+	ld (ls_have),a
+	and LS_TREES
+	jp z,lsx_bad_section
+	ld hl,(lr_ent)
+	ld de,(ls_co)
+	or a
+	sbc hl,de
+	ld a,(lr_ent+2)
+	ld b,a
+	ld a,(ls_co+2)
+	ld c,a
+	ld a,b
+	sbc a,c
+	jp nz,lsx_bad_section
+	ld (lr_ent),hl
+	ld hl,(ls_co)
+	ld a,(ls_co+2)
+	ld de,lr_hdr
+	ld bc,4
+	call lr_rd
+	ret nz
+	ld hl,(lr_hdr+2)
+	ld de,(ls_tr_n)
+	or a
+	sbc hl,de
+	jp nz,lsx_bad_section
+	ld hl,(lr_count)
+	ld de,(lr_hdr)
+	or a
+	sbc hl,de
+	jp c,lsx_bad_section
+	ld hl,(lr_hdr)
+	add hl,hl
+	jp c,lsx_bad_section
+	add hl,hl
+	jp c,lsx_bad_section
+	ld de,(ls_tr_n)
+	add hl,de
+	jp c,lsx_bad_section
+	add hl,de
+	jp c,lsx_bad_section
+	ld de,6
+	add hl,de
+	jp c,lsx_bad_section
+	ld de,(lr_ent)
+	or a
+	sbc hl,de
+	jp nz,lsx_bad_section
+	xor a
 	ret
 
 ; in: A:HL = the bytes between a section's start and its first item, DE = the section's

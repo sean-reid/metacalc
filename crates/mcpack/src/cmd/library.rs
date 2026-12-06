@@ -78,6 +78,14 @@ fn print_sections(library: &library::Library) {
             order.numbers.len()
         );
     }
+    if let Some(order) = &sections.candidate_order {
+        let runs = order.starts.windows(2).filter(|w| w[0] < w[1]).count();
+        println!(
+            "candidate order: {} bytes, {} entries, {runs} syntax axioms with a run",
+            size(library::CANDIDATE_ORDER),
+            order.entries.len()
+        );
+    }
 }
 
 pub fn pack(db: &Database, roots: &[String], output: &Path) -> Result<ExitCode, ExitCode> {

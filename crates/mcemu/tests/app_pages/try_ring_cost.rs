@@ -258,6 +258,10 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
 /// is fixed and not the median now), and the account of its exact window. A window that draws a goal holding an
 /// unknown has main's ellipsis row in its main figure and the goal's draw in `left`; one that does not has the
 /// builder's saving, a negative `left`.
+/// The Hyps key of sample 5 and the Undo of sample 112 cost 37 T-states less than main's figures. A flat profile of
+/// sample 5's window by routine differs from main's in lw_seek alone, 2,133 against 2,170. 37 is what lw_seek takes
+/// when the offset lies below the window's base (220) over when the window holds it (183), so one seek of the window
+/// went from a miss to a hit; the library's offsets after the new section moved. Which seek it is has not been found.
 const EXACT: [(usize, usize, Account); 16] = [
     (
         0,
@@ -310,10 +314,10 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         3,
         5,
-        Account::new(498_252, 595_747, 10, 12)
+        Account::new(498_252, 595_710, 10, 12)
             .moved(6 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(91_157),
+            .left(91_120),
     ),
     (
         3,
@@ -355,10 +359,10 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         6,
         112,
-        Account::new(265_736, 423_330, 8, 9)
+        Account::new(265_736, 423_293, 8, 9)
             .moved(2 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(152_188),
+            .left(152_151),
     ),
     (
         6,

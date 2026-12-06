@@ -57,7 +57,52 @@ fn tally(counts: [usize; 16], refused: &[(&str, &str, &str)], unlisted: &[(&str,
             .collect(),
         rows_over_32_hyps,
         most_tokens,
+        ranks: Vec::new(),
+        ..Played::default()
     }
+}
+
+/// The run's `soon_*` counts: asked, with room, moved before the landing's scan began, ended before the row.
+fn paths(mut p: Played, [asked, room, moved, ended]: [usize; 4]) -> Played {
+    (p.soon_asked, p.soon_room, p.soon_moved, p.soon_ended) = (asked, room, moved, ended);
+    p
+}
+
+/// The theorems that are not of the provable typecode, which no sweep plays.
+#[test]
+#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
+fn the_unprovable_theorems_are_left_out_of_the_sweeps() {
+    for (name, want) in [
+        ("prop", &[][..]),
+        ("pred", &["weq", "wel"]),
+        ("ring", &["weq", "wel"]),
+    ] {
+        let sweep = Sweep::shipped(name);
+        assert_eq!(unprovable(&sweep), want, "{name}");
+        assert!(
+            plans(&sweep, 0..100_000)
+                .iter()
+                .all(|p| !want.contains(&p.label.as_str())),
+            "{name}: no plan opens on one"
+        );
+    }
+}
+
+/// The rows the Aply steps took, as median, p90, p99 and highest, and the list of them for merging shards.
+fn print_ranks(name: &str, ranks: &[usize]) {
+    assert!(!ranks.is_empty(), "{name}: no step took a row");
+    let mut sorted = ranks.to_vec();
+    sorted.sort_unstable();
+    let at = |p: usize| sorted[(sorted.len() - 1) * p / 100];
+    println!(
+        "RANKS {name}: {} steps on a row, median {} p90 {} p99 {} highest {}",
+        sorted.len(),
+        at(50),
+        at(90),
+        at(99),
+        sorted[sorted.len() - 1]
+    );
+    println!("RANKLIST {name} {sorted:?}");
 }
 
 fn play(
@@ -76,7 +121,23 @@ fn play(
         soon: &|k| k % 4 == 3,
     };
     let start = Instant::now();
-    let got = run(&sweep, real, &plans, &rules);
+    let mut got = run(&sweep, real, &plans, &rules);
+    print_ranks(name, &std::mem::take(&mut got.ranks));
+    assert!(got.soon > 0, "{name}: some Aply was taken mid-scan");
+    assert!(
+        got.by_aply > got.soon,
+        "{name}: some Aply waited for the settled list"
+    );
+    assert!(got.past_list > 0, "{name}: some step is past the list");
+    assert!(
+        got.capped > 0 && got.compared > 0,
+        "{name}: full lists were compared"
+    );
+    assert_eq!(
+        got.set > 0,
+        !real && every > 1,
+        "{name}: cursors set through the frame"
+    );
     println!(
         "{name} {range:?} every {sample}: {got:?}, {:?}",
         start.elapsed()
@@ -87,12 +148,15 @@ fn play(
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn prop_stub() {
-    let want = tally(
-        [
-            756, 1790, 641, 43, 15, 0, 2474, 2459, 168, 0, 1, 0, 754, 2, 0, 78,
-        ],
-        &[],
-        &[],
+    let want = paths(
+        tally(
+            [
+                756, 1795, 641, 38, 225, 0, 2474, 2249, 168, 0, 1, 0, 754, 2, 0, 78,
+            ],
+            &[],
+            &[],
+        ),
+        [448, 419, 0, 194],
     );
     assert_eq!(play("prop", false, 0..100_000, 1, 1), want);
 }
@@ -100,12 +164,15 @@ fn prop_stub() {
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn pred_stub() {
-    let want = tally(
-        [
-            1125, 3126, 795, 202, 22, 2138, 4123, 4101, 467, 0, 1, 0, 1083, 42, 0, 78,
-        ],
-        &[],
-        &[],
+    let want = paths(
+        tally(
+            [
+                1125, 3246, 795, 82, 443, 757, 4123, 3680, 467, 0, 1, 0, 1083, 42, 0, 78,
+            ],
+            &[],
+            &[],
+        ),
+        [811, 764, 3, 318],
     );
     assert_eq!(play("pred", false, 0..100_000, 5, 1), want);
 }
@@ -121,12 +188,15 @@ fn ring_stub(shard: usize, want: Played) {
 fn ring_stub_0() {
     ring_stub(
         0,
-        tally(
-            [
-                803, 1915, 663, 48, 17, 1470, 2626, 2609, 182, 0, 1, 0, 801, 2, 0, 78,
-            ],
-            &[],
-            &[],
+        paths(
+            tally(
+                [
+                    803, 1925, 663, 38, 251, 581, 2626, 2375, 182, 0, 1, 0, 801, 2, 0, 78,
+                ],
+                &[],
+                &[],
+            ),
+            [481, 450, 0, 199],
         ),
     );
 }
@@ -136,12 +206,15 @@ fn ring_stub_0() {
 fn ring_stub_1() {
     ring_stub(
         1,
-        tally(
-            [
-                786, 2792, 494, 280, 18, 2352, 3566, 3548, 653, 0, 0, 0, 697, 89, 0, 54,
-            ],
-            &[],
-            &[],
+        paths(
+            tally(
+                [
+                    786, 2949, 494, 123, 409, 723, 3566, 3157, 653, 0, 0, 0, 697, 89, 0, 54,
+                ],
+                &[],
+                &[],
+            ),
+            [737, 719, 15, 295],
         ),
     );
 }
@@ -155,12 +228,15 @@ fn ring_stub_2() {
     ];
     ring_stub(
         2,
-        tally(
-            [
-                756, 4264, 264, 612, 23, 3662, 5142, 5119, 1212, 0, 2, 0, 538, 216, 0, 76,
-            ],
-            &refused,
-            &[],
+        paths(
+            tally(
+                [
+                    756, 4575, 264, 301, 567, 1284, 5142, 4575, 1212, 0, 2, 0, 538, 216, 0, 76,
+                ],
+                &refused,
+                &[],
+            ),
+            [1143, 1130, 39, 524],
         ),
     );
 }
@@ -175,12 +251,15 @@ fn ring_stub_3() {
     let unlisted = [("oprabidw", "Heap")];
     ring_stub(
         3,
-        tally(
-            [
-                371, 2919, 250, 690, 10, 2444, 3862, 3852, 1230, 0, 0, 0, 284, 84, 0, 120,
-            ],
-            &refused,
-            &unlisted,
+        paths(
+            tally(
+                [
+                    371, 3223, 250, 386, 348, 1073, 3862, 3514, 1230, 0, 0, 0, 284, 84, 0, 120,
+                ],
+                &refused,
+                &unlisted,
+            ),
+            [805, 793, 63, 382],
         ),
     );
 }
@@ -191,21 +270,25 @@ fn ring_stub_4() {
     let refused = [
         (TOO_LARGE, "tz7.44-2", "Heap"),
         (TOO_LARGE, "00id", "Heap"),
+        (TOO_LARGE, "mul02lem1", "Heap"),
         (TOO_LARGE, "addrid", "Goals"),
         (TOO_LARGE, "cnegex", "Heap"),
         (TOO_LARGE, "grprcan", "Heap"),
         (TOO_LARGE, "rglcom4d", "Heap"),
         (TOO_LARGE, "ringcom", "Heap"),
     ];
-    let unlisted = [("mul02lem1", "Heap"), ("rnglz", "Goals")];
+    let unlisted = [("rnglz", "Goals")];
     ring_stub(
         4,
-        tally(
-            [
-                333, 2937, 429, 1043, 11, 2460, 4418, 4407, 1768, 0, 0, 0, 238, 86, 0, 148,
-            ],
-            &refused,
-            &unlisted,
+        paths(
+            tally(
+                [
+                    333, 3543, 429, 437, 343, 1398, 4418, 4075, 1768, 0, 0, 0, 238, 86, 0, 148,
+                ],
+                &refused,
+                &unlisted,
+            ),
+            [885, 861, 56, 462],
         ),
     );
 }
@@ -220,12 +303,15 @@ fn real(name: &'static str, range: Range<usize>, sample: usize, want: Played) {
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn prop_real() {
-    let want = tally(
-        [
-            756, 1790, 641, 43, 15, 0, 2474, 2459, 168, 0, 1, 0, 754, 2, 0, 78,
-        ],
-        &[],
-        &[],
+    let want = paths(
+        tally(
+            [
+                756, 1795, 641, 38, 225, 0, 2474, 2249, 168, 0, 1, 0, 754, 2, 0, 78,
+            ],
+            &[],
+            &[],
+        ),
+        [448, 419, 0, 194],
     );
     real("prop", 0..100_000, 1, want);
 }
@@ -233,12 +319,15 @@ fn prop_real() {
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn pred_real_0() {
-    let want = tally(
-        [
-            588, 1333, 523, 23, 13, 0, 1879, 1866, 101, 0, 1, 0, 587, 1, 0, 78,
-        ],
-        &[],
-        &[],
+    let want = paths(
+        tally(
+            [
+                588, 1330, 523, 26, 167, 0, 1879, 1712, 101, 0, 1, 0, 587, 1, 0, 78,
+            ],
+            &[],
+            &[],
+        ),
+        [332, 307, 0, 140],
     );
     real("pred", 0..600, 1, want);
 }
@@ -246,12 +335,15 @@ fn pred_real_0() {
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn pred_real_1() {
-    let want = tally(
-        [
-            537, 1793, 272, 179, 8, 0, 2244, 2236, 366, 0, 0, 0, 496, 41, 0, 54,
-        ],
-        &[],
-        &[],
+    let want = paths(
+        tally(
+            [
+                537, 1916, 272, 56, 252, 0, 2244, 1992, 366, 0, 0, 0, 496, 41, 0, 54,
+            ],
+            &[],
+            &[],
+        ),
+        [479, 465, 7, 206],
     );
     real("pred", 600..1300, 1, want);
 }
@@ -259,12 +351,15 @@ fn pred_real_1() {
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn ring_real_0() {
-    let want = tally(
-        [
-            398, 1140, 279, 86, 8, 0, 1505, 1497, 209, 0, 0, 0, 376, 22, 0, 78,
-        ],
-        &[],
-        &[],
+    let want = paths(
+        tally(
+            [
+                398, 1193, 279, 33, 150, 0, 1505, 1355, 209, 0, 0, 0, 376, 22, 0, 78,
+            ],
+            &[],
+            &[],
+        ),
+        [298, 283, 2, 131],
     );
     real("ring", 0..1664, 4, want);
 }
@@ -272,12 +367,15 @@ fn ring_real_0() {
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn ring_real_1() {
-    let want = tally(
-        [
-            190, 1141, 62, 151, 7, 0, 1354, 1347, 318, 0, 0, 0, 129, 61, 0, 76,
-        ],
-        &[],
-        &[],
+    let want = paths(
+        tally(
+            [
+                190, 1210, 62, 82, 141, 0, 1354, 1213, 318, 0, 0, 0, 129, 61, 0, 76,
+            ],
+            &[],
+            &[],
+        ),
+        [302, 293, 9, 143],
     );
     real("ring", 1664..2500, 4, want);
 }
@@ -286,12 +384,15 @@ fn ring_real_1() {
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn ring_real_2() {
     let refused = [(TOO_LARGE, "tfrlem1", "Heap"), (TOO_LARGE, "00id", "Heap")];
-    let want = tally(
-        [
-            175, 1334, 140, 348, 9, 0, 1824, 1815, 627, 0, 0, 0, 129, 44, 0, 120,
-        ],
-        &refused,
-        &[],
+    let want = paths(
+        tally(
+            [
+                175, 1514, 140, 168, 169, 0, 1824, 1655, 627, 0, 0, 0, 129, 44, 0, 120,
+            ],
+            &refused,
+            &[],
+        ),
+        [378, 377, 22, 186],
     );
     real("ring", 2500..3326, 4, want);
 }

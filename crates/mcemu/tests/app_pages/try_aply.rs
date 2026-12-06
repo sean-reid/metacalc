@@ -388,7 +388,7 @@ fn no_candidate(real: bool) {
     follow_scan(&mut w.list, "the list ends");
     let n = crate::try_cursor::number("nil");
     barred_here(&mut w, n, "no candidates");
-    let mut w = try_of(real, "b1");
+    let mut w = try_of(real, "b3");
     let mut now = (0u8, false);
     while !now.1 {
         let (f, done, mark) = step_scan(&mut w, now);
@@ -396,7 +396,7 @@ fn no_candidate(real: bool) {
         now = (f, mark);
     }
     assert_eq!(now.0, 0, "no row yet");
-    let n = crate::try_cursor::number("b1");
+    let n = crate::try_cursor::number("b3");
     let (drew, found, _) = key_while_filling(&mut w, &mut now, ENTER, Key::Enter);
     assert!(drew, "the notice is drawn");
     assert_eq!(found, 0, "the list is still empty");
@@ -413,7 +413,7 @@ fn no_candidate(real: bool) {
 /// Aply on a row the scan found while it fills: the old scan leaves nothing behind and the new one starts from the new goal.
 fn aply_while_filling(real: bool) {
     use crate::try_cursor::{key_while_filling, step_scan, try_of};
-    let mut w = try_of(real, "b1");
+    let mut w = try_of(real, "b3");
     let mut now = (0u8, false);
     while now.0 < 3 {
         let (f, done, mark) = step_scan(&mut w, now);
@@ -424,7 +424,7 @@ fn aply_while_filling(real: bool) {
     let (drew, found, at) = key_while_filling(&mut w, &mut now, ENTER, Key::Enter);
     assert!(drew && found < 6 && at == 1, "{found} rows, cursor {at}");
     assert_eq!(live_frame(&mut w)[13], 0);
-    let n = crate::try_cursor::number("b1");
+    let n = crate::try_cursor::number("b3");
     follow_scan(&mut w.list, "the new goal's list");
     same_log(&mut w, n, "after Aply");
     let rows: Vec<String> = listed(&w);

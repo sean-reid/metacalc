@@ -99,7 +99,7 @@ fn every_library_with_sections_has_a_label_order_section_before_the_kinds() {
             .iter()
             .map(|e| e.id)
             .collect();
-        assert_eq!(ids, [1, 2, 3, 4, LABEL_ORDER, 5]);
+        assert_eq!(ids, [1, 2, 3, 4, LABEL_ORDER, 7, 5]);
         assert_eq!(LABEL_ORDER, 6);
         library::check(&bytes).unwrap();
     }

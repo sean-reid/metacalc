@@ -4,74 +4,7 @@
 #if LIB_BOUNCE_SIZE != 256
  .error "lib_scan needs a 256 byte bounce buffer"
 #endif
-SCAN_GOAL_MAX       .equ 192
-SCAN_ARITY_BYTES    .equ 64
-SCAN_GOAL           .equ LIB_BOUNCE
-SCAN_ARITY          .equ LIB_BOUNCE + SCAN_GOAL_MAX
-SCAN_PAGE           .equ LIB_BOUNCE >> 8
-
-lsc_blk              .equ lr_bufp
-lsc_asrc             .equ lr_scratch
-lsc_gsrc             .equ lr_cn
-lsc_glen             .equ lr_len
-lsc_nsx              .equ lr_cnt
-lsc_n                .equ lr_n
-lsc_end              .equ lr_sr
-lsc_bud              .equ lr_q
-lsc_r                .equ lr_tr
-lsc_rnew             .equ lr_ent
-lsc_rowpg            .equ lr_sbase
-lsc_rowad            .equ lr_n1
-lsc_row4             .equ lr_dest
-lsc_syn              .equ lr_want
-lsc_hit              .equ lr_src
-lsc_stat             .equ lr_n2
-lsc_p5               .equ lr_old5
-lsc_p7               .equ lr_page1
-lsc_iff              .equ lr_iff
-lsc_secend           .equ ls_te
-
-; in: A:HL = a library offset. out: A = the port 7 page of its chunk, HL = its address in bank B.
-; Destroys B and C.
-#macro LSC_CONV()
-	ld c,a
-	ld a,h
-	rlca
-	rlca
-	and 3
-	ld b,a
-	ld a,c
-	add a,a
-	add a,a
-	or b
-	ld b,a
-	ld a,(lr_page)
-	sub b
-	ld b,a
-	ld a,h
-	and $3F
-	or $80
-	ld h,a
-	ld a,b
-#endmacro
-
-; in: A = a syntax index below 80h. out: A = its arity, from the packed table in the bounce buffer.
-; Destroys the flags and L'.
-#macro LSC_ARITY()
-	exx
-	srl a
-	ld l,a
-	set 7,l
-	set 6,l
-	ld a,(hl)
-	jr nc,$+6
-	rrca
-	rrca
-	rrca
-	rrca
-	and $0F
-	exx
-#endmacro
+#include "lib/scanhelp.inc"
 
 lib_scan:
 	ld (lsc_blk),hl
@@ -109,7 +42,7 @@ lib_scan:
 	inc hl
 	ld d,(hl)
 	inc hl
-	ld (lsc_end),de
+	ld (lsc_bound),de
 	ld e,(hl)
 	inc hl
 	ld d,(hl)
@@ -129,20 +62,14 @@ lib_scan:
 	ld a,(ls_have)
 	and LS_TREES
 	jp z,lsx_nothing
-	ld hl,(lsc_end)
+	ld a,(ls_have)
+	and LS_CAND
+	jp z,lsx_nothing
+	ld hl,(lsc_bound)
 	ld de,(lr_count)
 	or a
 	sbc hl,de
 	jp nc,lr_bad_index
-	ld hl,(lsc_end)
-	ld de,(lsc_n)
-	or a
-	sbc hl,de
-	jp c,lr_bad_index
-	jr nz,lsc_start
-	ld a,LIB_SCAN_END
-	or a
-	ret
 lsc_start:
 	ld hl,(ls_tr_n)
 	ld a,h
@@ -170,22 +97,8 @@ lsc_vloop:
 	cp e
 	jp z,lr_bad_arg
 	jp c,lr_bad_arg
-	push hl
-	ld hl,(lsc_asrc)
-	ld d,0
-	srl e
-	push af
-	add hl,de
-	pop af
-	ld a,(hl)
-	pop hl
-	jr nc,lsc_vlow
-	rrca
-	rrca
-	rrca
-	rrca
-lsc_vlow:
-	and $0F
+	ld a,e
+	call lsc_ram_arity
 	add a,c
 	dec a
 	ld c,a
@@ -219,7 +132,7 @@ lsc_vend:
 	ld hl,$FFFF
 	ld (lsc_syn),hl
 	cp $80
-	jr nc,lsc_rows
+	jr nc,lsc_runs
 	ld l,a
 	ld h,0
 	ld d,h
@@ -238,10 +151,113 @@ lsc_vend:
 	ret nz
 	ld hl,(lr_hdr)
 	ld (lsc_syn),hl
-lsc_rows:
-	ld a,(lsc_nsx)
+lsc_runs:
+	ld hl,(lsc_gsrc)
+	ld a,(hl)
+	cp $80
+	jr nc,lsc_rvar
 	ld l,a
 	ld h,0
+	add hl,hl
+	ld bc,4
+	add hl,bc
+	xor a
+	ld de,ls_co
+	call lsx_add3
+	jp c,lr_bad
+	ld de,lr_hdr
+	ld bc,4
+	call lr_rd
+	ret nz
+	jr lsc_rtops
+lsc_rvar:
+	ld hl,0
+	ld (lr_hdr),hl
+	ld (lr_hdr+2),hl
+lsc_rtops:
+	ld hl,(ls_tr_n)
+	add hl,hl
+	ld bc,4
+	add hl,bc
+	xor a
+	ld de,ls_co
+	call lsx_add3
+	jp c,lr_bad
+	ld de,lr_ent
+	ld bc,2
+	call lr_rd
+	ret nz
+	ld hl,(ls_co)
+	ld a,(ls_co+2)
+	ld de,lr_tr
+	ld bc,2
+	call lr_rd
+	ret nz
+	ld hl,(lr_ent)
+	ld de,(lr_hdr+2)
+	or a
+	sbc hl,de
+	jp c,lr_bad
+	ld hl,(lr_tr)
+	ld de,(lr_ent)
+	or a
+	sbc hl,de
+	jp c,lr_bad
+	ld b,h
+	ld c,l
+	ld hl,(lr_hdr+2)
+	ld de,(lr_hdr)
+	or a
+	sbc hl,de
+	jp c,lr_bad
+	ld (lsc_lim),hl
+	add hl,bc
+	ld (lsc_end),hl
+	ld de,(lsc_n)
+	or a
+	sbc hl,de
+	jp c,lr_bad_index
+	jr nz,lsc_inwalk
+	ld a,LIB_SCAN_END
+	or a
+	ret
+lsc_inwalk:
+	ld hl,(ls_tr_n)
+	add hl,hl
+	ld bc,6
+	add hl,bc
+	xor a
+	ld de,ls_co
+	call lsx_add3
+	jp c,lr_bad
+	ld (lsc_r),hl
+	ld (lsc_r+2),a
+	ld hl,(lsc_n)
+	ld de,(lsc_lim)
+	or a
+	sbc hl,de
+	jr c,lsc_first
+	ld de,(lr_ent)
+	add hl,de
+	ld de,(lsc_end)
+	ld (lsc_lim),de
+	ld a,1
+	jr lsc_cur
+lsc_first:
+	ld hl,(lr_hdr)
+	ld de,(lsc_n)
+	add hl,de
+	xor a
+lsc_cur:
+	ld (lsc_rowpg),a
+	call lsc_entry_at
+	ld (lsc_epg),a
+	ld (lsc_ead),hl
+	ld hl,(lr_ent)
+	call lsc_entry_at
+	ld (lsc_bare_pg),a
+	ld (lsc_bare_ad),hl
+	ld hl,(ls_tr_n)
 	ld d,h
 	ld e,l
 	add hl,hl
@@ -252,23 +268,8 @@ lsc_rows:
 	ld de,ls_tr
 	call lsx_add3
 	jp c,lr_bad
-	ld (ls_ts),hl
-	ld (ls_ts+2),a
-	ld hl,(lsc_n)
-	xor a
-	add hl,hl
-	rla
-	add hl,hl
-	rla
-	ld de,ls_ts
-	call lsx_add3
-	jp c,lr_bad
-	ld (ls_ts),hl
-	ld (ls_ts+2),a
-	call lsx_entry4
-	ret nz
-	ld (lsc_r),hl
-	ld (lsc_r+2),a
+	ld (lsc_base),hl
+	ld (lsc_base+2),a
 	ld hl,ls_tr+3
 	call lsx_ld3
 	ld de,ls_tr
@@ -276,21 +277,51 @@ lsc_rows:
 	jp c,lr_bad
 	ld (lsc_secend),hl
 	ld (lsc_secend+2),a
-	ld de,lsc_r
-	call lr_cmp24
-	jp c,lr_bad
-	ld hl,(lsc_r)
-	ld a,(lsc_r+2)
-	ld de,ls_tr+6
-	call lr_cmp24
-	jp c,lr_bad
-	ld hl,(ls_ts)
-	ld a,(ls_ts+2)
-	ld bc,4
-	call lr_adv
-	LSC_CONV()
-	ld (lsc_rowpg),a
-	ld (lsc_rowad),hl
+	ld hl,(lsc_gsrc)
+	ld a,(hl)
+	cp $80
+	jr nc,lsc_kvar
+	call lsc_ram_arity
+	ld b,a
+	ld hl,(lsc_gsrc)
+	inc hl
+	ld de,lsc_f1
+	or a
+	jr z,lsc_k0
+	call lsc_class
+	ld a,b
+	cp 2
+	jr c,lsc_k1
+	ld hl,(lsc_gsrc)
+	inc hl
+	call lsc_skip_term
+	ld de,lsc_f2
+	call lsc_class
+	jr lsc_kdone
+lsc_k0:
+	ld hl,lsc_f1
+	call lsc_class_none
+lsc_k1:
+	ld hl,lsc_f2
+	call lsc_class_none
+	jr lsc_kdone
+lsc_kvar:
+	ld hl,lsc_f1
+	call lsc_class_unk
+	ld hl,lsc_f2
+	call lsc_class_unk
+lsc_kdone:
+	ld a,(lsc_rowpg)
+	or a
+	jr z,lsc_kset
+	xor a
+	ld (lsc_f1+1),a
+	ld (lsc_f1+2),a
+	ld (lsc_f2+1),a
+	ld (lsc_f2+2),a
+lsc_kset:
+	ld hl,(lsc_n)
+	ld (lsc_n0),hl
 	ld a,i
 	jp pe,lsc_ion
 	ld a,i
@@ -324,80 +355,13 @@ lsc_zero:
 	ld bc,SCAN_ARITY_BYTES
 	ldir
 lsc_packed:
-	exx
-	ld h,SCAN_PAGE
-	exx
+	ld (lsc_ixs),ix
 	jp lsc_loop
 lsc_refused:
 	ld a,LIB_SCAN_REFUSED
 	or a
 	ret
 
-lib_pack:
-	ld (lsc_asrc),hl
-	ld (lsc_blk),de
-	call lr_need
-	ret nz
-	ld de,(lsc_asrc)
-	ld bc,128
-	call lr_chkbuf
-	ret nz
-	ld de,(lsc_blk)
-	ld bc,SCAN_ARITY_BYTES
-	call lr_chkbuf
-	ret nz
-	ld a,(ls_have)
-	and LS_TREES
-	jp z,lsx_nothing
-	ld hl,(ls_tr_n)
-	ld a,h
-	or a
-	jr nz,lsc_refused
-	ld a,l
-	cp 128
-	jr nc,lsc_refused
-	ld hl,(lsc_blk)
-	ld d,h
-	ld e,l
-	ld (hl),0
-	inc de
-	ld bc,SCAN_ARITY_BYTES - 1
-	ldir
-	ld a,(ls_tr_n)
-	or a
-	ret z
-	ld b,a
-	ld hl,(lsc_asrc)
-	ld de,(lsc_blk)
-lpk_loop:
-	ld a,(hl)
-	inc hl
-	cp 16
-	jr nc,lsc_refused
-	ld c,a
-	dec b
-	jr z,lpk_store
-	ld a,(hl)
-	inc hl
-	cp 16
-	jr nc,lsc_refused
-	rlca
-	rlca
-	rlca
-	rlca
-	or c
-	ld c,a
-	dec b
-lpk_store:
-	ld a,c
-	ld (de),a
-	inc de
-	ld a,b
-	or a
-	jr nz,lpk_loop
-lpk_done:
-	xor a
-	ret
-
+#include "lib/pack.inc"
 #include "lib/scanloop.inc"
 #endif

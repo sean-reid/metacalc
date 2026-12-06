@@ -1,3 +1,4 @@
+mod cand_order;
 mod kinds;
 mod label_order;
 mod shapes;

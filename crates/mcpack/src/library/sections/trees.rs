@@ -1,3 +1,4 @@
+use super::cand_order::{self, Head};
 use super::{Ctx, Cursor, Entry, SectionError, Shapes, TREES, Writer, within_chunk};
 use crate::library::{Assertion, Hypothesis, PackError};
 use crate::mm::{Database, Grammar, Kind, StmtId, Sym, Tree as Parsed};
@@ -109,6 +110,8 @@ pub(super) struct Prepared {
     syntax: Vec<(u16, u8)>,
     shapes: Vec<Vec<u8>>,
     items: Vec<Vec<Option<Vec<u8>>>>,
+    /// The head of each provable assertion's conclusion tree, by assertion number.
+    heads: Vec<(usize, Head)>,
 }
 
 /// Parses every statement of the library and encodes the trees. `None` when the database has no
@@ -167,7 +170,7 @@ pub(super) fn prepare(
     let numbers: Vec<u16> = used.into_iter().collect();
     let index: HashMap<u16, usize> = numbers.iter().zip(0..).map(|(&n, i)| (n, i)).collect();
     let by_number: HashMap<u16, StmtId> = local_stmt.iter().map(|(&id, &n)| (n, id)).collect();
-    let syntax = numbers
+    let syntax: Vec<(u16, u8)> = numbers
         .iter()
         .map(|n| (*n, db.stmt(by_number[n]).frame.hyps.len() as u8))
         .collect();
@@ -176,14 +179,17 @@ pub(super) fn prepare(
         .map(|n| shape_of(db, by_number[n]))
         .collect::<Result<Vec<_>, _>>()?;
     let mut items = Vec::with_capacity(parsed.len());
-    for (&id, trees) in assertions.iter().zip(&parsed) {
+    let mut heads = Vec::new();
+    let arity = |i: usize| usize::from(syntax[i].1);
+    for (number, (&id, trees)) in assertions.iter().zip(&parsed).enumerate() {
         let mut item = Vec::with_capacity(trees.len());
-        for tree in trees {
+        for (at, tree) in trees.iter().enumerate() {
             let Some(tree) = tree else {
                 item.push(None);
                 continue;
             };
             let mut bytes = Vec::new();
+            let mut nodes = Vec::new();
             let mut pending = vec![tree];
             while let Some(node) = pending.pop() {
                 let stmt = db.stmt(node.stmt);
@@ -193,14 +199,24 @@ pub(super) fn prepare(
                         return Err(PackError::TreeCapacity("variables", var + 1));
                     }
                     push_index(&mut bytes, var, VARIABLE, VARIABLE_ESCAPE);
+                    nodes.push(Node::Variable(var + constants));
                 } else {
                     let axiom = index[&local_stmt[&node.stmt]];
                     push_index(&mut bytes, axiom, 0, AXIOM_ESCAPE);
+                    nodes.push(Node::Axiom(axiom));
                 }
                 pending.extend(node.children.iter().rev());
             }
             if bytes.len() > u16::MAX as usize - 1 {
                 return Err(PackError::TooLarge(db.stmt(id).label.clone()));
+            }
+            let conclusion = at + 1 == trees.len();
+            let provable = db.syms[db.stmt(id).expr[0] as usize].name == PROVABLE.0;
+            if let Some(head) = (conclusion && provable)
+                .then(|| cand_order::head(&Tree { nodes }, arity))
+                .flatten()
+            {
+                heads.push((number, head));
             }
             item.push(Some(bytes));
         }
@@ -210,6 +226,7 @@ pub(super) fn prepare(
         syntax,
         shapes,
         items,
+        heads,
     }))
 }
 
@@ -217,6 +234,14 @@ impl Prepared {
     /// Each syntax axiom's shape bytes, in table order.
     pub(super) fn shapes(&self) -> &[Vec<u8>] {
         &self.shapes
+    }
+
+    pub(super) fn syntax_count(&self) -> usize {
+        self.syntax.len()
+    }
+
+    pub(super) fn heads(&self) -> &[(usize, Head)] {
+        &self.heads
     }
 }
 

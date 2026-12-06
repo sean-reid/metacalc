@@ -83,9 +83,12 @@ pub const PURPOSE: [&str; 54] = [
 /// A library of axioms with these labels in this order, the kinds bitmap overwritten by `bits`
 /// when given (true for a theorem), so the reader sees a pattern the records need not agree with.
 pub fn library(labels: &[String], bits: Option<&[bool]>) -> Vec<u8> {
-    let mut src = String::from("$c wff |- $.\n$v p $.\nwp $f wff p $.\n");
+    // The candidate order section holds 4 bytes an assertion and 65,535 at most, so a library
+    // past 16,382 assertions has no grammar and no such section.
+    let code = if labels.len() > 16_382 { "hom" } else { "|-" };
+    let mut src = format!("$c wff {code} $.\n$v p $.\nwp $f wff p $.\n");
     for label in labels {
-        src += &format!("{label} $a |- p $.\n");
+        src += &format!("{label} $a {code} p $.\n");
     }
     let bytes = pack_all(&parse(&src));
     let Some(bits) = bits else { return bytes };
