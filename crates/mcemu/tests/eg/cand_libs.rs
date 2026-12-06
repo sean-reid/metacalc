@@ -44,6 +44,8 @@ pub struct Sweep {
     pub goals: usize,
     pub found: usize,
     pub extras: usize,
+    /// Goals a stored tree of an assertion that is not provable fits by its bytes, which the section does not list.
+    pub unlisted: usize,
     pub longest_goal: usize,
     pub visited: Vec<(String, usize)>,
     pub finished: usize,
@@ -68,29 +70,25 @@ fn parse_all(mirror: &Mirror) -> Parsed {
     Parsed { trees }
 }
 
-fn sets(t: &Trial, mirror: &Mirror, cache: &Parsed, goal: u32) -> (HashSet<u16>, HashSet<u16>) {
+fn fitting(t: &Trial, mirror: &Mirror, cache: &Parsed, goal: u32) -> HashSet<u16> {
     let session = t.session();
     let term = session.goal(goal).unwrap().term;
     let theorem = mirror.catalog.number(session.theorem()).unwrap();
-    let (mut fit, mut unusable) = (HashSet::new(), HashSet::new());
+    let mut fit = HashSet::new();
     for (n, tree) in cache.trees.iter().enumerate().take(theorem) {
-        match tree {
-            Some(parsed) => {
-                if fits(session.store(), mirror.db, term, &parsed.conclusion) {
-                    fit.insert(n as u16);
-                }
-            }
-            None => {
-                unusable.insert(n as u16);
-            }
+        if let Some(parsed) = tree
+            && fits(session.store(), mirror.db, term, &parsed.conclusion)
+        {
+            fit.insert(n as u16);
         }
     }
-    (fit, unusable)
+    fit
 }
 
 /// lib_scan on the goal of every `every`th goal, and on the named ones, of the replayed proofs of
 /// a shipped library: the numbers it finds are the model's `fits` less the syntax axioms, which
-/// the model's runs say too, in the section's order.
+/// the model's runs say too, in the section's order. The section lists provable assertions only,
+/// so every hit fits; ring's `weq` (906) has a stored tree that three of the goals fit by their bytes.
 pub fn scan_sweep(
     name: &str,
     every: usize,
@@ -104,6 +102,18 @@ pub fn scan_sweep(
     let mirror = Mirror::new(&db, catalog.clone(), &bytes);
     let host = Host::of(&bytes);
     let cache = parse_all(&mirror);
+    let unusable: Vec<u16> = (0..cache.trees.len())
+        .filter(|&n| cache.trees[n].is_none())
+        .map(|n| n as u16)
+        .collect();
+    assert!(
+        !unusable.is_empty(),
+        "{name}: the syntax axioms are unusable"
+    );
+    assert!(
+        unusable.iter().all(|n| !host.order.contains(n)),
+        "{name}: the candidate order lists an assertion that is not provable"
+    );
     assert!(
         host.arities.iter().all(|&a| a <= 15),
         "{name}: no arity passes 15"
@@ -112,7 +122,7 @@ pub fn scan_sweep(
     eg.rig.sp = STACK_TOP;
     let place = eg.place();
     let mut sweep = Sweep::default();
-    let (mut index, mut unusable_found) = (0usize, 0usize);
+    let (mut index, mut extras) = (0usize, 0usize);
     let mut at_theorem = 0usize;
     for (at, theorem) in db.theorems().enumerate() {
         if at % part.1 != part.0 {
@@ -144,7 +154,7 @@ pub fn scan_sweep(
                 term.len()
             );
             let want = model_hits(&catalog, &mirror.syntax, &term, number);
-            let (fit, unusable) = sets(t, &mirror, &cache, goal);
+            let fit = fitting(t, &mirror, &cache, goal);
             let (got, _) = {
                 let mut found = Vec::new();
                 let mut next = 0u16;
@@ -180,11 +190,24 @@ pub fn scan_sweep(
                 "{name} {label} step {at}: a fitting assertion is missed"
             );
             for n in got_set.difference(&fit) {
-                assert!(
-                    unusable.contains(n),
-                    "{name} {label} step {at}: {n} does not fit"
-                );
-                unusable_found += 1;
+                println!("{name} {label} step {at}: {n} is found and does not fit");
+                extras += 1;
+            }
+            for &n in &unusable {
+                let n = usize::from(n);
+                if n < number
+                    && !host.syntax.contains(&(n as u16))
+                    && host.conclusions[n]
+                        .as_ref()
+                        .is_some_and(|c| host.fits(&term, c))
+                {
+                    let other = catalog.assertion(n).unwrap();
+                    println!(
+                        "{name} {label} step {at}: {} (assertion {n}) fits by its bytes and is not listed",
+                        db.stmt(other).label
+                    );
+                    sweep.unlisted += 1;
+                }
             }
             if wanted {
                 sweep.visited.push((label.clone(), at));
@@ -212,7 +235,7 @@ pub fn scan_sweep(
         );
     }
     assert_eq!(sweep.visited.len(), named.len(), "{name}: only the named");
-    sweep.extras = unusable_found;
+    sweep.extras = extras;
     println!("{name}: {sweep:?} over {at_theorem} theorems");
     sweep
 }
@@ -282,6 +305,10 @@ fn lib_scan_finds_what_fits_on_a_spread_of_goals_of_ring_and_on_the_named_ones()
     named.extend(CAPPED);
     let s = scan_sweep("ring", 60, &named, (0, 1));
     counts(&s, [350, 63_336, 0, 95, 3037, 14, 0]);
+    assert_eq!(
+        s.unlisted, 3,
+        "goals the stored tree of weq fits: sbsbc 2, ordsuci 5, cnegex2 8"
+    );
 }
 
 /// Every syntax axiom of each library has a stored tree, so a scan that did not know them would
