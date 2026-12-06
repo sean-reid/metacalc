@@ -1,6 +1,6 @@
 # Proving a theorem
 
-Getting started ended with prop checked, and Try needs a checked library. This page proves syl, the theorem you read there. Open prop and find syl as before: press `WINDOW`, the key under Find, then `LN`, `1` and `)`. Press `ENTER`.
+Check prop first, as in Getting started, because Aply refuses a theorem that is not checked. This page proves syl, the theorem you read there. Open prop and find syl as before: press `WINDOW`, the key under Find, then `LN`, `1` and `)`. Press `ENTER`.
 
 ![The theorem screen for syl, marked with a check mark and thm: hypotheses 1 and 2, the conclusion ⊢ (φ → χ), and the keys Fold, Dist, Why and Try.](proving/theorem.png)
 
