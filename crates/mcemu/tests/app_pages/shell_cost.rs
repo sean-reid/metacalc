@@ -75,9 +75,11 @@ const IGNORED_KEY: u32 = 2_560;
 const IGNORED_KEY_FLOOR: u32 = 2_485;
 /// The most app_stage_block may take for a block the area already holds.
 const WARM_STAGE: u32 = 120;
-/// The most bytes each code page may use: entry, draw, data, kernel and try.
-const PAGES_PLAIN: [u32; 5] = [3_293, 14_779, 13_236, 10_865, 788];
-const PAGES_LIBRARY: [u32; 5] = [15_375, 14_779, 13_795, 11_796, 5_858];
+/// The most bytes each code page may use: entry, draw, data, kernel and try. The data page holds the reader, which is 878
+/// bytes more than main's (13,236 and 13,795): lsx_cand 170, the helpers before lib_scan 134, lib_scan's setup 11 fewer
+/// and its loop and exits 585 more.
+const PAGES_PLAIN: [u32; 5] = [3_293, 14_779, 14_114, 10_865, 788];
+const PAGES_LIBRARY: [u32; 5] = [15_375, 14_779, 14_673, 11_796, 5_858];
 
 /// Clears the staging tag, so that the next draw copies its screen's strings.
 pub fn go_cold(app: &mut App) {
