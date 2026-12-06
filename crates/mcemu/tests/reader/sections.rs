@@ -84,6 +84,7 @@ fn mask_of(sections: &Sections) -> u8 {
         | bit(sections.shapes.is_some(), HAVE_SHAPES)
         | bit(sections.kinds.is_some(), HAVE_KINDS)
         | bit(sections.label_order.is_some(), HAVE_ORDER)
+        | bit(sections.candidate_order.is_some(), HAVE_CAND)
 }
 
 /// Every answer of the section routines for `bytes`, against what the decoder says. `order`

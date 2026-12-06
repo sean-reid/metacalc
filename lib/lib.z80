@@ -22,12 +22,13 @@
 ;   LIB_STATE, default $989C, 725 bytes, in bank B after the scratch of probe/kerndriver.inc in
 ;     appBackUpScreen:
 ;     $00 scratch of lib_read, $10 facts from the header and ls_kd, the kinds section's offset, whose bitmap starts 2 bytes in (3 bytes at $1D), $20 the record descriptor, ending
-;     with ls_od at $39, the label order section's offset, whose entries start 2 bytes in (3 bytes), $40
+;     with ls_od at $39, the label order section's offset, whose entries start 2 bytes in (3 bytes), and
+;     ls_co at $3C, the candidate order section's offset (3 bytes), $40
 ;     scratch, $60 a 32 byte window over the record being walked, $80 a cache of eight
 ;     directory entries, $A8 the symbol index: one 16-bit offset per symbol and one past the
 ;     last, 512 bytes, $2A8 the sections:
-;       ls_have   $2A8  1  bit 0 titles, 1 glyph map, 2 trees, 4 shapes, 5 kinds, 6 label order
-;                          present; bit 3 the glyph map is for this build's font
+;       ls_have   $2A8  1  bit 0 titles, 1 glyph map, 2 trees, 4 shapes, 5 kinds, 6 label order, 7
+;                          candidate order present; bit 3 the glyph map is for this build's font
 ;       ls_ti     $2A9  9  titles: offset, length, offset of the first item (3 bytes each)
 ;       ls_gl     $2B2  9  glyph map: the same
 ;       ls_tr     $2BB  9  trees: the same
@@ -93,7 +94,11 @@
 ;                          the assertion count. The bits past the last
 ;                          assertion are not checked: the reader opens a library with one set and the
 ;                          decoder refuses it, and the numbers of the label order section are not
-;                          checked at all. Unknown
+;                          checked at all. The candidate order section (id 7) is kept as its offset, and its length must fit
+;                          16 bits and be 6 + 2 tops + LIB_CAND_ENTRY (4) times count, count at most the assertion count and
+;                          tops the trees' syntax axiom count, which the check reads once the table's ends are known: the
+;                          section without a trees section is refused too. Its starts and entries are not read at open:
+;                          lib_scan checks the starts it reads and nothing checks an entry beyond the bound. Unknown
 ;                          ids are skipped. A glyph map for another font, or for another number of
 ;                          symbols, does not fail the open.
 ;   lib_assertion_count   out: HL = assertions
@@ -129,7 +134,8 @@
 ;                          for lib_kind_prev, no kinds section, a refused argument) keeps the window. lib_find_range and
 ;                          lib_find_walk drop it too, as their entries below say, and lib_find_copy
 ;                          keeps it.
-;   lib_sections       out: B = bits 0 titles, 1 glyph map, 2 trees, 4 shapes, 5 kinds, 6 label order: which sections the library has
+;   lib_sections       out: B = bits 0 titles, 1 glyph map, 2 trees, 4 shapes, 5 kinds, 6 label order, 7 candidate order: which
+;                          sections the library has
 ;   lib_title_count   out: HL = titles. 9 without a titles section.
 ;   lib_title         in:  HL = title number; DE = buffer of 255 bytes
 ;                     out: HL = the number of the first assertion under it, B = text length,
@@ -318,42 +324,65 @@
 ;                          return address when the table and the destination lie above the state block and 4 when
 ;                          either lies below its end, where lr_overlap pushes DE. The table of lib_scan is packed once for as many calls as it serves.
 ;   lib_scan          in:  HL = a block of 8 bytes in bank B, clear of the state block, which the call reads and
-;                          writes: next (u16, the first assertion to look at), bound (u16, the
-;                          theorem's number: assertions from next up to bound - 1 are looked at), budget
-;                          (u16, at least 1: how many assertions this call looks at at most) and arities
-;                          (u16, the address of the table of syntax arities packed by lib_pack, 64 bytes in bank B
-;                          clear of the state block, which the call copies as they are);
+;                          writes: next (u16, a place in the walk, 0 for the first), bound (u16, the theorem's number:
+;                          an assertion at or above it is skipped), budget (u16, at least 1, in units) and arities (u16,
+;                          the address of the table of syntax arities packed by lib_pack, 64 bytes in bank B clear of
+;                          the state block, which the call copies as they are);
 ;                          DE = the goal, BC = its length, 1 to 192, the goal in bank B clear of the state
 ;                          block, as eg_resolve writes a term: a syntax index below the number of syntax
 ;                          axioms, a variable of the theorem 80h to FEh, an unbound unknown FFh and its
 ;                          id. The goal must be one whole term whose root is not an unknown.
 ;                     out: A = status, zero set exactly when it is 0:
-;                          0 found: HL = the assertion's number, the block's next = HL + 1;
-;                          11 more: the budget ran out, the block's next is the first assertion not yet
-;                          looked at;
-;                          12 end: next reached bound, which is also the answer at once for a call with
-;                          next = bound;
+;                          0 found: HL = the assertion's number, the block's next = the place after it;
+;                          11 more: the budget left is below the next entry's cost, the block's next is the place of
+;                          the first entry not looked at;
+;                          12 end: next reached the end of the walk, which is also the answer at once for a call with
+;                          next at it;
 ;                          with those three the block's budget is what is left. Any other status leaves
 ;                          the block as it was: 4 before lib_open, 2 for a block, goal or table not
 ;                          wholly in bank B or touching the state block, a length of 0 or above 192, a
 ;                          budget of 0, or a goal that is not one whole term, whose syntax index is not
-;                          one of the library's, or that is an unknown alone; 9 without a trees section;
-;                          5 for a bound at or above the assertion count, which the last assertion
-;                          never needs, or a next above the bound; 13 for a library with more than 127
-;                          syntax axioms, which a caller shows as an empty list; 3 for rows of the trees section that fall (a row equal to the one before is an empty group, skipped), are more
-;                          than 16 KB apart or pass the section's end, a fourth byte that is not 0 in
+;                          one of the library's, or that is an unknown alone; 9 without a trees section or without a
+;                          candidate order section; 5 for a bound at or above the assertion count, which the last
+;                          assertion never needs, or a next above the walk's length; 13 for a library with more than 127
+;                          syntax axioms, which a caller shows as an empty list; 3 for starts the section's runs break
+;                          (see the walk), or for rows of the trees section that fall (a row equal to the one before is an
+;                          empty group, skipped), are more
+;                          than 16 KB apart or pass the section's end, a row below the section's first item, a fourth byte that is not 0 in
 ;                          a row, a header byte of 0 that is not the padding below, a tree whose header (a long one's length bytes included)
 ;                          runs past its chunk or the next row, a group whose headers do not end on its next row,
 ;                          a group whose next row lies past its chunk's end, or a tree that runs out of its chunk,
 ;                          as the reader refuses them everywhere else.
-;                          A header byte of 0 is the padding at a chunk's end and nothing else: the zero bytes that
-;                          fill a group out to the end of its 16 KB chunk, every one of them up to the chunk's end, where
-;                          the group's next row lies. That padding is crates/mcpack's contract for the
-;                          trees section: Writer::item (library/sections/frame.rs) pads an item that would cross a multiple
-;                          of 16 KB with zero bytes to the multiple, and the trees section's items are written through it
-;                          (sections/trees.rs, encode). A library packed by anything else must do the same.
-;                          The padding is stepped over with interrupts off and outside the budget: less than one
-;                          item in a library mcpack wrote, up to a chunk of zero bytes in a damaged one.
+;                          The checks come in this order: 4; 2 for the goal's length, the block, the goal and the table, then for the
+;                          budget; 9 without a trees section, then without a candidate order section; 5 for the bound; 13;
+;                          2 for a goal that is not whole; 3 for the starts; 5 for a next above the walk; 3 from the loop.
+;                          The walk. The candidate order section (7) lists the provable assertions best first: entries of
+;                          LIB_CAND_ENTRY (4) bytes, the number (u16) and the roots of the first and second child of the
+;                          conclusion's root, after the u16 count, the u16 tops and tops + 1 starts, start[s] being the
+;                          first entry of the run of syntax axiom s and start[tops] the first of the bare run, which ends
+;                          at count. The walk is the run of the goal's root, start[root] to start[root + 1], then the bare
+;                          run, start[tops] to count; a goal whose root is a variable of the theorem walks the bare run
+;                          only. Place k is the entry k of the first run when k is below its length, else the entry k less
+;                          that length of the bare run. The walk ends at the sum of the two lengths, a next above it is 5
+;                          and a next at it is 12. Before it maps anything each call reads start[tops] and count through
+;                          lr_rd, and for a goal whose root is a syntax axiom start[root] and start[root + 1] too; a goal
+;                          whose root is a variable of the theorem has the first run [0, 0) and reads neither. It answers 3
+;                          unless start[root] <= start[root + 1] <= start[tops] <= count: the runs do not overlap, so the
+;                          walk is at most count, which lib_open keeps below 16384.
+;                          An entry whose number is at or above the bound is skipped, so every entry it reads has a row n
+;                          and a row n + 1 in the trees section. An entry of the first run is then tested against the goal's
+;                          two child roots, found once a call before the window. The entry's byte at a position passes by
+;                          what the goal has there: 80h always; an unbound unknown, every byte; a syntax axiom, 7Fh and
+;                          its index; no child, 7Fh and FFh; a variable of the theorem, no other byte. The bare run's entries
+;                          are not tested. The bytes are trusted: an entry the
+;                          test refuses is not compared, whatever its tree.
+;                          An entry that passes is compared as the structural rule says below: the rows n and n + 1 are read in
+;                          place by the entry's number, the group's headers are stepped to its last tree, and its conclusion is
+;                          compared with the goal.
+;                          Budget, in units: an entry skipped for the bound or refused by its bytes costs 1 and an entry
+;                          compared costs LSC_COMPARE_UNITS (8), found or not. The call answers 11 when the budget left is
+;                          below the next entry's cost, except that a call always looks at its first entry: a budget below 8
+;                          compares that entry and leaves 0, so a call never loops without moving.
 ;                          An assertion is found when its conclusion, the last tree of its group,
 ;                          fits the goal by the rule of crates/mcedit's fits, which is not unification:
 ;                          the two roots are the same syntax axiom and then the children are compared in
@@ -362,30 +391,52 @@
 ;                          the goal matches only a variable of the assertion; a repeated variable is not
 ;                          required to match the same term and typecodes are not compared. An assertion
 ;                          with no tree for its conclusion is skipped, and so is the syntax axiom whose
-;                          tree has the goal's root: every syntax axiom has a stored tree, a node of
-;                          itself over its variables, so the rule passes it, and it is the only one of
-;                          them that can pass, so a hit is refused when its number is the number the
+;                          tree has the goal's root: it is never in the section, which lists the provable assertions, and
+;                          a hit is refused when its number is the number the
 ;                          syntax table gives the goal's root, which the call reads once before it
 ;                          starts. The two theorems of a library that are not of the provable typecode
-;                          and have a tree can be found, and eg_apply refuses them.
-;                          The trees section is read in place: the row of each assertion and the row of
-;                          the next give its group, whose headers are stepped to the last. The goal and
-;                          the packed arities are first copied to LIB_BOUNCE, the goal from its start and
+;                          and have a tree are not in the section, so they are not found.
+;                          A header byte of 0 is the padding at a chunk's end and nothing else: the zero bytes that
+;                          fill a group out to the end of its 16 KB chunk, every one of them up to the chunk's end, where
+;                          the group's next row lies. That padding is crates/mcpack's contract for the
+;                          trees section: Writer::item (library/sections/frame.rs) pads an item that would cross a multiple
+;                          of 16 KB with zero bytes to the multiple, and the trees section's items are written through it
+;                          (sections/trees.rs, encode). A library packed by anything else must do the same.
+;                          The padding is stepped over with interrupts off and outside the budget: less than one
+;                          item in a library mcpack wrote, up to a chunk of zero bytes in a damaged one.
+;                          An entry's number is two bytes and its child bytes are two, each never across a 16 KB chunk
+;                          end, the pair of them across one when the entries lie two bytes off a multiple of four, which
+;                          the loop reads on the next lower page. Rows, in the trees section, are read a byte at a time
+;                          when their 8 bytes may reach the end of a chunk.
+;                          The goal and the packed arities are first copied to LIB_BOUNCE, the goal from its start and
 ;                          the table at its 193rd byte, 64 bytes, so a call writes the goal's length of
 ;                          bytes and the last 64 of the bounce buffer and no other byte of the spare page. Interrupts are off from the copies to the return, and the stack is not
 ;                          used between the port 5 write that maps the spare page and the one that puts
 ;                          the caller's back, in the loop either: bank B shows the library page or the
-;                          caller's RAM by turns, so the loop keeps what it needs in the state block's
-;                          scratch (lr_bufp, lr_scratch, lr_cn, lr_len, lr_cnt, lr_n, lr_sr, lr_q, lr_tr,
-;                          lr_ent, lr_sbase, lr_want and lr_id, lr_n1, lr_src, lr_n2, lr_dest to lr_off, lr_old5,
-;                          lr_iff, lr_page1, lr_hdr, ls_ts, ls_te) and in the shadow registers, which it
-;                          leaves destroyed. It touches no other byte of the state block, not the
+;                          caller's RAM by turns. The loop maps the section's page once for a stretch of up to 255
+;                          entries, none past the end of the run being walked, of the budget or of the chunk, and
+;                          keeps the entry's address, the count of entries left and the bound (in IX) in registers
+;                          and the two filters in the shadow registers, which it leaves destroyed; it puts the page
+;                          back and writes the place, the budget, the address and the page to the scratch when the
+;                          stretch ends and before an entry is compared. An entry across a chunk's end is a
+;                          stretch of its own, read with the page changed between its number and its child bytes. IX is
+;                          kept in lr_scratch from the copies to the exit. The scratch it uses is
+;                          lr_bufp, lr_scratch, lr_cn, lr_len and lr_cnt before the window, and in the loop lr_scratch
+;                          (IX), lr_cnt (the stretch's length), lr_n (the place),
+;                          lr_sr (the bound), lr_q (the budget), lr_hdr (the first place and the walk's end), lr_dest
+;                          (the second position's filter, 3 bytes) with lr_off + 1 (the end of the run being walked), lr_xa (the
+;                          first position's filter, 3 bytes), lr_sbase and lr_n1 (the entry's page and address),
+;                          lr_sid and lr_xc (the bare run's page and address), lr_k, lr_tr with lr_xb and lr_ent with lr_len
+;                          (the two rows and their fourth bytes), lr_want and lr_id (the syntax axiom's number), lr_src
+;                          (the entry's number), lr_n2, lr_old5, lr_page1 and lr_iff, ls_ts (the rows' start) and ls_te
+;                          (the section's end). A filter is three bytes w, m, v: a byte e passes
+;                          when it is 80h, or w, or e and m is v. It touches no other byte of the state block, not the
 ;                          descriptor, the record window or the directory cache, and writes the caller's
 ;                          block only at the three exits above. Ports 5 and 7 and the interrupt state
-;                          are the caller's on every exit; IX and IY are kept. The stack goes 6 bytes
+;                          are the caller's on every exit, and so are IX and IY. The stack goes 4 bytes
 ;                          below the return address at the deepest, in the calls the call makes before
 ;                          it maps anything, and none in the loop. A goal that is not whole is
-;                          found before the first assertion is looked at, reading the goal's arities from the
+;                          found before the first entry is looked at, reading the goal's arities from the
 ;                          packed table in the caller's RAM.
 ;                          The routine is assembled when LIB_BOUNCE is a multiple of 256 and its size is 256.
 ; Statuses (LIB_ERR_*; lib_scan adds 11 more, 12 end and 13 refused, which lib_pack answers too): 1 offset or length past the library, 2 a count or destination that is
@@ -401,6 +452,9 @@
 ; A title, glyph entry or tree item that crosses a 16 KB chunk is refused with status 3 when it is
 ; read, as the host decoder refuses it for the whole library. Strings are at most 255 symbols by
 ; the format.
+
+; LIB_NO_FIND, set only by a test image that never calls them, leaves out lib_find_range,
+; lib_find_walk and lib_find_copy. The app never sets it.
 
 #ifndef LIB_EMBEDDED
 .org $4000
@@ -420,5 +474,7 @@
 #include "lib/shapes.inc"
 #include "lib/kinds.inc"
 #include "lib/scan.inc"
+#ifndef LIB_NO_FIND
 #include "lib/order.inc"
+#endif
 #include "lib/proof.inc"

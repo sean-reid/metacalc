@@ -4,7 +4,10 @@ use mcpack::library::Library;
 
 /// T-state ceilings per library, about 10 percent above the measured cost: every label, record
 /// and conclusion; lib_open with the sections; every title; a title lookup for every assertion;
-/// every glyph entry; every tree; every shape. The lib_open ceiling is 2 percent above the cost.
+/// every glyph entry; every tree; every shape. The lib_open ceiling is 2 percent above the cost, printed on every run:
+/// 91,179, 98,764 and 237,119. Each is 8,114 above main's (83,065, 90,650 and 229,005): one more row in the table that
+/// lib_open reads (4,949) and the candidate order's header check (3,165). The three rise alike; the ceilings rise by
+/// 8,300, 8,300 and 8,400 because each stays 2 percent over a larger cost.
 struct Ceilings {
     name: &'static str,
     statements: u64,
@@ -20,7 +23,7 @@ const CEILINGS: [Ceilings; 3] = [
     Ceilings {
         name: "prop",
         statements: 13_500_000,
-        open: 84_700,
+        open: 93_000,
         titles: 165_000,
         lookups: 14_740_000,
         glyphs: 140_000,
@@ -30,7 +33,7 @@ const CEILINGS: [Ceilings; 3] = [
     Ceilings {
         name: "pred",
         statements: 19_900_000,
-        open: 92_450,
+        open: 100_750,
         titles: 376_500,
         lookups: 27_160_000,
         glyphs: 223_700,
@@ -40,7 +43,7 @@ const CEILINGS: [Ceilings; 3] = [
     Ceilings {
         name: "ring",
         statements: 55_400_000,
-        open: 233_500,
+        open: 241_900,
         titles: 1_505_500,
         lookups: 106_950_000,
         glyphs: 1_003_000,

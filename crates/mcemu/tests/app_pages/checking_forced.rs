@@ -284,10 +284,12 @@ pub fn force_class(
 /// For each class at speed 0 and 1, how many of its deepest instructions have the timer's interrupt pending
 /// without running the clock on, and how many only after it. The classes with none that need the clock run
 /// on are entered at the phase `align` sets, `AHEAD` T-states before a tick, so that the call's own ticks
-/// decide the count and not what ran before it; the others are entered where the replay left the timer.
+/// decide the count and not what ran before it; the others are entered where the replay left the timer. At speed 1
+/// StepRedraws is entered with the timer pending (main's replay left it with none pending): the fixture library carries
+/// the candidate order section, so the replay reads other bytes before the call and reaches it at another phase.
 const WAITS: [(Class, [(usize, usize); 2]); 11] = [
     (Class::StepStays, [(0, 36), (0, 36)]),
-    (Class::StepRedraws, [(36, 0), (0, 36)]),
+    (Class::StepRedraws, [(36, 0), (36, 0)]),
     (Class::Chunk, [(3, 11), (3, 11)]),
     (Class::EndsCrcRun, [(1, 0), (1, 0)]),
     (Class::Finishing, [(36, 0), (36, 0)]),

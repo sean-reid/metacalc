@@ -2,7 +2,9 @@ use crate::damaged::{offset_of, put32, reseal, row_of, rows, with};
 use crate::secrig::*;
 use crate::sections::*;
 use crate::support::*;
-use mcpack::library::{CHUNK, ENTRY_LEN, SHAPES, TRAILER_MAGIC, TRAILER_VERSION, TREES, decode};
+use mcpack::library::{
+    CANDIDATE_ORDER, CHUNK, ENTRY_LEN, SHAPES, TRAILER_MAGIC, TRAILER_VERSION, TREES, decode,
+};
 
 fn base() -> Vec<u8> {
     headed(60, 2, 0)
@@ -43,6 +45,7 @@ fn a_library_without_a_shapes_section_opens_as_before() {
     let (mut rig, status, host) = opens(&with(&bytes, |b| {
         b[row] = 40;
         b[first + 2 * ENTRY_LEN] = 41;
+        b[row_of(&bytes, CANDIDATE_ORDER)] = 42;
     }));
     assert_eq!((status, host), (ST_OK, true));
     assert_eq!(
@@ -209,7 +212,7 @@ fn longer(item: &[u8], extra: usize) -> Vec<u8> {
 fn an_item_that_crosses_a_16_kb_chunk_is_refused_as_the_decoder_refuses_it() {
     let good = base();
     let items = items_of(&good);
-    assert_eq!(rows(&good).0, 6);
+    assert_eq!(rows(&good).0, 7);
     let section = section_of(&items, 0, 0);
     assert_eq!(section.len(), 22);
     let whole = with_section(&good, 2 * CHUNK - 24, &section_of(&items, 0, 0));

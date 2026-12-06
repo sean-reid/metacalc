@@ -4,6 +4,7 @@ use super::{Assertion, CHUNK, PackError};
 use crate::mm::{Database, Kind, StmtId, Sym};
 use std::collections::HashMap;
 
+mod cand_order;
 mod frame;
 mod glyphs;
 mod kinds;
@@ -13,6 +14,9 @@ mod titles;
 mod trees;
 mod truth;
 
+pub use cand_order::{
+    CHILD_LONG, CHILD_NONE, CHILD_VARIABLE, CandidateEntry, CandidateOrder, ENTRY_WIDTH,
+};
 pub(crate) use frame::Writer;
 use frame::table;
 pub use frame::table as locate;
@@ -37,6 +41,7 @@ pub const TREES: u8 = 3;
 pub const SHAPES: u8 = 4;
 pub const KINDS: u8 = 5;
 pub const LABEL_ORDER: u8 = 6;
+pub const CANDIDATE_ORDER: u8 = 7;
 
 /// What a library carries after its records.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -49,6 +54,7 @@ pub struct Sections {
     pub shapes: Option<Shapes>,
     pub kinds: Option<Kinds>,
     pub label_order: Option<LabelOrder>,
+    pub candidate_order: Option<CandidateOrder>,
 }
 
 /// A library's own parts, which the sections are read against.
@@ -131,6 +137,16 @@ pub(crate) fn read(bytes: &[u8], ctx: &Ctx) -> Result<Option<Sections>, SectionE
     let label_order = find(LABEL_ORDER)
         .map(|entry| label_order::decode(bytes, entry, ctx.assertions))
         .transpose()?;
+    let candidate_order = match (&trees, find(CANDIDATE_ORDER)) {
+        (Some(trees), Some(entry)) => Some(cand_order::decode(
+            bytes,
+            entry,
+            ctx.assertions.len(),
+            trees,
+        )?),
+        (_, None) => None,
+        (None, Some(_)) => return Err(SectionError::CandidateOrder),
+    };
     Ok(Some(Sections {
         table,
         titles,
@@ -139,6 +155,7 @@ pub(crate) fn read(bytes: &[u8], ctx: &Ctx) -> Result<Option<Sections>, SectionE
         shapes,
         kinds,
         label_order,
+        candidate_order,
     }))
 }
 
@@ -184,6 +201,9 @@ pub(super) fn append(
         .map(|&id| input.db.stmt(id).label.as_str())
         .collect();
     label_order::encode(&mut writer, &labels)?;
+    if let Some(trees) = &trees {
+        cand_order::encode(&mut writer, trees.syntax_count(), trees.heads())?;
+    }
     kinds::encode(&mut writer, &theorems)?;
     writer.finish().map_err(|_| PackError::SectionTooLarge)
 }

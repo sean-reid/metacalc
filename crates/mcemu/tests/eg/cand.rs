@@ -6,12 +6,13 @@ use crate::start::SRC;
 use crate::state::State;
 use crate::support::*;
 use mcedit::oracle::{ProofNode, proof_tree};
-use mcedit::{Act, AutoOrder, Candidates, Catalog, GoalState, fits};
+use mcedit::{Act, Candidates, Catalog, GoalState, fits};
 use mcpack::mm::{Database, Grammar, Kind};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
-pub const BUDGET: u16 = 16;
+/// 16 compared entries, in lib_scan's units.
+pub const BUDGET: u16 = 16 * 8;
 
 /// Where the tests put the packed arities lib_scan copies, 64 bytes in bank B beside the block.
 pub const PACKED_AT: u16 = SCAN_BLOCK + 0x10;
@@ -86,11 +87,9 @@ impl Eg {
     }
 }
 
-/// The model's candidates for `goal` in database order, as (number, new goals).
+/// The model's candidates for `goal` in the section's order, as (number, new goals).
 pub fn model_list(both: &mut Both, goal: u32) -> Vec<(u16, usize)> {
-    both.trial.set_candidate_order(AutoOrder::Database);
     let found = both.trial.candidates(goal, usize::MAX).unwrap();
-    both.trial.set_candidate_order(AutoOrder::Candidates);
     match found {
         Candidates::List(list) => list
             .iter()
@@ -158,7 +157,13 @@ pub fn check_goal(both: &mut Both, goal: u32, found: &mut Found, ctx: &str) -> V
     let (fit, unusable) = model_fits(both, goal);
     let (s, _) = both.eg.scan_numbers(&term, theorem, BUDGET);
     let s_set: HashSet<u16> = s.iter().copied().collect();
-    assert!(s.windows(2).all(|w| w[0] < w[1]), "{ctx}: ascending");
+    let order = model_hits(
+        &both.mirror.catalog,
+        &both.mirror.syntax,
+        &term,
+        usize::from(theorem),
+    );
+    assert_eq!(s, order, "{ctx}: the scan's order is the model's");
     assert!(
         fit.is_subset(&s_set),
         "{ctx}: the scan misses {:?}",

@@ -49,6 +49,20 @@ pub struct Plan {
     pub ending: Ending,
 }
 
+/// The labels of the theorems the library numbers that are not of the provable typecode, which no plan covers: the Try screen
+/// opens no proof on them and the sweeps count them as neither theorems nor steps.
+pub fn unprovable(sweep: &Sweep) -> Vec<String> {
+    let db = mm::parse(sweep.source.clone().into_bytes()).expect("parses");
+    let grammar = Grammar::new(&db, &[("|-", "wff")]).expect("grammar");
+    let catalog = Catalog::new(&db, &grammar, lib_of(sweep.built).crc());
+    db.theorems()
+        .filter(|&t| {
+            catalog.number(t).is_some() && db.syms[db.stmt(t).expr[0] as usize].name != "|-"
+        })
+        .map(|t| db.stmt(t).label.clone())
+        .collect()
+}
+
 /// The plan of every theorem numbered in `range` that the Try screen opens a proof on, in the order of the library.
 pub fn plans(sweep: &Sweep, range: Range<usize>) -> Vec<Plan> {
     let db = mm::parse(sweep.source.clone().into_bytes()).expect("parses");

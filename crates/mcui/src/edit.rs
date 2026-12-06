@@ -5,7 +5,7 @@ use crate::data::{Lib, PROVABLE};
 use crate::expr::{Expr, Shape};
 use crate::proofs::{Model, SavedProof};
 use crate::status::Mark;
-use mcedit::{Act, AutoOrder, AutoOutcome, Candidates, Error, GoalId, Head, Saved, TermId, Trial};
+use mcedit::{Act, AutoOutcome, Candidates, Error, GoalId, Head, Saved, TermId, Trial};
 use mcpack::mm::StmtId;
 use std::collections::{HashMap, HashSet};
 
@@ -172,9 +172,6 @@ impl Editor {
         }
         let barred = barred(lib);
         trial.bar(barred.keys().copied());
-        if model.database {
-            trial.set_candidate_order(AutoOrder::Database);
-        }
         let editor = Editor {
             replayed: trial.log().len(),
             trial,

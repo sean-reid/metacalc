@@ -1,5 +1,6 @@
+use super::cand_order::{Head, head};
 use super::trees::PROVABLE;
-use super::{GlyphMap, Node, Part, Shapes, Title, Tree, Trees};
+use super::{CandidateOrder, GlyphMap, Node, Part, Shapes, Title, Tree, Trees};
 use crate::library::{Hypothesis, Library};
 use std::fmt;
 
@@ -73,6 +74,9 @@ pub fn verify_sections(library: &Library) -> Result<(), SectionCheckError> {
         check_trees(library, trees)?;
         if let Some(shapes) = &sections.shapes {
             check_shapes(library, trees, shapes)?;
+        }
+        if let Some(order) = &sections.candidate_order {
+            check_candidate_order(library, trees, order)?;
         }
     }
     Ok(())
@@ -208,4 +212,120 @@ fn check_trees(library: &Library, trees: &Trees) -> Result<(), SectionCheckError
         }
     }
     Ok(())
+}
+
+/// Checks the candidate order against the library's records and trees.
+fn check_candidate_order(
+    library: &Library,
+    trees: &Trees,
+    order: &CandidateOrder,
+) -> Result<(), SectionCheckError> {
+    let fail = |text: String| Err(SectionCheckError(text));
+    let label = |n: usize| library.assertions[n].label.as_str();
+    let heads: Vec<Option<Head>> = library
+        .assertions
+        .iter()
+        .zip(&trees.items)
+        .map(|(assertion, item)| {
+            let provable = assertion.conclusion.first().map(String::as_str) == Some(PROVABLE.0);
+            let tree = item.last()?.as_ref().filter(|_| provable)?;
+            head(tree, |i| trees.syntax[i].arity)
+        })
+        .collect();
+    let tops = trees.syntax.len();
+    let count = order.entries.len();
+    if order.starts.len() != tops + 1 || order.starts.iter().any(|&s| usize::from(s) > count) {
+        return fail("the run table does not fit the syntax table and the entries".into());
+    }
+    if order.starts.windows(2).any(|w| w[0] > w[1]) {
+        return fail("the run table falls".into());
+    }
+    if order.starts[0] != 0 {
+        return fail("the first run does not start at the first entry".into());
+    }
+    let mut seen = vec![false; heads.len()];
+    let mut run = 0;
+    let mut last: Option<(usize, Head)> = None;
+    for (at, entry) in order.entries.iter().enumerate() {
+        while run < tops + 1 && usize::from(order.starts[run]) <= at {
+            run += 1;
+        }
+        let number = usize::from(entry.number);
+        let Some(Some(head)) = heads.get(number) else {
+            let text = library.assertions.get(number).map_or_else(
+                || format!("entry {at} names assertion {number}, which the library does not have"),
+                |a| {
+                    format!(
+                        "{} is listed in the candidate order but is not provable or has no conclusion tree",
+                        a.label
+                    )
+                },
+            );
+            return fail(text);
+        };
+        if std::mem::replace(&mut seen[number], true) {
+            return fail(format!(
+                "{} is listed twice in the candidate order",
+                label(number)
+            ));
+        }
+        // `run` is one past the run holding this entry; the bare run is the last.
+        let in_bare = run == tops + 1;
+        match (head.top, in_bare) {
+            (None, false) => {
+                return fail(format!(
+                    "{}, whose conclusion is a bare variable, is inside the run of a syntax axiom",
+                    label(number)
+                ));
+            }
+            (Some(_), true) => {
+                return fail(format!(
+                    "{}, whose conclusion has a syntax axiom at its root, is in the bare run",
+                    label(number)
+                ));
+            }
+            (Some(top), false) if top != run - 1 => {
+                return fail(format!(
+                    "{} is in a run that is not its conclusion's root",
+                    label(number)
+                ));
+            }
+            _ => {}
+        }
+        if let Some((before, prev)) = last.filter(|(_, prev)| prev.top == head.top) {
+            if head.size > prev.size {
+                return fail(format!(
+                    "{} comes after {} in the candidate order but has a larger conclusion",
+                    label(number),
+                    label(before)
+                ));
+            }
+            if head.size == prev.size && number < before {
+                return fail(format!(
+                    "{} and {} have conclusions of one size but their numbers fall",
+                    label(before),
+                    label(number)
+                ));
+            }
+        }
+        if (entry.c1, entry.c2) != (head.c1, head.c2) {
+            return fail(format!(
+                "{}: the child roots {:02X} {:02X} are not the {:02X} {:02X} its tree has",
+                label(number),
+                entry.c1,
+                entry.c2,
+                head.c1,
+                head.c2
+            ));
+        }
+        last = Some((number, *head));
+    }
+    match heads
+        .iter()
+        .zip(&seen)
+        .position(|(h, &s)| h.is_some() && !s)
+    {
+        Some(n) => fail(format!("{} is missing from the candidate order", label(n))),
+        None => Ok(()),
+    }
 }

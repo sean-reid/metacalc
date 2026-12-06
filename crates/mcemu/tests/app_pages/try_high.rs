@@ -148,7 +148,7 @@ fn journey(real: bool, base: usize, table: Where, block: Where, again: Where) {
     place(&mut w, base, None);
     try_on(&mut w, "a fresh Try");
     assert_placed(&mut w, base, table, block);
-    let g = ["g0", "g1", "g2", "g3", "g4", "g5"];
+    let g = ["five", "six", "sym", "g0", "g1", "g2"];
     listed_whole(&mut w, &g, "a fresh Try");
     for _ in 0..2 {
         assert!(w.key(DOWN, Key::Down), "the cursor moves");
@@ -178,7 +178,7 @@ fn journey(real: bool, base: usize, table: Where, block: Where, again: Where) {
     let base = place(&mut w, base, Some(kept.len()));
     try_on(&mut w, "the saved proof's replay");
     assert_placed(&mut w, base, table, again);
-    listed_whole(&mut w, &["g0", "g1", "g2"], "the saved proof");
+    listed_whole(&mut w, &["five", "six", "sym"], "the saved proof");
     same_log(&mut w, n, "the saved proof's replay");
     assert!(w.key(CLEAR, Key::Clear));
 }

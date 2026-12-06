@@ -259,14 +259,13 @@ pub fn libraries_ui(library: Option<&Shown>) -> mcui::Ui {
     .expect("the model loads")
 }
 
-/// The proving screen as the calculator draws it: the candidate list drawn in database order, no finish and no Auto
+/// The proving screen as the calculator draws it: the candidate list drawn in section order, no finish and no Auto
 /// or Tree, the cursor and Apply acting in the Candidates view, and no marks on the rows (the rigs hold no status
 /// table unless they plant one).
 pub fn calculator_model(ui: &mut mcui::Ui) {
     ui.set_search(true);
     ui.set_finish(false);
     ui.set_keys(false);
-    ui.set_database_order(true);
     ui.set_lagging(true);
     ui.set_marks(false);
 }

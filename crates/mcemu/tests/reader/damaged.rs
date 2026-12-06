@@ -2,8 +2,8 @@ use crate::secrig::*;
 use crate::sections::*;
 use crate::support::*;
 use mcpack::library::{
-    ENTRY_LEN, GLYPHS, HEADER_LEN, KINDS, SHAPES, TITLES, TRAILER_LEN, TREES, crc32, decode,
-    pack_kernel,
+    CANDIDATE_ORDER, ENTRY_LEN, GLYPHS, HEADER_LEN, KINDS, SHAPES, TITLES, TRAILER_LEN, TREES,
+    crc32, decode, pack_kernel,
 };
 
 pub fn reseal(bytes: &mut [u8]) {
@@ -60,7 +60,7 @@ pub fn offset_of(bytes: &[u8], id: u8) -> u32 {
 fn a_refusal_at_open_is_the_hosts_refusal_for_the_same_bytes() {
     let good = base();
     let (count, first) = rows(&good);
-    assert_eq!(count, 6);
+    assert_eq!(count, 7);
     let titles = row_of(&good, TITLES);
     let glyphs = row_of(&good, GLYPHS);
     let trees = row_of(&good, TREES);
@@ -71,7 +71,7 @@ fn a_refusal_at_open_is_the_hosts_refusal_for_the_same_bytes() {
         ("version 0", with(&good, |b| b[at + 1] = 0), ST_TRAILER),
         ("version 255", with(&good, |b| b[at + 1] = 255), ST_TRAILER),
         ("255 rows", with(&good, |b| b[at] = 255), ST_TABLE),
-        ("one row too many", with(&good, |b| b[at] = 7), ST_TABLE),
+        ("one row too many", with(&good, |b| b[at] = 8), ST_TABLE),
         (
             "a row at the file's end",
             with(&good, |b| put32(b, titles + 1, len)),
@@ -196,9 +196,11 @@ fn rows_the_reader_skips_or_does_not_need_open_as_the_decoder_opens_them() {
     assert_eq!((status, host), (ST_OK, true));
     let trees = row_of(&good, TREES);
     let shapes = row_of(&good, SHAPES);
+    let candidates = row_of(&good, CANDIDATE_ORDER);
     let unknown = with(&good, |b| {
         b[trees] = 9;
         b[shapes] = 10;
+        b[candidates] = 11;
     });
     let (mut rig, status, host) = both(&unknown);
     assert_eq!((status, host), (ST_OK, true));
@@ -230,7 +232,7 @@ fn with_rows(good: &[u8], rows: usize) -> Vec<u8> {
     let at_titles = offset_of(good, TITLES);
     with(good, |b| {
         b.truncate(at);
-        for id in 0..rows - 6 {
+        for id in 0..rows - 7 {
             b.push(20 + id as u8);
             b.extend(at_titles.to_le_bytes());
             b.extend(0u32.to_le_bytes());
@@ -249,7 +251,13 @@ fn the_table_holds_28_rows_and_the_host_alone_accepts_a_29th() {
         rig.sections(),
         (
             ST_OK,
-            HAVE_TITLES | HAVE_GLYPHS | HAVE_TREES | HAVE_SHAPES | HAVE_KINDS | HAVE_ORDER
+            HAVE_TITLES
+                | HAVE_GLYPHS
+                | HAVE_TREES
+                | HAVE_SHAPES
+                | HAVE_KINDS
+                | HAVE_ORDER
+                | HAVE_CAND
         )
     );
     let (_, status, host) = both(&with_rows(&good, 29));
@@ -315,7 +323,13 @@ fn a_glyph_map_for_another_font_or_symbol_count_opens_and_is_unusable() {
         rig.sections(),
         (
             ST_OK,
-            HAVE_TITLES | HAVE_GLYPHS | HAVE_TREES | HAVE_SHAPES | HAVE_KINDS | HAVE_ORDER
+            HAVE_TITLES
+                | HAVE_GLYPHS
+                | HAVE_TREES
+                | HAVE_SHAPES
+                | HAVE_KINDS
+                | HAVE_ORDER
+                | HAVE_CAND
         )
     );
     assert_eq!(rig.title_count().0, ST_OK, "the other sections still read");

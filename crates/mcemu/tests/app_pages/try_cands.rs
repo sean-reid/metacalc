@@ -4,11 +4,16 @@
 //! a theorem is the number of rules before it. Each body runs on the stub OS and, ignored, on the reference OS.
 
 use crate::app::*;
-use crate::shellrig::F4;
+use crate::shellrig::{CLEAR, ENTER, F2, F4};
 use crate::theorem_rig::*;
 use crate::try_open::plant;
 use crate::try_pending::*;
-use crate::try_use::{appvar_in, log_name, saved};
+use crate::try_screen::{KIND_TRY, opened};
+use crate::try_use::{FRAME_GOAL, appvar_in, log_name, saved};
+use crate::ui_support::same_frame;
+use mcedit::{Candidates, Catalog, Trial};
+use mcpack::library::{CANDIDATE_ORDER, ENTRY_LEN, TRAILER_LEN, crc32};
+use mcpack::mm::{self, Grammar};
 use mcui::{Key, SavedProof, Status};
 use std::sync::OnceLock;
 
@@ -18,7 +23,8 @@ const CAP: usize = 200;
 /// hypotheses; `five` and `six` are theorems that fit the same goals. `sym` has the hypothesis its conclusion repeats,
 /// which `kl` has as its own, so that applying `sym` leaves no goal. The 205 rules `m001` to `m205` come after them, so
 /// that `big` has 215 candidates (g0 to g5, five, six, sym and kl before m001, which is row 10, and the 205 rules) and the
-/// list stops at 200. `bu` leaves a bare unknown.
+/// list stops at 200. `bu` leaves a bare unknown. `late` is the only assertion of the run of `/\`, and `fin` is the theorem
+/// it closes: database order reaches `late` after 212 assertions that fit `fin`, section order first.
 fn statements() -> String {
     let mut out = String::from(
         "nocand $p |- ( ph <-> ps ) $= wph $.\n\
@@ -40,7 +46,9 @@ fn statements() -> String {
     }
     out += "big $p |- ( ch -> ch ) $= wch $.\n\
          ${ bu.1 $e |- ph $. bu $a |- ps $. $}\n\
-         unk $p |- ( ch -> ch ) $= wch $.\n";
+         unk $p |- ( ch -> ch ) $= wch $.\n\
+         late $a |- ( ph /\\ ps ) $.\n\
+         fin $p |- ( ch /\\ ch ) $= wch $.\n";
     out
 }
 
@@ -190,7 +198,7 @@ fn five_candidates(real: bool) {
             .map(|(l, k)| (l.as_str(), *k))
             .collect::<Vec<_>>(),
         want,
-        "six candidates in database order, each with its hypothesis count"
+        "six candidates, the bare rules in database order, each with its hypothesis count"
     );
     assert_eq!(rows, model_rows(&w));
     println!(
@@ -219,7 +227,14 @@ fn five_candidates(real: bool) {
 fn two_hundred(real: bool) {
     let (_, rows) = listed(real, "big", &[], (&[], &[]));
     assert_eq!(rows.len(), CAP, "the cap");
-    assert_eq!(rows[0].0, "g0");
+    let first: Vec<&str> = rows[..10].iter().map(|r| r.0.as_str()).collect();
+    assert_eq!(
+        first,
+        [
+            "five", "six", "sym", "kl", "g0", "g1", "g2", "g3", "g4", "g5"
+        ],
+        "the larger conclusions, then the bare ones"
+    );
     assert_eq!(rows[10].0, "m001");
     assert_eq!(rows[CAP - 1].0, format!("m{:03}", CAP - 10));
 }
@@ -274,6 +289,175 @@ fn marks(real: bool) {
     );
 }
 
+/// `lib` with the id of the candidate order section's table row changed to one no reader knows, and the checksum made again.
+fn without_order(lib: &[u8]) -> Vec<u8> {
+    let count = usize::from(lib[lib.len() - TRAILER_LEN]);
+    let first = lib.len() - TRAILER_LEN - count * ENTRY_LEN;
+    let row = (0..count)
+        .map(|i| first + i * ENTRY_LEN)
+        .find(|&at| lib[at] == CANDIDATE_ORDER)
+        .expect("the library has the section");
+    let mut out = lib.to_vec();
+    out[row] = 0x63;
+    let crc = crc32(&out[8..]);
+    out[4..8].copy_from_slice(&crc.to_le_bytes());
+    out
+}
+
+fn lacking() -> &'static Built {
+    static BUILT: OnceLock<&'static Built> = OnceLock::new();
+    BUILT.get_or_init(|| {
+        around(
+            "try-cands-lacking",
+            &without_order(&crate::fixture::custom(&statements())),
+        )
+    })
+}
+
+/// `kl` alone: the model lists nothing for it, as the app does for `kl` once its library has no section.
+fn alone() -> &'static Built {
+    static BUILT: OnceLock<&'static Built> = OnceLock::new();
+    BUILT.get_or_init(|| {
+        around(
+            "try-cands-alone",
+            &crate::fixture::custom(
+                "${ kl.1 $e |- ( ch -> ch ) $. kl $p |- ( ch -> ch ) $= wch $. $}\n",
+            ),
+        )
+    })
+}
+
+fn number_of(built: &'static Built, name: &str) -> usize {
+    let lib = lib_of(built);
+    (0..lib.len())
+        .find(|&i| lib.label(i) == name)
+        .unwrap_or_else(|| panic!("the library has no {name}"))
+}
+
+/// The app's frame once `scan` has been tapped and everything it starts has settled, the model not consulted.
+#[track_caller]
+fn app_frame_after(w: &mut Walker, scan: u8) -> Vec<u8> {
+    if w.gap > 0 {
+        w.list.run.run(w.gap);
+    }
+    let list = &mut w.list;
+    list.run.shell.forget_model();
+    tap(list, scan);
+    for _ in 0..40 {
+        list.run.reach_blit();
+        let live = live_frame_of(list);
+        list.run.shell.expect_idle_frame();
+        list.run.pass_blit();
+        if live[0] != KIND_TRY || live[PHASE] == SETTLED {
+            break;
+        }
+    }
+    drain_scan(list, "the scan");
+    list.run.frame()
+}
+
+/// The keys the screen is shown through: Try, the Hyps view, Use on the hypothesis, Undo, then CLEAR.
+const KEYS: [(u8, Key); 5] = [
+    (F4, Key::F4),
+    (F2, Key::F2),
+    (ENTER, Key::Enter),
+    (F4, Key::F4),
+    (CLEAR, Key::Clear),
+];
+
+/// The model's frame after each of the keys on `kl` with nothing before it: the list it draws is empty.
+fn empty_list_frames() -> Vec<Vec<u8>> {
+    let mut w = opened(alone(), false, number_of(alone(), "kl"));
+    let mut frames = Vec::new();
+    for (i, &(scan, key)) in KEYS.iter().enumerate() {
+        if i == 3 {
+            undo_settled(&mut w, "Undo");
+        } else {
+            assert!(w.key(scan, key), "key {i} draws");
+        }
+        follow_scan(&mut w.list, "the empty list");
+        frames.push(w.list.shown());
+    }
+    frames
+}
+
+fn no_section(real: bool) {
+    let (mut with, rows) = listed(real, "kl", &[], (&[], &[]));
+    assert!(rows.len() >= 8, "with the section kl lists rows");
+    let with_rows = with.list.run.frame();
+    let want = empty_list_frames();
+    assert_eq!(want.len(), KEYS.len());
+    assert_ne!(
+        want[0], with_rows,
+        "the empty list is not the one with rows"
+    );
+
+    let n = number_of(lacking(), "kl");
+    let mut w = opened(lacking(), real, n);
+    let landing = w.list.shown();
+    for (i, &(scan, _)) in KEYS.iter().enumerate() {
+        let got = app_frame_after(&mut w, scan);
+        assert!(got != landing || i == 4, "key {i} drew");
+        same_frame(&format!("key {i} without the section"), &got, &want[i]);
+        if i == 0 {
+            let (rows, done, mark) = held_in(&mut w, lacking());
+            assert!(rows.is_empty(), "no entry in the block");
+            assert!(done && !mark, "the scan ended, the mark is down");
+            assert_ne!(got, with_rows, "the frame differs from the one with rows");
+        }
+    }
+    assert_eq!(
+        w.list.run.top_kind(),
+        KIND_THEOREM,
+        "CLEAR leaves the screen"
+    );
+}
+
+/// The numbers of the assertions below `name` that fit its goal, as the host model lists them: in section order.
+fn fitting(name: &str) -> Vec<usize> {
+    let db = mm::parse(crate::fixture::custom_source(&statements()).into_bytes()).expect("parses");
+    let grammar = Grammar::new(&db, &[("|-", "wff")]).expect("a grammar");
+    let catalog = Catalog::new(&db, &grammar, 0);
+    let theorem = catalog.assertion(number(name)).expect("an assertion");
+    let mut trial = Trial::start(catalog.clone(), theorem).expect("a trial");
+    let Ok(Candidates::List(found)) = trial.candidates(0, usize::MAX) else {
+        panic!("{name}: the model lists no candidates");
+    };
+    found
+        .iter()
+        .map(|c| catalog.number(c.assertion).expect("a number"))
+        .collect()
+}
+
+/// `fin`'s one step is `late`: section order lists it first, database order after 212 other assertions that fit, past the
+/// 200 rows of the list. Aply on the row the model gives closes the goal, every frame the model's.
+fn step_past_the_cap(real: bool) {
+    let (n, late) = (number("fin"), number("late"));
+    let by_section = fitting("fin");
+    let mut by_database = by_section.clone();
+    by_database.sort_unstable();
+    let row = by_database
+        .iter()
+        .position(|&a| a == late)
+        .expect("late fits");
+    assert_eq!(by_section.iter().position(|&a| a == late), Some(0));
+    assert_eq!(
+        row, 212,
+        "assertions that fit fin below late in database order"
+    );
+    assert!(row >= CAP, "late is past the list in database order");
+    let mut w = opened(built(), real, n);
+    assert!(w.key(F4, Key::F4), "Try draws");
+    follow_scan(&mut w.list, "the list fills");
+    let rows = model_rows(&w);
+    assert_eq!(rows.len(), CAP, "the cap");
+    assert_eq!(rows[0], ("late".to_string(), 0), "the model's first row");
+    let (found, done, mark) = held(&mut w);
+    assert_eq!((&found, done, mark), (&rows, true, false), "the app's list");
+    crate::try_aply::aply(&mut w, n, "late");
+    assert_eq!(live_frame(&mut w)[FRAME_GOAL], 0xFF, "no goal is open");
+}
+
 macro_rules! both {
     ($($stub:ident, $real:ident, $body:ident);* $(;)?) => {$(
         #[test]
@@ -291,4 +475,6 @@ both! {
     unknown_stub, unknown_real, bare_unknown;
     fewer_stub, fewer_real, fewer_goals_than_hypotheses;
     marks_stub, marks_real, marks;
+    lacking_stub, lacking_real, no_section;
+    late_stub, late_real, step_past_the_cap;
 }

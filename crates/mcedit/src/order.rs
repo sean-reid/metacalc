@@ -76,7 +76,7 @@ impl Catalog<'_> {
 
     /// The assertions whose conclusion has `top` as its top syntax axiom, then those that fit
     /// every goal, each run in section order.
-    pub(crate) fn runs(&self, top: Option<StmtId>) -> (&[StmtId], &[StmtId]) {
+    pub fn runs(&self, top: Option<StmtId>) -> (&[StmtId], &[StmtId]) {
         let order = self.order();
         let run = top.and_then(|t| order.runs.get(&t)).cloned();
         (

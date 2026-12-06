@@ -1,5 +1,7 @@
 #[path = "reader/branches.rs"]
 mod branches;
+#[path = "reader/cand_section.rs"]
+mod cand_section;
 #[path = "reader/crossing.rs"]
 mod crossing;
 #[path = "reader/damaged.rs"]
@@ -73,14 +75,22 @@ mod refs;
 mod safety;
 #[path = "reader/scan.rs"]
 mod scan;
+#[path = "reader/scan_carry.rs"]
+mod scan_carry;
+#[path = "reader/scan_checks.rs"]
+mod scan_checks;
 #[path = "reader/scan_edges.rs"]
 mod scan_edges;
 #[path = "reader/scan_groups.rs"]
 mod scan_groups;
+#[path = "reader/scan_order.rs"]
+mod scan_order;
 #[path = "reader/scan_pack.rs"]
 mod scan_pack;
 #[path = "reader/scan_padding.rs"]
 mod scan_padding;
+#[path = "reader/scan_stretch.rs"]
+mod scan_stretch;
 #[allow(dead_code)]
 #[path = "common/scanlib.rs"]
 mod scanlib;

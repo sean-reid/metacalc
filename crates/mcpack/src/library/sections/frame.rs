@@ -22,6 +22,7 @@ pub enum SectionError {
     Shapes,
     Kinds,
     LabelOrder,
+    CandidateOrder,
 }
 
 impl std::fmt::Display for SectionError {
@@ -38,6 +39,9 @@ impl std::fmt::Display for SectionError {
             SectionError::Kinds => "the kinds section is damaged or does not fit the assertions",
             SectionError::LabelOrder => {
                 "the label order section is damaged or does not match the labels"
+            }
+            SectionError::CandidateOrder => {
+                "the candidate order section is damaged or does not fit the parse trees"
             }
         })
     }
