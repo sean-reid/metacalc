@@ -392,6 +392,22 @@ fn a_step_that_breaks_a_distinct_variable_rule_names_the_rule() {
 }
 
 #[test]
+fn a_step_whose_rule_the_theorem_does_not_declare_names_both_variables() {
+    let rig = Rig::new(&format!("{SRC}\nu $p |- ( ps -> ph ) $= wps wph axv $.\n"));
+    let mut bytes = rig.saved("u", &[(0, "axv")]);
+    let axd = rig.number("axd");
+    bytes[17..19].copy_from_slice(&axd.to_le_bytes());
+    resum(&mut bytes);
+    let file = file_of(&rig, "u", &bytes);
+    refused(
+        &rig,
+        &file,
+        PROOF,
+        "step 1 does not replay: it breaks a distinct variable rule: axd needs ph and ps disjoint, and the theorem declares no $d for them",
+    );
+}
+
+#[test]
 fn an_appvar_named_for_another_theorem_is_refused() {
     let rig = Rig::new(SRC);
     let bytes = saved_a1i(&rig);
@@ -404,6 +420,24 @@ fn an_appvar_named_for_another_theorem_is_refused() {
         &format!(
             "the AppVar is named MP{other:04X} but the proof in it is for a1i, theorem {:04X}",
             rig.number("a1i")
+        ),
+    );
+}
+
+#[test]
+fn an_appvar_name_differing_only_in_the_high_byte_is_refused() {
+    let rig = Rig::new(SRC);
+    let bytes = saved_a1i(&rig);
+    let theorem = rig.number("a1i");
+    assert!(theorem < 0x100);
+    let other = theorem + 0x100;
+    let file = rig.write("high.8xv", &rig.appvar_named(other, &bytes));
+    refused(
+        &rig,
+        &file,
+        PROOF,
+        &format!(
+            "the AppVar is named MP{other:04X} but the proof in it is for a1i, theorem {theorem:04X}"
         ),
     );
 }
