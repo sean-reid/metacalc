@@ -6,6 +6,7 @@
 
 - [Installing](guide/install.md)
 - [Getting started](guide/getting-started.md)
+- [Proving a theorem](guide/proving.md)
 - [Examples](guide/examples.md)
 
 # Libraries
