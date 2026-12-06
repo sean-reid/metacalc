@@ -2,9 +2,10 @@
 # Usage: MC_LIBRARIES=dir test-site-captures.sh
 # Runs site-captures.sh with the real mcemu-shots on the app built from the libraries in
 # MC_LIBRARIES. Checks that it fails, naming the page and the file, for a page link with no capture,
-# a capture no page links, a script that fails and two scripts that make the same capture, and that
-# a good page gets 300 by 204 pixel PNGs, no *.shots files, the same bytes on a second run, and that
-# a page with no script is left alone without the app being assembled.
+# a capture no page links, a script that fails, two scripts that make the same capture, a link form
+# that is not read, a page name with a dot linking another directory, and an app that does not
+# assemble. Checks that a good page gets 300 by 204 pixel PNGs, no *.shots files and the same bytes
+# on a second run, and that a page with no script is left alone without the app being assembled.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -45,7 +46,27 @@ expect capture-without-link "site-captures: p.md does not link p/b.png, which on
 page '![a](p/a.png)'
 printf 'shot a\nf3\nshot b after 9999 idle\n' >"$tmp/guide/p/one.shots"
 expect script-fails "site-captures: p: one.shots failed"
-grep -q 'one.shots' "$tmp/err" || fail "script-fails: the tool's message does not name the script"
+grep -q 'one.shots:[0-9]' "$tmp/err" || fail "script-fails: the tool's message does not name the script and line"
+
+for form in '<img src="p/a.png">' '![a](p/a.png "title")' '![a](./p/a.png)'; do
+	page "$form"
+	printf 'shot a\n' >"$tmp/guide/p/one.shots"
+	expect "unread-link-form" "site-captures: p.md does not link p/a.png, which one.shots made"
+done
+
+rm -rf "$tmp/guide"
+mkdir -p "$tmp/guide/v1.2"
+printf '![a](v1x2/a.png)\n' >"$tmp/guide/v1.2.md"
+printf 'shot a\n' >"$tmp/guide/v1.2/one.shots"
+expect dot-in-page-name "site-captures: v1.2.md does not link v1.2/a.png, which one.shots made"
+
+page '![a](p/a.png)'
+printf 'shot a\n' >"$tmp/guide/p/one.shots"
+if SPASM=$tmp/no-such-assembler sh "$root/scripts/site-captures.sh" "$libs" "$tmp/guide" >/dev/null 2>"$tmp/err"; then
+	fail "no-app: succeeded"
+fi
+grep -q "site-captures: the app did not assemble" "$tmp/err" || fail "no-app: stderr was: $(cat "$tmp/err")"
+echo "ok no-app"
 
 page '![a](p/a.png)'
 printf 'shot a\nnokey\nshot b\n' >"$tmp/guide/p/one.shots"

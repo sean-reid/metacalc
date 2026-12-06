@@ -5,6 +5,8 @@
 # and libdir/stages.list, as make -C app app builds it for a user (SPASM from the environment), and
 # mcemu-shots runs each script of a page in name order at scale 3 and writes its PNGs into
 # guidedir/NAME. The scripts are then deleted. Nothing is assembled when no page has a script.
+# The link form read is ](NAME/x.png) in Markdown and nothing else: an HTML img tag, a link with a
+# title and ./NAME/x.png are not read, so their capture is reported as not linked.
 # Fails, after reporting every fault it found, when a script fails, two scripts of a page make the
 # same PNG, a page links NAME/x.png that no script made, or a script made a PNG the page does not link.
 set -eu
@@ -61,9 +63,11 @@ for name in $pages; do
 		done
 	done
 	rm -f "$dir"/*.shots
-	grep -o "](${name}/[^)]*\\.png)" "$guidedir/$name.md" | sed "s|^](${name}/||; s|)\$||" | sort -u >"$tmp/linked" || true
+	grep -o '\][(][^)]*[.]png[)]' "$guidedir/$name.md" |
+		PREFIX="]($name/" awk 'BEGIN { prefix = ENVIRON["PREFIX"] } index($0, prefix) == 1 { print substr($0, length(prefix) + 1, length($0) - length(prefix) - 1) }' |
+		sort -u >"$tmp/linked" || true
 	while read -r png shots; do
-		grep -qx -e "$png" "$tmp/linked" || fault "$name.md does not link $name/$png, which $shots made"
+		grep -qxF -e "$png" "$tmp/linked" || fault "$name.md does not link $name/$png, which $shots made"
 	done <"$made"
 	while read -r png; do
 		awk -v png="$png" '$1 == png { found = 1 } END { exit !found }' "$made" || fault "$name.md links $name/$png, which no script made"
