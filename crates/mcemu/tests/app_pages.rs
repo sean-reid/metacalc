@@ -628,6 +628,8 @@ mod try_tree;
 mod try_tree_cost;
 #[path = "app_pages/try_tree_go.rs"]
 mod try_tree_go;
+#[path = "app_pages/try_tree_move_cost.rs"]
+mod try_tree_move_cost;
 #[path = "app_pages/try_undo_bad.rs"]
 mod try_undo_bad;
 #[path = "app_pages/try_use.rs"]
