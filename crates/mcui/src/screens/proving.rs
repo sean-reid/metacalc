@@ -305,6 +305,14 @@ impl Proving {
         }
     }
 
+    /// The tree as the screen holds it: each goal's depth and standing, empty before the view has been opened.
+    pub(crate) fn tree_rows(&self) -> Vec<(usize, Standing)> {
+        self.tree_list
+            .iter()
+            .map(|n| (n.depth, n.standing))
+            .collect()
+    }
+
     fn mark_of(&self, pick: &crate::edit::Pick) -> Option<Mark> {
         pick.mark.filter(|_| self.model.marks)
     }

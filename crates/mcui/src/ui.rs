@@ -260,6 +260,16 @@ impl Ui {
         }
     }
 
+    /// The outline the proving screen on top holds, a row for each goal: its depth and standing. Empty for any other screen
+    /// and until the Tree view has been opened.
+    #[doc(hidden)]
+    pub fn tree_rows(&self) -> Vec<(usize, crate::Standing)> {
+        match self.stack.last() {
+            Some(Screen::Proving(screen)) => screen.tree_rows(),
+            _ => Vec::new(),
+        }
+    }
+
     /// Hands back a proof saved earlier; the proving screen of its theorem opens on it. The
     /// status table's count of proofs is taken to include it already.
     pub fn restore_proof(&mut self, proof: SavedProof) -> Result<(), RestoreError> {
