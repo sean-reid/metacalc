@@ -297,9 +297,11 @@ pub fn run(
 }
 
 /// Writes `NAME.png` into `dir` for every shot, making `dir` if it is not there. Every PNG is written
-/// under a temporary name first and renamed once all are written, so a failure leaves a file that
-/// was there as it was; it removes what it made, and the directory if it made it. A shot whose path
-/// is a directory is refused before anything is written.
+/// under a temporary name first, a temporary left by an earlier run being overwritten, and renamed
+/// once all are written. A failure before the first rename leaves a file that was there as it was
+/// and removes what this call made, the directory too if it made it. A rename that fails midway
+/// leaves the PNGs renamed before it in place and removes the temporaries not yet renamed. A shot
+/// whose path is a directory is refused before anything is written.
 pub fn write(dir: &Path, shots: &[Shot]) -> std::io::Result<()> {
     let made = !dir.exists();
     std::fs::create_dir_all(dir)?;
@@ -337,7 +339,8 @@ fn stage(
     for (shot, (_, temp)) in shots.iter().zip(paths) {
         let mut file = std::fs::OpenOptions::new()
             .write(true)
-            .create_new(true)
+            .create(true)
+            .truncate(true)
             .open(temp)?;
         temps.push(temp.clone());
         file.write_all(&shot.png)?;

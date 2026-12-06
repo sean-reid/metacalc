@@ -273,3 +273,29 @@ fn a_shot_that_cannot_be_written_leaves_the_output_directory_as_it_was() {
         assert_eq!(ran.after, ran.before, "{blocked}: the output directory");
     }
 }
+
+#[test]
+fn a_temporary_left_by_a_killed_run_does_not_stop_the_next_run() {
+    let app = app("stale-app");
+    let clean = run_script("stale-clean", "shot a\nf3\nshot b\n", &app, &[], false);
+    assert_eq!(clean.out.code, 0, "{}", clean.out.stderr);
+    let stale = |temp: &str| {
+        run_script_with("stale", "shot a\nf3\nshot b\n", &app, &[], |out| {
+            std::fs::create_dir(out).unwrap();
+            std::fs::write(out.join(temp), vec![0xAA; 200_000]).unwrap();
+        })
+    };
+    for temp in [".a.png.tmp", ".b.png.tmp"] {
+        let ran = stale(temp);
+        assert_eq!(
+            ran.before.as_ref().map(Vec::len),
+            Some(1),
+            "{temp}: planted"
+        );
+        assert_eq!(ran.out.code, 0, "{temp}: {}", ran.out.stderr);
+        assert!(
+            ran.after == clean.after,
+            "{temp}: the PNGs are the clean run's"
+        );
+    }
+}

@@ -31,3 +31,5 @@ mod support;
 mod taps;
 #[path = "shots/usage.rs"]
 mod usage;
+#[path = "shots/waits.rs"]
+mod waits;

@@ -140,8 +140,8 @@ pub const RAM_BANK_B: u8 = 0x81;
 /// The page port 5 shows in bank C inside a reader, fm or kernel call (LIB_SPARE_PAGE in lib/ram.inc).
 pub const SPARE_PAGE: u8 = 3;
 const FLASH_PAGE_SIZE: usize = 0x4000;
-/// T-states a key is held down for, and the longest the machine runs on after its release for the
-/// scan code to clear (five scans of 9.3 ms is 280,000 at 6 MHz).
+/// T-states a key is held down for, and the longest the machine runs on for the OS to forget the
+/// last key (five scans of 9.3 ms is 280,000 at 6 MHz).
 const HOLD: u32 = 120_000;
 const CLEAR_LIMIT: u32 = 2_000_000;
 const SLICE: u32 = 20_000;
@@ -359,14 +359,13 @@ impl Driver {
     }
 
     /// Gives the app `key` as a hand does: held for `HOLD` T-states, then released. The key is up
-    /// again on every way out. Without a `count` the machine then runs on until the OS has cleared
-    /// its last-key byte, and the app is settled if it reached app_wait on the way; `settle` waits
-    /// for the rest. A key `_GetKey` keeps to itself leaves the app as idle as it was.
+    /// again on every way out, and the next tap waits for the OS to forget it before it presses.
+    /// The app is settled if it reached app_wait while the key was down; `settle` waits for the rest.
+    /// A key `_GetKey` keeps to itself leaves the app as idle as it was.
     ///
     /// With a `count` nothing is counted while the key is down. Once it is up the run counts the
-    /// entries of `count.at` and leaves the machine at the `n`th, in the middle of the OS's wait for
-    /// the byte, which the next tap finishes; the app is not settled, so `settle` goes on from there.
-    /// If the app is at rest before the `n`th, the tap fails at once.
+    /// entries of `count.at` and leaves the machine at the `n`th; the app is not settled, so `settle`
+    /// goes on from there. If the app is at rest before the `n`th, the tap fails at once.
     pub fn tap(&mut self, key: &Key, count: Option<Count>) -> Result<(), Fail> {
         self.clear(key)?;
         let mut rest = self.idle && key.silent;
@@ -379,20 +378,6 @@ impl Driver {
         self.m.release_key(key.scan);
         held?;
         let Some(count) = count else {
-            let mut spent = 0;
-            while !self.cleared() {
-                if spent >= CLEAR_LIMIT {
-                    return Err(self.gave_up(format!(
-                        "the OS held {} in {CLEAR_LIMIT} T-states",
-                        key.name
-                    )));
-                }
-                self.run_events(None, SLICE, &mut |_| {
-                    rest = true;
-                    false
-                })?;
-                spent += SLICE;
-            }
             self.idle = rest;
             return Ok(());
         };
