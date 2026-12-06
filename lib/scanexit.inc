@@ -20,28 +20,16 @@ lsc_limit:
 	ld (lsc_f2+2),a
 	jp lsc_loop
 
-; An entry whose number and child bytes lie on both sides of the end of a chunk.
-lsc_eslow:
-	ld a,(lsc_epg)
-	out (7),a
+; The entry at the end of a chunk whose number lies on one page and whose child bytes lie on the next lower one.
+lsc_xs:
 	ld e,(hl)
 	inc hl
 	ld d,(hl)
+	in a,(7)
 	dec a
 	out (7),a
-	ld a,($8000)
-	ld b,a
-	ld a,($8001)
-	ld c,a
-	ex af,af'
-	out (7),a
-	ex af,af'
-	ld hl,$8002
-	ld a,(lsc_epg)
-	dec a
-	ld (lsc_epg),a
-	ld (lsc_ead),hl
-	jp lsc_entry
+	ld hl,$8000
+	jp lsc_bt
 
 ; The rows of an entry that may cross the end of a chunk, 8 bytes read one at a time into lsc_r and
 ; lsc_rnew with their fourth bytes. in: B = the page, HL = the address.
@@ -117,6 +105,7 @@ lsc_leave_blk:
 	inc hl
 	ld (hl),d
 lsc_out:
+	ld ix,(lsc_ixs)
 	ld a,(lsc_p5)
 	out (5),a
 lsc_win_end:

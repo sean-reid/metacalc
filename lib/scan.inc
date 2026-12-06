@@ -356,9 +356,7 @@ lsc_zero:
 	ld bc,SCAN_ARITY_BYTES
 	ldir
 lsc_packed:
-	exx
-	ld h,SCAN_PAGE
-	exx
+	ld (lsc_ixs),ix
 	jp lsc_loop
 lsc_refused:
 	ld a,LIB_SCAN_REFUSED

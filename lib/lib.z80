@@ -411,9 +411,16 @@
 ;                          bytes and the last 64 of the bounce buffer and no other byte of the spare page. Interrupts are off from the copies to the return, and the stack is not
 ;                          used between the port 5 write that maps the spare page and the one that puts
 ;                          the caller's back, in the loop either: bank B shows the library page or the
-;                          caller's RAM by turns, so the loop keeps what it needs in the state block's
-;                          scratch and in the shadow registers, which it leaves destroyed. The scratch it uses is
-;                          lr_bufp, lr_scratch, lr_cn, lr_len and lr_cnt before the window, and in the loop lr_n (the place),
+;                          caller's RAM by turns. The loop maps the section's page once for a stretch of up to 255
+;                          entries, none past the end of the run being walked, of the budget or of the chunk, and
+;                          keeps the entry's address, the count of entries left and the bound (in IX) in registers
+;                          and the two filters in the shadow registers, which it leaves destroyed; it puts the page
+;                          back and writes the place, the budget, the address and the page to the scratch when the
+;                          stretch ends and before an entry is compared. An entry across a chunk's end is a
+;                          stretch of its own, read with the page changed between its number and its child bytes. IX is
+;                          kept in lr_scratch from the copies to the exit. The scratch it uses is
+;                          lr_bufp, lr_scratch, lr_cn, lr_len and lr_cnt before the window, and in the loop lr_scratch
+;                          (IX), lr_cnt (the stretch's length), lr_n (the place),
 ;                          lr_sr (the bound), lr_q (the budget), lr_hdr (the first place and the walk's end), lr_dest
 ;                          (the second position's filter, 3 bytes) with lr_off + 1 (the end of the run being walked), lr_xa (the
 ;                          first position's filter, 3 bytes), lr_sbase and lr_n1 (the entry's page and address),
@@ -424,7 +431,7 @@
 ;                          when it is 80h, or w, or e and m is v. It touches no other byte of the state block, not the
 ;                          descriptor, the record window or the directory cache, and writes the caller's
 ;                          block only at the three exits above. Ports 5 and 7 and the interrupt state
-;                          are the caller's on every exit; IX and IY are kept. The stack goes 4 bytes
+;                          are the caller's on every exit, and so are IX and IY. The stack goes 4 bytes
 ;                          below the return address at the deepest, in the calls the call makes before
 ;                          it maps anything, and none in the loop. A goal that is not whole is
 ;                          found before the first entry is looked at, reading the goal's arities from the

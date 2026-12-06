@@ -2,75 +2,151 @@
 ; page in bank C. Nothing here pushes, pops, calls or returns until lsc_out.
 
 lsc_loop:
-	ld hl,(lsc_n)
-	ld de,(lsc_lim)
+	ld hl,(lsc_lim)
+	ld de,(lsc_n)
 	or a
 	sbc hl,de
 	jp z,lsc_limit
+	ld b,h
+	ld c,l
 	ld hl,(lsc_bud)
 	ld a,h
 	or l
 	ld a,LIB_SCAN_MORE
 	jp z,lsc_leave_blk
+	or a
+	sbc hl,bc
+	add hl,bc
+	jr nc,lsc_m1
+	ld b,h
+	ld c,l
+lsc_m1:
 	ld hl,(lsc_ead)
 	ld a,h
-	cp $BF
-	jr nz,lsc_efast
-	ld a,l
-	cp $FE
-	jp z,lsc_eslow
-lsc_efast:
+	cp $C0
+	jr nz,lsc_nowrap
+	ld hl,$8000
+	ld (lsc_ead),hl
+	ld a,(lsc_epg)
+	dec a
+	ld (lsc_epg),a
+lsc_nowrap:
+	xor a
+	sub l
+	ld l,a
+	ld a,$C0
+	sbc a,h
+	ld h,a
+	srl h
+	rr l
+	srl h
+	rr l
+	or a
+	sbc hl,bc
+	add hl,bc
+	jr nc,lsc_m2
+	ld b,h
+	ld c,l
+lsc_m2:
+	ld a,b
+	or a
+	ld a,c
+	jr z,lsc_m3
+	ld a,255
+lsc_m3:
+	or a
+	jr nz,lsc_m4
+	inc a
+lsc_m4:
+	ld b,a
+	ld (lsc_b0),a
+	ld ix,(lsc_bound)
+	exx
+	ld bc,(lsc_f1)
+	ld a,(lsc_f1+2)
+	ld d,a
+	ld hl,(lsc_f2+1)
+	ld a,(lsc_f2)
+	ld e,a
+	exx
+	ld hl,(lsc_ead)
 	ld a,(lsc_epg)
 	out (7),a
+	ld a,h
+	cp $BF
+	jr nz,lsc_sl
+	ld a,l
+	cp $FE
+	jp z,lsc_xs
+lsc_sl:
 	ld e,(hl)
 	inc hl
 	ld d,(hl)
 	inc hl
-	ld b,(hl)
+lsc_bt:
+	ld a,e
+	sub ixl
+	ld a,d
+	sbc a,ixh
+	jr nc,lsc_sk
+	ld a,(hl)
 	inc hl
 	ld c,(hl)
 	inc hl
+	exx
+	cp $80
+	jr z,lsc_p2
+	cp c
+	jr z,lsc_p2
+	and b
+	cp d
+	jr nz,lsc_rf
+lsc_p2:
+	exx
+	ld a,c
+	exx
+	cp $80
+	jr z,lsc_pt
+	cp e
+	jr z,lsc_pt
+	and l
+	cp h
+	jr nz,lsc_rf
+lsc_pt:
+	exx
+	jr lsc_wb
+lsc_rf:
+	exx
+	djnz lsc_sl
+	jr lsc_wb
+lsc_sk:
+	inc hl
+	inc hl
+	djnz lsc_sl
+lsc_wb:
+	in a,(7)
 	ex af,af'
 	out (7),a
 	ex af,af'
-	ld a,h
-	cp $C0
-	jr nz,lsc_eset
-	ld hl,$8000
-	ld a,(lsc_epg)
-	dec a
 	ld (lsc_epg),a
-lsc_eset:
 	ld (lsc_ead),hl
-lsc_entry:
-	ld hl,(lsc_bound)
-	or a
-	sbc hl,de
-	jp c,lsc_skip
-	jp z,lsc_skip
+	ld a,(lsc_b0)
+	sub b
+	ld c,a
 	ld a,b
-	cp $80
-	jr z,lsc_pos2
-	ld hl,lsc_f1
-	cp (hl)
-	jr z,lsc_pos2
-	inc hl
-	and (hl)
-	inc hl
-	cp (hl)
-	jp nz,lsc_skip
-lsc_pos2:
-	ld a,c
-	cp $80
-	jr z,lsc_try
-	ld hl,lsc_f2
-	cp (hl)
-	jr z,lsc_try
-	inc hl
-	and (hl)
-	inc hl
-	cp (hl)
-	jp nz,lsc_skip
+	ld b,0
+	ld hl,(lsc_n)
+	add hl,bc
+	ld (lsc_n),hl
+	ld hl,(lsc_bud)
+	or a
+	sbc hl,bc
+	ld (lsc_bud),hl
+	or a
+	jp z,lsc_loop
+	exx
+	ld h,SCAN_PAGE
+	exx
 lsc_try:
 	ld (lsc_hit),de
 	ld hl,(lsc_bud)
@@ -403,10 +479,6 @@ lsc_next:
 	out (7),a
 	ex af,af'
 	jr lsc_adv
-lsc_skip:
-	ld hl,(lsc_bud)
-	dec hl
-	ld (lsc_bud),hl
 lsc_adv:
 	ld hl,(lsc_n)
 	inc hl

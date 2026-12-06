@@ -11,6 +11,8 @@ lsc_asrc             .equ lr_scratch
 lsc_gsrc             .equ lr_cn
 lsc_glen             .equ lr_len
 lsc_nsx              .equ lr_cnt
+lsc_b0               .equ lr_cnt
+lsc_ixs              .equ lr_scratch
 lsc_n                .equ lr_n
 lsc_bound            .equ lr_sr
 lsc_bud              .equ lr_q
