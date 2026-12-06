@@ -81,21 +81,26 @@ LSC_COMPARE_UNITS    .equ 8
 #endmacro
 
 ; in: A = a syntax index below the syntax count. out: A = its arity, from the packed table in the
-; caller's RAM at lsc_asrc. Destroys DE and the flags.
+; caller's RAM at lsc_asrc. Destroys DE and the flags. Bit 6 of D carries the odd flag across the
+; address sum; a table in bank B has it clear.
 lsc_ram_arity:
 	ld e,a
-	ld d,0
 	srl e
-	push af
+	ld a,(lsc_asrc+1)
+	ld d,a
+	jr nc,lsc_ram_even
+	set 6,d
+lsc_ram_even:
 	ld a,(lsc_asrc)
 	add a,e
 	ld e,a
-	ld a,(lsc_asrc+1)
-	adc a,d
-	ld d,a
-	pop af
+	jr nc,lsc_ram_addr
+	inc d
+lsc_ram_addr:
+	bit 6,d
+	res 6,d
 	ld a,(de)
-	jr nc,lsc_ram_low
+	jr z,lsc_ram_low
 	rrca
 	rrca
 	rrca

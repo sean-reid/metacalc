@@ -965,6 +965,45 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
 /// the calls the scan makes before it maps anything, and the window, which writes none.
 const STACK_BELOW_RETURN: usize = 4;
 
+/// The bytes of stack a call of lib_scan on `goal` with `block` writes, the driver's return address included.
+fn stack_used(lib: &[u8], block: [u16; 4], goal: &[u8], table: &[u8]) -> (u8, usize) {
+    let mut rig = primed_rig(lib);
+    for (at, byte) in rig.m.ram_page(OS_PAGE).iter_mut().enumerate() {
+        *byte = pattern(OS_PAGE, at);
+    }
+    let s = rig.scan_call(READER, block, goal, Some(table), None);
+    let page = rig.m.ram_page(OS_PAGE).to_vec();
+    let lowest = (0..page.len())
+        .find(|&at| page[at] != pattern(OS_PAGE, at))
+        .unwrap();
+    (s.status, page.len() - lowest)
+}
+
+/// Goals of the shapes that reach lsc_skip_term and lsc_ram_arity by different paths, with the syntax axioms of
+/// the library that have two, one and no children.
+fn stack_shapes(host: &Host) -> Vec<(&'static str, Vec<u8>)> {
+    let of = |n: u8| host.arities.iter().position(|&a| a == n).unwrap() as u8;
+    let (two, one, zero) = (of(2), of(1), of(0));
+    vec![
+        (
+            "two children, the first a node with a child",
+            vec![two, one, 0x80, 0x81],
+        ),
+        (
+            "two children, the first a node with none",
+            vec![two, zero, 0x81],
+        ),
+        ("two children, the first a variable", vec![two, 0x80, 0x81]),
+        (
+            "two children, the first an unknown",
+            vec![two, 0xFF, 5, 0x81],
+        ),
+        ("one child, a node", vec![one, zero]),
+        ("one child, a variable", vec![one, 0x80]),
+        ("a variable root", vec![0x80]),
+    ]
+}
+
 #[test]
 fn the_stack_goes_exactly_as_deep_as_the_header_says() {
     let (bytes, host) = small();
@@ -972,80 +1011,58 @@ fn the_stack_goes_exactly_as_deep_as_the_header_says() {
     let goal = goal_of(&host, 77, 5);
     let none: Vec<_> = (0..parse(NO_TREES).stmts.len() as u32).collect();
     let no_trees = mcpack::library::pack_kernel(&parse(NO_TREES), &none).unwrap();
-    let mut worst = (0, "");
+    let mut worst = (0, String::new());
     let walk = host.walk(&goal).len() as u16;
-    for (what, lib, block, table, status) in [
-        (
-            "found",
-            &bytes,
-            [0u16, bound, 400, READER.arities],
-            &host.arities,
-            ST_OK,
-        ),
-        (
-            "more",
-            &bytes,
-            [0, bound, 1, READER.arities],
-            &host.arities,
-            ST_MORE,
-        ),
-        (
-            "end",
-            &bytes,
-            [walk, bound, 1, READER.arities],
-            &host.arities,
-            ST_END,
-        ),
-        (
-            "end, walked",
-            &bytes,
-            [0, 0, u16::MAX, READER.arities],
-            &host.arities,
-            ST_END,
-        ),
-        (
-            "index",
-            &bytes,
-            [0, 9000, 4, READER.arities],
-            &host.arities,
-            ST_INDEX,
-        ),
-        (
-            "bad arguments",
-            &bytes,
-            [0, bound, 0, READER.arities],
-            &host.arities,
-            ST_ARG,
-        ),
-    ] {
-        let mut rig = primed_rig(lib);
-        for (at, byte) in rig.m.ram_page(OS_PAGE).iter_mut().enumerate() {
-            *byte = pattern(OS_PAGE, at);
-        }
-        let s = rig.scan_call(READER, block, &goal, Some(table), None);
-        assert_eq!(s.status, status, "{what}");
-        let page = rig.m.ram_page(OS_PAGE).to_vec();
-        let lowest = (0..page.len())
-            .find(|&at| page[at] != pattern(OS_PAGE, at))
-            .unwrap();
-        let used = page.len() - lowest;
+    let mut seen = |what: &str, got: (u8, usize), status: u8| {
+        assert_eq!(got.0, status, "{what}");
         println!(
-            "{what}: status {}, {used} bytes of stack, the driver's return address included",
-            s.status
+            "{what}: status {}, {} bytes of stack, the driver's return address included",
+            got.0, got.1
         );
-        if used > worst.0 {
-            worst = (used, what);
+        if got.1 > worst.0 {
+            worst = (got.1, what.to_string());
+        }
+        assert!(
+            got.1 - 2 <= STACK_BELOW_RETURN,
+            "bytes below the return address, {what}"
+        );
+    };
+    for (what, block, status) in [
+        ("found", [0u16, bound, 400, READER.arities], ST_OK),
+        ("more", [0, bound, 1, READER.arities], ST_MORE),
+        ("end", [walk, bound, 1, READER.arities], ST_END),
+        ("end, walked", [0, 0, u16::MAX, READER.arities], ST_END),
+        ("index", [0, 9000, 4, READER.arities], ST_INDEX),
+        ("bad arguments", [0, bound, 0, READER.arities], ST_ARG),
+    ] {
+        seen(
+            what,
+            stack_used(&bytes, block, &goal, &host.arities),
+            status,
+        );
+    }
+    let shapes = stack_shapes(&host);
+    assert_eq!(shapes.len(), 7);
+    for (shape, goal) in &shapes {
+        for (what, block, status) in [
+            ("found", [0u16, bound, 400, READER.arities], ST_OK),
+            ("more", [0, bound, 1, READER.arities], ST_MORE),
+        ] {
+            let got = stack_used(&bytes, block, goal, &host.arities);
+            let status = if goal == &[0x80] { ST_OK } else { status };
+            assert_eq!(
+                got.1 - 2,
+                STACK_BELOW_RETURN,
+                "bytes below the return address, {shape}, {what}"
+            );
+            seen(&format!("{shape}, {what}"), got, status);
         }
     }
-    let mut rig = primed_rig(&no_trees);
-    rig.scan_call(READER, [0, 1, 1, READER.arities], &[0x80], Some(&[]), None);
+    let got = stack_used(&no_trees, [0, 1, 1, READER.arities], &[0x80], &[]);
+    println!("no trees: status {}, {} bytes of stack", got.0, got.1);
+    assert!(got.1 - 2 <= STACK_BELOW_RETURN);
     println!("deepest: {worst:?}");
-    assert_eq!(
-        worst.0 - 2,
-        STACK_BELOW_RETURN,
-        "bytes below the return address, at {}",
-        worst.1
-    );
+    assert_eq!(worst.0 - 2, STACK_BELOW_RETURN);
 }
 
 pub fn row_at(bytes: &[u8], host: &Host) -> usize {
