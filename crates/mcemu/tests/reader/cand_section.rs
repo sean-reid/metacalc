@@ -141,13 +141,14 @@ fn each_damage_of_the_section_is_refused_at_open_beside_the_undamaged_library() 
     ];
     let mut refused = 0;
     for (what, bytes) in cases {
-        let (mut rig, status, _) = both(&bytes);
+        let (mut rig, status, host) = both(&bytes);
         let want = match what {
             "the undamaged library" => ST_OK,
             "a count at the assertion count" => ST_OK,
             _ => ST_SECTION,
         };
         assert_eq!(status, want, "{what}");
+        assert_eq!(host, want == ST_OK, "{what}: the host decoder's verdict");
         if status == ST_OK {
             assert_eq!(rig.sections().1 & HAVE_CAND, HAVE_CAND, "{what}");
         } else {
