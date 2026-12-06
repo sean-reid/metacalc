@@ -46,9 +46,10 @@ On any failure nothing is written to standard output or to -o.";
 /// Writes the `$p` statement of a proof saved from the calculator
 ///
 /// The file is the variable file TI Connect CE saves from the calculator's RAM, holding the one
-/// AppVar MPnnnn that Try leaves. The library and the database are the library's .mclib and the
-/// .mm that `mcpack export` writes from it. The proof is replayed, finished, and checked by the
-/// reference verifier in the database before the statement is written to standard output or -o.
+/// AppVar MPnnnn of a proof saved on the calculator. The library and the database are the
+/// library's .mclib and the .mm that `mcpack export` writes from it. The proof is replayed,
+/// finished, and checked by the reference verifier in the database before the statement is
+/// written to standard output or -o.
 #[derive(Parser)]
 #[command(name = "mcexport", version, after_help = EXITS)]
 struct Cli {
@@ -128,13 +129,14 @@ fn model(cli: &Cli) -> Result<Exported, Refusal> {
 
     let appvar = tifile::parse(&read(&cli.file)?)
         .map_err(|e| file(format!("{}: {e}", cli.file.display())))?;
-    let (trial, _) = Trial::open(catalog.clone(), &appvar.data).map_err(|e| match e {
-        mcedit::Error::Saved(why) => proof(refusal::saved(&why, &appvar.data, crc, &db)),
-        other => proof(format!(
-            "the theorem cannot be started: {}",
-            refusal::error(&other, &db)
-        )),
-    })?;
+    let (trial, _) =
+        Trial::open(catalog.clone(), Trial::saved_steps(&appvar.data)).map_err(|e| match e {
+            mcedit::Error::Saved(why) => proof(refusal::saved(&why, &appvar.data, crc, &db)),
+            other => proof(format!(
+                "the theorem cannot be started: {}",
+                refusal::error(&other, &db)
+            )),
+        })?;
     let theorem = trial.session().theorem();
     if catalog.number(theorem) != Some(usize::from(appvar.number)) {
         return Err(proof(format!(

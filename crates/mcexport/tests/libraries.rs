@@ -10,6 +10,9 @@ use std::time::Instant;
 /// Every this many exported statements go to the sample, and every one the finish completed.
 const SAMPLE_EVERY: usize = 50;
 
+/// Every this many exported statements, counting from the first, are given again padded to 304 bytes.
+const PAD_EVERY: usize = 50;
+
 /// What the command did with each theorem of a library whose own proof the model replayed.
 #[derive(Default)]
 struct Tally {
@@ -33,6 +36,10 @@ struct Tally {
     sampled: usize,
     /// Statements of the sample's database that are not the library's own.
     differing: usize,
+    /// Every this many exported proofs, saved again as the calculator holds it while Try is open.
+    padded: usize,
+    /// Proofs of the sample that already have 96 steps, so there is nothing to pad.
+    full: usize,
     /// The seconds the command spent, in total.
     command: f64,
 }
@@ -116,7 +123,34 @@ fn sweep(name: &str) -> Tally {
         if opened.finish().assigns > 0 {
             tally.completed.push(label.clone());
         }
-        statements.push((label.clone(), String::from_utf8(out).unwrap()));
+        let statement = String::from_utf8(out).unwrap();
+        if tally.exported.len() % PAD_EVERY == 0 {
+            if bytes.len() == 304 {
+                tally.full += 1;
+            } else {
+                let mut open = bytes.clone();
+                open.extend((0..304 - bytes.len()).map(|i| if i % 2 == 0 { 0xa5 } else { 0x5a }));
+                assert_eq!(open.len(), 304);
+                assert!(open[bytes.len()..].iter().all(|&b| b != 0));
+                std::fs::write(
+                    &paths[0],
+                    write_appvar(&format!("MP{number:04X}"), &open).unwrap(),
+                )
+                .unwrap();
+                let (mut out, mut err) = (Vec::new(), Vec::new());
+                let code = mcexport::run(args, &mut out, &mut err);
+                let err = String::from_utf8_lossy(&err);
+                assert_eq!(code, OK, "{name} {label}: padded to 304 bytes: {err}");
+                assert_eq!(err, "", "{name} {label}: padded");
+                assert_eq!(
+                    String::from_utf8(out).unwrap(),
+                    statement,
+                    "{name} {label}: padded"
+                );
+                tally.padded += 1;
+            }
+        }
+        statements.push((label.clone(), statement));
         tally.exported.push(label);
     }
     let spliced = splice_all(&text, &statements.iter().collect::<Vec<_>>());
@@ -195,15 +229,15 @@ fn labels(refused: &BTreeMap<u8, Vec<String>>, code: u8) -> Vec<&str> {
 fn every_theorem_the_model_replays_is_exported_and_verified_or_refused_as_drive_predicts() {
     let started = Instant::now();
     let mut seen = [0usize; 6];
-    for (name, theorems, exported, completed, caps, stuck, sampled) in [
-        ("prop", 756, 756, 2, 0, 0, 18),
-        ("pred", 1127, 1127, 42, 0, 0, 62),
-        ("ring", 3051, 3037, 477, 12, 2, 524),
+    for (name, theorems, exported, completed, caps, stuck, sampled, padded, full) in [
+        ("prop", 756, 756, 2, 0, 0, 18, 16, 0),
+        ("pred", 1127, 1127, 42, 0, 0, 62, 23, 0),
+        ("ring", 3051, 3037, 477, 12, 2, 524, 61, 0),
     ] {
         let begun = Instant::now();
         let t = sweep(name);
         println!(
-            "{name}: {} theorems, {} exported and verified ({} completed by the finish), {} caps, {} stuck, refused {:?}, {} sampled, command {:.1}s, sweep {:.1}s",
+            "{name}: {} theorems, {} exported and verified ({} completed by the finish), {} caps, {} stuck, refused {:?}, {} sampled, {} padded, {} already full, command {:.1}s, sweep {:.1}s",
             t.theorems,
             t.exported.len(),
             t.completed.len(),
@@ -214,6 +248,8 @@ fn every_theorem_the_model_replays_is_exported_and_verified_or_refused_as_drive_
                 .map(|(c, l)| (*c, l.len()))
                 .collect::<Vec<_>>(),
             t.sampled,
+            t.padded,
+            t.full,
             t.command,
             begun.elapsed().as_secs_f64()
         );
@@ -231,6 +267,13 @@ fn every_theorem_the_model_replays_is_exported_and_verified_or_refused_as_drive_
         assert_eq!(t.caps.len(), caps, "{name}: caps");
         assert_eq!(t.stuck.len(), stuck, "{name}: stuck");
         assert_eq!(t.sampled, sampled, "{name}: sampled");
+        assert_eq!(t.padded, padded, "{name}: padded to 304 bytes");
+        assert_eq!(t.full, full, "{name}: already 96 steps");
+        assert_eq!(
+            t.padded + t.full,
+            t.exported.len().div_ceil(PAD_EVERY),
+            "{name}: every {PAD_EVERY}th"
+        );
         assert_eq!(
             t.differing, sampled,
             "{name}: statements the sample changes"
