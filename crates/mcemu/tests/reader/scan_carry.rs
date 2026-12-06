@@ -94,7 +94,7 @@ fn a_table_past_a_low_byte_carry_gives_the_models_hits_and_the_exact_stack() {
                 continue;
             }
             let (root, first) = (usize::from(goal[0]), usize::from(goal[1]));
-            let past = root >= FIRST_PAST && first >= FIRST_PAST && first < 0x80;
+            let past = root >= FIRST_PAST && (FIRST_PAST..0x80).contains(&first);
             let want = model_hits(&catalog, &syntax, &goal, usize::from(bound));
             assert_eq!(
                 want,
