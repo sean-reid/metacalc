@@ -1,0 +1,49 @@
+# Each script starts on a fresh app where Aply refuses every row, so it checks prop first.
+limit 600000000
+f2
+limit 60000000
+f1
+enter
+f2
+ln
+1
+)
+enter
+shot theorem
+f4
+shot try
+down 2
+shot try-mpd
+enter
+shot unknown
+f2
+shot hyps
+enter
+shot used
+f4
+shot undone
+f2
+enter
+enter
+shot finished
+clear
+f4
+shot kept
+clear 2
+f2
+math
+log
+prgm
+7
+div
+shot ancom-find
+down 2
+enter
+f4
+shot ancom-try
+enter
+shot ancom-first
+enter
+shot ancom-second
+enter
+shot ancom-finished

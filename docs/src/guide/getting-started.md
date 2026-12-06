@@ -10,7 +10,7 @@ When you start the app you see the libraries, and prop is selected.
 
 ![The Libraries screen: prop, pred and ring each marked with a question mark, My proofs with 0, and the keys Open, Run and Info.](getting-started/libraries.png)
 
-Pred is predicate calculus with equality and ring is ring theory. The question mark means nothing in that library is checked yet. My proofs holds the proofs you write, and there are none yet.
+Pred is predicate calculus with equality and ring is ring theory. The question mark means nothing in that library is checked yet. My proofs reads 0, and opening it shows "Not available yet".
 
 Press `ZOOM`, the key under Info.
 
@@ -98,4 +98,4 @@ Open prop again with `ENTER`.
 
 ## Where next
 
-[Examples](examples.md) shows eight proofs as goal trees. A page on proving follows.
+[Examples](examples.md) shows eight proofs as goal trees. [Proving a theorem](proving.md) proves syl by keys.
