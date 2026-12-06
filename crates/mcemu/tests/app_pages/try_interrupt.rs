@@ -257,7 +257,8 @@ fn landings(real: bool) {
     assert_eq!(goal, 0);
     assert_eq!(
         then_scan(&mut w, goal, &was, "a fresh Try after a scan left").0,
-        0
+        1,
+        "the bare run's first entry fits, so the first slice finds it"
     );
     follow_scan(&mut w.list, "the scan of the fresh Try");
 
