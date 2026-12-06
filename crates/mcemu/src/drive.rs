@@ -5,12 +5,14 @@ use crate::{Machine, Reached, Stop};
 use std::fmt;
 
 /// The address of `name` in the text of a build's label file, `name = $4A3C` a line, compared
-/// without regard to case.
+/// without regard to case. A line whose value is not `$hhhh` is skipped.
 pub fn find_label(labels: &str, name: &str) -> Option<u16> {
     labels.lines().find_map(|line| {
         let (key, value) = line.split_once(" = ")?;
-        key.eq_ignore_ascii_case(name)
-            .then(|| u16::from_str_radix(&value[1..], 16).unwrap())
+        if !key.eq_ignore_ascii_case(name) {
+            return None;
+        }
+        u16::from_str_radix(value.strip_prefix('$')?, 16).ok()
     })
 }
 

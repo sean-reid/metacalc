@@ -100,6 +100,30 @@ fn a_label_file_without_a_label_the_run_needs_fails_on_the_line_that_needs_it() 
     assert_eq!(ran.after, None);
 }
 
+#[test]
+fn a_label_line_with_a_value_that_is_not_an_address_is_skipped_not_a_panic() {
+    let app = app("bad-label-app");
+    let labels = without(&built::plain().labels, "app_wait");
+    for bad in ["$zz", "", "$12345", "\u{e9}1", "1234", "$"] {
+        let dir = scratch("bad-label");
+        let file = dir.join("bad.lab");
+        std::fs::write(&file, format!("{labels}app_wait = {bad}\n")).unwrap();
+        let ran = run_script(
+            "bad-label-run",
+            "shot a\n",
+            &app,
+            &["--labels", file.to_str().unwrap()],
+            false,
+        );
+        assert_failed(&ran, 1, "the label file has no app_wait\n");
+        assert!(
+            !ran.out.stderr.contains("panicked"),
+            "{bad:?}: {}",
+            ran.out.stderr
+        );
+    }
+}
+
 /// The size of the PNG in `bytes`, from its IHDR.
 fn size(bytes: &[u8]) -> (u32, u32) {
     assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
