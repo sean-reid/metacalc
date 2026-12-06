@@ -3,7 +3,7 @@
 # Checks that build-site.sh refuses an existing site directory, a missing or empty table, an index
 # without exactly one of each marker line and a missing generated page, all before mdbook runs. Then
 # builds a small book with mdbook and checks the generated page and table replace the placeholders
-# and that a repeated id fails the build.
+# and that a repeated id fails the build and that a guide page showing an image nothing makes fails it.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -91,3 +91,9 @@ cp "$tmp/guide.good" "$guidepage"
 sed '/guide\/examples/d' "$tmp/docs/src/SUMMARY.md" >"$tmp/summary"
 cp "$tmp/summary" "$tmp/docs/src/SUMMARY.md"
 expect missing-guide "examples.html was not built" "$tmp/site"
+rm -rf "$tmp/site"
+
+cp "$tmp/guide.good" "$guidepage"
+printf '# Summary\n\n- [Examples](guide/examples.md)\n- [Pictures](guide/pictures.md)\n- [Libraries](libraries/index.md)\n  - [Prop](libraries/prop.md)\n' >"$tmp/docs/src/SUMMARY.md"
+printf '# Pictures\n\n![gone](pictures/gone.png)\n' >"$tmp/docs/src/guide/pictures.md"
+expect dead-image "guide/pictures.html shows pictures/gone.png, which is not in the book" "$tmp/site"
