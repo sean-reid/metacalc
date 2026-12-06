@@ -58,7 +58,7 @@ Press `CLEAR` to go back to the theorem. Press `TRACE`, the key under Try, to se
 
 ![The finished screen again: 0 open, Proof finished and the conclusion ⊢ (φ → χ).](proving/kept.png)
 
-`ZOOM`, the key under Auto, and `GRAPH`, the key under Tree, show the notice "Not available yet".
+`ZOOM`, the key under Auto, shows the notice "Not available yet".
 
 ## A second proof
 
