@@ -16,6 +16,7 @@ use mcui::Key;
 use mcui::canvas::{Canvas, ROW};
 use std::path::PathBuf;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The library of these tests: `ax-mp`, `ax-1`, the rule `g1`, `ax-id2`, `a1i` and `tnv`.
 fn statements() -> String {
@@ -95,13 +96,42 @@ fn steps_of(bytes: &[u8]) -> usize {
     steps
 }
 
+/// The AppVar of the proof while Try is on screen, as the calculator makes it: 304 bytes, the header counting the steps
+/// the keys made and the sum covering the header and those steps. Returns the name, the bytes and the steps.
+fn open_form(w: &mut Walker, n: usize) -> (String, Vec<u8>, usize) {
+    assert!(appvar(w, "MCWORK").is_some(), "Try is still open");
+    let name = log_name(n);
+    let (_, bytes) = appvar(w, &name).expect("the AppVar is there");
+    assert_eq!(bytes.len(), 304, "the AppVar is as the OS made it");
+    let steps = usize::from(u16::from_le_bytes([bytes[12], bytes[13]]));
+    assert!(16 + 3 * steps < 304, "{steps} steps leave a tail");
+    let sum = bytes[..14]
+        .iter()
+        .chain(&bytes[16..16 + 3 * steps])
+        .fold(0u16, |acc, &b| acc.wrapping_add(u16::from(b)));
+    assert_eq!(
+        sum.to_le_bytes(),
+        bytes[14..16],
+        "the sum is the trimmed form's"
+    );
+    let mut tail: Vec<u8> = bytes[16 + 3 * steps..].to_vec();
+    tail.sort_unstable();
+    tail.dedup();
+    println!("tail after {steps} steps holds the byte values {tail:02x?}");
+    (name, bytes, steps)
+}
+
 /// A directory of the test's files, removed when it goes.
 struct Dir(PathBuf);
 
 impl Dir {
     fn new(tag: &str) -> Dir {
-        let dir = std::env::temp_dir().join(format!("mcemu-export-{}-{tag}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "mcemu-export-{}-{}-{tag}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         Dir(dir)
     }
@@ -198,6 +228,133 @@ fn a1i_finished(real: bool) {
     verified(&text, "a1i", &ran.out);
 }
 
+/// Saved with Try still open, the 304-byte AppVar gives the statement the trimmed one gives.
+fn a1i_finished_saved_open(real: bool) {
+    let (mut w, n) = settled_try(real, "a1i");
+    aply(&mut w, n, "ax-mp");
+    aply(&mut w, n, "ax-1");
+    use_hyp(&mut w, 0, ENTER, Key::Enter);
+    assert_eq!(live_frame(&mut w)[FRAME_GOAL], 0xFF, "no goal is open");
+    says(&mut w, &[(1, "Proof finished")]);
+    let (name, open, steps) = open_form(&mut w, n);
+    assert_eq!(steps, 3);
+    let tail = &open[16 + 3 * steps..];
+    let fill = if real { 0x00 } else { 0xA5 };
+    assert!(
+        tail.iter().all(|&b| b == fill),
+        "the OS left {fill:02X}h under a new variable"
+    );
+    let (ran, text) = export("a1i-open", &name, &open);
+    assert_eq!((ran.code, ran.out.as_str(), ran.err.as_str()), (0, A1I, ""));
+    verified(&text, "a1i", &ran.out);
+    let (name, trimmed) = leave(&mut w, n);
+    assert_eq!(steps_of(&trimmed), 3);
+    assert_eq!(
+        trimmed,
+        open[..25],
+        "leaving cuts the tail and nothing else"
+    );
+    let (again, _) = export("a1i-trimmed", &name, &trimmed);
+    assert_eq!(
+        (again.code, again.out.as_str(), again.err.as_str()),
+        (0, A1I, "")
+    );
+}
+
+const ONE_OPEN: &str = "the proof is not finished: 1 goal is open\n|- ph\n";
+
+/// A goal still open, saved with Try on screen.
+fn a1i_open_saved_open(real: bool) {
+    let (mut w, n) = settled_try(real, "a1i");
+    aply(&mut w, n, "ax-mp");
+    aply(&mut w, n, "ax-1");
+    let (name, open, steps) = open_form(&mut w, n);
+    assert_eq!(steps, 2);
+    let (ran, _) = export("open-open", &name, &open);
+    assert_eq!(
+        (ran.code, ran.out.as_str()),
+        (mcexport::PROOF, ""),
+        "{}",
+        ran.err
+    );
+    assert_eq!(ran.err, ONE_OPEN);
+}
+
+/// After an Undo the tail holds the step it took off, and the proof is refused for its open goal, not for a sum.
+fn a1i_open_after_undo(real: bool) {
+    let (mut w, n) = settled_try(real, "a1i");
+    aply(&mut w, n, "ax-mp");
+    aply(&mut w, n, "ax-1");
+    let (_, before, steps) = open_form(&mut w, n);
+    assert_eq!(steps, 2);
+    let taken = before[16 + 3..16 + 6].to_vec();
+    assert_eq!(undo_settled(&mut w, "Undo"), 1);
+    let (name, open, steps) = open_form(&mut w, n);
+    assert_eq!(steps, 1);
+    assert_eq!(
+        open[16 + 3..16 + 6],
+        taken[..],
+        "the tail holds the step Undo took off"
+    );
+    let (ran, _) = export("undo-open", &name, &open);
+    assert_eq!(
+        (ran.code, ran.out.as_str()),
+        (mcexport::PROOF, ""),
+        "{}",
+        ran.err
+    );
+    assert_eq!(
+        ran.err,
+        "the proof is not finished: 2 goals are open\n|- ?0\n|- ( ?0 -> ( ps -> ph ) )\n"
+    );
+}
+
+/// Undo for the app and the model, the replay's pending frames titled from this library. Returns the frames the app drew.
+#[track_caller]
+fn undo_by(w: &mut Walker, what: &str) -> usize {
+    w.list.ui.press(Key::F4);
+    w.list.log.push(Key::F4);
+    let want = w.list.shown();
+    w.tap(F4);
+    let lib = lib_of(built());
+    settled_phases_of(w, &want, what, &|n| lib.label(n).to_string())
+        .1
+        .len()
+}
+
+/// Two steps too many, undone, then the proof finished: the tail's first step is one an Undo took off, and the
+/// statement is the three counted steps'.
+fn a1i_finished_after_undo(real: bool) {
+    let (mut w, n) = settled_try(real, "a1i");
+    aply(&mut w, n, "ax-mp");
+    aply(&mut w, n, "ax-1");
+    aply(&mut w, n, "ax-mp");
+    aply(&mut w, n, "ax-mp");
+    let (_, before, steps) = open_form(&mut w, n);
+    assert_eq!(steps, 4);
+    let taken = before[16 + 9..16 + 12].to_vec();
+    assert_eq!(
+        taken[1..],
+        before[16 + 1..16 + 3],
+        "the fourth step applies ax-mp as the first does"
+    );
+    assert_eq!(undo_by(&mut w, "the first Undo"), 1, "by the copy");
+    assert!(undo_by(&mut w, "the second Undo") > 1, "by replay");
+    use_hyp(&mut w, 0, ENTER, Key::Enter);
+    assert_eq!(live_frame(&mut w)[FRAME_GOAL], 0xFF, "no goal is open");
+    says(&mut w, &[(1, "Proof finished")]);
+    let (name, open, steps) = open_form(&mut w, n);
+    assert_eq!(steps, 3);
+    assert_eq!(
+        open[25..28],
+        taken[..],
+        "the tail starts with the step Undo took off"
+    );
+    let (ran, text) = export("a1i-undone", &name, &open);
+    assert_eq!((ran.code, ran.out.as_str(), ran.err.as_str()), (0, A1I, ""));
+    verified(&text, "a1i", &ran.out);
+}
+
 /// Stopped after the first Aply, with the unknown and the other half of ax-mp open.
 fn a1i_open(real: bool) {
     let (mut w, n) = settled_try(real, "a1i");
@@ -238,4 +395,8 @@ both! {
     export_stub, export_real, a1i_finished;
     open_stub, open_real, a1i_open;
     unbound_stub, unbound_real, tnv_not_valid_yet;
+    saved_open_stub, saved_open_real, a1i_finished_saved_open;
+    unfinished_open_stub, unfinished_open_real, a1i_open_saved_open;
+    undone_open_stub, undone_open_real, a1i_open_after_undo;
+    undone_finished_stub, undone_finished_real, a1i_finished_after_undo;
 }
