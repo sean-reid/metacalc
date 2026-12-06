@@ -58,6 +58,12 @@ pub fn pin(what: &str, measured: u32, pinned: u32) {
     );
 }
 
+/// The bound on a call. Main asserted "under 10 ms" for one goal at a budget of 16 assertions, half the screen's;
+/// at the screen's budget a call takes what its 32 compares take. The rule that holds for the screen is that a key
+/// waits at most one idle call, whose worst is pinned on the reference ROM in app_pages/try_scan_cost.rs
+/// (LONGEST_OVER_LIST). Here the longest calls measured are pinned and the ceiling computed from the worst entry
+/// and the worst compare is printed; the measured calls must be at or under it, which fails if a compare gets
+/// dearer than the worst compare measured.
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
 fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
@@ -368,11 +374,10 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
         }
     }
 
-    // A call spends at most 256 units with the interrupts off, so it costs the fixed part of a goal of 192
-    // bytes plus 256 refused entries at the worst cost of one, or 32 compares at the worst compare, whichever
-    // is larger: 152 ms at 6 MHz. A compare that fits runs the whole tree, so the worst compare is the
-    // longest one over every assertion of ring taken as the goal that is its own conclusion. The longest
-    // call the survey makes is 55 ms.
+    // The ceiling of a call is the fixed part of a goal of 192 bytes plus the larger of 256 refused entries at
+    // the worst cost of one and 32 compares at the worst compare. A compare that fits runs the whole tree, so
+    // the worst compare is the longest one over every assertion of ring taken as the goal that is its own
+    // conclusion.
     let fixed_192 = {
         let one = eg.scan_once(&big, 0, 0, 1).out.tstates - base;
         one - leave(&mut eg, &big, 0, 0, 1)
@@ -420,14 +425,9 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
         longest_survey,
         330_460,
     );
-    pin("what 256 units can buy", ceiling, 916_810);
     assert!(
         longest_survey.max(longest_walk) <= ceiling,
         "a call at 256 units cost {} T-states, past the {ceiling} 256 units can buy",
         longest_survey.max(longest_walk)
-    );
-    assert!(
-        ceiling <= 160 * 6_000,
-        "256 units can buy {ceiling} T-states, over 160 ms at 6 MHz"
     );
 }
