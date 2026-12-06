@@ -224,11 +224,13 @@ fn an_assertion_with_no_tree_is_skipped_and_the_next_groups_header_is_not_read_a
         let mut bytes = good.clone();
         bytes[start..end].fill(0xFE);
         let got = status_at(&bytes, &host, m, &goal);
-        assert!(
-            matches!(got.0, 11 | 12) && got.1 == 1,
-            "group {m} with no tree is looked at and passed: {got:?}"
+        let last = usize::from(host.place(&goal, m)) + 1 == host.walk(&goal).len();
+        assert_eq!(
+            (got.0, got.1),
+            (if last { 12 } else { 11 }, 1),
+            "group {m} with no tree is looked at and passed, last in the walk: {last}"
         );
         tried += 1;
     }
-    assert!(tried >= 3, "{tried} groups tried");
+    assert_eq!(tried, 13, "groups tried");
 }
