@@ -993,6 +993,7 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
             "the descriptor"
         );
     }
+    assert_eq!(refused_open, 0, "no damaged byte makes the open refuse");
     println!(
         "answers {answers:?}, refused at open {refused_open}, groups the walk compares hit {groups_read}"
     );
