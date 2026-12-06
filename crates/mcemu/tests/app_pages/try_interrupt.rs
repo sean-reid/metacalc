@@ -1,7 +1,6 @@
 //! The Try screen's candidate scan under what interrupts it, through the shell, every frame against the host model with
-//! `set_filling` for the rows found so far. The library puts two hundred theorems that fit no goal before the rules, so a
-//! goal's first row comes after the scan's sixth slice and the list fills over a hundred and fifty more. Each body runs on the stub OS
-//! and, ignored, on the reference OS.
+//! `set_filling` for the rows found so far. The library's 150 bare rules fit every goal, so a goal's first row comes in the first slice and the
+//! list fills over a hundred and fifty more. Each body runs on the stub OS and, ignored, on the reference OS.
 
 use crate::app::*;
 use crate::shellrig::*;

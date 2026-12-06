@@ -1,8 +1,8 @@
 //! The cursor of the Try screen's candidate list, through the shell: every arrow from the top, the middle, the last row
 //! found and the 200th, settled and while the list fills, each frame the model's with its list cut to the rows found
-//! and the blit sending exactly the rows the partial draw wrote (app/src/screen_try_part.inc). The library puts
-//! two hundred theorems that fit no goal before the rules, so that a goal's first hit comes after the scan's sixth slice,
-//! and holds goals of one and two rows. Each body runs on the stub OS and, ignored, on the reference OS.
+//! and the blit sending exactly the rows the partial draw wrote (app/src/screen_try_part.inc). A thousand rules that the bytes of `b3`'s goal refuse
+//! stand in front of it, so its first row comes in the fourth slice, and the library holds goals of one and two rows.
+//! Each body runs on the stub OS and, ignored, on the reference OS.
 
 use crate::app::*;
 use crate::frame_rig::Mask;
