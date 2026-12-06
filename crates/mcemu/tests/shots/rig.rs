@@ -1,10 +1,14 @@
 //! Running the binary on a script in a directory of its own, and what it left behind.
 
+use crate::built::Built;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const BIN: &str = env!("CARGO_BIN_EXE_mcemu-shots");
+
+/// The checked-in sample script.
+pub const SAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/shots/a1i.shots");
 
 pub struct Out {
     pub code: i32,
@@ -18,6 +22,14 @@ pub fn scratch(name: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
+}
+
+/// `built` written as `metacalc.8xk` beside its `metacalc.lab`, in a scratch directory named `name`.
+pub fn install(name: &str, built: &Built) -> PathBuf {
+    let dir = scratch(name);
+    std::fs::write(dir.join("metacalc.8xk"), &built.file).unwrap();
+    std::fs::write(dir.join("metacalc.lab"), &built.labels).unwrap();
+    dir.join("metacalc.8xk")
 }
 
 pub fn run<S: AsRef<OsStr>>(args: &[S]) -> Out {

@@ -5,49 +5,8 @@ use crate::built;
 use crate::rig::*;
 use std::path::{Path, PathBuf};
 
-const SAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/shots/a1i.shots");
-
 fn prop() -> PathBuf {
-    let dir = scratch("sample-app");
-    let prop = built::shipped("prop");
-    std::fs::write(dir.join("metacalc.8xk"), &prop.file).unwrap();
-    std::fs::write(dir.join("metacalc.lab"), &prop.labels).unwrap();
-    dir.join("metacalc.8xk")
-}
-
-fn shot_names(text: &str) -> Vec<String> {
-    mcemu::script::parse(text)
-        .expect("the sample parses")
-        .into_iter()
-        .filter_map(|l| match l.step {
-            mcemu::script::Step::Shot { name, .. } => Some(name),
-            _ => None,
-        })
-        .collect()
-}
-
-#[test]
-#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib>"]
-fn the_sample_writes_a_png_for_every_shot_and_no_two_are_the_same_screen() {
-    let app = prop();
-    let text = std::fs::read_to_string(SAMPLE).unwrap();
-    let names = shot_names(&text);
-    assert_eq!(names.len(), 9, "the sample's shots: {names:?}");
-    let ran = run_script("sample", &text, &app, &[], false);
-    assert_eq!(ran.out.code, 0, "{}", ran.out.stderr);
-    let files = ran.after.expect("the output directory is there");
-    let mut want: Vec<String> = names.iter().map(|n| format!("{n}.png")).collect();
-    want.sort();
-    assert_eq!(
-        files.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(),
-        want
-    );
-    for (i, (name, bytes)) in files.iter().enumerate() {
-        assert!(bytes.len() > 100_000, "{name}: {} bytes", bytes.len());
-        for (other, more) in &files[i + 1..] {
-            assert_ne!(bytes, more, "{name} and {other} are one screen");
-        }
-    }
+    install("sample-app", built::shipped("prop"))
 }
 
 #[test]

@@ -7,11 +7,7 @@ use std::path::PathBuf;
 
 /// The plain app written as `metacalc.8xk` beside its `metacalc.lab`, in a directory of its own.
 fn app(name: &str) -> PathBuf {
-    let dir = scratch(name);
-    let plain = built::plain();
-    std::fs::write(dir.join("metacalc.8xk"), &plain.file).unwrap();
-    std::fs::write(dir.join("metacalc.lab"), &plain.labels).unwrap();
-    dir.join("metacalc.8xk")
+    install(name, built::plain())
 }
 
 fn without(labels: &str, name: &str) -> String {

@@ -10,6 +10,12 @@ mod faults;
 mod fixture;
 #[path = "shots/keys.rs"]
 mod keys;
+#[path = "shots/model.rs"]
+mod model;
+#[path = "shots/oracle.rs"]
+mod oracle;
+#[path = "shots/pic.rs"]
+mod pic;
 #[path = "common/realos.rs"]
 mod realos;
 #[path = "shots/rig.rs"]
@@ -21,5 +27,7 @@ mod sample;
 #[allow(dead_code)]
 #[path = "reader/support.rs"]
 mod support;
+#[path = "shots/taps.rs"]
+mod taps;
 #[path = "shots/usage.rs"]
 mod usage;
