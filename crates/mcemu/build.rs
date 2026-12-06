@@ -618,6 +618,10 @@ fn write_stub_labels(labels: &Path, out: &Path) {
         "VS_VAT_LOW",
         "VS_RESERVE",
         "VS_ARC_NEXT",
+        "VS_OG_DONE",
+        "VS_CG_DONE",
+        "VS_T2",
+        "VS_T3",
         "ARC_PAGE",
     ];
     let text = fs::read_to_string(labels).unwrap();

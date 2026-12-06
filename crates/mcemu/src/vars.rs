@@ -8,6 +8,9 @@ const APPVAR: u8 = 0x15;
 const LIMIT: u32 = 5_000_000;
 const FLASH_BASE: usize = 0x4000;
 const VAT_TOP: u16 = 0xFE66;
+const HEAP_START: u16 = 0x9D95;
+/// What the stub's free memory holds: no valid count, flag or terminator.
+pub(crate) const HEAP_FILL: u8 = 0xA5;
 /// Bytes of an archive record before the name: flag, length, type, version, a zero, the pointer,
 /// the page and the name length.
 const RECORD_HEADER: usize = 10;
@@ -49,6 +52,16 @@ impl Machine {
         let out = self.calc.regs();
         self.calc.set_regs(&saved);
         out
+    }
+
+    /// Puts the stub's fill over the whole heap, in the physical RAM pages, which takes no
+    /// emulated time. The heap starts in page 1 (8000h to BFFFh by default) and ends in page 0
+    /// (C000h to FFFFh by default), so the banks at the time do not matter.
+    pub(crate) fn fill_heap(&mut self) {
+        let split = usize::from(HEAP_START) - 0x8000;
+        self.ram_page(1)[split..].fill(HEAP_FILL);
+        let top = usize::from(VAT_TOP) + 1 - 0xC000;
+        self.ram_page(0)[..top].fill(HEAP_FILL);
     }
 
     fn set_name(&mut self, ty: u8, name: &str) {
@@ -210,10 +223,14 @@ impl Machine {
         self.load_ram(stub::VS_RESERVE, &(reserve as u16).to_le_bytes());
     }
 
-    /// A RAM clear: every variable goes and the heap starts empty.
+    /// A RAM clear: every variable goes and the heap starts empty. On the stub the free heap then
+    /// holds its fill.
     pub fn clear_ram(&mut self) {
         self.ram_page(0).fill(0);
         self.ram_page(1).fill(0);
+        if !self.os {
+            self.fill_heap();
+        }
     }
 }
 

@@ -137,6 +137,7 @@ fn the_first_launch_writes_exactly_the_two_regions_and_reports_a_first_run() {
 #[test]
 fn the_first_launch_touches_no_other_page() {
     let mut rig = Rig::new(0);
+    let before = rig.0.read_ram(0x8000, 0x4000);
     rig.launch();
     let bad: Vec<usize> = (0usize..)
         .zip(rig.0.ram_page(0).iter())
@@ -150,7 +151,7 @@ fn the_first_launch_touches_no_other_page() {
         bank_b
             .iter()
             .enumerate()
-            .all(|(i, &b)| scratch.contains(&i) || b == 0),
+            .all(|(i, &b)| scratch.contains(&i) || b == before[i]),
         "bank B changed outside the scratch"
     );
 }

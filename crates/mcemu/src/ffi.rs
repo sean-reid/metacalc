@@ -14,6 +14,15 @@ struct RawSnap {
 
 unsafe extern "C" {
     fn mcemu_new(rom: *const u8, len: usize) -> *mut Raw;
+    fn mcemu_fill_hooks(
+        calc: *mut Raw,
+        opened: u16,
+        closed: u16,
+        heap_end: u16,
+        start: u16,
+        len: u16,
+        value: u8,
+    );
     fn mcemu_new_os(rom: *const u8, len: usize) -> *mut Raw;
     fn mcemu_run_time(calc: *mut Raw, microseconds: i32) -> u32;
     fn mcemu_free(calc: *mut Raw);
@@ -150,6 +159,15 @@ impl Calc {
     pub fn new(rom: &[u8]) -> Option<Calc> {
         // SAFETY: the pointer and length describe `rom`, which the C side copies and does not keep.
         NonNull::new(unsafe { mcemu_new(rom.as_ptr(), rom.len()) }).map(Calc)
+    }
+
+    /// Has the stub's gap routines fill the bytes they open and free, from the host, so it costs
+    /// no emulated time. `opened` and `closed` are the addresses of the last instruction of each
+    /// routine, `cells` the stub's heap end, gap start and gap length words.
+    pub fn fill_hooks(&mut self, opened: u16, closed: u16, cells: [u16; 3], value: u8) {
+        let [heap_end, start, len] = cells;
+        // SAFETY: the handle is live; the C side keeps the numbers, not the pointer.
+        unsafe { mcemu_fill_hooks(self.0.as_ptr(), opened, closed, heap_end, start, len, value) }
     }
 
     /// Resets a real OS image without running it.

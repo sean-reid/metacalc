@@ -54,15 +54,17 @@ fn names(c: &mut Caller) -> Vec<String> {
         .collect()
 }
 
-/// Try on the theorem whose start the engine refuses, with all the free heap holding A5h: the stub fills a new
-/// variable with it, the reference OS keeps it past the first 60 bytes.
+/// Try on the theorem whose start the engine refuses, with all the free heap holding A5h: the stub's own fill
+/// puts it there, and the reference OS is given it, since it keeps it past a new variable's first 60 bytes.
 fn a_refusal_after_the_open_leaves_nothing_whatever_the_heap_held(real: bool) {
     let n = number();
     let mut c = caller_on(built(), real);
     leave_free(&mut c, NEW_NEEDS + 500);
     let (low, high) = (word(&mut c, FPS), word(&mut c, OPS));
-    c.m()
-        .load_ram(low, &vec![0xA5; usize::from(high - low) + 1]);
+    if real {
+        c.m()
+            .load_ram(low, &vec![0xA5; usize::from(high - low) + 1]);
+    }
     let frame = put_frame(&mut c, n);
     let before = snapshot(&mut c);
     assert_eq!(stub(&mut c, "try_enter_far", 0, frame, false).status(), 0);
