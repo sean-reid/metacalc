@@ -15,7 +15,8 @@
 //!       S bytes   the AppVar's own size word n, then n bytes
 //! end 2 bytes   sum of every byte of the entries, mod 65536
 //! ```
-//! All integers are little-endian. H counts the bytes from the type to the second S.
+//! All integers are little-endian. H counts the bytes from the type to the second S. The layout
+//! is taken from the source of tilibs (libtifiles, files8x.cc).
 
 use std::fmt;
 
@@ -275,9 +276,8 @@ pub fn parse(file: &[u8]) -> Result<AppVar, FileError> {
     })
 }
 
-/// Wraps AppVar bytes in a variable file the way tilibs writes one: header length 0Dh, version 0,
-/// RAM, the comment `metacalc saved proof`. Tests and other tools use it to make the file TI
-/// Connect CE would save.
+/// Wraps AppVar bytes in a variable file in the 0Dh layout: header length 0Dh, version 0, RAM, the
+/// comment `metacalc saved proof`. Tests and other tools use it to make such a file.
 pub fn write_appvar(name: &str, data: &[u8]) -> Result<Vec<u8>, WriteError> {
     if name.is_empty() || name.len() > NAME_LEN || !name.is_ascii() {
         return Err(WriteError::Name);

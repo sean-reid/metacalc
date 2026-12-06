@@ -1,6 +1,6 @@
 use mcexport::tifile::{AppVar, FileError, WriteError, parse, write_appvar};
 
-/// short-MP06AF.8xv as `make_8xv.py` wrote it: a 28-byte saved proof of theorem 06AFh.
+/// A hand-built file in the 0Dh layout: a 28-byte saved proof of theorem 06AFh.
 const SHORT: [u8; 104] = [
     0x2a, 0x2a, 0x54, 0x49, 0x38, 0x33, 0x46, 0x2a, 0x1a, 0x0a, 0x00, 0x6d, 0x65, 0x74, 0x61, 0x63,
     0x61, 0x6c, 0x63, 0x20, 0x73, 0x61, 0x76, 0x65, 0x64, 0x20, 0x70, 0x72, 0x6f, 0x6f, 0x66, 0x00,
@@ -17,8 +17,8 @@ const SHORT_DATA: [u8; 28] = [
     0x80, 0xb4, 0x01, 0x81, 0x00, 0x40, 0x82, 0x01, 0x40, 0x83, 0xac, 0x06,
 ];
 
-/// The header and first entry header of D84PSE1.8xv, which TI Connect CE saved from a TI-84 Plus
-/// SE, with the sizes of a 4-byte body in place of the dump's 16384.
+/// The header and first entry header of D84PSE1.8xv, which a program built on tilibs wrote from a
+/// TI-84 Plus SE, with the sizes of a 4-byte body in place of the dump's 16384.
 const DUMP: [u8; 80] = [
     0x2a, 0x2a, 0x54, 0x49, 0x38, 0x33, 0x46, 0x2a, 0x1a, 0x0a, 0x00, 0x53, 0x69, 0x6e, 0x67, 0x6c,
     0x65, 0x20, 0x66, 0x69, 0x6c, 0x65, 0x20, 0x64, 0x61, 0x74, 0x65, 0x64, 0x20, 0x54, 0x75, 0x65,
@@ -104,7 +104,7 @@ fn entry_fault(entry: &Entry) -> FileError {
 }
 
 #[test]
-fn the_file_make_8xv_wrote_parses_to_its_name_number_and_bytes() {
+fn the_hand_built_file_parses_to_its_name_number_and_bytes() {
     assert_eq!(
         parse(&SHORT),
         Ok(AppVar {
@@ -117,7 +117,7 @@ fn the_file_make_8xv_wrote_parses_to_its_name_number_and_bytes() {
 }
 
 #[test]
-fn the_entry_header_tilibs_wrote_for_a_dump_is_read_up_to_the_name() {
+fn the_entry_header_of_a_dump_is_read_up_to_the_name() {
     assert_eq!(sum(&DUMP[55..78]), 0x205);
     assert_eq!(
         fault(&DUMP),
@@ -143,7 +143,7 @@ fn the_entry_header_tilibs_wrote_for_a_dump_is_read_up_to_the_name() {
 }
 
 #[test]
-fn the_writer_makes_the_bytes_tilibs_wrote_for_the_same_proof() {
+fn the_writer_makes_the_stated_bytes_for_the_same_proof() {
     assert_eq!(write_appvar("MP06AF", &SHORT_DATA).unwrap(), SHORT);
 }
 
