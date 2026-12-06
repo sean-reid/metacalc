@@ -31,9 +31,6 @@ pub const ENTRIES: [&str; 20] = [
     "row_of",
 ];
 
-/// The entries of the list the screen does not call yet.
-pub const NOT_CALLED_YET: [&str; 2] = ["row", "row_of"];
-
 /// The word the wrappers load IX from: TRY_VARS (89CBh) and 2.
 pub const TY_BASE: u16 = 0x89CD;
 

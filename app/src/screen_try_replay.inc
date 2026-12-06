@@ -39,7 +39,8 @@
 ;
 ; try_idle  In: HL = the frame. Out: SCR_STAY with carry clear when nothing is pending; SCR_STAY with carry set while
 ;           steps are left; SCR_REDRAW with carry set once, for the mark, in the first slice or the last; SCR_REDRAW with
-;           carry clear when the replay ended or failed. For a settled frame it is ty_scan's slice (screen_try_scan.inc).
+;           carry clear when the replay ended or failed. For a settled frame it is ty_scan's slice (screen_try_scan.inc), and in
+;           the Tree view the next row's patch while one lacks its formula (ty_tree, screen_try_tree.inc).
 ;           Destroys every register but IY.
 ;           Interrupts and ports as the caller had them; no OS call but the lookups. Stack, the stub's return address counted,
 ;           interrupts off: a slice that applies a step, a last one landing included, 34 bytes on the stub OS and 40 on the
@@ -204,8 +205,11 @@ try_idle:
 	cp TYF_REPLAY
 	jr nc, ti_replay
 	cp TYF_READY
-	jp z, ty_scan
-	jr ti_none
+	jr nz, ti_none
+	ld a, (ix + TYF_VIEW)
+	cp TYF_TREE
+	jp z, ty_tree
+	jp ty_scan
 ti_replay:
 	cp TYF_NOTICE
 	jr nc, ti_none
@@ -252,7 +256,7 @@ ti_step:
 	cp TYF_MARK
 	jr z, ti_mark
 ti_landed:
-	jp tyu_land
+	jp tyu_land_view
 ti_more:
 	ld a, SCR_STAY
 	scf

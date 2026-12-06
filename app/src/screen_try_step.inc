@@ -16,6 +16,9 @@
 ; which is open again. A log with no step answers "Nothing to undo" before any engine call, which leaves the workspace's
 ; bytes as they were, and so does a status of eg_restore or eg_undo that is not 0.
 ;
+; The landing, tyu_land, is the end of Use, Aply and Go and puts the Candidates view up; tyu_land_view, the end of Undo by restore
+; and of a replay, keeps the Tree view when the frame is in it, with the cursor on the row of the goal landed on (trv_cursor).
+;
 ; Aply (screen_try_apply.inc) ends as Use does: tyu_logged appends the step, finds the next goal and lands, and tyu_why maps an engine
 ; status to the notice's number. tyu_room says whether the log has room for another step.
 ;
@@ -137,7 +140,7 @@ tyk_undo:
 	or a
 	jr z, tyu_began
 	cp EG_NO_SNAP
-	jr nz, tyu_nothing
+	jp nz, tyu_nothing
 	ld hl, (TY_LOG)
 	call tyf_eg_undo
 	or a
@@ -159,7 +162,13 @@ tyk_undo:
 tyu_began:
 	ld a, e
 	ld (TY_GOAL), a
+tyu_land_view:
+	ld a, 1
+	jr tyu_land_set
 tyu_land:
+	xor a
+tyu_land_set:
+	ld (TY_NHYPS), a
 	ld hl, (TY_LOG)
 	ld a, (TY_GOAL)
 	call tyf_eg_log_screen
@@ -171,11 +180,22 @@ tyu_land:
 	ld (ix + TYF_OPEN), TYF_READY
 	ld (ix + TYF_LEN), a
 	ld (ix + TYF_LEN + 1), a
-	ld (ix + TYF_VIEW), a
 	ld (ix + TYF_AT), a
 	ld (ix + TYF_TOP), a
 	ld (ix + TYF_CUR), a
 	ld (ix + TYF_FIRST), a
+	ld a, (TY_NHYPS)
+	or a
+	jr z, tyu_view0
+	ld a, (ix + TYF_VIEW)
+	cp TYF_TREE
+	jr nz, tyu_view0
+	call trv_cursor
+	ld a, SCR_REDRAW
+	ret
+tyu_view0:
+	xor a
+	ld (ix + TYF_VIEW), a
 	ld a, SCR_REDRAW
 	ret
 tyu_nothing:

@@ -2,12 +2,12 @@
 //! its stubs, and the kernel page's wrappers name nothing but TY_BASE and the engine's entries.
 
 use crate::app::*;
-use crate::stubs_eg::{ENTRIES, NOT_CALLED_YET};
+use crate::stubs_eg::ENTRIES;
 use crate::stubs_job::{defined, instruction, source};
 use std::collections::BTreeSet;
 
 /// The files of page 4's code that the scan reads, written here and not read from page_try.inc.
-pub const SCANNED: [&str; 14] = [
+pub const SCANNED: [&str; 15] = [
     "try_session.inc",
     "try_vars.inc",
     "screen_try.inc",
@@ -20,6 +20,7 @@ pub const SCANNED: [&str; 14] = [
     "screen_try_draw.inc",
     "screen_try_hyps.inc",
     "screen_try_part.inc",
+    "screen_try_tree.inc",
     "screen_try_goal.inc",
     "screen_try_strings.inc",
 ];
@@ -150,14 +151,8 @@ fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
     let called: BTreeSet<&str> = eg.iter().map(String::as_str).collect();
     println!("{scanned} calls and jumps, engine stubs called {called:?}, reader stubs {reader:?}");
     assert_eq!(scanned, SCANNED_OPERANDS, "the calls and jumps scanned");
-    let all: BTreeSet<&str> = ENTRIES
-        .into_iter()
-        .filter(|e| !NOT_CALLED_YET.contains(e))
-        .collect();
-    assert_eq!(
-        called, all,
-        "the screen calls every engine stub but those not called yet"
-    );
+    let all: BTreeSet<&str> = ENTRIES.into_iter().collect();
+    assert_eq!(called, all, "the screen calls every engine stub");
     let readers: BTreeSet<String> = [
         "tyf_lib_conclusion",
         "tyf_lib_pack",

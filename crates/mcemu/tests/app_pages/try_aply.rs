@@ -95,8 +95,8 @@ pub fn cursor_to(w: &mut Walker, label: &str) {
 pub struct Snap {
     pub session: Vec<u8>,
     head: Vec<u8>,
-    copy: Vec<u8>,
-    state: u8,
+    pub copy: Vec<u8>,
+    pub state: u8,
     pub log: Option<(u16, Vec<u8>)>,
 }
 

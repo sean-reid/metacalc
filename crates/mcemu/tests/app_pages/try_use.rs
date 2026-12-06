@@ -342,7 +342,8 @@ fn use_finishes_a_theorem_whose_conclusion_is_a_hypothesis_and_undo_takes_it_bac
         assert!(!w.key(scan, key), "{key:?} with no goal draws nothing");
     }
     same_log(&mut w, n, "after the keys with no goal");
-    notice_and_back(&mut w, F5, Key::F5, "Tree with no goal");
+    crate::tree_rig::open_tree(&mut w, "Tree with no goal");
+    assert!(w.key(F5, Key::F5), "F5 back to Candidates");
     assert!(w.key(F4, Key::F4), "Undo draws");
     show("after Undo", &w.list.run.frame());
     assert_eq!(w.frame()[FRAME_GOAL], 0, "the goal is open again");
@@ -677,7 +678,8 @@ fn the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the
     ] {
         assert!(!w.key(scan, key), "{key:?} with no goal draws nothing");
     }
-    notice_and_back(&mut w, F5, Key::F5, "Tree with no goal");
+    crate::tree_rig::open_tree(&mut w, "Tree with no goal");
+    assert!(w.key(F5, Key::F5), "F5 back to Candidates");
     assert!(
         undo_settled(&mut w, "Undo opens goal 1 again, which holds the unknown") > 1,
         "a replay draws its pending frame"

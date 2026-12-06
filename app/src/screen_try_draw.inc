@@ -21,7 +21,8 @@
 ; TY_UNBOUND once the workspace is found, and try_mark_text puts it in TY_RIGHT), and the Candidates view draws its list
 ; with try_cands after the goal and "hyps: N", which finds the workspace again for each row.
 ;
-; With scr_patch not 0 the draw is screen_try_part.inc's and writes only the rows the key or the idle slice changed.
+; With scr_patch not 0 the draw is screen_try_part.inc's and writes only the rows the key or the idle slice changed. A frame in the
+; Tree view (view 2) is drawn by screen_try_tree.inc's try_tree_draw, which neither needs a goal nor writes the frame's byte 9.
 ; In: HL = the frame. Out: nothing. Destroys every register but IY. Interrupts and ports as the caller had them. Stack,
 ; the stub's return address counted, interrupts off: 30 bytes on the stub OS and 42 on the reference OS in the Candidates
 ; view, 32 and 46 in the Hyps view, where the lookup of ts_find under try_hyp_row is the deepest; an interrupt taken adds
@@ -61,6 +62,9 @@ td_settled:
 	ld a, (scr_patch)
 	or a
 	jp nz, try_part
+	ld a, (ix + TYF_VIEW)
+	cp TYF_TREE
+	jp z, try_tree_draw
 	inc hl
 	inc hl
 	ld e, (hl)

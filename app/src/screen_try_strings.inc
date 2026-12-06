@@ -124,6 +124,8 @@ TRY_FITS(try_barred, try_block, NT_LINE_SIZE)
 try_block:
 tb_aply:
 	.db UI_KEY_FONT_CH_41, UI_KEY_FONT_CH_70, UI_KEY_FONT_CH_6C, UI_KEY_FONT_CH_79, 0
+tb_go:
+	.db UI_KEY_FONT_CH_47, UI_KEY_FONT_CH_6F, 0
 tb_use:
 	.db UI_KEY_FONT_CH_55, UI_KEY_FONT_CH_73, UI_KEY_FONT_CH_65, 0
 tb_hyp:
@@ -158,6 +160,8 @@ tb_keys_hyps:
 	.dw STY_USE, STY_HYP, STY_AUTO, STY_UNDO, STY_TREE
 tb_keys_none:
 	.dw STY_BLANK, STY_BLANK, STY_BLANK, STY_UNDO, STY_TREE
+tb_keys_go:
+	.dw STY_GO, STY_BLANK, STY_BLANK, STY_UNDO, STY_TREE
 tb_keys_back:
 	.dw STY_BACK, STY_BLANK, STY_BLANK, STY_BLANK, STY_BLANK
 tb_keys_wait:
@@ -165,6 +169,7 @@ tb_keys_wait:
 try_block_end:
 TB_SIZE		.equ try_block_end - try_block
 STY_APLY	.equ TY_TEXT + (tb_aply - try_block)
+STY_GO		.equ TY_TEXT + (tb_go - try_block)
 STY_USE		.equ TY_TEXT + (tb_use - try_block)
 STY_HYP		.equ TY_TEXT + (tb_hyp - try_block)
 STY_AUTO	.equ TY_TEXT + (tb_auto - try_block)
@@ -182,6 +187,7 @@ STY_KEYS	.equ TY_TEXT + (tb_keys - try_block)
 STY_NO_HYPS	.equ TY_TEXT + (tb_none_hyps - try_block)
 STY_KEYS_HYPS	.equ TY_TEXT + (tb_keys_hyps - try_block)
 STY_KEYS_NONE	.equ TY_TEXT + (tb_keys_none - try_block)
+STY_KEYS_GO	.equ TY_TEXT + (tb_keys_go - try_block)
 STY_KEYS_BACK	.equ TY_TEXT + (tb_keys_back - try_block)
 STY_KEYS_WAIT	.equ TY_TEXT + (tb_keys_wait - try_block)
 #if TB_SIZE > (TY_TOP - TY_TEXT)

@@ -301,7 +301,10 @@ fn every_key_of_the_hyps_view(real: bool) {
         let top = usize::from(w.frame()[FRAME_TOP]);
         notice_and_back(&mut w, F3, Key::F3, "Auto");
         notice_and_back(&mut w, F4, Key::F4, "Undo");
-        notice_and_back(&mut w, F5, Key::F5, "Tree");
+        crate::tree_rig::open_tree(&mut w, "Tree from the Hyps view");
+        assert!(w.key(F5, Key::F5), "F5 back to Candidates");
+        same_cursor(&mut w, 0, at, top);
+        assert!(w.key(F2, Key::F2), "the Hyps view again");
         same_cursor(&mut w, 1, at, top);
         nothing_changes(&mut w, LETTER, "a letter in the Hyps view");
         // F2 and CLEAR go back to Candidates, which draws no hypothesis.
@@ -331,7 +334,7 @@ fn hyps_view_real() {
     every_key_of_the_hyps_view(true);
 }
 
-fn the_candidates_view_pushes_a_notice_for_enter_f1_f3_f4_f5(real: bool) {
+fn the_candidates_view_pushes_a_notice_for_enter_f1_f3_f4(real: bool) {
     let built = views_built();
     let n = walked(built)[1].n;
     let mut w = opened(built, real, n);
@@ -341,7 +344,6 @@ fn the_candidates_view_pushes_a_notice_for_enter_f1_f3_f4_f5(real: bool) {
         (F1, Key::F1, "Apply by F1"),
         (F3, Key::F3, "Auto"),
         (F4, Key::F4, "Undo"),
-        (F5, Key::F5, "Tree"),
     ] {
         notice_and_back(&mut w, scan, key, what);
         same_cursor(&mut w, 0, 0, 0);
@@ -353,13 +355,13 @@ fn the_candidates_view_pushes_a_notice_for_enter_f1_f3_f4_f5(real: bool) {
 
 #[test]
 fn notices_stub() {
-    the_candidates_view_pushes_a_notice_for_enter_f1_f3_f4_f5(false);
+    the_candidates_view_pushes_a_notice_for_enter_f1_f3_f4(false);
 }
 
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn notices_real() {
-    the_candidates_view_pushes_a_notice_for_enter_f1_f3_f4_f5(true);
+    the_candidates_view_pushes_a_notice_for_enter_f1_f3_f4(true);
 }
 
 /// A theorem of `built` whose hypothesis the model cannot fit on one row.

@@ -79,7 +79,7 @@ const WARM_STAGE: u32 = 120;
 /// bytes more than main's (13,236 and 13,795): lsx_cand 170, the helpers before lib_scan 140, lib_scan's setup 14 fewer
 /// and its loop and exits 585 more.
 const PAGES_PLAIN: [u32; 5] = [3_293, 14_779, 14_117, 11_238, 788];
-const PAGES_LIBRARY: [u32; 5] = [15_375, 14_779, 14_676, 12_183, 5_872];
+const PAGES_LIBRARY: [u32; 5] = [15_375, 14_779, 14_676, 12_183, 6_457];
 
 /// Clears the staging tag, so that the next draw copies its screen's strings.
 pub fn go_cold(app: &mut App) {

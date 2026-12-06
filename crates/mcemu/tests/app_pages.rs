@@ -538,6 +538,8 @@ mod theorem_watch;
 mod tick;
 #[path = "app_pages/timer_spacing.rs"]
 mod timer_spacing;
+#[path = "app_pages/tree_rig.rs"]
+mod tree_rig;
 #[path = "app_pages/try_aply.rs"]
 mod try_aply;
 #[path = "app_pages/try_aply_cost.rs"]
@@ -616,6 +618,12 @@ mod try_shape_room;
 mod try_sweeps;
 #[path = "app_pages/try_sweeps_ship.rs"]
 mod try_sweeps_ship;
+#[path = "app_pages/try_tree.rs"]
+mod try_tree;
+#[path = "app_pages/try_tree_cost.rs"]
+mod try_tree_cost;
+#[path = "app_pages/try_tree_go.rs"]
+mod try_tree_go;
 #[path = "app_pages/try_undo_bad.rs"]
 mod try_undo_bad;
 #[path = "app_pages/try_use.rs"]

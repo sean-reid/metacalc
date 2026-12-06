@@ -465,7 +465,6 @@ fn the_hyps_view_and_the_notice_keys_leave_the_machine_and_use_the_stack_they_pr
             (KEY_ENTER, 5, "Enter"),
             (KEY_F1, 5, "F1"),
             (KEY_F3, 6, "F3"),
-            (KEY_F5, 7, "F5"),
             (KEY_F4, 8, "F4"),
         ] {
             let pushes = stub(&mut c, "try_key_far", key, at, ei);
