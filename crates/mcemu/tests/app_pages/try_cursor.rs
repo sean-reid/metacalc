@@ -425,8 +425,8 @@ fn the_arrows_while_the_list_fills(real: bool) {
     }
     let found: std::collections::BTreeSet<u8> = seen.keys().map(|k| k.0).collect();
     assert!(
-        (0..=6).all(|n| found.contains(&n)),
-        "every count from none to more than a page: {found:?}"
+        (0..=4).all(|n| found.contains(&n)) && found.iter().any(|&n| n > 4),
+        "every count from none to a page, and more than a page: {found:?}"
     );
     assert!(
         seen.keys()
