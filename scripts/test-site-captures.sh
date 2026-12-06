@@ -9,6 +9,9 @@
 # and passes every other call on. The good build runs from another directory, which fails where
 # TILEM_SRC comes from .cargo/config.toml alone unless the script moves to the repo. Checks that a good page gets 300 by 204 pixel PNGs, no *.shots files and the same bytes
 # on a second run, and that a page with no script is left alone without the app being assembled.
+# A guide of two pages, each with a script, gets both pages' PNGs and no *.shots file in either
+# directory, and a fault on the second page (a link with no capture, a capture with no link, a
+# script that fails) is reported under the second page's name and none under the first.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -133,6 +136,49 @@ for png in a b; do
 	cmp "$tmp/first/$png.png" "$tmp/guide/p/$png.png" || fail "repeat: a second run changed $png.png"
 done
 echo "ok identical-runs"
+
+# pair FIRST SECOND: starts a guide with the pages p.md and p2.md, each with a script of its own.
+pair() {
+	page "$1"
+	mkdir "$tmp/guide/p2"
+	printf '%s\n' "$2" >"$tmp/guide/p2.md"
+	printf 'shot a\n' >"$tmp/guide/p/one.shots"
+}
+
+# first_page_clean NAME: nothing in the faults names the page p.
+first_page_clean() {
+	grep -q -e 'site-captures: p[.]md' -e 'site-captures: p: ' "$tmp/err" && fail "$1: a fault names the first page: $(cat "$tmp/err")"
+	return 0
+}
+
+pair '![a](p/a.png)' '![a](p2/a.png)
+![b](p2/b.png)'
+printf 'shot a\n' >"$tmp/guide/p2/one.shots"
+expect second-page-link-without-capture "site-captures: p2.md links p2/b.png, which no script made"
+first_page_clean second-page-link-without-capture
+
+pair '![a](p/a.png)' '![a](p2/a.png)'
+printf 'shot a\nf3\nshot b\n' >"$tmp/guide/p2/one.shots"
+expect second-page-capture-without-link "site-captures: p2.md does not link p2/b.png, which one.shots made"
+first_page_clean second-page-capture-without-link
+
+pair '![a](p/a.png)' '![a](p2/a.png)'
+printf 'shot a\nf3\nshot b after 9999 idle\n' >"$tmp/guide/p2/one.shots"
+expect second-page-script-fails "site-captures: p2: one.shots failed"
+first_page_clean second-page-script-fails
+[ -s "$tmp/guide/p/a.png" ] || fail "second-page-script-fails: the first page's capture was not made"
+[ -z "$(find "$tmp/guide/p" -name '*.shots')" ] || fail "second-page-script-fails: a script is left in the first page's directory"
+
+pair '![a](p/a.png)' '![a](p2/a.png)
+![b](p2/b.png)'
+printf 'shot a\nf3\nshot b\n' >"$tmp/guide/p2/one.shots"
+sh "$root/scripts/site-captures.sh" "$libs" "$tmp/guide" >/dev/null 2>"$tmp/err" || { cat "$tmp/err" >&2; fail "two-pages: exited nonzero"; }
+for png in p/a p2/a p2/b; do
+	[ "$(od -An -tx1 -j16 -N8 "$tmp/guide/$png.png" | tr -d ' \n')" = 0000012c000000cc ] || fail "two-pages: $png.png is not 300 by 204"
+done
+[ -z "$(find "$tmp/guide" -name '*.shots')" ] || fail "two-pages: a script is left in a page directory"
+[ "$(find "$tmp/guide" -type f -name '*.png' | wc -l)" -eq 3 ] || fail "two-pages: the pages do not hold exactly their three captures"
+echo "ok two-pages"
 
 page 'no pictures here'
 mkdir "$tmp/guide/other"
