@@ -5,7 +5,6 @@ use crate::app::*;
 pub use crate::frame_counts::{assert_lcd_checks, count_lcd_check, reset_lcd_checks};
 use crate::list_rig::LIMIT;
 use crate::realos::BASE;
-use mcemu::drive::tap_for;
 use mcemu::{Machine, Stop};
 
 pub use mcemu::drive::{
@@ -503,9 +502,13 @@ impl Shell {
     }
 
     fn press(&mut self, scan: u8) {
-        if let Err(run) = tap_for(&mut self.app.m, scan, TAP, 4 * TAP * self.patience) {
-            assert_eq!(run.stop, Stop::Limit);
-        }
+        self.app.m.press_key(scan);
+        assert_eq!(self.app.m.run_app(TAP).stop, Stop::Limit);
+        self.app.m.release_key(scan);
+        assert_eq!(
+            self.app.m.run_app(4 * TAP * self.patience).stop,
+            Stop::Limit
+        );
     }
 
     /// The regions' bytes after the app left: every one of both is filled as the home screen has it.

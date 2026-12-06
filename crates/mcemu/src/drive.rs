@@ -1,7 +1,7 @@
 //! Driving the launched app by keys: the labels of a build, the keypad's scancodes, a tap that keeps
 //! the OS's gap between presses, and the waits that bring the app to its key wait.
 
-use crate::{Machine, Reached, Run, Stop};
+use crate::{Machine, Reached, Stop};
 use std::fmt;
 
 /// The address of `name` in the text of a build's label file, `name = $4A3C` a line, compared
@@ -143,22 +143,6 @@ const FLASH_PAGE_SIZE: usize = 0x4000;
 const HOLD: u32 = 120_000;
 const CLEAR_LIMIT: u32 = 2_000_000;
 const SLICE: u32 = 20_000;
-
-/// Holds `scan` for `hold` T-states, releases it and runs `after` more, as the tests tap a key. Gives
-/// back the run of the first stretch that did not end at its limit, the app having left or stopped.
-pub fn tap_for(m: &mut Machine, scan: u8, hold: u32, after: u32) -> Result<(), Run> {
-    m.press_key(scan);
-    let held = m.run_app(hold);
-    if held.stop != Stop::Limit {
-        return Err(held);
-    }
-    m.release_key(scan);
-    let rest = m.run_app(after);
-    if rest.stop != Stop::Limit {
-        return Err(rest);
-    }
-    Ok(())
-}
 
 /// Where `run_to_label` gave up: the pc and the page port 6 shows.
 #[derive(Debug, PartialEq, Eq)]
