@@ -9,9 +9,11 @@ use crate::theorem_rig::*;
 use crate::try_open::plant;
 use crate::try_pending::*;
 use crate::try_screen::{KIND_TRY, opened};
-use crate::try_use::{appvar_in, log_name, saved};
+use crate::try_use::{FRAME_GOAL, appvar_in, log_name, saved};
 use crate::ui_support::same_frame;
+use mcedit::{Candidates, Catalog, Trial};
 use mcpack::library::{CANDIDATE_ORDER, ENTRY_LEN, TRAILER_LEN, crc32};
+use mcpack::mm::{self, Grammar};
 use mcui::{Key, SavedProof, Status};
 use std::sync::OnceLock;
 
@@ -21,7 +23,8 @@ const CAP: usize = 200;
 /// hypotheses; `five` and `six` are theorems that fit the same goals. `sym` has the hypothesis its conclusion repeats,
 /// which `kl` has as its own, so that applying `sym` leaves no goal. The 205 rules `m001` to `m205` come after them, so
 /// that `big` has 215 candidates (g0 to g5, five, six, sym and kl before m001, which is row 10, and the 205 rules) and the
-/// list stops at 200. `bu` leaves a bare unknown.
+/// list stops at 200. `bu` leaves a bare unknown. `late` is the only assertion of the run of `/\`, and `fin` is the theorem
+/// it closes: database order reaches `late` after 212 assertions that fit `fin`, section order first.
 fn statements() -> String {
     let mut out = String::from(
         "nocand $p |- ( ph <-> ps ) $= wph $.\n\
@@ -43,7 +46,9 @@ fn statements() -> String {
     }
     out += "big $p |- ( ch -> ch ) $= wch $.\n\
          ${ bu.1 $e |- ph $. bu $a |- ps $. $}\n\
-         unk $p |- ( ch -> ch ) $= wch $.\n";
+         unk $p |- ( ch -> ch ) $= wch $.\n\
+         late $a |- ( ph /\\ ps ) $.\n\
+         fin $p |- ( ch /\\ ch ) $= wch $.\n";
     out
 }
 
@@ -408,6 +413,51 @@ fn no_section(real: bool) {
     );
 }
 
+/// The numbers of the assertions below `name` that fit its goal, as the host model lists them: in section order.
+fn fitting(name: &str) -> Vec<usize> {
+    let db = mm::parse(crate::fixture::custom_source(&statements()).into_bytes()).expect("parses");
+    let grammar = Grammar::new(&db, &[("|-", "wff")]).expect("a grammar");
+    let catalog = Catalog::new(&db, &grammar, 0);
+    let theorem = catalog.assertion(number(name)).expect("an assertion");
+    let mut trial = Trial::start(catalog.clone(), theorem).expect("a trial");
+    let Ok(Candidates::List(found)) = trial.candidates(0, usize::MAX) else {
+        panic!("{name}: the model lists no candidates");
+    };
+    found
+        .iter()
+        .map(|c| catalog.number(c.assertion).expect("a number"))
+        .collect()
+}
+
+/// `fin`'s one step is `late`: section order lists it first, database order after 212 other assertions that fit, past the
+/// 200 rows of the list. Aply on the row the model gives closes the goal, every frame the model's.
+fn step_past_the_cap(real: bool) {
+    let (n, late) = (number("fin"), number("late"));
+    let by_section = fitting("fin");
+    let mut by_database = by_section.clone();
+    by_database.sort_unstable();
+    let row = by_database
+        .iter()
+        .position(|&a| a == late)
+        .expect("late fits");
+    assert_eq!(by_section.iter().position(|&a| a == late), Some(0));
+    assert_eq!(
+        row, 212,
+        "assertions that fit fin below late in database order"
+    );
+    assert!(row >= CAP, "late is past the list in database order");
+    let mut w = opened(built(), real, n);
+    assert!(w.key(F4, Key::F4), "Try draws");
+    follow_scan(&mut w.list, "the list fills");
+    let rows = model_rows(&w);
+    assert_eq!(rows.len(), CAP, "the cap");
+    assert_eq!(rows[0], ("late".to_string(), 0), "the model's first row");
+    let (found, done, mark) = held(&mut w);
+    assert_eq!((&found, done, mark), (&rows, true, false), "the app's list");
+    crate::try_aply::aply(&mut w, n, "late");
+    assert_eq!(live_frame(&mut w)[FRAME_GOAL], 0xFF, "no goal is open");
+}
+
 macro_rules! both {
     ($($stub:ident, $real:ident, $body:ident);* $(;)?) => {$(
         #[test]
@@ -426,4 +476,5 @@ both! {
     fewer_stub, fewer_real, fewer_goals_than_hypotheses;
     marks_stub, marks_real, marks;
     lacking_stub, lacking_real, no_section;
+    late_stub, late_real, step_past_the_cap;
 }
