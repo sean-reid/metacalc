@@ -315,9 +315,9 @@ pub fn run(
 
 /// Writes `NAME.png` into `dir` for every shot, making `dir` and the parents it needs if they are
 /// not there. Every PNG is written under a temporary name first, a temporary left by an earlier
-/// run being overwritten, and renamed once all are written. On any failure every file that was
-/// there is back with its bytes, every file this call made is gone, and so are the directories it
-/// made. A shot whose path is a directory is refused before anything is written.
+/// run being overwritten, and renamed once all are written. On a failure it removes what it made
+/// and restores the bytes of what it replaced where it can. A shot whose path is a directory is
+/// refused before anything is written.
 pub fn write(dir: &Path, shots: &[Shot]) -> std::io::Result<()> {
     let mut made: Vec<&Path> = dir.ancestors().take_while(|d| !d.exists()).collect();
     made.retain(|d| !d.as_os_str().is_empty());

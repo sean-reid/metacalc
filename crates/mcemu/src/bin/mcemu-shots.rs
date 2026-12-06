@@ -34,8 +34,8 @@ POWER, NEG, DOT, COMMA, DEL, VARS, STAT, APPS, XTON, STO, LN, LOG, GRAPH, TRACE,
 Y=; the full list is KEYS in crates/mcemu/src/drive.rs.
 
 The script is parsed before the machine is made, and a script with no shot line is refused. PNGs
-are written only after the whole script ran. If writing fails, files of OUTDIR that were replaced
-get their bytes back, the rest this tool made is removed, and so are the directories it made.
+are written only after the whole script ran. If writing fails, the tool removes what it made and
+restores what it replaced where it can.
 
 Exit codes:
   0  every shot written, or --help

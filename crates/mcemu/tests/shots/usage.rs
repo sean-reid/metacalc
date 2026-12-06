@@ -19,6 +19,7 @@ fn help_exits_0_and_prints_the_usage_the_grammar_and_the_exit_codes() {
             "so 100x68 LCD pixels, each SCALE pixels square",
             "KEY N          tap it N times, N from 1 to 999",
             "KEYS in crates/mcemu/src/drive.rs",
+            "restores what it replaced where it can",
         ] {
             assert!(out.stdout.contains(part), "{flag}: help lacks {part:?}");
         }
