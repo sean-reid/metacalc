@@ -130,6 +130,24 @@ fn each_damage_of_the_section_is_refused_at_open_beside_the_undamaged_library() 
             }),
         ),
         (
+            "tops one above the trees' count, the length as it was",
+            with(&good, |b| put16(b, at + 2, tops as u16 + 1)),
+        ),
+        (
+            "an empty section and no trees section",
+            with(&good, |b| {
+                for (id, unknown) in [(TREES, 0x63), (SHAPES, 0x64)] {
+                    let row = row_of(b, id);
+                    b[row] = unknown;
+                }
+                let row = row_of(b, CANDIDATE_ORDER);
+                put16(b, at, 0);
+                put16(b, at + 2, 0);
+                put16(b, at + 4, 0);
+                put32(b, row + 5, 6);
+            }),
+        ),
+        (
             "no trees section",
             with(&good, |b| {
                 for (id, unknown) in [(TREES, 0x63), (SHAPES, 0x64)] {
@@ -155,5 +173,5 @@ fn each_damage_of_the_section_is_refused_at_open_beside_the_undamaged_library() 
             refused += 1;
         }
     }
-    assert_eq!(refused, 6);
+    assert_eq!(refused, 8);
 }
