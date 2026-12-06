@@ -34,6 +34,13 @@ expect favicon "docs site" docs/theme/favicon.svg
 expect book-config "docs site" docs/book.toml
 expect library-page "docs site" docs/src/libraries/prop.md
 expect guide-page "docs libraries site" docs/src/guide/examples.md
+expect guide-script "docs libraries site" docs/src/guide/getting-started/walk.shots
+expect guide-capture-page "docs libraries site" docs/src/guide/getting-started.md
+expect captures-script "$every" scripts/site-captures.sh
+expect capture-tool "$crate" crates/mcemu/src/bin/mcemu-shots.rs
+expect app-makefile "$z80" app/Makefile
+expect examples-source "$every" eg/eg.z80
+expect spasm-action "$every" .github/actions/spasm/action.yml
 expect screens "$crate" crates/mcui/src/data.rs
 expect editor "$crate" crates/mcedit/src/ops.rs
 expect exporter "$crate" crates/mcexport/src/lib.rs

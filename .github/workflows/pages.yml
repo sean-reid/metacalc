@@ -7,15 +7,30 @@ on:
       - docs/**
       - Cargo.toml
       - Cargo.lock
+      - .cargo/config.toml
       - rust-toolchain*
       - libraries/**
       - crates/mcpack/**
       - crates/mcglyph/**
+      - crates/mcemu/**
+      - app/**
+      - eg/**
+      - fm/**
+      - kernel/**
+      - lib/**
+      - probe/**
+      - pw/**
+      - scr/**
+      - ui/**
       - scripts/fetch-setmm.sh
       - scripts/build-libraries.sh
       - scripts/build-site.sh
+      - scripts/site-captures.sh
+      - scripts/spasm.sh
+      - scripts/fetch-tilem.sh
       - scripts/worked-examples.sh
       - .github/workflows/pages.yml
+      - .github/actions/spasm/**
   workflow_dispatch:
 
 permissions:
@@ -39,6 +54,12 @@ jobs:
         with:
           tool: mdbook
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/spasm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tilem
+          key: tilem-${{ hashFiles('scripts/fetch-tilem.sh') }}
+      - run: sh scripts/fetch-tilem.sh
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .setmm
@@ -49,7 +70,7 @@ jobs:
           path=$(sh scripts/fetch-setmm.sh)
           echo "path=$path" >> "$GITHUB_OUTPUT"
       - run: sh scripts/build-libraries.sh "${{ steps.setmm.outputs.path }}" "$RUNNER_TEMP/libraries" "$RUNNER_TEMP/pages"
-      - run: sh scripts/build-site.sh "$RUNNER_TEMP/pages" "$RUNNER_TEMP/docs"
+      - run: sh scripts/build-site.sh "$RUNNER_TEMP/pages" "$RUNNER_TEMP/libraries" "$RUNNER_TEMP/docs"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/docs/book

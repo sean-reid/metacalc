@@ -1,17 +1,20 @@
 #!/bin/sh
-# Usage: build-site.sh pagedir sitedir [docsdir]
+# Usage: build-site.sh pagedir libdir sitedir [docsdir]
 # Copies docs/ (or docsdir) into sitedir, which must not exist, fills in every library page and the
-# index table that build-libraries.sh wrote into pagedir, draws the worked example images, and
-# builds the book into sitedir/book, and fails when the built worked examples page is missing, has no
-# tree link to a library page as .html, or links a library page as .md. Refuses to run when the
-# table, a marker line of the index or the generated page for a library page in docs is missing, and
-# fails when a page repeats an id.
+# index table that build-libraries.sh wrote into pagedir, draws the worked example images, takes the
+# captures of the guide pages from the app built on libdir's ring library (site-captures.sh, run on
+# the copy, so docs is never written), and builds the book into sitedir/book. Fails when the built
+# worked examples page is missing, has no tree link to a library page as .html, or links a library
+# page as .md, or when a built guide page has an img with a relative src whose file is not in the
+# book. Refuses to run when the table, a marker line of the index or the generated page for a
+# library page in docs is missing, and fails when a page repeats an id.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-pagedir=${1:?usage: build-site.sh pagedir sitedir [docsdir]}
-sitedir=${2:?usage: build-site.sh pagedir sitedir [docsdir]}
-docs=${3:-$root/docs}
+pagedir=${1:?usage: build-site.sh pagedir libdir sitedir [docsdir]}
+libdir=${2:?usage: build-site.sh pagedir libdir sitedir [docsdir]}
+sitedir=${3:?usage: build-site.sh pagedir libdir sitedir [docsdir]}
+docs=${4:-$root/docs}
 table=$pagedir/libraries-table.md
 index=$sitedir/src/libraries/index.md
 
@@ -43,6 +46,7 @@ awk -v table="$table" '
 ' "$index" >"$index.new"
 mv "$index.new" "$index"
 sh "$root/scripts/worked-examples.sh" images "$sitedir/src/guide/examples"
+sh "$root/scripts/site-captures.sh" "$libdir" "$sitedir/src/guide"
 mdbook build "$sitedir"
 
 status=0
@@ -61,5 +65,16 @@ fi
 for html in "$sitedir"/book/libraries/*.html; do
 	repeated=$(grep -o ' id="[^"]*"' "$html" | sort | uniq -d)
 	[ -z "$repeated" ] || { echo "build-site: $html repeats$repeated" >&2; status=1; }
+done
+srcs=$(mktemp)
+trap 'rm -f "$srcs"' EXIT
+for html in "$sitedir"/book/guide/*.html; do
+	grep -o '<img src="[^"]*"' "$html" | sed 's/^<img src="//; s/"$//' | sort -u >"$srcs"
+	while read -r src; do
+		case $src in
+		*:* | /* | '#'*) continue ;;
+		esac
+		[ -f "$(dirname "$html")/${src%%[?#]*}" ] || { echo "build-site: $html shows $src, which is not in the book" >&2; status=1; }
+	done <"$srcs"
 done
 exit $status

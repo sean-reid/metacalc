@@ -5,6 +5,7 @@
 # User guide
 
 - [Installing](guide/install.md)
+- [Getting started](guide/getting-started.md)
 - [Examples](guide/examples.md)
 
 # Libraries
