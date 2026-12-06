@@ -108,7 +108,7 @@ fn lib_scan_finds_what_the_header_rule_accepts_in_order_over_a_library_that_cros
     let mut hits = 0;
     for goal in goals.iter().filter(|g| goal_ok(&host, g)) {
         let want = host.expected(goal, usize::from(bound));
-        let (got, _) = rig.scan_all(READER, goal, Some(&host.arities), bound, 700);
+        let (got, _) = rig.scan_all(READER, goal, &host, bound, 700);
         assert_eq!(got, want, "goal {goal:02X?}");
         hits += got.len();
     }
@@ -239,8 +239,7 @@ fn the_bound_is_not_looked_at_and_a_scan_to_it_ends() {
     let mut rig = primed(&bytes);
     let (goal, want) = goal_with_hits(&host, 290, 3);
     let hit = *want.iter().max().unwrap();
-    let to =
-        |rig: &mut Rig, bound: u16| rig.scan_all(READER, &goal, Some(&host.arities), bound, 9).0;
+    let to = |rig: &mut Rig, bound: u16| rig.scan_all(READER, &goal, &host, bound, 9).0;
     let below: Vec<u16> = want.iter().copied().filter(|&n| n < hit).collect();
     assert_eq!(to(&mut rig, hit), below, "a hit at the bound is not found");
     assert_eq!(to(&mut rig, hit + 1), want, "one past it is");
@@ -269,7 +268,7 @@ fn every_syntax_axiom_that_passes_the_structural_rule_is_rejected_by_number() {
             goal_ok(&host, &tree) && host.fits(&tree, &tree),
             "syntax axiom {n}"
         );
-        let (found, _) = rig.scan_all(READER, &tree, Some(&host.arities), bound, 400);
+        let (found, _) = rig.scan_all(READER, &tree, &host, bound, 400);
         assert!(!found.contains(&n), "syntax axiom {n} is found");
         assert_eq!(found, host.expected(&tree, usize::from(bound)));
         passed += 1;

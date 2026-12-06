@@ -283,7 +283,7 @@ impl Rig {
         &mut self,
         place: Place,
         goal: &[u8],
-        arities: Option<&[u8]>,
+        host: &Host,
         bound: u16,
         budget: u16,
     ) -> (Vec<u16>, usize) {
@@ -293,7 +293,7 @@ impl Rig {
                 place,
                 [next, bound, budget, place.arities],
                 goal,
-                arities,
+                Some(&host.arities),
                 None,
             );
             calls += 1;
@@ -301,7 +301,11 @@ impl Rig {
             match s.status {
                 ST_OK => {
                     found.push(s.hl);
-                    assert!(s.next > next, "the block moves past the hit");
+                    assert_eq!(
+                        s.next,
+                        host.place(goal, usize::from(s.hl)) + 1,
+                        "the block's next is the place after the hit"
+                    );
                     next = s.next;
                 }
                 ST_MORE => {

@@ -154,12 +154,20 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
         found.len(),
         bare.len()
     );
+    assert_eq!(
+        [
+            skipped.len(),
+            refused.len(),
+            rejected.len(),
+            found.len(),
+            bare.len()
+        ],
+        [605, 533, 14, 46, 12],
+        "the cases of each class in every fifth place of the two walks"
+    );
     let medians: Vec<u32> = [&skipped, &refused, &rejected, &found, &bare]
         .iter()
-        .map(|costs| {
-            assert!(costs.len() >= 10, "{} cases", costs.len());
-            spread(costs)[0]
-        })
+        .map(|costs| spread(costs)[0])
         .collect();
     for (what, costs) in [
         ("skipped for the bound", &skipped),

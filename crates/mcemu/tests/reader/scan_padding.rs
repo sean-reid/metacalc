@@ -46,7 +46,7 @@ fn scanned_whole(bytes: &[u8], what: &str, want: &[(usize, usize)]) {
             .expect("an assertion of the section at or after it");
         let goal = host.conclusions[n].clone().expect("a tree");
         let hits = host.expected(&goal, bound);
-        let (found, calls) = rig.scan_all(READER, &goal, Some(&host.arities), bound as u16, 200);
+        let (found, calls) = rig.scan_all(READER, &goal, &host, bound as u16, 200);
         assert_eq!(found, hits, "{what}: what the scan finds for {n}");
         assert!(found.contains(&(n as u16)), "{what}: {n} fits itself");
         println!(

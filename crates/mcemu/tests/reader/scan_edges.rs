@@ -120,10 +120,7 @@ fn a_scan_writes_only_the_callers_block_the_bounce_buffer_and_the_readers_scratc
     let bound = (host.conclusions.len() - 1) as u16;
     let mut hits = 0;
     for goal in some_goals(&host, 29).iter().take(12) {
-        hits += rig
-            .scan_all(READER, goal, Some(&host.arities), bound, 37)
-            .0
-            .len();
+        hits += rig.scan_all(READER, goal, &host, bound, 37).0.len();
     }
     assert_eq!(hits, 1559, "the candidates the twelve scans find");
     assert_isolated(&mut rig, &before, "a scan");
@@ -693,7 +690,7 @@ fn a_goal_of_192_bytes_is_scanned_and_one_of_193_is_refused() {
     let mut whole191 = nots(191);
     whole191.push(0x80);
     assert_eq!(whole191.len(), 192);
-    let (found, _) = rig.scan_all(READER, &whole191, Some(&host.arities), bound, 100);
+    let (found, _) = rig.scan_all(READER, &whole191, &host, bound, 100);
     assert_eq!(found, host.expected(&whole191, usize::from(bound)));
     for label in ["ax-n3", "ax-n190", "ax-n191"] {
         assert!(found.contains(&number(label)), "{label}");
@@ -705,7 +702,7 @@ fn a_goal_of_192_bytes_is_scanned_and_one_of_193_is_refused() {
     let mut deep = nots(190);
     deep.extend([0xFF, 9]);
     assert_eq!(deep.len(), 192);
-    let (found, _) = rig.scan_all(READER, &deep, Some(&host.arities), bound, 100);
+    let (found, _) = rig.scan_all(READER, &deep, &host, bound, 100);
     for label in ["ax-n3", "ax-n190", "ax-n191", "ax-n192", "ax-w"] {
         assert!(
             found.contains(&number(label)),
@@ -742,7 +739,7 @@ fn a_goal_of_192_bytes_is_scanned_and_one_of_193_is_refused() {
     });
     goals.push(vec![0, 0xFF, 1]);
     for goal in goals {
-        let (found, _) = rig.scan_all(READER, &goal, Some(&host.arities), bound, 100);
+        let (found, _) = rig.scan_all(READER, &goal, &host, bound, 100);
         assert_eq!(
             found,
             host.expected(&goal, usize::from(bound)),
@@ -750,13 +747,13 @@ fn a_goal_of_192_bytes_is_scanned_and_one_of_193_is_refused() {
         );
         assert!(!found.is_empty());
     }
-    let (found, _) = rig.scan_all(READER, &deep, Some(&host.arities), bound, 100);
+    let (found, _) = rig.scan_all(READER, &deep, &host, bound, 100);
     assert!(found.contains(&number("ax-n253")), "{found:?}");
     assert!(
         !found.contains(&number("ax-lh")),
         "its conclusion is the last tree, not its hypothesis"
     );
-    let (found, _) = rig.scan_all(READER, &[1, 0x80, 0x81], Some(&host.arities), bound, 100);
+    let (found, _) = rig.scan_all(READER, &[1, 0x80, 0x81], &host, bound, 100);
     assert!(found.contains(&number("ax-lh")) && found.contains(&number("ax-t")));
 }
 
@@ -777,7 +774,7 @@ fn rows_that_cross_the_end_of_a_chunk_are_read_at_every_offset_into_the_entry() 
                 want.contains(&(m as u16)),
                 "assertion {m} fits its own conclusion"
             );
-            let (found, calls) = rig.scan_all(READER, &goal, Some(&host.arities), bound, 5000);
+            let (found, calls) = rig.scan_all(READER, &goal, &host, bound, 5000);
             assert_eq!(found, want, "{extra} extra syntax axioms, row {m}");
             assert!(calls >= 1);
             seen.insert(before, m);

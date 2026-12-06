@@ -93,7 +93,7 @@ fn runs_that_overlap_answer_3_and_the_unforged_library_answers_as_the_model() {
     let start_at = |s: usize| offset_of(&f.bytes, CANDIDATE_ORDER) as usize + 4 + 2 * s;
     let model = model_hits(&f.catalog, &f.syntax, &goal, usize::from(BOUND_MAX));
     let mut rig = primed(&f.bytes);
-    let (got, _) = rig.scan_all(READER, &goal, Some(&f.host.arities), BOUND_MAX, 9);
+    let (got, _) = rig.scan_all(READER, &goal, &f.host, BOUND_MAX, 9);
     assert_eq!(got, model, "the unforged library");
     assert!(!model.is_empty());
     let block = [3u16, BOUND_MAX, 9, READER.arities];

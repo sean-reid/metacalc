@@ -103,8 +103,7 @@ fn every_hit_comes_in_the_models_order_through_to_the_end_at_every_budget() {
                 "{name}: the model and the section's order"
             );
             for budget in [1, 2, 7, 8, 9, 15, 16, 17, 23, 64, 1000] {
-                let (got, calls) =
-                    rig.scan_all(READER, &goal, Some(&f.host.arities), bound, budget);
+                let (got, calls) = rig.scan_all(READER, &goal, &f.host, bound, budget);
                 assert_eq!(got, want, "{name}, bound {bound}, budget {budget}");
                 hits += got.len();
                 calls_total += calls;
@@ -488,7 +487,7 @@ fn runs_and_rows_that_cross_the_end_of_a_chunk_find_what_the_model_finds() {
                 goal.extend([0xFF, id]);
             }
             let want = model_hits(&f.catalog, &f.syntax, &goal, usize::from(bound));
-            let (got, _) = rig.scan_all(READER, &goal, Some(&f.host.arities), bound, 700);
+            let (got, _) = rig.scan_all(READER, &goal, &f.host, bound, 700);
             assert_eq!(got, want, "extra {extra}, end {end}: the walk");
             let at: Vec<usize> = got
                 .iter()
@@ -512,7 +511,7 @@ fn runs_and_rows_that_cross_the_end_of_a_chunk_find_what_the_model_finds() {
             let tree = f.host.conclusions[m].clone().unwrap();
             assert!(goal_ok(&f.host, &tree), "goal of {m}");
             let want = model_hits(&f.catalog, &f.syntax, &tree, usize::from(bound));
-            let (got, _) = rig.scan_all(READER, &tree, Some(&f.host.arities), bound, 700);
+            let (got, _) = rig.scan_all(READER, &tree, &f.host, bound, 700);
             assert_eq!(got, want, "extra {extra}, rows of {m}");
             assert!(got.contains(&(m as u16)), "rows of {m}: it fits itself");
             seen[1] += 1;
@@ -536,7 +535,7 @@ fn the_syntax_axioms_own_number_is_rejected_when_a_forged_entry_lists_it() {
         "the syntax axiom's own tree fits its goal"
     );
     let mut rig = primed(&bytes);
-    let (found, _) = rig.scan_all(READER, &goal, Some(&f.host.arities), BOUND_MAX, 100);
+    let (found, _) = rig.scan_all(READER, &goal, &f.host, BOUND_MAX, 100);
     assert_eq!(
         found,
         [14, 15],
