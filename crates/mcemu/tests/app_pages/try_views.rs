@@ -21,6 +21,32 @@ pub const SHAPE_NODE: i32 = 109;
 /// What the view check of the shared arrow routines adds to a move of the Hyps cursor inside the page.
 pub const VIEW_CHECK: i32 = 146;
 
+/// What the Tree view's changes to the Try screen's key dispatch (screen_try_key.inc), the draw and try_part change in a window of
+/// the Candidates and Hyps views against the figure main (28721098) measured, in T-states. They are counted from the listing with
+/// the emulator's one more for every opcode byte fetched from flash and for every byte written (try_key_cost.rs measures the
+/// dispatch alone):
+/// an arrow meets `cp KEY_ENTER` and `jr c` and no longer main's thirteen instructions before them, 12 of 8 and one `jp` of 11;
+/// in the Hyps view `dec a` and `jp nz` are 16 more; a move that scrolls passes try_part's `cp TYP_SCROLL` and `jp c` untaken, 19
+/// more; Enter skips 91 and F1 43 of the chain, CLEAR meets 24 more and in the Hyps view stores byte 10, 22, Undo 24 more,
+/// F3 and F2 42 more (`bit 1, b` 10 and `jr nz` 8 after the chain's 24); a full draw tests the view with `bit 1, (ix + 6)` 22 and
+/// `jp nz` 11, 33 more; Undo's landing tests the view first, `ld ix, (TY_FRAME)` 22, `ld a, (ix + 6)` 21, `cp n` 8 and `jr nz` taken
+/// 13, 64 more, and Use's and Aply's landing is main's.
+pub mod order {
+    pub const ARROW: i32 = -107;
+    pub const HYPS_ARROW: i32 = 16;
+    pub const SCROLL_FORM: i32 = 19;
+    pub const ENTER: i32 = -91;
+    pub const CLEAR: i32 = 24;
+    pub const UNDO: i32 = 24;
+    pub const AUTO_OR_VIEW: i32 = 42;
+    pub const DRAW: i32 = 33;
+    pub const LAND_VIEW: i32 = 64;
+
+    /// An arrow of the Hyps view that moves inside the page or by a page, and one that scrolls.
+    pub const HYPS_MOVE: i32 = ARROW + HYPS_ARROW;
+    pub const HYPS_SCROLL: i32 = HYPS_MOVE + SCROLL_FORM;
+}
+
 /// What eg_start spends on the try flag, and what a step of eg_apply does.
 pub const TRY_FLAG_START: i32 = 22;
 pub const TRY_FLAG_STEP: i32 = 37;
@@ -468,6 +494,8 @@ pub struct Window {
     pub whole: u32,
     pub handled: Handled,
     pub calls: u32,
+    /// The value the key stored in scr_patch, which stays until the next key or idle call.
+    pub patch: u8,
 }
 
 impl Window {
@@ -503,11 +531,16 @@ pub fn timed_to_the_end_of_the_blit(w: &mut Walker, scan: u8, key: Key) -> Windo
     let end = w.list.run.m().clock();
     assert_eq!(w.list.run.blits(), blits + 1, "one frame was drawn");
     let calls = w.list.run.far_calls() - first;
+    let patch = {
+        let at = w.list.run.shell.app.label("scr_patch");
+        w.list.run.peek(at, 1)[0]
+    };
     w.list.run.run(300_000);
     Window {
         whole: end.wrapping_sub(entered.clock),
         handled,
         calls,
+        patch,
     }
 }
 
@@ -533,28 +566,37 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
         (
             "the view switch",
             switch,
-            Account::new(361_119, 376_372, 12, 7).left(12_277),
+            Account::new(361_119, 376_447, 12, 7)
+                .moved(order::AUTO_OR_VIEW + order::DRAW)
+                .left(12_277),
         ),
         (
             "a cursor move",
             step,
-            Account::new(44_531, 44_946, 1, 1)
+            Account::new(44_531, 44_855, 1, 1)
                 .moved(VIEW_CHECK)
+                .moved(order::HYPS_MOVE)
                 .left(21),
         ),
         (
             "a page move",
             page,
-            Account::new(212_576, 213_138, 5, 6)
+            Account::new(212_576, 213_066, 5, 6)
                 .moved(SHAPE_NODE)
+                .moved(order::HYPS_SCROLL)
                 .left(-787),
         ),
-        ("a notice", notice, Account::new(118_567, 118_567, 0, 3)),
+        (
+            "a notice",
+            notice,
+            Account::new(118_567, 118_609, 0, 3).moved(order::AUTO_OR_VIEW),
+        ),
         (
             "CLEAR on the notice",
             back,
-            Account::new(417_393, 418_079, 12, 9)
+            Account::new(417_393, 418_112, 12, 8)
                 .moved(SHAPE_NODE)
+                .moved(order::DRAW)
                 .left(-2_399),
         ),
     ];

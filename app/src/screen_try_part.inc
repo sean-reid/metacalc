@@ -42,11 +42,6 @@ TYP_DOWN	.equ $40
 TYP_COUNT	.equ $30
 
 try_part:
-	cp TYP_TREE
-	jr c, tpp_first
-	cp TYP_SCROLL
-	jp c, try_tree_patch
-tpp_first:
 	ld hl, (TY_FRAME)
 	ld de, TYF_ROWS
 	add hl, de
@@ -59,8 +54,10 @@ tpp_first:
 	ld a, c
 	cp TYP_TITLE
 	jr c, tpp_old
-	cp TYP_SCROLL
+	cp TYP_TREE
 	jp c, try_scan_patch
+	cp TYP_SCROLL
+	jp c, try_tree_patch
 tpp_old:
 	cp TYP_LIST
 	jr c, tpp_cursor

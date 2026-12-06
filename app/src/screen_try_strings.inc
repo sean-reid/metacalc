@@ -1,6 +1,7 @@
 ; The Try screen's constant strings as glyph codes ended by 0, on the Try page: the notices' titles and lines, which
 ; try_notice_text copies to NT_TITLE, NT_LINE and NT_MORE (and the notice the screen draws itself, to TN_TITLE and
-; TN_LINES), and the draw's block, which try_stage copies to TY_TEXT.
+; TN_LINES), and the draw's block, which try_stage copies to TY_TEXT up to TB_BASE; the Tree view's keys, after it, are copied by its
+; own draw (screen_try_tree.inc) and by its arrows.
 tc_unknown:
 	.db UI_FONT_CH_6E, UI_FONT_CH_6F, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_6B, UI_FONT_CH_6E, UI_FONT_CH_6F, UI_FONT_CH_77, UI_FONT_CH_6E, UI_FONT_CH_20, UI_FONT_CH_79, UI_FONT_CH_65, UI_FONT_CH_74, 0
 tc_none:
@@ -124,8 +125,6 @@ TRY_FITS(try_barred, try_block, NT_LINE_SIZE)
 try_block:
 tb_aply:
 	.db UI_KEY_FONT_CH_41, UI_KEY_FONT_CH_70, UI_KEY_FONT_CH_6C, UI_KEY_FONT_CH_79, 0
-tb_go:
-	.db UI_KEY_FONT_CH_47, UI_KEY_FONT_CH_6F, 0
 tb_use:
 	.db UI_KEY_FONT_CH_55, UI_KEY_FONT_CH_73, UI_KEY_FONT_CH_65, 0
 tb_hyp:
@@ -160,14 +159,18 @@ tb_keys_hyps:
 	.dw STY_USE, STY_HYP, STY_AUTO, STY_UNDO, STY_TREE
 tb_keys_none:
 	.dw STY_BLANK, STY_BLANK, STY_BLANK, STY_UNDO, STY_TREE
-tb_keys_go:
-	.dw STY_GO, STY_BLANK, STY_BLANK, STY_UNDO, STY_TREE
 tb_keys_back:
 	.dw STY_BACK, STY_BLANK, STY_BLANK, STY_BLANK, STY_BLANK
 tb_keys_wait:
 	.dw STY_BLANK, STY_BLANK, STY_BLANK, STY_BLANK, STY_BLANK
+try_block_tree:
+tb_go:
+	.db UI_KEY_FONT_CH_47, UI_KEY_FONT_CH_6F, 0
+tb_keys_go:
+	.dw STY_GO, STY_BLANK, STY_BLANK, STY_UNDO, STY_TREE
 try_block_end:
 TB_SIZE		.equ try_block_end - try_block
+TB_BASE		.equ try_block_tree - try_block
 STY_APLY	.equ TY_TEXT + (tb_aply - try_block)
 STY_GO		.equ TY_TEXT + (tb_go - try_block)
 STY_USE		.equ TY_TEXT + (tb_use - try_block)

@@ -572,6 +572,8 @@ mod try_interrupt_big;
 mod try_interrupt_keys;
 #[path = "app_pages/try_interrupt_watch.rs"]
 mod try_interrupt_watch;
+#[path = "app_pages/try_key_cost.rs"]
+mod try_key_cost;
 #[path = "app_pages/try_limits.rs"]
 mod try_limits;
 #[path = "app_pages/try_mark.rs"]

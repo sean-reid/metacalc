@@ -163,12 +163,17 @@ tyu_began:
 	ld a, e
 	ld (TY_GOAL), a
 tyu_land_view:
-	ld a, 1
-	jr tyu_land_set
+	ld ix, (TY_FRAME)
+	ld a, (ix + TYF_VIEW)
+	cp TYF_TREE
+	jr nz, tyu_land
+	call tyu_land
+	ld ix, (TY_FRAME)
+	ld (ix + TYF_VIEW), TYF_TREE
+	call trv_cursor
+	ld a, SCR_REDRAW
+	ret
 tyu_land:
-	xor a
-tyu_land_set:
-	ld (TY_NHYPS), a
 	ld hl, (TY_LOG)
 	ld a, (TY_GOAL)
 	call tyf_eg_log_screen
@@ -180,22 +185,11 @@ tyu_land_set:
 	ld (ix + TYF_OPEN), TYF_READY
 	ld (ix + TYF_LEN), a
 	ld (ix + TYF_LEN + 1), a
+	ld (ix + TYF_VIEW), a
 	ld (ix + TYF_AT), a
 	ld (ix + TYF_TOP), a
 	ld (ix + TYF_CUR), a
 	ld (ix + TYF_FIRST), a
-	ld a, (TY_NHYPS)
-	or a
-	jr z, tyu_view0
-	ld a, (ix + TYF_VIEW)
-	cp TYF_TREE
-	jr nz, tyu_view0
-	call trv_cursor
-	ld a, SCR_REDRAW
-	ret
-tyu_view0:
-	xor a
-	ld (ix + TYF_VIEW), a
 	ld a, SCR_REDRAW
 	ret
 tyu_nothing:

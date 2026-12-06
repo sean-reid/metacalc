@@ -22,7 +22,8 @@
 ; with try_cands after the goal and "hyps: N", which finds the workspace again for each row.
 ;
 ; With scr_patch not 0 the draw is screen_try_part.inc's and writes only the rows the key or the idle slice changed. A frame in the
-; Tree view (view 2) is drawn by screen_try_tree.inc's try_tree_draw, which neither needs a goal nor writes the frame's byte 9.
+; Tree view (view 2, tested as bit 1 of the view byte) is drawn by screen_try_tree.inc's try_tree_draw, which neither needs a
+; goal nor writes the frame's byte 9.
 ; In: HL = the frame. Out: nothing. Destroys every register but IY. Interrupts and ports as the caller had them. Stack,
 ; the stub's return address counted, interrupts off: 30 bytes on the stub OS and 42 on the reference OS in the Candidates
 ; view, 32 and 46 in the Hyps view, where the lookup of ts_find under try_hyp_row is the deepest; an interrupt taken adds
@@ -62,9 +63,8 @@ td_settled:
 	ld a, (scr_patch)
 	or a
 	jp nz, try_part
-	ld a, (ix + TYF_VIEW)
-	cp TYF_TREE
-	jp z, try_tree_draw
+	bit 1, (ix + TYF_VIEW)
+	jp nz, try_tree_draw
 	inc hl
 	inc hl
 	ld e, (hl)
@@ -235,7 +235,7 @@ try_draw_notice:
 	call tyf_ui_clear
 	ld hl, try_block
 	ld de, TY_TEXT
-	ld bc, TB_SIZE
+	ld bc, TB_BASE
 	ldir
 	pop af
 	ld c, a
@@ -315,7 +315,7 @@ tn_line:
 try_stage:
 	ld hl, try_block
 	ld de, TY_TEXT
-	ld bc, TB_SIZE
+	ld bc, TB_BASE
 	ldir
 	ld a, (TY_NOPEN)
 	ld l, a

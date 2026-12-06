@@ -206,10 +206,9 @@ try_idle:
 	jr nc, ti_replay
 	cp TYF_READY
 	jr nz, ti_none
-	ld a, (ix + TYF_VIEW)
-	cp TYF_TREE
-	jp z, ty_tree
-	jp ty_scan
+	bit 1, (ix + TYF_VIEW)
+	jp z, ty_scan
+	jp ty_tree
 ti_replay:
 	cp TYF_NOTICE
 	jr nc, ti_none

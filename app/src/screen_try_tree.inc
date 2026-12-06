@@ -78,6 +78,10 @@ ttd_next:
 	ld (ix + TYF_BITS), a
 ttd_stage:
 	call try_stage
+	ld hl, try_block_tree
+	ld de, TY_TEXT + TB_BASE
+	ld bc, TB_SIZE - TB_BASE
+	ldir
 	ld a, (TRV_GO)
 	ld hl, STY_KEYS_GO
 	or a
@@ -310,11 +314,3 @@ tyk_tree:
 	call trv_cursor
 	ld (ix + TYF_VIEW), TYF_TREE
 	jp tyk_redraw
-
-; In: A = the key, in the view. Enter and F1 are Go, the others do nothing.
-tyk_in_tree:
-	cp KEY_F1
-	jr z, tyk_go
-	cp KEY_ENTER
-	jr z, tyk_go
-	jp tyk_stay

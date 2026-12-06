@@ -33,18 +33,29 @@ fn through_handler(m: &mut Machine, handled: &mut Handled) {
 /// Runs on until the instruction at `at` is next, which an interrupt taken at that instruction's boundary may be, or `limit` T-states have passed, which is false, with every
 /// interrupt taken on the way counted in `handled`.
 pub fn run_counting(m: &mut Machine, at: u16, limit: u32, handled: &mut Handled) -> bool {
+    run_counting_page(m, BASE, at, limit, handled)
+}
+
+/// `run_counting` for the instruction at `at` of flash page `page`.
+pub fn run_counting_page(
+    m: &mut Machine,
+    page: u8,
+    at: u16,
+    limit: u32,
+    handled: &mut Handled,
+) -> bool {
     let start = m.clock();
     loop {
         let left = limit.saturating_sub(m.clock().wrapping_sub(start));
         if left == 0 {
             return false;
         }
-        match m.run_to(BASE, at, left) {
+        match m.run_to(page, at, left) {
             Reached::Target => return true,
             Reached::Limit => return false,
             Reached::Vector38 => {
                 through_handler(m, handled);
-                if m.pc() == at && m.in_port(6) == BASE {
+                if m.pc() == at && m.in_port(6) == page {
                     return true;
                 }
             }
