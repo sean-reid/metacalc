@@ -9,7 +9,9 @@ const LEN: u16 = 4;
 const LIMIT: u32 = 50_000;
 
 fn boot() -> Machine {
-    Machine::new(STUB_ROM).expect("stub ROM boots")
+    let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
+    m.load_ram(WATCH, &[0; LEN as usize]);
+    m
 }
 
 fn ld_a(n: u8) -> Vec<u8> {

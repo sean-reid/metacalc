@@ -101,7 +101,7 @@ create_r_list:
 	jp svc_scrub
 
 ; In: HL = bytes, DE = an address in the heap. Opens a gap of HL bytes there: the bytes from DE up
-; move up with their variables' data pointers, the gap holds what was there, and the heap end
+; move up with their variables' data pointers, the gap holds A5h, and the heap end
 ; rises. Throws E_MEMORY when fewer than HL bytes are free. Every register is junk.
 insert_mem:
 	ld (vs_size),hl
@@ -123,7 +123,8 @@ insert_mem:
 	jp svc_scrub
 
 ; In: HL = an address in the heap, DE = bytes. Deletes the DE bytes at HL: the bytes above move
-; down with their variables' data pointers and the heap end falls. Every register is junk.
+; down with their variables' data pointers, the heap end falls and the freed bytes past it hold
+; A5h. Every register is junk.
 del_mem:
 	push hl
 	push de
@@ -153,7 +154,7 @@ mem_chk:
 	jp svc_scrub
 
 ; In: HL = entry, DE = data pointer, B = page, as chk_find_sym left them. A call with any
-; other value stops with E_BAD_CALL.
+; other value stops with E_BAD_CALL. The data bytes of a RAM variable it frees hold A5h.
 del_var_arc:
 	ld (vs_ent),hl
 	push hl
@@ -305,7 +306,7 @@ host_delete:
 	halt
 
 ; In: DE = data pointer in RAM, BC = bytes to add at the end of the data. Opens the gap, so
-; every variable above moves up, and grows the size word.
+; every variable above moves up, the new bytes hold A5h, and the size word grows.
 host_grow:
 	ld (vs_len),bc
 	ex de,hl
@@ -336,7 +337,8 @@ host_create:
 	halt
 
 ; In: HL = entry, DE = data pointer in RAM, BC = the length of the record the host has already
-; written to flash at VS_ARC_NEXT. Turns the variable into an archived one.
+; written to flash at VS_ARC_NEXT. Turns the variable into an archived one; the RAM bytes it
+; frees hold A5h.
 host_archive:
 	ld (vs_ent),hl
 	ld (vs_len),bc

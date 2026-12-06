@@ -9,7 +9,7 @@ use mcemu::Speed;
 const HANDLER_BIT: u8 = 0x20;
 /// The RAM byte that holds the bit the next run of the handler marks: it starts at `HANDLER_BIT` and
 /// moves up one bit a run, so a mark lost to the blit's clear is not hidden by an earlier run's.
-const HANDLER_NEXT: u16 = 0xC800;
+const HANDLER_NEXT: u16 = 0x8400;
 /// The frame byte the handler sets, in row 1, and the value it sets.
 const HANDLER_AT: u16 = REAL.frame + 96 + 5;
 const HANDLER_BYTE: u8 = 0xC3;
