@@ -78,16 +78,35 @@ pub struct Ran {
 /// Runs `mcemu-shots` on `text` as the script, `app` as the app, `extra` options first, with the output
 /// directory made and holding a file of its own when `kept` is set, and not there when it is not.
 pub fn run_script(name: &str, text: &str, app: &Path, extra: &[&str], kept: bool) -> Ran {
+    let ran = run_script_with(name, text, app, extra, |out_dir| {
+        if kept {
+            std::fs::create_dir(out_dir).unwrap();
+            std::fs::write(out_dir.join("keep.txt"), b"mine").unwrap();
+        }
+    });
+    assert_eq!(
+        ran.before.is_some(),
+        kept,
+        "the setup is what the test says"
+    );
+    ran
+}
+
+/// `run_script` with the output directory's path handed to `prepare` first, to make what the test
+/// wants there.
+pub fn run_script_with(
+    name: &str,
+    text: &str,
+    app: &Path,
+    extra: &[&str],
+    prepare: impl FnOnce(&Path),
+) -> Ran {
     let dir = scratch(name);
     let script = dir.join("test.shots");
     std::fs::write(&script, text).unwrap();
     let out_dir = dir.join("out");
-    if kept {
-        std::fs::create_dir(&out_dir).unwrap();
-        std::fs::write(out_dir.join("keep.txt"), b"mine").unwrap();
-    }
+    prepare(&out_dir);
     let before = snapshot(&out_dir);
-    assert_eq!(before.is_some(), kept, "the setup is what the test says");
     let mut args: Vec<&OsStr> = extra.iter().map(OsStr::new).collect();
     args.extend([app.as_os_str(), script.as_os_str(), out_dir.as_os_str()]);
     let out = run(&args);

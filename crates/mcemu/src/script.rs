@@ -5,7 +5,8 @@ use crate::{LCD_HEIGHT, LCD_WIDTH, Machine, STUB_ROM};
 use mcglyph::{Bitmap, png};
 use std::collections::HashMap;
 use std::fmt;
-use std::path::Path;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 /// The flash page the app is installed on, as the real OS enters it.
 pub const BASE: u8 = 0x69;
@@ -254,22 +255,55 @@ pub fn run(
     Ok(shots)
 }
 
-/// Writes `NAME.png` into `dir` for every shot, making `dir` if it is not there. On a failure it
-/// removes what it wrote, and the directory if it made it.
+/// Writes `NAME.png` into `dir` for every shot, making `dir` if it is not there. Every PNG is written
+/// under a temporary name first and renamed once all are written, so a failure leaves a file that
+/// was there as it was; it removes what it made, and the directory if it made it. A shot whose path
+/// is a directory is refused before anything is written.
 pub fn write(dir: &Path, shots: &[Shot]) -> std::io::Result<()> {
     let made = !dir.exists();
     std::fs::create_dir_all(dir)?;
-    let mut written = Vec::new();
-    for shot in shots {
-        let path = dir.join(format!("{}.png", shot.name));
-        written.push(path.clone());
-        if let Err(e) = std::fs::write(&path, &shot.png) {
-            written.iter().for_each(|p| drop(std::fs::remove_file(p)));
-            if made {
-                drop(std::fs::remove_dir(dir));
-            }
-            return Err(e);
+    let paths: Vec<(PathBuf, PathBuf)> = shots
+        .iter()
+        .map(|s| {
+            (
+                dir.join(format!("{}.png", s.name)),
+                dir.join(format!(".{}.png.tmp", s.name)),
+            )
+        })
+        .collect();
+    let mut temps = Vec::new();
+    let result = stage(shots, &paths, &mut temps);
+    if result.is_err() {
+        temps.iter().for_each(|p| drop(std::fs::remove_file(p)));
+        if made {
+            drop(std::fs::remove_dir(dir));
         }
+    }
+    result
+}
+
+fn stage(
+    shots: &[Shot],
+    paths: &[(PathBuf, PathBuf)],
+    temps: &mut Vec<PathBuf>,
+) -> std::io::Result<()> {
+    if let Some((path, _)) = paths.iter().find(|(path, _)| path.is_dir()) {
+        return Err(std::io::Error::other(format!(
+            "{} is a directory",
+            path.display()
+        )));
+    }
+    for (shot, (_, temp)) in shots.iter().zip(paths) {
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(temp)?;
+        temps.push(temp.clone());
+        file.write_all(&shot.png)?;
+    }
+    for (path, temp) in paths {
+        std::fs::rename(temp, path)?;
+        temps.retain(|t| t != temp);
     }
     Ok(())
 }

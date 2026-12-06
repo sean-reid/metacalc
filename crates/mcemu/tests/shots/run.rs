@@ -194,3 +194,32 @@ fn the_shots_of_a_run_are_the_screens_the_app_drew() {
     }
     assert_eq!(get("keep.txt"), b"mine");
 }
+
+#[test]
+fn a_shot_that_cannot_be_written_leaves_the_output_directory_as_it_was() {
+    let app = app("blocked-app");
+    let text = "shot a\nf3\nshot b\nclear\nshot c after 1 idle\n";
+    for blocked in ["a", "b", "c"] {
+        let ran = run_script_with("blocked", text, &app, &[], |out| {
+            std::fs::create_dir_all(out.join(format!("{blocked}.png"))).unwrap();
+            for other in ["a", "b", "c"].iter().filter(|o| **o != blocked) {
+                std::fs::write(out.join(format!("{other}.png")), b"mine").unwrap();
+            }
+            std::fs::write(out.join("keep.txt"), b"mine").unwrap();
+        });
+        assert!(
+            ran.before.as_ref().is_some_and(|b| b.len() == 5),
+            "{blocked}"
+        );
+        assert_eq!(ran.out.code, 1, "{blocked}: {}", ran.out.stderr);
+        assert!(
+            ran.out
+                .stderr
+                .contains(&format!("{blocked}.png is a directory")),
+            "{}",
+            ran.out.stderr
+        );
+        assert_eq!(ran.out.stdout, "");
+        assert_eq!(ran.after, ran.before, "{blocked}: the output directory");
+    }
+}
