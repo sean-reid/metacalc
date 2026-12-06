@@ -1,8 +1,8 @@
 # Getting started
 
-This page uses one library, propositional calculus, which the app calls prop. The pictures are captures of the app.
+This page uses one library, propositional calculus, which the app calls prop.
 
-The five keys under the screen are printed `Y=`, `WINDOW`, `ZOOM`, `TRACE` and `GRAPH`. The screen labels them, and the label changes from screen to screen. On the Libraries screen Open is `Y=`, Run is `WINDOW` and Info is `ZOOM`. At each press below I name the key and the label above it. The other keys are named as printed on the calculator.
+The five keys under the screen are printed `Y=`, `WINDOW`, `ZOOM`, `TRACE` and `GRAPH`. The screen labels them, and the label changes from screen to screen. On the Libraries screen Open is `Y=`, Run is `WINDOW` and Info is `ZOOM`. Each press below names the key and the label above it. The other keys are named as printed on the calculator.
 
 ## Libraries
 
@@ -10,29 +10,29 @@ When you start the app you see the libraries, and prop is selected.
 
 ![The Libraries screen: prop, pred and ring each marked with a question mark, My proofs with 0, and the keys Open, Run and Info.](getting-started/libraries.png)
 
-The question mark means nothing in that library is checked yet. My proofs holds the proofs you write, and there are none yet.
+Pred is predicate calculus with equality and ring is ring theory. The question mark means nothing in that library is checked yet. My proofs holds the proofs you write, and there are none yet.
 
 Press `ZOOM`, the key under Info.
 
 ![The Info screen: prop, Propositional calculus, 779 assertions, 0 checked, 0 failed.](getting-started/info.png)
 
-Prop has 779 assertions. Press `CLEAR` to go back, then `ENTER` to open the list.
+Press `CLEAR` to go back, then `ENTER` to open the list.
 
 ## The list
 
 ![The list for prop: 0/779 in the title, rows wn, wi, ax-mp, ax-1 and ax-2 with a question mark each, and the line wff ¬φ under them.](getting-started/list.png)
 
-The title shows how many assertions are checked, 0 out of 779. Each row is a label, the name of an assertion, and a question mark says that assertion is not checked yet. The line under the rows is the statement of the row you are on.
+Each row is a label, the name of an assertion. A question mark on a row means that assertion is not checked yet. The line under the rows is the statement of the row you are on.
 
 Press the down arrow three times.
 
 ![The list with the cursor on ax-1 and the line ⊢ (φ → (ψ → φ)) under the rows.](getting-started/list-moved.png)
 
-The cursor is on ax-1 and the line shows its statement. The sign ⊢ means "is provable".
+The sign ⊢ means "is provable".
 
 ## Finding a theorem
 
-You can jump to a label by typing it. On this screen the labels are Open, Find, Kind, Try and Sect, so Find is `WINDOW`. It reads the green letters above the keys, so you do not press `ALPHA`. To reach syl, press `WINDOW`, the key under Find, to clear anything typed. Then press `LN` for S, `1` for Y and `)` for L.
+You can jump to a label by typing it. Find is `WINDOW` on this screen. It reads the green letters above the keys, so you do not press `ALPHA`. To reach syl, press `WINDOW` to clear anything typed, then `LN` for S, `1` for Y and `)` for L.
 
 ![The list after typing syl: syl in the title, rows syl, 3syl, 4syl, mpi and mpisyl, and the line ⊢ (φ → χ) under them.](getting-started/find.png)
 
@@ -42,13 +42,13 @@ The cursor lands on the first label that starts with what you typed. Press `ENTE
 
 ![The theorem screen for syl, marked with a question mark and thm: hypotheses ⊢ (φ → ψ) and ⊢ (ψ → χ), conclusion ⊢ (φ → χ), and the keys Fold, Dist, Why and Try.](getting-started/theorem.png)
 
-The title says this is a theorem, and the question mark says it is not checked. The two numbered lines are its hypotheses, which must already be proved before you can use it. The last line is what it proves: if φ implies ψ and ψ implies χ, then φ implies χ.
+The two numbered lines are its hypotheses, which must already be proved before you can use it. The last line is what it proves: if φ implies ψ and ψ implies χ, then φ implies χ.
 
 Press `Y=`, the key under Fold. It hides the part of the statement the cursor is on, which starts on the conclusion.
 
-![The theorem screen with the conclusion folded to ⊢ … and the hypotheses still shown.](getting-started/theorem-folded.png)
+![The theorem screen with the conclusion folded to ⊢ and an ellipsis and the hypotheses still shown.](getting-started/theorem-folded.png)
 
-Press `Y=` again to show it. Press `WINDOW`, the key under Dist, to list the pairs of variables that must stand for different things. Syl has none, and the screen reads none.
+Press `Y=` again to show it. Press `WINDOW`, the key under Dist, to list the pairs of variables that must stand for different things. Syl has none, and the screen reads none. Press `CLEAR` to come back.
 
 ## Why it holds
 
@@ -76,7 +76,7 @@ Then it checks one assertion after another.
 
 ![The check screen partway: Checking, 384/779 in the title, a bar about half full, the label jca, 0 failed, ON pauses and the key Stop.](getting-started/check-partway.png)
 
-The title and the bar count the assertions done, and the label is the one being checked. Press `ON`, or `Y=`, the key under Stop, to pause. At 779/779 the screen reads All checked.
+The label is the assertion being checked. Press `ON`, or `Y=`, the key under Stop, to pause. At 779/779 the screen reads All checked.
 
 ![The check screen when finished: All checked, 779/779, a full bar, 0 failed and the key Done.](getting-started/check-done.png)
 
@@ -91,8 +91,6 @@ Prop has a check mark. Pred shows 779/1171 and ring shows 779/3326, so each is o
 Open prop again with `ENTER`.
 
 ![The list for prop after the check: 779/779 in the title and a check mark on every row.](getting-started/list-checked.png)
-
-The title reads 779/779 and every row has a check mark.
 
 ## Where next
 
