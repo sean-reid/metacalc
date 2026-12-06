@@ -76,8 +76,10 @@ pub struct Model {
     pub search: bool,
     /// A step that leaves no goal open gives the unknowns left a variable.
     pub finish: bool,
-    /// The keys Auto and Tree are built.
-    pub keys: bool,
+    /// The Auto key is built.
+    pub auto: bool,
+    /// The Tree key is built.
+    pub tree: bool,
     /// A screen starts every landing with its list still filling: no row found and no busy mark in
     /// the title yet, until the test that drives it says how far the scan has come.
     pub lagging: bool,
@@ -91,7 +93,8 @@ impl Default for Model {
         Model {
             search: true,
             finish: true,
-            keys: true,
+            auto: true,
+            tree: true,
             lagging: false,
             marks: true,
         }
@@ -108,13 +111,12 @@ impl Proofs {
     }
 
     /// Makes the proving screen behave as the calculator's does while it has no candidate
-    /// search, Apply, Auto or Tree: the trial runs with the finish off, the candidates are not
-    /// searched, and those keys give a notice. Off turns the search, the finish and the keys
-    /// back on.
+    /// search, Apply or Auto: the trial runs with the finish off, the candidates are not
+    /// searched, and those keys give a notice. Off turns the search, the finish and Auto back on.
     pub fn set_listless(&mut self, on: bool) {
         self.model.search = !on;
         self.model.finish = !on;
-        self.model.keys = !on;
+        self.model.auto = !on;
     }
 
     pub fn set_search(&mut self, on: bool) {
@@ -125,8 +127,12 @@ impl Proofs {
         self.model.finish = on;
     }
 
-    pub fn set_keys(&mut self, on: bool) {
-        self.model.keys = on;
+    pub fn set_auto(&mut self, on: bool) {
+        self.model.auto = on;
+    }
+
+    pub fn set_tree(&mut self, on: bool) {
+        self.model.tree = on;
     }
 
     pub fn set_marks(&mut self, on: bool) {

@@ -265,7 +265,8 @@ pub fn libraries_ui(library: Option<&Shown>) -> mcui::Ui {
 pub fn calculator_model(ui: &mut mcui::Ui) {
     ui.set_search(true);
     ui.set_finish(false);
-    ui.set_keys(false);
+    ui.set_auto(false);
+    ui.set_tree(false);
     ui.set_lagging(true);
     ui.set_marks(false);
 }

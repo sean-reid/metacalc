@@ -254,7 +254,7 @@ impl Proving {
         let Some(goal) = self.snap.goal else {
             return Nav::Stay;
         };
-        if !self.model.keys {
+        if !self.model.auto {
             return Nav::push(Notice::unavailable("Auto"));
         }
         self.run("Auto", |editor| {
@@ -361,7 +361,7 @@ impl Proving {
             (_, Key::F3) => return self.auto(),
             (_, Key::F4) => return self.undo(),
             (View::Tree, Key::F5) => self.view = View::Candidates,
-            (_, Key::F5) if !self.model.keys => return Nav::push(Notice::unavailable("Tree")),
+            (_, Key::F5) if !self.model.tree => return Nav::push(Notice::unavailable("Tree")),
             (_, Key::F5) => {
                 self.view = View::Tree;
                 self.open_tree();
@@ -397,7 +397,7 @@ impl Proving {
                 canvas.text(indent, 1 + row, &glyph.to_string());
             }
             let width = TEXT_WIDTH - (indent - MARGIN) - mark;
-            let line = fitted(&node.expr, width, 1);
+            let line = drawn(&node.expr, node.bytes, width, 1);
             let at_row = 1 + row as isize;
             canvas.layout(&line, indent + mark, at_row, at_row..at_row + 1);
             if at == self.tree.at {

@@ -185,8 +185,8 @@ impl Ui {
         self.proofs.iter()
     }
 
-    /// Whether the proving screen runs without candidates, Apply, Auto and Tree, as the
-    /// calculator's does for now. Set it before opening a proof.
+    /// Whether the proving screen runs without candidates, Apply and Auto, as the calculator's
+    /// does for now. Set it before opening a proof.
     pub fn set_listless(&mut self, on: bool) {
         self.proofs.set_listless(on);
     }
@@ -204,10 +204,16 @@ impl Ui {
         self.proofs.set_finish(on);
     }
 
-    /// Whether the keys Auto and Tree are built. Set it before opening a proof.
+    /// Whether the Auto key is built. Set it before opening a proof.
     #[doc(hidden)]
-    pub fn set_keys(&mut self, on: bool) {
-        self.proofs.set_keys(on);
+    pub fn set_auto(&mut self, on: bool) {
+        self.proofs.set_auto(on);
+    }
+
+    /// Whether the Tree key is built. Set it before opening a proof.
+    #[doc(hidden)]
+    pub fn set_tree(&mut self, on: bool) {
+        self.proofs.set_tree(on);
     }
 
     /// Whether every landing of a proving screen starts with its list still filling, nothing found

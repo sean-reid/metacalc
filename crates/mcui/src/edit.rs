@@ -55,6 +55,8 @@ pub struct Node {
     pub depth: usize,
     pub standing: Standing,
     pub expr: Expr,
+    /// The bytes of its term as the engine writes it.
+    pub bytes: usize,
 }
 
 /// What the screen shows of the goal on screen.
@@ -382,15 +384,19 @@ impl Editor {
         }
         order
             .iter()
-            .map(|&(g, depth)| Node {
-                goal: g,
-                depth,
-                standing: match (session.is_open(g), has_open[g as usize]) {
-                    (true, _) => Standing::Open,
-                    (false, true) => Standing::Partial,
-                    (false, false) => Standing::Done,
-                },
-                expr: self.expr(session.goal(g).expect("goals in the tree exist").term),
+            .map(|&(g, depth)| {
+                let term = session.goal(g).expect("goals in the tree exist").term;
+                Node {
+                    goal: g,
+                    depth,
+                    standing: match (session.is_open(g), has_open[g as usize]) {
+                        (true, _) => Standing::Open,
+                        (false, true) => Standing::Partial,
+                        (false, false) => Standing::Done,
+                    },
+                    expr: self.expr(term),
+                    bytes: self.term_bytes(term),
+                }
             })
             .collect()
     }
