@@ -7,8 +7,9 @@
 # guidedir/NAME. The scripts are then deleted. Nothing is assembled when no page has a script.
 # The link form read is ](NAME/x.png) in Markdown and nothing else: an HTML img tag, a link with a
 # title and ./NAME/x.png are not read, so their capture is reported as not linked.
-# Fails, after reporting every fault it found, when a script fails or makes no PNG, two scripts of a page make the
-# same PNG, a page links NAME/x.png that no script made, or a script made a PNG the page does not link.
+# Fails, after reporting every fault it found, when a script fails or makes no PNG, two scripts of a
+# page make the same PNG, a page links NAME/x.png that no script made, or a script made a PNG the
+# page does not link.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
