@@ -42,11 +42,7 @@ impl Built {
     }
 
     pub fn try_label(&self, name: &str) -> Option<u16> {
-        self.labels.lines().find_map(|line| {
-            let (key, value) = line.split_once(" = ")?;
-            key.eq_ignore_ascii_case(name)
-                .then(|| u16::from_str_radix(&value[1..], 16).unwrap())
-        })
+        mcemu::drive::find_label(&self.labels, name)
     }
 }
 

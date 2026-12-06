@@ -2,6 +2,7 @@
 //! source named by `TILEM_SRC`.
 
 mod app;
+pub mod drive;
 mod ffi;
 mod launch;
 mod vars;
