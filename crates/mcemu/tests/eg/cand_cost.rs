@@ -58,12 +58,11 @@ pub fn pin(what: &str, measured: u32, pinned: u32) {
     );
 }
 
-/// The bound on a call. Main asserted "under 10 ms" for one goal at a budget of 16 assertions, half the screen's;
-/// at the screen's budget a call takes what its 32 compares take. The rule that holds for the screen is that a key
-/// waits at most one idle call, whose worst is pinned on the reference ROM in app_pages/try_scan_cost.rs
-/// (LONGEST_OVER_LIST). Here the longest calls measured are pinned and the ceiling computed from the worst entry
-/// and the worst compare is printed; the measured calls must be at or under it, which fails if a compare gets
-/// dearer than the worst compare measured.
+/// The bound on a call. At the screen's budget a call takes what its 32 compares take. The rule that holds for the
+/// screen is that a key waits at most one idle call, whose worst is pinned on the reference ROM in
+/// app_pages/try_scan_cost.rs (LONGEST_OVER_LIST). Here the fixed part of a call for a goal of 192 bytes and the
+/// worst compare over the ring's assertions are pinned, so the ceiling built from them and the worst entry is fixed
+/// by the pins; the longest calls measured must be at or under it.
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
 fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
@@ -400,6 +399,12 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
     assert!(own.len() >= 3_000, "{} assertions compared", own.len());
     let worst = |costs: &[u32]| spread(costs)[3];
     let entry = worst(&skipped).max(worst(&refused));
+    pin("the call's fixed part for 192 bytes", fixed_192, 82_954);
+    pin(
+        "the worst compare over the ring's assertions",
+        worst(&own),
+        26_058,
+    );
     let compare = worst(&own)
         .max(worst(&rejected))
         .max(worst(&found))
