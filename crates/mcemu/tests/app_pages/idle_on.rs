@@ -112,9 +112,10 @@ twin!(
 /// The OS's state with ON still down and with it up, for ON held while `work` is pending and
 /// released after the work ends, or pressed on a screen with nothing pending. The work run takes its
 /// times from the moment its wait in app_key began for good, when the OS's power down timer starts to
-/// count: ON down 300 ms after it, ON up 700 ms after it. The plain shell waits from the boot; its ON
-/// press and its snapshots are taken at the same times after `plain_from` us into the rig, which is
-/// the T-state the work run's wait began at, and the work run ignores `plain_from`. Returns the two
+/// count: ON down 300 ms after it, ON up 700 ms after it. The plain shell waits from the boot; it presses ON
+/// 100 ms after `plain_from` us into the rig, which is the T-state the work run's wait began at, and
+/// takes its snapshots at the same 300 ms and 700 ms after `plain_from` as the work run takes its own
+/// after its wait began. The work run presses ON 30 ms into its first slice and ignores `plain_from`. Returns the two
 /// snapshots, the masks after the second and the microsecond the times are counted from.
 fn on_state(real: bool, work: bool, plain_from: u32) -> (OsState, OsState, Vec<u8>, u32) {
     let script = if work {
@@ -170,7 +171,7 @@ const MASK_SAMPLES: usize = 8_000;
 const DEEP_EPISODES: usize = 3;
 /// The ticks of the power down timer over the 400 ms between the snapshots: 38 in steady state at every phase measured,
 /// 39 at the odd phase. A wait that began at the boot counted 44 where the work run, which began after 672.5 ms of work,
-/// counted 38, so the plain run takes its ON press and its snapshots at the work run's T-states and the two are read at
+/// counted 38, so the plain run takes its snapshots at the work run's T-states and the two are read at
 /// one phase of the OS's timers.
 const TICKS: std::ops::RangeInclusive<i32> = 37..=39;
 
