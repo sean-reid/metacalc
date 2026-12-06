@@ -108,6 +108,13 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if !lines
+        .iter()
+        .any(|l| matches!(l.step, script::Step::Shot { .. }))
+    {
+        eprintln!("mcemu-shots: {name}: the script has no shot line");
+        return ExitCode::from(2);
+    }
     let labels_path = args
         .labels
         .clone()

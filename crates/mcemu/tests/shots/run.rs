@@ -128,6 +128,68 @@ fn a_label_line_with_a_value_that_is_not_an_address_is_skipped_not_a_panic() {
     }
 }
 
+#[test]
+fn a_label_outside_the_page_in_bank_a_is_refused_and_one_at_either_end_is_taken_as_an_address() {
+    let app = app("range-label-app");
+    let labels = built::plain().labels.clone();
+    let run_with = |name: &str, label: &str, value: &str, text: &str| {
+        let dir = scratch(&format!("range-{name}-{value}"));
+        let file = dir.join("range.lab");
+        std::fs::write(
+            &file,
+            format!("{}{label} = ${value}\n", without(&labels, label)),
+        )
+        .unwrap();
+        run_script(
+            &format!("range-{name}-{value}-run"),
+            text,
+            &app,
+            &["--labels", file.to_str().unwrap()],
+            false,
+        )
+    };
+    for (label, text, line) in [
+        ("app_wait", "shot a\n", 1),
+        ("scr_idle", "shot a\nenter\nshot b after 1 idle\n", 3),
+    ] {
+        for value in ["3FFF", "8000", "0000", "FFFF"] {
+            let ran = run_with(label, label, value, text);
+            let message = format!(
+                "the label {label} is ${value}, outside the app's page at 4000h to 7FFFh\n"
+            );
+            assert_failed(&ran, line, &message);
+            assert!(
+                !ran.out.stderr.contains("panicked"),
+                "{label} {value}: {}",
+                ran.out.stderr
+            );
+        }
+    }
+    for value in ["4000", "7FFF"] {
+        let ran = run_with("app_wait", "app_wait", value, "limit 1000\nshot a\n");
+        assert_failed(&ran, 2, "the app never settled in 1000 T-states: at ");
+        assert!(
+            ran.out.stderr.trim_end().ends_with("on page 69"),
+            "{value}: {}",
+            ran.out.stderr
+        );
+        assert!(
+            !ran.out.stderr.contains("outside the app's page"),
+            "{value}: taken as an address: {}",
+            ran.out.stderr
+        );
+    }
+    for value in ["4000", "7FFF"] {
+        let text = "f3\nlimit 1000\nshot b after 1 idle\n";
+        let ran = run_with("scr_idle", "scr_idle", value, text);
+        assert_failed(
+            &ran,
+            3,
+            "the app never reached scr_idle in 1000 T-states: at ",
+        );
+    }
+}
+
 /// The size of the PNG in `bytes`, from its IHDR.
 fn size(bytes: &[u8]) -> (u32, u32) {
     assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
@@ -195,6 +257,7 @@ fn a_run_writes_one_png_per_shot_at_the_scale_asked_for() {
         (vec![], 4),
         (vec!["--scale", "2"], 2),
         (vec!["--scale", "1"], 1),
+        (vec!["--scale", "16"], 16),
     ] {
         let ran = run_script(&format!("write-{scale}"), text, &app, &extra, false);
         assert_eq!(ran.out.code, 0, "{}", ran.out.stderr);

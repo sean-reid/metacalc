@@ -30,7 +30,7 @@ fn a_fault_in_the_arguments_exits_2_with_the_usage_and_makes_nothing() {
     std::fs::write(&script, "shot a\n").unwrap();
     let out_dir = dir.join("out");
     let (script, out_dir) = (script.to_str().unwrap(), out_dir.to_str().unwrap());
-    let cases: [(&[&str], &str); 7] = [
+    let cases: [(&[&str], &str); 8] = [
         (&[], "expected APP.8xk SCRIPT OUTDIR, got 0 arguments"),
         (
             &["a.8xk", script],
@@ -44,6 +44,10 @@ fn a_fault_in_the_arguments_exits_2_with_the_usage_and_makes_nothing() {
         (
             &["--scale", "0", "a.8xk", script, out_dir],
             "bad scale 0: use 1 to 16",
+        ),
+        (
+            &["--scale", "17", "a.8xk", script, out_dir],
+            "bad scale 17: use 1 to 16",
         ),
         (
             &["--scale", "x", "a.8xk", script, out_dir],

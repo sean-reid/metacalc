@@ -14,6 +14,8 @@ pub const BASE: u8 = 0x69;
 pub const DEFAULT_LIMIT: u32 = 60_000_000;
 /// The most a `limit` can say: a run is asked for its T-states as an i32.
 pub const MAX_LIMIT: u32 = i32::MAX as u32;
+/// The most times a key line can tap.
+pub const MAX_REPEAT: u32 = 999;
 
 /// One step of a script.
 #[derive(Debug)]
@@ -174,7 +176,15 @@ pub fn parse(text: &str) -> Result<Vec<Line>, ScriptError> {
                 })?;
                 match &words[1..] {
                     [] => Step::Key(key, 1),
-                    [n] => Step::Key(key, count(n, number)?),
+                    [n] => match count(n, number)? {
+                        n if n > MAX_REPEAT => {
+                            return Err(ScriptError::at(
+                                number,
+                                format!("a count is at most {MAX_REPEAT}"),
+                            ));
+                        }
+                        n => Step::Key(key, n),
+                    },
                     [_, extra, ..] => {
                         return Err(ScriptError::at(
                             number,
@@ -206,10 +216,17 @@ fn capture(m: &mut Machine, scale: usize) -> Vec<u8> {
     png::encode(&bitmap, scale)
 }
 
-/// The labels the run needs, found in `labels`.
+/// The labels the run needs, found in `labels`, each an address of the app's page in bank A.
 fn label(labels: &str, name: &str, line: usize) -> Result<u16, ScriptError> {
-    find_label(labels, name)
-        .ok_or_else(|| ScriptError::at(line, format!("the label file has no {name}")))
+    let at = find_label(labels, name)
+        .ok_or_else(|| ScriptError::at(line, format!("the label file has no {name}")))?;
+    if !(0x4000..0x8000).contains(&at) {
+        return Err(ScriptError::at(
+            line,
+            format!("the label {name} is ${at:04X}, outside the app's page at 4000h to 7FFFh"),
+        ));
+    }
+    Ok(at)
 }
 
 fn boot(app: &[u8], labels: &str, line: usize) -> Result<Driver, ScriptError> {

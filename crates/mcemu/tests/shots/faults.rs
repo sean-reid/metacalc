@@ -7,7 +7,7 @@ use std::path::Path;
 const NO_APP: &str = "/nonexistent/metacalc.8xk";
 
 /// A script, the line the fault is on and what it says.
-const FAULTS: [(&str, &str, usize, &str); 25] = [
+const FAULTS: [(&str, &str, usize, &str); 26] = [
     (
         "unknown-key",
         "f1\nshot a\nF9\n",
@@ -118,6 +118,12 @@ const FAULTS: [(&str, &str, usize, &str); 25] = [
         1,
         "bad count 99999999999",
     ),
+    (
+        "repeat-past-999",
+        "enter\ndown 1000\n",
+        2,
+        "a count is at most 999",
+    ),
 ];
 
 fn assert_fault(case: &str, ran: &Ran, line: usize, message: &str) {
@@ -174,4 +180,51 @@ fn comments_blank_lines_case_and_the_key_names_of_the_walks_parse() {
         ran.out.stderr
     );
     assert_eq!(ran.after, None);
+}
+
+#[test]
+fn a_repeat_of_999_parses_and_the_run_goes_on_to_the_app() {
+    let ran = run_script(
+        "repeat-999",
+        "down 999\nshot a\n",
+        Path::new(NO_APP),
+        &[],
+        false,
+    );
+    assert_eq!(ran.out.code, 1, "{}", ran.out.stderr);
+    assert!(
+        ran.out.stderr.contains(NO_APP),
+        "the run reached the app file: {}",
+        ran.out.stderr
+    );
+    assert_eq!(ran.after, None);
+}
+
+#[test]
+fn a_script_with_no_shot_line_is_refused_before_anything_runs() {
+    for (case, text) in [
+        ("empty", ""),
+        ("comments", "# nothing\n\n  # here\n"),
+        ("keys", "enter\nf1 3\nlimit 5\n"),
+        ("shot-in-a-comment", "enter\n# shot a\n"),
+    ] {
+        for kept in [false, true] {
+            let ran = run_script(
+                &format!("no-shot-{case}"),
+                text,
+                Path::new(NO_APP),
+                &[],
+                kept,
+            );
+            let want = format!(
+                "mcemu-shots: {}: the script has no shot line\n",
+                ran.script.display()
+            );
+            assert_eq!(ran.out.stderr, want, "{case}: the message");
+            assert_eq!(ran.out.code, 2, "{case}: the exit code");
+            assert_eq!(ran.out.stdout, "", "{case}: nothing on stdout");
+            assert_eq!(ran.after, ran.before, "{case}: the output directory");
+            assert_eq!(ran.after.is_some(), kept, "{case}: the directory");
+        }
+    }
 }
