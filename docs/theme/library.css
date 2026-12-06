@@ -88,3 +88,7 @@
 .tree span.lb {
   color: var(--fg);
 }
+
+.content img {
+  image-rendering: pixelated;
+}

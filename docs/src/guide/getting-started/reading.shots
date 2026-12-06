@@ -1,0 +1,4 @@
+# The first check of a fresh install reads the library first.
+limit 600000000
+f2
+shot check-reading after 10 idle

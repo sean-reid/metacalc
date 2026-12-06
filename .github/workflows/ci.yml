@@ -270,17 +270,28 @@ jobs:
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: mdbook
+      - uses: ./.github/actions/spasm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tilem
+          key: tilem-${{ hashFiles('scripts/fetch-tilem.sh') }}
+      - run: sh scripts/fetch-tilem.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pages
           path: ${{ runner.temp }}/pages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: libraries
+          path: ${{ runner.temp }}/libraries
       - run: sh scripts/test-build-site.sh
+      - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/test-site-captures.sh
       - run: sh scripts/test-worked-examples.sh
       - run: sh scripts/test-require-tests.sh
       - run: sh scripts/test-release-config.sh
       - run: sh scripts/test-script-paths.sh
-      - run: sh scripts/build-site.sh "$RUNNER_TEMP/pages" "$RUNNER_TEMP/docs"
+      - run: sh scripts/build-site.sh "$RUNNER_TEMP/pages" "$RUNNER_TEMP/libraries" "$RUNNER_TEMP/docs"
 
   installer:
     needs: changes
