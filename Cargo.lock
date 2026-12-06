@@ -238,9 +238,19 @@ version = "0.1.0"
 dependencies = [
  "cc",
  "mcedit",
+ "mcexport",
  "mcglyph",
  "mcpack",
  "mcui",
+]
+
+[[package]]
+name = "mcexport"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "mcedit",
+ "mcpack",
 ]
 
 [[package]]

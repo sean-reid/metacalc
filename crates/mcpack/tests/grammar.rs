@@ -172,6 +172,24 @@ fn unusable_syntax_axioms_are_named() {
 }
 
 #[test]
+fn each_grammar_error_is_a_sentence() {
+    let wff = [("|-", "wff")];
+    let say = |tail: &str, provable: &[(&str, &str)]| grammar_error(tail, provable).to_string();
+    assert_eq!(
+        say("", &[("|-", "formula")]),
+        "the constant formula is not in the database"
+    );
+    assert_eq!(
+        say("dup $a wff ( p = p ) $.", &wff),
+        "the syntax axiom dup cannot be a grammar rule: its body is empty or repeats a variable, or it has a hypothesis that is not a variable of the body"
+    );
+    assert_eq!(
+        say("bare $a wff p -> q $.", &wff),
+        "the syntax axiom bare is left-recursive: it can begin with its own typecode before any constant"
+    );
+}
+
+#[test]
 fn left_recursion_through_another_typecode_is_found() {
     let tail = "
         $c term $.
@@ -223,7 +241,10 @@ fn parse_command_counts_the_assertions_it_read() {
 fn parse_command_names_the_axiom_that_breaks_the_grammar() {
     let (code, out, err) = mcpack("parse", &corpus("miu.mm"), &[]);
     assert_eq!((code, out.as_str()), (Some(1), ""));
-    assert!(err.contains("UnsupportedRule(\"we\")"), "{err}");
+    assert!(
+        err.contains("the syntax axiom we cannot be a grammar rule"),
+        "{err}"
+    );
 }
 
 #[test]

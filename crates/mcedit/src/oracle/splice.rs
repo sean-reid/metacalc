@@ -6,6 +6,15 @@ pub enum SpliceError {
     Unterminated,
 }
 
+impl std::fmt::Display for SpliceError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            SpliceError::NotFound => "the database has no such $p statement outside comments",
+            SpliceError::Unterminated => "the statement in the database has no closing $.",
+        })
+    }
+}
+
 /// The whitespace-separated tokens of a database outside comments, with their byte ranges.
 fn tokens(src: &str) -> impl Iterator<Item = (usize, usize, &str)> {
     let mut comment = false;

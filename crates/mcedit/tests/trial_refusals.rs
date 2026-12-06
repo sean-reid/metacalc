@@ -64,11 +64,13 @@ fn a_goal_that_is_not_open_is_refused_before_an_assertion_that_is_not_usable() {
     assert_eq!(snapshot(&t), before);
 }
 
-fn opened(theorem: &str, steps: &[(u8, u16)]) -> Result<(), Saved> {
+/// The position of the step that does not replay and the model's reason.
+fn opened(theorem: &str, steps: &[(u8, u16)]) -> Result<(), (usize, Error)> {
     let cat = catalog(SRC);
     match Trial::open(cat.clone(), &forge(&cat, theorem, steps)) {
         Ok(_) => Ok(()),
-        Err(Error::Saved(why)) => Err(why),
+        Err(Error::Saved(Saved::Replay(at, why))) => Err((at, *why)),
+        Err(Error::Saved(other)) => panic!("{other:?}"),
         Err(other) => panic!("{other:?}"),
     }
 }
@@ -82,38 +84,50 @@ fn saved_bytes_that_do_not_replay_are_refused_at_the_step_that_fails() {
 
     // an assertion numbered at the theorem or after it
     for number in [n("r1"), n("late")] {
-        assert_eq!(opened("r1", &[(0x80, number)]), Err(Saved::Replay(0)));
+        assert_eq!(opened("r1", &[(0x80, number)]), Err((0, Error::Forward)));
         assert_eq!(
             opened("r1", &[(0x80, mp), (0x82, number)]),
-            Err(Saved::Replay(1))
+            Err((1, Error::Forward))
         );
     }
     assert_eq!(opened("r1", &[(0x80, mp), (0x82, ax1)]), Ok(()));
     // a number that is no assertion of the library
-    assert_eq!(opened("r1", &[(0x80, 0x3fff)]), Err(Saved::Replay(0)));
+    assert_eq!(
+        opened("r1", &[(0x80, 0x3fff)]),
+        Err((0, Error::NotAnAssertion))
+    );
 
     // a step on a goal that is closed, or applied, or does not exist
     assert_eq!(opened("rr", &[(0x80, close(0))]), Ok(()));
     assert_eq!(
         opened("rr", &[(0x80, close(0)), (0x80, close(0))]),
-        Err(Saved::Replay(1))
+        Err((1, Error::GoalNotOpen))
     );
     assert_eq!(
         opened("r1", &[(0x80, mp), (0x80, ax1)]),
-        Err(Saved::Replay(1))
+        Err((1, Error::GoalNotOpen))
     );
-    assert_eq!(opened("r1", &[(0x85, ax1)]), Err(Saved::Replay(0)));
+    assert_eq!(opened("r1", &[(0x85, ax1)]), Err((0, Error::NoSuchGoal)));
     assert_eq!(
         opened("r1", &[(0x80, mp), (0x83, ax1)]),
-        Err(Saved::Replay(1))
+        Err((1, Error::NoSuchGoal))
     );
 
     // a hypothesis index past the theorem's own count
     assert_eq!(
         opened("r1", &[(0x80, mp), (0x81, close(1))]),
-        Err(Saved::Replay(1))
+        Err((1, Error::NotAHypothesis))
     );
-    assert_eq!(opened("late", &[(0x80, close(0))]), Err(Saved::Replay(0)));
-    assert_eq!(opened("r1", &[(0x80, close(2))]), Err(Saved::Replay(0)));
-    assert_eq!(opened("rr", &[(0x80, close(1))]), Err(Saved::Replay(0)));
+    assert_eq!(
+        opened("late", &[(0x80, close(0))]),
+        Err((0, Error::NotAHypothesis))
+    );
+    assert_eq!(
+        opened("r1", &[(0x80, close(2))]),
+        Err((0, Error::NotAHypothesis))
+    );
+    assert_eq!(
+        opened("rr", &[(0x80, close(1))]),
+        Err((0, Error::NotAHypothesis))
+    );
 }

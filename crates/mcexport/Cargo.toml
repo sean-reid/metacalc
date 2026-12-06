@@ -1,0 +1,13 @@
+[package]
+name = "mcexport"
+description = "Writes a proof made on the calculator as a Metamath statement"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+mcedit = { path = "../mcedit" }
+mcpack = { path = "../mcpack" }
+clap = { version = "4", features = ["derive"] }

@@ -143,16 +143,28 @@ fn damaged(good: &[u8], other_library: u32, axiom: u16) -> Vec<Damaged> {
         b[16] &= 0x7F;
         put_sum(b)
     });
-    add("assertion", Saved::Replay(1), LOG_REPLAY, 1, &|b| {
-        b[16 + 3 + 1] = 0xFF;
-        b[16 + 3 + 2] = 0x3F;
-        put_sum(b)
-    });
-    add("hypothesis", Saved::Replay(1), LOG_REPLAY, 1, &|b| {
-        b[16 + 3 + 1] = 0xFF;
-        b[16 + 3 + 2] = 0x40;
-        put_sum(b)
-    });
+    add(
+        "assertion",
+        Saved::Replay(1, Box::new(Error::NotAnAssertion)),
+        LOG_REPLAY,
+        1,
+        &|b| {
+            b[16 + 3 + 1] = 0xFF;
+            b[16 + 3 + 2] = 0x3F;
+            put_sum(b)
+        },
+    );
+    add(
+        "hypothesis",
+        Saved::Replay(1, Box::new(Error::NotAHypothesis)),
+        LOG_REPLAY,
+        1,
+        &|b| {
+            b[16 + 3 + 1] = 0xFF;
+            b[16 + 3 + 2] = 0x40;
+            put_sum(b)
+        },
+    );
     out
 }
 
@@ -221,7 +233,7 @@ fn a_step_that_does_not_replay_is_refused_with_its_status_and_position() {
     put_sum(&mut bad);
     assert_eq!(
         Trial::open(catalog.clone(), &bad).err(),
-        Some(Error::Saved(Saved::Replay(1)))
+        Some(Error::Saved(Saved::Replay(1, Box::new(Error::NoSuchGoal))))
     );
     let mut eg = Eg::new(&library, WS_BELOW);
     let out = eg.open(LOG_AT, &bad);
