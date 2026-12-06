@@ -7,9 +7,9 @@
 ; by the idle call, and 0 in the other views. The arrows do nothing in the view yet.
 ;
 ; The full draw is the key's frame: the title with the busy mark in place of "N open", every shown row's mark at x = 1 + 3 *
-; min(depth, 8), the cursor's row inverted, the keys, the formulas blank, and byte 10 set to the rows it drew. It makes no
-; search of its own: the row's goal, depth and standing come from eg_row, once for each row, the goal's term from no call. It does
-; not need a goal on screen and leaves frame byte 9 alone.
+; min(depth, 8), the cursor's row inverted, the keys, the formulas blank, and byte 10 set to the rows it drew. Its only engine
+; calls are eg_counts and eg_row, one for each row, which gives the row's depth and standing. It does not need a goal on screen
+; and leaves frame byte 9 alone, which the Candidates view's full draw writes before anything reads it.
 ; An idle call with a bit set in byte 10 (try_idle, ty_tree) takes the lowest, clears it and stores the patch TYP_TREE + the
 ; row for the draw, which clears that row and draws it again with its formula as try_hyp_row draws a hypothesis, the cursor's
 ; row inverted again; the patch of the last bit adds TYP_TREE_TITLE, which draws the title again as the scan's patch does: the
@@ -21,7 +21,10 @@
 ; are Go (tyk_go), F4 is Undo. Go on an open row lands on its goal (tyu_land, no step, nothing appended to the log); on any
 ; other row it stays.
 ;
-; In: HL = the frame. Out: nothing. Destroys every register but IY. Interrupts and ports as the caller had them.
+; In: HL = the frame. Out: nothing. Destroys every register but IY. Interrupts and ports as the caller had them. Stack, the
+; stub's return address counted, interrupts off: F5 26 bytes on the stub OS and 40 on the reference OS, the full draw 30 and 44, a
+; row's patch 30 and 44, Go 26 and 40, Undo in the view 26 and 40; the idle call 8 on both. An interrupt taken adds the handler's
+; frame, 2 bytes on the stub and at most 10 on the reference OS.
 
 TYP_TREE	.equ $10
 TYP_TREE_TITLE	.equ $20
@@ -214,6 +217,10 @@ ttr_done:
 ; In: A = scr_patch, TYP_TREE or TYP_TREE_TITLE + TYP_TREE + the row. Draws that row with its formula and, for the last, the title.
 try_tree_patch:
 	push af
+	ld ix, (TY_FRAME)
+	ld l, (ix + 2)
+	ld h, (ix + 3)
+	ld (TY_NUM), hl
 	ld hl, 0
 	ld (APP_STAGE_TAG), hl
 	and 7
