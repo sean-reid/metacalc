@@ -369,10 +369,10 @@
 ;                          count, start[tops] <= count and the two lengths sum to less than 65536.
 ;                          An entry whose number is at or above the bound is skipped, so every entry it reads has a row n
 ;                          and a row n + 1 in the trees section. An entry of the first run is then tested against the goal's
-;                          two child roots, found once a call before the window: its byte at a position passes when it
-;                          is 80h or 7Fh, or the goal's child there is an unbound unknown, or the byte is the goal's child's syntax
-;                          index, or the goal has no child there and the byte is FFh; a goal child that is a variable of the
-;                          theorem passes only 80h. The bare run's entries are not tested. The bytes are trusted: an entry the
+;                          two child roots, found once a call before the window. The entry's byte at a position passes by
+;                          what the goal has there: 80h always; an unbound unknown, every byte; a syntax axiom, 7Fh and
+;                          its index; no child, 7Fh and FFh; a variable of the theorem, no other byte. The bare run's entries
+;                          are not tested. The bytes are trusted: an entry the
 ;                          test refuses is not compared, whatever its tree.
 ;                          An entry that passes is compared as the structural rule says below: the rows n and n + 1 are read in
 ;                          place by the entry's number, the group's headers are stepped to its last tree, and its conclusion is
