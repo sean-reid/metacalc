@@ -310,10 +310,10 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         3,
         5,
-        Account::new(498_252, 595_747, 10, 12)
+        Account::new(498_252, 595_710, 10, 12)
             .moved(6 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(91_157),
+            .left(91_120),
     ),
     (
         3,
@@ -355,10 +355,10 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         6,
         112,
-        Account::new(265_736, 423_330, 8, 9)
+        Account::new(265_736, 423_293, 8, 9)
             .moved(2 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(152_188),
+            .left(152_151),
     ),
     (
         6,

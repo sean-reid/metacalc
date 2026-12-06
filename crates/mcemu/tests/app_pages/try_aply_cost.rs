@@ -99,9 +99,10 @@ fn figures(what: &str, all: &mut [u32]) -> [u32; 3] {
     got
 }
 
-/// The median, the 99th percentile and the worst over ring's sample, which the worst of (tfrlem5, step 18, a row 185 of 188) is
-/// under the owner's 500 ms by 106,570 T-states.
-const RING: [u32; 3] = [629_594, 1_783_143, 2_893_430];
+/// The median, the 99th percentile and the worst over ring's sample, which the worst of (tfrlem5, step 18, row 0 of 188) is
+/// under the owner's 500 ms by 97,467 T-states. Main measured 629,594, 1,783,143 and 2,893,430 (row 185 of 188 for the worst):
+/// the sample has 130 steps in the list where main's had 119, and the median moves by the steps that joined it.
+const RING: [u32; 3] = [637_360, 1_789_739, 2_902_533];
 
 /// What each Aply of the fixture's steps measured, less handlers and their acceptance, and the engine calls it made.
 const FIXTURE: [(&str, &str, u32, u32); 5] = [
@@ -195,7 +196,7 @@ fn aply_costs_what_it_prints_over_ring_s_own_proofs() {
     );
     assert_eq!(
         (taken, past_list),
-        (119, 32),
+        (130, 21),
         "steps applied, and steps not in the list"
     );
     let mut c: Vec<u32> = costs.iter().map(|a| a.cost).collect();
@@ -299,7 +300,7 @@ fn aply_frames_over_ring_s_own_proofs_with_every_theorem_checked() {
     println!("Aply frames over ring: {taken} steps applied, {past_list} not in the list");
     assert_eq!(
         (taken, past_list),
-        (119, 32),
+        (130, 21),
         "steps applied, and steps not in the list"
     );
 }

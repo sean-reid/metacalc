@@ -220,10 +220,16 @@ pub fn spread(v: &mut [u32]) -> [u32; 3] {
 /// (7, 10 and 200) and 13,504 whatever the goal: four rows drawn in the window at 2,824 each and 2,208 for the title's two
 /// patches, not split. The first row of `five` without the table is 39 T-states over the 202,951 pinned at 2769f5c5, so
 /// the landing's mark estimate (939bc3f7) and everything else since add at most 39 to it; the 4,918 is the table's.
+///
+/// Against main's database-order figures (five 207,869, 973,353 and 120,014; kl 204,999, 1,272,685 and 143,479; big
+/// 205,883, 13,320,253 and 120,017) the first rows are 11,487, 11,329 and 2,448 less: the first slice's lib_scan walks the
+/// bare run's first entry where main walked the rules of other roots first, 13,063 less in `big`'s, and its eg_try is 6,032
+/// more. The whole lists are 47,568, 64,966 and 1,060,939 more, 5,305 a call for `big`'s 200 calls: each call reads the run
+/// starts and the count through lr_rd before it walks. The longest calls are 5,334 more, the same call.
 const FIXTURE: [(&str, u8, u32, u32, usize, u32); 3] = [
-    ("five", 6, 207_869, 973_353, 7, 120_014),
-    ("kl", 9, 204_999, 1_272_685, 10, 143_479),
-    ("big", 200, 205_883, 13_320_253, 200, 120_017),
+    ("five", 6, 196_382, 1_020_921, 7, 125_348),
+    ("kl", 9, 193_670, 1_337_651, 10, 148_813),
+    ("big", 200, 203_435, 14_381_192, 200, 125_351),
 ];
 
 /// The fixture's goals on the reference OS: the lists of `five`, `kl` and `big`. The first row is shown by the blit of the
@@ -293,11 +299,12 @@ pub fn ring_landings() -> Vec<Landing> {
         crate::try_sweeps::plant_prefix(w, &p.close);
         let listed = list_costs(w);
         println!(
-            "SCANRING {} step {}: found {} first row {:?} whole {} calls {} longest {} at {}",
+            "SCANRING {} step {}: found {} first row {:?} after {} idle calls, whole {} calls {} longest {} at {}",
             p.label,
             p.close.step,
             listed.found,
             listed.first_row.map(|e| e.cost),
+            listed.first_calls,
             listed.whole.cost,
             listed.calls.len(),
             listed.longest().window.cost,
@@ -316,12 +323,12 @@ pub fn ring_landings() -> Vec<Landing> {
 
 /// Ring's 63 landings: the median, the 99th percentile and the worst of the first row, the whole list, the longest idle
 /// call and the count of idle calls, each within `within`'s band.
-const RING_FIRST: [u32; 3] = [231_416, 286_012, 319_110];
-const RING_WHOLE: [u32; 3] = [19_874_447, 43_539_252, 47_961_819];
-const RING_LONGEST: [u32; 3] = [183_375, 421_917, 655_548];
-const RING_CALLS: [u32; 3] = [185, 262, 276];
+const RING_FIRST: [u32; 3] = [338_767, 1_463_431, 1_493_914];
+const RING_WHOLE: [u32; 3] = [18_981_099, 37_059_070, 42_096_609];
+const RING_LONGEST: [u32; 3] = [176_993, 443_745, 661_089];
+const RING_CALLS: [u32; 3] = [150, 214, 214];
 /// raleqbi1dv step 1, the median goal: first row, whole list, idle calls and longest call.
-const RALEQBI1DV: (u32, u32, usize, u32) = (233_005, 20_878_293, 166, 223_248);
+const RALEQBI1DV: (u32, u32, usize, u32) = (763_444, 18_981_099, 148, 228_789);
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
@@ -403,6 +410,13 @@ fn the_scan_over_ring_landings_costs_what_it_prints() {
         RALEQBI1DV.3,
     );
 }
+
+/// The longest idle call over the whole list of any of these goals: the eg_try of ovmpodxf for grpinva (711,115 of it, of
+/// which eg_close_equal takes 478,449), with the 93 entries before it in the same call (66,078 in lib_scan). Section order
+/// puts ovmpodxf in row 3 and database order in row 193, so main's list holds it too, at 755,837 for the call that walks
+/// the 7 entries before it; main's worst call over the same goal is 778,433, at another assertion. The call is 16,325 over
+/// that: a refused entry costs 1 unit and a call walks up to 256 of them where main's walked 32 assertions.
+const LONGEST_OVER_LIST: u32 = 794_758;
 
 /// The goals the scan should find slowest in ring, each a theorem and the step of its proof the screen offers the goal at.
 const WORST: [(&str, usize); 32] = [
@@ -538,9 +552,11 @@ fn the_scan_over_the_slowest_ring_goals_costs_what_it_prints() {
     assert_eq!(picked.len(), WORST.len(), "every goal is reached");
     let refs: Vec<&crate::try_prefixes::Prefix> = picked.iter().collect();
     let mut got: Vec<(String, usize, u32, usize, u32, u32)> = Vec::new();
+    let mut calls: Vec<(u32, String, usize)> = Vec::new();
     each_prefix(&sweep, true, &refs, &mut |w, p| {
         crate::try_sweeps::plant_prefix(w, &p.close);
         let listed = list_costs(w);
+        calls.push((listed.longest().window.cost, p.label.clone(), p.close.step));
         let row = listed.first_row.expect("a row is shown");
         let long = listed.longest_to_first_row();
         let model = w.list.ui.candidates();
@@ -585,6 +601,18 @@ fn the_scan_over_the_slowest_ring_goals_costs_what_it_prints() {
         }
     });
     assert_eq!(got.len(), WORST.len(), "every goal was measured");
+    let (cost, label, step) = calls.iter().max().expect("a call").clone();
+    println!("SCANWORST longest call over a whole list: {cost} at {label} step {step}");
+    assert_eq!(
+        (label.as_str(), step),
+        ("grpinva", 0),
+        "the goal of the longest call"
+    );
+    within(
+        "the longest call over a whole list",
+        cost,
+        LONGEST_OVER_LIST,
+    );
     let mut first: Vec<u32> = got.iter().map(|g| g.2).collect();
     let mut whole: Vec<u32> = got.iter().map(|g| g.5).collect();
     let mut longest: Vec<u32> = got.iter().map(|g| g.4).collect();
@@ -698,19 +726,21 @@ fn traced_slice(w: &mut Walker, pick: usize) -> (u32, bool, crate::profile::Prof
 type Traced = (u32, u32, u32, u32, u32);
 
 /// The slices of goal `big`: the first (a hit in the window, which also puts the mark up and draws the title), the second
-/// (a hit in the window) and the 51st (a hit outside it, which draws nothing).
+/// (a hit in the window) and the 51st (a hit outside it, which draws nothing). lib_scan is 15,672, 15,672 and 15,610 where
+/// main's was 28,735, 10,413 and 10,276: the call's reads of the run starts are in every slice, 5,259 and 5,334 more in the
+/// second and the 51st.
 const SLICES: [(usize, &str, Traced); 3] = [
     (
         0,
         "the first, a hit in the window",
-        (204_523, 55_972, 28_735, 37_943, 24_870),
+        (201_690, 55_972, 15_672, 43_975, 24_870),
     ),
     (
         1,
         "a hit in the window",
-        (135_343, 41_979, 10_413, 43_565, 13_760),
+        (140_815, 41_979, 15_672, 41_090, 13_760),
     ),
-    (50, "a hit outside it", (60_434, 13_993, 10_276, 32_151, 0)),
+    (50, "a hit outside it", (65_768, 13_993, 15_610, 32_151, 0)),
 ];
 
 /// What a slice costs beside the scan and the try: ts_find, the staging copies in try_idle itself and the patch of the
