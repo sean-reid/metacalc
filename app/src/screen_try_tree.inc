@@ -4,7 +4,8 @@
 ; Frame: byte 6 is 2, byte 14 the row under the cursor and byte 15 the first row shown, 6 rows at most. Byte 10 holds the rows
 ; of the window that still lack their formula, bit i for the row i places under the first shown; it is read by this view alone
 ; (the log's length that bytes 10 and 11 hold is read in a replay's frame, never in a settled one), written by the full draw and
-; by the idle call, and 0 in the other views. The arrows do nothing in the view yet.
+; by the idle call and by the arrows' scrolls (screen_try_tree_move.inc), and 0 in the other views. Byte 11 is 1 while the key row shows Go, which the full draw and the arrows
+; (screen_try_tree_move.inc) write. Byte 11 is the log's length too (see above), read only in a replay's frame.
 ;
 ; The full draw is the key's frame: the title with the busy mark in place of "N open", every shown row's mark at x = 1 + 3 *
 ; min(depth, 8), the cursor's row inverted, the keys, the formulas blank, and byte 10 set to the rows it drew. Its only engine
@@ -17,9 +18,9 @@
 ; x + 7 in the width 87 - 3 * min(depth, 8), fitted to one row, or the ellipsis when the goal's term is past TY_TERM_ROOM or
 ; the path refuses it.
 ;
-; The keys (screen_try_key.inc): F5 and CLEAR go back to the Candidates view, F2, F3 and the arrows do nothing, Enter and F1
-; are Go (tyk_go), F4 is Undo. Go on an open row lands on its goal (tyu_land, no step, nothing appended to the log); on any
-; other row it stays.
+; The keys (screen_try_key.inc): F5 and CLEAR go back to the Candidates view, F2 and F3 do nothing, the arrows move the cursor
+; (screen_try_tree_move.inc), Enter and F1 are Go (tyk_go), F4 is Undo. Go on an open row lands on its goal (tyu_land,
+; no step, nothing appended to the log); on any other row it stays.
 ;
 ; In: HL = the frame. Out: nothing. Destroys every register but IY. Interrupts and ports as the caller had them. Stack, the
 ; stub's return address counted, interrupts off: F5 26 bytes on the stub OS and 40 on the reference OS, the full draw 30 and 44, a
@@ -82,7 +83,9 @@ ttd_stage:
 	ld de, TY_TEXT + TB_BASE
 	ld bc, TB_SIZE - TB_BASE
 	ldir
+	ld ix, (TY_FRAME)
 	ld a, (TRV_GO)
+	ld (ix + TYF_SHOWN), a
 	ld hl, STY_KEYS_GO
 	or a
 	jr nz, ttd_keys
@@ -220,6 +223,8 @@ ttr_done:
 
 ; In: A = scr_patch, TYP_TREE or TYP_TREE_TITLE + TYP_TREE + the row. Draws that row with its formula and, for the last, the title.
 try_tree_patch:
+	cp TYP_TMOVE
+	jp nc, trv_arrow
 	push af
 	ld ix, (TY_FRAME)
 	ld l, (ix + 2)
@@ -233,7 +238,8 @@ try_tree_patch:
 	pop af
 	bit 5, a
 	ret z
-	jp try_title_patch
+	xor a
+	jp trv_title
 
 ; In: IX = the frame, view 2. The idle call: the next row's patch, or the scan's slice when every formula is drawn.
 ty_tree:

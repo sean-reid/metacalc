@@ -538,6 +538,8 @@ mod theorem_watch;
 mod tick;
 #[path = "app_pages/timer_spacing.rs"]
 mod timer_spacing;
+#[path = "app_pages/tree_arrows.rs"]
+mod tree_arrows;
 #[path = "app_pages/tree_rig.rs"]
 mod tree_rig;
 #[path = "app_pages/try_aply.rs"]

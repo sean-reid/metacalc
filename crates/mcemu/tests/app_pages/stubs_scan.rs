@@ -7,7 +7,7 @@ use crate::stubs_job::{defined, instruction, source};
 use std::collections::BTreeSet;
 
 /// The files of page 4's code that the scan reads, written here and not read from page_try.inc.
-pub const SCANNED: [&str; 15] = [
+pub const SCANNED: [&str; 16] = [
     "try_session.inc",
     "try_vars.inc",
     "screen_try.inc",
@@ -21,6 +21,7 @@ pub const SCANNED: [&str; 15] = [
     "screen_try_hyps.inc",
     "screen_try_part.inc",
     "screen_try_tree.inc",
+    "screen_try_tree_move.inc",
     "screen_try_goal.inc",
     "screen_try_strings.inc",
 ];
@@ -31,7 +32,7 @@ const STUBS_FILE: &str = "far_eg.inc";
 const FAR_CALL_FILE: &str = "farcall.inc";
 
 /// The calls, jumps and djnz the scan follows in page 4's files.
-const SCANNED_OPERANDS: usize = 549;
+const SCANNED_OPERANDS: usize = 593;
 
 /// Lines (file, line number, the reason) allowed to jump through a register, restart or make a bcall. None is.
 const ALLOWED_JUMPS: [(&str, usize, &str); 0] = [];

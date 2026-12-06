@@ -8,7 +8,7 @@
 ; and F1, which route on it as they did, each by one test.
 ;   CLEAR       the Hyps view goes back to Candidates; Candidates closes the session and pops.
 ;   F2          the other view, with a goal on screen.
-;   arrows      the cursor of the view moves one row (Up, Down) or a page of
+;   arrows      in the Tree view screen_try_tree_move.inc's. Else the cursor of the view moves one row (Up, Down) or a page of
 ;               5 less the goal's rows (Left, Right), kept inside the rows (the hypotheses, whose count comes from eg_hyp, or the candidates found so far, the block's
 ;               CB_COUNT) and the first shown moved to show it, one routine (tya_go) over the frame's cursor byte and the byte
 ;               after it for both. The length is stored in TY_NHYPS, and the move's scr_patch is stored
@@ -17,7 +17,7 @@
 ;   Enter, F1   Candidates view with a goal: Aply (screen_try_apply.inc). The Hyps view: Use (screen_try_step.inc). The Tree view: Go.
 ;   F3          with a goal, the notice "Auto".
 ;   F5          the Tree view, from either of the others with a goal or none (tyk_tree, screen_try_tree.inc); in the view it goes back to
-;               Candidates, as CLEAR does. In the view F2, F3 and the arrows do nothing.
+;               Candidates, as CLEAR does. In the view F2 and F3 do nothing.
 ;   F4          Undo (screen_try_step.inc), goal or not, and the Tree view stays.
 
 try_key:
@@ -110,7 +110,7 @@ tyk_arrow:
 	or a
 	jr z, tyk_cursor
 	dec a
-	jp nz, tyk_stay
+	jp nz, tyk_tree_arrow
 	push bc
 	call ts_find
 	jr nc, tya_found

@@ -7,7 +7,9 @@ use crate::engine::{SRC, fixture};
 use crate::rig::*;
 use crate::scan::{CHECKED, FAILED, log_of as saved_log, table_with};
 use crate::screen::*;
-use crate::step::{after_the_apply, built as step_built, entered, log_of, source as step_source};
+use crate::step::{
+    after_the_apply, bases, built as step_built, engine, entered, log_of, source as step_source,
+};
 use crate::table;
 use crate::vars_rig::*;
 
@@ -178,6 +180,38 @@ fn tree_view(real: bool, out: &mut Vec<Entry>) {
     );
 }
 
+/// The Tree view's arrows on seven rows: three applies of ax-mp to `two`, to goals 0, 2 and 4, leave goals 1, 3, 5 and 6 open and goal
+/// 6 on screen, and the view opens with its cursor on row 6 and row 1 first. Up moves inside the window to an open row, then to
+/// one that is not open, and Down back, which change the key row; Left scrolls by a row, to row 0, and Right back.
+fn tree_arrows(real: bool, out: &mut Vec<Entry>) {
+    let source = step_source();
+    let (two, ax_mp) = (number_in(&source, "two"), number_in(&source, "ax-mp"));
+    let (mut c, at) = entered(real, step_built(), two);
+    let (work, log) = bases(&mut c, two);
+    let header = c.m().read_ram(log, 16);
+    let steps = [(0x80, ax_mp), (0x82, ax_mp), (0x84, ax_mp)];
+    let bytes = log_of(&header, two, 6, &steps);
+    c.m().load_ram(log, &bytes);
+    let len = bytes.len() as u16;
+    assert_eq!(engine(&mut c, "eg_open", 0, log, len, 0, work).status(), 0);
+    assert_eq!(engine(&mut c, "eg_replay", 0, log, 0, 0, work).status(), 0);
+    c.m().load_ram(at + 5, &[6]);
+    narrow(&mut c);
+    off(&mut c, "try_key_far", KEY_F5, at);
+    for (key, draw_name) in [
+        (KEY_UP, "draw, a move in the Tree view"),
+        (KEY_UP, "draw, a move that changes the key row"),
+        (KEY_DOWN, "draw, a move that changes the key row"),
+        (KEY_LEFT, "draw, a scroll in the Tree view"),
+        (KEY_RIGHT, "draw, a scroll in the Tree view"),
+    ] {
+        let moved = off(&mut c, "try_key_far", key, at);
+        let drawn = off(&mut c, "try_draw_far", 0xA5, at);
+        keep(out, "key, arrow in the Tree view", moved);
+        keep(out, draw_name, drawn);
+    }
+}
+
 /// Aply on the goal of `two`: the list scanned by idle calls, the cursor set to ax-mp's row, and the key, then the draw.
 fn aply(real: bool, out: &mut Vec<Entry>) {
     let two = number_in(&step_source(), "two");
@@ -195,7 +229,7 @@ fn aply(real: bool, out: &mut Vec<Entry>) {
         off(&mut c, "try_key_far", KEY_DOWN, at),
     );
     c.m().load_ram(at + 12, &[0, 0]);
-    let (work, _) = crate::step::bases(&mut c, two);
+    let (work, _) = bases(&mut c, two);
     let block = c
         .m()
         .read_ram(work + k("EG_SIZE") as u16, k("CB_LIST") + 3 * 255);
@@ -229,7 +263,7 @@ fn aply(real: bool, out: &mut Vec<Entry>) {
 /// The log of `two` as the open of its session writes it, with `steps` after the header.
 fn two_log(real: bool, n: u16, steps: &[(u8, u16)]) -> Vec<u8> {
     let (mut c, _) = entered(real, step_built(), n);
-    let (_, log) = crate::step::bases(&mut c, n);
+    let (_, log) = bases(&mut c, n);
     let header = c.m().read_ram(log, 16);
     log_of(&header, n, 0xFF, steps)
 }
@@ -273,6 +307,7 @@ pub fn entries(real: bool) -> Vec<Entry> {
     saved_proofs(real, &mut out);
     steps(real, &mut out);
     tree_view(real, &mut out);
+    tree_arrows(real, &mut out);
     aply(real, &mut out);
     idle_slices(real, &mut out);
     out

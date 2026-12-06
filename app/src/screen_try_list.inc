@@ -248,6 +248,7 @@ try_title_patch:
 	ld a, d
 	ld (TY_NOPEN), a
 	call try_scan_up
+try_title_row:
 	xor a
 	ld b, 1
 	call tyf_ui_clear_rows

@@ -64,6 +64,38 @@ pub const TABLE: &[Row] = &[
         ],
     ),
     (
+        "key, arrow in the Tree view",
+        5,
+        [
+            (28, "os[entry>try,try>entry]"),
+            (42, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "draw, a move in the Tree view",
+        1,
+        [
+            (20, "draw:ut_go[entry>try,try>draw]"),
+            (20, "draw:ut_go[entry>try,try>draw]"),
+        ],
+    ),
+    (
+        "draw, a move that changes the key row",
+        2,
+        [
+            (20, "draw:ut_go[entry>try,try>draw]"),
+            (20, "draw:ut_go[entry>try,try>draw]"),
+        ],
+    ),
+    (
+        "draw, a scroll in the Tree view",
+        2,
+        [
+            (32, "os[entry>try,try>entry]"),
+            (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
         "enter, a new proof",
         1,
         [
@@ -415,6 +447,7 @@ const STEP: &str = include_str!("../../../../app/src/screen_try_step.inc");
 const REPLAY: &str = include_str!("../../../../app/src/screen_try_replay.inc");
 const APPLY: &str = include_str!("../../../../app/src/screen_try_apply.inc");
 const TREE: &str = include_str!("../../../../app/src/screen_try_tree.inc");
+const MOVE: &str = include_str!("../../../../app/src/screen_try_tree_move.inc");
 
 /// A header with its comment marks and line breaks taken out.
 fn flat(text: &str) -> String {
@@ -522,6 +555,21 @@ fn the_headers_state_the_stack_the_table_measures() {
     assert!(
         flat(TREE).contains(&want),
         "screen_try_tree.inc lacks: {want}"
+    );
+    let (key, moved, keyed, scroll) = (
+        b("key, arrow in the Tree view"),
+        b("draw, a move in the Tree view"),
+        b("draw, a move that changes the key row"),
+        b("draw, a scroll in the Tree view"),
+    );
+    assert_eq!(moved, keyed, "a move that changes the key row is no deeper");
+    let want = format!(
+        "the key {} bytes on the stub OS and {} on the reference OS, a move inside the window {} and {}, a scroll {} and {}",
+        key.0, key.1, moved.0, moved.1, scroll.0, scroll.1
+    );
+    assert!(
+        flat(MOVE).contains(&want),
+        "screen_try_tree_move.inc lacks: {want}"
     );
     let aply = b("key, Aply");
     let want = format!(

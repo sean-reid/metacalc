@@ -14,9 +14,9 @@ use crate::try_exact::Mark;
 use crate::try_goals::{opened_with, steps};
 use crate::try_pending::{follow_scan, live_frame_of};
 
-const MS: f64 = 6000.0;
+pub const MS: f64 = 6000.0;
 /// The owner hears of a key that is not read for this long.
-const AUDIBLE: u32 = 4_500_000;
+pub const AUDIBLE: u32 = 4_500_000;
 
 /// The windows of one F5: the key's frame, each formula's frame, and the whole.
 #[derive(Debug)]
@@ -42,20 +42,35 @@ impl Opened {
 #[track_caller]
 pub fn timed_open(w: &mut Walker) -> Opened {
     follow_scan(&mut w.list, "before F5");
+    timed_fill(w, F5)
+}
+
+/// `scan` on the Tree view, the model not asked: the T-states of the key's frame and then of each formula's frame, each from the one
+/// before it to the end of its blit, to the settled frame. A key that draws nothing is not followed.
+#[track_caller]
+pub fn timed_fill(w: &mut Walker, scan: u8) -> Opened {
+    timed_fill_or_stay(w, scan).expect("the key drew a frame")
+}
+
+/// `timed_fill`, or none when the key draws no frame within 3,000,000 T-states: the full draw of a window is the dearest first frame.
+#[track_caller]
+pub fn timed_fill_or_stay(w: &mut Walker, scan: u8) -> Option<Opened> {
     let _plain = set_forced_draw(false);
     pause(w);
-    let entered = tap_counting(&mut w.list, F5);
+    let entered = tap_counting(&mut w.list, scan);
     let arm = w.list.run.shell.app.label("app_arm");
     let mut handled = entered.handled;
     let mut last = Mark::at(entered.clock);
     last.handled = handled;
     let first = last;
     let (mut windows, mut left) = (Vec::new(), 1);
-    for _ in 0..40 {
-        assert!(
-            run_counting(w.list.run.m(), arm, 60_000_000, &mut handled),
-            "the blit's end"
-        );
+    for n in 0..40 {
+        let limit = if n == 0 { 3_000_000 } else { 60_000_000 };
+        if !run_counting(w.list.run.m(), arm, limit, &mut handled) {
+            assert_eq!(n, 0, "the blit's end");
+            w.list.run.run(300_000);
+            return None;
+        }
         let now = Mark {
             clock: w.list.run.m().clock(),
             handled,
@@ -73,11 +88,11 @@ pub fn timed_open(w: &mut Walker) -> Opened {
     assert_eq!(left, 0, "the fill ended");
     let whole = first.to(&last).cost;
     w.list.run.run(300_000);
-    Opened {
+    Some(Opened {
         key_frame: windows[0],
         rows: windows[1..].to_vec(),
         whole,
-    }
+    })
 }
 
 /// Go on the cursor's row of the view, the model not asked: the key to the end of the blit of the landing.
@@ -102,7 +117,7 @@ pub fn timed_go(w: &mut Walker) -> u32 {
     start.to(&end).cost
 }
 
-fn ms(t: u32) -> f64 {
+pub fn ms(t: u32) -> f64 {
     f64::from(t) / MS
 }
 

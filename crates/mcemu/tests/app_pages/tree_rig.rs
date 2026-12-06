@@ -1,7 +1,8 @@
 //! The Tree view of the proving screen in parts. The model draws the view at the key; the app draws the key's frame (the
 //! title with the busy mark, every shown row's mark, the cursor's row inverted, the keys, the formulas blank) and then one
 //! formula a frame, each in an idle call. The rig composes each of those frames from the model's settled canvas and the
-//! outline's depths, and the last is the model's own.
+//! outline's depths, and the last is the model's own. The arrows' frames are composed from the same settled frame with the rows
+//! already drawn kept (tree_arrows.rs).
 
 use crate::frame_rig::{Mask, set_forced_draw};
 use crate::list_rig::Lister;
@@ -59,8 +60,19 @@ impl Outline {
 /// `settled` with the formulas of the window rows from `filled` on cleared (the cursor's row inverted over its blank) and,
 /// while any is, the title with the busy mark: the frame the app has drawn when `filled` formulas are in.
 pub fn composed(label: &str, outline: &Outline, settled: &[u8], filled: usize) -> Vec<u8> {
+    composed_mask(label, outline, settled, ((1u16 << filled) - 1) as u8)
+}
+
+/// `settled` with the formulas of the window rows not in `drawn` (bit i for row i) cleared, the cursor's row inverted over
+/// its blank, and the title with the busy mark while a row is not in.
+pub fn composed_mask(label: &str, outline: &Outline, settled: &[u8], drawn: u8) -> Vec<u8> {
     let mut frame = settled.to_vec();
-    for i in filled..outline.shown() {
+    let mut waiting = false;
+    for i in 0..outline.shown() {
+        if drawn >> i & 1 == 1 {
+            continue;
+        }
+        waiting = true;
         let (depth, _) = outline.rows[outline.top + i];
         let from = 1 + 3 * depth.min(8) + 7;
         let cursor = outline.top + i == outline.at;
@@ -77,7 +89,7 @@ pub fn composed(label: &str, outline: &Outline, settled: &[u8], filled: usize) -
             }
         }
     }
-    if filled < outline.shown() {
+    if waiting {
         frame[..96].copy_from_slice(&pending_titled(label, true)[..96]);
     }
     frame
@@ -100,7 +112,7 @@ impl Fill {
     }
 }
 
-fn label_of(w: &mut Walker) -> String {
+pub fn label_of(w: &mut Walker) -> String {
     let frame = live_frame_of(&mut w.list);
     let n = usize::from(frame[2]) | usize::from(frame[3]) << 8;
     lib_of(w.built).label(n).to_string()
@@ -115,7 +127,20 @@ pub fn follow_fill(w: &mut Walker, want: &[u8], what: &str) -> Fill {
 
 /// `follow_fill` for a run that has already reached the entry of the key's frame's blit when `reached`.
 #[track_caller]
-pub fn follow_fill_from(w: &mut Walker, want: &[u8], what: &str, mut reached: bool) -> Fill {
+pub fn follow_fill_from(w: &mut Walker, want: &[u8], what: &str, reached: bool) -> Fill {
+    follow_fill_part(w, want, what, reached, usize::MAX)
+}
+
+/// `follow_fill_from` that leaves the app after the key's frame and `stop` formulas when the fill is longer, the rows left still
+/// waiting; the frames so far are the result and the scan is not followed.
+#[track_caller]
+pub fn follow_fill_part(
+    w: &mut Walker,
+    want: &[u8],
+    what: &str,
+    mut reached: bool,
+    stop: usize,
+) -> Fill {
     let _plain = set_forced_draw(false);
     if !std::mem::take(&mut reached) {
         w.list.run.reach_blit();
@@ -164,6 +189,15 @@ pub fn follow_fill_from(w: &mut Walker, want: &[u8], what: &str, mut reached: bo
         frames.push(frame);
         if left == 0 {
             break;
+        }
+        if n == stop {
+            let scan = scan_state(&mut w.list);
+            return Fill {
+                frames,
+                outline,
+                scan,
+                scan_first,
+            };
         }
     }
     let frame = frames.last().expect("a frame");
@@ -284,8 +318,9 @@ pub fn wake(w: &mut Walker, what: &str) -> Fill {
     follow_fill(w, &want, what)
 }
 
-/// The cursor of the Tree view on `row` in the model, by its arrows, and in the app, which has no arrows in the view yet, by
-/// writing the frame's cursor and first row shown as the model's window has them and waking the screen to draw them.
+/// The cursor of the Tree view on `row` in the model, by its arrows, and in the app by writing the frame's cursor and first row
+/// shown as the model's window has them and waking the screen to draw them, which puts the window anywhere at once; the app's own
+/// arrows are tree_arrows.rs's.
 #[track_caller]
 pub fn cursor_on(w: &mut Walker, row: usize, what: &str) -> Fill {
     tree_scan(&mut w.list, what);

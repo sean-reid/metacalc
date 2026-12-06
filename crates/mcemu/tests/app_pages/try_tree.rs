@@ -145,15 +145,7 @@ fn keys_of_the_view(real: bool) {
     assert!(w.key(DOWN, Key::Down));
     same_cursor(&mut w, 1, 1, 0);
     open_tree(&mut w, "F5 from the Hyps view");
-    for (scan, what) in [
-        (F2, "F2"),
-        (F3, "F3"),
-        (UP, "Up"),
-        (DOWN, "Down"),
-        (LEFT, "Left"),
-        (RIGHT, "Right"),
-        (LETTER, "a letter"),
-    ] {
+    for (scan, what) in [(F2, "F2"), (F3, "F3"), (LETTER, "a letter")] {
         nothing_changes(&mut w, scan, &format!("{what} in the Tree view"));
     }
     assert!(w.key(F5, Key::F5), "F5 in the view");
@@ -239,7 +231,7 @@ fn opened_while_the_scan_runs(real: bool) {
 
 both!(scan_stub, scan_real, opened_while_the_scan_runs);
 
-const SOURCES: [(&str, &str); 5] = [
+const SOURCES: [(&str, &str); 6] = [
     (
         "screen_try.inc",
         include_str!("../../../../app/src/screen_try.inc"),
@@ -259,6 +251,10 @@ const SOURCES: [(&str, &str); 5] = [
     (
         "screen_try_tree.inc",
         include_str!("../../../../app/src/screen_try_tree.inc"),
+    ),
+    (
+        "screen_try_tree_move.inc",
+        include_str!("../../../../app/src/screen_try_tree_move.inc"),
     ),
 ];
 
@@ -291,16 +287,32 @@ fn the_frames_byte_10_is_read_only_where_the_header_says() {
         ("screen_try_step.inc", 0, 4),
         ("screen_try_key.inc", 0, 0),
         ("screen_try_tree.inc", 0, 0),
+        ("screen_try_tree_move.inc", 0, 0),
     ] {
         assert_eq!(users(file, "TYF_LEN"), (reads, writes), "{file}: TYF_LEN");
     }
     for (file, reads, writes) in [
         ("screen_try_tree.inc", 2, 3),
+        ("screen_try_tree_move.inc", 2, 1),
         ("screen_try_key.inc", 0, 1),
         ("screen_try.inc", 0, 0),
         ("screen_try_replay.inc", 0, 0),
         ("screen_try_step.inc", 0, 0),
     ] {
         assert_eq!(users(file, "TYF_BITS"), (reads, writes), "{file}: TYF_BITS");
+    }
+    for (file, reads, writes) in [
+        ("screen_try_tree.inc", 0, 1),
+        ("screen_try_tree_move.inc", 1, 2),
+        ("screen_try_key.inc", 0, 0),
+        ("screen_try.inc", 0, 0),
+        ("screen_try_replay.inc", 0, 0),
+        ("screen_try_step.inc", 0, 0),
+    ] {
+        assert_eq!(
+            users(file, "TYF_SHOWN"),
+            (reads, writes),
+            "{file}: TYF_SHOWN"
+        );
     }
 }

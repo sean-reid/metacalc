@@ -47,8 +47,9 @@
 ;
 ; Key (screen_try_key.inc): CLEAR in the Hyps view goes back to Candidates, else closes the session with ts_close and
 ; pops, the log cut to its steps and a proof with none leaving no AppVar. F2 switches the view, and the arrows move the
-; hypothesis cursor in the Hyps view and the candidate cursor in the Candidates view (within the rows found so far), each
-; redrawing only when the cursor moved. An arrow reaches 28 bytes of stack on the stub OS and 42 on the reference OS. While
+; hypothesis cursor in the Hyps view, the candidate cursor in the Candidates view (within the rows found so far) and the row
+; cursor of the Tree view (within its rows), each redrawing only when the cursor moved. An arrow reaches 28 bytes of stack on
+; the stub OS and 42 on the reference OS. While
 ; the frame replays only CLEAR acts. Enter and F1 in the Candidates view are Aply (screen_try_apply.inc), F3 pushes the
 ; notice of that key; F5 opens the Tree view or leaves it (screen_try_tree.inc); Use and Undo are in screen_try_step.inc; every
 ; other key stays.
@@ -94,6 +95,7 @@ TYF_CUR		.equ 12
 TYF_FIRST	.equ 13
 TYF_TAT		.equ 14
 TYF_TTOP	.equ 15
+TYF_SHOWN	.equ 11
 TYF_BITS	.equ 10
 TYF_TREE	.equ 2
 TYF_READY	.equ 1
@@ -461,6 +463,7 @@ try_lines:
 #include "screen_try_scan.inc"
 #include "screen_try_part.inc"
 #include "screen_try_tree.inc"
+#include "screen_try_tree_move.inc"
 #include "screen_try_goal.inc"
 #include "screen_try_strings.inc"
 #else
