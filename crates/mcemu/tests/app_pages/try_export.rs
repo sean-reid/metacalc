@@ -315,6 +315,52 @@ fn a1i_open_after_undo(real: bool) {
     );
 }
 
+/// Undo for the app and the model, the replay's pending frames titled from this library. Returns the frames the app drew.
+#[track_caller]
+fn undo_by(w: &mut Walker, what: &str) -> usize {
+    w.list.ui.press(Key::F4);
+    w.list.log.push(Key::F4);
+    let want = w.list.shown();
+    w.tap(F4);
+    let lib = lib_of(built());
+    settled_phases_of(w, &want, what, &|n| lib.label(n).to_string())
+        .1
+        .len()
+}
+
+/// Two steps too many, undone, then the proof finished: the tail's first step is one an Undo took off, and the
+/// statement is the three counted steps'.
+fn a1i_finished_after_undo(real: bool) {
+    let (mut w, n) = settled_try(real, "a1i");
+    aply(&mut w, n, "ax-mp");
+    aply(&mut w, n, "ax-1");
+    aply(&mut w, n, "ax-mp");
+    aply(&mut w, n, "ax-mp");
+    let (_, before, steps) = open_form(&mut w, n);
+    assert_eq!(steps, 4);
+    let taken = before[16 + 9..16 + 12].to_vec();
+    assert_eq!(
+        taken[1..],
+        before[16 + 1..16 + 3],
+        "the fourth step applies ax-mp as the first does"
+    );
+    assert_eq!(undo_by(&mut w, "the first Undo"), 1, "by the copy");
+    assert!(undo_by(&mut w, "the second Undo") > 1, "by replay");
+    use_hyp(&mut w, 0, ENTER, Key::Enter);
+    assert_eq!(live_frame(&mut w)[FRAME_GOAL], 0xFF, "no goal is open");
+    says(&mut w, &[(1, "Proof finished")]);
+    let (name, open, steps) = open_form(&mut w, n);
+    assert_eq!(steps, 3);
+    assert_eq!(
+        open[25..28],
+        taken[..],
+        "the tail starts with the step Undo took off"
+    );
+    let (ran, text) = export("a1i-undone", &name, &open);
+    assert_eq!((ran.code, ran.out.as_str(), ran.err.as_str()), (0, A1I, ""));
+    verified(&text, "a1i", &ran.out);
+}
+
 /// Stopped after the first Aply, with the unknown and the other half of ax-mp open.
 fn a1i_open(real: bool) {
     let (mut w, n) = settled_try(real, "a1i");
@@ -358,4 +404,5 @@ both! {
     saved_open_stub, saved_open_real, a1i_finished_saved_open;
     unfinished_open_stub, unfinished_open_real, a1i_open_saved_open;
     undone_open_stub, undone_open_real, a1i_open_after_undo;
+    undone_finished_stub, undone_finished_real, a1i_finished_after_undo;
 }
