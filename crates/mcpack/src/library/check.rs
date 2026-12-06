@@ -18,14 +18,14 @@ fn describe(error: &KernelError) -> String {
         KernelError::OutOfMemory => {
             let l = HOST_LIMITS;
             format!(
-                "OutOfMemory: the proof needs more than {} stack symbols, {} stack entries, {} saved symbols or {} saved entries",
+                "the proof needs more than {} stack symbols, {} stack entries, {} saved symbols or {} saved entries",
                 l.stack_syms, l.stack_entries, l.saved_syms, l.saved_entries
             )
         }
         KernelError::WorkLimit => {
-            format!("WorkLimit: the proof needs more than {WORK_LIMIT} units of work")
+            format!("the proof needs more than {WORK_LIMIT} units of work")
         }
-        other => format!("{other:?}"),
+        other => other.to_string(),
     }
 }
 
@@ -49,7 +49,7 @@ pub enum CheckError {
 impl std::fmt::Display for CheckError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            CheckError::Load(e) => write!(f, "the packed library does not load: {e:?}"),
+            CheckError::Load(e) => write!(f, "the packed library does not load: {e}"),
             CheckError::Damaged(e) => e.fmt(f),
             CheckError::Read(e) => e.fmt(f),
             CheckError::Sections(e) => write!(f, "a section is wrong: {e}"),

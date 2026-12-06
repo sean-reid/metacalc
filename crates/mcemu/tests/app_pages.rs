@@ -554,6 +554,8 @@ mod try_cursor;
 mod try_cursor_cost;
 #[path = "app_pages/try_exact.rs"]
 mod try_exact;
+#[path = "app_pages/try_export.rs"]
+mod try_export;
 #[path = "app_pages/try_goal_cost.rs"]
 mod try_goal_cost;
 #[path = "app_pages/try_goals.rs"]

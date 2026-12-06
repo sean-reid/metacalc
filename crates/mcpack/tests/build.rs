@@ -397,7 +397,7 @@ fn doc_refuses_a_library_that_is_damaged() {
         assert_eq!(
             text(out.stderr),
             format!(
-                "{}: the packed library does not load: Malformed\n",
+                "{}: the packed library does not load: the library is cut short, points outside itself or fails its checksum\n",
                 path.display()
             )
         );

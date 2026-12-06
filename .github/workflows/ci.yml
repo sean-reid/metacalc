@@ -228,6 +228,8 @@ jobs:
       - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcedit --test replay -- --ignored --exact theorems_with_a_late_float_are_rebuilt_as_new_proofs
       - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 10 cargo test --release --locked -p mcedit --test trial_libraries -- --ignored
       - run: MCEDIT_LIBRARIES="$RUNNER_TEMP/libraries" sh scripts/require-tests.sh 3 cargo test --release --locked -p mcedit --test trial_candidates_libraries -- --ignored
+      - run: MC_LIBRARIES="$RUNNER_TEMP/libraries" MC_EXPORT_SAMPLE="$RUNNER_TEMP/exported" sh scripts/require-tests.sh 1 cargo test --release --locked -p mcexport --test libraries -- --ignored
+      - run: sh scripts/verify-exports.sh "$RUNNER_TEMP/exported"
 
   library-screens:
     needs: [changes, libraries]

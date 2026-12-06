@@ -29,8 +29,8 @@ pub enum Saved {
     Tag(usize),
     /// A group's first step lacks the mark.
     GroupMark,
-    /// The step at this position does not replay.
-    Replay(usize),
+    /// The step at this position does not replay, for this reason.
+    Replay(usize, Box<Error>),
 }
 
 fn sum(bytes: &[u8]) -> u16 {
@@ -75,6 +75,13 @@ impl Trial<'_> {
         out
     }
 
+    /// The library checksum saved bytes were written against, when they are long enough to hold
+    /// a header. Nothing else about them is checked.
+    pub fn saved_library(bytes: &[u8]) -> Option<u32> {
+        let word = bytes.get(5..9).filter(|_| bytes.len() >= HEADER)?;
+        Some(u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
+    }
+
     /// Opens saved bytes by replaying their steps. Also gives the goal that was on screen,
     /// which may no longer be open.
     pub fn open<'a>(
@@ -102,8 +109,7 @@ impl Trial<'_> {
             return Err(saved(Saved::Version));
         }
         let word = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
-        let library = u32::from_le_bytes([bytes[5], bytes[6], bytes[7], bytes[8]]);
-        if library != catalog.library() {
+        if Trial::saved_library(bytes) != Some(catalog.library()) {
             return Err(saved(Saved::Library));
         }
         let count = usize::from(word(12));
@@ -133,7 +139,13 @@ impl Trial<'_> {
                 1 => trial.session.hyps.get(number).map(|h| Act::Close(h.0)),
                 _ => return Err(saved(Saved::Tag(i))),
             };
-            let act = act.ok_or(saved(Saved::Replay(i)))?;
+            let act = act.ok_or_else(|| {
+                let why = match word >> 14 {
+                    0 => Error::NotAnAssertion,
+                    _ => Error::NotAHypothesis,
+                };
+                saved(Saved::Replay(i, Box::new(why)))
+            })?;
             steps.push(Logged {
                 step: Step { goal, act },
                 first,
@@ -141,7 +153,7 @@ impl Trial<'_> {
         }
         trial
             .replay(&steps)
-            .map_err(|(i, _)| saved(Saved::Replay(i)))?;
+            .map_err(|(i, e)| saved(Saved::Replay(i, Box::new(e))))?;
         let screen = bytes[11];
         Ok((trial, (screen != NO_GOAL).then_some(GoalId::from(screen))))
     }

@@ -27,6 +27,28 @@ pub enum KernelError {
     BadSymbol,
 }
 
+impl std::fmt::Display for KernelError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            KernelError::Malformed => "the library is cut short, points outside itself or fails its checksum",
+            KernelError::BadRecord => "a record breaks a rule every record must keep, whatever its proof says",
+            KernelError::NotATheorem => "the assertion is not a theorem, so it has no proof to check",
+            KernelError::ForwardReference => "a proof names an assertion that does not come before its own",
+            KernelError::OutOfMemory => "the check ran out of working memory",
+            KernelError::StackUnderflow => "a proof step needs more entries than the stack holds",
+            KernelError::BadBackReference => "a proof names a saved step it has not saved",
+            KernelError::TypecodeMismatch => "a proof step gives an expression the wrong typecode for a variable",
+            KernelError::HypothesisMismatch => "a proof step gives an expression that is not the hypothesis it must match",
+            KernelError::DisjointViolation => "a proof step breaks a distinct variable rule",
+            KernelError::StackNotSingleton => "a proof does not end with exactly one expression on the stack",
+            KernelError::WrongConclusion => "a proof ends with an expression other than the theorem's statement",
+            KernelError::LooseReference => "a proof names its references out of first-use order, or leaves one unused",
+            KernelError::WorkLimit => "the check would pass the limit on the work one assertion may take",
+            KernelError::BadSymbol => "a symbol name is empty, has a byte outside 21h to 7Eh or a $, or equals another name",
+        })
+    }
+}
+
 impl KernelError {
     /// Whether the error says only that the theorem's own proof is wrong, so its statement is still
     /// one the kernel stands behind. Every other error leaves the statement, or whether it can be
