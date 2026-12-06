@@ -176,11 +176,12 @@ fn verified(text: &str, label: &str, statement: &str) {
 
 const A1I: &str = "  a1i $p |- ( ps -> ph ) $= f.0 f.1 f.0 wi a1i.e1 f.0 f.1 ax-1 ax-mp $.\n";
 
-/// The walk of a1i: Aply ax-mp, Down to ax-1 and Aply, then Use of the hypothesis in the Hyps view.
+/// The walk of a1i: Aply ax-mp, Aply ax-1 (the model lists it first, a headed conclusion before the bare one), then Use
+/// of the hypothesis in the Hyps view.
 fn a1i_finished(real: bool) {
     let (mut w, n) = settled_try(real, "a1i");
     aply(&mut w, n, "ax-mp");
-    assert_eq!(&listed(&w)[..2], ["ax-mp", "ax-1"], "Down reaches ax-1");
+    assert_eq!(&listed(&w)[..2], ["ax-1", "ax-mp"], "ax-1 is listed first");
     aply(&mut w, n, "ax-1");
     assert_ne!(
         live_frame(&mut w)[FRAME_GOAL],
