@@ -114,6 +114,10 @@ fn open_form(w: &mut Walker, n: usize) -> (String, Vec<u8>, usize) {
         bytes[14..16],
         "the sum is the trimmed form's"
     );
+    let mut tail: Vec<u8> = bytes[16 + 3 * steps..].to_vec();
+    tail.sort_unstable();
+    tail.dedup();
+    println!("tail after {steps} steps holds the byte values {tail:02x?}");
     (name, bytes, steps)
 }
 
@@ -234,6 +238,18 @@ fn a1i_finished_saved_open(real: bool) {
     says(&mut w, &[(1, "Proof finished")]);
     let (name, open, steps) = open_form(&mut w, n);
     assert_eq!(steps, 3);
+    let tail = &open[16 + 3 * steps..];
+    if real {
+        assert!(
+            tail.iter().all(|&b| b == 0),
+            "the reference OS leaves zeros"
+        );
+    } else {
+        assert!(
+            tail.iter().any(|&b| b != 0),
+            "the tail adds to a sum, so reading it would fail"
+        );
+    }
     let (ran, text) = export("a1i-open", &name, &open);
     assert_eq!((ran.code, ran.out.as_str(), ran.err.as_str()), (0, A1I, ""));
     verified(&text, "a1i", &ran.out);
