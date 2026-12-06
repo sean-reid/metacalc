@@ -9,8 +9,8 @@
 # and passes every other call on. The good build runs from another directory, which fails where
 # TILEM_SRC comes from .cargo/config.toml alone unless the script moves to the repo. Checks that a good page gets 300 by 204 pixel PNGs, no *.shots files and the same bytes
 # on a second run, and that a page with no script is left alone without the app being assembled.
-# A guide of two pages, each with a script, gets both pages' PNGs and no *.shots file in either
-# directory, and a fault on the second page (a link with no capture, a capture with no link, a
+# A guide of two pages, each with a script, gets both pages' PNGs, each page its own picture, no
+# *.shots file in either directory and the same bytes on a second build, and a fault on the second page (a link with no capture, a capture with no link, a
 # script that fails) is reported under the second page's name and none under the first.
 set -eu
 
@@ -169,16 +169,30 @@ first_page_clean second-page-script-fails
 [ -s "$tmp/guide/p/a.png" ] || fail "second-page-script-fails: the first page's capture was not made"
 [ -z "$(find "$tmp/guide/p" -name '*.shots')" ] || fail "second-page-script-fails: a script is left in the first page's directory"
 
-pair '![a](p/a.png)' '![a](p2/a.png)
+# two_pages: a guide of two good pages whose a.png differ, the second page's taken on the Info screen.
+two_pages() {
+	pair '![a](p/a.png)' '![a](p2/a.png)
 ![b](p2/b.png)'
-printf 'shot a\nf3\nshot b\n' >"$tmp/guide/p2/one.shots"
-sh "$root/scripts/site-captures.sh" "$libs" "$tmp/guide" >/dev/null 2>"$tmp/err" || { cat "$tmp/err" >&2; fail "two-pages: exited nonzero"; }
+	printf 'f3\nshot a\nclear\nshot b\n' >"$tmp/guide/p2/one.shots"
+	sh "$root/scripts/site-captures.sh" "$libs" "$tmp/guide" >/dev/null 2>"$tmp/err" || { cat "$tmp/err" >&2; fail "$1: exited nonzero"; }
+}
+
+two_pages two-pages
 for png in p/a p2/a p2/b; do
 	[ "$(od -An -tx1 -j16 -N8 "$tmp/guide/$png.png" | tr -d ' \n')" = 0000012c000000cc ] || fail "two-pages: $png.png is not 300 by 204"
 done
 [ -z "$(find "$tmp/guide" -name '*.shots')" ] || fail "two-pages: a script is left in a page directory"
 [ "$(find "$tmp/guide" -type f -name '*.png' | wc -l)" -eq 3 ] || fail "two-pages: the pages do not hold exactly their three captures"
+cmp -s "$tmp/guide/p/a.png" "$tmp/guide/p2/a.png" && fail "two-pages: the second page's a.png is the first page's picture"
 echo "ok two-pages"
+
+rm -rf "$tmp/pages1"
+cp -R "$tmp/guide" "$tmp/pages1"
+two_pages two-pages-repeat
+for png in p/a p2/a p2/b; do
+	cmp "$tmp/pages1/$png.png" "$tmp/guide/$png.png" || fail "two-pages-repeat: a second build changed $png.png"
+done
+echo "ok two-pages-identical-runs"
 
 page 'no pictures here'
 mkdir "$tmp/guide/other"
