@@ -864,6 +864,30 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
     let goal = goal_of(&host, 150, 3);
     let bound = 280u16;
     let (mut seed, mut answers, mut refused_open) = (99u64, std::collections::BTreeMap::new(), 0);
+    // A round makes 40 calls of 60 units, which stop at an answer of 3. A call returns at a hit, or when the units
+    // left are below the next entry's cost, and an entry reads its rows (n and n + 1) and its tree only when it is
+    // compared. So damage is answered 3 only if it lies in a row or a group that a compared entry of the first 40
+    // calls reads, and then in the first call that does.
+    let calls_of = compared_in_the_first_calls(&host, &goal, bound, 60, 40);
+    let rows_at = row_at(&good, &host);
+    let rows: Vec<u32> = (0..=host.conclusions.len())
+        .map(|m| row_value(&good, rows_at, m))
+        .collect();
+    let rows_end = rows_at + 4 * rows.len();
+    let section_end = start
+        + crate::damaged::get32(
+            &good,
+            crate::damaged::row_of(&good, mcpack::library::TREES) + 5,
+        ) as usize;
+    let bad_pair = |a: u32, b: u32| {
+        a >> 24 != 0
+            || b >> 24 != 0
+            || a < rows[0]
+            || b < a
+            || b - a > 16_384
+            || b as usize > section_end
+    };
+    let (mut model_threes, mut model_answers, mut groups_read) = (0usize, 0usize, 0usize);
     for round in 0..120 {
         seed = seed
             .wrapping_mul(6364136223846793005)
@@ -875,6 +899,28 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
         let mut rig = Rig::with_library(&bytes);
         rig.m.out_port(5, 0);
         prime(&mut rig);
+        let mut three_at = None;
+        if (rows_at..rows_end).contains(&at) {
+            let j = (at - rows_at) / 4;
+            let mut changed = rows.clone();
+            changed[j] = row_value(&bytes, rows_at, j);
+            let pairs = [Some((j, j + 1)), j.checked_sub(1).map(|i| (i, j))];
+            for (n, b) in pairs.into_iter().flatten() {
+                if let Some(&call) = calls_of.get(&n)
+                    && bad_pair(changed[n], changed[b])
+                {
+                    three_at = Some(three_at.map_or(call, |c: usize| c.min(call)));
+                }
+            }
+        } else if let Some(m) = (0..host.conclusions.len())
+            .find(|&m| rows[m] as usize <= at && at < rows[m + 1] as usize)
+        {
+            groups_read += usize::from(calls_of.contains_key(&m));
+        }
+        model_threes += usize::from(three_at.is_some());
+        model_answers += three_at.unwrap_or(40);
+        let mut round_answers = 0;
+        let mut round_three = false;
         if rig.open() != ST_OK {
             refused_open += 1;
             continue;
@@ -924,12 +970,19 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
                 "round {round}"
             );
             *answers.entry(out.status()).or_insert(0usize) += 1;
+            round_answers += 1;
+            round_three |= out.status() == 3;
             let blk = rig.peek(place.block, 8);
             match out.status() {
                 ST_OK | ST_MORE => next = u16::from_le_bytes([blk[0], blk[1]]),
                 _ => break,
             }
         }
+        assert_eq!(
+            (round_three, round_answers),
+            (three_at.is_some(), three_at.unwrap_or(40)),
+            "round {round}: byte {at} = {value:#x}: answered 3, and the calls made"
+        );
         let found = stray(&mut rig, &allowed());
         assert!(found.is_empty(), "round {round}: {found:x?}");
         let after = state_block(&mut rig);
@@ -940,11 +993,17 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
             "the descriptor"
         );
     }
-    println!("answers {answers:?}, refused at open {refused_open}");
+    println!(
+        "answers {answers:?}, refused at open {refused_open}, groups the walk compares hit {groups_read}"
+    );
     assert_eq!(
-        answers.get(&3).copied().unwrap_or(0),
-        6,
+        (answers.get(&3).copied().unwrap_or(0), model_threes),
+        (6, 6),
         "damaged bytes refused as bad: {answers:?}"
+    );
+    assert_eq!(
+        groups_read, 3,
+        "damaged bytes in a group the walk compares: none is answered 3, since a changed node byte is still a node"
     );
     assert!(
         answers.contains_key(&ST_OK)
@@ -954,8 +1013,44 @@ fn a_library_whose_trees_section_is_damaged_gets_an_answer_and_the_machine_back(
     assert_eq!(
         refused_open + answers.values().sum::<usize>(),
         4735,
-        "the rounds of damage"
+        "the rounds of damage: 120 rounds of 40 calls less what the 6 rounds that answer 3 do not make"
     );
+    assert_eq!(model_answers, 4735, "the model's calls");
+}
+
+/// The compared entries of the first `calls` calls of a scan of `goal` at `budget` units a call, each with the call that
+/// compares it: a call returns at a hit, or when the units left are below the next entry's cost, and an entry costs 1
+/// unit or 8 compared.
+fn compared_in_the_first_calls(
+    host: &Host,
+    goal: &[u8],
+    bound: u16,
+    budget: usize,
+    calls: usize,
+) -> std::collections::BTreeMap<usize, usize> {
+    let walk = host.walk(goal);
+    let class = |p: usize| host.class(goal, usize::from(bound), p);
+    let cost = |p: usize| if class(p) == Class::Compared { 8 } else { 1 };
+    let (mut call, mut left, mut out, mut p) = (1, budget, std::collections::BTreeMap::new(), 0);
+    while p < walk.len() && call <= calls {
+        let n = usize::from(walk[p]);
+        let compared = class(p) == Class::Compared;
+        if compared {
+            out.insert(n, call);
+        }
+        left = left.saturating_sub(cost(p));
+        let hit = compared
+            && host.conclusions[n]
+                .as_ref()
+                .is_some_and(|c| host.fits(goal, c))
+            && !host.syntax.contains(&(n as u16));
+        p += 1;
+        if hit || (p < walk.len() && left < cost(p)) {
+            call += 1;
+            left = budget;
+        }
+    }
+    out
 }
 
 /// The bytes below the return address the deepest of these calls writes: every path through
