@@ -1,0 +1,257 @@
+//! What the Tree view costs on the reference OS at 6 MHz, less the interrupt handlers and the acceptance of each: F5 to the end of
+//! the blit of the key's frame (the rows' marks, no formula), each formula's idle call to the end of its blit, the longest stretch
+//! in which no key is read, F5 to the settled frame, and Go from the key to the end of the blit of the landing. Printed on every
+//! run and pinned within 2% below and 1% above.
+
+use crate::frame_rig::set_forced_draw;
+use crate::handled::{Handled, run_counting, step_counting};
+use crate::list_rig::within;
+use crate::shellrig::*;
+use crate::theorem_rig::*;
+use crate::tree_rig::*;
+use crate::try_aply::{aply, settled_try};
+use crate::try_exact::Mark;
+use crate::try_goals::{opened_with, steps};
+use crate::try_pending::{follow_scan, live_frame_of};
+
+const MS: f64 = 6000.0;
+/// The owner hears of a key that is not read for this long.
+const AUDIBLE: u32 = 4_500_000;
+
+/// The windows of one F5: the key's frame, each formula's frame, and the whole.
+#[derive(Debug)]
+pub struct Opened {
+    pub key_frame: u32,
+    pub rows: Vec<u32>,
+    pub whole: u32,
+}
+
+impl Opened {
+    /// The longest stretch with no key read: the key's frame and every row are each one.
+    pub fn longest(&self) -> u32 {
+        self.rows
+            .iter()
+            .copied()
+            .chain([self.key_frame])
+            .max()
+            .unwrap_or(0)
+    }
+}
+
+/// F5 on the settled Try screen, the model not asked: the T-states of each frame from the one before it to the end of its blit.
+#[track_caller]
+pub fn timed_open(w: &mut Walker) -> Opened {
+    follow_scan(&mut w.list, "before F5");
+    let _plain = set_forced_draw(false);
+    pause(w);
+    let entered = tap_counting(&mut w.list, F5);
+    let arm = w.list.run.shell.app.label("app_arm");
+    let mut handled = entered.handled;
+    let mut last = Mark::at(entered.clock);
+    last.handled = handled;
+    let first = last;
+    let (mut windows, mut left) = (Vec::new(), 1);
+    for _ in 0..40 {
+        assert!(
+            run_counting(w.list.run.m(), arm, 60_000_000, &mut handled),
+            "the blit's end"
+        );
+        let now = Mark {
+            clock: w.list.run.m().clock(),
+            handled,
+            calls: 0,
+        };
+        windows.push(last.to(&now).cost);
+        let bits = live_frame_of(&mut w.list)[BITS];
+        left = bits.count_ones();
+        last = now;
+        if left == 0 {
+            break;
+        }
+        step_counting(w.list.run.m(), &mut handled);
+    }
+    assert_eq!(left, 0, "the fill ended");
+    let whole = first.to(&last).cost;
+    w.list.run.run(300_000);
+    Opened {
+        key_frame: windows[0],
+        rows: windows[1..].to_vec(),
+        whole,
+    }
+}
+
+/// Go on the cursor's row of the view, the model not asked: the key to the end of the blit of the landing.
+#[track_caller]
+pub fn timed_go(w: &mut Walker) -> u32 {
+    pause(w);
+    let entered = tap_counting(&mut w.list, ENTER);
+    let arm = w.list.run.shell.app.label("app_arm");
+    let mut handled: Handled = entered.handled;
+    assert!(
+        run_counting(w.list.run.m(), arm, 60_000_000, &mut handled),
+        "the blit's end"
+    );
+    let mut start = Mark::at(entered.clock);
+    start.handled = entered.handled;
+    let end = Mark {
+        clock: w.list.run.m().clock(),
+        handled,
+        calls: 0,
+    };
+    w.list.run.run(300_000);
+    start.to(&end).cost
+}
+
+fn ms(t: u32) -> f64 {
+    f64::from(t) / MS
+}
+
+/// The pins: what each case measured, whole and key's frame.
+const PINS: [(&str, u32, u32); 3] = [
+    ("one goal", 304_381, 180_989),
+    ("seven rows", 1_016_602, 276_036),
+    ("sixteen rows", 70_963_695, 306_881),
+];
+
+fn pin(what: &str, got: &Opened) {
+    println!(
+        "{what}: key's frame {} ({:.1} ms), rows {:?}, longest stretch {} ({:.1} ms), whole {} ({:.1} ms)",
+        got.key_frame,
+        ms(got.key_frame),
+        got.rows,
+        got.longest(),
+        ms(got.longest()),
+        got.whole,
+        ms(got.whole)
+    );
+    println!(
+        "{what}: a stretch past 750 ms: {}",
+        got.longest() >= AUDIBLE
+    );
+    let (_, whole, key) = *PINS.iter().find(|p| p.0 == what).expect("a pin");
+    within(&format!("{what}: whole"), got.whole, whole);
+    within(&format!("{what}: key's frame"), got.key_frame, key);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn the_view_costs_what_it_prints() {
+    let (mut w, _) = settled_try(true, "tmp");
+    pin("one goal", &timed_open(&mut w));
+    let (mut w, n) = settled_try(true, "tmp");
+    for _ in 0..3 {
+        aply(&mut w, n, "ax-mp");
+    }
+    pin("seven rows", &timed_open(&mut w));
+    let go = timed_go(&mut w);
+    println!("Go on the goal on screen: {go} ({:.1} ms)", ms(go));
+    within("Go on seven rows", go, 364_118);
+    let (mut w, _) = opened_with(true, "t0", &steps(&[("r9", 12), ("r6", 3)]));
+    pin("sixteen rows", &timed_open(&mut w));
+    let go = timed_go(&mut w);
+    println!("Go on the last row of sixteen: {go} ({:.1} ms)", ms(go));
+}
+
+/// The theorems of ring with the most goals in their trees (the probe of the tree's sizes), whose proofs the sample cuts at three
+/// places so that the goal on screen lies deep in a big tree.
+const LARGEST: [&str; 9] = [
+    "rnglz",
+    "addrid",
+    "ringnegl",
+    "00id",
+    "oprabidw",
+    "tz7.44-2",
+    "mul02lem1",
+    "ringcom",
+    "cnegex",
+];
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding ring.mclib and ring.mm>"]
+fn the_view_over_the_theorems_of_ring_with_the_largest_trees() {
+    use crate::built::shipped_staged;
+    use crate::try_open::plant;
+    use crate::try_sample::ring_logs_where;
+    use crate::try_use::{log_name, saved};
+    use mcui::SavedProof;
+    let logs = ring_logs_where(|_, label| LARGEST.contains(&label));
+    assert_eq!(
+        logs.len(),
+        LARGEST.len(),
+        "every theorem of the sample has a driven proof"
+    );
+    let built = shipped_staged();
+    let mut h = lib_of(built).crc().to_le_bytes().to_vec();
+    h.splice(0..0, *b"MCTP\x01");
+    let (mut wholes, mut longest, mut rows, mut gos) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for (n, steps) in &logs {
+        for cut in [
+            steps.len() / 3,
+            2 * steps.len() / 3,
+            steps.len().saturating_sub(1),
+        ] {
+            let mut w = crate::try_screen::opened_on(built, true, 2, *n);
+            let bytes = saved(&h, *n, 0xFF, &steps[..cut]);
+            plant(&mut w, &log_name(*n), &bytes);
+            w.list
+                .ui
+                .restore_proof(SavedProof { library: 0, bytes })
+                .expect("the model takes the log");
+            crate::try_pending::timed_replay(&mut w, F4, mcui::Key::F4);
+            let got = timed_open(&mut w);
+            println!(
+                "ring {} steps {cut}: {} rows drawn, key's frame {}, longest {}, whole {}",
+                lib_of(built).label(*n),
+                got.rows.len() + 1,
+                got.key_frame,
+                got.longest(),
+                got.whole
+            );
+            let go = if cut > 0 { timed_go(&mut w) } else { 0 };
+            println!("ring {} steps {cut}: Go {go}", lib_of(built).label(*n));
+            gos.push(go);
+            wholes.push(got.whole);
+            longest.push(got.longest());
+            rows.push(got.rows.len() + 1);
+        }
+    }
+    for (what, all) in [
+        ("whole", &mut wholes),
+        ("longest stretch", &mut longest),
+        ("Go (a landing on main: 77 / 279 / 379 ms)", &mut gos),
+    ] {
+        all.sort_unstable();
+        let at = |p: usize| all[(all.len() - 1) * p / 100];
+        println!(
+            "ring sample, {what}: {} samples, median {} ({:.1} ms), p99 {} ({:.1} ms), worst {} ({:.1} ms)",
+            all.len(),
+            at(50),
+            ms(at(50)),
+            at(99),
+            ms(at(99)),
+            all[all.len() - 1],
+            ms(all[all.len() - 1])
+        );
+    }
+    assert!(rows.iter().all(|&r| r > 0), "every sample drew rows");
+    for (what, got, pinned) in [
+        ("whole median", wholes[(wholes.len() - 1) / 2], 3_166_479),
+        (
+            "whole p99",
+            wholes[(wholes.len() - 1) * 99 / 100],
+            6_669_618,
+        ),
+        ("whole worst", wholes[wholes.len() - 1], 7_949_603),
+        (
+            "longest stretch worst",
+            longest[longest.len() - 1],
+            1_570_756,
+        ),
+        ("Go median", gos[(gos.len() - 1) / 2], 388_938),
+        ("Go p99", gos[(gos.len() - 1) * 99 / 100], 794_006),
+        ("Go worst", gos[gos.len() - 1], 1_380_302),
+    ] {
+        within(&format!("ring sample {what}"), got, pinned);
+    }
+}

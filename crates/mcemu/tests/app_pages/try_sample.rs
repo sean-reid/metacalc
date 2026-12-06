@@ -254,6 +254,11 @@ const UNDO_LONG: u32 = 8_033_019;
 
 /// The saved logs of every `every`th theorem of ring from the model's own driver.
 fn ring_logs(every: usize) -> Vec<(usize, Vec<(u8, u16)>)> {
+    ring_logs_where(|i, _| i % every == 0)
+}
+
+/// The saved logs of the theorems of ring, the index in the source and the label given, that `wanted` accepts.
+pub fn ring_logs_where(wanted: impl Fn(usize, &str) -> bool) -> Vec<(usize, Vec<(u8, u16)>)> {
     let dir = std::env::var("MC_LIBRARIES").expect("MC_LIBRARIES");
     let src = std::fs::read_to_string(format!("{dir}/ring.mm")).expect("the source");
     let bytes = std::fs::read(format!("{dir}/ring.mclib")).expect("the library");
@@ -268,10 +273,10 @@ fn ring_logs(every: usize) -> Vec<(usize, Vec<(u8, u16)>)> {
     let number = |label: &str| (0..lib.len()).find(|&i| lib.label(i) == label);
     let mut out = Vec::new();
     for (i, theorem) in db.theorems().enumerate() {
-        if i % every != 0 {
+        let label = db.stmt(theorem).label.clone();
+        if !wanted(i, &label) {
             continue;
         }
-        let label = db.stmt(theorem).label.clone();
         let (Ok(driven), Some(n)) = (drive(&catalog, theorem), number(&label)) else {
             continue;
         };
