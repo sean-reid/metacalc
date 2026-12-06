@@ -122,6 +122,35 @@ fn runs_that_overlap_answer_3_and_the_unforged_library_answers_as_the_model() {
         assert_eq!(s.status == 3, status_is_3, "{what}: status {}", s.status);
         if status_is_3 {
             assert_eq!(rig.peek(READER.block, 8), want, "{what}: the block");
+        } else {
+            let walk: Vec<u16> =
+                f.host.order[usize::from(f.host.starts[usize::from(WI)])..].to_vec();
+            let hits: Vec<(usize, u16)> = walk
+                .iter()
+                .enumerate()
+                .map(|(place, &n)| (place, n))
+                .filter(|&(_, n)| {
+                    n < BOUND_MAX
+                        && f.host.conclusions[usize::from(n)]
+                            .as_ref()
+                            .is_some_and(|t| f.host.fits(&goal, t))
+                        && !f.host.syntax.contains(&n)
+                })
+                .collect();
+            assert_eq!(
+                hits.iter().map(|h| h.1).collect::<Vec<_>>(),
+                model,
+                "{what}: the walk is the section's order from the run's start"
+            );
+            let (place, first) = *hits
+                .iter()
+                .find(|&&(place, _)| place >= usize::from(block[0]))
+                .expect("a hit after the start");
+            assert_eq!(
+                (s.status, s.hl, s.next),
+                (ST_OK, first, place as u16 + 1),
+                "{what}: the first hit from place 3"
+            );
         }
     }
 }
