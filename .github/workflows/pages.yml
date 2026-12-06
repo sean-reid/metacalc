@@ -7,6 +7,7 @@ on:
       - docs/**
       - Cargo.toml
       - Cargo.lock
+      - .cargo/config.toml
       - rust-toolchain*
       - libraries/**
       - crates/mcpack/**
@@ -17,6 +18,7 @@ on:
       - fm/**
       - kernel/**
       - lib/**
+      - probe/**
       - pw/**
       - scr/**
       - ui/**
