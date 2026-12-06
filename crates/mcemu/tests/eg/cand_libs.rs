@@ -266,7 +266,7 @@ macro_rules! prop_part {
         fn $name() {
             let s = scan_sweep("prop", 1, &[], ($k, 4));
             counts(&s, $want);
-            assert_eq!(s.unlisted, 0, "no goal fits a stored tree of a syntax axiom");
+            assert_eq!(s.unlisted, 0, "no goal fits the conclusion of a theorem the section does not list");
         }
     };
 }
@@ -299,7 +299,7 @@ fn lib_scan_finds_what_fits_on_a_spread_of_goals_of_pred() {
     counts(&s, [344, 37_046, 0, 35, 1127, 0, 0]);
     assert_eq!(
         s.unlisted, 0,
-        "no goal fits a stored tree of a syntax axiom"
+        "no goal fits the conclusion of a theorem the section does not list"
     );
 }
 
