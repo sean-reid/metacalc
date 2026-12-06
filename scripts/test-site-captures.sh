@@ -1,0 +1,98 @@
+#!/bin/sh
+# Usage: MC_LIBRARIES=dir test-site-captures.sh
+# Runs site-captures.sh with the real mcemu-shots on the app built from the libraries in
+# MC_LIBRARIES. Checks that it fails, naming the page and the file, for a page link with no capture,
+# a capture no page links, a script that fails and two scripts that make the same capture, and that
+# a good page gets 300 by 204 pixel PNGs, no *.shots files, the same bytes on a second run, and that
+# a page with no script is left alone without the app being assembled.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+libs=${MC_LIBRARIES:?MC_LIBRARIES must name the directory holding ring.mclib and stages.list}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+fail() {
+	echo "FAIL $1" >&2
+	exit 1
+}
+
+# page TEXT: starts a guide with the page p.md.
+page() {
+	rm -rf "$tmp/guide"
+	mkdir -p "$tmp/guide/p"
+	printf '%s\n' "$1" >"$tmp/guide/p.md"
+}
+
+# expect NAME MESSAGE: site-captures.sh must exit nonzero with MESSAGE on stderr.
+expect() {
+	if sh "$root/scripts/site-captures.sh" "$libs" "$tmp/guide" >/dev/null 2>"$tmp/err"; then
+		fail "$1: succeeded"
+	fi
+	grep -q -e "$2" "$tmp/err" || fail "$1: stderr was: $(cat "$tmp/err")"
+	echo "ok $1"
+}
+
+page '![a](p/a.png)
+![b](p/b.png)'
+printf 'shot a\n' >"$tmp/guide/p/one.shots"
+expect link-without-capture "site-captures: p.md links p/b.png, which no script made"
+
+page '![a](p/a.png)'
+printf 'shot a\nf3\nshot b\n' >"$tmp/guide/p/one.shots"
+expect capture-without-link "site-captures: p.md does not link p/b.png, which one.shots made"
+
+page '![a](p/a.png)'
+printf 'shot a\nf3\nshot b after 9999 idle\n' >"$tmp/guide/p/one.shots"
+expect script-fails "site-captures: p: one.shots failed"
+grep -q 'one.shots' "$tmp/err" || fail "script-fails: the tool's message does not name the script"
+
+page '![a](p/a.png)'
+printf 'shot a\nnokey\nshot b\n' >"$tmp/guide/p/one.shots"
+expect unknown-key "unknown key or step nokey"
+
+page '![a](p/a.png)'
+printf 'shot a\n' >"$tmp/guide/p/one.shots"
+printf 'f3\nshot a\n' >"$tmp/guide/p/two.shots"
+expect duplicate-capture "site-captures: p: two.shots makes a.png, which one.shots already made"
+
+page '![a](p/a.png)
+![b](p/b.png)'
+printf 'shot a\nf3\nshot c\n' >"$tmp/guide/p/one.shots"
+printf 'shot a\n' >"$tmp/guide/p/two.shots"
+expect all-faults "p.md does not link p/c.png"
+grep -q "p.md links p/b.png, which no script made" "$tmp/err" || fail "all-faults: the missing capture was not reported with the rest"
+grep -q "two.shots makes a.png, which one.shots already made" "$tmp/err" || fail "all-faults: the duplicate was not reported with the rest"
+
+page '![a](p/a.png)
+![b](p/b.png)'
+printf 'shot a\n' >"$tmp/guide/p/one.shots"
+printf 'f3\nshot b\n' >"$tmp/guide/p/two.shots"
+sh "$root/scripts/site-captures.sh" "$libs" "$tmp/guide" >/dev/null 2>"$tmp/err" || { cat "$tmp/err" >&2; fail "build: exited nonzero"; }
+for png in a b; do
+	[ "$(od -An -tx1 -j16 -N8 "$tmp/guide/p/$png.png" | tr -d ' \n')" = 0000012c000000cc ] ||
+		fail "build: $png.png is not 300 by 204"
+done
+[ -z "$(find "$tmp/guide/p" -name '*.shots')" ] || fail "build: a script is left in the page directory"
+[ "$(find "$tmp/guide/p" -type f | wc -l)" -eq 2 ] || fail "build: the page directory holds other files than the two captures"
+cmp -s "$tmp/guide/p/a.png" "$tmp/guide/p/b.png" && fail "build: the two captures are the same picture"
+echo "ok build"
+
+mkdir "$tmp/first"
+cp "$tmp/guide/p/a.png" "$tmp/guide/p/b.png" "$tmp/first/"
+printf 'shot a\n' >"$tmp/guide/p/one.shots"
+printf 'f3\nshot b\n' >"$tmp/guide/p/two.shots"
+sh "$root/scripts/site-captures.sh" "$libs" "$tmp/guide" >/dev/null 2>"$tmp/err" || { cat "$tmp/err" >&2; fail "repeat: exited nonzero"; }
+for png in a b; do
+	cmp "$tmp/first/$png.png" "$tmp/guide/p/$png.png" || fail "repeat: a second run changed $png.png"
+done
+echo "ok identical-runs"
+
+page 'no pictures here'
+mkdir "$tmp/guide/other"
+printf 'text\n' >"$tmp/guide/other/note.txt"
+printf 'no scripts either\n' >"$tmp/guide/other.md"
+cp -R "$tmp/guide" "$tmp/before"
+SPASM=$tmp/no-such-assembler sh "$root/scripts/site-captures.sh" "$libs" "$tmp/guide" >/dev/null 2>"$tmp/err" || { cat "$tmp/err" >&2; fail "no-scripts: the app was assembled or the run failed"; }
+diff -r "$tmp/before" "$tmp/guide" >/dev/null || fail "no-scripts: the guide changed"
+echo "ok no-scripts"

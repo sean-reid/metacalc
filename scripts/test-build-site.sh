@@ -10,7 +10,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-mkdir -p "$tmp/pages" "$tmp/docs/src/libraries"
+mkdir -p "$tmp/pages" "$tmp/libs" "$tmp/docs/src/libraries"
 printf '| Library |\n| --- |\n| tablerow |\n' >"$tmp/pages/libraries-table.md"
 printf '# Prop\n\ngenerated prop text\n' >"$tmp/pages/prop.md"
 printf '[book]\ntitle = "t"\n' >"$tmp/docs/book.toml"
@@ -23,7 +23,7 @@ printf "$good" >"$tmp/docs/src/libraries/index.md"
 
 # expect NAME MESSAGE SITEDIR: build-site.sh must exit nonzero with MESSAGE on stderr.
 expect() {
-	if sh "$root/scripts/build-site.sh" "$tmp/pages" "$3" "$tmp/docs" 2>"$tmp/err"; then
+	if sh "$root/scripts/build-site.sh" "$tmp/pages" "$tmp/libs" "$3" "$tmp/docs" 2>"$tmp/err"; then
 		echo "FAIL $1: succeeded" >&2
 		exit 1
 	fi
@@ -59,7 +59,7 @@ expect repeated-id "repeats id=\"dup\"" "$tmp/site"
 rm -rf "$tmp/site"
 
 printf '# Prop\n\ngenerated prop text\n' >"$tmp/pages/prop.md"
-sh "$root/scripts/build-site.sh" "$tmp/pages" "$tmp/site" "$tmp/docs" >"$tmp/out" 2>"$tmp/err" || { cat "$tmp/err" >&2; echo "FAIL build: exited nonzero" >&2; exit 1; }
+sh "$root/scripts/build-site.sh" "$tmp/pages" "$tmp/libs" "$tmp/site" "$tmp/docs" >"$tmp/out" 2>"$tmp/err" || { cat "$tmp/err" >&2; echo "FAIL build: exited nonzero" >&2; exit 1; }
 grep -q "generated prop text" "$tmp/site/book/libraries/prop.html" || { echo "FAIL build: the generated page is not in the book" >&2; exit 1; }
 ! grep -q "generated from the packed library" "$tmp/site/book/libraries/prop.html" || { echo "FAIL build: the placeholder is in the book" >&2; exit 1; }
 grep -q "tablerow" "$tmp/site/book/libraries/index.html" || { echo "FAIL build: the table is not in the index" >&2; exit 1; }
