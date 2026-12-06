@@ -364,10 +364,11 @@
 ;                          run, start[tops] to count; a goal whose root is a variable of the theorem walks the bare run
 ;                          only. Place k is the entry k of the first run when k is below its length, else the entry k less
 ;                          that length of the bare run. The walk ends at the sum of the two lengths, a next above it is 5
-;                          and a next at it is 12. Each call reads start[root], start[root + 1], start[tops] and count
-;                          through lr_rd before it maps anything, and answers 3 unless start[root] <= start[root + 1] <=
-;                          start[tops] <= count: the runs do not overlap, so the walk is at most count, which lib_open
-;                          keeps below 16384.
+;                          and a next at it is 12. Before it maps anything each call reads start[tops] and count through
+;                          lr_rd, and for a goal whose root is a syntax axiom start[root] and start[root + 1] too; a goal
+;                          whose root is a variable of the theorem has the first run [0, 0) and reads neither. It answers 3
+;                          unless start[root] <= start[root + 1] <= start[tops] <= count: the runs do not overlap, so the
+;                          walk is at most count, which lib_open keeps below 16384.
 ;                          An entry whose number is at or above the bound is skipped, so every entry it reads has a row n
 ;                          and a row n + 1 in the trees section. An entry of the first run is then tested against the goal's
 ;                          two child roots, found once a call before the window. The entry's byte at a position passes by
