@@ -4,11 +4,14 @@
 //! a theorem is the number of rules before it. Each body runs on the stub OS and, ignored, on the reference OS.
 
 use crate::app::*;
-use crate::shellrig::F4;
+use crate::shellrig::{CLEAR, ENTER, F2, F4};
 use crate::theorem_rig::*;
 use crate::try_open::plant;
 use crate::try_pending::*;
+use crate::try_screen::{KIND_TRY, opened};
 use crate::try_use::{appvar_in, log_name, saved};
+use crate::ui_support::same_frame;
+use mcpack::library::{CANDIDATE_ORDER, ENTRY_LEN, TRAILER_LEN, crc32};
 use mcui::{Key, SavedProof, Status};
 use std::sync::OnceLock;
 
@@ -190,7 +193,7 @@ fn five_candidates(real: bool) {
             .map(|(l, k)| (l.as_str(), *k))
             .collect::<Vec<_>>(),
         want,
-        "six candidates in database order, each with its hypothesis count"
+        "six candidates, the bare rules in database order, each with its hypothesis count"
     );
     assert_eq!(rows, model_rows(&w));
     println!(
@@ -219,7 +222,14 @@ fn five_candidates(real: bool) {
 fn two_hundred(real: bool) {
     let (_, rows) = listed(real, "big", &[], (&[], &[]));
     assert_eq!(rows.len(), CAP, "the cap");
-    assert_eq!(rows[0].0, "g0");
+    let first: Vec<&str> = rows[..10].iter().map(|r| r.0.as_str()).collect();
+    assert_eq!(
+        first,
+        [
+            "five", "six", "sym", "kl", "g0", "g1", "g2", "g3", "g4", "g5"
+        ],
+        "the larger conclusions, then the bare ones"
+    );
     assert_eq!(rows[10].0, "m001");
     assert_eq!(rows[CAP - 1].0, format!("m{:03}", CAP - 10));
 }
@@ -274,6 +284,130 @@ fn marks(real: bool) {
     );
 }
 
+/// `lib` with the id of the candidate order section's table row changed to one no reader knows, and the checksum made again.
+fn without_order(lib: &[u8]) -> Vec<u8> {
+    let count = usize::from(lib[lib.len() - TRAILER_LEN]);
+    let first = lib.len() - TRAILER_LEN - count * ENTRY_LEN;
+    let row = (0..count)
+        .map(|i| first + i * ENTRY_LEN)
+        .find(|&at| lib[at] == CANDIDATE_ORDER)
+        .expect("the library has the section");
+    let mut out = lib.to_vec();
+    out[row] = 0x63;
+    let crc = crc32(&out[8..]);
+    out[4..8].copy_from_slice(&crc.to_le_bytes());
+    out
+}
+
+fn lacking() -> &'static Built {
+    static BUILT: OnceLock<&'static Built> = OnceLock::new();
+    BUILT.get_or_init(|| {
+        around(
+            "try-cands-lacking",
+            &without_order(&crate::fixture::custom(&statements())),
+        )
+    })
+}
+
+/// `kl` alone: the model lists nothing for it, as the app does for `kl` once its library has no section.
+fn alone() -> &'static Built {
+    static BUILT: OnceLock<&'static Built> = OnceLock::new();
+    BUILT.get_or_init(|| {
+        around(
+            "try-cands-alone",
+            &crate::fixture::custom(
+                "${ kl.1 $e |- ( ch -> ch ) $. kl $p |- ( ch -> ch ) $= wch $. $}\n",
+            ),
+        )
+    })
+}
+
+fn number_of(built: &'static Built, name: &str) -> usize {
+    let lib = lib_of(built);
+    (0..lib.len())
+        .find(|&i| lib.label(i) == name)
+        .unwrap_or_else(|| panic!("the library has no {name}"))
+}
+
+/// The app's frame once `scan` has been tapped and everything it starts has settled, the model not consulted.
+#[track_caller]
+fn app_frame_after(w: &mut Walker, scan: u8) -> Vec<u8> {
+    if w.gap > 0 {
+        w.list.run.run(w.gap);
+    }
+    let list = &mut w.list;
+    list.run.shell.forget_model();
+    tap(list, scan);
+    for _ in 0..40 {
+        list.run.reach_blit();
+        let live = live_frame_of(list);
+        list.run.shell.expect_idle_frame();
+        list.run.pass_blit();
+        if live[0] != KIND_TRY || live[PHASE] == SETTLED {
+            break;
+        }
+    }
+    drain_scan(list, "the scan");
+    list.run.frame()
+}
+
+/// The keys the screen is shown through: Try, the Hyps view, Use on the hypothesis, Undo, then CLEAR.
+const KEYS: [(u8, Key); 5] = [
+    (F4, Key::F4),
+    (F2, Key::F2),
+    (ENTER, Key::Enter),
+    (F4, Key::F4),
+    (CLEAR, Key::Clear),
+];
+
+/// The model's frame after each of the keys on `kl` with nothing before it: the list it draws is empty.
+fn empty_list_frames() -> Vec<Vec<u8>> {
+    let mut w = opened(alone(), false, number_of(alone(), "kl"));
+    let mut frames = Vec::new();
+    for (i, &(scan, key)) in KEYS.iter().enumerate() {
+        if i == 3 {
+            undo_settled(&mut w, "Undo");
+        } else {
+            assert!(w.key(scan, key), "key {i} draws");
+        }
+        follow_scan(&mut w.list, "the empty list");
+        frames.push(w.list.shown());
+    }
+    frames
+}
+
+fn no_section(real: bool) {
+    let (mut with, rows) = listed(real, "kl", &[], (&[], &[]));
+    assert!(rows.len() >= 8, "with the section kl lists rows");
+    let with_rows = with.list.run.frame();
+    let want = empty_list_frames();
+    assert_eq!(want.len(), KEYS.len());
+    assert_ne!(
+        want[0], with_rows,
+        "the empty list is not the one with rows"
+    );
+
+    let n = number_of(lacking(), "kl");
+    let mut w = opened(lacking(), real, n);
+    let landing = w.list.shown();
+    for (i, &(scan, _)) in KEYS.iter().enumerate() {
+        let got = app_frame_after(&mut w, scan);
+        assert!(got != landing || i == 4, "key {i} drew");
+        same_frame(&format!("key {i} without the section"), &got, &want[i]);
+        if i == 0 {
+            let (rows, done, mark) = held_in(&mut w, lacking());
+            assert!(rows.is_empty(), "no entry in the block");
+            assert!(done && !mark, "the scan ended, the mark is down");
+            assert_ne!(got, with_rows, "the frame differs from the one with rows");
+        }
+    }
+    assert_eq!(
+        w.list.run.top_kind(),
+        KIND_THEOREM,
+        "CLEAR leaves the screen"
+    );
+}
+
 macro_rules! both {
     ($($stub:ident, $real:ident, $body:ident);* $(;)?) => {$(
         #[test]
@@ -291,4 +425,5 @@ both! {
     unknown_stub, unknown_real, bare_unknown;
     fewer_stub, fewer_real, fewer_goals_than_hypotheses;
     marks_stub, marks_real, marks;
+    lacking_stub, lacking_real, no_section;
 }
