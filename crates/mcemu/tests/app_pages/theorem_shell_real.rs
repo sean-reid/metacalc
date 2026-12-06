@@ -114,6 +114,8 @@ fn keys_to(from: usize, to: usize) -> usize {
     rows / 5 + rows % 5
 }
 
+/// The check is read every 60,000 T-states and stops at the first read with 60 assertions in. With prop's library as
+/// built with the candidate order section that is 62 assertions, where main's library gave 61 under the same app.
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn a_theorem_opened_after_a_check_of_prop_shows_the_marks_the_check_left() {
@@ -142,8 +144,8 @@ fn a_theorem_opened_after_a_check_of_prop_shows_the_marks_the_check_left() {
     let unchecked = (0..779)
         .find(|&i| lib.is_theorem(i) && !settled(i))
         .expect("a theorem the check did not reach");
-    assert_eq!(done, 61, "the check stopped after 61 assertions");
-    assert_eq!(unchecked, 61, "the first assertion the check did not reach");
+    assert_eq!(done, 62, "the check stopped after 62 assertions");
+    assert_eq!(unchecked, 62, "the first assertion the check did not reach");
     let mut w = Walker::new(list, PROP, shipped_staged());
     w.gap = 600_000;
     let mut marks = Vec::new();
@@ -187,6 +189,8 @@ fn a_theorem_opened_after_a_check_of_prop_shows_the_marks_the_check_left() {
     );
 }
 
+/// The Try excursion in the middle of the walk draws 7 frames, 5 of them mid-scan, where main's drew 5, 3 of them mid-scan:
+/// the 86 candidates of the theorem are found in section order, so the slices that find them and the frames they draw differ.
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn fold_unfold_the_soft_keys_and_clear_are_the_models_on_the_reference_os() {
@@ -208,7 +212,7 @@ fn fold_unfold_the_soft_keys_and_clear_are_the_models_on_the_reference_os() {
     assert_walk_checks(
         "fold unfold the soft keys and clear are the mode",
         (7, 2, 2),
-        (166, 166, 165),
+        (168, 168, 167),
         154,
     );
 }

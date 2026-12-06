@@ -148,7 +148,8 @@ pub fn with_the_byte_clear(real: bool, script: &Script) -> Rig {
 
 /// After the byte is clear, a key pressed inside an interrupts-off slice and still down at its end is
 /// a new press: the OS has not scanned it during the slice, and the shell takes it when the slice
-/// ends and acts on it once.
+/// ends and acts on it once. On the reference OS the shell acts 1,000 us after the slice at most under main and 1,500 now:
+/// lib_open takes 8,114 T-states more at the start, which moves the slices' phase against the OS's timer by that much.
 fn a_new_press_in_an_interrupts_off_slice_is_taken_when_it_ends(real: bool) {
     let mut all: Vec<Slice> = (0..3).map(|_| Slice::ms(150).more()).collect();
     all.extend((0..5).map(|i| {
@@ -188,7 +189,7 @@ fn a_new_press_in_an_interrupts_off_slice_is_taken_when_it_ends(real: bool) {
         "no slice began between the slice's end and the key"
     );
     assert!(
-        taken - slice_ended <= 1_000,
+        taken - slice_ended <= 1_500,
         "acted on {} us after the slice",
         taken - slice_ended
     );
