@@ -136,7 +136,7 @@ impl Host {
     /// child there.
     fn passes(e: u8, g: Option<u8>) -> bool {
         match g {
-            None => e == 0x7F || e == 0xFF,
+            None => e == 0x7F || e == 0x80 || e == 0xFF,
             Some(0xFF) => true,
             Some(g) if g >= 0x80 => e == 0x80,
             Some(g) => e == 0x80 || e == 0x7F || e == g,

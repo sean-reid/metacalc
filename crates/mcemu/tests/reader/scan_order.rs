@@ -271,11 +271,19 @@ fn clauses() -> Vec<Clause> {
         ),
         (
             "no child there takes FFh, 80h and 7Fh only",
-            one_child,
+            one_child.clone(),
             10,
             Some((P, WI)),
             false,
             false,
+        ),
+        (
+            "no child there passes 80h to the compare",
+            one_child,
+            10,
+            Some((P, 0x80)),
+            true,
+            true,
         ),
     ]
 }
@@ -300,7 +308,7 @@ fn each_clause_of_the_filter_decides_and_a_forged_entry_shows_it_runs() {
         }
         shown += 1;
     }
-    assert_eq!(shown, 14);
+    assert_eq!(shown, 15);
 }
 
 #[test]
