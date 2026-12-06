@@ -46,7 +46,7 @@ On any failure nothing is written to standard output or to -o.";
 /// Writes the `$p` statement of a proof saved from the calculator
 ///
 /// The file is the variable file TI Connect CE saves from the calculator's RAM, holding the one
-/// AppVar MPnnnn that Try leaves. The library and the database are the library's .mclib and the
+/// AppVar MPnnnn of a proof saved on the calculator. The library and the database are the library's .mclib and the
 /// .mm that `mcpack export` writes from it. The proof is replayed, finished, and checked by the
 /// reference verifier in the database before the statement is written to standard output or -o.
 #[derive(Parser)]

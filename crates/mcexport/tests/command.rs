@@ -282,7 +282,7 @@ fn an_appvar_that_does_not_open_is_refused_with_the_reason_the_model_gives() {
         (
             "length",
             longer,
-            "the AppVar has 305 bytes, but its header counts 3 steps that need 25. It is damaged, save it from the calculator again".into(),
+            "the AppVar has 305 bytes and the calculator makes it at 304 at most, so it is not a saved proof as the calculator holds one; save it from the calculator again".into(),
         ),
         ("magic", magic, "the AppVar is not a saved proof: it does not start with MCTP".into()),
         (

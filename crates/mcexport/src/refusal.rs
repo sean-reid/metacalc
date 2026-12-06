@@ -34,14 +34,20 @@ pub fn error(e: &Error, db: &Database) -> String {
 
 fn saved_length(bytes: &[u8]) -> String {
     let n = bytes.len();
-    let Some(count) = bytes.get(12..14).filter(|_| n >= 16) else {
+    let Some(count) = Trial::saved_count(bytes) else {
         return format!("the AppVar's {n} bytes are too short to hold a saved proof's header");
     };
-    let count = usize::from(u16::from_le_bytes([count[0], count[1]]));
+    let room = Trial::saved_room();
+    if n > room {
+        return format!(
+            "the AppVar has {n} bytes and the calculator makes it at {room} at most, so it is not a saved proof as the calculator holds one; save it from the calculator again"
+        );
+    }
     format!(
-        "the AppVar has {n} bytes, but its header counts {count} {} that need {}. It is damaged, save it from the calculator again",
+        "the AppVar has {n} bytes, but its header counts {count} {} that {} {}. It is damaged, save it from the calculator again",
         if count == 1 { "step" } else { "steps" },
-        16 + 3 * count
+        if count == 1 { "needs" } else { "need" },
+        Trial::saved_size(count)
     )
 }
 

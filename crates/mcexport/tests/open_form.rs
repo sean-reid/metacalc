@@ -20,9 +20,20 @@ fn count(bytes: &[u8]) -> usize {
 }
 
 fn length(bytes: usize, steps: usize) -> String {
+    let (noun, verb) = if steps == 1 {
+        ("step", "needs")
+    } else {
+        ("steps", "need")
+    };
     format!(
-        "the AppVar has {bytes} bytes, but its header counts {steps} steps that need {}. It is damaged, save it from the calculator again",
+        "the AppVar has {bytes} bytes, but its header counts {steps} {noun} that {verb} {}. It is damaged, save it from the calculator again",
         16 + 3 * steps
+    )
+}
+
+fn too_long(bytes: usize) -> String {
+    format!(
+        "the AppVar has {bytes} bytes and the calculator makes it at 304 at most, so it is not a saved proof as the calculator holds one; save it from the calculator again"
     )
 }
 
@@ -121,10 +132,48 @@ fn one_byte_short_of_the_counted_steps_is_a_length_refusal() {
 }
 
 #[test]
-fn one_byte_over_304_is_a_length_refusal() {
+fn a_count_of_one_step_reads_as_one_step_that_needs_19() {
     let rig = Rig::new(SRC);
-    let bytes = open_form(&rig, 305);
-    refused(&rig, &file_of(&rig, "a1i", &bytes), PROOF, &length(305, 3));
+    let mut bytes = saved(&rig)[..16].to_vec();
+    bytes[12..14].copy_from_slice(&1u16.to_le_bytes());
+    assert_eq!((bytes.len(), count(&bytes)), (16, 1));
+    let file = file_of(&rig, "a1i", &bytes);
+    refused(
+        &rig,
+        &file,
+        PROOF,
+        "the AppVar has 16 bytes, but its header counts 1 step that needs 19. It is damaged, save it from the calculator again",
+    );
+    assert_eq!(
+        length(16, 1),
+        "the AppVar has 16 bytes, but its header counts 1 step that needs 19. It is damaged, save it from the calculator again"
+    );
+}
+
+#[test]
+fn bytes_over_304_are_not_a_saved_proof_at_any_size() {
+    let rig = Rig::new(SRC);
+    for len in [305, 306, 400, 1000] {
+        let bytes = open_form(&rig, len);
+        assert!(bytes.len() > 304);
+        refused(&rig, &file_of(&rig, "a1i", &bytes), PROOF, &too_long(len));
+    }
+}
+
+#[test]
+fn the_full_96_steps_are_one_form_and_fail_at_the_first_step_that_does_not_replay() {
+    let rig = Rig::new(SRC);
+    let mut bytes = open_form(&rig, 304);
+    bytes[12..14].copy_from_slice(&96u16.to_le_bytes());
+    resum(&mut bytes);
+    assert_eq!((bytes.len(), count(&bytes)), (304, 96));
+    assert_eq!(16 + 3 * count(&bytes), bytes.len());
+    refused(
+        &rig,
+        &file_of(&rig, "a1i", &bytes),
+        PROOF,
+        "step 4 does not replay: the step names something that is not an axiom or theorem of the library",
+    );
 }
 
 #[test]

@@ -83,14 +83,31 @@ impl Trial<'_> {
         Some(u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
     }
 
+    /// The step count the header holds, when the bytes are long enough to hold a header. Nothing
+    /// else about them is checked.
+    pub fn saved_count(bytes: &[u8]) -> Option<usize> {
+        let word = bytes.get(12..14).filter(|_| bytes.len() >= HEADER)?;
+        Some(usize::from(u16::from_le_bytes([word[0], word[1]])))
+    }
+
+    /// The bytes a header and `count` steps take.
+    pub fn saved_size(count: usize) -> usize {
+        HEADER + STEP * count
+    }
+
+    /// The size the calculator makes the AppVar at, the most a saved proof can be.
+    pub fn saved_room() -> usize {
+        MAKES
+    }
+
     /// The saved bytes with the room the calculator makes the AppVar at cut off. Bytes longer than
     /// the header and its counted steps and at most 304 long give that many bytes; any other
     /// bytes come back as they are. Nothing else about them is checked.
     pub fn saved_steps(bytes: &[u8]) -> &[u8] {
-        let Some(count) = bytes.get(12..14).filter(|_| bytes.len() >= HEADER) else {
+        let Some(count) = Trial::saved_count(bytes) else {
             return bytes;
         };
-        let counted = HEADER + STEP * usize::from(u16::from_le_bytes([count[0], count[1]]));
+        let counted = Trial::saved_size(count);
         if counted < bytes.len() && bytes.len() <= MAKES {
             &bytes[..counted]
         } else {
@@ -129,7 +146,7 @@ impl Trial<'_> {
             return Err(saved(Saved::Library));
         }
         let count = usize::from(word(12));
-        if bytes.len() != HEADER + STEP * count {
+        if bytes.len() != Trial::saved_size(count) {
             return Err(saved(Saved::Length));
         }
         if sum(&bytes[..14]).wrapping_add(sum(&bytes[HEADER..])) != word(14) {
@@ -190,6 +207,15 @@ mod tests {
     #[test]
     fn the_calculator_makes_the_appvar_at_304_bytes() {
         assert_eq!(MAKES, 304);
+    }
+
+    #[test]
+    fn the_header_count_and_the_size_it_needs() {
+        assert_eq!(Trial::saved_count(&bytes(16, 7)), Some(7));
+        assert_eq!(Trial::saved_count(&bytes(15, 7)), None);
+        assert_eq!(Trial::saved_size(0), 16);
+        assert_eq!(Trial::saved_size(3), 25);
+        assert_eq!(Trial::saved_room(), 304);
     }
 
     #[test]
