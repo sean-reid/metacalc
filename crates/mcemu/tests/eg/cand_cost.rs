@@ -172,6 +172,30 @@ fn what_a_scan_of_ring_costs_by_assertion_copy_and_whole() {
         by_class(&all),
         hits.len()
     );
+    // calls to the first hit by the header's budget rule: an entry costs 1 unit, or 8 compared, and a call
+    // looks at its first entry whatever is left
+    let calls_to_first = |budget: usize| {
+        let (mut calls, mut left) = (1, budget);
+        for (at, class) in all[..=first].iter().enumerate() {
+            let cost = if *class == Class::Compared { 8 } else { 1 };
+            if at > 0 && left < cost {
+                calls += 1;
+                left = budget;
+            }
+            left = left.saturating_sub(cost);
+        }
+        calls
+    };
+    println!(
+        "the first hit comes in call {} at 256 units and {} at 128",
+        calls_to_first(256),
+        calls_to_first(128)
+    );
+    assert_eq!(
+        calls_to_first(256),
+        8,
+        "the idle calls to the first row on the screen"
+    );
     assert_eq!(
         by_class(&all[..=first]),
         [944, 836, 7],
