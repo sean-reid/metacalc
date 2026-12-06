@@ -2,6 +2,7 @@
 
 use crate::realos::{BASE, KEY_2, KEY_APPS, RealOs, libraries_model, libraries_pixels};
 use crate::ui_support::{pack, same_frame};
+use mcemu::drive::{RAM_BANK_B, SPARE_PAGE, in_call};
 use mcemu::{Machine, Regs, STUB_ROM, Stop};
 
 pub use crate::built::*;
@@ -26,10 +27,6 @@ pub const DRIVER_RAM: [(u16, u16); 7] = [
     (0xB000, 0xB100),
 ];
 const LIMIT: u32 = 100_000_000;
-/// The RAM page the reader puts in bank C for a read window (LIB_SPARE_PAGE in lib/ram.inc).
-const SPARE_PAGE: u8 = 3;
-/// What port 7 reads while bank B shows the RAM the app keeps its variables in.
-const RAM_BANK_B: u8 = 0x81;
 const BOOT: u32 = 3_000_000;
 
 /// The pages' numbers as pages.inc lays them out, written here and not read from the app.
@@ -178,7 +175,7 @@ impl App {
     /// Whether the CPU is inside a reader, fm or kernel call, where bank B can show the library's
     /// flash page and bank C the spare RAM page.
     pub fn in_call(&mut self) -> bool {
-        self.m.in_port(7) != RAM_BANK_B || self.m.in_port(5) == SPARE_PAGE
+        in_call(&mut self.m)
     }
 
     /// Panics, naming the pc and the banks, when the CPU is inside a reader, fm or kernel call that
