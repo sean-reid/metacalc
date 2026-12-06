@@ -55,6 +55,15 @@ void tilem_internal(TilemCalc *c, const char *m, ...)
 #define OP_MASK 0xffffffffu
 #define STUB_END 0x4000
 
+/* Where the stub keeps its heap end and the two words the gap routines leave, and what the stub
+   puts in the memory it opens or frees. */
+typedef struct {
+	uint16_t heap_end;
+	uint16_t start;
+	uint16_t len;
+	uint8_t value;
+} McFill;
+
 /* A HALT ends a run unless interrupts are on and it is not the stub's own: the app wakes from it. */
 static int halt_stops(TilemCalc *calc, dword op, void *data)
 {
@@ -126,6 +135,7 @@ typedef struct {
 	dword busy_window;
 	McLcdAccess *lcd_log;
 	size_t nlcd;
+	McFill fill;
 } McState;
 
 #define MAX_MACHINES 512
@@ -147,6 +157,43 @@ static McState *state_of(TilemCalc *calc)
 		}
 	pthread_mutex_unlock(&states_lock);
 	return i < MAX_MACHINES ? &states[i] : NULL;
+}
+
+static uint16_t ram_word(TilemCalc *calc, uint16_t addr)
+{
+	return calc->mem[calc->hw.mem_ltop(calc, addr)] | calc->mem[calc->hw.mem_ltop(calc, (uint16_t)(addr + 1))] << 8;
+}
+
+static void fill_bytes(TilemCalc *calc, uint16_t from, uint16_t n, uint8_t value)
+{
+	uint32_t i;
+
+	for (i = 0; i < n; i++)
+		calc->mem[calc->hw.mem_ltop(calc, (uint16_t)(from + i))] = value;
+}
+
+/* Runs at the tail of the stub's gap opener, after the heap end has risen: the gap is the bytes
+   at the start word. It costs no emulated time. */
+static int fill_gap(TilemCalc *calc, dword addr, void *data)
+{
+	McFill *f = &state_of(calc)->fill;
+
+	(void)addr;
+	(void)data;
+	fill_bytes(calc, ram_word(calc, f->start), ram_word(calc, f->len), f->value);
+	return 0;
+}
+
+/* Runs at the tail of the stub's gap closer, after the heap end has fallen: the freed bytes
+   are the length word's count from the new end. */
+static int fill_freed(TilemCalc *calc, dword addr, void *data)
+{
+	McFill *f = &state_of(calc)->fill;
+
+	(void)addr;
+	(void)data;
+	fill_bytes(calc, ram_word(calc, f->heap_end), ram_word(calc, f->len), f->value);
+	return 0;
 }
 
 /* A window set with mcemu_set_lcd_busy_window replaces the core's 50 clocks, then scales like it. */
@@ -329,6 +376,20 @@ TilemCalc *mcemu_new(const uint8_t *rom, size_t len)
 	calc->z80.emuflags |= TILEM_Z80_BREAK_EXCEPTIONS;
 	tilem_z80_add_breakpoint(calc, TILEM_BREAK_EXECUTE, OP_HALT, OP_HALT, OP_MASK, halt_stops, NULL);
 	return calc;
+}
+
+/* Makes the stub's gap routines fill what they open or free. `opened` and `closed` are the
+   addresses of their last instructions; the words are the stub's own. A real OS image has none. */
+void mcemu_fill_hooks(TilemCalc *calc, uint16_t opened, uint16_t closed, uint16_t heap_end,
+		      uint16_t start, uint16_t len, uint8_t value)
+{
+	McState *st = state_of(calc);
+
+	if (!st)
+		abort();
+	st->fill = (McFill){ heap_end, start, len, value };
+	tilem_z80_add_breakpoint(calc, TILEM_BREAK_MEM_EXEC, opened, opened, 0xffff, fill_gap, NULL);
+	tilem_z80_add_breakpoint(calc, TILEM_BREAK_MEM_EXEC, closed, closed, 0xffff, fill_freed, NULL);
 }
 
 /* A calculator that boots a real OS image from reset, with no stub entry and no HALT stop. An

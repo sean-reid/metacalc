@@ -113,7 +113,11 @@ fn insert_opens_a_gap(real: bool) {
         [a, b + 5, cc + 5],
         "A stays, B and C move up 5"
     );
-    assert_eq!(bytes(&mut c, at, 5), old, "the gap holds what was there");
+    if real {
+        assert_eq!(bytes(&mut c, at, 5), old, "the gap holds what was there");
+    } else {
+        assert_eq!(bytes(&mut c, at, 5), [0xA5; 5], "the stub fills the gap");
+    }
     assert_eq!(
         bytes(&mut c, b + 5, 22),
         [vec![20, 0], vec![0x22; 20]].concat(),

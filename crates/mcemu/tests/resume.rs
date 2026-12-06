@@ -12,6 +12,7 @@ fn wakes(m: &mut Machine) -> u16 {
 
 fn started() -> Machine {
     let mut m = Machine::new(STUB_ROM).expect("stub ROM boots");
+    m.load_ram(WAKES, &[0; 2]);
     m.launch(0x69).expect("the app launches");
     m.load_ram(ENTRY, IRQ_COUNT);
     assert_eq!(m.run(ENTRY, SLICE).stop, Stop::Limit);
