@@ -128,13 +128,14 @@ fn model(cli: &Cli) -> Result<Exported, Refusal> {
 
     let appvar = tifile::parse(&read(&cli.file)?)
         .map_err(|e| file(format!("{}: {e}", cli.file.display())))?;
-    let (trial, _) = Trial::open(catalog.clone(), &appvar.data).map_err(|e| match e {
-        mcedit::Error::Saved(why) => proof(refusal::saved(&why, &appvar.data, crc, &db)),
-        other => proof(format!(
-            "the theorem cannot be started: {}",
-            refusal::error(&other, &db)
-        )),
-    })?;
+    let (trial, _) =
+        Trial::open(catalog.clone(), Trial::saved_steps(&appvar.data)).map_err(|e| match e {
+            mcedit::Error::Saved(why) => proof(refusal::saved(&why, &appvar.data, crc, &db)),
+            other => proof(format!(
+                "the theorem cannot be started: {}",
+                refusal::error(&other, &db)
+            )),
+        })?;
     let theorem = trial.session().theorem();
     if catalog.number(theorem) != Some(usize::from(appvar.number)) {
         return Err(proof(format!(

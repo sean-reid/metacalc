@@ -32,13 +32,23 @@ pub fn error(e: &Error, db: &Database) -> String {
     }
 }
 
+fn saved_length(bytes: &[u8]) -> String {
+    let n = bytes.len();
+    let Some(count) = bytes.get(12..14).filter(|_| n >= 16) else {
+        return format!("the AppVar's {n} bytes are too short to hold a saved proof's header");
+    };
+    let count = usize::from(u16::from_le_bytes([count[0], count[1]]));
+    format!(
+        "the AppVar has {n} bytes, but its header counts {count} {} that need {}. It is damaged, save it from the calculator again",
+        if count == 1 { "step" } else { "steps" },
+        16 + 3 * count
+    )
+}
+
 /// Why saved bytes do not open. `library` is the checksum of the library given.
 pub fn saved(why: &Saved, bytes: &[u8], library: u32, db: &Database) -> String {
     match why {
-        Saved::Length => format!(
-            "the AppVar's {} bytes do not match the steps its header counts. The calculator cuts the AppVar to its steps when Try is left, so a file saved before leaving does not open: leave Try, then save the AppVar again",
-            bytes.len()
-        ),
+        Saved::Length => saved_length(bytes),
         Saved::Library => {
             let theirs = match Trial::saved_library(bytes) {
                 Some(sum) => format!("{sum:08x}"),

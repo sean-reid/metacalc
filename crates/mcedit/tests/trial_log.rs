@@ -121,6 +121,16 @@ fn saved_bytes_open_to_the_session_the_direct_path_gave() {
 }
 
 #[test]
+fn the_long_form_is_cut_by_saved_steps_and_refused_by_open() {
+    let mut long = BYTES.to_vec();
+    long.resize(304, 0xa5);
+    assert_eq!(long.len(), 304);
+    assert_eq!(Trial::saved_steps(&long), &BYTES[..]);
+    assert_eq!(refused(&long), Saved::Length);
+    assert!(Trial::open(catalog(SRC), Trial::saved_steps(&long)).is_ok());
+}
+
+#[test]
 fn every_truncation_is_refused() {
     for len in 0..BYTES.len() {
         assert_eq!(refused(&BYTES[..len]), Saved::Length, "{len}");

@@ -9,6 +9,7 @@ const MAGIC: &[u8; 4] = b"MCTP";
 const VERSION: u8 = 1;
 const HEADER: usize = 16;
 const STEP: usize = 3;
+const MAKES: usize = HEADER + STEP * 96;
 const NO_GOAL: u8 = 0xff;
 const FIRST: u8 = 0x80;
 const CLOSE: u16 = 0x4000;
@@ -80,6 +81,21 @@ impl Trial<'_> {
     pub fn saved_library(bytes: &[u8]) -> Option<u32> {
         let word = bytes.get(5..9).filter(|_| bytes.len() >= HEADER)?;
         Some(u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
+    }
+
+    /// The saved bytes with the room the calculator makes the AppVar at cut off. Bytes longer than
+    /// the header and its counted steps and at most 304 long give that many bytes; any other
+    /// bytes come back as they are. Nothing else about them is checked.
+    pub fn saved_steps(bytes: &[u8]) -> &[u8] {
+        let Some(count) = bytes.get(12..14).filter(|_| bytes.len() >= HEADER) else {
+            return bytes;
+        };
+        let counted = HEADER + STEP * usize::from(u16::from_le_bytes([count[0], count[1]]));
+        if counted < bytes.len() && bytes.len() <= MAKES {
+            &bytes[..counted]
+        } else {
+            bytes
+        }
     }
 
     /// Opens saved bytes by replaying their steps. Also gives the goal that was on screen,
@@ -156,5 +172,62 @@ impl Trial<'_> {
             .map_err(|(i, e)| saved(Saved::Replay(i, Box::new(e))))?;
         let screen = bytes[11];
         Ok((trial, (screen != NO_GOAL).then_some(GoalId::from(screen))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bytes(len: usize, count: u16) -> Vec<u8> {
+        let mut out = vec![0xa5; len];
+        if len >= HEADER {
+            out[12..14].copy_from_slice(&count.to_le_bytes());
+        }
+        out
+    }
+
+    #[test]
+    fn the_calculator_makes_the_appvar_at_304_bytes() {
+        assert_eq!(MAKES, 304);
+    }
+
+    #[test]
+    fn bytes_past_the_counted_steps_up_to_304_are_cut_off() {
+        for len in [26, 27, 100, 303, 304] {
+            let saved = bytes(len, 3);
+            assert_eq!(Trial::saved_steps(&saved), &saved[..25], "{len}");
+        }
+        let empty = bytes(304, 0);
+        assert_eq!(Trial::saved_steps(&empty), &empty[..16]);
+        let most = bytes(304, 95);
+        assert_eq!(Trial::saved_steps(&most), &most[..301]);
+    }
+
+    #[test]
+    fn every_other_length_comes_back_as_it_is() {
+        let cases = [
+            (0, 0),
+            (15, 0),
+            (16, 0),
+            (16, 1),
+            (24, 3),
+            (25, 3),
+            (305, 3),
+            (400, 0),
+            (304, 96),
+            (304, 97),
+            (304, 0x0100),
+            (303, 96),
+            (304, 0xffff),
+        ];
+        for (len, count) in cases {
+            let saved = bytes(len, count);
+            assert_eq!(
+                Trial::saved_steps(&saved),
+                &saved[..],
+                "{len} bytes, {count} steps"
+            );
+        }
     }
 }

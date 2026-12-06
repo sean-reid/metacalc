@@ -262,7 +262,7 @@ fn an_appvar_that_does_not_open_is_refused_with_the_reason_the_model_gives() {
     let rig = Rig::new(SRC);
     let good = saved_a1i(&rig);
     let mut longer = good.clone();
-    longer.push(0);
+    longer.resize(305, 0xa5);
     let mut magic = good.clone();
     magic[0] = b'X';
     let mut version = good.clone();
@@ -282,7 +282,7 @@ fn an_appvar_that_does_not_open_is_refused_with_the_reason_the_model_gives() {
         (
             "length",
             longer,
-            "the AppVar's 26 bytes do not match the steps its header counts. The calculator cuts the AppVar to its steps when Try is left, so a file saved before leaving does not open: leave Try, then save the AppVar again".into(),
+            "the AppVar has 305 bytes, but its header counts 3 steps that need 25. It is damaged, save it from the calculator again".into(),
         ),
         ("magic", magic, "the AppVar is not a saved proof: it does not start with MCTP".into()),
         (
