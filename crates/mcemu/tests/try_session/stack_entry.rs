@@ -152,6 +152,32 @@ fn steps(real: bool, out: &mut Vec<Entry>) {
     );
 }
 
+/// The Tree view: F5 opens it, the key's frame, one row's patch and its draw, Go, and Undo with the view up.
+fn tree_view(real: bool, out: &mut Vec<Entry>) {
+    let one = number_in(&step_source(), "idi");
+    let (mut c, at) = entered(real, step_built(), one);
+    narrow(&mut c);
+    keep(
+        out,
+        "key, F5 opens the Tree",
+        off(&mut c, "try_key_far", KEY_F5, at),
+    );
+    keep(out, "draw, Tree", off(&mut c, "try_draw_far", 0xA5, at));
+    keep(out, "idle, Tree row", off(&mut c, "try_idle_far", 0xA5, at));
+    keep(out, "draw, Tree row", off(&mut c, "try_draw_far", 0xA5, at));
+    keep(out, "key, Go", off(&mut c, "try_key_far", KEY_ENTER, at));
+    let (mut c, at) = entered(real, step_built(), one);
+    narrow(&mut c);
+    off(&mut c, "try_key_far", KEY_F2, at);
+    off(&mut c, "try_key_far", KEY_ENTER, at);
+    off(&mut c, "try_key_far", KEY_F5, at);
+    keep(
+        out,
+        "key, Undo by restore in the Tree view",
+        off(&mut c, "try_key_far", KEY_F4, at),
+    );
+}
+
 /// Aply on the goal of `two`: the list scanned by idle calls, the cursor set to ax-mp's row, and the key, then the draw.
 fn aply(real: bool, out: &mut Vec<Entry>) {
     let two = number_in(&step_source(), "two");
@@ -246,6 +272,7 @@ pub fn entries(real: bool) -> Vec<Entry> {
     partial(real, &mut out);
     saved_proofs(real, &mut out);
     steps(real, &mut out);
+    tree_view(real, &mut out);
     aply(real, &mut out);
     idle_slices(real, &mut out);
     out

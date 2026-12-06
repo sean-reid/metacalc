@@ -181,7 +181,6 @@ fn go_before_the_row_is_drawn(real: bool) {
     w.list.log.push(Key::Enter);
     let want = w.list.shown();
     let before = snap(&mut w, n);
-    pause(&mut w);
     tap(&mut w.list, ENTER);
     let live = live_frame_of(&mut w.list);
     let (at, top) = (usize::from(live[AT]), usize::from(live[TOP]));

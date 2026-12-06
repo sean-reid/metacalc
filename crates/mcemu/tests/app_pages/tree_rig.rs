@@ -17,6 +17,10 @@ pub const BITS: usize = 10;
 pub const AT: usize = 14;
 pub const TOP: usize = 15;
 pub const TREE: u8 = 2;
+/// The patch of the idle call that draws row 0 of the window, and what the last row adds for the title: values no other
+/// view's patch holds (1 to 10 and the scroll form from 80h).
+pub const PATCH: u8 = 0x10;
+pub const PATCH_TITLE: u8 = 0x20;
 /// The rows of the window.
 pub const WINDOW: usize = 6;
 
@@ -83,8 +87,10 @@ pub fn composed(label: &str, outline: &Outline, settled: &[u8], filled: usize) -
 pub struct Fill {
     pub frames: Vec<Vec<u8>>,
     pub outline: Outline,
-    /// The scan's entries found, whether it is done and whether its mark is up, when the last formula was in.
+    /// The scan's entries found, whether it is done and whether its mark is up, when the key's frame was drawn and when the last
+    /// formula was in.
     pub scan: Option<(u8, bool, bool)>,
+    pub scan_first: Option<(u8, bool, bool)>,
 }
 
 impl Fill {
@@ -121,6 +127,7 @@ pub fn follow_fill_from(w: &mut Walker, want: &[u8], what: &str, mut reached: bo
     let shown = outline.shown();
     assert!(shown > 0, "{what}: the tree shows a row");
     let mut frames = Vec::new();
+    let mut scan_first = None;
     for n in 0.. {
         assert!(n <= shown, "{what}: the fill does not end");
         if !std::mem::take(&mut reached) {
@@ -135,6 +142,18 @@ pub fn follow_fill_from(w: &mut Walker, want: &[u8], what: &str, mut reached: bo
             0 => Mask::Full,
             _ => Mask::Exact(1 << n | u8::from(left == 0)),
         };
+        if n == 0 {
+            scan_first = scan_state(&mut w.list);
+        }
+        let patch = {
+            let at = w.list.run.shell.app.label("scr_patch");
+            w.list.run.peek(at, 1)[0]
+        };
+        let want_patch = match n {
+            0 => 0,
+            _ => PATCH + (n - 1) as u8 + if left == 0 { PATCH_TITLE } else { 0 },
+        };
+        assert_eq!(patch, want_patch, "{what}: the patch of frame {n}");
         w.list.run.shell.expect_mask(mask);
         let frame = w.list.run.pass_blit();
         same_frame(
@@ -168,6 +187,7 @@ pub fn follow_fill_from(w: &mut Walker, want: &[u8], what: &str, mut reached: bo
         frames,
         outline,
         scan,
+        scan_first,
     }
 }
 

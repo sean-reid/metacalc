@@ -118,9 +118,23 @@ fn long_chains(real: bool) {
     }
 }
 
+/// The indent stops at depth 8: a window of rows 5 to 10 of a chain holds the depths on both sides of the cap, which the model
+/// draws at one x, and the cursor in the middle of a long tree opens the window as the model moved it.
+fn the_indent_stops_at_the_eighth_level(real: bool) {
+    let (mut w, _) = opened_with(real, "t0", &steps(&[("r9", 12), ("r6", 3)]));
+    open_tree(&mut w, "the chain");
+    let fill = cursor_on(&mut w, 5, "the cursor up to row 5");
+    assert_eq!((fill.outline.at, fill.outline.top), (5, 5));
+    let depths: Vec<usize> = fill.outline.rows[5..11].iter().map(|r| r.0).collect();
+    assert_eq!(depths, [5, 6, 7, 8, 9, 10], "depths around the cap");
+    let fill = cursor_on(&mut w, 9, "the cursor down to row 9");
+    assert_eq!((fill.outline.at, fill.outline.top), (9, 5));
+}
+
 both!(
     stages_stub, stages_real, stages_of_a_proof;
     chains_stub, chains_real, long_chains;
+    depth_stub, depth_real, the_indent_stops_at_the_eighth_level;
 );
 
 /// The keys of the view on a proof with two open goals.
@@ -190,13 +204,14 @@ fn opened_while_the_scan_runs(real: bool) {
         now = (found, mark);
     }
     assert!(now.1, "the scan's mark is up");
+    pause(&mut w);
     let before = scan_state(&mut w.list).expect("a settled Try screen");
+    assert!(!before.1, "the scan is still going after the pause");
     w.list.ui.set_filling(Some(usize::from(before.0)));
     w.list.ui.set_filling_mark(before.2);
     w.list.ui.press(Key::F5);
     w.list.log.push(Key::F5);
     let want = w.list.shown();
-    pause(&mut w);
     tap(&mut w.list, F5);
     let fill = follow_fill(&mut w, &want, "F5 during the scan");
     assert_eq!(fill.partial(), fill.outline.shown());
@@ -206,10 +221,10 @@ fn opened_while_the_scan_runs(real: bool) {
         "the title keeps the scan's mark: the model's with the mark up"
     );
     assert_eq!(
-        fill.scan,
-        Some(before),
+        fill.scan, fill.scan_first,
         "the scan did not move while rows were drawn"
     );
+    assert!(fill.scan.is_some_and(|s| !s.1), "the scan was still going");
     let after = scan_state(&mut w.list).expect("a settled Try screen");
     assert!(
         after.0 > before.0 || after.1,
@@ -223,3 +238,69 @@ fn opened_while_the_scan_runs(real: bool) {
 }
 
 both!(scan_stub, scan_real, opened_while_the_scan_runs);
+
+const SOURCES: [(&str, &str); 5] = [
+    (
+        "screen_try.inc",
+        include_str!("../../../../app/src/screen_try.inc"),
+    ),
+    (
+        "screen_try_key.inc",
+        include_str!("../../../../app/src/screen_try_key.inc"),
+    ),
+    (
+        "screen_try_replay.inc",
+        include_str!("../../../../app/src/screen_try_replay.inc"),
+    ),
+    (
+        "screen_try_step.inc",
+        include_str!("../../../../app/src/screen_try_step.inc"),
+    ),
+    (
+        "screen_try_tree.inc",
+        include_str!("../../../../app/src/screen_try_tree.inc"),
+    ),
+];
+
+/// The instructions of `file` that read the frame byte `name` into a register (`ld r, (ix + name...`) and the ones that store to it.
+fn users(file: &str, name: &str) -> (usize, usize) {
+    let text = SOURCES.iter().find(|s| s.0 == file).expect("a source").1;
+    let code = text.lines().filter(|l| !l.trim_start().starts_with(';'));
+    let (mut reads, mut writes) = (0, 0);
+    for line in code {
+        let line = line.trim();
+        if line.starts_with("ld ") && line.contains(&format!("(ix + {name}")) {
+            if line.starts_with("ld (ix") {
+                writes += 1;
+            } else {
+                reads += 1;
+            }
+        }
+    }
+    (reads, writes)
+}
+
+/// Byte 10 of the frame is the log's length while an open or a replay is under way, and in the Tree view the rows still to draw.
+/// The length is read at the enter (a frame that has not been opened) and when a replay fails; the set only by the Tree view's own
+/// code. The key's CLEAR and the landings write 0 to it, so neither meaning is left for the other to read.
+#[test]
+fn the_frames_byte_10_is_read_only_where_the_header_says() {
+    for (file, reads, writes) in [
+        ("screen_try.inc", 4, 2),
+        ("screen_try_replay.inc", 2, 0),
+        ("screen_try_step.inc", 0, 4),
+        ("screen_try_key.inc", 0, 0),
+        ("screen_try_tree.inc", 0, 0),
+    ] {
+        assert_eq!(users(file, "TYF_LEN"), (reads, writes), "{file}: TYF_LEN");
+    }
+    for (file, reads, writes) in [
+        ("screen_try_tree.inc", 2, 3),
+        ("screen_try_key.inc", 0, 1),
+        ("screen_try.inc", 0, 0),
+        ("screen_try_replay.inc", 0, 0),
+        ("screen_try_step.inc", 0, 0),
+    ] {
+        assert_eq!(users(file, "TYF_BITS"), (reads, writes), "{file}: TYF_BITS");
+    }
+}

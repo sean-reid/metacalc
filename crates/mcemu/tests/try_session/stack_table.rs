@@ -16,6 +16,54 @@ use std::collections::BTreeMap;
 type Row = (&'static str, usize, [(u16, &'static str); 2]);
 pub const TABLE: &[Row] = &[
     (
+        "key, F5 opens the Tree",
+        1,
+        [
+            (26, "os[entry>try,try>entry]"),
+            (40, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "draw, Tree",
+        1,
+        [
+            (30, "os[entry>try,try>entry]"),
+            (44, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "idle, Tree row",
+        1,
+        [
+            (8, "try:try_idle[entry>try]"),
+            (8, "try:try_idle[entry>try]"),
+        ],
+    ),
+    (
+        "draw, Tree row",
+        1,
+        [
+            (30, "os[entry>try,try>entry]"),
+            (44, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, Go",
+        1,
+        [
+            (26, "os[entry>try,try>entry]"),
+            (40, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, Undo by restore in the Tree view",
+        1,
+        [
+            (26, "os[entry>try,try>entry]"),
+            (40, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
         "enter, a new proof",
         1,
         [
@@ -366,6 +414,7 @@ const PART: &str = include_str!("../../../../app/src/screen_try_part.inc");
 const STEP: &str = include_str!("../../../../app/src/screen_try_step.inc");
 const REPLAY: &str = include_str!("../../../../app/src/screen_try_replay.inc");
 const APPLY: &str = include_str!("../../../../app/src/screen_try_apply.inc");
+const TREE: &str = include_str!("../../../../app/src/screen_try_tree.inc");
 
 /// A header with its comment marks and line breaks taken out.
 fn flat(text: &str) -> String {
@@ -453,6 +502,26 @@ fn the_headers_state_the_stack_the_table_measures() {
         b("key, arrow in Candidates"),
         b("key, arrow a scroll"),
         "an arrow in either view"
+    );
+    let (open, full, patch, go, undo_tree) = (
+        b("key, F5 opens the Tree"),
+        b("draw, Tree"),
+        b("draw, Tree row"),
+        b("key, Go"),
+        b("key, Undo by restore in the Tree view"),
+    );
+    assert_eq!(
+        b("idle, Tree row"),
+        (8, 8),
+        "the idle call stores a patch and nothing else"
+    );
+    let want = format!(
+        "F5 {} bytes on the stub OS and {} on the reference OS, the full draw {} and {}, a row's patch {} and {}, Go {} and {}, Undo in the view {} and {}",
+        open.0, open.1, full.0, full.1, patch.0, patch.1, go.0, go.1, undo_tree.0, undo_tree.1
+    );
+    assert!(
+        flat(TREE).contains(&want),
+        "screen_try_tree.inc lacks: {want}"
     );
     let aply = b("key, Aply");
     let want = format!(
