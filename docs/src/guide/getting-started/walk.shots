@@ -1,0 +1,45 @@
+# Browse prop, read syl and its proof, then check prop.
+# Libraries: prop, pred and ring, each with a question mark, My proofs 0, keys Open Run Info.
+shot libraries
+f3
+# Info: title prop, Propositional calculus, 779 assertions, 0 checked, 0 failed.
+shot info
+clear
+enter
+# List: title prop 0/779, rows wn wi ax-mp ax-1 ax-2, preview of the cursor row.
+shot list
+down 3
+# The cursor is on ax-1 and the preview reads its statement.
+shot list-moved
+f2
+ln
+1
+)
+# Find: the name typed so far is syl, rows syl 3syl 4syl mpi mpisyl.
+shot find
+enter
+# Theorem: syl, its two hypotheses and its conclusion.
+shot theorem
+f1
+shot theorem-folded
+f1
+f3
+# Why: the goal, the theorem used and its subgoals.
+shot why
+down
+shot why-second
+enter
+shot why-inside
+left
+# Four CLEARs: proof, theorem, the find in the list, the list.
+clear 4
+limit 600000000
+f2
+# The screen redraws every 32 assertions: 384 of 779 is partway.
+shot check-partway after 430 idle
+shot check-done
+limit 60000000
+f1
+shot libraries-checked
+enter
+shot list-checked
