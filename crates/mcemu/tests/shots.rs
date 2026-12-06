@@ -16,6 +16,8 @@ mod realos;
 mod rig;
 #[path = "shots/run.rs"]
 mod run;
+#[path = "shots/sample.rs"]
+mod sample;
 #[allow(dead_code)]
 #[path = "reader/support.rs"]
 mod support;
