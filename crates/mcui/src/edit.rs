@@ -5,7 +5,7 @@ use crate::data::{Lib, PROVABLE};
 use crate::expr::{Expr, Shape};
 use crate::proofs::{Model, SavedProof};
 use crate::status::Mark;
-use mcedit::{Act, AutoOutcome, Candidates, Error, GoalId, Head, Saved, TermId, Trial};
+use mcedit::{Act, AutoOutcome, Candidates, Error, GoalId, Head, Saved, Session, TermId, Trial};
 use mcpack::mm::StmtId;
 use std::collections::{HashMap, HashSet};
 
@@ -376,30 +376,42 @@ impl Editor {
     /// The whole goal tree in order.
     pub fn tree(&self) -> Vec<Node> {
         let session = self.trial.session();
-        let order = session.tree_order();
-        let mut has_open = vec![false; session.goal_count()];
-        for &(g, _) in order.iter().rev() {
-            has_open[g as usize] =
-                session.is_open(g) || session.children(g).any(|k| has_open[k as usize]);
-        }
-        order
-            .iter()
-            .map(|&(g, depth)| {
-                let term = session.goal(g).expect("goals in the tree exist").term;
+        outline(session)
+            .into_iter()
+            .map(|(goal, depth, standing)| {
+                let term = session.goal(goal).expect("goals in the tree exist").term;
                 Node {
-                    goal: g,
+                    goal,
                     depth,
-                    standing: match (session.is_open(g), has_open[g as usize]) {
-                        (true, _) => Standing::Open,
-                        (false, true) => Standing::Partial,
-                        (false, false) => Standing::Done,
-                    },
+                    standing,
                     expr: self.expr(term),
                     bytes: self.term_bytes(term),
                 }
             })
             .collect()
     }
+}
+
+/// The goals of `session` in tree order, each with its depth and how it stands.
+#[doc(hidden)]
+pub fn outline(session: &Session<'_>) -> Vec<(GoalId, usize, Standing)> {
+    let order = session.tree_order();
+    let mut has_open = vec![false; session.goal_count()];
+    for &(g, _) in order.iter().rev() {
+        has_open[g as usize] =
+            session.is_open(g) || session.children(g).any(|k| has_open[k as usize]);
+    }
+    order
+        .iter()
+        .map(|&(g, depth)| {
+            let standing = match (session.is_open(g), has_open[g as usize]) {
+                (true, _) => Standing::Open,
+                (false, true) => Standing::Partial,
+                (false, false) => Standing::Done,
+            };
+            (g, depth, standing)
+        })
+        .collect()
 }
 
 #[cfg(test)]
