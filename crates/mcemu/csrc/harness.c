@@ -448,12 +448,15 @@ uint8_t mcemu_in(TilemCalc *calc, uint8_t port)
 /* Where an interrupt in mode 1 and RST 38h go: 0038h, always on flash page 0. */
 #define VECTOR_38 0x38
 
-/* Runs until the instruction at a physical address is the next to execute, for at most `limit`
-   T-states. Returns 1 when it is, 2 when the run reached 0038h first, 0 at the limit. */
-int mcemu_run_to(TilemCalc *calc, uint32_t physical, int limit)
+/* Runs until the instruction at one of two physical addresses is the next to execute, for at most
+   `limit` T-states. Returns 1 when it is the first, 3 the second, 2 when the run reached 0038h
+   first, 0 at the limit. The instruction the CPU stands on is not a stop: a run that starts on
+   one of the addresses goes on and stops at it only when it comes round to it again. */
+int mcemu_run_to_either(TilemCalc *calc, uint32_t first, uint32_t second, int limit)
 {
 	int type = TILEM_BREAK_MEM_EXEC | TILEM_BREAK_PHYSICAL;
-	int target = tilem_z80_add_breakpoint(calc, type, physical, physical, 0xffffffff, NULL, NULL);
+	int a = tilem_z80_add_breakpoint(calc, type, first, first, 0xffffffff, NULL, NULL);
+	int b = second == first ? -1 : tilem_z80_add_breakpoint(calc, type, second, second, 0xffffffff, NULL, NULL);
 	int vector = tilem_z80_add_breakpoint(calc, type, VECTOR_38, VECTOR_38, 0xffffffff, NULL, NULL);
 	uint32_t at;
 
@@ -461,10 +464,20 @@ int mcemu_run_to(TilemCalc *calc, uint32_t physical, int limit)
 	bank_time(calc);
 	mc_watch_run(calc, state_of(calc)->watch);
 	tilem_z80_run(calc, limit, NULL);
-	tilem_z80_remove_breakpoint(calc, target);
+	tilem_z80_remove_breakpoint(calc, a);
+	if (b >= 0)
+		tilem_z80_remove_breakpoint(calc, b);
 	tilem_z80_remove_breakpoint(calc, vector);
 	at = calc->hw.mem_ltop(calc, calc->z80.r.pc.w.l);
-	return at == physical ? 1 : at == VECTOR_38 ? 2 : 0;
+	return at == first ? 1 : at == second ? 3 : at == VECTOR_38 ? 2 : 0;
+}
+
+/* Runs until the instruction at a physical address is the next to execute, for at most `limit`
+   T-states. Returns 1 when it is, 2 when the run reached 0038h first, 0 at the limit. A run
+   that starts on the address goes on and stops at it only when it comes round to it again. */
+int mcemu_run_to(TilemCalc *calc, uint32_t physical, int limit)
+{
+	return mcemu_run_to_either(calc, physical, physical, limit);
 }
 
 /* The CPU clock in T-states, which wraps at 32 bits. */
