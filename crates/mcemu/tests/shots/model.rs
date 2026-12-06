@@ -4,9 +4,7 @@
 use crate::built::Built;
 use crate::pic::{HEIGHT, WIDTH};
 use crate::realos::{calculator_model, libraries_ui};
-use mcemu::drive::{
-    CLEAR, DOWN, ENTER, F1, F2, F3, F4, F5, LEFT, LETTER, ONE, RIGHT, UP,
-};
+use mcemu::drive::{CLEAR, DOWN, ENTER, F1, F2, F3, F4, F5, LEFT, LETTER, ONE, RIGHT, UP};
 use mcemu::script::{Line, Step};
 use mcui::{CheckStep, Key, State, Ui};
 
@@ -84,10 +82,7 @@ impl Model {
             assert!(self.ui.begin_reading(), "the model began reading");
             while self.ui.read_chunk() {}
             let mut steps = 0;
-            while matches!(
-                self.ui.step_check(),
-                CheckStep::Checked | CheckStep::Failed
-            ) {
+            while matches!(self.ui.step_check(), CheckStep::Checked | CheckStep::Failed) {
                 steps += 1;
             }
             assert!(steps > 0, "the stage had assertions to check");

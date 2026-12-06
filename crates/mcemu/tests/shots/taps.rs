@@ -14,10 +14,23 @@ fn model_frame(text: &str, built: &built::Built) -> Vec<bool> {
 
 /// The frame of the shot named `last` when `text` runs on `built`.
 fn app_frame(name: &str, text: &str, built: &built::Built) -> Vec<bool> {
-    let ran = run_script(name, text, &install(&format!("{name}-app"), built), &[], false);
+    let ran = run_script(
+        name,
+        text,
+        &install(&format!("{name}-app"), built),
+        &[],
+        false,
+    );
     assert_eq!(ran.out.code, 0, "{}", ran.out.stderr);
     let files = ran.after.expect("the output directory is there");
-    pic::screen(&files.iter().find(|(n, _)| n == "last.png").expect("last.png").1, 4)
+    pic::screen(
+        &files
+            .iter()
+            .find(|(n, _)| n == "last.png")
+            .expect("last.png")
+            .1,
+        4,
+    )
 }
 
 #[test]

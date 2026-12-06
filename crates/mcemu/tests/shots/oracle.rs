@@ -67,7 +67,10 @@ fn every_shot_of_the_sample_is_the_models_frame_for_the_same_keys() {
     let files = first_run();
     let mut want: Vec<String> = names.iter().map(|n| format!("{n}.png")).collect();
     want.sort();
-    assert_eq!(files.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(), want);
+    assert_eq!(
+        files.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(),
+        want
+    );
     let mut before: Option<&Vec<bool>> = None;
     for (name, frame) in &frames {
         let got = pic::screen(png(files, name), SCALE);
@@ -100,11 +103,23 @@ fn the_filling_shot_differs_from_the_settled_one_in_the_title_and_the_third_cand
     for rows in 0..=3 {
         let (shown, settled) = in_model(rows);
         let same = differing_rows(&filling, &shown).is_empty();
-        assert_eq!(same, rows == FILLED, "the app's shot against {rows} candidates");
-        assert_eq!(differing_rows(&settled, &goal), [], "the model's settled screen");
+        assert_eq!(
+            same,
+            rows == FILLED,
+            "the app's shot against {rows} candidates"
+        );
+        assert_eq!(
+            differing_rows(&settled, &goal),
+            [],
+            "the model's settled screen"
+        );
     }
     let (shown, settled) = in_model(FILLED);
-    assert_eq!(differing_rows(&shown, &settled), want, "the model's two frames");
+    assert_eq!(
+        differing_rows(&shown, &settled),
+        want,
+        "the model's two frames"
+    );
 }
 
 #[test]
@@ -121,4 +136,3 @@ fn two_runs_of_the_sample_write_the_same_bytes() {
         assert!(a == b, "{name} differs between the runs");
     }
 }
-

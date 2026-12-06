@@ -61,15 +61,19 @@ pub fn decode(bytes: &[u8]) -> (usize, usize, Vec<u8>) {
 pub fn screen(bytes: &[u8], scale: usize) -> Vec<bool> {
     let (w, h, gray) = decode(bytes);
     let (cols, rows) = (WIDTH + 2 * MARGIN, HEIGHT + 2 * MARGIN);
-    assert_eq!((w, h), (cols * scale, rows * scale), "the size at scale {scale}");
+    assert_eq!(
+        (w, h),
+        (cols * scale, rows * scale),
+        "the size at scale {scale}"
+    );
     let mut lit = Vec::with_capacity(WIDTH * HEIGHT);
     for by in 0..rows {
         for bx in 0..cols {
             let block: Vec<u8> = (0..scale * scale)
                 .map(|i| gray[(by * scale + i / scale) * w + bx * scale + i % scale])
                 .collect();
-            let inside = (MARGIN..MARGIN + WIDTH).contains(&bx)
-                && (MARGIN..MARGIN + HEIGHT).contains(&by);
+            let inside =
+                (MARGIN..MARGIN + WIDTH).contains(&bx) && (MARGIN..MARGIN + HEIGHT).contains(&by);
             let paper: Vec<u8> = (0..scale * scale)
                 .map(|i| match scale >= 4 && (i % scale == 0 || i / scale == 0) {
                     true => GRID,
@@ -78,7 +82,10 @@ pub fn screen(bytes: &[u8], scale: usize) -> Vec<bool> {
                 .collect();
             let is = |want: &[u8]| block == want;
             if !inside {
-                assert!(is(&[OUTSIDE].repeat(scale * scale)), "border block {bx},{by}");
+                assert!(
+                    is(&[OUTSIDE].repeat(scale * scale)),
+                    "border block {bx},{by}"
+                );
             } else if is(&[INK].repeat(scale * scale)) {
                 lit.push(true);
             } else {
