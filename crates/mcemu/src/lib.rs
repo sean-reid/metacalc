@@ -270,6 +270,8 @@ impl Machine {
     /// Runs on, interrupts as the code left them, until the instruction at `addr` of flash page
     /// `page` is the next to execute, and says what ended the run. `addr` is where the page is
     /// mapped in bank A, 4000h to 7FFFh; the same address on another page does not stop the run.
+    /// A machine standing on `addr` does not stop there: the run goes on and stops when it comes
+    /// round to the address again.
     pub fn run_to(&mut self, page: u8, addr: u16, limit: u32) -> Reached {
         assert!((0x4000..0x8000).contains(&addr), "the address is in bank A");
         assert!(
@@ -285,7 +287,8 @@ impl Machine {
         }
     }
 
-    /// `run_to` for two addresses of flash page `page`: stops at whichever is the next to execute first.
+    /// `run_to` for two addresses of flash page `page`: stops at whichever is the next to execute
+    /// first, `First` when the two are equal. A machine standing on either does not stop there.
     pub fn run_to_either(
         &mut self,
         page: u8,

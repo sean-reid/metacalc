@@ -4,9 +4,9 @@
 //! that does not wait for the OS to forget the key loses the next press.
 
 use crate::built;
-use mcemu::drive::{Count, DOWN, Driver, F3, Key, key_named, run_to_label};
+use mcemu::drive::{Count, DOWN, Driver, F3, Fail, Key, key_named, run_to_label};
 use mcemu::script::BASE;
-use mcemu::{Machine, STUB_ROM, Write};
+use mcemu::{Machine, Reached, ReachedEither, STUB_ROM, Stop, Write};
 
 const LIMIT: u32 = 60_000_000;
 /// A ceiling on the T-states from DOWN's press to the shell's return to app_wait, which measure
@@ -111,6 +111,7 @@ fn a_tap_that_fails_leaves_the_key_up() {
         r.d.tap(down(), Some(count))
             .expect_err("DOWN leaves no idle work");
     println!("{err}");
+    assert_eq!(err, Fail::Settled { seen: 0, wanted: 5 });
     assert!(!r.d.m.key_is_down(DOWN), "the key is up after the failure");
     let mut r = rig();
     let count = Count { at, n: 1, limit: 1 };
@@ -119,13 +120,87 @@ fn a_tap_that_fails_leaves_the_key_up() {
         r.d.tap(f3, Some(count))
             .expect_err("one T-state is too few");
     println!("{err}");
+    assert!(
+        matches!(err, Fail::Missed { limit: 1, .. }),
+        "the limit passed, the app did not settle: {err:?}"
+    );
     assert!(!r.d.m.key_is_down(F3), "the key is up after the limit");
     let mut r = rig();
     let clear = key_named("CLEAR").unwrap();
     let err = r.d.tap(clear, None).expect_err("CLEAR leaves the app");
     println!("{err}");
+    assert_eq!(err, Fail::Stopped(Stop::Exited));
     assert!(
         !r.d.m.key_is_down(clear.scan),
         "the key is up after the app left"
     );
+}
+
+/// A rig whose DOWN has been pressed and stepped off app_wait: the next of `scr_key` and
+/// `app_wait` to execute is `scr_key`, which the press enters before the shell comes back.
+fn pressed() -> Rig {
+    let mut r = rig();
+    r.d.m.press_key(DOWN);
+    r.d.m.resume(1);
+    r
+}
+
+fn labels() -> (u16, u16) {
+    let built = built::plain();
+    (built.label("scr_key"), built.label("app_wait"))
+}
+
+/// `run_to_either` on, past the interrupts that end a run at 0038h, until it says anything else.
+fn either(m: &mut Machine, first: u16, second: u16, limit: u32) -> ReachedEither {
+    loop {
+        match m.run_to_either(BASE, first, second, limit) {
+            ReachedEither::Vector38 => {}
+            reached => return reached,
+        }
+    }
+}
+
+#[test]
+fn run_to_either_says_which_address_came_first_and_which_the_limit_ended_it() {
+    let (key, wait) = labels();
+    let mut r = pressed();
+    assert_eq!(either(&mut r.d.m, key, wait, LIMIT), ReachedEither::First);
+    assert_eq!(r.d.m.pc(), key);
+    let mut r = pressed();
+    assert_eq!(either(&mut r.d.m, wait, key, LIMIT), ReachedEither::Second);
+    assert_eq!(r.d.m.pc(), key);
+    let mut r = pressed();
+    assert_eq!(either(&mut r.d.m, key, wait, 1), ReachedEither::Limit);
+    assert_ne!(r.d.m.pc(), key);
+    assert_ne!(r.d.m.pc(), wait);
+}
+
+#[test]
+fn equal_addresses_give_first_where_run_to_gives_target() {
+    let (key, _) = labels();
+    let mut r = pressed();
+    assert_eq!(either(&mut r.d.m, key, key, LIMIT), ReachedEither::First);
+    assert_eq!(r.d.m.pc(), key);
+    let mut r = pressed();
+    let reached = loop {
+        match r.d.m.run_to(BASE, key, LIMIT) {
+            Reached::Vector38 => {}
+            reached => break reached,
+        }
+    };
+    assert_eq!(reached, Reached::Target);
+    assert_eq!(r.d.m.pc(), key);
+}
+
+#[test]
+fn a_run_standing_on_an_address_does_not_stop_there_until_it_comes_round_again() {
+    let (key, wait) = labels();
+    let mut r = pressed();
+    assert_eq!(either(&mut r.d.m, key, wait, LIMIT), ReachedEither::First);
+    let start = r.d.m.clock();
+    assert_eq!(either(&mut r.d.m, key, wait, LIMIT), ReachedEither::Second);
+    let spent = r.d.m.clock().wrapping_sub(start);
+    println!("standing on scr_key, app_wait came {spent} T-states later");
+    assert!(spent > 0, "the run did not stop at once on scr_key");
+    assert_eq!(r.d.m.pc(), wait);
 }

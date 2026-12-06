@@ -450,7 +450,8 @@ uint8_t mcemu_in(TilemCalc *calc, uint8_t port)
 
 /* Runs until the instruction at one of two physical addresses is the next to execute, for at most
    `limit` T-states. Returns 1 when it is the first, 3 the second, 2 when the run reached 0038h
-   first, 0 at the limit. */
+   first, 0 at the limit. The instruction the CPU stands on is not a stop: a run that starts on
+   one of the addresses goes on and stops at it only when it comes round to it again. */
 int mcemu_run_to_either(TilemCalc *calc, uint32_t first, uint32_t second, int limit)
 {
 	int type = TILEM_BREAK_MEM_EXEC | TILEM_BREAK_PHYSICAL;
@@ -472,7 +473,8 @@ int mcemu_run_to_either(TilemCalc *calc, uint32_t first, uint32_t second, int li
 }
 
 /* Runs until the instruction at a physical address is the next to execute, for at most `limit`
-   T-states. Returns 1 when it is, 2 when the run reached 0038h first, 0 at the limit. */
+   T-states. Returns 1 when it is, 2 when the run reached 0038h first, 0 at the limit. A run
+   that starts on the address goes on and stops at it only when it comes round to it again. */
 int mcemu_run_to(TilemCalc *calc, uint32_t physical, int limit)
 {
 	return mcemu_run_to_either(calc, physical, physical, limit);
