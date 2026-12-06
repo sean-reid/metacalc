@@ -366,6 +366,8 @@ both! {
 
 /// The scan advanced until it holds `rows`, the cursor following the newest row when `chase` says, then `scan, key` pressed with
 /// the scan running. A hit outside the window draws nothing, so the rows past the page are waited for by running the machine.
+/// A slice that draws lands one row, so the counts to four are exact; past four the machine runs in steps of 3,000 T-states,
+/// several slices each, and the count the key meets is the OS's timing: 5, 6 and 7 on the stub, 6 and 7 on the reference OS.
 /// Returns the rows found and the cursor when the key came, and whether it drew; the frames after it are the model's.
 fn filling_key(real: bool, rows: u8, chase: bool, scan: u8, key: Key) -> (u8, usize, bool) {
     let mut w = try_of(real, "b3");
@@ -373,8 +375,13 @@ fn filling_key(real: bool, rows: u8, chase: bool, scan: u8, key: Key) -> (u8, us
     while now.0 < rows.min(4) || (rows == 0 && !now.1) {
         let (f, done, mark) = step_scan(&mut w, now);
         assert!(
+            f <= now.0 + 1,
+            "a slice that draws lands one row: {f} after {}",
+            now.0
+        );
+        assert!(
             !done,
-            "b1 does not end here: {f} rows, mark {mark}, target {rows}"
+            "b3 does not end here: {f} rows, mark {mark}, target {rows}"
         );
         now = (f, mark);
         if chase && f >= 2 && f <= rows {
@@ -423,11 +430,18 @@ fn the_arrows_while_the_list_fills(real: bool) {
             "{found} rows, cursor {at}, key {scan:02X}"
         );
     }
-    let found: std::collections::BTreeSet<u8> = seen.keys().map(|k| k.0).collect();
-    assert!(
-        (0..=4).all(|n| found.contains(&n)) && found.iter().any(|&n| n > 4),
-        "every count from none to a page, and more than a page: {found:?}"
-    );
+    let found: Vec<u8> = seen
+        .keys()
+        .map(|k| k.0)
+        .collect::<std::collections::BTreeSet<u8>>()
+        .into_iter()
+        .collect();
+    let want: &[u8] = if real {
+        &[0, 1, 2, 3, 4, 6, 7]
+    } else {
+        &[0, 1, 2, 3, 4, 5, 6, 7]
+    };
+    assert_eq!(found, want, "the counts a key meets while the list fills");
     assert!(
         seen.keys()
             .any(|&(found, at, _)| found > 0 && at + 1 == usize::from(found)),
