@@ -383,7 +383,7 @@ fn the_command_refuses_a_damaged_library() {
     assert_eq!(
         stderr,
         format!(
-            "{}: the packed library does not load: Malformed\n",
+            "{}: the packed library does not load: the library is cut short, points outside itself or fails its checksum\n",
             library.display()
         )
     );

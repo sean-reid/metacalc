@@ -1,6 +1,6 @@
 mod support;
 
-use mcedit::{Act, Counts, Error, GoalId, GoalState, Saved, Step, Trial};
+use mcedit::{Act, Clash, Counts, Error, GoalId, GoalState, Saved, Step, Trial};
 use support::{LIBRARY, catalog, id, snapshot, start};
 
 const SRC: &str = "
@@ -196,12 +196,18 @@ fn each_refusal_has_its_own_case() {
     let mut bytes = BYTES;
     bytes[17] = 1;
     resum(&mut bytes);
-    assert_eq!(refused(&bytes), Saved::Replay(0));
+    assert_eq!(
+        refused(&bytes),
+        Saved::Replay(0, Box::new(Error::Unify(Clash::Constructor)))
+    );
     // a hypothesis index the theorem does not have
     let mut bytes = BYTES;
     bytes[23] = 1;
     resum(&mut bytes);
-    assert_eq!(refused(&bytes), Saved::Replay(2));
+    assert_eq!(
+        refused(&bytes),
+        Saved::Replay(2, Box::new(Error::NotAHypothesis))
+    );
 }
 
 #[test]
@@ -354,4 +360,71 @@ fn a_group_of_two_steps_opens_to_the_state_the_direct_path_gave_and_one_undo_tak
     assert!(!opened.finished());
     assert_eq!(opened.undo(), Ok(0));
     assert_eq!(snapshot(&opened), snapshot(&start(&cat, "a1i")));
+}
+
+#[test]
+fn the_saved_library_is_read_from_the_header_alone() {
+    assert_eq!(Trial::saved_library(&BYTES), Some(LIBRARY));
+    assert_eq!(Trial::saved_library(&BYTES[..16]), Some(LIBRARY));
+    assert_eq!(Trial::saved_library(&BYTES[..15]), None);
+    assert_eq!(Trial::saved_library(&[]), None);
+    let mut other = BYTES;
+    other[5..9].copy_from_slice(&0x1234_5678u32.to_le_bytes());
+    assert_eq!(Trial::saved_library(&other), Some(0x1234_5678));
+    assert_eq!(
+        refused(&other),
+        Saved::Library,
+        "the reader refuses what the accessor reports"
+    );
+}
+
+#[test]
+fn every_refusal_a_replay_can_give_reads_as_a_sentence() {
+    let all = [
+        Error::NotATheorem,
+        Error::Syntax(mcpack::mm::SyntaxError::NoParse),
+        Error::NoSuchGoal,
+        Error::GoalNotOpen,
+        Error::NotAnAssertion,
+        Error::Forward,
+        Error::NotAHypothesis,
+        Error::Unify(Clash::Constructor),
+        Error::Unify(Clash::Occurs),
+        Error::Unify(Clash::Typecode),
+        Error::Unify(Clash::Unknown),
+        Error::Unify(Clash::Limit),
+        Error::NoSuchMeta,
+        Error::AlreadyBound,
+        Error::NotAVariable,
+        Error::NotSyntax,
+        Error::NothingToUndo,
+        Error::TooLarge,
+        Error::Cap(mcedit::Cap::Goals),
+        Error::Cap(mcedit::Cap::Unknowns),
+        Error::Cap(mcedit::Cap::Heap),
+        Error::Cap(mcedit::Cap::Conditions),
+        Error::Search,
+        Error::Distinct(Vec::new()),
+        Error::BareUnknown,
+        Error::HasUnknowns,
+        Error::Barred,
+        Error::Saved(Saved::Length),
+        Error::Corrupt,
+    ];
+    let mut seen = std::collections::BTreeSet::new();
+    for e in &all {
+        let text = e.to_string();
+        assert!(text.contains(' '), "{e:?}: {text}");
+        assert_ne!(text, format!("{e:?}"));
+        seen.insert(text);
+    }
+    assert_eq!(seen.len(), all.len(), "each has its own sentence");
+    assert_eq!(
+        Error::Unify(Clash::Occurs).to_string(),
+        "it does not fit the goal: an unknown would have to contain itself"
+    );
+    assert_eq!(
+        Error::Cap(mcedit::Cap::Heap).to_string(),
+        "the proof is too large for the calculator: more than 1400 bytes of terms"
+    );
 }

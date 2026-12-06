@@ -210,10 +210,16 @@ fn chained(cat: &Catalog, label: &str, times: usize) -> Vec<(u8, u16)> {
         .collect()
 }
 
-fn replay(cat: &Rc<Catalog<'static>>, theorem: &str, steps: &[(u8, u16)]) -> Result<Counts, Saved> {
+/// The counts after the steps replay, or the position of the step that passes a cap and why.
+fn replay(
+    cat: &Rc<Catalog<'static>>,
+    theorem: &str,
+    steps: &[(u8, u16)],
+) -> Result<Counts, (usize, Error)> {
     match Trial::open(cat.clone(), &forge(cat, theorem, steps)) {
         Ok((t, _)) => Ok(t.counts()),
-        Err(Error::Saved(why)) => Err(why),
+        Err(Error::Saved(Saved::Replay(at, why))) => Err((at, *why)),
+        Err(Error::Saved(other)) => panic!("{other:?}"),
         Err(other) => panic!("{other:?}"),
     }
 }
@@ -225,10 +231,10 @@ fn saved_bytes_whose_replay_passes_a_cap_are_refused_at_that_step() {
     let mut steps = chained(&cat, "hb", 63);
     assert_eq!(replay(&cat, "t", &steps).map(|c| c.heap), Ok(MAX_HEAP));
     steps.push((0xbf, hb));
-    assert_eq!(replay(&cat, "t", &steps), Err(Saved::Replay(63)));
+    assert_eq!(replay(&cat, "t", &steps), Err((63, Error::Cap(Cap::Heap))));
     let mut steps = chained(&cat, "hb", 62);
     steps.push((0x80 | 62, number(&cat, "hd")));
-    assert_eq!(replay(&cat, "t", &steps), Err(Saved::Replay(62)));
+    assert_eq!(replay(&cat, "t", &steps), Err((62, Error::Cap(Cap::Heap))));
 
     let cat = catalog(&unknowns_db());
     let mut steps = chained(&cat, "s3", 85);
@@ -237,7 +243,10 @@ fn saved_bytes_whose_replay_passes_a_cap_are_refused_at_that_step() {
         Ok(MAX_UNKNOWNS)
     );
     steps.push((0x80 | 85, number(&cat, "s3")));
-    assert_eq!(replay(&cat, "t", &steps), Err(Saved::Replay(85)));
+    assert_eq!(
+        replay(&cat, "t", &steps),
+        Err((85, Error::Cap(Cap::Unknowns)))
+    );
 
     let cat = catalog(&goals_db());
     let (m95, one) = (number(&cat, "m95"), number(&cat, "one"));
@@ -247,7 +256,7 @@ fn saved_bytes_whose_replay_passes_a_cap_are_refused_at_that_step() {
     );
     assert_eq!(
         replay(&cat, "t", &[(0x80, m95), (0x80 | 94, one)]),
-        Err(Saved::Replay(1))
+        Err((1, Error::Cap(Cap::Goals)))
     );
 }
 

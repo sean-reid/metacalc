@@ -13,6 +13,7 @@ mcglyph = { path = "../mcglyph" }
 
 [dev-dependencies]
 mcedit = { path = "../mcedit" }
+mcexport = { path = "../mcexport" }
 mcglyph = { path = "../mcglyph" }
 mcpack = { path = "../mcpack" }
 mcui = { path = "../mcui" }
