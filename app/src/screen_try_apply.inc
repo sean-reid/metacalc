@@ -1,6 +1,6 @@
 ; The Try screen's Aply (screen_try.inc has the kind's header): Enter or F1 in the Candidates view with a goal on screen
 ; applies the assertion under the cursor to the goal, as Proving::apply in crates/mcui/src/screens/proving.rs does with the
-; search on, the finish off and database order. Like Use (screen_try_step.inc) it looks up the workspace and the log fresh
+; search on, the finish off and the candidates in the section's order. Like Use (screen_try_step.inc) it looks up the workspace and the log fresh
 ; with ts_find and uses the addresses at once.
 ;
 ; In this order, each refusal a notice titled "Apply" that changes nothing: a bare unknown for the goal ("Not known yet"),
