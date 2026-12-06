@@ -1,0 +1,13 @@
+# Each script starts on a fresh app where Aply refuses every row, so it checks prop first.
+limit 600000000
+f2
+limit 60000000
+f1
+enter
+f2
+ln
+1
+)
+enter
+f4
+shot try-filling after 10 idle

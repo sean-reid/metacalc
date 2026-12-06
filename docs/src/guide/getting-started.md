@@ -98,4 +98,4 @@ Open prop again with `ENTER`.
 
 ## Where next
 
-[Examples](examples.md) shows eight proofs as goal trees. A page on proving follows.
+[Examples](examples.md) shows eight proofs as goal trees. [Proving a theorem](proving.md) proves syl by keys.
