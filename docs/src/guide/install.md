@@ -6,14 +6,21 @@ Plug the calculator into your computer, then run this in a terminal:
 curl -fsSL https://raw.githubusercontent.com/sean-reid/metacalc/main/scripts/install.sh | sh
 ```
 
-The script finds the latest release and downloads the app (`metacalc.8xk`), a small sender for your computer called `mcsend`, and a `SHA256SUMS` file. It checks both downloads against the sums, then runs `mcsend`, which sends the app over USB and prints its progress. It writes only to a temporary directory and removes it when it finishes. It never uses `sudo`. It runs on macOS (Apple silicon and Intel) and on Linux (x86_64). `mcsend` needs nothing installed beyond the system itself: it carries its own USB library.
+The script finds the latest release and downloads the app (`metacalc.8xk`), a small sender for your computer called `mcsend`, and a `SHA256SUMS` file. It checks both downloads against the sums, then runs `mcsend`, which sends the app over USB and prints its progress. It writes only to a temporary directory and removes it when it finishes. It never uses `sudo`. It runs on macOS (Apple silicon and Intel) and on Linux (x86_64). There is no `mcsend` for Windows yet. `mcsend` needs nothing installed beyond the system itself: it carries its own USB library.
 
 ## What you need
 
-- A TI-84 Plus or TI-84 Plus Silver Edition, turned on.
+- A TI-84 Plus Silver Edition, turned on. The plain TI-84 Plus has 480 KB of flash for apps and data in all, which is too little for the newest app.
+- At least 544 KB of free flash, which is enough for every version so far. `mcsend` prints it as "KB flash free" when it connects, and the calculator shows it as ARC FREE on the Mem Mgmt/Del screen of the memory menu. If it is short, delete apps or archived variables there.
 - A USB cable from the calculator's own USB port to your computer.
 - TI Connect CE quit. While it is open it holds the USB device, and `mcsend` says the calculator is busy.
 - About three minutes. The app is large and the calculator takes a while to accept it.
+
+## Starting the app
+
+After "app sent", `mcsend` still asks the calculator to confirm it, which can take a minute. Leave the cable in until the last line, which starts with "sent metacalc". Then press `APPS` on the calculator and choose metacalc. [Getting started](getting-started.md) goes on from there.
+
+The guide on this site follows the newest app, which can be ahead of the release you install. A screen or a key here may be missing from your copy until the next release.
 
 ## If access is denied on Linux
 
