@@ -15,17 +15,17 @@ const BUDGET: u16 = 128;
 const CALL_LIMIT: usize = 100_000;
 
 /// What a finish cost, call by call.
-struct Run {
-    calls: usize,
-    tstates: u64,
-    dearest: u32,
-    last: Out,
-    /// (T-states, visits counted against the budget, assigns made so far) of each call.
-    each: Vec<(u32, u16, u16, u8, u8, u8)>,
+pub struct Run {
+    pub calls: usize,
+    pub tstates: u64,
+    pub dearest: u32,
+    pub last: Out,
+    /// (T-states, visits counted against the budget, assigns made so far, V_FSTATE, V_STEP, V_NCOND) of each call.
+    pub each: Vec<(u32, u16, u16, u8, u8, u8)>,
 }
 
 /// eg_finish started with `budget` and called again until it answers 0, every register it does not read seeded.
-fn finish(eg: &mut Eg, budget: u16) -> Run {
+pub fn finish(eg: &mut Eg, budget: u16) -> Run {
     let mut run = Run {
         calls: 0,
         tstates: 0,
@@ -62,7 +62,7 @@ fn finish(eg: &mut Eg, budget: u16) -> Run {
 }
 
 /// eg_resolve of unknown `id`, through a two byte term written just above the heap's top.
-fn resolve_unknown(eg: &mut Eg, id: u8) -> Vec<u8> {
+pub fn resolve_unknown(eg: &mut Eg, id: u8) -> Vec<u8> {
     let top = eg.word(k("V_HEAP"));
     let kept = eg.rig.peek(eg.base + top, 2);
     eg.rig.poke(eg.base + top, &[0xFF, id]);
