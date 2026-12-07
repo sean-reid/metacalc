@@ -138,8 +138,26 @@ pub fn follow_fill_part(
     w: &mut Walker,
     want: &[u8],
     what: &str,
+    reached: bool,
+    stop: usize,
+) -> Fill {
+    fill_core(w, want, what, reached, stop, true)
+}
+
+/// `follow_fill` that leaves the app at the settled frame with the candidate scan still going when it was: the scan is not run on.
+#[track_caller]
+pub fn follow_fill_open(w: &mut Walker, want: &[u8], what: &str) -> Fill {
+    fill_core(w, want, what, false, usize::MAX, false)
+}
+
+#[track_caller]
+fn fill_core(
+    w: &mut Walker,
+    want: &[u8],
+    what: &str,
     mut reached: bool,
     stop: usize,
+    finish: bool,
 ) -> Fill {
     let _plain = set_forced_draw(false);
     if !std::mem::take(&mut reached) {
@@ -215,8 +233,10 @@ pub fn follow_fill_part(
         "{what}: the cursor is in the window"
     );
     let scan = scan_state(&mut w.list);
-    w.list.run.run(300_000);
-    tree_scan(&mut w.list, what);
+    if finish {
+        w.list.run.run(300_000);
+        tree_scan(&mut w.list, what);
+    }
     Fill {
         frames,
         outline,

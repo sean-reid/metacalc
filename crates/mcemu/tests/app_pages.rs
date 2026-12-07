@@ -540,6 +540,8 @@ mod tick;
 mod timer_spacing;
 #[path = "app_pages/tree_arrows.rs"]
 mod tree_arrows;
+#[path = "app_pages/tree_keys.rs"]
+mod tree_keys;
 #[path = "app_pages/tree_rig.rs"]
 mod tree_rig;
 #[path = "app_pages/tree_sweep.rs"]
