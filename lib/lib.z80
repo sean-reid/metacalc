@@ -180,8 +180,10 @@
 ;                          variable in index order, the id of its typecode's symbol, read through the window. A
 ;                          library with no variables answers 0 with B = 0 and writes nothing. Status 2 for a size
 ;                          under the count or a buffer lib_arities would refuse, with nothing written; 3 for a read
-;                          that fails, the bytes before it written. Writes the state's scratch words lr_bufp, lr_cn
-;                          and lr_k, the window and the caller's buffer.
+;                          that fails, the bytes before it written. B is destroyed on a failure. Writes only scratch of
+;                          the state block (lr_bufp, lr_cn, lr_k, lr_ent, the record window lr_wbase, lr_wp,
+;                          lr_wlen, lr_cnt and lr_win, and lr_read's lr_dest, lr_off, lr_old5, lr_iff, lr_page1,
+;                          lr_n1, lr_n2 and lr_src), the bounce buffer and the caller's buffer.
 ;   lib_tree          in:  HL = assertion number; B = statement, the essential hypotheses in record
 ;                          order from 0, then the conclusion, which is also FFh; DE = buffer of
 ;                          255 bytes
