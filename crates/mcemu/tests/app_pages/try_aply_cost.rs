@@ -102,8 +102,8 @@ fn figures(what: &str, all: &mut [u32]) -> [u32; 3] {
 /// The median, the 99th percentile and the worst over ring's sample, which the worst of (tfrlem5, step 18, row 0 of 188) is
 /// under the owner's 500 ms by 92,137 T-states. Main measured 629,594, 1,783,143 and 2,893,430 (row 185 of 188 for the worst):
 /// the sample has 130 steps in the list where main's had 119, and the median moves by the steps that joined it. From
-/// 637,360, 1,789,739 and 2,902,533: the rig's status table moves each Aply by 4,836 (the OS's symbol table holds one more
-/// entry), the Z80 by 418 (the row's lookup of 338 and ty_status).
+/// 637,360, 1,789,739 and 2,902,533: the rig's status table moves the median by 4,836, the 99th percentile by 4,874 and the
+/// worst by 4,912 (the OS's symbol table holds one more entry), the Z80 each by 418 (the row's lookup of 338 and ty_status).
 const RING: [u32; 3] = [642_614, 1_795_031, 2_907_863];
 
 /// What each Aply of the fixture's steps measured, less handlers and their acceptance, and the engine calls it made. From

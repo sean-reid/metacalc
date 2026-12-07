@@ -270,14 +270,17 @@ const IDLE_LONG: [Account; 3] = [
         .left(5),
 ];
 /// The final draw and the total of Try on a saved proof of one step and of the longest, measured. Both end at the first
-/// 2,000 T-state poll after the blit starts, so they are polled; the windows of `exact_saved` give the account of the total.
-/// The final draw is of a goal that holds an unknown, which main drew as the ellipsis row (94,466 and 205,046 there).
-/// The rig's status table adds 4,146 and 12,217 to the one step's final draw and total and the Z80 none (the poll's 95 and 170
-/// less); the longest's total takes the Z80's 12,131 of the open, 611 and 349 for each of 33 steps, and its table the rest.
+/// poll after the blit starts and the settled frame is found at a poll too (334 µs, 2,004 T-states each), so they are polled;
+/// the windows of `exact_saved` give the account of the total. The final draw is of a goal that holds an unknown, which main
+/// drew as the ellipsis row (94,466 and 205,046 there).
+/// From main's 223,072 and 579,034 for one step the rig's status table adds 4,146 and 12,217, and the Z80, which adds 963 to
+/// the open (ty_library's 611, the step's 349 and 3), reads -95 and -170: the open ends before the blit and the ends stay at
+/// their polls. For the longest, from 5,353,192 and 8,780,437, the table adds 4,483 and 73,203 and the Z80 1,573 and 15,447,
+/// where the open's exact 12,131 is 611, 349 for each of 33 steps and 3 and the rest, 3,316, is the two polls.
 const PARTS_ONE: [u32; 2] = [227_123, 591_081];
-const PARTS_LONG: [u32; 2] = [5_353_192, 8_869_087];
-/// Undo by replay of the longest, measured at the same poll.
-const UNDO_LONG: u32 = 8_033_019;
+const PARTS_LONG: [u32; 2] = [5_359_248, 8_869_087];
+/// Undo by replay of the longest, measured at the same polls: from 8,033,019 the table adds 46,711 and the Z80 nothing.
+const UNDO_LONG: u32 = 8_079_730;
 
 /// The saved logs of every `every`th theorem of ring from the model's own driver.
 fn ring_logs(every: usize) -> Vec<(usize, Vec<(u8, u16)>)> {
@@ -440,10 +443,12 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
 /// ends 275 T-states over the line; no replay under 150 ms shows the mark. From 914,761, 4,586,036 and 12,750,168 for Try and
 /// 868,458 for Undo's median: the rig's status table adds 12,164, 58,294 and 145,185 to Try and 10,131 to Undo's median (the
 /// OS's lookups walk one more entry), the Z80 adds 1,925, 9,953 and 29,331 to Try, ty_library's 611 and 349 a step the scan
-/// takes, and nothing to Undo. The polled figures carry the poll's noise of up to about 1,500 either way.
+/// takes, and nothing to Undo, whose median reads -38 (the polls). Undo's p99 and worst, from 4,296,881 and 12,983,359, take
+/// the table's 40,121 and 92,262. A polled figure moves in whole polls of 2,004 T-states, so a Z80 term under a poll reads as
+/// nothing or as a poll, and a window of two polls reads either end's.
 const PINS: (usize, [u32; 3], [u32; 3]) = (
     180,
     [928_850, 4_654_283, 12_924_684],
-    [878_551, 4_296_881, 12_983_359],
+    [878_551, 4_337_002, 13_075_621],
 );
 const COUNTS: [usize; 8] = [50, 2, 1, 0, 55, 1, 2, 0];

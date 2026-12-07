@@ -162,23 +162,31 @@ fn the_keys_of_the_proving_screen_cost_what_they_print_over_ring_s_own_proofs() 
     }
 }
 
-/// The median, p99 and worst measured, in the order of `got` above. Each window ends at the first 2,000 T-state poll
-/// after the blit starts, so a figure moves by up to a poll when 248 T-states shift where the blit falls: these are
-/// polled. The test of exact windows beside this one gives the sample at the median and at the worst of each series
-/// a window that ends at the instruction after the blit, whose branch less main is exactly the calls times 248. The medians
-/// moved by the rig's status table (Try on a new proof 6,217, Try on a saved proof 12,232, p99 102,853, the final draw 4,042,
-/// Use 4,075 and CLEAR with a step 10,012: one more entry in the OS's symbol table for each lookup, create and delete) and by
-/// the Z80 in the two Try series alone: ty_library's 611 and 349 a step the scan takes, p99 23,972 for its longer proofs; the
-/// polled medians carry the poll's noise of under 50.
+/// The median, p99 and worst measured, in the order of `got` above. Each window ends at the first poll after the blit starts,
+/// a poll being 334 µs, 2,004 T-states at 6 MHz, so a term shorter than a poll moves the end by nothing or by one whole poll
+/// and a figure carries each term only to the nearest poll: these are polled. The test of exact windows beside this one gives
+/// the sample at the median and at the worst of each series a window that ends at the instruction after the blit, whose branch
+/// less main is exactly the calls times 248, and there ty_library's 611 shows whole.
+/// The medians, from main's, take from the rig's status table (one more entry in the OS's symbol table for each lookup,
+/// create and delete) and from the Z80: Try on a new proof 6,217 and -37, Try on a saved proof 12,232 and -39, the final draw
+/// 2,058 and 1,984, the Hyps key 4,025 and 0, a move in the Hyps list 4 and 0, Use 4,075 and 0, Undo by restore 2,047 and 16,
+/// CLEAR with a step 10,012 and 0. The Z80 adds ty_library's 611 and 349 a step the scan takes to the two Try series and
+/// nothing to the others: in the Try series the end of the window stays at its poll (-37, -39) or goes to the next, and in a
+/// series the Z80 adds nothing to (the final draw's 1,984 is one poll, Undo's 16 the drift) that is the poll alone. The p99 and worst, table and Z80: Try on a new proof 1,087,535 to 1,095,693 (6,183, 1,975) and 2,078,523 to
+/// 2,086,294 (7,649, 122); Try on a saved proof 7,951,027 to 8,077,852 (102,853, 23,972) and 13,640,403 to 13,738,831
+/// (83,907, 14,521); the final draw 970,524 to 976,785 (6,210, 51) and 1,517,486 to 1,519,028 (1,567, -25); the Hyps key
+/// 1,921,790 to 1,931,583 (10,178, -385) and 2,894,266 to 2,902,426 (8,160, 0). The other series take the table alone: a move
+/// 470,511 to 472,488 and 641,226 to 645,227, Use 1,377,527 to 1,381,222 and 2,749,915 to 2,751,990, Undo by restore
+/// 1,115,741 to 1,117,694 and 1,698,615 to 1,702,556, CLEAR with a step 1,652,126 to 1,664,269 and 1,806,772 to 1,816,685.
 const PINS: [(&str, [u32; 3]); 8] = [
-    ("Try on a new proof", [577_054, 1_087_535, 2_078_523]),
-    ("Try on a saved proof", [952_980, 8_077_852, 13_640_403]),
-    ("the final draw", [233_141, 970_524, 1_517_486]),
-    ("the Hyps key", [498_567, 1_921_790, 2_894_266]),
-    ("a move in the Hyps list", [24_210, 470_511, 641_226]),
-    ("Use", [398_342, 1_377_527, 2_749_915]),
-    ("Undo by restore", [350_096, 1_115_741, 1_698_615]),
-    ("CLEAR with a step", [438_156, 1_652_126, 1_806_772]),
+    ("Try on a new proof", [577_054, 1_095_693, 2_086_294]),
+    ("Try on a saved proof", [952_980, 8_077_852, 13_738_831]),
+    ("the final draw", [233_141, 976_785, 1_519_028]),
+    ("the Hyps key", [502_592, 1_931_583, 2_902_426]),
+    ("a move in the Hyps list", [24_214, 472_488, 645_227]),
+    ("Use", [398_342, 1_381_222, 2_751_990]),
+    ("Undo by restore", [352_159, 1_117_694, 1_702_556]),
+    ("CLEAR with a step", [438_156, 1_664_269, 1_816_685]),
 ];
 
 /// The engine calls, far calls from page 4 to the engine's page, in the sample that gives the median and in the one that

@@ -143,11 +143,14 @@ pub fn ms(t: u32) -> f64 {
 
 /// The pins: what each case measured, whole and key's frame. From 304,381 and 180,989, 1,016,602 and 276,036, and the 306,881
 /// of sixteen rows' key's frame: the rig's status table adds 6,486 and 4,420, 16,730 and 8,684, and 8,684 (the OS's lookups
-/// walk one more entry), the Z80 adds nothing, the view asks for no status.
+/// walk one more entry), the Z80 adds nothing, the view asks for no status. Sixteen rows' whole, from 70,963,695, takes the
+/// table's 16,730 too; Go over seven rows, from 364,118, takes 2,782, and so does each of the sample's Go median, p99 and worst,
+/// from 388,938, 794,006 and 1,380,302; the sample's whole median, p99 and worst, from 3,166,479, 6,669,618 and 7,949,603,
+/// take 16,730 each and its longest stretch, from 1,570,756, 1,196.
 const PINS: [(&str, u32, u32); 3] = [
     ("one goal", 310_867, 185_409),
     ("seven rows", 1_033_332, 284_720),
-    ("sixteen rows", 70_963_695, 315_565),
+    ("sixteen rows", 70_980_425, 315_565),
 ];
 
 fn pin(what: &str, got: &Opened) {
@@ -184,7 +187,7 @@ fn the_view_costs_what_it_prints() {
     assert_eq!(model_rows(&mut w), 7, "seven rows: its rows");
     let go = timed_go(&mut w);
     println!("Go on the goal on screen: {go} ({:.1} ms)", ms(go));
-    within("Go on seven rows", go, 364_118);
+    within("Go on seven rows", go, 366_900);
     let (mut w, _) = opened_with(true, "t0", &steps(&[("r9", 12), ("r6", 3)]));
     pin("sixteen rows", &timed_open(&mut w));
     assert_eq!(model_rows(&mut w), 16, "sixteen rows: its rows");
@@ -283,21 +286,21 @@ fn the_view_over_the_theorems_of_ring_with_the_largest_trees() {
     }
     assert_eq!(sizes, TREE_SIZES, "the rows of each tree of the sample");
     for (what, got, pinned) in [
-        ("whole median", wholes[(wholes.len() - 1) / 2], 3_166_479),
+        ("whole median", wholes[(wholes.len() - 1) / 2], 3_183_209),
         (
             "whole p99",
             wholes[(wholes.len() - 1) * 99 / 100],
-            6_669_618,
+            6_686_348,
         ),
-        ("whole worst", wholes[wholes.len() - 1], 7_949_603),
+        ("whole worst", wholes[wholes.len() - 1], 7_966_333),
         (
             "longest stretch worst",
             longest[longest.len() - 1],
-            1_570_756,
+            1_571_952,
         ),
-        ("Go median", gos[(gos.len() - 1) / 2], 388_938),
-        ("Go p99", gos[(gos.len() - 1) * 99 / 100], 794_006),
-        ("Go worst", gos[gos.len() - 1], 1_380_302),
+        ("Go median", gos[(gos.len() - 1) / 2], 391_720),
+        ("Go p99", gos[(gos.len() - 1) * 99 / 100], 796_788),
+        ("Go worst", gos[gos.len() - 1], 1_383_084),
     ] {
         within(&format!("ring sample {what}"), got, pinned);
     }
