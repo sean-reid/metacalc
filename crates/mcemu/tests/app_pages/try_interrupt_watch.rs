@@ -78,10 +78,10 @@ const DRAW_R: [&str; 8] = [
     "draw:fit_tt_slice",
     "draw:tf_copy",
     "entry:app_dec16",
-    "entry:cs_write",
     "entry:dec_shift",
     "entry:dec_sub",
     "entry:ll_cut",
+    "entry:ll_known",
     "try:tcr_plain",
 ];
 
