@@ -125,35 +125,65 @@ fn no_table_and_a_damaged_one_are_statuses() {
     p.finish("get_own, damaged");
 }
 
-/// The last number, the count, the number past it and the count plus 256, for a count of each residue mod 4, in the
-/// table the OS creates for it.
+/// The table of `count` assertions the host's encoder writes: the last two numbers and number 256 hold 2, 3 and 1, and the
+/// other numbers of each of their bytes hold values that differ from theirs and from each other where the byte has room.
+fn residue_table(count: u16) -> Table {
+    let mut t = Table::new(CRC, count);
+    let pinned = [(count - 1, 2u8), (count - 2, 3), (256, 1)];
+    for &(n, v) in &pinned {
+        t.values[usize::from(n)] = v;
+    }
+    for &(n, _) in &pinned {
+        let base = usize::from(n) & !3;
+        let held: Vec<u8> = pinned
+            .iter()
+            .filter(|p| usize::from(p.0) & !3 == base)
+            .map(|p| p.1)
+            .collect();
+        let mut free = (0..4u8).filter(|v| !held.contains(v)).cycle();
+        for (at, value) in t.values.iter_mut().enumerate().skip(base).take(4) {
+            if !pinned.iter().any(|p| usize::from(p.0) == at) {
+                *value = free.next().unwrap();
+            }
+        }
+    }
+    t
+}
+
+/// The last number, the count, the number past it, the last number plus 256 and number 256, for a count of each residue mod
+/// 4, in the table the OS creates for it with the host's bytes written over it, so a wrong shift in store_locate is not
+/// matched by the same shift in the store that placed the values.
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn the_last_number_and_the_ones_past_it_for_a_count_of_every_residue() {
     let counts: Vec<u16> = (COUNT - 2..COUNT + 2).collect();
     let residues: Vec<u16> = counts.iter().map(|c| c % 4).collect();
     assert_eq!(residues, [0, 1, 2, 3], "a count of each residue");
-    let mut script = Vec::new();
-    for &count in &counts {
-        script.extend([
-            Cmd::Open(CRC, count),
-            Cmd::Set(count - 2, 3),
-            Cmd::Set(count - 1, 2),
-        ]);
-        script
-            .extend([count - 1, count, count + 1, count + 256].map(|n| Cmd::GetOwn(n, CRC, count)));
-    }
     let mut p = Pair::boot();
-    let log = p.launch(&script);
-    assert_eq!(log.len(), script.len());
-    for (i, &count) in counts.iter().enumerate() {
-        let at = 7 * i + 3;
-        let answers: Vec<(u8, u8)> = log[at..at + 4].iter().map(|r| (r.a, r.b())).collect();
+    for &count in &counts {
+        let t = residue_table(count);
+        assert_ne!(
+            t.values[256], t.values[0],
+            "{count}: number 256 and number 0 hold different values"
+        );
+        let log = p.launch(&[Cmd::Open(CRC, count)]);
+        assert_eq!(log.len(), 1);
+        p.leave();
+        poke_table(&mut p.os, 0, &layout::encode(&t));
+        let asked = [count - 1, count, count + 1, count - 1 + 256, 256];
+        assert!(
+            asked[3] & 0xFF < count & 0xFF && asked[3] > count,
+            "{count}: the last number plus 256 is past the count with a low byte under the count's"
+        );
+        let log = p.launch(&asked.map(|n| Cmd::GetOwn(n, CRC, count)));
+        let answers: Vec<(u8, u8)> = log.iter().map(|r| (r.a, r.b())).collect();
+        assert_eq!(answers.len(), asked.len(), "{count}: one record each");
         assert_eq!(answers[0], (ST_OK, 2), "{count}: the last number");
-        for (k, answer) in answers.iter().enumerate().skip(1) {
-            assert_eq!(answer.0, ST_RANGE, "count {count}: the number {k} past it");
+        assert_eq!(answers[4], (ST_OK, 1), "{count}: number 256");
+        for (n, answer) in asked.iter().zip(&answers).take(4).skip(1) {
+            assert_eq!(answer.0, ST_RANGE, "count {count}: number {n}");
         }
+        p.leave();
     }
-    p.leave();
     p.finish("get_own, residues");
 }

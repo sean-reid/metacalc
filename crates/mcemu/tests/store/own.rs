@@ -176,16 +176,16 @@ fn every_other_answer_is_a_status_and_names_its_reason() {
     assert_eq!(all[4], (ST_OK, 3), "the number before the last");
 }
 
-/// The last number, the count, the number past it and the count plus 256, for a count of each residue mod 4: the last
-/// byte of the table holds four, three, two or one values, and a read at the count is past the table's end or into
-/// the padding.
+/// The last number, the count, the number past it, the last number plus 256 and number 256, for a count of each residue mod
+/// 4: the last byte of the table holds four, three, two or one values, a read at the count is past the table's end or into
+/// the padding, and the last number plus 256 has a low byte under the count's, so a compare of low bytes would let it in.
 #[test]
 fn the_last_number_and_the_ones_past_it_for_a_count_of_every_residue() {
     let counts: Vec<u16> = (COUNT - 2..COUNT + 2).collect();
     let residues: Vec<u16> = counts.iter().map(|c| c % 4).collect();
     assert_eq!(residues, [0, 1, 2, 3], "a count of each residue");
     for count in counts {
-        let t = seeded(CRC, count, &[(count - 1, 2)]);
+        let t = seeded(CRC, count, &[(count - 1, 2), (256, 1)]);
         assert_eq!(
             (
                 t.values[usize::from(count) - 1],
@@ -194,14 +194,23 @@ fn the_last_number_and_the_ones_past_it_for_a_count_of_every_residue() {
             (2, 3),
             "{count}: the last two values"
         );
+        assert_ne!(
+            t.values[256], t.values[0],
+            "{count}: number 256 and number 0 hold different values"
+        );
         let mut rig = planted(&t);
         let before = rig.raw();
-        let asked = [count - 1, count, count + 1, count + 256];
+        let asked = [count - 1, count, count + 1, count - 1 + 256, 256];
+        assert!(
+            asked[3] & 0xFF < count & 0xFF && asked[3] > count,
+            "{count}: the last number plus 256 is past the count with a low byte under the count's"
+        );
         let log = rig.run(&asked.map(|n| Cmd::GetOwn(n, CRC, count)));
         let answers: Vec<(u8, u8)> = log.iter().map(got).collect();
         assert_eq!(answers.len(), asked.len(), "{count}: one record each");
         assert_eq!(answers[0], (ST_OK, 2), "{count}: the last number");
-        for (n, answer) in asked.iter().zip(&answers).skip(1) {
+        assert_eq!(answers[4], (ST_OK, 1), "{count}: number 256");
+        for (n, answer) in asked.iter().zip(&answers).take(4).skip(1) {
             assert_eq!(answer.0, ST_RANGE, "count {count}: number {n}");
         }
         assert_eq!(rig.raw(), before, "{count}: reading writes nothing");
