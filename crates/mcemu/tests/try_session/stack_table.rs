@@ -16,6 +16,86 @@ use std::collections::BTreeMap;
 type Row = (&'static str, usize, [(u16, &'static str); 2]);
 pub const TABLE: &[Row] = &[
     (
+        "key, F5 opens the Tree",
+        1,
+        [
+            (26, "os[entry>try,try>entry]"),
+            (40, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "draw, Tree",
+        1,
+        [
+            (30, "os[entry>try,try>entry]"),
+            (44, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "idle, Tree row",
+        1,
+        [
+            (8, "try:try_idle[entry>try]"),
+            (8, "try:try_idle[entry>try]"),
+        ],
+    ),
+    (
+        "draw, Tree row",
+        1,
+        [
+            (30, "os[entry>try,try>entry]"),
+            (44, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, Go",
+        1,
+        [
+            (26, "os[entry>try,try>entry]"),
+            (40, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, Undo by restore in the Tree view",
+        1,
+        [
+            (26, "os[entry>try,try>entry]"),
+            (40, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, arrow in the Tree view",
+        5,
+        [
+            (28, "os[entry>try,try>entry]"),
+            (42, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "draw, a move in the Tree view",
+        1,
+        [
+            (20, "draw:ut_go[entry>try,try>draw]"),
+            (20, "draw:ut_go[entry>try,try>draw]"),
+        ],
+    ),
+    (
+        "draw, a move that changes the key row",
+        2,
+        [
+            (20, "draw:ut_go[entry>try,try>draw]"),
+            (20, "draw:ut_go[entry>try,try>draw]"),
+        ],
+    ),
+    (
+        "draw, a scroll in the Tree view",
+        2,
+        [
+            (32, "os[entry>try,try>entry]"),
+            (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
         "enter, a new proof",
         1,
         [
@@ -267,6 +347,45 @@ pub const TABLE: &[Row] = &[
             (40, "os[entry>try,try>entry]"),
         ],
     ),
+    (
+        "key, F2 in the Tree view",
+        1,
+        [(8, "try:try_key[entry>try]"), (8, "try:try_key[entry>try]")],
+    ),
+    (
+        "key, F5 closes the Tree",
+        1,
+        [(8, "try:try_key[entry>try]"), (8, "try:try_key[entry>try]")],
+    ),
+    (
+        "key, Go on a row that is not open",
+        1,
+        [
+            (26, "os[entry>try,try>entry]"),
+            (40, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, CLEAR in the Tree view",
+        1,
+        [(8, "try:try_key[entry>try]"), (8, "try:try_key[entry>try]")],
+    ),
+    (
+        "key, arrow a page in the Tree view",
+        1,
+        [
+            (28, "os[entry>try,try>entry]"),
+            (42, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "draw, a page in the Tree view",
+        1,
+        [
+            (30, "os[entry>try,try>entry]"),
+            (44, "os[entry>try,try>entry]"),
+        ],
+    ),
 ];
 
 /// The bytes the table gives `name` on the stub OS or the reference OS.
@@ -290,11 +409,10 @@ fn measure(real: bool) {
             e.name,
             depth(&e.back)
         );
-        let row = TABLE
-            .iter()
-            .find(|r| r.0 == e.name)
-            .expect("a row for the entry");
-        let want = row.2[usize::from(real)];
+        let want = match TABLE.iter().find(|r| r.0 == e.name) {
+            Some(row) => row.2[usize::from(real)],
+            None => panic!("{}: a row for the entry", e.name),
+        };
         assert_eq!(depth(&e.back), want.0, "{}: bytes", e.name);
         assert_eq!(
             ways, want.1,
@@ -366,6 +484,8 @@ const PART: &str = include_str!("../../../../app/src/screen_try_part.inc");
 const STEP: &str = include_str!("../../../../app/src/screen_try_step.inc");
 const REPLAY: &str = include_str!("../../../../app/src/screen_try_replay.inc");
 const APPLY: &str = include_str!("../../../../app/src/screen_try_apply.inc");
+const TREE: &str = include_str!("../../../../app/src/screen_try_tree.inc");
+const MOVE: &str = include_str!("../../../../app/src/screen_try_tree_move.inc");
 
 /// A header with its comment marks and line breaks taken out.
 fn flat(text: &str) -> String {
@@ -453,6 +573,41 @@ fn the_headers_state_the_stack_the_table_measures() {
         b("key, arrow in Candidates"),
         b("key, arrow a scroll"),
         "an arrow in either view"
+    );
+    let (open, full, patch, go, undo_tree) = (
+        b("key, F5 opens the Tree"),
+        b("draw, Tree"),
+        b("draw, Tree row"),
+        b("key, Go"),
+        b("key, Undo by restore in the Tree view"),
+    );
+    assert_eq!(
+        b("idle, Tree row"),
+        (8, 8),
+        "the idle call stores a patch and nothing else"
+    );
+    let want = format!(
+        "F5 {} bytes on the stub OS and {} on the reference OS, the full draw {} and {}, a row's patch {} and {}, Go {} and {}, Undo in the view {} and {}",
+        open.0, open.1, full.0, full.1, patch.0, patch.1, go.0, go.1, undo_tree.0, undo_tree.1
+    );
+    assert!(
+        flat(TREE).contains(&want),
+        "screen_try_tree.inc lacks: {want}"
+    );
+    let (key, moved, keyed, scroll) = (
+        b("key, arrow in the Tree view"),
+        b("draw, a move in the Tree view"),
+        b("draw, a move that changes the key row"),
+        b("draw, a scroll in the Tree view"),
+    );
+    assert_eq!(moved, keyed, "a move that changes the key row is no deeper");
+    let want = format!(
+        "the key {} bytes on the stub OS and {} on the reference OS, a move inside the window {} and {}, a scroll {} and {}",
+        key.0, key.1, moved.0, moved.1, scroll.0, scroll.1
+    );
+    assert!(
+        flat(MOVE).contains(&want),
+        "screen_try_tree_move.inc lacks: {want}"
     );
     let aply = b("key, Aply");
     let want = format!(

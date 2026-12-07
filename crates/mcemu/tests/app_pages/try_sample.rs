@@ -14,7 +14,7 @@ use crate::try_open::*;
 use crate::try_pending::*;
 use crate::try_screen::*;
 use crate::try_use::*;
-use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE, TRY_FLAG_START, TRY_FLAG_STEP};
+use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE, TRY_FLAG_START, TRY_FLAG_STEP, order};
 use mcedit::oracle::drive;
 use mcedit::{Act, Catalog};
 use mcpack::mm::{self, Grammar};
@@ -186,37 +186,45 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
 /// accounted for. A replay that ends under the line makes the landing's check of the goal's bytes: two engine calls and
 /// about 10,000 T-states in `left`.
 const EXACT_ONE: [Account; 4] = [
-    Account::new(485_279, 642_966, 12, 12)
+    Account::new(485_279, 643_063, 12, 12)
+        .moved(order::LAND_VIEW + order::DRAW)
         .moved(2 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(151_289),
-    Account::new(229_718, 387_080, 11, 7)
+    Account::new(229_718, 387_177, 11, 7)
+        .moved(order::LAND_VIEW + order::DRAW)
         .moved(2 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(151_212),
-    Account::new(408_053, 432_113, 14, 8)
+    Account::new(408_053, 432_237, 14, 8)
+        .moved(order::UNDO + order::UNDO_REPLAY + order::LAND_VIEW + order::DRAW)
         .moved(SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(17_275),
-    Account::new(252_621, 275_860, 11, 4)
+    Account::new(252_621, 275_957, 11, 4)
+        .moved(order::LAND_VIEW + order::DRAW)
         .moved(SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(17_198),
 ];
 const EXACT_LONG: [Account; 4] = [
-    Account::new(3_558_682, 8_767_364, 42, 80)
+    Account::new(3_558_682, 8_767_461, 42, 80)
+        .moved(order::LAND_VIEW + order::DRAW)
         .moved(34 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(5_191_356),
-    Account::new(2_956_388, 8_230_519, 41, 70)
+    Account::new(2_956_388, 8_230_616, 41, 70)
+        .moved(order::LAND_VIEW + order::DRAW)
         .moved(34 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(5_257_053),
-    Account::new(3_120_991, 8_029_964, 43, 72)
+    Account::new(3_120_991, 8_030_088, 43, 72)
+        .moved(order::UNDO + order::UNDO_REPLAY + order::LAND_VIEW + order::DRAW)
         .moved(33 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(4_891_508),
-    Account::new(2_845_316, 7_819_242, 40, 67)
+    Account::new(2_845_316, 7_819_339, 40, 67)
+        .moved(order::LAND_VIEW + order::DRAW)
         .moved(33 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(4_957_205),
@@ -254,6 +262,11 @@ const UNDO_LONG: u32 = 8_033_019;
 
 /// The saved logs of every `every`th theorem of ring from the model's own driver.
 fn ring_logs(every: usize) -> Vec<(usize, Vec<(u8, u16)>)> {
+    ring_logs_where(|i, _| i % every == 0)
+}
+
+/// The saved logs of the theorems of ring, the index in the source and the label given, that `wanted` accepts.
+pub fn ring_logs_where(wanted: impl Fn(usize, &str) -> bool) -> Vec<(usize, Vec<(u8, u16)>)> {
     let dir = std::env::var("MC_LIBRARIES").expect("MC_LIBRARIES");
     let src = std::fs::read_to_string(format!("{dir}/ring.mm")).expect("the source");
     let bytes = std::fs::read(format!("{dir}/ring.mclib")).expect("the library");
@@ -268,10 +281,10 @@ fn ring_logs(every: usize) -> Vec<(usize, Vec<(u8, u16)>)> {
     let number = |label: &str| (0..lib.len()).find(|&i| lib.label(i) == label);
     let mut out = Vec::new();
     for (i, theorem) in db.theorems().enumerate() {
-        if i % every != 0 {
+        let label = db.stmt(theorem).label.clone();
+        if !wanted(i, &label) {
             continue;
         }
-        let label = db.stmt(theorem).label.clone();
         let (Ok(driven), Some(n)) = (drive(&catalog, theorem), number(&label)) else {
             continue;
         };

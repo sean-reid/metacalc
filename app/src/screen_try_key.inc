@@ -4,17 +4,19 @@
 ;
 ; In: A = the key, HL = the frame. Out: A = SCR_STAY, SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_POP.
 ; Destroys every register but IY.
-;   CLEAR       the Hyps view goes back to Candidates; Candidates closes the session and pops.
-;   F2          the other view, with a goal on screen.
-;   arrows      the cursor of the view moves one row (Up, Down) or a page of 5 less the goal's rows (Left, Right), kept inside
-;               the rows (the hypotheses, whose count comes from eg_hyp, or the candidates found so far, the block's
+;   CLEAR       the Hyps and Tree views go back to Candidates; Candidates closes the session and pops.
+;   F2          Candidates and Hyps switch, with a goal on screen; the Tree view stays.
+;   arrows      in the Tree view screen_try_tree_move.inc's. Else the cursor of the view moves one row (Up, Down) or a page of
+;               5 less the goal's rows (Left, Right), kept inside the rows (the hypotheses, whose count comes from eg_hyp, or the candidates found so far, the block's
 ;               CB_COUNT) and the first shown moved to show it, one routine (tya_go) over the frame's cursor byte and the byte
 ;               after it for both. The length is stored in TY_NHYPS, and the move's scr_patch is stored
 ;               (screen_try_part.inc): the old cursor's row when the first shown stays, else how far it moved. With no row
 ;               the key stays.
-;   Enter, F1   Candidates view with a goal: Aply (screen_try_apply.inc). The Hyps view: Use (screen_try_step.inc).
-;   F3          with a goal, the notice "Auto". F5 the notice "Tree".
-;   F4          Undo (screen_try_step.inc), goal or not.
+;   Enter, F1   Candidates view with a goal: Aply (screen_try_apply.inc). The Hyps view: Use (screen_try_step.inc). The Tree view: Go.
+;   F3          with a goal, the notice "Auto".
+;   F5          the Tree view, from either of the others with a goal or none (tyk_tree, screen_try_tree.inc); in the view it goes back to
+;               Candidates, as CLEAR does. In the view F2 and F3 do nothing.
+;   F4          Undo (screen_try_step.inc), goal or not, and the Tree view stays.
 
 try_key:
 	ld (TY_FRAME), hl
@@ -42,36 +44,36 @@ tyk_live:
 	ld e, (ix + TYF_GOAL)
 	or a
 	jr z, tyk_stay
+	cp KEY_ENTER
+	jr c, tyk_arrow
+	jr z, tyk_apply
 	cp KEY_CLEAR
 	jr z, tyk_clear
-	cp KEY_F5
-	jr z, tyk_tree
+	cp KEY_F1
+	jr z, tyk_apply
 	cp KEY_F4
 	jp z, tyk_undo
 	cp KEY_F3
 	jr z, tyk_auto
 	cp KEY_F2
 	jr z, tyk_view
-	cp KEY_F1
-	jr z, tyk_apply
-	cp KEY_ENTER
-	jr z, tyk_apply
-	jr c, tyk_arrow
+	cp KEY_F5
+	jp z, tyk_tree
 tyk_stay:
 	ld a, SCR_STAY
 	ret
 tyk_apply:
 	ld a, b
-	or a
-	jp nz, tyk_use
-	jp tyk_aply
+	dec a
+	jp z, tyk_use
+	jp m, tyk_aply
+	jp tyk_go
 tyk_auto:
 	ld a, TYT_AUTO
 	inc e
 	jr z, tyk_stay
-	jr tyk_notice
-tyk_tree:
-	ld a, TYT_TREE
+	bit 1, b
+	jr nz, tyk_stay
 	jr tyk_notice
 tyk_notice:
 	ld c, a
@@ -81,6 +83,8 @@ tyk_notice:
 tyk_view:
 	inc e
 	jr z, tyk_stay
+	bit 1, b
+	jr nz, tyk_stay
 	ld a, b
 	xor 1
 	jr tyk_set
@@ -89,6 +93,7 @@ tyk_clear:
 	or a
 	jr z, tyk_close
 	xor a
+	ld (ix + TYF_BITS), a
 tyk_set:
 	ld (ix + TYF_VIEW), a
 tyk_redraw:
@@ -102,6 +107,8 @@ tyk_arrow:
 	ld a, b
 	or a
 	jr z, tyk_cursor
+	dec a
+	jp nz, tyk_tree_arrow
 	push bc
 	call ts_find
 	jr nc, tya_found
@@ -126,12 +133,15 @@ tya_found:
 	add ix, de
 	pop de
 	jr tya_go
+tyc_none:
+	ld a, SCR_STAY
+	ret
 tyk_cursor:
 	push bc
 	call ts_find
 	jr nc, tyc_found
 	pop bc
-	jr tyk_stay
+	jr tyc_none
 tyc_found:
 	ld de, EG_SIZE + CB_COUNT
 	add hl, de
@@ -139,7 +149,7 @@ tyc_found:
 	pop hl
 	ld a, b
 	or a
-	jr z, tyk_stay
+	jr z, tyc_none
 	ld ix, (TY_FRAME)
 	ld a, 5
 	sub (ix + TYF_ROWS)

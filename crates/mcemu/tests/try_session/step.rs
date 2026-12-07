@@ -289,26 +289,30 @@ const FOLLOWING: Account = Account::new(1_300, 1_300, 0);
 /// is a landing: ARITY_COPY is its term and 7,548 is the landing's resolve of the goal's key, lib_pack and the block's reset
 /// (7,543 in the enter of screen.rs) and 5 more, not split.
 const STUB_ACCOUNTS: [Account; 8] = [
-    Account::new(96_168, 98_111, 6).left(455),
+    Account::new(96_168, 98_020, 6).moved(TREE_ENTER).left(455),
     Account::new(80_505, 80_505, 0),
     Account::new(4_996, 4_996, 0),
     Account::new(665, 665, 0),
-    Account::new(106_915, 107_710, 3).left(51),
-    Account::new(89_834, 101_578, 4)
+    Account::new(106_915, 107_743, 3).moved(TREE_DRAW).left(51),
+    Account::new(89_834, 101_666, 4)
         .moved(ARITY_COPY)
+        .moved(TREE_UNDO + TREE_LAND)
         .left(7_548),
-    Account::new(22_081, 22_081, 0),
+    Account::new(22_081, 22_105, 0).moved(TREE_CLEAR),
     Account::new(21_842, 21_842, 0),
 ];
 const REAL_ACCOUNTS: [Account; 8] = [
-    Account::new(102_052, 103_995, 6).left(455),
+    Account::new(102_052, 103_904, 6)
+        .moved(TREE_ENTER)
+        .left(455),
     Account::new(80_505, 80_505, 0),
     Account::new(4_996, 4_996, 0),
     Account::new(665, 665, 0),
-    Account::new(112_799, 113_594, 3).left(51),
-    Account::new(95_718, 107_462, 4)
+    Account::new(112_799, 113_627, 3).moved(TREE_DRAW).left(51),
+    Account::new(95_718, 107_550, 4)
         .moved(ARITY_COPY)
+        .moved(TREE_UNDO + TREE_LAND)
         .left(7_548),
-    Account::new(85_040, 85_040, 0),
+    Account::new(85_040, 85_064, 0).moved(TREE_CLEAR),
     Account::new(84_801, 84_801, 0),
 ];

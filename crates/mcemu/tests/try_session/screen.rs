@@ -396,22 +396,26 @@ const STUB_ACCOUNTS: [Account; 6] = [
         .moved(TRY_FLAG_START)
         .moved(ARITY_COPY)
         .left(7_543),
-    Account::new(108_625, 116_652, 4).left(7_035),
+    Account::new(108_625, 116_685, 4)
+        .moved(TREE_DRAW)
+        .left(7_035),
     Account::new(3_023, 5_406, 4).left(1_391),
     Account::new(3_685, 2_956, 0).left(-729),
     Account::new(16_423, 15_093, 0).left(-1_330),
-    Account::new(25_722, 25_722, 0),
+    Account::new(25_722, 25_746, 0).moved(TREE_CLEAR),
 ];
 const REAL_ACCOUNTS: [Account; 6] = [
     Account::new(157_084, 169_093, 5)
         .moved(TRY_FLAG_START)
         .moved(ARITY_COPY)
         .left(7_543),
-    Account::new(114_509, 128_420, 4).left(12_919),
+    Account::new(114_509, 128_453, 4)
+        .moved(TREE_DRAW)
+        .left(12_919),
     Account::new(3_023, 5_406, 4).left(1_391),
     Account::new(3_685, 2_956, 0).left(-729),
     Account::new(16_423, 15_093, 0).left(-1_330),
-    Account::new(92_180, 92_180, 0),
+    Account::new(92_180, 92_204, 0).moved(TREE_CLEAR),
 ];
 twin!(
     costs_stub,
@@ -465,7 +469,6 @@ fn the_hyps_view_and_the_notice_keys_leave_the_machine_and_use_the_stack_they_pr
             (KEY_ENTER, 5, "Enter"),
             (KEY_F1, 5, "F1"),
             (KEY_F3, 6, "F3"),
-            (KEY_F5, 7, "F5"),
             (KEY_F4, 8, "F4"),
         ] {
             let pushes = stub(&mut c, "try_key_far", key, at, ei);

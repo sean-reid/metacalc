@@ -12,7 +12,7 @@ use crate::try_exact::{exact_key, exact_replay};
 use crate::try_pending::*;
 use crate::try_screen::*;
 use crate::try_sweeps::*;
-use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE, VIEW_CHECK, timed_key};
+use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE, VIEW_CHECK, order, timed_key};
 use mcui::Key;
 
 const MS: f64 = 6000.0;
@@ -266,7 +266,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         0,
         33,
-        Account::new(590_439, 631_857, 9, 12)
+        Account::new(590_439, 631_890, 9, 12)
+            .moved(order::DRAW)
             .moved(3 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(35_655),
@@ -274,7 +275,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         0,
         148,
-        Account::new(2_009_232, 2_117_950, 9, 29)
+        Account::new(2_009_232, 2_117_983, 9, 29)
+            .moved(order::DRAW)
             .moved(36 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(99_358),
@@ -282,7 +284,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         1,
         98,
-        Account::new(859_399, 913_445, 14, 16)
+        Account::new(859_399, 913_542, 14, 16)
+            .moved(order::LAND_VIEW + order::DRAW)
             .moved(SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(47_261),
@@ -290,7 +293,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         1,
         147,
-        Account::new(13_211_714, 13_423_503, 54, 245)
+        Account::new(13_211_714, 13_423_600, 54, 245)
+            .moved(order::LAND_VIEW + order::DRAW)
             .moved(4 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(194_757),
@@ -298,7 +302,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         2,
         118,
-        Account::new(1_165_303, 1_252_019, 12, 22)
+        Account::new(1_165_303, 1_252_116, 12, 22)
+            .moved(order::LAND_VIEW + order::DRAW)
             .moved(8 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(79_664),
@@ -306,7 +311,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         2,
         159,
-        Account::new(4_016_393, 4_219_220, 44, 77)
+        Account::new(4_016_393, 4_219_317, 44, 77)
+            .moved(order::LAND_VIEW + order::DRAW)
             .moved(3 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(188_384),
@@ -314,7 +320,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         3,
         5,
-        Account::new(498_252, 595_710, 10, 12)
+        Account::new(498_252, 595_785, 10, 12)
+            .moved(order::AUTO_OR_VIEW + order::DRAW)
             .moved(6 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(91_120),
@@ -322,28 +329,32 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         3,
         146,
-        Account::new(2_045_663, 2_033_793, 12, 36)
+        Account::new(2_045_663, 2_033_868, 12, 36)
+            .moved(order::AUTO_OR_VIEW + order::DRAW)
             .moved(43 * SHAPE_NODE)
             .left(-19_533),
     ),
     (
         4,
         32,
-        Account::new(44_534, 44_949, 1, 1)
+        Account::new(44_534, 44_858, 1, 1)
+            .moved(order::HYPS_MOVE)
             .moved(VIEW_CHECK)
             .left(21),
     ),
     (
         4,
         86,
-        Account::new(501_299, 499_602, 3, 11)
+        Account::new(501_299, 499_530, 3, 11)
+            .moved(order::HYPS_SCROLL)
             .moved(9 * SHAPE_NODE)
             .left(-3_422),
     ),
     (
         5,
         19,
-        Account::new(367_777, 408_273, 12, 9)
+        Account::new(367_777, 408_215, 12, 9)
+            .moved(order::ENTER + order::DRAW)
             .moved(SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(34_207),
@@ -351,7 +362,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         5,
         126,
-        Account::new(1_159_013, 1_241_130, 12, 21)
+        Account::new(1_159_013, 1_241_072, 12, 21)
+            .moved(order::ENTER + order::DRAW)
             .moved(18 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(73_975),
@@ -359,7 +371,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         6,
         112,
-        Account::new(265_736, 423_293, 8, 9)
+        Account::new(265_736, 423_414, 8, 9)
+            .moved(order::UNDO + order::LAND_VIEW + order::DRAW)
             .moved(2 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(152_151),
@@ -367,11 +380,20 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         6,
         118,
-        Account::new(569_910, 627_546, 8, 13)
+        Account::new(569_910, 627_667, 8, 13)
+            .moved(order::UNDO + order::LAND_VIEW + order::DRAW)
             .moved(8 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(51_576),
     ),
-    (7, 53, Account::new(484_883, 484_883, 0, 9)),
-    (7, 157, Account::new(1_869_087, 1_869_087, 0, 11)),
+    (
+        7,
+        53,
+        Account::new(484_883, 484_907, 0, 9).moved(order::CLEAR),
+    ),
+    (
+        7,
+        157,
+        Account::new(1_869_087, 1_869_111, 0, 11).moved(order::CLEAR),
+    ),
 ];

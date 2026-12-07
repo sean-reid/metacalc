@@ -222,6 +222,16 @@ pub const MCWORK_FILL: i32 = 20_736;
 /// What eg_start spends on the try flag.
 pub const TRY_FLAG_START: i32 = 22;
 
+/// What the Tree view's changes to the Try screen's key dispatch and draw make in a call, against main (28721098), counted from the
+/// listing as app_pages/try_views.rs's `order` counts them (the emulator charges one more T-state for every opcode byte fetched
+/// and every byte written): Enter skips 91 of main's chain, CLEAR meets 24 more, Undo 24 more and its landing tests the view, 64
+/// more, and a full draw tests the view with `bit 1, (ix + 6)` and `jp nz`, 33 more.
+pub const TREE_ENTER: i32 = -91;
+pub const TREE_CLEAR: i32 = 24;
+pub const TREE_UNDO: i32 = 24;
+pub const TREE_LAND: i32 = 64;
+pub const TREE_DRAW: i32 = 33;
+
 /// What the landing's copy of the engine's 128 arities to APP_BUF + 72 adds to a window with one landing in it.
 pub const ARITY_COPY: i32 = 3_204;
 

@@ -46,9 +46,14 @@ fn saved(bytes: &[u8], r6s: usize) -> SavedProof {
 }
 
 fn opened(r6s: usize) -> Ui {
+    opened_on(r6s, |_| {})
+}
+
+fn opened_on(r6s: usize, set: impl FnOnce(&mut Ui)) -> Ui {
     let bytes = pack_all(&db(&format!("{LOGIC}{BIG}"))).expect("the library packs");
     let proof = saved(&bytes, r6s);
     let mut ui = ui_over(bytes, &[], &[]);
+    set(&mut ui);
     assert_eq!(ui.restore_proof(proof), Ok(()));
     try_open(&mut ui, "hy");
     ui
@@ -92,4 +97,23 @@ fn a_goal_past_192_bytes_draws_an_ellipsis_and_no_list_and_the_keys_work() {
     ui.press_settled(F4);
     assert_eq!(at(&ui).steps, steps - 1, "Undo takes the last step back");
     assert_eq!(ui.goal_term_bytes(), Some(190));
+}
+
+#[test]
+fn a_tree_row_past_192_bytes_is_the_ellipsis_row_on_the_calculators_model() {
+    let mut ui = opened_on(4, |ui| {
+        ui.set_finish(false);
+        ui.set_auto(false);
+    });
+    assert_eq!(ui.goal_term_bytes(), Some(193));
+    ui.press_settled(F5);
+    assert_eq!(at(&ui).view, View::Tree);
+    check_frame(&ui.frame(), "proving-calc-tree-term-past-192");
+    let mut fits = opened_on(3, |ui| {
+        ui.set_finish(false);
+        ui.set_auto(false);
+    });
+    assert_eq!(fits.goal_term_bytes(), Some(190));
+    fits.press_settled(F5);
+    assert!(fits.frame() != ui.frame(), "190 bytes draws, 193 does not");
 }

@@ -61,6 +61,8 @@ fn leave(run: &mut Run, how: Leave) {
 /// Starts the app again from the APPS menu, where the home screen has the machine, and waits for
 /// its first frame.
 fn launch_again(run: &mut Run, name: &str) {
+    let built = run.built;
+    assert_kernel_hooks(run.m(), built);
     run.step_us(1_000_000);
     run.press_us(KEY_APPS, 150_000);
     run.step_us(600_000);

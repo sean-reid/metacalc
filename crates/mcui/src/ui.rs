@@ -185,8 +185,8 @@ impl Ui {
         self.proofs.iter()
     }
 
-    /// Whether the proving screen runs without candidates, Apply, Auto and Tree, as the
-    /// calculator's does for now. Set it before opening a proof.
+    /// Whether the proving screen runs without candidates, Apply and Auto, as the calculator's
+    /// does for now. Set it before opening a proof.
     pub fn set_listless(&mut self, on: bool) {
         self.proofs.set_listless(on);
     }
@@ -204,10 +204,16 @@ impl Ui {
         self.proofs.set_finish(on);
     }
 
-    /// Whether the keys Auto and Tree are built. Set it before opening a proof.
+    /// Whether the Auto key is built. Set it before opening a proof.
     #[doc(hidden)]
-    pub fn set_keys(&mut self, on: bool) {
-        self.proofs.set_keys(on);
+    pub fn set_auto(&mut self, on: bool) {
+        self.proofs.set_auto(on);
+    }
+
+    /// Whether the Tree key is built. Set it before opening a proof.
+    #[doc(hidden)]
+    pub fn set_tree(&mut self, on: bool) {
+        self.proofs.set_tree(on);
     }
 
     /// Whether every landing of a proving screen starts with its list still filling, nothing found
@@ -250,6 +256,26 @@ impl Ui {
     pub fn candidates(&self) -> Vec<(String, usize, Option<char>)> {
         match self.stack.last() {
             Some(Screen::Proving(screen)) => screen.candidate_rows(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The outline the proving screen on top holds, a row for each goal: its depth and standing. Empty for any other screen
+    /// and until the Tree view has been opened.
+    #[doc(hidden)]
+    pub fn tree_rows(&self) -> Vec<(usize, crate::Standing)> {
+        match self.stack.last() {
+            Some(Screen::Proving(screen)) => screen.tree_rows(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// For each row of the outline `tree_rows` gives: whether the goal is drawn as the ellipsis alone, and whether its term
+    /// holds an unknown.
+    #[doc(hidden)]
+    pub fn tree_shapes(&self) -> Vec<(bool, bool)> {
+        match self.stack.last() {
+            Some(Screen::Proving(screen)) => screen.tree_shapes(),
             _ => Vec::new(),
         }
     }

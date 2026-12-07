@@ -12,7 +12,7 @@ use support::{LOGIC, bare_bytes, check_frame, press, proving_bytes, title_is, ui
 fn calc(bytes: Vec<u8>, label: &str) -> Ui {
     let mut ui = ui_over(bytes, &[], &[]);
     ui.set_finish(false);
-    ui.set_keys(false);
+    ui.set_auto(false);
     try_open(&mut ui, label);
     ui
 }

@@ -254,7 +254,7 @@ impl Proving {
         let Some(goal) = self.snap.goal else {
             return Nav::Stay;
         };
-        if !self.model.keys {
+        if !self.model.auto {
             return Nav::push(Notice::unavailable("Auto"));
         }
         self.run("Auto", |editor| {
@@ -303,6 +303,29 @@ impl Proving {
                 .collect(),
             Picks::Unknown | Picks::Hidden | Picks::Unscanned => Vec::new(),
         }
+    }
+
+    /// The tree as the screen holds it: each goal's depth and standing, empty before the view has been opened.
+    pub(crate) fn tree_rows(&self) -> Vec<(usize, Standing)> {
+        self.tree_list
+            .iter()
+            .map(|n| (n.depth, n.standing))
+            .collect()
+    }
+
+    /// For each goal of the outline: whether it is drawn as the ellipsis alone, and whether its term holds an unknown.
+    pub(crate) fn tree_shapes(&self) -> Vec<(bool, bool)> {
+        self.tree_list
+            .iter()
+            .map(|n| {
+                let unknown = n
+                    .expr
+                    .tokens()
+                    .iter()
+                    .any(|t| t.len() > 1 && t.starts_with('?'));
+                (!drawable(&n.expr, n.bytes), unknown)
+            })
+            .collect()
     }
 
     fn mark_of(&self, pick: &crate::edit::Pick) -> Option<Mark> {
@@ -361,7 +384,7 @@ impl Proving {
             (_, Key::F3) => return self.auto(),
             (_, Key::F4) => return self.undo(),
             (View::Tree, Key::F5) => self.view = View::Candidates,
-            (_, Key::F5) if !self.model.keys => return Nav::push(Notice::unavailable("Tree")),
+            (_, Key::F5) if !self.model.tree => return Nav::push(Notice::unavailable("Tree")),
             (_, Key::F5) => {
                 self.view = View::Tree;
                 self.open_tree();
@@ -397,7 +420,7 @@ impl Proving {
                 canvas.text(indent, 1 + row, &glyph.to_string());
             }
             let width = TEXT_WIDTH - (indent - MARGIN) - mark;
-            let line = fitted(&node.expr, width, 1);
+            let line = drawn(&node.expr, node.bytes, width, 1);
             let at_row = 1 + row as isize;
             canvas.layout(&line, indent + mark, at_row, at_row..at_row + 1);
             if at == self.tree.at {

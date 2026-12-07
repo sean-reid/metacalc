@@ -17,6 +17,8 @@ mod status;
 mod ui;
 
 pub use data::{Installed, LoadError, Stage, Statuses};
+#[doc(hidden)]
+pub use edit::{Standing, outline};
 pub use key::Key;
 pub use mcpack::library::Title;
 pub use proofs::{RestoreError, SavedProof};

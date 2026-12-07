@@ -26,6 +26,9 @@ pub const KEYED_ROWS: usize = 12;
 const SPARE: usize = 3;
 const CURSOR: usize = 12;
 
+/// What a run does at each goal it lands on, given the walker, the plan and the step.
+pub type Visit<'a> = dyn Fn(&mut Walker, &Plan, usize) + 'a;
+
 /// How a run takes its steps.
 pub struct Rules<'a> {
     /// Whether the cursor of the theorem at this place in the run is moved wholly by keys; elsewhere it is set through
@@ -34,6 +37,11 @@ pub struct Rules<'a> {
     /// Whether the Aply at this place among the run's steps by Aply is taken on a row as soon as the scan has found it,
     /// the list not settled.
     pub soon: &'a dyn Fn(usize) -> bool,
+    /// Run on each goal the proof lands on, once its facts are counted and before the list is settled or the step is taken; it
+    /// leaves the screen on that goal's Candidates view.
+    pub visit: Option<&'a Visit<'a>>,
+    /// A fresh walker is made for the next theorem once the blit counter the rigs read, which is 16 bits, passes this; 0 never.
+    pub reboot_at: u16,
 }
 
 /// What a run did, every figure asserted where a run is pinned.
@@ -112,6 +120,12 @@ pub fn run(sweep: &Sweep, real: bool, plans: &[Plan], rules: &Rules) -> Played {
     };
     let mut walker: Option<Walker> = None;
     for (t, plan) in plans.iter().enumerate() {
+        if walker
+            .as_mut()
+            .is_some_and(|w| rules.reboot_at > 0 && w.list.run.blits() > rules.reboot_at)
+        {
+            walker = None;
+        }
         let w = match walker.as_mut() {
             None => walker.insert(crate::try_marked::opened_checked(
                 sweep.built,
@@ -387,6 +401,9 @@ fn play(w: &mut Walker, ctx: &mut Ctx, plan: &Plan, keyed: bool) {
     for (i, mv) in plan.moves.iter().enumerate() {
         let here = format!("{what} step {i}");
         let rows = landed(w, ctx, &here, mv.goal);
+        if let Some(visit) = ctx.rules.visit {
+            visit(w, plan, i);
+        }
         match &mv.what {
             Do::Use(hyp) => {
                 settle_list(w, ctx, &here, &rows);
@@ -428,6 +445,7 @@ fn play(w: &mut Walker, ctx: &mut Ctx, plan: &Plan, keyed: bool) {
     }
     let here = format!("{what}: the end");
     match &plan.ending {
+        Ending::Cut => {}
         Ending::Finished | Ending::NotValid => {
             let f = live_frame(w);
             assert_eq!(f[FRAME_GOAL], 0xFF, "{here}: no goal is open");

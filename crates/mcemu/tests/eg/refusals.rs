@@ -68,10 +68,10 @@ fn apply(b: &Both, label: &str) -> Act {
 const HOOK_AT: u16 = 0x7FC0;
 
 fn put_hook(eg: &mut Eg, code: &[u8]) {
+    let end = usize::from(EG.org) + EG.code.len();
     assert!(
-        EG.code.len() < usize::from(HOOK_AT - 0x4000),
-        "the image runs into the hook at {HOOK_AT:#x}: it is {} bytes",
-        EG.code.len()
+        end < usize::from(HOOK_AT),
+        "the image runs into the hook at {HOOK_AT:#x}: it ends at {end:#x}"
     );
     eg.rig
         .m

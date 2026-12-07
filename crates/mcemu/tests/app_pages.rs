@@ -538,6 +538,26 @@ mod theorem_watch;
 mod tick;
 #[path = "app_pages/timer_spacing.rs"]
 mod timer_spacing;
+#[path = "app_pages/tree_arrows.rs"]
+mod tree_arrows;
+#[path = "app_pages/tree_keys.rs"]
+mod tree_keys;
+#[path = "app_pages/tree_on.rs"]
+mod tree_on;
+#[path = "app_pages/tree_quit.rs"]
+mod tree_quit;
+#[path = "app_pages/tree_relaunch.rs"]
+mod tree_relaunch;
+#[path = "app_pages/tree_rig.rs"]
+mod tree_rig;
+#[path = "app_pages/tree_sweep.rs"]
+mod tree_sweep;
+#[path = "app_pages/tree_sweep_ship.rs"]
+mod tree_sweep_ship;
+#[path = "app_pages/tree_wake.rs"]
+mod tree_wake;
+#[path = "app_pages/tree_wake_check.rs"]
+mod tree_wake_check;
 #[path = "app_pages/try_aply.rs"]
 mod try_aply;
 #[path = "app_pages/try_aply_cost.rs"]
@@ -570,6 +590,8 @@ mod try_interrupt_big;
 mod try_interrupt_keys;
 #[path = "app_pages/try_interrupt_watch.rs"]
 mod try_interrupt_watch;
+#[path = "app_pages/try_key_cost.rs"]
+mod try_key_cost;
 #[path = "app_pages/try_limits.rs"]
 mod try_limits;
 #[path = "app_pages/try_mark.rs"]
@@ -616,6 +638,14 @@ mod try_shape_room;
 mod try_sweeps;
 #[path = "app_pages/try_sweeps_ship.rs"]
 mod try_sweeps_ship;
+#[path = "app_pages/try_tree.rs"]
+mod try_tree;
+#[path = "app_pages/try_tree_cost.rs"]
+mod try_tree_cost;
+#[path = "app_pages/try_tree_go.rs"]
+mod try_tree_go;
+#[path = "app_pages/try_tree_move_cost.rs"]
+mod try_tree_move_cost;
 #[path = "app_pages/try_undo_bad.rs"]
 mod try_undo_bad;
 #[path = "app_pages/try_use.rs"]

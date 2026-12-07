@@ -41,6 +41,14 @@ mod replay;
 #[allow(dead_code)]
 #[path = "eg/rig.rs"]
 mod rig;
+#[path = "eg/rows.rs"]
+mod rows;
+#[path = "eg/rows_cost.rs"]
+mod rows_cost;
+#[path = "eg/rows_deep.rs"]
+mod rows_deep;
+#[path = "eg/rows_libs.rs"]
+mod rows_libs;
 #[allow(dead_code)]
 #[path = "common/scanlib.rs"]
 mod scanlib;

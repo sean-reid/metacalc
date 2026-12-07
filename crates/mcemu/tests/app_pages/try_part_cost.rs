@@ -14,17 +14,17 @@ use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_screen::*;
 use crate::try_views::{
-    Account, SHAPE_NODE, VIEW_CHECK, Window, in_hyps, timed_to_the_end_of_the_blit, views_built,
-    walked,
+    Account, SHAPE_NODE, VIEW_CHECK, Window, in_hyps, order, timed_to_the_end_of_the_blit,
+    views_built, walked,
 };
 use mcui::Key;
 
 const STILL: u32 = 27_000;
 const SCROLL: u32 = 270_000;
 /// The greatest whole window of a move inside the page over the two fixture theorems, measured.
-pub const IN_PAGE: u32 = 45_552;
+pub const IN_PAGE: u32 = 45_461;
 /// The greatest whole window of a move inside the page on ovmpodxf.
-const OVMPODXF_IN_PAGE: u32 = 45_555;
+const OVMPODXF_IN_PAGE: u32 = 45_464;
 
 /// The ceiling of a window measured at `measured`: ceil(measured x 1.001 / 250) x 250.
 const fn ceiling(measured: u32) -> u32 {
@@ -68,7 +68,7 @@ fn report(name: &str, got: &[Move]) {
     for m in got {
         let budget = if m.scrolls { SCROLL } else { STILL };
         println!(
-            "COST {name}: {} {} T-states of {budget}, scrolls {}: {}; {} interrupts took {}, {} without them, {} without their acceptance too, {} engine calls",
+            "COST {name}: {} {} T-states of {budget}, scrolls {}: {}; {} interrupts took {}, {} without them, {} without their acceptance too, {} engine calls, patch {:#04x}",
             m.what,
             m.cost.whole,
             m.scrolls,
@@ -81,7 +81,8 @@ fn report(name: &str, got: &[Move]) {
             m.cost.handled.tstates,
             m.cost.bare(),
             m.cost.exact(),
-            m.cost.calls
+            m.cost.calls,
+            m.cost.patch
         );
     }
 }
@@ -180,7 +181,7 @@ fn the_moves_over_ring_theorem_with_most_hypotheses_cost_what_they_print() {
         "ovmpodxf",
         &got,
         &OVMPODXF,
-        &[("Up 8", 321_494), ("Left 10", 318_574)],
+        &[("Up 8", 321_422), ("Left 10", 318_502)],
     );
     assert_eq!(
         top, OVMPODXF_IN_PAGE,
@@ -193,84 +194,116 @@ fn the_moves_over_ring_theorem_with_most_hypotheses_cost_what_they_print() {
 /// the head's, the engine calls and the interrupts taken, less the handlers and their acceptance. Every move
 /// inside the page takes one interrupt, the first Down on ovmpodxf too, and a scroll takes four to seven.
 const MANY: [Account; 10] = [
-    Account::new(44_531, 44_946, 1, 1)
+    Account::new(44_531, 44_855, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_582, 44_997, 1, 1)
+    Account::new(44_582, 44_906, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_633, 45_048, 1, 1)
+    Account::new(44_633, 44_957, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(118_117, 118_867, 3, 4).left(6),
-    Account::new(44_628, 45_043, 1, 1)
+    Account::new(118_117, 118_795, 3, 4)
+        .moved(order::HYPS_SCROLL)
+        .left(6),
+    Account::new(44_628, 44_952, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_577, 44_992, 1, 1)
+    Account::new(44_577, 44_901, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_526, 44_941, 1, 1)
+    Account::new(44_526, 44_850, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(117_524, 118_290, 3, 4).left(22),
-    Account::new(114_382, 115_132, 3, 4).left(6),
-    Account::new(114_604, 115_370, 3, 4).left(22),
+    Account::new(117_524, 118_218, 3, 4)
+        .moved(order::HYPS_SCROLL)
+        .left(22),
+    Account::new(114_382, 115_060, 3, 4)
+        .moved(order::HYPS_SCROLL)
+        .left(6),
+    Account::new(114_604, 115_298, 3, 4)
+        .moved(order::HYPS_SCROLL)
+        .left(22),
 ];
 const TWO: [Account; 8] = [
-    Account::new(44_579, 44_994, 1, 1)
+    Account::new(44_579, 44_903, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_630, 45_045, 1, 1)
+    Account::new(44_630, 44_954, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(178_030, 178_245, 3, 5)
+    Account::new(178_030, 178_173, 3, 5)
+        .moved(order::HYPS_SCROLL)
         .moved(SHAPE_NODE)
         .left(-638),
-    Account::new(44_625, 45_040, 1, 1)
+    Account::new(44_625, 44_949, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_574, 44_989, 1, 1)
+    Account::new(44_574, 44_898, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(178_006, 178_237, 3, 5)
+    Account::new(178_006, 178_165, 3, 5)
+        .moved(order::HYPS_SCROLL)
         .moved(SHAPE_NODE)
         .left(-622),
-    Account::new(175_118, 175_333, 3, 5)
+    Account::new(175_118, 175_261, 3, 5)
+        .moved(order::HYPS_SCROLL)
         .moved(SHAPE_NODE)
         .left(-638),
-    Account::new(175_086, 175_317, 3, 5)
+    Account::new(175_086, 175_245, 3, 5)
+        .moved(order::HYPS_SCROLL)
         .moved(SHAPE_NODE)
         .left(-622),
 ];
 const OVMPODXF: [Account; 10] = [
-    Account::new(44_534, 44_949, 1, 1)
+    Account::new(44_534, 44_858, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_585, 45_000, 1, 1)
+    Account::new(44_585, 44_909, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_636, 45_051, 1, 1)
+    Account::new(44_636, 44_960, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(230_218, 230_008, 3, 6)
+    Account::new(230_218, 229_936, 3, 6)
+        .moved(order::HYPS_SCROLL)
         .moved(2 * SHAPE_NODE)
         .left(-1_172),
-    Account::new(44_631, 45_046, 1, 1)
+    Account::new(44_631, 44_955, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_580, 44_995, 1, 1)
+    Account::new(44_580, 44_904, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_529, 44_944, 1, 1)
+    Account::new(44_529, 44_853, 1, 1)
+        .moved(order::HYPS_MOVE)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(314_668, 314_483, 3, 7)
+    Account::new(314_668, 314_411, 3, 7)
+        .moved(order::HYPS_SCROLL)
         .moved(3 * SHAPE_NODE)
         .left(-1_256),
-    Account::new(227_306, 227_096, 3, 6)
+    Account::new(227_306, 227_024, 3, 6)
+        .moved(order::HYPS_SCROLL)
         .moved(2 * SHAPE_NODE)
         .left(-1_172),
-    Account::new(311_748, 311_563, 3, 7)
+    Account::new(311_748, 311_491, 3, 7)
+        .moved(order::HYPS_SCROLL)
         .moved(3 * SHAPE_NODE)
         .left(-1_256),
 ];

@@ -1,5 +1,5 @@
-//! The proving screen with the candidate search, Apply, Auto and Tree switched off, which is how
-//! the calculator's screen behaves until those exist.
+//! The proving screen with the candidate search, Apply and Auto switched off, which is how the
+//! calculator's screen behaves until those exist.
 
 mod support;
 
@@ -96,14 +96,13 @@ fn a_switched_off_screen_moves_with_the_arrows() {
 }
 
 #[test]
-fn apply_auto_and_tree_say_they_are_not_available() {
+fn apply_and_auto_say_they_are_not_available() {
     let mut ui = opened(proving_bytes(), "a1i");
     let look = |key: Key, title: &str, name: &str| (key, title.to_string(), name.to_string());
     let cases = [
         look(Enter, "Apply", "proving-listless-apply"),
         look(F1, "Apply", "proving-listless-apply"),
         look(F3, "Auto", "proving-listless-auto"),
-        look(F5, "Tree", "proving-listless-tree"),
     ];
     for (key, title, name) in &cases {
         refused(&mut ui, &[*key], title, "Not available yet", Some(name));
@@ -146,7 +145,12 @@ fn the_hyps_view_moves_uses_and_gives_the_same_notices() {
     refused(&mut ui, &[F1], "Use", "No match", None);
     assert_eq!(at(&ui).view, View::Hyps);
     refused(&mut ui, &[F3], "Auto", "Not available yet", None);
-    refused(&mut ui, &[F5], "Tree", "Not available yet", None);
+    assert_eq!(at(&ui).view, View::Hyps);
+    ui.press_settled(F5);
+    assert_eq!(at(&ui).view, View::Tree);
+    ui.press_settled(F5);
+    assert_eq!(at(&ui).view, View::Candidates);
+    ui.press_settled(F2);
     assert_eq!(at(&ui).view, View::Hyps);
     ui.press_settled(Clear);
     assert_eq!(at(&ui).view, View::Candidates);
@@ -181,13 +185,15 @@ fn use_closes_the_goal_and_undo_gives_the_screen_back() {
     assert_eq!(kept(&ui), []);
 }
 
-/// Every key but Undo, Tree and Clear leaves a screen with no goal as it is.
+/// Every key but Undo, Tree and Clear leaves a screen with no goal as it is; Tree opens the outline.
 fn idle(ui: &mut Ui) {
     for key in [Up, Down, Left, Right, Enter, F1, F2, F3, Letter('a')] {
         nothing(ui, key);
     }
     let frame = ui.frame();
-    refused(ui, &[F5], "Tree", "Not available yet", None);
+    ui.press_settled(F5);
+    assert_eq!(at(ui).view, View::Tree);
+    ui.press_settled(Clear);
     assert!(ui.frame() == frame);
     let depth = ui.depth();
     let steps = at(ui).steps;

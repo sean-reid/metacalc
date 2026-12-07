@@ -1,5 +1,5 @@
 //! The proving screen as the calculator's will be: candidates searched and drawn in section
-//! order, no finish, and the keys Auto and Tree not built.
+//! order, no finish, the Auto key not built and the Tree key built.
 
 mod support;
 
@@ -12,11 +12,11 @@ const TOO_LARGE: &str = "Its proof is too large";
 const UNCHECKED: &str = "It has not been checked";
 const FAILED: &str = "It failed its check";
 
-/// A screen with the search on, the finish off and the keys not built.
+/// A screen with the search on, the finish off and Auto not built.
 fn calc_over(bytes: Vec<u8>, unchecked: &[&str], failed: &[&str]) -> Ui {
     let mut ui = ui_over(bytes, unchecked, failed);
     ui.set_finish(false);
-    ui.set_keys(false);
+    ui.set_auto(false);
     ui
 }
 
@@ -285,7 +285,7 @@ fn aply_that_closes_the_last_goal_finishes_or_says_not_valid_yet() {
 }
 
 #[test]
-fn auto_and_tree_say_they_are_not_available_and_leave_the_screen_alone() {
+fn auto_says_it_is_not_available_and_leaves_the_screen_alone() {
     let mut ui = tmany();
     let start = ui.frame();
     refused(
@@ -295,20 +295,53 @@ fn auto_and_tree_say_they_are_not_available_and_leave_the_screen_alone() {
         "Not available yet",
         Some("proving-calc-auto"),
     );
-    refused(
-        &mut ui,
-        &[F5],
-        "Tree",
-        "Not available yet",
-        Some("proving-calc-tree"),
-    );
     assert!(ui.frame() == start);
     assert_eq!(at(&ui).view, View::Candidates);
     ui.press_settled(F2);
     refused(&mut ui, &[F3], "Auto", "Not available yet", None);
-    refused(&mut ui, &[F5], "Tree", "Not available yet", None);
     assert_eq!(at(&ui).view, View::Hyps);
     assert_eq!(at(&ui).steps, 0);
+}
+
+#[test]
+fn tree_opens_on_the_calculators_model_and_clear_leaves_it() {
+    let mut ui = tmany();
+    let start = ui.frame();
+    ui.press_settled(F5);
+    assert_eq!(at(&ui).view, View::Tree);
+    frame(&ui, "proving-calc-tree");
+    ui.press_settled(Clear);
+    assert_eq!(at(&ui).view, View::Candidates);
+    assert!(ui.frame() == start);
+    assert_eq!(at(&ui).steps, 0);
+}
+
+/// Closes the goal on screen with hypothesis `n`, counting from one.
+fn use_hyp(ui: &mut Ui, n: usize) {
+    press(ui, &[F2]);
+    press(ui, &vec![Down; n - 1]);
+    ui.press_settled(F1);
+}
+
+#[test]
+fn the_tree_of_a_partly_done_parent_on_the_calculators_model() {
+    let mut ui = calc(proving_bytes(), "syl");
+    aply(&mut ui, "mpd");
+    use_hyp(&mut ui, 1);
+    assert_eq!((at(&ui).steps, at(&ui).open), (2, 1));
+    ui.press_settled(F5);
+    assert_eq!(at(&ui).view, View::Tree);
+    frame(&ui, "proving-calc-tree-partial");
+}
+
+#[test]
+fn the_tree_row_of_a_goal_holding_an_unknown_on_the_calculators_model() {
+    let mut ui = calc(proving_bytes(), "a1i");
+    aply(&mut ui, "ax-mp");
+    assert_eq!((at(&ui).steps, at(&ui).open), (1, 2));
+    ui.press_settled(F5);
+    assert_eq!(at(&ui).view, View::Tree);
+    frame(&ui, "proving-calc-tree-unknown");
 }
 
 #[test]
@@ -360,24 +393,34 @@ fn each_switch_acts_alone() {
     let now = at(&ui);
     assert_eq!((now.open, now.finished), (0, false));
 
-    // keys not built: the list and Aply stay, Auto and Tree do not run
-    let mut ui = proving_with(|ui| ui.set_keys(false));
+    // Auto not built: the list, Aply and Tree stay, Auto does not run
+    let mut ui = proving_with(|ui| ui.set_auto(false));
     try_open(&mut ui, "tmany");
     assert_eq!(at(&ui).candidate.as_deref(), Some("a1i"));
     refused(&mut ui, &[F3], "Auto", "Not available yet", None);
-    refused(&mut ui, &[F5], "Tree", "Not available yet", None);
+    ui.press_settled(F5);
+    assert_eq!(at(&ui).view, View::Tree);
+    ui.press_settled(Clear);
     aply(&mut ui, "id");
+    assert!(at(&ui).finished);
+
+    // Tree not built: the list, Aply and Auto stay, Tree does not open
+    let mut ui = proving_with(|ui| ui.set_tree(false));
+    try_open(&mut ui, "tmany");
+    refused(&mut ui, &[F5], "Tree", "Not available yet", None);
+    assert_eq!(at(&ui).view, View::Candidates);
+    ui.press_settled(F3);
     assert!(at(&ui).finished);
 }
 
 #[test]
-fn listless_is_the_three_switches_off_together() {
+fn listless_is_the_search_the_finish_and_auto_off_together() {
     let mut all = ui_over(proving_bytes(), &[], &[]);
     all.set_listless(true);
     let mut one_by_one = proving_with(|ui| {
         ui.set_search(false);
         ui.set_finish(false);
-        ui.set_keys(false);
+        ui.set_auto(false);
     });
     for ui in [&mut all, &mut one_by_one] {
         try_open(ui, "a1i");

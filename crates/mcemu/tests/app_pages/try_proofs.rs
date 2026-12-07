@@ -34,6 +34,8 @@ pub struct Move {
 pub enum Ending {
     Finished,
     NotValid,
+    /// The run stops after the steps it was given, the proof not over.
+    Cut,
     Refused {
         text: &'static str,
         why: String,

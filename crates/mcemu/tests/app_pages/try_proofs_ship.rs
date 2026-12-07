@@ -119,6 +119,8 @@ fn play(
     let rules = Rules {
         keyed: &keyed,
         soon: &|k| k % 4 == 3,
+        visit: None,
+        reboot_at: 0,
     };
     let start = Instant::now();
     let mut got = run(&sweep, real, &plans, &rules);

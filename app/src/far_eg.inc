@@ -36,6 +36,10 @@ tyf_eg_unbound:
 	FAR_JUMP_KERNEL(tyw_eg_unbound)
 tyf_eg_try:
 	FAR_JUMP_KERNEL(tyw_eg_try)
+tyf_eg_row:
+	FAR_JUMP_KERNEL(tyw_eg_row)
+tyf_eg_row_of:
+	FAR_JUMP_KERNEL(tyw_eg_row_of)
 tyf_lib_record:
 	FAR_JUMP_DATA(lib_record)
 tyf_lib_scan:

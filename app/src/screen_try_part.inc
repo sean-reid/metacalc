@@ -16,6 +16,10 @@
 ;               rows cleared and drawn again (the text of an empty list), bit 2 the row of the entry the slice added, which lies
 ;               in the window, drawn as try_cands draws it. Bit 0 comes first when both are set. They write APP_STAGE's data (R)
 ;               and APP_BUF, and need TY_FRAME and the frame's rows byte.
+;   TYP_TREE to TYP_TREE_TITLE + 5  ($10 to $15 and $30 to $35) the Tree view's idle patch (screen_try_tree.inc): the row $10 less the
+;               value, row 0 to 5 of the window, cleared and drawn again with its formula, and with $20 added the title's row too.
+;   TYP_TMOVE, TYP_TSCROLL  ($40 to $45 and $51 to $5D) the Tree view's arrows (screen_try_tree_move.inc). The values are tested
+;               in the order 6 to 10 (the scan), $10 to $7F (the Tree view), $80 and up (the scroll form), 5, then 1 to 4.
 ; Only the list's text rows, from 2 plus the goal's rows to 6, are written by the list's cases; the title, the goal, "hyps: N"
 ; and the keys stay. A drawn row is try_hyp_row's in the Hyps view, with the engine and layout calls it makes for one
 ; hypothesis, and tcd_row's in the Candidates view, which asks only the reader and the status table.
@@ -52,8 +56,10 @@ try_part:
 	ld a, c
 	cp TYP_TITLE
 	jr c, tpp_old
-	cp TYP_SCROLL
+	cp TYP_TREE
 	jp c, try_scan_patch
+	cp TYP_SCROLL
+	jp c, try_tree_patch
 tpp_old:
 	cp TYP_LIST
 	jr c, tpp_cursor

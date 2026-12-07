@@ -10,11 +10,14 @@
 ; "Use", and leaves the session's tables and variables and the log as they were; eg_save has put the copy before the step
 ; over the one that was valid, so the next undo replays.
 ;
-; Undo, F4, in either view with or without a goal: eg_restore puts the copy back and cuts the log by its last group. With
+; Undo, F4, in any of the three views with or without a goal: eg_restore puts the copy back and cuts the log by its last group. With
 ; no valid copy (a refused Use in between) eg_undo cuts the log and starts a fresh session and the frame goes to TYF_REPLAY,
 ; which try_idle (screen_try_replay.inc) replays one step a call. The goal shown is the one the group began on,
 ; which is open again. A log with no step answers "Nothing to undo" before any engine call, which leaves the workspace's
 ; bytes as they were, and so does a status of eg_restore or eg_undo that is not 0.
+;
+; The landing, tyu_land, is the end of Use, Aply and Go and puts the Candidates view up; tyu_land_view, the end of Undo by restore
+; and of a replay, keeps the Tree view when the frame is in it, with the cursor on the row of the goal landed on (trv_cursor).
 ;
 ; Aply (screen_try_apply.inc) ends as Use does: tyu_logged appends the step, finds the next goal and lands, and tyu_why maps an engine
 ; status to the notice's number. tyu_room says whether the log has room for another step.
@@ -137,7 +140,7 @@ tyk_undo:
 	or a
 	jr z, tyu_began
 	cp EG_NO_SNAP
-	jr nz, tyu_nothing
+	jp nz, tyu_nothing
 	ld hl, (TY_LOG)
 	call tyf_eg_undo
 	or a
@@ -159,6 +162,17 @@ tyk_undo:
 tyu_began:
 	ld a, e
 	ld (TY_GOAL), a
+tyu_land_view:
+	ld ix, (TY_FRAME)
+	ld a, (ix + TYF_VIEW)
+	cp TYF_TREE
+	jr nz, tyu_land
+	call tyu_land
+	ld ix, (TY_FRAME)
+	ld (ix + TYF_VIEW), TYF_TREE
+	call trv_cursor
+	ld a, SCR_REDRAW
+	ret
 tyu_land:
 	ld hl, (TY_LOG)
 	ld a, (TY_GOAL)
