@@ -11,14 +11,14 @@ The script finds the latest release and downloads the app (`metacalc.8xk`), a sm
 ## What you need
 
 - A TI-84 Plus Silver Edition, turned on. The plain TI-84 Plus has 480 KB of flash for apps and data in all, which is too little for the newest app.
-- At least 544 KB of free flash. `mcsend` prints it as "KB flash free" when it connects, and the calculator shows it as ARC FREE on the Mem Mgmt/Del screen of the memory menu. If it is short, delete apps or archived variables there.
+- At least 544 KB of free flash, which is enough for every version so far. `mcsend` prints it as "KB flash free" when it connects, and the calculator shows it as ARC FREE on the Mem Mgmt/Del screen of the memory menu. If it is short, delete apps or archived variables there.
 - A USB cable from the calculator's own USB port to your computer.
 - TI Connect CE quit. While it is open it holds the USB device, and `mcsend` says the calculator is busy.
 - About three minutes. The app is large and the calculator takes a while to accept it.
 
 ## Starting the app
 
-When `mcsend` prints that it sent metacalc, press `APPS` on the calculator and choose metacalc. [Getting started](getting-started.md) goes on from there.
+After "app sent", `mcsend` still asks the calculator to confirm it, which can take a minute. Leave the cable in until the last line, which starts with "sent metacalc". Then press `APPS` on the calculator and choose metacalc. [Getting started](getting-started.md) goes on from there.
 
 The guide on this site follows the newest app, which can be ahead of the release you install. A screen or a key here may be missing from your copy until the next release.
 
