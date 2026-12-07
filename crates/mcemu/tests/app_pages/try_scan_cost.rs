@@ -541,7 +541,7 @@ const WORST_COSTS: [(&str, usize, u32, usize, u32, u32); 32] = [
 ];
 
 /// The goals of `WORST` as prefixes in the library's order: a step of 0 is the theorem's own goal, with nothing saved.
-fn worst_prefixes(all: &[crate::try_prefixes::Prefix]) -> Vec<crate::try_prefixes::Prefix> {
+pub fn worst_prefixes(all: &[crate::try_prefixes::Prefix]) -> Vec<crate::try_prefixes::Prefix> {
     use crate::sweep_rig::Close;
     use crate::try_prefixes::Prefix;
     let mut out = Vec::new();
