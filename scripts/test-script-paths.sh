@@ -16,7 +16,7 @@ for item in Cargo.toml Cargo.lock crates; do ln -s "$root/$item" "$fake/$item"; 
 cp "$root"/scripts/build-libraries.sh "$root"/scripts/worked-examples.sh "$root"/scripts/fetch-tilem.sh "$fake/scripts/"
 
 export STALE_LOG="$tmp/stale.log"
-for bin in mcpack mcglyph; do
+for bin in mcpack; do
 	cat >"$fake/target/release/$bin" <<'STALE'
 #!/bin/sh
 echo stale >>"$STALE_LOG"
@@ -65,7 +65,9 @@ cat >"$fake/docs/src/guide/examples.md" <<'PAGE'
 
 [`th-g`](../libraries/tiny.md#th-g)
 
-![th-g: the statement drawn in the calculator font](examples/th-g.png)
+![The theorem screen for th-g: the conclusion.](examples/th-g-theorem.png)
+
+![The proof screen for th-g: the goal and its subgoals.](examples/th-g-why.png)
 
 <!-- outline: th-g -->
 <ul class="tree">
@@ -92,9 +94,6 @@ sh "$fake/scripts/worked-examples.sh" write "$tmp/tiny.mm" 2>"$tmp/err" || { cat
 grep -qF '⊢ ( 𝜓 → ∀ 𝑦 𝜓 )</span> <a class="lb" href="../libraries/tiny.md#ax-g">ax-g</a>' "$fake/docs/src/guide/examples.md" || fail "worked-examples write left the old block"
 sh "$fake/scripts/worked-examples.sh" check "$tmp/tiny.mm" 2>"$tmp/err" || { cat "$tmp/err" >&2; fail worked-examples-check; }
 echo "ok worked-examples-check"
-sh "$fake/scripts/worked-examples.sh" images "$tmp/images" 2>"$tmp/err" || { cat "$tmp/err" >&2; fail worked-examples-images; }
-[ -s "$tmp/images/th-g.png" ] || fail "worked-examples drew no image"
-echo "ok worked-examples-images"
 
 [ ! -e "$STALE_LOG" ] || fail "a stale binary under target/release ran: $(cat "$STALE_LOG")"
 echo "ok no-stale-binary"

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Usage: test-worked-examples.sh
 # Checks that worked-examples.sh check passes a page written from a small database and fails, naming
-# the section, when a marker, the markers, a hypothesis, a link label, a link target, an image, a
+# the section, when a marker, the markers, a hypothesis, a link label, a link target, a capture, a
 # tree, the symbol table or an ASCII token in the prose is damaged. It runs the real mcpack over the
 # database.
 set -eu
@@ -91,7 +91,9 @@ cat >"$good" <<'PAGE'
 
 [`th-g`](../libraries/tiny.md#th-g), tiny library
 
-![th-g: the statement drawn in the calculator font](examples/th-g.png)
+![The theorem screen for th-g: the conclusion.](examples/th-g-theorem.png)
+
+![The proof screen for th-g: the goal and its subgoals.](examples/th-g-why.png)
 
 <!-- outline: th-g -->
 <ul class="tree">
@@ -108,7 +110,9 @@ Hypotheses:
 
 [`th-m`](../libraries/tiny.md#th-m), tiny library
 
-![th-m: the statement drawn in the calculator font](examples/th-m.png)
+![The theorem screen for th-m: the conclusion.](examples/th-m-theorem.png)
+
+![The proof screen for th-m: the goal and its subgoals.](examples/th-m-why.png)
 
 <!-- outline: th-m -->
 <ul class="tree">
@@ -124,7 +128,9 @@ Hypotheses:
 
 [`th-k`](../libraries/tiny.md#th-k), tiny library
 
-![th-k: the statement drawn in the calculator font](examples/th-k.png)
+![The theorem screen for th-k: the conclusion.](examples/th-k-theorem.png)
+
+![The proof screen for th-k: the goal and its subgoals.](examples/th-k-why.png)
 
 <!-- outline: th-k -->
 <ul class="tree">
@@ -187,7 +193,7 @@ Then:\
 harmless bullet-after-blank-ignored '/^- `⊢ ( 𝜑 → 𝜓 )`$/a\
 \
 - `⊢ ( 𝜑 → 𝜑 )`'
-damaged hypothesis-spurious "the hypotheses listed for th-g differ from the database" '/^!\[th-g:/a\
+damaged hypothesis-spurious "the hypotheses listed for th-g differ from the database" '/^!\[The proof screen for th-g:/a\
 \
 Hypotheses:\
 \
@@ -195,8 +201,18 @@ Hypotheses:\
 damaged link-label-differs "the link names th-g but the marker names th-m" 's/^\[`th-m`\](\.\.\/libraries\/tiny\.md#th-m)/[`th-g`](..\/libraries\/tiny.md#th-g)/'
 damaged link-anchor-differs "the link text th-m and its anchor th-g differ" 's/#th-m)/#th-g)/'
 damaged link-target-missing "docs/src/libraries/gone.md, which does not exist" 's/tiny\.md#th-m/gone.md#th-m/'
-damaged image-alt-differs "the image names th-g but the marker names th-m" 's/^!\[th-m:/![th-g:/'
-damaged image-path-differs "the image file is wrong.png but the marker names th-m" 's|examples/th-m\.png|examples/wrong.png|'
+damaged theorem-alt-differs "the alt text of the theorem capture must read The theorem screen for th-m: " 's/^!\[The theorem screen for th-m:/![The theorem screen for th-g:/'
+damaged proof-alt-differs "the alt text of the proof capture must read The proof screen for th-m: " 's/^!\[The proof screen for th-m:/![The proof screen for th-g:/'
+damaged theorem-path-differs "the first capture is wrong.png but it must be th-m-theorem.png" 's|examples/th-m-theorem\.png|examples/wrong.png|'
+damaged proof-path-differs "the second capture is th-g-why.png but it must be th-m-why.png" 's|examples/th-m-why\.png|examples/th-g-why.png|'
+damaged captures-swapped "the first capture is th-m-why.png but it must be th-m-theorem.png" '/^!\[The theorem screen for th-m:/{h;d;}
+/^!\[The proof screen for th-m:/{G;}'
+damaged proof-capture-removed "2. Modus ponens: expected two captures, found 1" '/^!\[The proof screen for th-m:/d'
+damaged theorem-capture-removed "2. Modus ponens: expected two captures, found 1" '/^!\[The theorem screen for th-m:/d'
+damaged capture-added "2. Modus ponens: expected two captures, found 3" '/^!\[The proof screen for th-m:/a\
+\
+![The proof screen for th-m: again.](examples/th-m-why.png)'
+damaged captures-removed "1. Generalization: expected two captures, found 0" '/^!\[The [a-z]* screen for th-g:/d'
 damaged link-removed "expected one library link, found 0" '/^\[`th-m`\]/d'
 damaged tree-label-stale "the tree for th-g in .* differs from the database" 's/>ax-g</>ax-x</'
 damaged tree-statement-stale "the tree for th-m in .* differs from the database" 's/<span class="st">⊢ 𝜓<\/span>/<span class="st">⊢ 𝜑<\/span>/'
@@ -210,7 +226,8 @@ damaged symbol-row-miscounted "the symbol table row 𝜑 𝜓 has 2 symbols and 
 damaged symbol-markers-missing "the page must have exactly one line <!-- /symbols -->" '/^<!-- \/symbols -->$/d'
 damaged ascii-token-in-prose "line .* of the page has the ASCII token ph in inline code" 's/^Prose\.$/Prose with `ph`./'
 damaged ascii-statement-in-prose "has the ASCII token -> in inline code" '/^## 1\./,/^## 2\./s/^Prose\.$/Prose with `( 𝜑 -> 𝜓 )`./'
-damaged image-alt-without-description "the image alt text must read th-m: followed by a description" 's/^!\[th-m: [^]]*\]/![th-m]/'
+damaged theorem-alt-without-description "the alt text of the theorem capture must read The theorem screen for th-m: " 's/^!\[The theorem screen for th-m: [^]]*\]/![The theorem screen for th-m: ]/'
+damaged proof-alt-without-description "the alt text of the proof capture must read The proof screen for th-m: " 's/^!\[The proof screen for th-m: [^]]*\]/![The proof screen for th-m]/'
 damaged single-letter-in-prose "has the ASCII token y in inline code" 's/^Prose\.$/Prose with `y`./'
 damaged lone-capital-in-prose "has the ASCII token A in inline code" '/^| 𝑦 /a\
 | 𝐴 | any statement | `A` |

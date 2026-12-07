@@ -39,15 +39,17 @@ Applying a theorem to a goal means choosing a theorem whose conclusion matches t
 
 A goal closes when the theorem applied to it has no hypotheses, as `ax-1` does. A label such as `syl.1` is a hypothesis of the theorem being proved, so that goal is already given and its label is not a link. Each theorem applied has its own proof, which the tree does not expand.
 
-The root statement of each example is also drawn in the calculator's font. These images are renderings of the statement on a 96 by 64 pixel screen, enlarged four times.
+The proof screen shows one step of the tree at a time, shortens a long subgoal with an ellipsis and leaves out the spaces.
+
+Each example shows two screens of the app: the theorem screen and the proof screen that opens from it. To reach them, press `WINDOW` in a library's list and type the label, then `ZOOM`, the key under Why. [Finding a theorem](getting-started.md#finding-a-theorem) and [Why it holds](getting-started.md#why-it-holds) show the keys.
 
 ## 1. Every statement implies itself
 
 [`id`](../libraries/prop.md#id), propositional calculus library
 
-![id: the statement drawn in the calculator font](examples/id.png)
+![The theorem screen for id: the conclusion ⊢ (φ → φ) and no hypotheses.](examples/id-theorem.png)
 
-*A rendering of the statement in the calculator's font, not a screen capture.*
+![The proof screen for id: the goal ⊢ (φ → φ), by mpd, and subgoals 1 ⊢ (φ → (φ → φ)), selected, and 2 ⊢ (φ → ((φ → φ) → φ)).](examples/id-why.png)
 
 <!-- outline: id -->
 <ul class="tree" role="list" data-statement="|- ( ph -&gt; ph )">
@@ -72,9 +74,9 @@ Hypotheses:
 
 [`syl`](../libraries/prop.md#syl), propositional calculus library
 
-![syl: the statement drawn in the calculator font](examples/syl.png)
+![The theorem screen for syl: hypotheses 1 ⊢ (φ → ψ) and 2 ⊢ (ψ → χ), and the conclusion ⊢ (φ → χ).](examples/syl-theorem.png)
 
-*A rendering of the statement in the calculator's font, not a screen capture.*
+![The proof screen for syl: the goal ⊢ (φ → χ), by mpd, and subgoals 1 ⊢ (φ → ψ), selected, and 2 ⊢ (φ → (ψ → χ)).](examples/syl-why.png)
 
 <!-- outline: syl -->
 <ul class="tree" role="list" data-statement="|- ( ph -&gt; ch )">
@@ -102,9 +104,9 @@ Hypotheses:
 
 [`con3i`](../libraries/prop.md#con3i), propositional calculus library
 
-![con3i: the statement drawn in the calculator font](examples/con3i.png)
+![The theorem screen for con3i: hypothesis 1 ⊢ (φ → ψ) and the conclusion ⊢ (¬ψ → ¬φ).](examples/con3i-theorem.png)
 
-*A rendering of the statement in the calculator's font, not a screen capture.*
+![The proof screen for con3i: the goal ⊢ (¬ψ → ¬φ), by nsyl, and subgoals 1 ⊢ (¬ψ → ¬ψ), selected, and 2 ⊢ (φ → ψ).](examples/con3i-why.png)
 
 <!-- outline: con3i -->
 <ul class="tree" role="list" data-statement="|- ( -. ps -&gt; -. ph )">
@@ -129,9 +131,9 @@ Hypotheses:
 
 [`pm2.61i`](../libraries/prop.md#pm2.61i), propositional calculus library
 
-![pm2.61i: the statement drawn in the calculator font](examples/pm2.61i.png)
+![The theorem screen for pm2.61i: hypotheses 1 ⊢ (φ → ψ) and 2 ⊢ (¬φ → ψ), and the conclusion ⊢ ψ.](examples/pm2-61i-theorem.png)
 
-*A rendering of the statement in the calculator's font, not a screen capture.*
+![The proof screen for pm2.61i: the goal ⊢ ψ, by pm2.18i, and the subgoal 1 ⊢ (¬ψ → ψ), selected.](examples/pm2-61i-why.png)
 
 <!-- outline: pm2.61i -->
 <ul class="tree" role="list" data-statement="|- ps">
@@ -155,9 +157,9 @@ Not both `𝜑` and `𝜓` holds exactly when `𝜑` fails or `𝜓` fails.
 
 [`ianor`](../libraries/prop.md#ianor), propositional calculus library
 
-![ianor: the statement drawn in the calculator font](examples/ianor.png)
+![The theorem screen for ianor: the conclusion ⊢ (¬(φ ∧ ψ) ↔ (¬φ ∨ ¬ψ)) over two lines and no hypotheses.](examples/ianor-theorem.png)
 
-*A rendering of the statement in the calculator's font, not a screen capture.*
+![The proof screen for ianor: the goal ⊢ (¬(φ ∧ ψ) ↔ (¬φ ∨ ¬ψ)), by bitr3i, and subgoals 1 ⊢ ((φ → ...) ↔ ¬...), selected, and 2 ⊢ ((φ → ...) ↔ (... ∨ ...)).](examples/ianor-why.png)
 
 <!-- outline: ianor -->
 <ul class="tree" role="list" data-statement="|- ( -. ( ph /\ ps ) &lt;-&gt; ( -. ph \/ -. ps ) )">
@@ -182,9 +184,9 @@ Hypotheses:
 
 [`sstri`](../libraries/ring.md#sstri), ring theory library
 
-![sstri: the statement drawn in the calculator font](examples/sstri.png)
+![The theorem screen for sstri: hypotheses 1 ⊢ A ⊆ B and 2 ⊢ B ⊆ C, and the conclusion ⊢ A ⊆ C.](examples/sstri-theorem.png)
 
-*A rendering of the statement in the calculator's font, not a screen capture.*
+![The proof screen for sstri: the goal ⊢ A ⊆ C, by mp2, and subgoals 1 ⊢ A ⊆ B, selected, 2 ⊢ B ⊆ C and 3 ⊢ (A ⊆ B → (... → ...)).](examples/sstri-why.png)
 
 <!-- outline: sstri -->
 <ul class="tree" role="list" data-statement="|- A C_ C">
@@ -211,9 +213,9 @@ Hypotheses:
 
 [`grplid`](../libraries/ring.md#grplid), ring theory library
 
-![grplid: the statement drawn in the calculator font](examples/grplid.png)
+![The theorem screen for grplid: three hypotheses that name the set, the operation and the identity of G, and the conclusion ⊢ ((G ∈ Grp ∧ X ∈ B) → (0 + X) = X).](examples/grplid-theorem.png)
 
-*A rendering of the statement in the calculator's font, not a screen capture.*
+![The proof screen for grplid: the goal ⊢ ((G ∈ Grp ∧ X ∈ B) → (0 + X) = X), by sylan, and subgoals 1 ⊢ (G ∈ Grp → G ∈ Mnd), selected, and 2 ⊢ ((... ∧ ...) → ... = X).](examples/grplid-why.png)
 
 <!-- outline: grplid -->
 <ul class="tree" role="list" data-statement="|- ( ( G e. Grp /\ X e. B ) -&gt; ( .0. .+ X ) = X )">
@@ -245,9 +247,9 @@ Hypotheses:
 
 [`ringlz`](../libraries/ring.md#ringlz), ring theory library
 
-![ringlz: the statement drawn in the calculator font](examples/ringlz.png)
+![The theorem screen for ringlz: three hypotheses that name the set, the multiplication and the zero of R, and the conclusion ⊢ ((R ∈ Ring ∧ X ∈ B) → (0 · X) = 0).](examples/ringlz-theorem.png)
 
-*A rendering of the statement in the calculator's font, not a screen capture.*
+![The proof screen for ringlz: the goal ⊢ ((R ∈ Ring ∧ X ∈ B) → (0 · X) = 0), by sylan, and subgoals 1 ⊢ (R ∈ Ring → R ∈ Rng), selected, and 2 ⊢ ((... ∧ ...) → ... = 0).](examples/ringlz-why.png)
 
 <!-- outline: ringlz -->
 <ul class="tree" role="list" data-statement="|- ( ( R e. Ring /\ X e. B ) -&gt; ( .0. .x. X ) = .0. )">
