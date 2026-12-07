@@ -71,6 +71,8 @@ pub struct Account {
     pub calls: u32,
     pub interrupts: u32,
     pub moved: i32,
+    pub table: i32,
+    pub z80: i32,
     pub left: i32,
 }
 
@@ -82,8 +84,22 @@ impl Account {
             calls,
             interrupts,
             moved: 0,
+            table: 0,
+            z80: 0,
             left: 0,
         }
+    }
+
+    /// What the rig's status table adds to the window: one more entry in the OS's symbol table for each lookup, create and
+    /// delete the window makes.
+    pub const fn table(self, by: i32) -> Self {
+        Account { table: by, ..self }
+    }
+
+    /// What the Z80's status lookup adds to the window: ty_library at the enter, store_get_own and ty_status at each row,
+    /// step and Aply.
+    pub const fn z80(self, by: i32) -> Self {
+        Account { z80: by, ..self }
     }
 
     /// Adds a term the head spends beyond main's figure and the crossings that is accounted for.
@@ -116,7 +132,11 @@ impl Account {
         assert_eq!(interrupts, self.interrupts, "{what}: the interrupts taken");
         assert_eq!(
             i64::from(self.head) - i64::from(self.main),
-            i64::from(self.calls * CROSSING) + i64::from(self.moved) + i64::from(self.left),
+            i64::from(self.calls * CROSSING)
+                + i64::from(self.moved)
+                + i64::from(self.table)
+                + i64::from(self.z80)
+                + i64::from(self.left),
             "{what}: the head less main is the calls times {CROSSING}, the terms and what is left"
         );
         assert_eq!(cost, self.head, "{what}: T-states");
@@ -568,14 +588,16 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
         (
             "the view switch",
             switch,
-            Account::new(361_119, 376_447, 12, 7)
+            Account::new(361_119, 381_777, 12, 7)
+                .table(5_330)
                 .moved(order::AUTO_OR_VIEW + order::DRAW)
                 .left(12_277),
         ),
         (
             "a cursor move",
             step,
-            Account::new(44_531, 44_855, 1, 1)
+            Account::new(44_531, 45_921, 1, 1)
+                .table(1_066)
                 .moved(VIEW_CHECK)
                 .moved(order::HYPS_MOVE)
                 .left(21),
@@ -583,7 +605,8 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
         (
             "a page move",
             page,
-            Account::new(212_576, 213_066, 5, 6)
+            Account::new(212_576, 216_264, 5, 6)
+                .table(3_198)
                 .moved(SHAPE_NODE)
                 .moved(order::HYPS_SCROLL)
                 .left(-787),
@@ -596,7 +619,8 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
         (
             "CLEAR on the notice",
             back,
-            Account::new(417_393, 418_112, 12, 8)
+            Account::new(417_393, 423_442, 12, 8)
+                .table(5_330)
                 .moved(SHAPE_NODE)
                 .moved(order::DRAW)
                 .left(-2_399),

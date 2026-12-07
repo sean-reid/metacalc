@@ -186,44 +186,54 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
 /// accounted for. A replay that ends under the line makes the landing's check of the goal's bytes: two engine calls and
 /// about 10,000 T-states in `left`.
 const EXACT_ONE: [Account; 4] = [
-    Account::new(485_279, 643_063, 12, 12)
+    Account::new(485_279, 651_548, 12, 12)
+        .table(7_522)
+        .z80(963)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(2 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(151_289),
-    Account::new(229_718, 387_177, 11, 7)
+    Account::new(229_718, 390_375, 11, 7)
+        .table(3_198)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(2 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(151_212),
-    Account::new(408_053, 432_237, 14, 8)
+    Account::new(408_053, 436_501, 14, 8)
+        .table(4_264)
         .moved(order::UNDO + order::UNDO_REPLAY + order::LAND_VIEW + order::DRAW)
         .moved(SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(17_275),
-    Account::new(252_621, 275_957, 11, 4)
+    Account::new(252_621, 279_155, 11, 4)
+        .table(3_198)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(17_198),
 ];
 const EXACT_LONG: [Account; 4] = [
-    Account::new(3_558_682, 8_767_461, 42, 80)
+    Account::new(3_558_682, 8_846_068, 42, 82)
+        .table(66_476)
+        .z80(12_131)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(34 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(5_191_356),
-    Account::new(2_956_388, 8_230_616, 41, 70)
+    Account::new(2_956_388, 8_267_926, 41, 71)
+        .table(37_310)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(34 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(5_257_053),
-    Account::new(3_120_991, 8_030_088, 43, 72)
+    Account::new(3_120_991, 8_068_464, 43, 73)
+        .table(38_376)
         .moved(order::UNDO + order::UNDO_REPLAY + order::LAND_VIEW + order::DRAW)
         .moved(33 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(4_891_508),
-    Account::new(2_845_316, 7_819_339, 40, 67)
+    Account::new(2_845_316, 7_855_583, 40, 68)
+        .table(36_244)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(33 * SHAPE_NODE)
         .moved(ARITY_COPY)
@@ -237,26 +247,35 @@ const EXACT_LONG: [Account; 4] = [
 /// that window is 65,774 shorter and holds one interrupt less. The open's 77 is eg_start's try flag (22) and 55 not
 /// accounted for; the last call's 42 is a step's try flag (37) and 5 not accounted for.
 const IDLE_ONE: [Account; 3] = [
-    Account::new(256_921, 257_246, 1, 5)
+    Account::new(256_921, 262_533, 1, 5)
+        .table(4_324)
+        .z80(963)
         .moved(TRY_FLAG_START)
         .left(55),
     Account::new(0, 0, 0, 0),
     Account::new(0, 0, 0, 0),
 ];
 const IDLE_LONG: [Account; 3] = [
-    Account::new(485_529, 485_854, 1, 9)
+    Account::new(485_529, 526_085, 1, 10)
+        .table(28_100)
+        .z80(12_131)
         .moved(TRY_FLAG_START)
         .left(55),
-    Account::new(118_125, 52_351, 0, 1).left(-65_774),
-    Account::new(105_973, 106_263, 1, 1)
+    Account::new(118_125, 53_417, 0, 1)
+        .table(1_066)
+        .left(-65_774),
+    Account::new(105_973, 107_329, 1, 2)
+        .table(1_066)
         .moved(TRY_FLAG_STEP)
         .left(5),
 ];
 /// The final draw and the total of Try on a saved proof of one step and of the longest, measured. Both end at the first
 /// 2,000 T-state poll after the blit starts, so they are polled; the windows of `exact_saved` give the account of the total.
 /// The final draw is of a goal that holds an unknown, which main drew as the ellipsis row (94,466 and 205,046 there).
-const PARTS_ONE: [u32; 2] = [223_072, 579_034];
-const PARTS_LONG: [u32; 2] = [5_353_192, 8_780_437];
+/// The rig's status table adds 4,146 and 12,217 to the one step's final draw and total and the Z80 none (the poll's 95 and 170
+/// less); the longest's total takes the Z80's 12,131 of the open, 611 and 349 for each of 33 steps, and its table the rest.
+const PARTS_ONE: [u32; 2] = [227_123, 591_081];
+const PARTS_LONG: [u32; 2] = [5_353_192, 8_869_087];
 /// Undo by replay of the longest, measured at the same poll.
 const UNDO_LONG: u32 = 8_033_019;
 
@@ -418,10 +437,13 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
 /// The proofs of the sample and the measured median, p99 and worst of Try and of Undo. A replay is marked when its estimate
 /// passes 200 ms, and a replay that ends past the line when the bytes of the goal it lands on, drawn at 82 units each, take
 /// it over. Of the replays over 200 ms, Try's 2 unmarked are of 4 and 5 steps and land on no goal, Undo's 1 is of 3 steps and
-/// ends 275 T-states over the line; no replay under 150 ms shows the mark.
+/// ends 275 T-states over the line; no replay under 150 ms shows the mark. From 914,761, 4,586,036 and 12,750,168 for Try and
+/// 868,458 for Undo's median: the rig's status table adds 12,164, 58,294 and 145,185 to Try and 10,131 to Undo's median (the
+/// OS's lookups walk one more entry), the Z80 adds 1,925, 9,953 and 29,331 to Try, ty_library's 611 and 349 a step the scan
+/// takes, and nothing to Undo. The polled figures carry the poll's noise of up to about 1,500 either way.
 const PINS: (usize, [u32; 3], [u32; 3]) = (
     180,
-    [914_761, 4_586_036, 12_750_168],
-    [868_458, 4_296_881, 12_983_359],
+    [928_850, 4_654_283, 12_924_684],
+    [878_551, 4_296_881, 12_983_359],
 );
 const COUNTS: [usize; 8] = [50, 2, 1, 0, 55, 1, 2, 0];
