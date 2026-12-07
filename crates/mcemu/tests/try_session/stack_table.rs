@@ -309,7 +309,7 @@ pub const TABLE: &[Row] = &[
         1,
         [
             (32, "os[entry>try,try>entry]"),
-            (42, "os[entry>try,try>entry]"),
+            (46, "os[entry>try,try>entry]"),
         ],
     ),
     (

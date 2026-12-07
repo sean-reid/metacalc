@@ -144,9 +144,9 @@ twin!(
     the_scan_costs_what_it_prints_a_step
 );
 
-/// What a step of the scan spends where it asks store_get_own and not store_get: 349 T-states on the stub OS, 338 on the
-/// reference OS.
-const OWN_STEP_STUB: i32 = 349;
+/// What a step of the scan spends where it asks store_get_own and not store_get: 349 T-states on either OS, the lookup's 338
+/// and the step's own 11.
+const OWN_STEP: i32 = 349;
 
 /// The enter's figure is main's with the terms the head adds: the stub OS's create fills MCWORK's 864 more bytes, which the
 /// reference OS's does not, eg_start's try flag on both, the write of ts_lib and the scan's lookups. The 3 left over is the
@@ -154,49 +154,62 @@ const OWN_STEP_STUB: i32 = 349;
 const STUB_SCANS: [(u16, Account, Account); 3] = [
     (
         1,
-        Account::new(4_360, 4_709, 0).moved(OWN_STEP_STUB),
+        Account::new(4_360, 4_709, 0).moved(OWN_STEP),
         Account::new(270_231, 292_200, 1)
             .moved(MCWORK_FILL)
             .moved(TRY_FLAG_START)
-            .moved(TRY_LIB_STUB)
-            .moved(OWN_STEP_STUB)
+            .moved(TRY_LIB)
+            .moved(OWN_STEP)
             .left(3),
     ),
     (
         33,
-        Account::new(139_304, 150_821, 0).moved(33 * OWN_STEP_STUB),
+        Account::new(139_304, 150_821, 0).moved(33 * OWN_STEP),
         Account::new(427_191, 460_328, 1)
             .moved(MCWORK_FILL)
             .moved(TRY_FLAG_START)
-            .moved(TRY_LIB_STUB)
-            .moved(33 * OWN_STEP_STUB)
+            .moved(TRY_LIB)
+            .moved(33 * OWN_STEP)
             .left(3),
     ),
     (
         96,
-        Account::new(404_975, 438_479, 0).moved(96 * OWN_STEP_STUB),
+        Account::new(404_975, 438_479, 0).moved(96 * OWN_STEP),
         Account::new(732_632, 787_756, 1)
             .moved(MCWORK_FILL)
             .moved(TRY_FLAG_START)
-            .moved(TRY_LIB_STUB)
-            .moved(96 * OWN_STEP_STUB)
+            .moved(TRY_LIB)
+            .moved(96 * OWN_STEP)
             .left(3),
     ),
 ];
+/// The reference OS: the rig's status table does not enter these windows, so the Z80's terms are all of the difference.
 const REAL_SCANS: [(u16, Account, Account); 3] = [
     (
         1,
-        Account::new(7_268, 7_268, 0),
-        Account::new(162_812, 163_082, 1).moved(TRY_FLAG_START),
+        Account::new(7_268, 7_617, 0).moved(OWN_STEP),
+        Account::new(162_812, 164_045, 1)
+            .moved(TRY_FLAG_START)
+            .moved(TRY_LIB)
+            .moved(OWN_STEP)
+            .left(3),
     ),
     (
         33,
-        Account::new(235_268, 235_268, 0),
-        Account::new(412_828, 413_098, 1).moved(TRY_FLAG_START),
+        Account::new(235_268, 246_785, 0).moved(33 * OWN_STEP),
+        Account::new(412_828, 425_229, 1)
+            .moved(TRY_FLAG_START)
+            .moved(TRY_LIB)
+            .moved(33 * OWN_STEP)
+            .left(3),
     ),
     (
         96,
-        Account::new(684_143, 684_143, 0),
-        Account::new(872_950, 873_220, 1).moved(TRY_FLAG_START),
+        Account::new(684_143, 717_647, 0).moved(96 * OWN_STEP),
+        Account::new(872_950, 907_338, 1)
+            .moved(TRY_FLAG_START)
+            .moved(TRY_LIB)
+            .moved(96 * OWN_STEP)
+            .left(3),
     ),
 ];
