@@ -163,8 +163,9 @@ fn exists(path: &Path) -> Error {
 }
 
 /// Writes `bytes` to a temporary file in `dir` and publishes it as `NAME.8xv`, so a failure
-/// leaves nothing new and keeps whatever the target held. Without `overwrite` the target is
-/// never replaced, even by a file that appears while this runs.
+/// leaves nothing new and keeps whatever the target held. Without `overwrite` an existing target
+/// is refused; on a filesystem without hard links, one that appears just before the rename is
+/// replaced.
 pub fn publish(dir: &Path, name: &str, bytes: &[u8], overwrite: bool) -> Result<(), Error> {
     let path = target(dir, name);
     let temp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
