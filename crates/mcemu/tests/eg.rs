@@ -18,6 +18,8 @@ mod cost;
 mod exits;
 #[path = "eg/faults.rs"]
 mod faults;
+#[path = "eg/finish.rs"]
+mod finish;
 #[path = "eg/library.rs"]
 mod library;
 #[path = "eg/log.rs"]

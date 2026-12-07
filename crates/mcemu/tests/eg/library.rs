@@ -52,7 +52,7 @@ thread_local! {
 
 /// One theorem's own proof on both sides, goals in the order the screen offers them, the whole
 /// state compared after every step including the one a cap refuses.
-fn walk(both: &mut Both, db: &Database, root: Rc<ProofNode>, tally: &mut Tally) {
+pub fn walk(both: &mut Both, db: &Database, root: Rc<ProofNode>, tally: &mut Tally) {
     let label = both.label.clone();
     let mut todo: HashMap<u32, Rc<ProofNode>> = HashMap::from([(0, root)]);
     let mut after = None;

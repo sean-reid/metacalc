@@ -122,6 +122,21 @@ V_SETP              .equ 95
 V_CEG               .equ 97
 V_NEED              .equ 98
 V_RINDEX            .equ 99
+; The finish's variables. Bytes 23, 86 and 94 are its own: the state of a finish in progress, a flag that
+; is set only while eg_finish runs, and the verdict of the recheck. The others are scratch of eg_pass and
+; eg_apply that no step touches between the first call of a finish and its last.
+V_FSTATE            .equ 23
+V_FACT              .equ 86
+V_FIN               .equ 94
+V_FUNK              .equ V_ITEM_OFF
+V_FNEXT             .equ V_ITEM_OFF + 1
+V_FDUM              .equ V_ITEM_OFF + 2
+V_SPENT             .equ V_TOFF
+V_FASSIGN           .equ V_TLEN
+V_FNV               .equ V_NTREES
+V_FBACK             .equ V_OCC
+V_BUDGET            .equ V_BYTES
+V_LAST              .equ V_ANUM
 EG_LIVE             .equ $A5
 EG_SNAP_SAVED       .equ 1
 EG_SNAP_VALID       .equ 2

@@ -5,7 +5,7 @@ use mcemu::Stop;
 pub const EG: Image = Image {
     code: include_bytes!(concat!(env!("OUT_DIR"), "/eg_test.bin")),
     labels: include_str!(concat!(env!("OUT_DIR"), "/eg_test.lab")),
-    org: 0x3E00,
+    org: 0x3000,
 };
 
 /// Workspaces: wholly in bank B (the test image puts the reader's state at A900h, the driver's
@@ -15,7 +15,7 @@ pub const EG: Image = Image {
 pub const EG_FIXED_IMAGE: Image = Image {
     code: include_bytes!(concat!(env!("OUT_DIR"), "/eg_fixed_test.bin")),
     labels: include_str!(concat!(env!("OUT_DIR"), "/eg_fixed_test.lab")),
-    org: 0x3E00,
+    org: 0x3000,
 };
 
 pub const WS_BELOW: u16 = 0x8100;
