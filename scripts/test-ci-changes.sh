@@ -29,7 +29,7 @@ z80="emu app libraries site"
 expect nothing "" ""
 expect readme "" README.md
 expect gitignore "" .gitignore
-expect licence "installer" LICENSE
+expect licence "site installer" LICENSE
 expect favicon "docs site" docs/theme/favicon.svg
 expect book-config "docs site" docs/book.toml
 expect library-page "docs site" docs/src/libraries/prop.md
@@ -61,6 +61,9 @@ expect install-script "site installer" scripts/install.sh
 expect package-script "site installer" scripts/package-mcsend.sh
 expect links-script "site installer" scripts/check-mcsend-links.sh
 expect install-test "installer" scripts/test-install.sh
+expect notice-script "site" scripts/make-notice.sh
+expect publish-script "site" scripts/publish-release.sh
+expect publish-test "site" scripts/test-publish-release.sh
 expect release-workflow "site installer" .github/workflows/release-please.yml
 expect new-crate "rust audit" crates/mcnew/src/main.rs
 expect kernel "$z80" kernel/init.inc

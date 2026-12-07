@@ -3,7 +3,8 @@
 # Checks that release-please-config.json rewrites the workspace version in Cargo.toml and the
 # version of every crate under crates/ in Cargo.lock, so a new crate cannot keep an old version.
 # Also checks that the release workflow builds what install.sh downloads: the same platforms, the
-# same package and app names, SHA256SUMS, and every action pinned by commit.
+# same package and app names, SHA256SUMS, and every action pinned by commit. The release is made as a
+# draft with its tag, and the publish job goes through publish-release.sh.
 # shellcheck disable=SC2016
 set -eu
 
@@ -23,6 +24,12 @@ for manifest in "$root"/crates/*/Cargo.toml; do
 		status=1
 	}
 done
+for key in draft force-tag-creation; do
+	grep -qF "\"$key\": true" "$config" || {
+		echo "test-release-config: $config does not set $key, so a release would be public before its files are" >&2
+		status=1
+	}
+done
 [ $status -ne 0 ] || echo "ok release-config"
 
 workflow=$root/.github/workflows/release-please.yml
@@ -36,10 +43,11 @@ asked=$(sed -n 's/^builds="\(.*\)"$/\1/p' "$install" | tr ' ' '\n' | sort | tr '
 [ -n "$built" ] && [ "$built" = "$asked" ] || bad "the workflow builds '$built' but install.sh asks for '$asked'"
 grep -qF "mcsend-\$tag-\$os-\$arch" "$install" || bad "install.sh does not name the package mcsend-\$tag-\$os-\$arch"
 grep -qF "name=mcsend-\$tag-\$os-\$arch" "$package" || bad "package-mcsend.sh does not name the package mcsend-\$tag-\$os-\$arch"
-for asset in metacalc.8xk SHA256SUMS; do
-	for file in "$install" "$workflow"; do
-		grep -qF "$asset" "$file" || bad "$asset is not named in $file"
-	done
+for file in "$install" "$workflow"; do
+	grep -qF metacalc.8xk "$file" || bad "metacalc.8xk is not named in $file"
+done
+for file in "$install" "$root/scripts/publish-release.sh"; do
+	grep -qF SHA256SUMS "$file" || bad "SHA256SUMS is not named in $file"
 done
 grep -qF 'cargo build --release --locked -p mcsend' "$workflow" || bad "the release workflow does not build mcsend with --release --locked"
 grep -qF 'scripts/package-mcsend.sh' "$workflow" || bad "the release workflow does not call package-mcsend.sh"
@@ -54,7 +62,10 @@ grep -qF 'workflow_dispatch:' "$workflow" || bad "the release workflow has no wo
 grep -qF 'required: true' "$workflow" || bad "the dispatch tag input is not required"
 [ "$(count 'TAG: ${{ inputs.tag || needs.release-please.outputs.tag_name }}')" -eq "$njobs" ] || bad "every job after release-please must take its tag from the same expression"
 [ "$(grep -cE 'needs\.release-please\.outputs\.tag_name|inputs\.tag' "$workflow")" -eq "$njobs" ] || bad "a tag is read somewhere other than the shared TAG expression"
-grep -qF 'gh release upload "$TAG" --clobber' "$workflow" || bad "the upload does not use --clobber"
+grep -qF 'sh scripts/publish-release.sh "$TAG"' "$workflow" || bad "the publish job does not call publish-release.sh with the shared tag"
+grep -qF 'gh release upload "$tag" --clobber' "$root/scripts/publish-release.sh" || bad "the upload does not use --clobber"
+grep -qF 'scripts/make-notice.sh' "$workflow" || bad "the release workflow does not make the notice"
+grep -qF 'metacalc-NOTICE.txt' "$workflow" || bad "the notice is not named metacalc-NOTICE.txt in the workflow"
 awk '
 	/^ *(- )?run:/ { match($0, /^ */); indent = RLENGTH; if ($0 ~ /\$\{\{/) bad = 1; inrun = ($0 ~ /\|$/); next }
 	inrun { match($0, /^ */); if (RLENGTH <= indent) inrun = 0; else if ($0 ~ /\$\{\{/) bad = 1 }
