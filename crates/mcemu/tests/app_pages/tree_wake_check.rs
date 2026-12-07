@@ -1,5 +1,6 @@
 //! What a power down does to the blocks the app keeps in saveSScreen, and what the first key after it puts back. The addresses
-//! and sizes come from the build's label file.
+//! and sizes come from the build's label file. On the stub the blocks' change is made by the test's own pattern, so the stub half
+//! shows the wake and not what the OS writes.
 
 use crate::realos::BASE;
 use crate::shellrig::*;
