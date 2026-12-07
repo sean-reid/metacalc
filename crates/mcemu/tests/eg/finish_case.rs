@@ -211,7 +211,13 @@ impl Case<'_> {
             fixed_before[..2],
             "{label}: the base word"
         );
-        self.kept(&label, &before, &after, left);
+        let shape = Shape {
+            unbound: self.unbound,
+            left,
+            leaves: self.unbound > 0,
+            rechecked: left == 0,
+        };
+        kept(&label, &before, &after, shape);
         Done {
             run,
             assigns: self.model.assigns,
@@ -234,102 +240,120 @@ impl Case<'_> {
         );
         most
     }
+}
 
-    /// The bytes the finish may change and the ones it may not.
-    fn kept(&self, label: &str, before: &[u8], after: &[u8], left: usize) {
-        let tables = tables();
-        let range = |name: &str| tables.iter().find(|t| t.0 == name).unwrap().1.clone();
-        for name in KEPT {
-            let r = range(name);
-            assert!(before[r.clone()] == after[r], "{label}: {name} changed");
-        }
-        let allowed = scratch_bytes();
-        let vars = range("EG_VARS");
-        let changed: Vec<usize> = vars.clone().filter(|&i| before[i] != after[i]).collect();
-        let stray: Vec<&usize> = changed.iter().filter(|i| !allowed.contains(i)).collect();
-        assert!(
-            stray.is_empty(),
-            "{label}: variable bytes {stray:?} changed and are not the finish's"
+/// What a finish did, for `kept`: `unbound` unknowns were unbound at the start and `left` are
+/// after it, `leaves` is whether the setup got as far as writing the leaves and `rechecked`
+/// whether the recheck emptied EG_DONE.
+#[derive(Clone, Copy)]
+pub struct Shape {
+    pub unbound: usize,
+    pub left: usize,
+    pub leaves: bool,
+    pub rechecked: bool,
+}
+
+/// The bytes the finish may change and the ones it may not, between the workspace `before` a
+/// finish and `after` it.
+pub fn kept(label: &str, before: &[u8], after: &[u8], shape: Shape) {
+    let Shape {
+        unbound,
+        left,
+        leaves,
+        rechecked,
+    } = shape;
+    let tables = tables();
+    let range = |name: &str| tables.iter().find(|t| t.0 == name).unwrap().1.clone();
+    for name in KEPT {
+        let r = range(name);
+        assert!(before[r.clone()] == after[r], "{label}: {name} changed");
+    }
+    let allowed = scratch_bytes();
+    let vars = range("EG_VARS");
+    let changed: Vec<usize> = vars.clone().filter(|&i| before[i] != after[i]).collect();
+    let stray: Vec<&usize> = changed.iter().filter(|i| !allowed.contains(i)).collect();
+    assert!(
+        stray.is_empty(),
+        "{label}: variable bytes {stray:?} changed and are not the finish's"
+    );
+    for name in ["V_FSTATE", "V_FACT", "V_TRAIL"] {
+        assert_eq!(after[k(name)], 0, "{label}: {name} at the end");
+    }
+    let unk = range("EG_UNK");
+    let nunk = usize::from(before[k("V_NUNK")]);
+    let (mut bound, mut unbound_before) = (0, 0);
+    for id in 0..255 {
+        let at = unk.start + 3 * id;
+        assert_eq!(
+            before[at + 2],
+            after[at + 2],
+            "{label}: unknown {id}'s variable"
         );
-        for name in ["V_FSTATE", "V_FACT", "V_TRAIL"] {
-            assert_eq!(after[k(name)], 0, "{label}: {name} at the end");
-        }
-        let unk = range("EG_UNK");
-        let nunk = usize::from(before[k("V_NUNK")]);
-        let (mut bound, mut unbound_before) = (0, 0);
-        for id in 0..255 {
-            let at = unk.start + 3 * id;
+        let (was, now) = (
+            u16::from_le_bytes([before[at], before[at + 1]]),
+            u16::from_le_bytes([after[at], after[at + 1]]),
+        );
+        if id >= nunk || was != 0 {
             assert_eq!(
-                before[at + 2],
-                after[at + 2],
-                "{label}: unknown {id}'s variable"
+                was, now,
+                "{label}: unknown {id} was not the finish's to change"
             );
-            let (was, now) = (
-                u16::from_le_bytes([before[at], before[at + 1]]),
-                u16::from_le_bytes([after[at], after[at + 1]]),
-            );
-            if id >= nunk || was != 0 {
-                assert_eq!(
-                    was, now,
-                    "{label}: unknown {id} was not the finish's to change"
-                );
-                continue;
-            }
-            unbound_before += 1;
-            let leaf = usize::from(now).checked_sub(k("EG_LENS"));
-            match leaf {
-                _ if now == 0 => {}
-                Some(var) if var < LEAVES => {
-                    bound += 1;
-                    assert_eq!(
-                        after[k("EG_LENS") + var],
-                        0x80 + var as u8,
-                        "{label}: the leaf of {var}"
-                    );
-                }
-                _ => panic!("{label}: unknown {id} bound to {now}, not a leaf"),
-            }
+            continue;
         }
-        assert_eq!(
-            unbound_before, self.unbound,
-            "{label}: unknowns unbound at the start"
-        );
-        assert_eq!(
-            bound,
-            unbound_before - left,
-            "{label}: unknowns the finish bound"
-        );
-        let lens = range("EG_LENS");
-        let tail = lens.start + LEAVES..lens.end;
-        assert!(
-            before[tail.clone()] == after[tail],
-            "{label}: EG_LENS past the leaves"
-        );
-        if unbound_before > 0 {
-            for var in 0..LEAVES {
+        unbound_before += 1;
+        let leaf = usize::from(now).checked_sub(k("EG_LENS"));
+        match leaf {
+            _ if now == 0 => {}
+            Some(var) if var < LEAVES => {
+                bound += 1;
                 assert_eq!(
-                    after[lens.start + var],
+                    after[k("EG_LENS") + var],
                     0x80 + var as u8,
-                    "{label}: leaf {var}"
+                    "{label}: the leaf of {var}"
                 );
             }
-        } else {
-            assert!(
-                before[lens.clone()] == after[lens],
-                "{label}: EG_LENS with nothing to bind"
+            _ => panic!("{label}: unknown {id} bound to {now}, not a leaf"),
+        }
+    }
+    assert_eq!(
+        unbound_before, unbound,
+        "{label}: unknowns unbound at the start"
+    );
+    assert_eq!(
+        bound,
+        unbound_before - left,
+        "{label}: unknowns the finish bound"
+    );
+    let lens = range("EG_LENS");
+    let tail = lens.start + LEAVES..lens.end;
+    assert!(
+        before[tail.clone()] == after[tail],
+        "{label}: EG_LENS past the leaves"
+    );
+    if leaves {
+        for var in 0..LEAVES {
+            assert_eq!(
+                after[lens.start + var],
+                0x80 + var as u8,
+                "{label}: leaf {var}"
             );
         }
-        let done = range("EG_DONE");
-        if left > 0 {
-            assert!(
-                before[done.clone()] == after[done],
-                "{label}: EG_DONE after a finish that left unknowns"
-            );
-        } else {
-            assert!(
-                after[done].iter().all(|&b| b == 0),
-                "{label}: EG_DONE after the recheck"
-            );
-        }
+    } else {
+        assert!(
+            before[lens.clone()] == after[lens],
+            "{label}: EG_LENS before the setup writes it"
+        );
+    }
+    let done = range("EG_DONE");
+    if rechecked {
+        assert!(
+            after[done].iter().all(|&b| b == 0),
+            "{label}: EG_DONE after the recheck"
+        );
+    } else {
+        assert!(
+            before[done.clone()] == after[done],
+            "{label}: EG_DONE as it was"
+        );
     }
 }

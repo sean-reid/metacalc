@@ -1,0 +1,135 @@
+//! The fixtures of the finish's boundaries: sources small enough to say what the finish must do,
+//! and the helpers that run them on both sides.
+
+use crate::finish_case::{Case, ended};
+use crate::mirror::Mirror;
+use crate::oracle::Both;
+use crate::rig::*;
+use crate::support::*;
+use mcedit::{Act, Catalog};
+use mcpack::mm::{Database, Grammar};
+
+/// A source parsed, packed and mirrored for the rest of the run.
+pub struct Fx {
+    pub db: &'static Database,
+    pub bytes: Vec<u8>,
+    pub mirror: Mirror<'static>,
+}
+
+pub fn fx(src: &str) -> Fx {
+    let db: &'static Database = Box::leak(Box::new(parse(src)));
+    let bytes = pack_all(db);
+    let grammar: &'static Grammar<'static> =
+        Box::leak(Box::new(Grammar::new(db, &[("|-", "wff")]).unwrap()));
+    let catalog = Catalog::new(db, grammar, crc(&bytes));
+    let mirror = Mirror::new(db, catalog, &bytes);
+    Fx { db, bytes, mirror }
+}
+
+impl Fx {
+    pub fn eg(&self, base: u16) -> Eg {
+        Eg::new(&self.bytes, base)
+    }
+
+    /// `theorem` started on `eg` and the steps taken on both sides, every table compared after
+    /// each, the model's finish off.
+    pub fn both(&self, eg: Eg, theorem: &str, steps: &[(u32, &str)]) -> Both<'static, '_> {
+        let mut both = Both::start_in(eg, &self.mirror, theorem).unwrap();
+        both.thorough = false;
+        for &(goal, label) in steps {
+            let act = Act::Apply(self.db.find(label).unwrap());
+            both.taken(goal, act, &format!("{theorem} {label}"));
+        }
+        both
+    }
+
+    /// The steps taken and the end state saved, with a mark left in EG_DONE past every condition
+    /// that no check may disturb.
+    pub fn ended(&self, eg: Eg, theorem: &str, steps: &[(u32, &str)]) -> Case<'static> {
+        let mut both = self.both(eg, theorem, steps);
+        seed_done(&mut both.eg);
+        ended(both).unwrap_or_else(|_| panic!("{theorem}: a goal is left open"))
+    }
+}
+
+/// The last bit of EG_DONE, a condition the fixtures never reach: a finish that empties EG_DONE
+/// clears it and one that restores EG_DONE keeps it.
+pub fn seed_done(eg: &mut Eg) {
+    let last = k("EG_DONE") + k("EG_DONE_SIZE") - 1;
+    eg.rig.poke(eg.base + last as u16, &[0x80]);
+}
+
+/// eg_finish started with `budget` and called again until it answers anything but EG_MORE: that
+/// answer and the calls made.
+pub fn finish_end(eg: &mut Eg, budget: u16) -> (Out, usize) {
+    for call in 0..100_000 {
+        let mut regs = eg.regs(u8::from(call == 0), 0x5A5A);
+        regs.bc = budget;
+        regs.de = 0x5A5A;
+        let out = eg.call("EG_FINISH", regs);
+        if out.status() != MORE {
+            return (out, call + 1);
+        }
+    }
+    panic!("a finish that does not end");
+}
+
+/// The engine's cap of assigns, `ld de,400` before the compare in eg_finish, written as `cap` in the image.
+pub fn patch_cap(eg: &mut Eg, cap: u16) {
+    let at = [0x11, 0x90, 0x01, 0xB7, 0xED, 0x52, 0x3E, SEARCH];
+    let hits: Vec<usize> = EG
+        .code
+        .windows(at.len())
+        .enumerate()
+        .filter(|w| w.1 == at)
+        .map(|w| w.0)
+        .collect();
+    assert_eq!(hits.len(), 1, "the compare with the cap is found once");
+    let addr = usize::from(EG.org) + hits[0] + 1;
+    let bytes = cap.to_le_bytes();
+    if addr < 0x4000 {
+        eg.rig.m.load_flash(0, addr, &bytes);
+    } else {
+        eg.rig
+            .m
+            .load_flash(mcemu::FLASH_TEST_PAGE, addr - 0x4000, &bytes);
+    }
+}
+
+/// A fixture: `extra` more variables of wff, an assertion `ax` whose one hypothesis joins two
+/// variables by a distinct pair, `axv` that closes it leaving two unknowns, and the theorems
+/// `t` (whose proof names the two as dummies, so the pair is in its second list), `tn` (which
+/// has no pair of its own) and `to` (which `cut` and `axv` finish at the first choice).
+pub fn src(extra: usize) -> String {
+    let more: String = (0..extra).map(|i| format!(" v{i}")).collect();
+    let floats: String = (0..extra)
+        .map(|i| format!("wv{i} $f wff v{i} $.\n"))
+        .collect();
+    format!(
+        "
+$c ( ) -> wff |- $.
+$v ph ps ch th{more} $.
+wph $f wff ph $.
+wps $f wff ps $.
+wch $f wff ch $.
+wth $f wff th $.
+{floats}wi $a wff ( ph -> ps ) $.
+axv $a |- ( ph -> ps ) $.
+${{
+  $d ps ch $.
+  ax.1 $e |- ( ps -> ch ) $.
+  ax $a |- ( ph -> ph ) $.
+$}}
+${{
+  $d ps ch $.
+  t $p |- ( ph -> ph ) $= wph wps wch wps wch axv ax $.
+$}}
+tn $p |- ( ph -> ph ) $= wph wps wch wps wch axv ax $.
+${{
+  cut.1 $e |- ( ph -> ps ) $.
+  cut $a |- ( ph -> ch ) $.
+$}}
+to $p |- ( th -> th ) $= wth wth wth wth wth axv cut $.
+"
+    )
+}

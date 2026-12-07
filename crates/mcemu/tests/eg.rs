@@ -22,6 +22,10 @@ mod faults;
 mod finish;
 #[path = "eg/finish_case.rs"]
 mod finish_case;
+#[path = "eg/finish_fix.rs"]
+mod finish_fix;
+#[path = "eg/finish_fx.rs"]
+mod finish_fx;
 #[path = "eg/finish_libs.rs"]
 mod finish_libs;
 #[path = "eg/finish_probe.rs"]

@@ -60,6 +60,7 @@ pub const CAP_CONDS: u8 = 99;
 pub const NO_SESSION: u8 = 100;
 pub const NO_TERM: u8 = 101;
 pub const NO_SNAP: u8 = 102;
+pub const SEARCH: u8 = 103;
 
 /// Where the tests put lib_scan's block, in bank B clear of the reader's state at A900h.
 pub const SCAN_BLOCK: u16 = 0xA200;
