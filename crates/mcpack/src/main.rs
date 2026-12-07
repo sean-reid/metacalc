@@ -50,7 +50,8 @@ enum Command {
     Spell,
     /// Pack what the given theorems depend on into a library and check it
     ///
-    /// A database that includes files is refused: a library comes from the one file named.
+    /// A database that includes files is refused: a library comes from the one file named. So is
+    /// one whose syntax axiom has a `$d` pair, which the proof editor does not check.
     Pack {
         database: PathBuf,
         /// Labels of the theorems to keep

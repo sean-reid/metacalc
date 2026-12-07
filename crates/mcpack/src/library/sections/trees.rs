@@ -126,6 +126,18 @@ pub(super) fn prepare(
     let Ok(grammar) = Grammar::new(db, &[PROVABLE]) else {
         return Ok(None);
     };
+    for &id in assertions {
+        let stmt = db.stmt(id);
+        if let Some(&(a, b)) = stmt.frame.dv.first().filter(|_| grammar.is_syntax(id)) {
+            return Err(PackError::SyntaxDistinct {
+                axiom: stmt.label.clone(),
+                vars: (
+                    db.syms[a as usize].name.clone(),
+                    db.syms[b as usize].name.clone(),
+                ),
+            });
+        }
+    }
     let mut parsed: Vec<Vec<Option<std::rc::Rc<Parsed>>>> = Vec::with_capacity(assertions.len());
     let mut used: BTreeSet<u16> = BTreeSet::new();
     for &id in assertions {

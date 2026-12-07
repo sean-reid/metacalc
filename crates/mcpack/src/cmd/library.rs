@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 fn pack_checked(db: &Database, kept: &[StmtId], output: &Path) -> Result<ExitCode, ExitCode> {
-    let bytes = library::pack(db, kept).map_err(|e| fail(format_args!("{e:?}")))?;
+    let bytes = library::pack(db, kept).map_err(fail)?;
     let assertions = check(&bytes).map_err(fail)?;
     std::fs::write(output, &bytes)
         .map_err(|e| unusable(format_args!("{}: {e}", output.display())))?;

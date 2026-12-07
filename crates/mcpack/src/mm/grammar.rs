@@ -162,11 +162,8 @@ impl<'a> Grammar<'a> {
             by_var: HashMap::new(),
         };
         for stmt in 0..grammar.db().stmts.len() as StmtId {
-            let (kind, typecode) = {
-                let s = grammar.db().stmt(stmt);
-                (s.kind, s.expr[0])
-            };
-            if kind != Kind::Axiom || grammar.provable.iter().any(|&(from, _)| from == typecode) {
+            let typecode = grammar.db().stmt(stmt).expr[0];
+            if !grammar.is_syntax(stmt) {
                 continue;
             }
             let body = grammar.rule_body(stmt).ok_or_else(|| {
@@ -181,6 +178,12 @@ impl<'a> Grammar<'a> {
         }
         grammar.check_left_recursion()?;
         Ok(grammar)
+    }
+
+    /// Whether the statement is an axiom of a typecode that is not provable: a rule of the grammar.
+    pub fn is_syntax(&self, stmt: StmtId) -> bool {
+        let s = self.db().stmt(stmt);
+        s.kind == Kind::Axiom && !self.provable.iter().any(|&(from, _)| from == s.expr[0])
     }
 
     fn rule_body(&self, stmt: StmtId) -> Option<Vec<Part>> {

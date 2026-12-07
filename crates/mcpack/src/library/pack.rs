@@ -26,6 +26,24 @@ pub enum PackError {
     NoGlyphs(String),
     /// The statement's expression needs a syntax axiom the library leaves out because it is declared at or after the cut.
     SyntaxAfterCut { statement: String, axiom: String },
+    /// The syntax axiom has a mandatory `$d` pair, which the proof editor does not check.
+    SyntaxDistinct {
+        axiom: String,
+        vars: (String, String),
+    },
+}
+
+impl std::fmt::Display for PackError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PackError::SyntaxDistinct { axiom, vars } => write!(
+                f,
+                "the syntax axiom {axiom} has the distinct variable condition {} {}, which the proof editor does not check; a library for the editor cannot carry it",
+                vars.0, vars.1
+            ),
+            other => write!(f, "{other:?}"),
+        }
+    }
 }
 
 /// A proof step before the reference list is ordered.
