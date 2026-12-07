@@ -74,15 +74,16 @@ pub fn step_counting(m: &mut Machine, handled: &mut Handled) {
     }
 }
 
-/// `step_counting` that also reports whether `at` was reached: an interrupt accepted at the end of the step that lands on
-/// `at` runs its handler and returns to `at`, which is then the next instruction and not yet executed.
-pub fn step_counting_to(m: &mut Machine, at: u16, handled: &mut Handled) -> bool {
+/// `step_counting` that also reports whether `at` was reached with the stack pointer at `sp`: an interrupt accepted at
+/// the end of the step that lands on `at` runs its handler and returns to `at`, which is then the next instruction and
+/// not yet executed. The same address reached with a deeper stack is another call's and does not end the window.
+pub fn step_counting_to(m: &mut Machine, at: u16, sp: u16, handled: &mut Handled) -> bool {
     loop {
         if m.run_to(BASE, 0x4000, 1) != Reached::Vector38 {
-            return m.pc() == at;
+            return m.pc() == at && m.regs().sp == sp;
         }
         through_handler(m, handled);
-        if m.pc() == at {
+        if m.pc() == at && m.regs().sp == sp {
             return true;
         }
     }
@@ -159,7 +160,7 @@ fn a_step_that_lands_on_the_target_with_an_interrupt_pending_stops_there() {
     m.restore(&before);
     let mut handled = Handled::default();
     assert!(
-        step_counting_to(m, lands, &mut handled),
+        step_counting_to(m, lands, sp + 2, &mut handled),
         "the target is reached"
     );
     assert_eq!(
@@ -172,4 +173,23 @@ fn a_step_that_lands_on_the_target_with_an_interrupt_pending_stops_there() {
     step_counting(m, &mut handled);
     assert_eq!(handled.taken, 1, "the same interrupt");
     assert_ne!(m.pc(), lands, "step_counting goes past the target");
+}
+
+/// The target address reached with the stack deeper than the one asked for, after a handler ran, does not end the window.
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn the_target_reached_with_a_deeper_stack_does_not_end_the_window() {
+    let (mut w, before, _, _) = the_step_that_takes_an_interrupt();
+    let m = w.list.run.m();
+    let sp = m.regs().sp;
+    let pushed = crate::try_use::ram_pages(m, sp, 2);
+    let lands = u16::from_le_bytes([pushed[0], pushed[1]]);
+    m.restore(&before);
+    let mut handled = Handled::default();
+    assert!(
+        !step_counting_to(m, lands, sp + 4, &mut handled),
+        "the target at a deeper stack is not the return"
+    );
+    assert_eq!(handled.taken, 1, "the handler ran at the address");
+    assert_ne!(m.pc(), lands, "the step went on past the address");
 }

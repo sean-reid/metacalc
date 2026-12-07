@@ -75,10 +75,12 @@ fn list_head(list: &mut Lister) -> Option<u16> {
     Some(u16::from_le_bytes([work[at], work[at + 1]]))
 }
 
-/// Steps the machine until the instruction at `ret`, in RAM where the far call's trampoline returns to, is next.
+/// Steps the machine until the instruction at `ret`, in RAM where the far call's trampoline returns to, is next with the
+/// return address popped. Called at the entry of the callee, with the return address on top of the stack.
 fn through_call(m: &mut mcemu::Machine, ret: u16, handled: &mut Handled) -> bool {
+    let after = m.regs().sp + 2;
     for _ in 0..20_000_000 {
-        if step_counting_to(m, ret, handled) {
+        if step_counting_to(m, ret, after, handled) {
             return true;
         }
     }
