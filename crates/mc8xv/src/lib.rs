@@ -36,7 +36,8 @@ const COMMENT: &[u8] = b"metacalc saved proof";
 /// The smallest file: the header, the length word and the checksum, with no entry.
 pub const MIN_FILE: usize = ENTRIES_AT + SUM_LEN;
 
-/// What the file holds: the AppVar's name, the number in it, and its bytes after the size word.
+/// What the file holds: the AppVar's name, the number in it, its bytes after the size word, and
+/// the version byte and archive flag of its header.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppVar {
     pub name: String,
@@ -151,7 +152,7 @@ impl fmt::Display for FileError {
 
 impl std::error::Error for FileError {}
 
-/// Why `write_appvar` cannot make a file.
+/// Why `write_appvar` and `write_appvar_as` cannot make a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WriteError {
     /// The name is empty, not ASCII or over 8 bytes.
