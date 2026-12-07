@@ -31,14 +31,40 @@ fn the_three_fixtures_finish_as_the_model_pins_them() {
     both_interrupt_states(|| fixtures_finish(&f));
 }
 
+/// A fixture's steps, what the model's finish makes of them and the unknowns' terms after it.
+struct Pin {
+    theorem: &'static str,
+    steps: [(u32, &'static str); 2],
+    assigns: usize,
+    backups: usize,
+    left: usize,
+    terms: &'static [&'static str],
+}
+
 fn fixtures_finish(f: &Fx) {
     assert_eq!(f.mirror.variables[..4], ["ph", "ps", "ch", "th"]);
-    let cases: [(&str, [(u32, &str); 2], (usize, usize), usize, &[&str]); 3] = [
-        ("t", STEPS, (9, 1), 0, &["ph", "ps", "ch", "ps", "ch"]),
-        ("tn", STEPS, (20, 4), 2, &["ph", "?3", "?4", "?3", "?4"]),
-        ("to", [(0, "cut"), (1, "axv")], (1, 0), 0, &["th"; 5]),
+    let pin = |theorem, steps, (assigns, backups), left, terms| Pin {
+        theorem,
+        steps,
+        assigns,
+        backups,
+        left,
+        terms,
+    };
+    let cases = [
+        pin("t", STEPS, (9, 1), 0, &["ph", "ps", "ch", "ps", "ch"][..]),
+        pin("tn", STEPS, (20, 4), 2, &["ph", "?3", "?4", "?3", "?4"][..]),
+        pin("to", [(0, "cut"), (1, "axv")], (1, 0), 0, &["th"; 5][..]),
     ];
-    for (theorem, steps, (assigns, backups), left, terms) in cases {
+    for Pin {
+        theorem,
+        steps,
+        assigns,
+        backups,
+        left,
+        terms,
+    } in cases
+    {
         for budget in [128, 1] {
             let mut case = f.ended(f.eg(WS_ABOVE), theorem, &steps);
             let label = format!("{theorem} at {budget}");
@@ -58,7 +84,7 @@ fn fixtures_finish(f: &Fx) {
                 (assigns, backups, left, u8::from(left == 0)),
                 "{label}"
             );
-            let want: Vec<Vec<u8>> = terms.iter().map(|t| leaf(&f, t)).collect();
+            let want: Vec<Vec<u8>> = terms.iter().map(|t| leaf(f, t)).collect();
             let eg = &mut case.eg;
             assert_eq!(unknowns(eg, 5), want, "{label}: the unknowns' terms");
             assert_eq!(

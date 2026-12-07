@@ -40,7 +40,12 @@ pub struct Totals {
 }
 
 /// The theorem's own proof driven to its end on both sides with nothing compared on the way.
-pub fn walked<'a>(eg: Eg, db: &Database, mirror: &Mirror<'a>, label: &str) -> Result<Case<'a>, Eg> {
+pub fn walked<'a>(
+    eg: Eg,
+    db: &Database,
+    mirror: &Mirror<'a>,
+    label: &str,
+) -> Result<Case<'a>, Box<Eg>> {
     let root = proof_tree(db, db.find(label).unwrap()).unwrap();
     let mut both = Both::start_in(eg, mirror, label).unwrap();
     both.thorough = false;
@@ -69,7 +74,7 @@ pub fn finish_library(name: &str, base: u16) -> Totals {
         match walked(eg, &db, &mirror, &label) {
             Err(back) => {
                 totals.stopped += 1;
-                eg = back;
+                eg = *back;
             }
             Ok(mut case) => {
                 add(&mut totals, &mut case, &mirror);

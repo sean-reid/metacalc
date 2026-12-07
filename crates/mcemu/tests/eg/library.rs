@@ -233,7 +233,7 @@ pub fn sweep_with(
 /// The finish of the proof just walked, when it reaches no open goal, compared with the model's.
 fn finishing(both: Both, mirror: &Mirror, tally: &mut Tally) -> Eg {
     match ended(both) {
-        Err(eg) => eg,
+        Err(eg) => *eg,
         Ok(mut case) => {
             let done = case.run(mirror, 128);
             tally.finishes += 1;

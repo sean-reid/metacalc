@@ -126,13 +126,13 @@ pub struct Case<'a> {
 /// The theorem's proof driven to its end on both sides with the model's finish off, and the model's
 /// finish run on a second trial opened from the saved log. Err hands the machine back when the
 /// proof is refused before its end or leaves a goal open.
-pub fn ended<'a>(both: Both<'a, '_>) -> Result<Case<'a>, Eg> {
+pub fn ended<'a>(both: Both<'a, '_>) -> Result<Case<'a>, Box<Eg>> {
     let session = both.trial.session();
     let open = (0..session.goal_count() as u32)
         .filter(|&g| session.goal(g).unwrap().state == GoalState::Open)
         .count();
     if open > 0 {
-        return Err(both.eg);
+        return Err(Box::new(both.eg));
     }
     let saved = both.trial.save(both.screen);
     Ok(Case::new(both.eg, both.label, &both.mirror.catalog, &saved))
