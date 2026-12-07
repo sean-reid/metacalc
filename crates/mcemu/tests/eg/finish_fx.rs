@@ -6,7 +6,7 @@ use crate::mirror::Mirror;
 use crate::oracle::Both;
 use crate::rig::*;
 use crate::support::*;
-use mcedit::{Act, Catalog};
+use mcedit::{Act, Catalog, Trial};
 use mcpack::mm::{Database, Grammar};
 
 /// A source parsed, packed and mirrored for the rest of the run.
@@ -49,6 +49,73 @@ impl Fx {
         let mut both = self.both(eg, theorem, steps);
         seed_done(&mut both.eg);
         ended(both).unwrap_or_else(|_| panic!("{theorem}: a goal is left open"))
+    }
+}
+
+impl Fx {
+    /// `theorem` started and its steps taken on a machine whose workspace is at `base`, nothing
+    /// else on the way compared, and the model's finish run from the saved log.
+    pub fn placed(&self, base: u16, theorem: &str, steps: &[(u32, &str)]) -> Case<'static> {
+        let mut eg = self.eg(base);
+        eg.term_at = if base < 0x9000 { 0xE000 } else { 0x9000 };
+        let number = |label: &str| self.mirror.number(label) as u16;
+        let regs = eg.regs(0xA5, number(theorem));
+        assert_eq!(
+            eg.call("EG_START", regs).status(),
+            OK,
+            "{theorem} starts at {base:04X}"
+        );
+        let catalog = &self.mirror.catalog;
+        let mut trial = Trial::start(catalog.clone(), self.db.find(theorem).unwrap()).unwrap();
+        trial.set_finish(false);
+        for &(goal, label) in steps {
+            let step = eg.apply(goal as u8, usize::from(number(label)));
+            assert_eq!(step.status(), OK, "{theorem} {label} at {base:04X}");
+            trial.apply(goal, self.db.find(label).unwrap()).unwrap();
+        }
+        seed_done(&mut eg);
+        Case::new(
+            eg,
+            format!("{theorem} at {base:04X}"),
+            catalog,
+            &trial.save(None),
+        )
+    }
+}
+
+/// The compare of the visit count with its cap, which eg_visit and ew_visit make against the high
+/// byte of EG_MAX_VISITS, written as `high` in the image: the cap is `high` times 256 visits.
+pub fn patch_visit_cap(eg: &mut Eg, high: u8) {
+    let find = |load: u8, other: u8| -> Vec<usize> {
+        // ld a,h / cp high / jr c / jr nz / ld a,l / or a / jr nz
+        EG.code
+            .windows(11)
+            .enumerate()
+            .filter(|(_, w)| {
+                w[0] == load
+                    && w[1] == 0xFE
+                    && w[2] == 0x08
+                    && w[3] == 0x38
+                    && w[5] == 0x20
+                    && w[7] == other
+                    && w[8] == 0xB7
+                    && w[9] == 0x20
+            })
+            .map(|(at, _)| at)
+            .collect()
+    };
+    let mut hits = find(0x7C, 0x7D);
+    hits.extend(find(0x7A, 0x7B));
+    assert_eq!(hits.len(), 2, "eg_visit and ew_visit make the compare");
+    for at in hits {
+        let addr = usize::from(EG.org) + at + 2;
+        if addr < 0x4000 {
+            eg.rig.m.load_flash(0, addr, &[high]);
+        } else {
+            eg.rig
+                .m
+                .load_flash(mcemu::FLASH_TEST_PAGE, addr - 0x4000, &[high]);
+        }
     }
 }
 

@@ -3,15 +3,18 @@
 //! from the saved log with the finish on.
 
 use crate::finish::{Run, finish, resolve_unknown};
+use crate::finish_fx::finish_end;
 use crate::finish_probe::stepped_condition_visits;
 use crate::mirror::Mirror;
 use crate::model_state::same_session_but_held;
 use crate::oracle::Both;
 use crate::rig::*;
 use crate::state::State;
-use mcedit::{Finish, GoalState, Trial};
+use crate::support::Out;
+use mcedit::{Catalog, Finish, GoalState, Trial};
 use mcemu::Snapshot;
 use std::ops::Range;
+use std::rc::Rc;
 
 /// The workspace's tables in order, each by its label and the label of its size. They tile
 /// the workspace.
@@ -132,34 +135,35 @@ pub fn ended<'a>(both: Both<'a, '_>) -> Result<Case<'a>, Eg> {
         return Err(both.eg);
     }
     let saved = both.trial.save(both.screen);
-    let (opened, _) = Trial::open(both.mirror.catalog.clone(), &saved).unwrap();
-    let unknowns = opened.session().store().meta_count();
-    let mut eg = both.eg;
-    let (status, counted) = eg.counts();
-    assert_eq!(status, OK);
-    assert_eq!(
-        usize::from(counted.bc as u8),
-        unknowns,
-        "{}: the unknowns made",
-        both.label
-    );
-    let unbound = usize::from(eg.unbound().1.bc >> 8);
-    assert_eq!(
-        eg.var("V_FIN"),
-        0,
-        "{}: no verdict before the finish",
-        both.label
-    );
-    let snapshot = eg.rig.m.snapshot();
-    Ok(Case {
-        label: both.label,
-        model: opened.finish(),
-        eg,
-        opened,
-        unbound,
-        unknowns,
-        snapshot,
-    })
+    Ok(Case::new(both.eg, both.label, &both.mirror.catalog, &saved))
+}
+
+impl<'a> Case<'a> {
+    /// A machine at the end of a proof and the log of its steps, which the model opens with its
+    /// finish on.
+    pub fn new(mut eg: Eg, label: String, catalog: &Rc<Catalog<'a>>, saved: &[u8]) -> Case<'a> {
+        let (opened, _) = Trial::open(catalog.clone(), saved).unwrap();
+        let unknowns = opened.session().store().meta_count();
+        let (status, counted) = eg.counts();
+        assert_eq!(status, OK);
+        assert_eq!(
+            usize::from(counted.bc as u8),
+            unknowns,
+            "{label}: the unknowns made"
+        );
+        let unbound = usize::from(eg.unbound().1.bc >> 8);
+        assert_eq!(eg.var("V_FIN"), 0, "{label}: no verdict before the finish");
+        let snapshot = eg.rig.m.snapshot();
+        Case {
+            label,
+            model: opened.finish(),
+            eg,
+            opened,
+            unbound,
+            unknowns,
+            snapshot,
+        }
+    }
 }
 
 impl Case<'_> {
@@ -226,6 +230,37 @@ impl Case<'_> {
             verdict,
             after,
         }
+    }
+
+    /// The machine as the proof ended, the engine's code included.
+    pub fn restore(&mut self) {
+        self.eg.rig.m.restore(&self.snapshot);
+    }
+
+    /// The finish from the end state, after `prepare` has set the machine up, which must answer
+    /// `status` and leave the session as it was: the workspace is `kept`, nothing is bound and
+    /// EG_DONE is what it was. `leaves` is whether the setup reached the leaf table.
+    pub fn refused(
+        &mut self,
+        budget: u16,
+        status: u8,
+        leaves: bool,
+        prepare: impl FnOnce(&mut Eg),
+    ) -> Out {
+        self.restore();
+        prepare(&mut self.eg);
+        let before = self.eg.workspace();
+        let (out, _) = finish_end(&mut self.eg, budget);
+        let after = self.eg.workspace();
+        assert_eq!(out.status(), status, "{}: the refusal", self.label);
+        let shape = Shape {
+            unbound: self.unbound,
+            left: self.unbound,
+            leaves,
+            rechecked: false,
+        };
+        kept(&self.label, &before, &after, shape);
+        out
     }
 
     /// The most visits one condition made, from a finish at `budget` run an instruction at a time

@@ -274,7 +274,7 @@ fn the_finish_of_the_dearest_ring_proofs_takes_the_models_assigns_and_back_ups_a
 }
 
 /// The most any call of eg_finish writes below the stack pointer it is entered with, which the header states.
-const FINISH_STACK: usize = 12;
+pub const FINISH_STACK: usize = 12;
 
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
@@ -297,6 +297,10 @@ fn the_finish_writes_the_stack_the_header_states() {
         deepest = deepest.max(depth);
         end.eg.depths = None;
         machine = end.eg;
+    }
+    for (path, depth) in crate::finish_edge::refusal_depths() {
+        println!("{path}: eg_finish wrote {depth} bytes below its stack pointer");
+        deepest = deepest.max(depth);
     }
     assert_eq!(deepest, FINISH_STACK);
 }
