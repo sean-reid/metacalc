@@ -177,7 +177,7 @@ const TRY_PAGE_INDEX: usize = 4;
 
 /// Every FAR_JUMP_ line of page 4's sources in the order the scan reads them, with the label before it, the macro's page
 /// and the routine it names, written here and not read from the sources.
-const FAR_JUMPS: [(&str, &str, &str); 56] = [
+const FAR_JUMPS: [(&str, &str, &str); 57] = [
     ("ts_far_find", "ENTRY", "ts_os_find"),
     ("ts_far_enough", "ENTRY", "ts_os_enough"),
     ("ts_far_create", "ENTRY", "ts_os_create"),
