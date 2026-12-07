@@ -75,12 +75,13 @@ const IGNORED_KEY: u32 = 2_560;
 const IGNORED_KEY_FLOOR: u32 = 2_485;
 /// The most app_stage_block may take for a block the area already holds.
 const WARM_STAGE: u32 = 120;
-/// The most bytes each code page may use: entry, draw, data, kernel and try. The data page holds the reader, which is 881
-/// bytes more than main's (13,236 and 13,795): lsx_cand 170, the helpers before lib_scan 140, lib_scan's setup 14 fewer
-/// and its loop and exits 585 more. With a library the entry page holds store_get_own's 47 bytes and the Try page 75 for ty_library,
-/// ty_status and the two stubs and 24 more for ty_failed's read of a record's kind.
-const PAGES_PLAIN: [u32; 5] = [3_293, 14_779, 14_117, 11_238, 788];
-const PAGES_LIBRARY: [u32; 5] = [15_422, 14_779, 14_676, 12_183, 7_000];
+/// The most bytes each code page may use: entry, draw, data, kernel and try. The data page holds the reader, which is
+/// 881 bytes more than main's (13,236 and 13,795): lsx_cand 170, the helpers before lib_scan 140, lib_scan's setup 14
+/// fewer and its loop and exits 585 more. The entry page holds the 15 bytes of "Check finished", and with a library its
+/// test, 10, and store_get_own, 47. With a library the Try page holds 75 for ty_library, ty_status and the two stubs
+/// and 24 more for ty_failed's read of a record's kind.
+const PAGES_PLAIN: [u32; 5] = [3_308, 14_779, 14_117, 11_238, 788];
+const PAGES_LIBRARY: [u32; 5] = [15_447, 14_779, 14_676, 12_183, 7_000];
 
 /// Clears the staging tag, so that the next draw copies its screen's strings.
 pub fn go_cold(app: &mut App) {
