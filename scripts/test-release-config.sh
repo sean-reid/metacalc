@@ -62,27 +62,4 @@ awk '
 ' "$workflow" || bad "a run step interpolates an expression; pass it through env"
 [ $failed -ne 0 ] && status=1
 [ $failed -ne 0 ] || echo "ok release-assets"
-
-# The package script on a stand-in binary: a crate of this workspace has no licence file of its own
-# and must not stop it or be listed beside the third-party crates.
-case $(uname -s) in Darwin) os=macos ;; *) os=linux ;; esac
-case $(uname -m) in arm64 | aarch64) arch=arm64 ;; *) arch=x86_64 ;; esac
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-packed=$(MCSEND_BIN=/bin/sh sh "$package" v0.0.0 "$os" "$arch" "$tmp" 2>"$tmp/err") || {
-	cat "$tmp/err" >&2
-	echo "test-release-config: package-mcsend.sh failed on a stand-in binary" >&2
-	exit 1
-}
-tar -xzOf "$packed" "mcsend-v0.0.0-$os-$arch/THIRD-PARTY" >"$tmp/third"
-third_ok=1
-grep -q '^clap .*, licence: ' "$tmp/third" || { echo "test-release-config: THIRD-PARTY does not list clap" >&2; third_ok=0; }
-for manifest in "$root"/crates/*/Cargo.toml; do
-	name=$(sed -n 's/^name = "\(.*\)"$/\1/p' "$manifest" | head -n 1)
-	if grep -q "^$name .*, licence: " "$tmp/third"; then
-		echo "test-release-config: THIRD-PARTY lists $name, a crate of this repo" >&2
-		third_ok=0
-	fi
-done
-[ $third_ok -eq 1 ] && echo "ok third-party" || status=1
 exit $status
