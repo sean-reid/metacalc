@@ -165,16 +165,20 @@ fn the_keys_of_the_proving_screen_cost_what_they_print_over_ring_s_own_proofs() 
 /// The median, p99 and worst measured, in the order of `got` above. Each window ends at the first 2,000 T-state poll
 /// after the blit starts, so a figure moves by up to a poll when 248 T-states shift where the blit falls: these are
 /// polled. The test of exact windows beside this one gives the sample at the median and at the worst of each series
-/// a window that ends at the instruction after the blit, whose branch less main is exactly the calls times 248.
+/// a window that ends at the instruction after the blit, whose branch less main is exactly the calls times 248. The medians
+/// moved by the rig's status table (Try on a new proof 6,217, Try on a saved proof 12,232, p99 102,853, the final draw 4,042,
+/// Use 4,075 and CLEAR with a step 10,012: one more entry in the OS's symbol table for each lookup, create and delete) and by
+/// the Z80 in the two Try series alone: ty_library's 611 and 349 a step the scan takes, p99 23,972 for its longer proofs; the
+/// polled medians carry the poll's noise of under 50.
 const PINS: [(&str, [u32; 3]); 8] = [
-    ("Try on a new proof", [570_874, 1_087_535, 2_078_523]),
-    ("Try on a saved proof", [940_787, 7_951_027, 13_640_403]),
-    ("the final draw", [229_099, 970_524, 1_517_486]),
+    ("Try on a new proof", [577_054, 1_087_535, 2_078_523]),
+    ("Try on a saved proof", [952_980, 8_077_852, 13_640_403]),
+    ("the final draw", [233_141, 970_524, 1_517_486]),
     ("the Hyps key", [498_567, 1_921_790, 2_894_266]),
     ("a move in the Hyps list", [24_210, 470_511, 641_226]),
-    ("Use", [394_267, 1_377_527, 2_749_915]),
+    ("Use", [398_342, 1_377_527, 2_749_915]),
     ("Undo by restore", [350_096, 1_115_741, 1_698_615]),
-    ("CLEAR with a step", [428_144, 1_652_126, 1_806_772]),
+    ("CLEAR with a step", [438_156, 1_652_126, 1_806_772]),
 ];
 
 /// The engine calls, far calls from page 4 to the engine's page, in the sample that gives the median and in the one that
@@ -266,7 +270,9 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         0,
         33,
-        Account::new(590_439, 631_890, 9, 12)
+        Account::new(590_439, 638_546, 9, 11)
+            .table(6_045)
+            .z80(611)
             .moved(order::DRAW)
             .moved(3 * SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -275,7 +281,9 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         0,
         148,
-        Account::new(2_009_232, 2_117_983, 9, 29)
+        Account::new(2_009_232, 2_124_639, 9, 30)
+            .table(6_045)
+            .z80(611)
             .moved(order::DRAW)
             .moved(36 * SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -284,7 +292,9 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         1,
         98,
-        Account::new(859_399, 913_542, 14, 16)
+        Account::new(859_399, 925_898, 14, 15)
+            .table(10_695)
+            .z80(1_661)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -293,7 +303,9 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         1,
         147,
-        Account::new(13_211_714, 13_423_600, 54, 245)
+        Account::new(13_211_714, 13_519_512, 54, 247)
+            .table(79_593)
+            .z80(16_319)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(4 * SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -302,7 +314,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         2,
         118,
-        Account::new(1_165_303, 1_252_116, 12, 22)
+        Account::new(1_165_303, 1_256_380, 12, 22)
+            .table(4_264)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(8 * SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -311,7 +324,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         2,
         159,
-        Account::new(4_016_393, 4_219_317, 44, 77)
+        Account::new(4_016_393, 4_259_825, 44, 78)
+            .table(40_508)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(3 * SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -320,7 +334,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         3,
         5,
-        Account::new(498_252, 595_785, 10, 12)
+        Account::new(498_252, 600_049, 10, 12)
+            .table(4_264)
             .moved(order::AUTO_OR_VIEW + order::DRAW)
             .moved(6 * SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -329,7 +344,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         3,
         146,
-        Account::new(2_045_663, 2_033_868, 12, 36)
+        Account::new(2_045_663, 2_039_198, 12, 36)
+            .table(5_330)
             .moved(order::AUTO_OR_VIEW + order::DRAW)
             .moved(43 * SHAPE_NODE)
             .left(-19_533),
@@ -337,7 +353,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         4,
         32,
-        Account::new(44_534, 44_858, 1, 1)
+        Account::new(44_534, 45_924, 1, 1)
+            .table(1_066)
             .moved(order::HYPS_MOVE)
             .moved(VIEW_CHECK)
             .left(21),
@@ -345,7 +362,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         4,
         86,
-        Account::new(501_299, 499_530, 3, 11)
+        Account::new(501_299, 501_662, 3, 10)
+            .table(2_132)
             .moved(order::HYPS_SCROLL)
             .moved(9 * SHAPE_NODE)
             .left(-3_422),
@@ -353,7 +371,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         5,
         19,
-        Account::new(367_777, 408_215, 12, 9)
+        Account::new(367_777, 411_413, 12, 9)
+            .table(3_198)
             .moved(order::ENTER + order::DRAW)
             .moved(SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -362,7 +381,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         5,
         126,
-        Account::new(1_159_013, 1_241_072, 12, 21)
+        Account::new(1_159_013, 1_244_270, 12, 21)
+            .table(3_198)
             .moved(order::ENTER + order::DRAW)
             .moved(18 * SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -371,7 +391,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         6,
         112,
-        Account::new(265_736, 423_414, 8, 9)
+        Account::new(265_736, 426_612, 8, 9)
+            .table(3_198)
             .moved(order::UNDO + order::LAND_VIEW + order::DRAW)
             .moved(2 * SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -380,7 +401,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         6,
         118,
-        Account::new(569_910, 627_667, 8, 13)
+        Account::new(569_910, 630_865, 8, 13)
+            .table(3_198)
             .moved(order::UNDO + order::LAND_VIEW + order::DRAW)
             .moved(8 * SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -389,11 +411,15 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         7,
         53,
-        Account::new(484_883, 484_907, 0, 9).moved(order::CLEAR),
+        Account::new(484_883, 494_747, 0, 9)
+            .table(9_840)
+            .moved(order::CLEAR),
     ),
     (
         7,
         157,
-        Account::new(1_869_087, 1_869_111, 0, 11).moved(order::CLEAR),
+        Account::new(1_869_087, 1_878_951, 0, 11)
+            .table(9_840)
+            .moved(order::CLEAR),
     ),
 ];
