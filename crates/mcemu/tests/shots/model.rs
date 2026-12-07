@@ -50,12 +50,10 @@ pub fn lit(ui: &Ui) -> Vec<bool> {
 }
 
 impl Model {
-    /// The model on the Libraries screen of `built`, with the proving screen as the calculator draws it
-    /// and marks on the rows, as the rigs have it once a status table is planted.
+    /// The model on the Libraries screen of `built`, with the proving screen as the calculator draws it.
     pub fn new(built: &Built) -> Model {
         let mut ui = libraries_ui(built.shown().as_ref());
         calculator_model(&mut ui);
-        ui.set_marks(true);
         Model {
             ui,
             alpha: false,

@@ -46,7 +46,6 @@ pub fn opened_marked(
     walker.gap = 600_000;
     walker.mirrored = false;
     calculator_model(&mut walker.list.ui);
-    walker.list.ui.set_marks(true);
     walker.goto(n);
     walker.open();
     walker
@@ -63,7 +62,6 @@ pub fn opened_checked(built: &'static Built, real: bool, stage: usize, n: usize)
     let mut walker = Walker::on_list(built, Some((&table, &status)), stage);
     walker.mirrored = false;
     calculator_model(&mut walker.list.ui);
-    walker.list.ui.set_marks(true);
     walker.goto(n);
     walker.open();
     walker

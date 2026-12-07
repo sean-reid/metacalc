@@ -233,13 +233,6 @@ impl Ui {
         }
     }
 
-    /// Whether the candidate rows carry the mark of an unchecked or failed theorem. Set it before
-    /// opening a proof.
-    #[doc(hidden)]
-    pub fn set_marks(&mut self, on: bool) {
-        self.proofs.set_marks(on);
-    }
-
     /// Draws the candidate list of the proving screen on top as one that is still filling: the
     /// first `rows` of it and the busy mark in the title, and the cursor and Apply act inside them.
     /// `None` is the whole list.

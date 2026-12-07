@@ -105,7 +105,6 @@ pub fn prepared(
         let mut w = Walker::on_list(built(), Some((&table, &status)), 0);
         w.mirrored = false;
         crate::theorem_rig::calculator_model(&mut w.list.ui);
-        w.list.ui.set_marks(true);
         w.goto(n);
         w.open();
         w
