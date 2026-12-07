@@ -185,7 +185,7 @@ pub const BACK_STEPS: [(u32, &str); 5] = [
 
 /// A finish that ends with both unknowns unbound after marking conditions on the way. `mk` leaves
 /// the unknowns u and w with the conditions (ph, u), (u, w) and (ph, w), and `ts` declares only
-/// ph ps and ph th: u takes ps or th, which marks (ph, u), and w fits no variable under either.
+/// ph ps and ph th, both with a dummy variable that its proof names: u takes ps or th, which marks (ph, u), and w fits no variable under either.
 pub const STUCK: &str = "
 $c ( ) -> wff |- $.
 $v ph ps ch th $.
@@ -203,9 +203,13 @@ ${
   mk $a |- ( ph -> ph ) $.
 $}
 ${
+  axy.1 $e |- ( ps -> th ) $.
+  axy $a |- ( ph -> ph ) $.
+$}
+${
   $d ph ps $.
   $d ph th $.
-  ts $p |- ( ph -> ph ) $= wph wph axv $.
+  ts $p |- ( ph -> ph ) $= wph wps wth wps wth axv axy $.
 $}
 ";
 pub const STUCK_STEPS: [(u32, &str); 2] = [(0, "mk"), (1, "axv")];

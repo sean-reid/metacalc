@@ -133,8 +133,12 @@ fn a_restart_while_cut_takes_the_old_finish_back() {
 #[test]
 fn a_restart_while_cut_on_a_finish_that_binds_nothing_leaves_the_marks_as_they_were() {
     let (seen, marked) = restarts(STUCK, "ts", &STUCK_STEPS, 2);
-    assert!(seen[1..].iter().all(|&n| n > 0), "{seen:?}");
-    assert!(marked > 0, "{marked} cuts came with a mark made");
+    assert_eq!(
+        seen[3], 0,
+        "no recheck follows a search that leaves unknowns"
+    );
+    assert!(seen[1] >= 10 && seen[2] >= 6, "{seen:?}");
+    assert!(marked >= 12, "{marked} cuts came with a mark made");
 }
 
 /// Every call that answers EG_MORE counted at least the budget, which `run` asserts for each call.
