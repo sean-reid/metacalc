@@ -6,7 +6,7 @@ Plug the calculator into your computer, then run this in a terminal:
 curl -fsSL https://raw.githubusercontent.com/sean-reid/metacalc/main/scripts/install.sh | sh
 ```
 
-The script finds the latest release and downloads the app (`metacalc.8xk`), a small sender for your computer called `mcsend`, and a `SHA256SUMS` file. It checks both downloads against the sums, then runs `mcsend`, which sends the app over USB and prints its progress. It writes only to a temporary directory and removes it when it finishes. It never uses `sudo`. It runs on macOS (Apple silicon and Intel) and on Linux (x86_64). There is no `mcsend` for Windows yet. `mcsend` needs nothing installed beyond the system itself: it carries its own USB library.
+The script finds the latest release and downloads the app (`metacalc.8xk`), a small sender for your computer called `mcsend`, and a `SHA256SUMS` file. It checks both downloads against the sums, then runs `mcsend`, which sends the app over USB and prints its progress. It writes only to a temporary directory and removes it when it finishes. It never uses `sudo`. It runs on macOS (Apple silicon and Intel) and on Linux (x86_64). There is no `mcsend` for Windows. `mcsend` needs nothing installed beyond the system itself: it carries its own USB library.
 
 ## What you need
 
@@ -61,5 +61,7 @@ tar -xzf mcsend-*.tar.gz
 ```
 
 On Linux, if access is denied, run the last command with `sudo`.
+
+On macOS, a browser marks what it downloads, and macOS may refuse to open `mcsend` because it is not signed with an Apple developer account. After the sums say OK, remove the mark with `xattr -dr com.apple.quarantine mcsend-*/` and run `mcsend` again.
 
 `mcsend --help` lists its options. The archive also holds the licence files. `mcsend` links libusb statically under the LGPL-2.1, and the `NOTICE` file says where to get the source.
