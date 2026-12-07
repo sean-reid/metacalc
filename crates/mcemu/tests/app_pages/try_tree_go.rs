@@ -15,7 +15,7 @@ use crate::ui_support::same_frame;
 use mcui::{Key, Standing, State};
 
 /// The variables of the OS and the regions, with the engine's walk area zeroed: a call of eg_row writes it.
-fn quiet(w: &mut Walker) -> (Vars, Vec<Vec<u8>>) {
+pub fn quiet(w: &mut Walker) -> (Vars, Vec<Vec<u8>>) {
     let mut vars = variables(w);
     let app = &mut w.list.run.shell.app;
     let trail = usize::from(app.label("EG_TRAIL"));
@@ -31,7 +31,7 @@ fn quiet(w: &mut Walker) -> (Vars, Vec<Vec<u8>>) {
 /// Enter in the view on a row that is not open: nothing is drawn, and the frame, the variables, the regions and the log are
 /// as they were.
 #[track_caller]
-fn nothing_happens(w: &mut Walker, scan: u8, what: &str) {
+pub fn nothing_happens(w: &mut Walker, scan: u8, what: &str) {
     let blits = w.list.run.blits();
     let (before, frame) = (quiet(w), live_frame_of(&mut w.list));
     pause(w);
@@ -48,7 +48,7 @@ fn nothing_happens(w: &mut Walker, scan: u8, what: &str) {
 /// Enter in the view on an open row, for the app and the model: the landing's frame is the model's, no step was taken or
 /// appended, the engine's copy and session are as they were, and the log is the model's saved form with the new goal.
 #[track_caller]
-fn go(w: &mut Walker, n: usize, what: &str) {
+pub fn go(w: &mut Walker, n: usize, what: &str) {
     let State::Proving { goal: was, .. } = w.list.ui.state() else {
         panic!("{what}: the proving screen");
     };
@@ -93,7 +93,7 @@ fn go(w: &mut Walker, n: usize, what: &str) {
 
 /// Go from the row `row` of a tree held open: the cursor there, then Go; the tree is opened again for the next.
 #[track_caller]
-fn go_from(w: &mut Walker, n: usize, row: usize, what: &str) {
+pub fn go_from(w: &mut Walker, n: usize, row: usize, what: &str) {
     open_tree(w, what);
     cursor_on(w, row, what);
     go(w, n, what);
@@ -101,7 +101,7 @@ fn go_from(w: &mut Walker, n: usize, row: usize, what: &str) {
 
 /// A tree of seven rows with four open goals, on tmp: ax-mp applied to the goal, to the goal on screen after it and again to
 /// the one after that. The goal on screen is the last row, the unknowns' goals being behind the others.
-fn seven_rows(real: bool) -> (Walker, usize) {
+pub fn seven_rows(real: bool) -> (Walker, usize) {
     let (mut w, n) = settled_try(real, "tmp");
     for _ in 0..3 {
         aply(&mut w, n, "ax-mp");
@@ -210,7 +210,7 @@ both!(
 
 /// F4 in the view for the app and the model, to the settled view: the pending frames of a replay come first.
 #[track_caller]
-fn undo_in_the_view(w: &mut Walker, what: &str) -> (usize, Fill) {
+pub fn undo_in_the_view(w: &mut Walker, what: &str) -> (usize, Fill) {
     crate::try_pending::follow_scan(&mut w.list, what);
     w.list.ui.press(Key::F4);
     w.list.log.push(Key::F4);

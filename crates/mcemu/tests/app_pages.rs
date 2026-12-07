@@ -542,6 +542,10 @@ mod timer_spacing;
 mod tree_arrows;
 #[path = "app_pages/tree_rig.rs"]
 mod tree_rig;
+#[path = "app_pages/tree_sweep.rs"]
+mod tree_sweep;
+#[path = "app_pages/tree_sweep_ship.rs"]
+mod tree_sweep_ship;
 #[path = "app_pages/try_aply.rs"]
 mod try_aply;
 #[path = "app_pages/try_aply_cost.rs"]
