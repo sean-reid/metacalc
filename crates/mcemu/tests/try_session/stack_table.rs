@@ -313,6 +313,11 @@ pub const TABLE: &[Row] = &[
         ],
     ),
     (
+        "key, Aply refused as unchecked",
+        1,
+        [(0, "unmeasured"), (0, "unmeasured")],
+    ),
+    (
         "draw, after Aply",
         1,
         [
@@ -399,7 +404,10 @@ fn measure(real: bool) {
     let tables = tables_of(built);
     let pages = Pages::of(built);
     let mut seen: BTreeMap<String, usize> = BTreeMap::new();
-    for e in entries(real) {
+    for e in entries(real)
+        .into_iter()
+        .chain(crate::stack_marks::entries(real))
+    {
         let all = chains(&e.back, &tables, &pages);
         let ways: Vec<String> = all.iter().map(Chain::way).collect();
         let ways = ways.join("+");
