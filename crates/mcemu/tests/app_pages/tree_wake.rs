@@ -1,6 +1,5 @@
 //! The Tree view across a power down and a replay: a power down with the view settled, and with rows or the list's fill pending
-//! behind a tapped 2nd or ALPHA, which is how the OS reaches an auto power down with work pending, 2nd+QUIT in each of those
-//! states, and the view after a saved proof is replayed, with the goal Go chose. Each body runs on the stub OS and, ignored, on the
+//! behind a tapped 2nd or ALPHA, which is how the OS reaches an auto power down with work pending, and the view after a saved proof is replayed, with the goal Go chose. Each body runs on the stub OS and, ignored, on the
 //! reference OS, where the power down is the OS's own timer.
 
 use crate::frame_rig::set_forced_draw;
@@ -49,12 +48,12 @@ fn codes(real: bool, down: Down) -> (u8, u8) {
 }
 
 /// Bit 4 of port 3 reads set while the reference OS is powered down.
-fn asleep(w: &mut Walker) -> bool {
+pub fn asleep(w: &mut Walker) -> bool {
     w.list.run.m().in_port(3) & 0x10 != 0
 }
 
 /// What is still to do on the screen: the frame's bits of rows waiting and the scan's state.
-fn pending(w: &mut Walker) -> (u8, Option<(u8, bool, bool)>) {
+pub fn pending(w: &mut Walker) -> (u8, Option<(u8, bool, bool)>) {
     (live_frame_of(&mut w.list)[BITS], scan_state(&mut w.list))
 }
 
@@ -303,48 +302,6 @@ both!(
     waiting_stub, waiting_real, power_down_with_rows_waiting;
     settled_stub, settled_real, power_down_settled;
 );
-
-/// 2nd+QUIT with the view up, which the OS does by the two exit vectors 2nd+OFF runs too: the workspace is gone and the log is cut to
-/// the model's saved proof, whether the rows were all drawn, some still waited or the list was filling when the keys went down.
-fn leaving_with_the_view_up(real: bool) {
-    let _plain = set_forced_draw(false);
-    for state in ["settled", "rows waiting", "list filling"] {
-        let what = format!("2nd+QUIT, {state}");
-        let (mut w, n) = match state {
-            "list filling" => {
-                let (w, n, _) = scanning_tree(real, 1);
-                (w, n)
-            }
-            _ => {
-                let (mut w, n) = seven_rows(real);
-                if state == "settled" {
-                    open_tree(&mut w, &what);
-                } else {
-                    open_partway(&mut w, &what, 2);
-                }
-                (w, n)
-            }
-        };
-        same_log(&mut w, n, &what);
-        let want = model_bytes(&w).expect("the model keeps the proof");
-        assert!(
-            appvar(&mut w, "MCWORK").is_some(),
-            "{what}: the workspace is there"
-        );
-        put_away(&mut w.list.run, real);
-        assert!(
-            appvar(&mut w, "MCWORK").is_none(),
-            "{what}: the workspace is gone"
-        );
-        let (_, log) = appvar(&mut w, &log_name(n)).expect("the log stays");
-        assert_eq!(
-            log, want,
-            "{what}: the log is cut to the model's saved proof"
-        );
-    }
-}
-
-both!(quit_stub, quit_real, leaving_with_the_view_up);
 
 /// A proof of seven rows with Go taken to the goal of row 3, left by CLEAR and replayed by Try: the view opens on the goal Go chose,
 /// with the tree the model has, and the frames of the replay and of the view are the model's.

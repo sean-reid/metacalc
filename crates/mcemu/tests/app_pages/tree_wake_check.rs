@@ -4,8 +4,6 @@
 use crate::realos::BASE;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
-use crate::tree_rig::{AT, BITS, TOP};
-use crate::try_pending::live_frame_of;
 
 /// The blocks of saveSScreen, the region and the size equate of each.
 const BLOCKS: [(&str, &str); 6] = [
@@ -176,10 +174,4 @@ pub fn assert_restored(w: &mut Walker, what: &str, blocks: &[Block]) {
         [0, 0],
         "{what}: the staging tag is clear, as the shell leaves it for the refresh"
     );
-}
-
-/// The frame's bits of rows waiting, the cursor and the first row shown.
-pub fn place_of(w: &mut Walker) -> (u8, u8, u8) {
-    let live = live_frame_of(&mut w.list);
-    (live[BITS], live[AT], live[TOP])
 }
