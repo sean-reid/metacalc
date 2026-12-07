@@ -215,14 +215,17 @@ fn axiom_the_table_holds_unchecked(real: bool) {
 }
 
 /// An axiom this library's table holds as failed has no mark and Aply applies it, as with every other table; the saved
-/// proof that applies it is refused, as the scan reads no kind. The model cannot hold an axiom as failed and the theorem
-/// screens before Try draw the value, so the table is the model's until Try is about to open and the axiom's value is
-/// then written into it.
+/// proof that applies it is refused. The model cannot hold an axiom as failed, so both come from the Z80. Aply: ty_status
+/// gets A = 0, B = 2 from store_get_own, takes `jr z, tys_kind` after `cp 2`, reads the record and leaves A = 0 for the
+/// axiom's kind, so the row applies. The open: ty_failed takes each step's assertion number, store_get_own answers A = 0,
+/// B = 2, and `ld e, b`, `or a; jr nz`, `ld a, e; cp 2; scf; ret z` returns carry with no kind read, which is the refusal. The
+/// theorem screens before Try draw the table's values, so the table is the model's until Try is about to open and the
+/// axiom's value is then written into it.
 fn axiom_the_table_holds_failed(real: bool) {
     let status = statuses(&[], &[]);
     let t = own_of(&status);
     assert_ne!(
-        t[number("ax-id")],
+        table_value(&t, number("ax-id")),
         2,
         "the axiom is not failed to begin with"
     );
@@ -234,7 +237,7 @@ fn axiom_the_table_holds_failed(real: bool) {
             status,
             row: "ax-id",
             refusal: None,
-            marked: &[],
+            marked: &[("tnv", CROSS)],
             replay: REFUSED,
             kept: Kept::Ram,
         },

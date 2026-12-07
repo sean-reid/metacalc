@@ -76,7 +76,7 @@ pub fn hold_as(w: &mut Walker, label: &str, value: u8) {
     assert_eq!(table_value(&held, i), value, "{label} is held as {value}");
 }
 
-fn table_value(bytes: &[u8], i: usize) -> u8 {
+pub fn table_value(bytes: &[u8], i: usize) -> u8 {
     (bytes[10 + i / 4] >> (2 * (i % 4))) & 3
 }
 
