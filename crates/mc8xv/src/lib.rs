@@ -43,6 +43,10 @@ pub struct AppVar {
     /// The four hex digits of the name `MPnnnn`.
     pub number: u16,
     pub data: Vec<u8>,
+    /// The version byte of a 0Dh header, 0 for a 0Bh header.
+    pub version: u8,
+    /// Whether a 0Dh header flags the variable as archived, false for a 0Bh header.
+    pub archived: bool,
 }
 
 /// Each way a file fails to be a variable file holding one proof's AppVar.
@@ -269,16 +273,34 @@ pub fn parse(file: &[u8]) -> Result<AppVar, FileError> {
             actual: data.len(),
         });
     }
+    let (version, archived) = if header == LONG_HEADER {
+        (entries[13], entries[14] == ARCHIVED)
+    } else {
+        (0, false)
+    };
     Ok(AppVar {
         name: shown(name),
         number,
         data: data.to_vec(),
+        version,
+        archived,
     })
 }
 
 /// Wraps AppVar bytes in a variable file in the 0Dh layout: header length 0Dh, version 0, RAM, the
 /// comment `metacalc saved proof`. Tests and other tools use it to make such a file.
 pub fn write_appvar(name: &str, data: &[u8]) -> Result<Vec<u8>, WriteError> {
+    write_appvar_as(name, data, 0, false)
+}
+
+/// Like `write_appvar`, with the version byte of the header and the archive flag (80h archived,
+/// 00h in RAM) the variable carries.
+pub fn write_appvar_as(
+    name: &str,
+    data: &[u8],
+    version: u8,
+    archived: bool,
+) -> Result<Vec<u8>, WriteError> {
     if name.is_empty() || name.len() > NAME_LEN || !name.is_ascii() {
         return Err(WriteError::Name);
     }
@@ -289,7 +311,7 @@ pub fn write_appvar(name: &str, data: &[u8]) -> Result<Vec<u8>, WriteError> {
     entry.push(APPVAR);
     entry.extend(name.as_bytes());
     entry.extend(std::iter::repeat_n(0, NAME_LEN - name.len()));
-    entry.extend([0, 0]);
+    entry.extend([version, if archived { ARCHIVED } else { 0 }]);
     entry.extend(size.to_le_bytes());
     entry.extend((data.len() as u16).to_le_bytes());
     entry.extend(data);
