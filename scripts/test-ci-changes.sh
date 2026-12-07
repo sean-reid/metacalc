@@ -54,6 +54,9 @@ expect crate-manifest "rust emu audit app libraries site" crates/mcui/Cargo.toml
 expect sender-manifest "rust emu audit app libraries site installer" crates/mcsend/Cargo.toml
 expect sender "rust audit app installer" crates/mcsend/src/tifile.rs
 expect sender-test "rust audit app installer" crates/mcsend/tests/transfer.rs
+expect file-format "rust emu audit app libraries site installer" crates/mc8xv/src/lib.rs
+expect file-format-test "rust emu audit app libraries site installer" crates/mc8xv/tests/tifile.rs
+expect file-format-manifest "rust emu audit app libraries site installer" crates/mc8xv/Cargo.toml
 expect install-script "site installer" scripts/install.sh
 expect package-script "site installer" scripts/package-mcsend.sh
 expect links-script "site installer" scripts/check-mcsend-links.sh

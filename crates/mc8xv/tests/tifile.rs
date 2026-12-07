@@ -1,4 +1,4 @@
-use mcexport::tifile::{AppVar, FileError, WriteError, parse, write_appvar};
+use mc8xv::{AppVar, FileError, WriteError, parse, write_appvar};
 
 /// A hand-built file in the 0Dh layout: a 28-byte saved proof of theorem 06AFh.
 const SHORT: [u8; 104] = [
@@ -111,6 +111,8 @@ fn the_hand_built_file_parses_to_its_name_number_and_bytes() {
             name: "MP06AF".into(),
             number: 0x06af,
             data: SHORT_DATA.to_vec(),
+            version: 0,
+            archived: false,
         })
     );
     assert_eq!(sum(&SHORT[55..102]) & 0xffff, 0x0b87);
@@ -138,6 +140,8 @@ fn the_entry_header_of_a_dump_is_read_up_to_the_name() {
             name: "MP0001".into(),
             number: 1,
             data: vec![1, 2, 3, 4],
+            version: 0,
+            archived: false,
         })
     );
 }

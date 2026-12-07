@@ -1,10 +1,10 @@
-//! The three operations a send needs: device information, the installed apps, and the transfer.
+//! What a send needs of the calculator: its model, the directory listing, and the transfer.
 
 use crate::error::Error;
 use crate::message::{
     ATTR_ARCHIVED, ATTR_VAR_SIZE, ATTR_VAR_TYPE, PARAM_FREE_FLASH, PARAM_PRODUCT_NAME,
-    PARAM_PRODUCT_NUMBER, TYPE_APP, be_number, dir_request, param_request, parse_params,
-    parse_var_header, request_to_send_app,
+    PARAM_PRODUCT_NUMBER, TYPE_APP, TYPE_APPVAR, archived_flag, be_number, dir_request,
+    param_request, parse_params, parse_var_header, request_to_send_app,
 };
 use crate::packet::vtype;
 use crate::session::{Session, into_expected};
@@ -49,30 +49,127 @@ pub fn info<T: Transport>(session: &mut Session<T>) -> Result<Info, Error> {
     })
 }
 
-/// Names of the apps installed on the calculator. The session must have begun.
-pub fn installed_apps<T: Transport>(session: &mut Session<T>) -> Result<Vec<String>, Error> {
+/// Begins the link, asks for the model and refuses any but the TI-84 Plus family.
+pub fn identify<T: Transport>(session: &mut Session<T>) -> Result<Info, Error> {
+    session.begin()?;
+    let info = info(session)?;
+    if info.product != PRODUCT_84_PLUS {
+        let name = if info.name.is_empty() {
+            "an unknown model"
+        } else {
+            &info.name
+        };
+        return Err(Error::WrongModel(format!(
+            "this calculator is {name}; mcsend works with the TI-84 Plus and TI-84 Plus Silver Edition"
+        )));
+    }
+    Ok(info)
+}
+
+/// One entry of the calculator's directory listing.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub name: String,
+    /// The last byte of the type attribute.
+    pub kind: Option<u8>,
+    pub size: Option<u64>,
+    pub archived: bool,
+}
+
+/// Reads the directory listing to its end of transmission and gives each entry to `keep`, which
+/// returns what to remember of it. The session must have begun.
+pub fn listing<T: Transport, R>(
+    session: &mut Session<T>,
+    mut keep: impl FnMut(Entry) -> Result<Option<R>, Error>,
+) -> Result<Vec<R>, Error> {
     session.send_virtual(
         vtype::DIR_REQUEST,
         &dir_request(&[ATTR_VAR_SIZE, ATTR_VAR_TYPE, ATTR_ARCHIVED]),
         &mut |_| {},
     )?;
-    let mut apps = Vec::new();
+    let mut kept = Vec::new();
     loop {
         let packet = session.recv_virtual()?;
         if packet.kind == vtype::EOT {
-            return Ok(apps);
+            return Ok(kept);
         }
         let header = parse_var_header(&into_expected(packet, vtype::VAR_HEADER)?)?;
-        let is_app = header
-            .attrs
-            .iter()
-            .find(|a| a.id == ATTR_VAR_TYPE)
-            .and_then(|a| a.value.as_deref())
-            .is_some_and(|v| v.last() == Some(&TYPE_APP));
-        if is_app {
-            apps.push(header.name);
-        }
+        let value = |id: u16| {
+            header
+                .attrs
+                .iter()
+                .find(|a| a.id == id)
+                .and_then(|a| a.value.as_deref())
+        };
+        let entry = Entry {
+            kind: value(ATTR_VAR_TYPE).and_then(|v| v.last().copied()),
+            size: value(ATTR_VAR_SIZE).and_then(be_number),
+            archived: archived_flag(value(ATTR_ARCHIVED)),
+            name: header.name.clone(),
+        };
+        kept.extend(keep(entry)?);
     }
+}
+
+/// Names of the apps installed on the calculator. The session must have begun.
+pub fn installed_apps<T: Transport>(session: &mut Session<T>) -> Result<Vec<String>, Error> {
+    listing(
+        session,
+        |e| Ok((e.kind == Some(TYPE_APP)).then_some(e.name)),
+    )
+}
+
+/// A saved proof as the listing gives it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Proof {
+    pub name: String,
+    pub size: u64,
+    pub archived: bool,
+}
+
+/// Whether `name` is MP and four upper-case hex digits.
+pub fn is_proof_name(name: &str) -> bool {
+    name.strip_prefix("MP").is_some_and(|digits| {
+        digits.len() == 4
+            && digits
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'A'..=b'F').contains(&b))
+    })
+}
+
+fn proof_of(entry: Entry) -> Result<Option<Proof>, Error> {
+    if !is_proof_name(&entry.name) {
+        return Ok(None);
+    }
+    let missing =
+        |what: &str| Error::Protocol(format!("the listing gives no {what} for {}", entry.name));
+    match entry.kind.ok_or_else(|| missing("type"))? {
+        TYPE_APPVAR => Ok(Some(Proof {
+            size: entry.size.ok_or_else(|| missing("size"))?,
+            archived: entry.archived,
+            name: entry.name,
+        })),
+        _ => Ok(None),
+    }
+}
+
+/// The saved proofs on the calculator, in the order it lists them. The session must have begun.
+/// A listing that names the same proof twice is a protocol error.
+pub fn saved_proofs<T: Transport>(session: &mut Session<T>) -> Result<Vec<Proof>, Error> {
+    let mut seen: Vec<String> = Vec::new();
+    listing(session, |entry| {
+        let Some(proof) = proof_of(entry)? else {
+            return Ok(None);
+        };
+        if seen.contains(&proof.name) {
+            return Err(Error::Protocol(format!(
+                "the listing names {} twice",
+                proof.name
+            )));
+        }
+        seen.push(proof.name.clone());
+        Ok(Some(proof))
+    })
 }
 
 /// Sends the app and stops after the end of transmission, as the calculator says nothing more.

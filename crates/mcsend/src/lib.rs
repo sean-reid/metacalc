@@ -1,5 +1,6 @@
 pub mod calculator;
 pub mod error;
+pub mod fetch;
 pub mod message;
 pub mod packet;
 pub mod progress;

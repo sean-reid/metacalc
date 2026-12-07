@@ -25,6 +25,16 @@ pub enum Error {
         name: String,
     },
     NotInstalled(String),
+    /// The calculator answered the request for a saved proof with an error.
+    Unreadable {
+        code: u16,
+        name: String,
+    },
+    NoProofs,
+    NoSuchProof {
+        name: String,
+        have: Vec<String>,
+    },
     /// A failure after the first byte of the app went out.
     Send(Box<Error>),
 }
@@ -98,6 +108,19 @@ impl fmt::Display for Error {
             Error::NotInstalled(name) => write!(
                 f,
                 "the calculator took the data but {name} is not in its app list; the signature may not match this calculator's OS"
+            ),
+            Error::Unreadable { code, name } => write!(
+                f,
+                "the calculator answered the request for {name} with error {code:#06x}; it may have been deleted since the listing"
+            ),
+            Error::NoProofs => f.write_str("the calculator holds no saved proofs"),
+            Error::NoSuchProof { name, have } if have.is_empty() => {
+                write!(f, "the calculator has no saved proof {name}; it holds none")
+            }
+            Error::NoSuchProof { name, have } => write!(
+                f,
+                "the calculator has no saved proof {name}; it holds {}",
+                have.join(", ")
             ),
             Error::Send(inner) => write!(
                 f,

@@ -10,4 +10,5 @@ publish = false
 [dependencies]
 mcedit = { path = "../mcedit" }
 mcpack = { path = "../mcpack" }
+mc8xv = { path = "../mc8xv" }
 clap = { version = "4", features = ["derive"] }

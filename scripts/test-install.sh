@@ -63,6 +63,10 @@ for crate in clap rusb libusb1-sys libc; do
 	section=$(awk -v c="$crate" '/^=+$/ { on = 0 } $1 == c && /, licence: / { on = 1 } on' "$pkg/THIRD-PARTY" | wc -c | tr -d ' ')
 	if [ "$section" -gt 500 ]; then pass "THIRD-PARTY has licence text for $crate"; else fail "THIRD-PARTY has $section bytes for $crate"; fi
 done
+for manifest in "$root"/crates/*/Cargo.toml; do
+	crate=$(sed -n 's/^name = "\(.*\)"$/\1/p' "$manifest" | head -n 1)
+	if grep -q "^$crate .*, licence: " "$pkg/THIRD-PARTY"; then fail "THIRD-PARTY lists $crate, a crate of this repo"; else pass "THIRD-PARTY leaves out $crate"; fi
+done
 if grep -q 'THIRD-PARTY' "$pkg/NOTICE"; then pass "NOTICE mentions THIRD-PARTY"; else fail "NOTICE does not mention THIRD-PARTY"; fi
 
 release v1.0.0

@@ -1,14 +1,14 @@
 //! Writes a proof made on the calculator's Try screen as the `$p` statement of its theorem.
 //!
-//! The proof is the AppVar `MPnnnn` that TI Connect CE saved as a `.8xv` file. Its steps are
-//! replayed by the editor model against the library's database, the model's finish gives the
-//! unknowns left their variables, and the reference verifier checks the statement in the
-//! database before it is written.
+//! The proof is the AppVar `MPnnnn` that `mcsend --fetch` or TI Connect CE saved as a `.8xv` file.
+//! Its steps are replayed by the editor model against the library's database, the model's finish
+//! gives the unknowns left their variables, and the reference verifier checks the statement in
+//! the database before it is written.
 
 #[cfg(test)]
 mod fixture;
 mod refusal;
-pub mod tifile;
+pub use mc8xv as tifile;
 mod verify;
 
 use clap::Parser;
@@ -45,11 +45,11 @@ On any failure nothing is written to standard output or to -o.";
 
 /// Writes the `$p` statement of a proof saved from the calculator
 ///
-/// The file is the variable file TI Connect CE saves from the calculator's RAM, holding the one
-/// AppVar MPnnnn of a proof saved on the calculator. The library and the database are the
-/// library's .mclib and the .mm that `mcpack export` writes from it. The proof is replayed,
-/// finished, and checked by the reference verifier in the database before the statement is
-/// written to standard output or -o.
+/// The file is the variable file `mcsend --fetch` or TI Connect CE saves from the calculator,
+/// holding the one AppVar MPnnnn of a proof saved on the calculator. The library and the database
+/// are the library's .mclib and the .mm that `mcpack export` writes from it. The proof is
+/// replayed, finished, and checked by the reference verifier in the database before the statement
+/// is written to standard output or -o.
 #[derive(Parser)]
 #[command(name = "mcexport", version, after_help = EXITS)]
 struct Cli {
