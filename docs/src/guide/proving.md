@@ -8,7 +8,7 @@ Check prop first, as in Getting started, because Aply refuses a theorem that is 
 
 Press `TRACE`, the key under Try. The calculator looks for theorems that fit, and the list fills as it finds them. While it does, the title shows an ellipsis where the count goes.
 
-![The Try screen while it fills: syl and an ellipsis in the title, the goal ⊢ (φ → χ), hyps: 2, and two rows, a1i +1 selected and mp1i +2, with the keys Aply, Hyp, Auto, Undo and Tree.](proving/try-filling.png)
+![The Try screen while it fills: syl and an ellipsis in the title, the goal ⊢ (φ → χ), hyps: 2, and two rows, a1i +1 selected and mp1i +2, with the keys Aply, Hyp, Undo and Tree.](proving/try-filling.png)
 
 ![The Try screen: 1 open in the title, the goal ⊢ (φ → χ), hyps: 2, and the rows a1i +1 selected, mp1i +2, mpd +2 and ax-mp +2.](proving/try.png)
 
@@ -57,8 +57,6 @@ The first row is a1i, with "+0". A1i needs ⊢ (ψ → χ), which is hypothesis 
 Press `CLEAR` to go back to the theorem. Press `TRACE`, the key under Try, to see the proof again. The proof is kept when you leave Try.
 
 ![The finished screen again: 0 open, Proof finished and the conclusion ⊢ (φ → χ).](proving/kept.png)
-
-`ZOOM`, the key under Auto, shows the notice "Not available yet".
 
 ## A second proof
 
