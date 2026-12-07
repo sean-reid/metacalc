@@ -110,6 +110,8 @@ mod support;
 mod syntax;
 #[path = "reader/treelibs.rs"]
 mod treelibs;
+#[path = "reader/typecodes.rs"]
+mod typecodes;
 #[path = "reader/unordered.rs"]
 mod unordered;
 #[path = "reader/windows.rs"]
