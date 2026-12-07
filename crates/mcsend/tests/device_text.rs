@@ -5,7 +5,10 @@ use mcsend::calculator::{MAX_LISTING, describe_apps, identify, installed_apps};
 use mcsend::error::Error;
 use mcsend::fetch::fetch_variable;
 use mcsend::packet::vtype;
+use mcsend::progress::Progress;
 use mcsend::session::{MAX_VIRTUAL_DATA, Session};
+use mcsend::tifile::App;
+use mcsend::transfer::transfer;
 use mcsend::transport::Transport;
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -104,6 +107,29 @@ fn an_escape_in_an_app_name_is_printed_escaped() {
     let text = describe_apps(&apps);
     assert_eq!(text, "\\u{1b}[2JA\\u{7}");
     assert!(!text.chars().any(char::is_control));
+}
+
+#[test]
+fn a_character_that_turns_the_text_around_is_printed_escaped() {
+    assert_eq!(
+        describe_apps(&["a\u{202e}b\u{2066}c\u{2028}d".to_string()]),
+        "a\\u{202e}b\\u{2066}c\\u{2028}d"
+    );
+}
+
+#[test]
+fn an_escape_in_the_product_name_is_escaped_in_the_found_line() {
+    let mut chunks = opening(0x400);
+    chunks.push(raw(5, &[0xE0, 0x00]));
+    chunks.push(packet(vtype::PARAM_DATA, &params(0x0A, "TI\x1b]0;x\x07")));
+    let app = App::parse(include_bytes!("fixtures/metacalc.8xk")).unwrap();
+    let mut progress = Progress::new(Vec::new(), false, app.page_count());
+    let mut out = Vec::new();
+    transfer(&mut session(chunks), &app, &mut progress, &mut out).unwrap_err();
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "found TI\\u{1b}]0;x\\u{7}\n"
+    );
 }
 
 #[test]
