@@ -22,22 +22,9 @@ pub fn opened(built: &'static Built, real: bool, n: usize) -> Walker {
     opened_on(built, real, 0, n)
 }
 
-/// `opened` for the list of `stage`.
+/// `opened` for the list of `stage`, with a status table of the library in which every assertion is checked.
 pub fn opened_on(built: &'static Built, real: bool, stage: usize, n: usize) -> Walker {
-    let mut walker = if real {
-        let mut list = Lister::on_rom_of(built, stage);
-        list.open_on_rom();
-        let mut walker = Walker::new(list, stage, built);
-        walker.gap = 600_000;
-        walker
-    } else {
-        Walker::on_list(built, None, stage)
-    };
-    walker.mirrored = false;
-    crate::theorem_rig::calculator_model(&mut walker.list.ui);
-    walker.goto(n);
-    walker.open();
-    walker
+    crate::try_marked::opened_checked(built, real, stage, n)
 }
 
 pub fn word(m: &mut Machine, at: u16) -> u16 {
