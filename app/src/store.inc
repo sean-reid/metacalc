@@ -115,6 +115,7 @@ OPEN_WAS_ARCHIVED = 80h
 #define STORE_VAR "MCSTAT"
 #endif
 STORE_MAGIC    = 4Dh
+; Raised with any change of the kernel's rules, so that marks made under the old rules are not read.
 STORE_VERSION  = 01h
 STORE_HEADER   = 10
 STORE_OFF_CRC  = 2
