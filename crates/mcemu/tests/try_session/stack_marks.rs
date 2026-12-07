@@ -8,7 +8,7 @@ use crate::step::{bases, built as step_built, entered, source as step_source};
 use crate::vars_rig::*;
 
 /// Aply on the row of theorem `t1` in the goal of `two`, which the lookup with no table leaves unchecked.
-pub fn entries(real: bool) -> Vec<Entry> {
+pub fn refused(real: bool) -> Vec<Entry> {
     let two = number_in(&step_source(), "two");
     let t1 = number_in(&step_source(), "t1");
     let (mut c, at) = entered(real, step_built(), two);

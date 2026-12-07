@@ -406,7 +406,7 @@ fn measure(real: bool) {
     let mut seen: BTreeMap<String, usize> = BTreeMap::new();
     for e in entries(real)
         .into_iter()
-        .chain(crate::stack_marks::entries(real))
+        .chain(crate::stack_marks::refused(real))
     {
         let all = chains(&e.back, &tables, &pages);
         let ways: Vec<String> = all.iter().map(Chain::way).collect();
