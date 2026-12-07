@@ -199,7 +199,7 @@ fn power_down_and_wake(w: &mut Walker, what: &str, real: bool, down: Down, codes
 /// The frames of the idle calls to the settled view, with no refresh among them, then the settled frame against the model's
 /// and against the LCD's memory.
 #[track_caller]
-fn settle(w: &mut Walker, what: &str) {
+pub fn settle(w: &mut Walker, what: &str) {
     w.list.run.shell.forget_model();
     for n in 0.. {
         assert!(n < 3_000, "{what}: the view does not settle");

@@ -542,6 +542,8 @@ mod timer_spacing;
 mod tree_arrows;
 #[path = "app_pages/tree_keys.rs"]
 mod tree_keys;
+#[path = "app_pages/tree_on.rs"]
+mod tree_on;
 #[path = "app_pages/tree_quit.rs"]
 mod tree_quit;
 #[path = "app_pages/tree_relaunch.rs"]
