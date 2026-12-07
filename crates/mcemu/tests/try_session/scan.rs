@@ -149,7 +149,7 @@ fn the_open_of_a_saved_proof_uses_the_stack_the_header_states(real: bool) {
         );
         assert_eq!(o.status, 0);
         assert_eq!(o.scan_carry, mark == FAILED, "the scan's answer");
-        let notice = o.frame[4] == 4 && o.frame[5] == 16;
+        let notice = o.frame[4] == 4 && o.frame[5] == 14;
         assert_eq!(notice, mark == FAILED, "the refusal's notice");
         assert_eq!(o.stack, want, "{steps} steps marked {mark}");
     }
@@ -253,7 +253,7 @@ const REAL_SCANS: [(u16, Account, Account); 3] = [
 
 /// The refusal's notice is on the frame the enter wrote over the screen's.
 fn noticed(o: &Open) -> bool {
-    o.frame[4] == 4 && o.frame[5] == 16
+    o.frame[4] == 4 && o.frame[5] == 14
 }
 
 /// A case of the scan: its name, the assertions its steps apply, the values the table holds and whether the proof is refused.

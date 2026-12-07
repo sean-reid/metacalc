@@ -12,7 +12,9 @@ use crate::try_exact::{exact_key, exact_replay};
 use crate::try_pending::*;
 use crate::try_screen::*;
 use crate::try_sweeps::*;
-use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE, VIEW_CHECK, order, timed_key};
+use crate::try_views::{
+    ARITY_COPY, Account, BLANK_THIRD_KEY, SHAPE_NODE, SHORTER_COPY, VIEW_CHECK, order, timed_key,
+};
 use mcui::Key;
 
 const MS: f64 = 6000.0;
@@ -178,14 +180,17 @@ fn the_keys_of_the_proving_screen_cost_what_they_print_over_ring_s_own_proofs() 
 /// 1,921,790 to 1,931,583 (10,178, -385) and 2,894,266 to 2,902,426 (8,160, 0). The other series take the table alone: a move
 /// 470,511 to 472,488 and 641,226 to 645,227, Use 1,377,527 to 1,381,222 and 2,749,915 to 2,751,990, Undo by restore
 /// 1,115,741 to 1,117,694 and 1,698,615 to 1,702,556, CLEAR with a step 1,652,126 to 1,664,269 and 1,806,772 to 1,816,685.
+/// A full draw of the Candidates or Hyps view spends 4,866 less (the label of the third key no longer drawn, 4,746, and a
+/// copy of 5 fewer bytes, 120); a polled figure moves by that and by the poll its end falls on, 2,004 T-states at most, and the
+/// sample at a percentile can be another.
 const PINS: [(&str, [u32; 3]); 8] = [
-    ("Try on a new proof", [577_054, 1_095_693, 2_086_294]),
-    ("Try on a saved proof", [952_980, 8_077_852, 13_738_831]),
-    ("the final draw", [233_141, 976_785, 1_519_028]),
-    ("the Hyps key", [502_592, 1_931_583, 2_902_426]),
+    ("Try on a new proof", [572_990, 1_089_692, 2_082_208]),
+    ("Try on a saved proof", [948_833, 8_071_516, 13_734_110]),
+    ("the final draw", [227_127, 970_674, 1_515_238]),
+    ("the Hyps key", [496_647, 1_925_713, 2_898_364]),
     ("a move in the Hyps list", [24_214, 472_488, 645_227]),
-    ("Use", [398_342, 1_381_222, 2_751_990]),
-    ("Undo by restore", [352_159, 1_117_694, 1_702_556]),
+    ("Use", [394_322, 1_375_243, 2_747_994]),
+    ("Undo by restore", [348_139, 1_113_692, 1_696_517]),
     ("CLEAR with a step", [438_156, 1_664_269, 1_816_685]),
 ];
 
@@ -278,7 +283,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         0,
         33,
-        Account::new(590_439, 638_546, 9, 11)
+        Account::new(590_439, 633_680, 9, 11)
+            .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(6_045)
             .z80(611)
             .moved(order::DRAW)
@@ -289,7 +295,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         0,
         148,
-        Account::new(2_009_232, 2_124_639, 9, 30)
+        Account::new(2_009_232, 2_119_773, 9, 30)
+            .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(6_045)
             .z80(611)
             .moved(order::DRAW)
@@ -300,7 +307,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         1,
         98,
-        Account::new(859_399, 925_898, 14, 15)
+        Account::new(859_399, 920_912, 14, 15)
+            .moved(2 * SHORTER_COPY + BLANK_THIRD_KEY)
             .table(10_695)
             .z80(1_661)
             .moved(order::LAND_VIEW + order::DRAW)
@@ -311,7 +319,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         1,
         147,
-        Account::new(13_211_714, 13_519_512, 54, 247)
+        Account::new(13_211_714, 13_514_406, 54, 247)
+            .moved(3 * SHORTER_COPY + BLANK_THIRD_KEY)
             .table(79_593)
             .z80(16_319)
             .moved(order::LAND_VIEW + order::DRAW)
@@ -322,7 +331,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         2,
         118,
-        Account::new(1_165_303, 1_256_380, 12, 22)
+        Account::new(1_165_303, 1_251_514, 12, 22)
+            .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(4_264)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(8 * SHAPE_NODE)
@@ -332,7 +342,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         2,
         159,
-        Account::new(4_016_393, 4_259_825, 44, 78)
+        Account::new(4_016_393, 4_254_959, 44, 78)
+            .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(40_508)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(3 * SHAPE_NODE)
@@ -342,9 +353,10 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         3,
         5,
-        Account::new(498_252, 600_049, 10, 12)
+        Account::new(498_252, 595_167, 10, 12)
             .table(4_264)
-            .moved(order::AUTO_OR_VIEW + order::DRAW)
+            .moved(order::VIEW + order::DRAW)
+            .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .moved(6 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(91_120),
@@ -352,9 +364,10 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         3,
         146,
-        Account::new(2_045_663, 2_039_198, 12, 36)
+        Account::new(2_045_663, 2_034_316, 12, 36)
             .table(5_330)
-            .moved(order::AUTO_OR_VIEW + order::DRAW)
+            .moved(order::VIEW + order::DRAW)
+            .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .moved(43 * SHAPE_NODE)
             .left(-19_533),
     ),
@@ -379,7 +392,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         5,
         19,
-        Account::new(367_777, 411_413, 12, 9)
+        Account::new(367_777, 406_547, 12, 9)
+            .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(3_198)
             .moved(order::ENTER + order::DRAW)
             .moved(SHAPE_NODE)
@@ -389,7 +403,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         5,
         126,
-        Account::new(1_159_013, 1_244_270, 12, 21)
+        Account::new(1_159_013, 1_239_404, 12, 21)
+            .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(3_198)
             .moved(order::ENTER + order::DRAW)
             .moved(18 * SHAPE_NODE)
@@ -399,7 +414,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         6,
         112,
-        Account::new(265_736, 426_612, 8, 9)
+        Account::new(265_736, 421_746, 8, 9)
+            .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(3_198)
             .moved(order::UNDO + order::LAND_VIEW + order::DRAW)
             .moved(2 * SHAPE_NODE)
@@ -409,7 +425,8 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         6,
         118,
-        Account::new(569_910, 630_865, 8, 13)
+        Account::new(569_910, 625_999, 8, 13)
+            .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(3_198)
             .moved(order::UNDO + order::LAND_VIEW + order::DRAW)
             .moved(8 * SHAPE_NODE)

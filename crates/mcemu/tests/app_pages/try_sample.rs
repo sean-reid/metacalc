@@ -14,7 +14,10 @@ use crate::try_open::*;
 use crate::try_pending::*;
 use crate::try_screen::*;
 use crate::try_use::*;
-use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE, TRY_FLAG_START, TRY_FLAG_STEP, order};
+use crate::try_views::{
+    ARITY_COPY, Account, BLANK_THIRD_KEY, SHAPE_NODE, SHORTER_COPY, TRY_FLAG_START, TRY_FLAG_STEP,
+    order,
+};
 use mcedit::oracle::drive;
 use mcedit::{Act, Catalog};
 use mcpack::mm::{self, Grammar};
@@ -186,26 +189,30 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
 /// accounted for. A replay that ends under the line makes the landing's check of the goal's bytes: two engine calls and
 /// about 10,000 T-states in `left`.
 const EXACT_ONE: [Account; 4] = [
-    Account::new(485_279, 651_548, 12, 12)
+    Account::new(485_279, 646_562, 12, 12)
+        .moved(2 * SHORTER_COPY + BLANK_THIRD_KEY)
         .table(7_522)
         .z80(963)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(2 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(151_289),
-    Account::new(229_718, 390_375, 11, 7)
+    Account::new(229_718, 385_509, 11, 7)
+        .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .table(3_198)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(2 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(151_212),
-    Account::new(408_053, 436_501, 14, 8)
+    Account::new(408_053, 431_515, 14, 8)
+        .moved(2 * SHORTER_COPY + BLANK_THIRD_KEY)
         .table(4_264)
         .moved(order::UNDO + order::UNDO_REPLAY + order::LAND_VIEW + order::DRAW)
         .moved(SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(17_275),
-    Account::new(252_621, 279_155, 11, 4)
+    Account::new(252_621, 274_289, 11, 4)
+        .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .table(3_198)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(SHAPE_NODE)
@@ -213,26 +220,30 @@ const EXACT_ONE: [Account; 4] = [
         .left(17_198),
 ];
 const EXACT_LONG: [Account; 4] = [
-    Account::new(3_558_682, 8_846_068, 42, 82)
+    Account::new(3_558_682, 8_840_962, 42, 82)
+        .moved(3 * SHORTER_COPY + BLANK_THIRD_KEY)
         .table(66_476)
         .z80(12_131)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(34 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(5_191_356),
-    Account::new(2_956_388, 8_267_926, 41, 71)
+    Account::new(2_956_388, 8_263_060, 41, 71)
+        .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .table(37_310)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(34 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(5_257_053),
-    Account::new(3_120_991, 8_068_464, 43, 73)
+    Account::new(3_120_991, 8_063_358, 43, 73)
+        .moved(3 * SHORTER_COPY + BLANK_THIRD_KEY)
         .table(38_376)
         .moved(order::UNDO + order::UNDO_REPLAY + order::LAND_VIEW + order::DRAW)
         .moved(33 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(4_891_508),
-    Account::new(2_845_316, 7_855_583, 40, 68)
+    Account::new(2_845_316, 7_850_717, 40, 68)
+        .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .table(36_244)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(33 * SHAPE_NODE)
@@ -247,7 +258,8 @@ const EXACT_LONG: [Account; 4] = [
 /// that window is 65,774 shorter and holds one interrupt less. The open's 77 is eg_start's try flag (22) and 55 not
 /// accounted for; the last call's 42 is a step's try flag (37) and 5 not accounted for.
 const IDLE_ONE: [Account; 3] = [
-    Account::new(256_921, 262_533, 1, 5)
+    Account::new(256_921, 262_413, 1, 5)
+        .moved(SHORTER_COPY)
         .table(4_324)
         .z80(963)
         .moved(TRY_FLAG_START)
@@ -256,12 +268,14 @@ const IDLE_ONE: [Account; 3] = [
     Account::new(0, 0, 0, 0),
 ];
 const IDLE_LONG: [Account; 3] = [
-    Account::new(485_529, 526_085, 1, 10)
+    Account::new(485_529, 525_965, 1, 10)
+        .moved(SHORTER_COPY)
         .table(28_100)
         .z80(12_131)
         .moved(TRY_FLAG_START)
         .left(55),
-    Account::new(118_125, 53_417, 0, 1)
+    Account::new(118_125, 53_297, 0, 1)
+        .moved(SHORTER_COPY)
         .table(1_066)
         .left(-65_774),
     Account::new(105_973, 107_329, 1, 2)

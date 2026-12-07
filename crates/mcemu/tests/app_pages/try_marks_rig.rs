@@ -302,4 +302,4 @@ pub fn replay_log_faults(w: &mut Walker, log: &[u8], want: (u8, u8, u8)) -> Vec<
 /// The frame of an open that replays: Try on top, byte 4 the settled screen, byte 5 no notice kind.
 pub const OPENED: (u8, u8, u8) = (KIND_TRY, 1, 255);
 /// The frame of the Try screen's own refusal: byte 4 the notice, byte 5 the failed kind.
-pub const REFUSED: (u8, u8, u8) = (KIND_TRY, 4, 16);
+pub const REFUSED: (u8, u8, u8) = (KIND_TRY, 4, 14);

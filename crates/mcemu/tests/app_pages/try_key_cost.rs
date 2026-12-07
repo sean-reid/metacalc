@@ -38,8 +38,8 @@ const fn path(
 }
 
 /// Main's and the head's cost from tyk_live, the prologue included. An arrow ends at ts_find, the first call it makes; Use and Aply
-/// at their first instruction; CLEAR, F2 and F3 where their view and notice routines join.
-const PATHS: [Path; 8] = [
+/// at their first instruction; CLEAR and F2 where their view routines join.
+const PATHS: [Path; 7] = [
     path(Key::Up, UP, ("ts_find", 245, 138), ("ts_find", 240, 149)),
     path(
         Key::Enter,
@@ -55,15 +55,13 @@ const PATHS: [Path; 8] = [
         ("tyk_set", 104, 150),
     ),
     path(Key::F4, F4, ("tyk_undo", 111, 135), ("tyk_undo", 111, 135)),
-    path(
-        Key::F3,
-        F3,
-        ("tyk_notice", 166, 208),
-        ("tyk_notice", 166, 208),
-    ),
-    path(Key::F2, F2, ("tyk_set", 187, 229), ("tyk_set", 187, 229)),
-    path(Key::F5, F5, ("tyk_tree", 97, 186), ("tyk_tree", 97, 186)),
+    path(Key::F2, F2, ("tyk_set", 187, 213), ("tyk_set", 187, 213)),
+    path(Key::F5, F5, ("tyk_tree", 97, 170), ("tyk_tree", 97, 170)),
 ];
+
+/// F3 has no label: it passes every compare of the dispatch, the F5 compare as its last, and reaches tyk_stay at the figure
+/// of F5's path, whose compare is `jp` taken against `jp` not taken, 11 each.
+const F3_STAY: u32 = 170;
 
 fn measured(hyps: bool, scan: u8, to: &str) -> u32 {
     let built = views_built();
@@ -117,6 +115,14 @@ fn the_dispatch_of_each_key_costs_what_the_listing_counts() {
                     p.key
                 ));
             }
+        }
+    }
+    for hyps in [false, true] {
+        let got = measured(hyps, F3, "tyk_stay");
+        let view = if hyps { "Hyps" } else { "Candidates" };
+        println!("{view}: F3 to tyk_stay: {got} T-states, head {F3_STAY}");
+        if got != F3_STAY {
+            wrong.push(format!("{view}: F3 to tyk_stay: {got}, listing {F3_STAY}"));
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");

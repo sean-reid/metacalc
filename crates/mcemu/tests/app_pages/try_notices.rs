@@ -16,7 +16,9 @@ const DISTINCT: &str = "It breaks a distinct variable rule";
 const BIG: &str = "Its proof is too large";
 
 /// The text number, the title and the words of each notice, in the order of screen_try.inc's table. The numbers 11 to 14 are
-/// the notices the screen draws itself, which another path builds.
+/// the notices the screen draws itself, which another path builds: 11 and 13 (the library has changed, another theorem) are
+/// pinned in try_open.rs by the open_refused tests, 12 (Sixteen proofs are kept) by its limit tests, and 14 (a theorem that
+/// failed its check) by try_marks_rig.rs's REFUSED and try_refuse.rs, each against the model's notice.
 const NOTICES: [(u8, &str, &str); 18] = [
     (0, "Prove", "an axiom has no proof"),
     (1, "Prove", "its statement is too large"),

@@ -412,8 +412,9 @@ const REAL_ACCOUNTS: [Account; 6] = [
         .moved(TRY_LIB)
         .moved(ARITY_COPY)
         .left(7_543),
-    Account::new(114_509, 128_453, 4)
+    Account::new(114_509, 123_587, 4)
         .moved(TREE_DRAW)
+        .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .left(12_919),
     Account::new(3_023, 5_406, 4).left(1_391),
     Account::new(3_685, 2_956, 0).left(-729),

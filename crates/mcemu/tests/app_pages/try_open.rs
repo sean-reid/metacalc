@@ -16,6 +16,7 @@ use mcui::{Key, SavedProof};
 
 const OP1: u16 = 0x8478;
 const STOP: u16 = 0x7FE0;
+const FULL: &str = "Sixteen proofs are kept, delete one to start another";
 /// The driver and the stack of an OS call: the 69 bytes of saveSScreen the screens leave free. The app's own driver
 /// and stack lie inside the variables' heap, which a call that deletes a variable moves under the stack.
 const CALL_DRIVER: u16 = crate::frame_rig::CALL_RAM.0;
@@ -395,6 +396,12 @@ fn the_seventeenth_proof_is_refused_and_a_kept_one_opens_whatever_the_count(real
                 assert!(w.key(F4, Key::F4), "the notice is drawn");
                 assert_eq!(w.list.run.top_kind(), KIND_TRY, "the screen's own notice");
                 assert_eq!(w.frame()[PHASE], 4);
+                assert_eq!(live_frame(&mut w)[5], 12, "the notice's number");
+                same_frame(
+                    "the 17th proof",
+                    &w.list.run.frame(),
+                    &model::notice("Prove", FULL),
+                );
                 same_vars("the 17th proof", &variables(&mut w), &before);
                 assert!(w.key(CLEAR, Key::Clear));
                 same_vars("back", &variables(&mut w), &before);
