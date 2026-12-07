@@ -10,7 +10,7 @@ use crate::try_aply::{aply, refused, settled_try, snap};
 use crate::try_pending::{PHASE, SETTLED, follow_scan, live_frame_of, pending_titled};
 use crate::try_screen::*;
 use crate::try_tree::{both, standings};
-use crate::try_use::{FRAME_GOAL, appvar, same_log};
+use crate::try_use::{FRAME_GOAL, same_log};
 use crate::ui_support::same_frame;
 use mcui::{Key, Standing, State};
 
@@ -284,7 +284,6 @@ fn undo_after_go(real: bool) {
         "the goal the group began on"
     );
     same_log(&mut w, n, "after Undo");
-    let _ = appvar(&mut w, "MCWORK");
 }
 
 both!(
