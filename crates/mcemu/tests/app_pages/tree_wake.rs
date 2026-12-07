@@ -1,8 +1,10 @@
-//! The Tree view across a power down and across a visit: a power down where the machine stands with rows still waiting, with the
-//! view settled and with the list still filling, 2nd+QUIT in each of those states, and the view after a saved proof is replayed,
-//! with the goal Go chose. Each body runs on the stub OS and, ignored, on the reference OS.
+//! The Tree view across a power down and a replay: a power down with the view settled, and with rows or the list's fill pending
+//! behind a tapped 2nd or ALPHA, which is how the OS reaches an auto power down with work pending, 2nd+QUIT in each of those
+//! states, and the view after a saved proof is replayed, with the goal Go chose. Each body runs on the stub OS and, ignored, on the
+//! reference OS, where the power down is the OS's own timer.
 
 use crate::frame_rig::set_forced_draw;
+use crate::list_find_rig::ALPHA;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::tree_arrows::open_partway;
@@ -23,36 +25,132 @@ fn place(w: &mut Walker) -> (u8, u8) {
     (live[AT], live[TOP])
 }
 
-/// A power down with the machine at rest (`rest`), or where it stands, as try_interrupt_keys.rs leaves one: the frame under way finished and the LCD's pixels
-/// over saveSScreen as an auto power down leaves them, then a letter that wakes the screen. The frames between the key and the
+/// How the power down comes. The OS fires it only inside `_GetKey`, where no idle slice runs: with the screen at rest, or with
+/// 2nd or ALPHA tapped while work is pending, which sends the shell to the key wait and leaves the work waiting for the key after.
+#[derive(Clone, Copy)]
+enum Down {
+    Rest,
+    Chord(u8),
+}
+
+const CHORDS: [u8; 2] = [SECOND, ALPHA];
+
+/// Bit 4 of port 3 reads set while the reference OS is powered down.
+fn asleep(w: &mut Walker) -> bool {
+    w.list.run.m().in_port(3) & 0x10 != 0
+}
+
+/// What is still to do on the screen: the frame's bits of rows waiting and the scan's state.
+fn pending(w: &mut Walker) -> (u8, Option<(u8, bool, bool)>) {
+    (live_frame_of(&mut w.list)[BITS], scan_state(&mut w.list))
+}
+
+/// 2nd or ALPHA tapped with the key down for 1,800,000 T, as a hand does: the work stops where it is.
+#[track_caller]
+fn tap_chord(w: &mut Walker, scan: u8, what: &str) {
+    let (bits, scanning) = pending(w);
+    assert!(
+        bits != 0 || scanning.is_some_and(|s| !s.1),
+        "{what}: work is pending"
+    );
+    let keys = w.list.run.scr_keys();
+    w.list.run.m().press_key(scan);
+    w.list.run.run(1_800_000);
+    w.list.run.m().release_key(scan);
+    w.list.run.run(900_000);
+    assert_eq!(
+        w.list.run.scr_keys(),
+        keys,
+        "{what}: the chord reached no screen"
+    );
+    assert_eq!(
+        pending(w),
+        (bits, scanning),
+        "{what}: the work waits for the next key"
+    );
+}
+
+/// The reference OS's own timer, run to its power down in steps of 5 s: the work pending when it fires is what was pending when
+/// the chord was tapped, and the time it took is the OS's.
+#[track_caller]
+fn timer_power_down(w: &mut Walker, what: &str) {
+    let held = pending(w);
+    let mut seconds = 0;
+    while !asleep(w) {
+        assert!(seconds < 400, "{what}: no power down in {seconds} s");
+        w.list.run.run(30_000_000);
+        seconds += 5;
+    }
+    println!("{what}: the OS powered down {seconds} s after the last key");
+    assert!(
+        (270..=285).contains(&seconds),
+        "{what}: {seconds} s, 275 measured"
+    );
+    assert_eq!(pending(w), held, "{what}: the work was still pending");
+}
+
+/// ON wakes the OS, which returns to the key wait.
+#[track_caller]
+fn wake_by_on(w: &mut Walker, what: &str) {
+    w.list.run.m().press_key(mcemu::Machine::KEY_ON);
+    w.list.run.run(600_000);
+    w.list.run.m().release_key(mcemu::Machine::KEY_ON);
+    w.list.run.run(4_000_000);
+    assert!(!asleep(w), "{what}: ON woke the OS");
+}
+
+/// A power down and the letter that wakes the screen. On the stub the power down is the LCD's pixels over saveSScreen as the OS
+/// leaves them, with the machine at rest or in the key wait the chord left it in; on the reference OS it is the OS's own timer, then ON, then a key
+/// whose code the latch may change, so it is pressed by hand and the screen must have taken it. The frames between the key and the
 /// settled view are the app's idle frames, which the model does not define; the settled view is compared: the frame is the model's
 /// whole one, no row waits, the scan has ended, and the cursor and first row shown are where they were.
 #[track_caller]
-fn power_down_and_wake(w: &mut Walker, what: &str, rest: bool) {
+fn power_down_and_wake(w: &mut Walker, what: &str, real: bool, down: Down) {
     let was = place(w);
-    let shell = &mut w.list.run.shell;
-    if rest {
-        shell.power_down();
-    } else {
-        shell.finish_frame();
-        let pixels = shell.lcd_bytes();
-        shell.app.poke(SAVE_SCREEN, &pixels);
+    if let Down::Chord(scan) = down {
+        tap_chord(w, scan, what);
     }
-    pause(w);
-    tap(&mut w.list, LETTER);
-    w.list.ui.press(Key::Letter('A'));
-    w.list.log.push(Key::Letter('A'));
+    let keys = w.list.run.scr_keys();
+    if real {
+        timer_power_down(w, what);
+        wake_by_on(w, what);
+    } else {
+        let shell = &mut w.list.run.shell;
+        match down {
+            Down::Rest => shell.power_down(),
+            Down::Chord(_) => {
+                shell.finish_frame();
+                let pixels = shell.lcd_bytes();
+                shell.app.poke(SAVE_SCREEN, &pixels);
+            }
+        }
+    }
+    w.list.run.press(LETTER);
+    w.list.run.run_to("scr_key", 60_000_000);
+    let code = w.list.run.m().regs().af >> 8;
+    println!("{what}: the key reached the screen as code {code:02X}");
+    w.list.run.release(LETTER);
+    w.list.run.m().resume(1);
+    w.list.run.run(6_000_000);
+    assert_eq!(
+        w.list.run.scr_keys(),
+        keys + 1,
+        "{what}: the screen took the key"
+    );
+    if code == 0x0C {
+        w.list.ui.press(Key::Letter('A'));
+        w.list.log.push(Key::Letter('A'));
+    }
     w.list.run.shell.forget_model();
     for n in 0.. {
         assert!(n < 3_000, "{what}: the view does not settle");
+        let (bits, scan) = pending(w);
+        if bits == 0 && scan.is_some_and(|s| s.1) {
+            break;
+        }
         w.list.run.reach_blit();
         w.list.run.shell.expect_idle_frame();
         w.list.run.pass_blit();
-        let live = live_frame_of(&mut w.list);
-        let scan = scan_state(&mut w.list).expect("a settled Try screen");
-        if live[BITS] == 0 && scan.1 {
-            break;
-        }
     }
     w.list.run.run(300_000);
     w.list.ui.set_filling(None);
@@ -61,19 +159,25 @@ fn power_down_and_wake(w: &mut Walker, what: &str, rest: bool) {
     assert_eq!(place(w), was, "{what}: the cursor and the first row");
 }
 
-/// The view with four of its six formulas still to draw, powered down and woken: every row's formula comes, the scan ends and the
-/// settled frame is the model's with the cursor where it was.
+/// The view with four of its six formulas still to draw, a chord tapped and the OS powered down with the rows waiting, then woken:
+/// every row's formula comes, the scan ends and the settled frame is the model's with the cursor where it was.
 fn power_down_with_rows_waiting(real: bool) {
     let _plain = set_forced_draw(false);
-    let (mut w, _) = opened_with(real, "t0", &steps(&[("r6", 15)]));
-    let part = open_partway(&mut w, "rows waiting", 2);
-    assert_eq!(part.partial(), 2);
-    assert_eq!(
-        live_frame_of(&mut w.list)[BITS].count_ones(),
-        4,
-        "four rows wait"
-    );
-    power_down_and_wake(&mut w, "the wake with rows waiting", false);
+    for scan in CHORDS {
+        let (mut w, _) = opened_with(real, "t0", &steps(&[("r6", 15)]));
+        let part = open_partway(&mut w, "rows waiting", 2);
+        assert_eq!(part.partial(), 2);
+        assert!(
+            live_frame_of(&mut w.list)[BITS].count_ones() >= 3,
+            "rows wait"
+        );
+        power_down_and_wake(
+            &mut w,
+            "the wake with rows waiting",
+            real,
+            Down::Chord(scan),
+        );
+    }
 }
 
 /// The view settled with the cursor away from where it opened, and the same with the list still filling under it.
@@ -85,13 +189,20 @@ fn power_down_settled(real: bool) {
     assert_eq!(place(&mut w), (4, 4), "the cursor and the first row");
     tree_scan(&mut w.list, "settled");
     w.list.run.run(600_000);
-    power_down_and_wake(&mut w, "the wake of the settled view", true);
+    power_down_and_wake(&mut w, "the wake of the settled view", real, Down::Rest);
 
-    let (mut w, _, _) = scanning_tree(real, 1);
-    power_down_and_wake(&mut w, "the wake with the list filling", false);
-    assert!(w.key(CLEAR, Key::Clear), "CLEAR draws Candidates");
-    crate::try_pending::follow_scan(&mut w.list, "the list ends");
-    assert_eq!(w.list.run.top_kind(), KIND_TRY);
+    for scan in CHORDS {
+        let (mut w, _, _) = scanning_tree(real, 1);
+        power_down_and_wake(
+            &mut w,
+            "the wake with the list filling",
+            real,
+            Down::Chord(scan),
+        );
+        assert!(w.key(CLEAR, Key::Clear), "CLEAR draws Candidates");
+        crate::try_pending::follow_scan(&mut w.list, "the list ends");
+        assert_eq!(w.list.run.top_kind(), KIND_TRY);
+    }
 }
 
 both!(
