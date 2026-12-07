@@ -28,10 +28,14 @@ mod finish_edge;
 mod finish_fix;
 #[path = "eg/finish_fx.rs"]
 mod finish_fx;
+#[path = "eg/finish_holes.rs"]
+mod finish_holes;
 #[path = "eg/finish_libs.rs"]
 mod finish_libs;
 #[path = "eg/finish_probe.rs"]
 mod finish_probe;
+#[path = "eg/finish_srcs.rs"]
+mod finish_srcs;
 #[path = "eg/finish_sweep.rs"]
 mod finish_sweep;
 #[path = "eg/library.rs"]

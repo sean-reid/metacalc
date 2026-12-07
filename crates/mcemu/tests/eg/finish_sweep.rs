@@ -30,6 +30,8 @@ pub struct Totals {
     pub calls: (usize, usize),
     /// Calls at 1 of the theorems that bind something, and at 128.
     pub binder_calls: (usize, usize),
+    /// Finishes that make two or more assigns, each of which a budget of 1 cuts into more calls.
+    pub multi: usize,
     pub tstates: u64,
     /// The five dearest calls at 128: T-states, visits counted, theorem.
     pub dearest: Vec<(u32, u16, String)>,
@@ -67,7 +69,7 @@ pub fn finish_library(name: &str, base: u16) -> Totals {
     let mirror = Mirror::new(&db, catalog, &bytes);
     let mut totals = Totals::default();
     let mut eg = Eg::new(&bytes, base);
-    eg.watch = false;
+    eg.watch = name == "pred";
     for theorem in db.theorems() {
         let label = db.stmt(theorem).label.clone();
         totals.theorems += 1;
@@ -113,6 +115,7 @@ fn add(totals: &mut Totals, case: &mut Case, mirror: &Mirror) {
         totals.binder_calls.0 += wide.run.calls;
         totals.binder_calls.1 += one.run.calls;
         if wide.assigns > 1 {
+            totals.multi += 1;
             assert!(
                 one.run.calls > wide.run.calls,
                 "{label}: a cut at every place makes more calls"

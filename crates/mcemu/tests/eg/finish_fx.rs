@@ -37,10 +37,17 @@ impl Fx {
         let mut both = Both::start_in(eg, &self.mirror, theorem).unwrap();
         both.thorough = false;
         for &(goal, label) in steps {
-            let act = Act::Apply(self.db.find(label).unwrap());
-            both.taken(goal, act, &format!("{theorem} {label}"));
+            both.taken(goal, self.act(label), &format!("{theorem} {label}"));
         }
         both
+    }
+
+    /// The step a label names: an assertion to apply, or with a leading `!` a hypothesis to close with.
+    pub fn act(&self, label: &str) -> Act {
+        match label.strip_prefix('!') {
+            Some(hyp) => Act::Close(self.db.find(hyp).unwrap()),
+            None => Act::Apply(self.db.find(label).unwrap()),
+        }
     }
 
     /// The steps taken and the end state saved, with a mark left in EG_DONE past every condition

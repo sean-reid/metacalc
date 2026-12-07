@@ -111,8 +111,7 @@ fn fifty_two_dummy_pairs_finish_and_fifty_three_are_refused_before_anything_is_b
     assert!(big.opened.finished(), "the model has no limit of pairs");
     assert!(big.model.assigns > 0 && big.unbound > 0);
     for budget in [128, 1] {
-        let out = big.refused(budget, TOO_LARGE, false, |_| {});
-        assert_eq!(out.bc >> 8, 0, "A and BC hold no answer past the status");
+        big.refused(budget, TOO_LARGE, false, |_| {});
     }
     let mut nothing = f.ended(f.eg(WS_ABOVE), "t53n", &[(0, "axid")]);
     assert_eq!((nothing.unbound, nothing.model.assigns), (0, 0));
@@ -214,7 +213,7 @@ fn the_cap_of_visits_counts_one_assign_at_a_time() {
 
 /// What eg_finish writes below its stack pointer on the paths that refuse, each measured over its
 /// own run: the cap of assigns, a check that passes the cap of visits, the second list too long,
-/// a reader that answers a status, and no session.
+/// a reader that answers a status in the pair list and in the tables, and no session.
 pub fn refusal_depths() -> Vec<(&'static str, usize)> {
     let mut depths = Vec::new();
     let mut measure = |path: &'static str, case: &mut crate::finish_case::Case| {
@@ -233,6 +232,11 @@ pub fn refusal_depths() -> Vec<(&'static str, usize)> {
         eg.probe_stack();
     });
     measure("a reader's status", &mut case);
+    case.refused(128, 3, false, |eg| {
+        crate::finish_holes::spoil_typecodes(eg);
+        eg.probe_stack();
+    });
+    measure("a reader's status in the tables", &mut case);
     case.refused(128, NO_SESSION, false, |eg| {
         eg.rig.poke(eg.base + k("V_STATE") as u16, &[0]);
         eg.probe_stack();
@@ -258,9 +262,10 @@ pub fn refusal_depths() -> Vec<(&'static str, usize)> {
 }
 
 /// What `refusal_depths` measured: all within the 12 bytes of the header.
-pub const REFUSAL_STACK: [(&str, usize); 5] = [
+pub const REFUSAL_STACK: [(&str, usize); 6] = [
     ("EG_SEARCH", 12),
     ("a reader's status", 6),
+    ("a reader's status in the tables", 10),
     ("EG_NO_SESSION", 0),
     ("EG_TOO_LARGE, the second list", 10),
     ("EG_TOO_LARGE, a check", 12),

@@ -7,15 +7,15 @@ use crate::rig::*;
 use crate::state::State;
 use mcedit::{Error, Finish, Trial};
 
-const STEPS: [(u32, &str); 2] = [(0, "ax"), (1, "axv")];
+pub const STEPS: [(u32, &str); 2] = [(0, "ax"), (1, "axv")];
 
 /// The unknowns' terms, in id order, as the Z80's eg_resolve gives them.
-fn unknowns(eg: &mut Eg, count: usize) -> Vec<Vec<u8>> {
+pub fn unknowns(eg: &mut Eg, count: usize) -> Vec<Vec<u8>> {
     (0..count).map(|m| resolve_unknown(eg, m as u8)).collect()
 }
 
 /// A variable's name as the engine encodes a leaf, or `?n` for the unbound unknown n.
-fn leaf(f: &Fx, name: &str) -> Vec<u8> {
+pub fn leaf(f: &Fx, name: &str) -> Vec<u8> {
     if let Some(id) = name.strip_prefix('?') {
         return vec![0xFF, id.parse().unwrap()];
     }
@@ -306,7 +306,7 @@ fn a_finish_that_needs_a_dummy_pair_reads_the_second_list() {
 /// finds no variable for the second: the back-up must take the mark away. `mk` has the
 /// conditions (ph, u), (u, w) and (ph, w) for its two unknowns, and `tm` declares the pairs
 /// (ph, ps), (ph, th), (ph, et) and (th, et), all with a dummy variable.
-const MARKS: &str = "
+pub const MARKS: &str = "
 $c ( ) -> wff |- $.
 $v ph ps ch th et $.
 wph $f wff ph $.

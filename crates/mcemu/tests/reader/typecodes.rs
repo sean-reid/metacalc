@@ -147,4 +147,15 @@ fn a_buffer_the_reader_refuses_is_refused_with_nothing_written() {
             );
         }
     }
+    for (what, at) in [
+        ("ends just under the state block", state - count),
+        ("starts just past the state block", state + 0x2D5),
+    ] {
+        let (status, got) = typecodes(&mut rig, at, count);
+        assert_eq!(
+            (status, usize::from(got)),
+            (ST_OK, usize::from(count)),
+            "{what}"
+        );
+    }
 }

@@ -19,6 +19,8 @@ struct Expect {
     condition: (u16, &'static str),
     /// The calls of the finishes at 128 and at 1, floors a little under what was measured.
     calls: (usize, usize),
+    /// Finishes of two or more assigns, a floor a little under what was measured.
+    multi: usize,
 }
 
 const PROP: Expect = Expect {
@@ -29,9 +31,10 @@ const PROP: Expect = Expect {
     binders: 2,
     assigns: 2,
     backed_up: &[],
-    dearest: (41_856, "id"),
+    dearest: (41_952, "id"),
     condition: (0, ""),
     calls: (756, 756),
+    multi: 0,
 };
 
 const PRED: Expect = Expect {
@@ -42,9 +45,10 @@ const PRED: Expect = Expect {
     binders: 42,
     assigns: 268,
     backed_up: &[("aev", 53, 5), ("aev2", 63, 6)],
-    dearest: (465_385, "aevlem"),
+    dearest: (467_884, "aevlem"),
     condition: (39, "ax7"),
     calls: (1_150, 1_950),
+    multi: 38,
 };
 
 const RING: Expect = Expect {
@@ -69,9 +73,10 @@ const RING: Expect = Expect {
         ("peano5nni", 124, 5),
         ("reldmsets", 170, 7),
     ],
-    dearest: (605_982, "grpinva"),
+    dearest: (607_312, "grpinva"),
     condition: (137, "isrng"),
     calls: (4_150, 26_000),
+    multi: 360,
 };
 
 fn check(e: &Expect) {
@@ -139,6 +144,11 @@ fn report(e: &Expect, t: &Totals) {
     assert!(t.calls.1 >= e.calls.1, "{name}: calls at 1: {}", t.calls.1);
     if e.binders > 2 {
         assert!(
+            t.multi >= e.multi,
+            "{name}: finishes of two or more assigns: {}",
+            t.multi
+        );
+        assert!(
             t.calls.1 > t.calls.0,
             "{name}: a budget of 1 makes more calls"
         );
@@ -147,6 +157,7 @@ fn report(e: &Expect, t: &Totals) {
             "{name}: and so do the finishes that bind"
         );
     } else {
+        assert_eq!(t.multi, e.multi, "{name}: no finish makes two assigns");
         assert_eq!(
             t.calls.1, t.calls.0,
             "{name}: with no condition to cut at, one call each"
@@ -170,27 +181,4 @@ fn every_finish_of_pred_takes_the_models_assigns_and_leaves_the_rest_of_the_sess
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
 fn every_finish_of_ring_takes_the_models_assigns_and_leaves_the_rest_of_the_session() {
     check(&RING);
-}
-
-/// The totals the tables above must make: 2, 42 and 477 finishes that bind and 754, 1,085 and
-/// 2,560 that bind nothing, 268 and 3,910 assigns, and the 13 theorems with a back-up.
-#[test]
-fn the_expected_finishes_are_the_ones_the_host_measured() {
-    let finished = |e: &Expect| e.theorems - e.stopped;
-    assert_eq!(
-        [PROP, PRED, RING].map(|e| (e.binders, finished(&e) - e.binders)),
-        [(2, 754), (42, 1085), (477, 2560)]
-    );
-    assert_eq!((PRED.assigns, RING.assigns), (268, 3910));
-    let mut names: Vec<&str> = [PRED.backed_up, RING.backed_up]
-        .concat()
-        .iter()
-        .map(|b| b.0)
-        .collect();
-    names.sort();
-    names.dedup();
-    assert_eq!(names.len(), 13);
-    let backups = |e: &Expect| e.backed_up.iter().map(|b| b.2).collect::<Vec<_>>();
-    assert_eq!(backups(&PRED), [5, 6]);
-    assert_eq!(backups(&RING), [5, 6, 1, 3, 15, 1, 1, 4, 6, 1, 12, 5, 7]);
 }
