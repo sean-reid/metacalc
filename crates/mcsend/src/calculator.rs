@@ -8,8 +8,13 @@ use crate::message::{
 };
 use crate::packet::vtype;
 use crate::session::{Session, into_expected};
+use crate::text::show;
 use crate::tifile::App;
 use crate::transport::Transport;
+
+/// The most entries a listing may hold: the 1.5 MiB of archive at 12 bytes for the smallest
+/// variable is about 131,000, and the RAM adds about 2,000, rounded up to leave room.
+pub const MAX_LISTING: usize = 200_000;
 
 /// Product number of the 84 Plus family in the parameter data.
 pub const PRODUCT_84_PLUS: u64 = 0x0A;
@@ -60,7 +65,8 @@ pub fn identify<T: Transport>(session: &mut Session<T>) -> Result<Info, Error> {
             &info.name
         };
         return Err(Error::WrongModel(format!(
-            "this calculator is {name}; mcsend works with the TI-84 Plus and TI-84 Plus Silver Edition"
+            "this calculator is {}; mcsend works with the TI-84 Plus and TI-84 Plus Silver Edition",
+            show(name)
         )));
     }
     Ok(info)
@@ -88,10 +94,17 @@ pub fn listing<T: Transport, R>(
         &mut |_| {},
     )?;
     let mut kept = Vec::new();
+    let mut received = 0usize;
     loop {
         let packet = session.recv_virtual()?;
         if packet.kind == vtype::EOT {
             return Ok(kept);
+        }
+        received += 1;
+        if received > MAX_LISTING {
+            return Err(Error::Protocol(format!(
+                "the listing holds more than {MAX_LISTING} entries, more than a calculator can; it is dropped"
+            )));
         }
         let header = parse_var_header(&into_expected(packet, vtype::VAR_HEADER)?)?;
         let value = |id: u16| {
@@ -117,6 +130,14 @@ pub fn installed_apps<T: Transport>(session: &mut Session<T>) -> Result<Vec<Stri
         session,
         |e| Ok((e.kind == Some(TYPE_APP)).then_some(e.name)),
     )
+}
+
+/// The installed apps one to a line, or a line that says there are none.
+pub fn describe_apps(apps: &[String]) -> String {
+    if apps.is_empty() {
+        return "no apps installed".to_string();
+    }
+    apps.iter().map(|a| show(a)).collect::<Vec<_>>().join("\n")
 }
 
 /// A saved proof as the listing gives it.
@@ -156,18 +177,17 @@ fn proof_of(entry: Entry) -> Result<Option<Proof>, Error> {
 /// The saved proofs on the calculator, in the order it lists them. The session must have begun.
 /// A listing that names the same proof twice is a protocol error.
 pub fn saved_proofs<T: Transport>(session: &mut Session<T>) -> Result<Vec<Proof>, Error> {
-    let mut seen: Vec<String> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     listing(session, |entry| {
         let Some(proof) = proof_of(entry)? else {
             return Ok(None);
         };
-        if seen.contains(&proof.name) {
+        if !seen.insert(proof.name.clone()) {
             return Err(Error::Protocol(format!(
                 "the listing names {} twice",
                 proof.name
             )));
         }
-        seen.push(proof.name.clone());
         Ok(Some(proof))
     })
 }

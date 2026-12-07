@@ -18,6 +18,10 @@ pub const MAX_DELAY: Duration = Duration::from_secs(60);
 pub const MAX_WAIT_FACTOR: u32 = 10;
 /// Delay packets accepted while one packet is awaited, a guard against a flood that takes no time.
 pub const MAX_DELAYS: usize = 100_000;
+/// The most data one virtual packet may carry: the largest content of an AppVar, whose own size
+/// word is 16 bits, so 65535 bytes of data behind the 2 bytes of the word. Every other reply to
+/// the requests this tool makes is far smaller.
+pub const MAX_VIRTUAL_DATA: usize = 0xFFFF + 2;
 /// Empty reads in a row accepted while one packet is awaited.
 pub const MAX_EMPTY_READS: usize = 64;
 
@@ -241,6 +245,22 @@ impl<T: Transport> Session<T> {
             };
             match raw.kind {
                 RawKind::Data | RawKind::DataLast => {
+                    let allowed = if self.max_raw == 0 {
+                        REQUESTED_BUFFER as usize
+                    } else {
+                        self.max_raw
+                    };
+                    if raw.data.len() > allowed {
+                        return Err(Error::Protocol(format!(
+                            "a raw packet of {} bytes where {allowed} is the most",
+                            raw.data.len()
+                        )));
+                    }
+                    if bytes.len() + raw.data.len() > VIRTUAL_HEADER + MAX_VIRTUAL_DATA {
+                        return Err(Error::Protocol(format!(
+                            "a virtual packet of more than {MAX_VIRTUAL_DATA} data bytes"
+                        )));
+                    }
                     self.send_raw(RawKind::Ack, &ACK_PAYLOAD)?;
                     bytes.extend_from_slice(&raw.data);
                     if raw.kind == RawKind::DataLast {
