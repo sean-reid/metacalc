@@ -10,6 +10,7 @@ use crate::message::{
 };
 use crate::packet::vtype;
 use crate::session::Session;
+use crate::text::show;
 use crate::transport::Transport;
 use std::fs::OpenOptions;
 use std::io::{ErrorKind, Write};
@@ -81,7 +82,7 @@ pub fn fetch_variable<T: Transport>(
     if header.name != name {
         return Err(Error::Protocol(format!(
             "asked for {name} and the calculator sent {}",
-            header.name
+            show(&header.name)
         )));
     }
     let attr = |id: u16| {

@@ -2,6 +2,7 @@ use crate::calculator;
 use crate::error::Error;
 use crate::progress::Progress;
 use crate::session::Session;
+use crate::text::show;
 use crate::tifile::{App, PAGE};
 use crate::transport::Transport;
 use std::io::Write;
@@ -34,7 +35,7 @@ pub fn transfer<T: Transport, W: Write>(
     let flash = info.free_flash.map_or(String::new(), |bytes| {
         format!(", {} KB flash free", bytes / 1024)
     });
-    let _ = writeln!(out, "found {}{flash}", info.name);
+    let _ = writeln!(out, "found {}{flash}", show(&info.name));
     let short = info.free_flash.and_then(|free| shortfall(app, free));
     session.begin()?;
     if calculator::installed_apps(session)?.contains(&app.name) {

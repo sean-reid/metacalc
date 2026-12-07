@@ -1,5 +1,5 @@
 use clap::{ArgGroup, Parser};
-use mcsend::calculator::is_proof_name;
+use mcsend::calculator::{describe_apps, is_proof_name};
 use mcsend::error::Error;
 use mcsend::fetch::{Selection, check_dir, describe, fetch_proofs, list_proofs};
 use mcsend::progress::Progress;
@@ -12,6 +12,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
+const EXIT_CODES: &str = "Exit codes:
+  0  done; a send that says \"not confirmed\" also exits 0, so read the last line
+  1  failed
+  2  the arguments were wrong";
+
 /// Sends a signed Flash App (.8xk) to a TI-84 Plus or TI-84 Plus Silver Edition over its USB port,
 /// or fetches the proofs saved on it as .8xv files
 ///
@@ -20,6 +25,7 @@ use std::time::{Duration, Instant};
 #[derive(Parser)]
 #[command(
     version,
+    after_help = EXIT_CODES,
     group(ArgGroup::new("action").required(true).args(["app", "apps", "proofs", "fetch", "fetch_all"])),
     group(ArgGroup::new("fetching").args(["fetch", "fetch_all"]))
 )]
@@ -74,10 +80,7 @@ fn list(cli: &Cli) -> Result<String, Error> {
     let mut session = connect(cli)?;
     session.begin()?;
     let apps = mcsend::calculator::installed_apps(&mut session)?;
-    Ok(match apps.len() {
-        0 => "no apps installed".to_string(),
-        _ => apps.join("\n"),
-    })
+    Ok(describe_apps(&apps))
 }
 
 fn proofs(cli: &Cli) -> Result<String, Error> {
@@ -173,6 +176,18 @@ mod tests {
 
     fn kind(args: &[&str]) -> ErrorKind {
         parse(args).err().expect("the arguments are refused").kind()
+    }
+
+    #[test]
+    fn help_lists_the_exit_codes_and_says_an_unconfirmed_send_exits_0() {
+        let help = Cli::command().render_long_help().to_string();
+        for line in [
+            "  0  done; a send that says \"not confirmed\" also exits 0, so read the last line",
+            "  1  failed",
+            "  2  the arguments were wrong",
+        ] {
+            assert!(help.contains(line), "{line}");
+        }
     }
 
     #[test]

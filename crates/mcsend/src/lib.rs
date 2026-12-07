@@ -5,6 +5,7 @@ pub mod message;
 pub mod packet;
 pub mod progress;
 pub mod session;
+pub mod text;
 pub mod tifile;
 pub mod trace;
 pub mod transfer;
