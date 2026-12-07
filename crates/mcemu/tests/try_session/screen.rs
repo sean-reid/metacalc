@@ -397,8 +397,9 @@ const STUB_ACCOUNTS: [Account; 6] = [
         .moved(TRY_LIB)
         .moved(ARITY_COPY)
         .left(7_543),
-    Account::new(108_625, 116_685, 4)
+    Account::new(108_625, 111_819, 4)
         .moved(TREE_DRAW)
+        .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .left(7_035),
     Account::new(3_023, 5_406, 4).left(1_391),
     Account::new(3_685, 2_956, 0).left(-729),
@@ -459,19 +460,23 @@ fn the_hyps_view_and_the_notice_keys_leave_the_machine_and_use_the_stack_they_pr
             frame,
             "Down at the last hypothesis"
         );
-        let auto = stub(&mut c, "try_key_far", KEY_F3, at, ei);
-        assert_eq!(auto.status(), PUSH, "F3 pushes a notice");
-        leaves_the_machine(&mut c, "F3", &auto, ei, before);
-        assert_eq!(pushed(&mut c)[..4], [KIND_NOTICE, NOTICE_TRY, 6, 0]);
+        let zoom = stub(&mut c, "try_key_far", KEY_F3, at, ei);
+        assert_eq!(zoom.status(), 0, "F3 stays in the Hyps view");
+        leaves_the_machine(&mut c, "F3", &zoom, ei, before);
+        assert_eq!(frame_bytes(&mut c, at), frame, "F3 changes nothing");
         let back = stub(&mut c, "try_key_far", KEY_CLEAR, at, ei);
         assert_eq!(back.status(), REDRAW, "CLEAR in the Hyps view");
         leaves_the_machine(&mut c, "CLEAR in Hyps", &back, ei, before);
         assert_eq!(frame_bytes(&mut c, at)[6], 0, "back to Candidates");
+        let candidates = frame_bytes(&mut c, at);
+        let zoom_cands = stub(&mut c, "try_key_far", KEY_F3, at, ei);
+        assert_eq!(zoom_cands.status(), 0, "F3 stays in the Candidates view");
+        leaves_the_machine(&mut c, "F3 in Candidates", &zoom_cands, ei, before);
+        assert_eq!(frame_bytes(&mut c, at), candidates, "F3 changes nothing");
         for (key, text, what) in [
             (KEY_ENTER, 5, "Enter"),
             (KEY_F1, 5, "F1"),
-            (KEY_F3, 6, "F3"),
-            (KEY_F4, 8, "F4"),
+            (KEY_F4, 6, "F4"),
         ] {
             let pushes = stub(&mut c, "try_key_far", key, at, ei);
             assert_eq!(pushes.status(), PUSH, "{what}");
@@ -486,7 +491,7 @@ fn the_hyps_view_and_the_notice_keys_leave_the_machine_and_use_the_stack_they_pr
             depth(&view),
             depth(&draw),
             depth(&down),
-            depth(&auto),
+            depth(&zoom),
             depth(&back),
         ));
     }
@@ -495,9 +500,9 @@ fn the_hyps_view_and_the_notice_keys_leave_the_machine_and_use_the_stack_they_pr
         os_name(real)
     );
     if real {
-        assert_eq!(seen, [(8, 46, 42, 14, 8), (8, 46, 42, 14, 8)]);
+        assert_eq!(seen, [(8, 46, 42, 8, 8), (8, 46, 42, 8, 8)]);
     } else {
-        assert_eq!(seen[0], (8, 32, 28, 14, 8));
+        assert_eq!(seen[0], (8, 32, 28, 8, 8));
         let (off, on) = (seen[0], seen[1]);
         for (low, high) in [
             (off.0, on.0),

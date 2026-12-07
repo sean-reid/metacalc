@@ -136,12 +136,9 @@ pub const TABLE: &[Row] = &[
         ],
     ),
     (
-        "key, F3 notice",
+        "key, F3",
         1,
-        [
-            (14, "entry:screen_make[entry>try,try>entry]"),
-            (14, "entry:screen_make[entry>try,try>entry]"),
-        ],
+        [(8, "try:try_key[entry>try]"), (8, "try:try_key[entry>try]")],
     ),
     (
         "key, CLEAR in Hyps",
@@ -548,13 +545,12 @@ fn flat(text: &str) -> String {
 #[test]
 fn the_headers_state_the_stack_the_table_measures() {
     let b = |name: &str| (bytes_of(name, false), bytes_of(name, true));
-    let (new, saved, f2, clear_hyps, clear, notice) = (
+    let (new, saved, f2, clear_hyps, clear) = (
         b("enter, a new proof"),
         b("enter, a saved proof of 1 step"),
         b("key, F2"),
         b("key, CLEAR in Hyps"),
         b("key, CLEAR"),
-        b("key, F3 notice"),
     );
     assert_eq!(f2, clear_hyps, "F2 and CLEAR in the Hyps view");
     for refused in [
@@ -569,8 +565,8 @@ fn the_headers_state_the_stack_the_table_measures() {
     let screen = flat(SCREEN);
     for want in [
         format!(
-            "the enter of a new proof {} bytes on the stub OS and {} on the reference OS, of a saved proof {} and {} whether the scan refuses it or not, F2 or CLEAR in the Hyps view {}, CLEAR {} and {}, a notice key {};",
-            new.0, new.1, saved.0, saved.1, f2.0, clear.0, clear.1, notice.0
+            "the enter of a new proof {} bytes on the stub OS and {} on the reference OS, of a saved proof {} and {} whether the scan refuses it or not, F2 or CLEAR in the Hyps view {}, CLEAR {} and {};",
+            new.0, new.1, saved.0, saved.1, f2.0, clear.0, clear.1
         ),
         format!(
             "An arrow reaches {} bytes of stack on the stub OS and {} on the reference OS.",

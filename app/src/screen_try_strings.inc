@@ -26,14 +26,8 @@ try_damaged2:
 	.db UI_FONT_CH_64, UI_FONT_CH_61, UI_FONT_CH_6D, UI_FONT_CH_61, UI_FONT_CH_67, UI_FONT_CH_65, UI_FONT_CH_64, 0
 try_t_apply:
 	.db UI_FONT_CH_41, UI_FONT_CH_70, UI_FONT_CH_70, UI_FONT_CH_6C, UI_FONT_CH_79, 0
-try_t_auto:
-	.db UI_FONT_CH_41, UI_FONT_CH_75, UI_FONT_CH_74, UI_FONT_CH_6F, 0
-try_t_tree:
-	.db UI_FONT_CH_54, UI_FONT_CH_72, UI_FONT_CH_65, UI_FONT_CH_65, 0
 try_t_undo:
 	.db UI_FONT_CH_55, UI_FONT_CH_6E, UI_FONT_CH_64, UI_FONT_CH_6F, 0
-try_unavailable:
-	.db UI_FONT_CH_4E, UI_FONT_CH_6F, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_61, UI_FONT_CH_76, UI_FONT_CH_61, UI_FONT_CH_69, UI_FONT_CH_6C, UI_FONT_CH_61, UI_FONT_CH_62, UI_FONT_CH_6C, UI_FONT_CH_65, UI_FONT_CH_20, UI_FONT_CH_79, UI_FONT_CH_65, UI_FONT_CH_74, 0
 try_nothing:
 	.db UI_FONT_CH_4E, UI_FONT_CH_6F, UI_FONT_CH_74, UI_FONT_CH_68, UI_FONT_CH_69, UI_FONT_CH_6E, UI_FONT_CH_67, UI_FONT_CH_20, UI_FONT_CH_74, UI_FONT_CH_6F, UI_FONT_CH_20, UI_FONT_CH_75, UI_FONT_CH_6E, UI_FONT_CH_64, UI_FONT_CH_6F, 0
 try_t_use:
@@ -95,11 +89,8 @@ TRY_FITS(try_syntax2, try_memory, NT_MORE_SIZE)
 TRY_FITS(try_memory, try_damaged1, NT_LINE_SIZE)
 TRY_FITS(try_damaged1, try_damaged2, NT_LINE_SIZE)
 TRY_FITS(try_damaged2, try_t_apply, NT_MORE_SIZE)
-TRY_FITS(try_t_apply, try_t_auto, NT_TITLE_SIZE)
-TRY_FITS(try_t_auto, try_t_tree, NT_TITLE_SIZE)
-TRY_FITS(try_t_tree, try_t_undo, NT_TITLE_SIZE)
-TRY_FITS(try_t_undo, try_unavailable, NT_TITLE_SIZE)
-TRY_FITS(try_unavailable, try_nothing, NT_LINE_SIZE)
+TRY_FITS(try_t_apply, try_t_undo, NT_TITLE_SIZE)
+TRY_FITS(try_t_undo, try_nothing, NT_LINE_SIZE)
 TRY_FITS(try_nothing, try_t_use, NT_LINE_SIZE)
 TRY_FITS(try_t_use, try_nomatch, NT_TITLE_SIZE)
 TRY_FITS(try_nomatch, try_distinct1, NT_LINE_SIZE)
@@ -129,8 +120,6 @@ tb_use:
 	.db UI_KEY_FONT_CH_55, UI_KEY_FONT_CH_73, UI_KEY_FONT_CH_65, 0
 tb_hyp:
 	.db UI_KEY_FONT_CH_48, UI_KEY_FONT_CH_79, UI_KEY_FONT_CH_70, 0
-tb_auto:
-	.db UI_KEY_FONT_CH_41, UI_KEY_FONT_CH_75, UI_KEY_FONT_CH_74, UI_KEY_FONT_CH_6F, 0
 tb_undo:
 	.db UI_KEY_FONT_CH_55, UI_KEY_FONT_CH_6E, UI_KEY_FONT_CH_64, UI_KEY_FONT_CH_6F, 0
 tb_tree:
@@ -154,9 +143,9 @@ tb_none_hyps:
 tb_ellipsis:
 	.db UI_FONT_CH_2026, 0
 tb_keys:
-	.dw STY_APLY, STY_HYP, STY_AUTO, STY_UNDO, STY_TREE
+	.dw STY_APLY, STY_HYP, STY_BLANK, STY_UNDO, STY_TREE
 tb_keys_hyps:
-	.dw STY_USE, STY_HYP, STY_AUTO, STY_UNDO, STY_TREE
+	.dw STY_USE, STY_HYP, STY_BLANK, STY_UNDO, STY_TREE
 tb_keys_none:
 	.dw STY_BLANK, STY_BLANK, STY_BLANK, STY_UNDO, STY_TREE
 tb_keys_back:
@@ -175,7 +164,6 @@ STY_APLY	.equ TY_TEXT + (tb_aply - try_block)
 STY_GO		.equ TY_TEXT + (tb_go - try_block)
 STY_USE		.equ TY_TEXT + (tb_use - try_block)
 STY_HYP		.equ TY_TEXT + (tb_hyp - try_block)
-STY_AUTO	.equ TY_TEXT + (tb_auto - try_block)
 STY_UNDO	.equ TY_TEXT + (tb_undo - try_block)
 STY_TREE	.equ TY_TEXT + (tb_tree - try_block)
 STY_BACK	.equ TY_TEXT + (tb_back - try_block)

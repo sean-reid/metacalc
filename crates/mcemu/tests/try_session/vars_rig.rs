@@ -236,6 +236,11 @@ pub const TREE_UNDO: i32 = 24;
 pub const TREE_LAND: i32 = 64;
 pub const TREE_DRAW: i32 = 33;
 
+/// What the full draw of the Candidates and Hyps views spends less than main's on the stub OS: the draw copies 5 fewer bytes of
+/// constant strings at 24 T-states a byte, and the third key has no label to draw.
+pub const SHORTER_COPY: i32 = -120;
+pub const BLANK_THIRD_KEY: i32 = -4_746;
+
 /// What the landing's copy of the engine's 128 arities to APP_BUF + 72 adds to a window with one landing in it.
 pub const ARITY_COPY: i32 = 3_204;
 

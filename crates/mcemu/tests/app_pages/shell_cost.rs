@@ -81,7 +81,7 @@ const WARM_STAGE: u32 = 120;
 /// test, 10, and store_get_own, 47. With a library the Try page holds 75 for ty_library, ty_status and the two stubs
 /// and 24 more for ty_failed's read of a record's kind.
 const PAGES_PLAIN: [u32; 5] = [3_308, 14_779, 14_117, 11_238, 788];
-const PAGES_LIBRARY: [u32; 5] = [15_447, 14_779, 14_676, 12_183, 7_000];
+const PAGES_LIBRARY: [u32; 5] = [15_447, 14_779, 14_676, 12_183, 6_928];
 
 /// Clears the staging tag, so that the next draw copies its screen's strings.
 pub fn go_cold(app: &mut App) {

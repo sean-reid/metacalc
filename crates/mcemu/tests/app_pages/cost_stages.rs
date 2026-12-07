@@ -11,9 +11,9 @@ use crate::shell_cost::*;
 /// more than main's 13,795 (shell_cost.rs says where). The entry page holds store_get_own, 47 bytes, and "Check
 /// finished" with its test, 25, and the Try page ty_library, ty_status and the two stubs, 75, and ty_failed's read of a
 /// record's kind, 24 more.
-const PAGES_THREE: [u32; 5] = [15_528, 14_779, 14_676, 12_183, 7_000];
-const PAGES_SIX: [u32; 5] = [15_605, 14_779, 14_676, 12_183, 7_000];
-const PAGES_RING: [u32; 5] = [15_552, 14_779, 14_676, 12_183, 7_000];
+const PAGES_THREE: [u32; 5] = [15_528, 14_779, 14_676, 12_183, 6_928];
+const PAGES_SIX: [u32; 5] = [15_605, 14_779, 14_676, 12_183, 6_928];
+const PAGES_RING: [u32; 5] = [15_552, 14_779, 14_676, 12_183, 6_928];
 
 fn fits(name: &str, built: &Built, ceilings: [u32; 5]) {
     println!("{name}: code pages {:?} of 16384 bytes", built.used);

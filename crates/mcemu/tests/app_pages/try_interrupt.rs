@@ -316,14 +316,14 @@ fn hyps_mid_scan(real: bool) {
     assert!(w.key(CLEAR, Key::Clear));
 }
 
-/// F3 mid-scan pushes its notice: the scan stands still under it, the pop draws the rows found as they were and the scan goes
+/// Undo with nothing to undo, mid-scan, pushes its notice: the scan stands still under it, the pop draws the rows found as they were and the scan goes
 /// on to the settled frame.
 fn notice_mid_scan(real: bool) {
     let mut w = opened(built(), real, number("two"));
     let mut now = (0u8, false);
     assert!(w.key(F4, Key::F4));
     cursor_on(&mut w, &mut now, 5);
-    key_while_filling(&mut w, &mut now, F3, Key::F3);
+    key_while_filling(&mut w, &mut now, F4, Key::F4);
     assert_eq!(w.list.run.top_kind(), KIND_NOTICE);
     w.list.run.run(300_000);
     let (at, blits) = (block(&mut w), w.list.run.blits());

@@ -62,11 +62,7 @@ fn new_proof(real: bool, out: &mut Vec<Entry>) {
         "key, Down at the last",
         off(&mut c, "try_key_far", KEY_DOWN, at),
     );
-    keep(
-        out,
-        "key, F3 notice",
-        off(&mut c, "try_key_far", KEY_F3, at),
-    );
+    keep(out, "key, F3", off(&mut c, "try_key_far", KEY_F3, at));
     keep(
         out,
         "key, CLEAR in Hyps",
