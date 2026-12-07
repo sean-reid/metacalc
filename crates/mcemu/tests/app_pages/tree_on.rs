@@ -18,8 +18,14 @@ fn on_while(w: &mut Walker, what: &str) {
         "{what}: work is pending when ON goes in: {bits:02X} {scan:?}"
     );
     let keys = w.list.run.scr_keys();
+    let on = w.list.run.shell.app.label("APP_ON");
     w.list.run.m().press_key(Machine::KEY_ON);
-    w.list.run.run(1_500_000);
+    let mut seen = false;
+    for _ in 0..30 {
+        w.list.run.run(50_000);
+        seen |= w.list.run.peek(on, 1)[0] == 1;
+    }
+    assert!(seen, "{what}: the shell saw ON before its release");
     w.list.run.m().release_key(Machine::KEY_ON);
     w.list.run.run(900_000);
     assert_eq!(w.list.run.scr_keys(), keys, "{what}: ON reached no screen");
