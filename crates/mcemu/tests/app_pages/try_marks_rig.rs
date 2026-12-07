@@ -60,13 +60,24 @@ pub fn own_of(status: &[Status]) -> Vec<u8> {
     own(&table::values(built(), status))
 }
 
-/// This library's table for `status` with the value of each label in `set` written over the model's.
-pub fn own_with(status: &[Status], set: &[(&str, u8)]) -> Vec<u8> {
-    let mut values = table::values(built(), status);
-    for &(label, value) in set {
-        values[number(label)] = value;
-    }
-    own(&values)
+/// Writes `value` over the value MCSTAT holds for `label`, in RAM where the table is.
+pub fn hold_as(w: &mut Walker, label: &str, value: u8) {
+    let i = number(label);
+    let (at, bytes) = appvar(w, VAR).expect("the table is in RAM");
+    let (byte, shift) = (10 + i / 4, 2 * (i % 4));
+    let new = bytes[byte] & !(3 << shift) | value << shift;
+    w.list
+        .run
+        .shell
+        .app
+        .m
+        .load_ram(at + 2 + byte as u16, &[new]);
+    let (_, held) = appvar(w, VAR).expect("the table is still there");
+    assert_eq!(table_value(&held, i), value, "{label} is held as {value}");
+}
+
+fn table_value(bytes: &[u8], i: usize) -> u8 {
+    (bytes[10 + i / 4] >> (2 * (i % 4))) & 3
 }
 
 pub fn model_on(ui: &mut mcui::Ui) {

@@ -3,6 +3,7 @@
 //! The second step has no goal to apply to, so the proof that is not refused ends on the damaged notice. Each body runs
 //! on the stub OS and, ignored, on the reference OS.
 
+use crate::try_aply::number;
 use crate::try_marks_kept::{Kept, rig_kept};
 use crate::try_marks_rig::*;
 use crate::try_screen::KIND_TRY;
@@ -11,8 +12,13 @@ use crate::try_screen::KIND_TRY;
 const DAMAGED: (u8, u8, u8) = (KIND_TRY, 4, 0);
 
 fn two_steps(real: bool, tnv: u8, want: (u8, u8, u8)) {
-    let status = statuses(&[], &[]);
-    let t = own_with(&status, &[("tid", 1), ("tnv", tnv)]);
+    let (unchecked, failed): (&[&str], &[&str]) = match tnv {
+        0 => (&["tnv"], &[]),
+        _ => (&[], &["tnv"]),
+    };
+    let status = statuses(unchecked, failed);
+    let t = own_of(&status);
+    assert_eq!(t[number("tnv")], tnv, "the table holds tnv as {tnv}");
     let mut w = rig_kept(real, Some(&t), &status, Kept::Ram);
     let log = applied_log_of(&["tid", "tnv"]);
     let faults = replay_log_faults(&mut w, &log, want);

@@ -7,10 +7,10 @@ use crate::stack_entry::Entry;
 use crate::step::{bases, built as step_built, entered, source as step_source};
 use crate::vars_rig::*;
 
-/// Aply on the row of theorem `t1` in the goal of `two`, which the lookup with no table leaves unchecked.
+/// Aply on the row of theorem `idi` in the goal of `two`, which the lookup with no table leaves unchecked.
 pub fn refused(real: bool) -> Vec<Entry> {
     let two = number_in(&step_source(), "two");
-    let t1 = number_in(&step_source(), "t1");
+    let idi = number_in(&step_source(), "idi");
     let (mut c, at) = entered(real, step_built(), two);
     assert!(
         entries(&mut c).iter().all(|e| e.2 != b"MCSTAT"),
@@ -30,14 +30,15 @@ pub fn refused(real: bool) -> Vec<Entry> {
     let count = usize::from(block[2]);
     let row = (0..count)
         .find(|&i| {
-            u16::from_le_bytes([block[k("CB_LIST") + 3 * i], block[k("CB_LIST") + 3 * i + 1]]) == t1
+            u16::from_le_bytes([block[k("CB_LIST") + 3 * i], block[k("CB_LIST") + 3 * i + 1]])
+                == idi
         })
-        .expect("t1 is in the list");
+        .expect("idi is in the list");
     c.m().load_ram(at + 12, &[row as u8]);
     assert_eq!(
         frame_bytes(&mut c, at)[12],
         row as u8,
-        "the cursor is on t1's row before the key"
+        "the cursor is on idi's row before the key"
     );
     let before = snapshot(&mut c);
     let frame = frame_bytes(&mut c, at);

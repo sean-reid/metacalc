@@ -6,6 +6,8 @@
 //! record and not on marks, so the open is judged by the frame's bytes 4 and 5. Each body runs on the stub OS and,
 //! ignored, on the reference OS. The tables that are archived, deleted or written by a check are in try_marks_kept.rs.
 
+use crate::theorem_rig::Walker;
+use crate::try_aply::number;
 use crate::try_marks_kept::{Kept, rig_kept};
 use crate::try_marks_rig::*;
 use mcui::Status;
@@ -37,7 +39,13 @@ pub struct Case<'a> {
 /// The rows, Aply and the open of the saved proof under `c`; every divergence from the model and the stated bytes is
 /// named, and none means the app does what the rule says.
 pub fn judge(real: bool, c: &Case) {
+    judge_after(real, c, &|_| {});
+}
+
+/// `judge` with `then` run on each rig once the screens before Try are drawn and compared.
+fn judge_after(real: bool, c: &Case, then: &dyn Fn(&mut Walker)) {
     let mut w = rig_kept(real, c.table.as_deref(), &c.status, c.kept);
+    then(&mut w);
     open_try(&mut w);
     let (marked, rows) = marked(&w);
     println!("{}: the model marks {marked:?} of {rows} rows", c.name);
@@ -50,6 +58,7 @@ pub fn judge(real: bool, c: &Case) {
     }
     faults.extend(aply_faults(&mut w, c.row, c.refusal));
     let mut fresh = rig_kept(real, c.table.as_deref(), &c.status, c.kept);
+    then(&mut fresh);
     faults.extend(replay_faults(&mut fresh, c.row, c.replay));
     println!("{}: {faults:?}", c.name);
     assert!(faults.is_empty(), "{}: {faults:?}", c.name);
@@ -206,13 +215,18 @@ fn axiom_the_table_holds_unchecked(real: bool) {
 }
 
 /// An axiom this library's table holds as failed has no mark and Aply applies it, as with every other table; the saved
-/// proof that applies it is refused, as the scan reads no kind. The model cannot hold an axiom as failed, so the value is
-/// written into the table's bytes and the rows are the model's with every theorem checked.
+/// proof that applies it is refused, as the scan reads no kind. The model cannot hold an axiom as failed and the theorem
+/// screens before Try draw the value, so the table is the model's until Try is about to open and the axiom's value is
+/// then written into it.
 fn axiom_the_table_holds_failed(real: bool) {
     let status = statuses(&[], &[]);
-    let t = own_with(&status, &[("ax-id", 2)]);
-    assert_ne!(t, own_of(&status), "the table holds the axiom as failed");
-    judge(
+    let t = own_of(&status);
+    assert_ne!(
+        t[number("ax-id")],
+        2,
+        "the axiom is not failed to begin with"
+    );
+    judge_after(
         real,
         &Case {
             name: "axiom, own table holds 2",
@@ -220,10 +234,11 @@ fn axiom_the_table_holds_failed(real: bool) {
             status,
             row: "ax-id",
             refusal: None,
-            marked: &[("tnv", CROSS)],
+            marked: &[],
             replay: REFUSED,
             kept: Kept::Ram,
         },
+        &|w| hold_as(w, "ax-id", 2),
     );
 }
 
