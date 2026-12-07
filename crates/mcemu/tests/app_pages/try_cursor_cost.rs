@@ -3,9 +3,9 @@
 //! on a goal of one row and 200 candidates, and the idle call that finds a row inside the window, from its entry to the end
 //! of the blit it asks for. Each has an account: the T-states up to the blit's entry (the key's routine and the draw) and
 //! the blit's own, and the engine calls, which the cursor makes none of. The design's budget for a move that keeps the
-//! first row shown is 4.5 ms (27,000 T-states). Both views miss it by decision: the Hyps view's greatest window is 45,552
-//! (try_part_cost::IN_PAGE, handlers included) and the Candidates move inside the page is 44,427 less handlers, which is
-//! asserted to be no worse than the Hyps figure. The figures here are printed and pinned within `within` (2% below, 1%
+//! first row shown is 4.5 ms (27,000 T-states). Both views miss it by decision: the Hyps view's greatest window is 46,527
+//! (try_part_cost::IN_PAGE, handlers included) and the Candidates move inside the page is 45,386 to 45,488 less handlers, which
+//! is asserted to be no worse than the Hyps figure. The figures here are printed and pinned within `within` (2% below, 1%
 //! above).
 
 use crate::app::TRY_PAGE;
@@ -21,21 +21,22 @@ use mcui::Key;
 
 /// What the moves measured, less handlers and their acceptance: the key's routine and the draw, then the blit, for the first
 /// move inside the page, a scroll by a row (two rows shifted and one drawn) and by a page (the list drawn again).
-/// To the blit, from 21,763, 80,209 and 172,227: the rig's status table adds 959, 3,860 and 8,909 (the key's lookups walk
-/// one more entry of the OS's symbol table); the Z80 adds 0 inside the page and 418 for each row a draw states, 1 for the
-/// scroll by a row and 4 for the page.
+/// To the blit, 22,722, 84,487 and 182,808, and in it 22,664 and 40,126. They hold the rig's status table, which adds 959,
+/// 3,860 and 8,909 to the blit's entry (the key's lookups walk one more entry of the OS's symbol table), and the Z80's 418 for
+/// each row a draw states: none inside the page, 1 for the scroll by a row and 4 for the page.
 const IN_PAGE: (u32, u32) = (22_722, 22_664);
-/// The scroll by a page draws the list again, and the rows it draws are the ones section order puts there: 3,072 more
-/// than main's 169,155 to the blit. The scroll by a row draws the fifth row, g3 here and g4 on main (s1 now leads the
-/// list and main had it after g5), 24 fewer than main's 80,233: a row's draw follows its text.
+/// The scroll by a page draws the list again, and the rows it draws are the ones section order puts there: 13,653 more
+/// than main's 169,155 to the blit, of which 3,072 are the rows, 8,909 the table and 1,672 the Z80. The scroll by a row
+/// draws the fifth row, g3 here and g4 on main (s1 now leads the list and main had it after g5), 24 fewer than main's 80,233
+/// because a row's draw follows its text, and 4,254 more with the table's 3,860 and the Z80's 418.
 const SCROLL_ROW: (u32, u32) = (84_487, 40_126);
 const SCROLL_PAGE: (u32, u32) = (182_808, 40_126);
 /// The idle calls that find a row inside the window, from the call's entry to the end of the blit, for the first four rows.
-/// The first row of `s1` is the first slice's, which also puts the mark up and draws the title, 28,934 more than main's
+/// The first row of `s1` is the first slice's, which also puts the mark up and draws the title, 34,297 more than main's
 /// 158,343; main found it after the slices that skipped the 200 rules of another root. The other three are the calls
-/// that find the next rows: 5,313, 5,334 and 5,334 more than main's 140,428, 164,667 and 184,921.
-/// From 187,277, 145,741, 170,001 and 190,255: the rig's status table adds 4,945, 3,917, 3,955 and 3,993, the Z80 418 to
-/// each (the row's lookup of 338 and ty_status).
+/// that find the next rows: 9,648, 9,707 and 9,745 more than main's 140,428, 164,667 and 184,921. The rig's status table
+/// adds 4,945, 3,917, 3,955 and 3,993 to the four, the Z80 418 to each (the row's lookup of 338 and ty_status), and the call's
+/// reads of the run starts the rest of the last three, 5,313, 5,334 and 5,334.
 const ARRIVALS: [u32; 4] = [192_640, 150_076, 174_374, 194_666];
 
 /// A window's account: the T-states to the blit's entry and the blit's, less handlers and their acceptance, and the engine
