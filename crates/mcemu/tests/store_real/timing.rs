@@ -50,15 +50,23 @@ fn the_routines_cost_on_the_reference_os_stays_inside_its_budgets() {
             windows(&[open, Cmd::CountEnds(ENDS)], "STORE_COUNT_ENDS", 0),
             212_000,
         ),
+        (
+            "store_get_own",
+            windows(&[open, Cmd::GetOwn(1663, CRC, COUNT)], "STORE_GET_OWN", 0),
+            7_260,
+        ),
     ];
     for (name, (real, stub), ceiling) in rows {
-        println!("{name}: {real} T-states on OS 2.43, {stub} on the stub");
-        assert!(real < ceiling, "{name}: {real}");
+        println!("{name}: {real} T-states on OS 2.43, {stub} on the stub, ceiling {ceiling}");
+        assert!(real < ceiling, "{name}: {real} T-states, ceiling {ceiling}");
     }
     // store_data is the one lookup, and the OS's costs 2,289 more than the stub's: the real
     // _ChkFindSym and bcall against the stub's. The routines compared here are dearer on the OS
     // by exactly that, as one lookup each gives.
-    let (data, others) = (rows[2], [rows[1], rows[3], rows[4], rows[5], rows[6]]);
+    let (data, others) = (
+        rows[2],
+        [rows[1], rows[3], rows[4], rows[5], rows[6], rows[7]],
+    );
     let lookup = data.1.0 - data.1.1;
     assert_eq!(lookup, 2_289, "the OS's lookup against the stub's");
     for (name, (real, stub), _) in others {

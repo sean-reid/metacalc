@@ -33,15 +33,20 @@ fn at_and_top(w: &mut Walker) -> (u8, u8) {
     (live[AT], live[TOP])
 }
 
-/// The pins: the key's frame of each case and, for the scrolls, the first formula after it.
+/// The pins: the key's frame of each case and, for the scrolls, the first formula after it. The moves inside the window are
+/// 1,066 more than main's, the scrolls by a row 3,198 and by a page 8,528: the OS's lookups walk one more entry. The Z80 adds
+/// nothing, the arrows ask for no status. The first formula after a scroll by a row, from 672,463, takes 2,132 and the one after
+/// a page, from 231,172, 1,066. The longest stretches with no key read, from 4,610,167 (isring), 3,290,123 (tfrlem5) and
+/// 2,467,029 (dfrecs3), take 2,132, 2,132 and 1,066, and the sample's median, p99 and worst, from 304,743, 976,153 and
+/// 1,220,848, take 2,132, 2,132 and 1,066.
 const PINS: [(&str, u32); 7] = [
-    ("inside, Go changes", 80_245),
-    ("inside, Go stays", 54_564),
-    ("scroll by a row, Go stays", 163_206),
-    ("scroll by a row, Go changes", 188_937),
-    ("scroll by a row, its formula", 672_463),
-    ("by a page", 294_456),
-    ("by a page, its first formula", 231_172),
+    ("inside, Go changes", 81_311),
+    ("inside, Go stays", 55_630),
+    ("scroll by a row, Go stays", 166_404),
+    ("scroll by a row, Go changes", 192_135),
+    ("scroll by a row, its formula", 674_595),
+    ("by a page", 302_984),
+    ("by a page, its first formula", 232_238),
 ];
 
 fn pinned(what: &str, got: u32) {
@@ -175,7 +180,7 @@ fn walk_the_tree(w: &mut Walker) -> (Vec<u32>, usize) {
 const DEAREST: [(&str, usize); 3] = [("isring", 54), ("tfrlem5", 23), ("dfrecs3", 9)];
 
 /// The longest idle call of each, over every row of its tree.
-const DEAREST_PINS: [u32; 3] = [4_610_167, 3_290_123, 2_467_029];
+const DEAREST_PINS: [u32; 3] = [4_612_299, 3_292_255, 2_468_095];
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding ring.mclib and ring.mm>"]
@@ -292,7 +297,7 @@ fn a_sample_of_opens_over_ring_keeps_no_key_unread_for_this_long() {
         ms(longest[longest.len() - 1]),
         longest.iter().filter(|&&t| t >= AUDIBLE).count()
     );
-    within("ring sample median", at(50), 304_743);
-    within("ring sample p99", at(99), 976_153);
-    within("ring sample worst", longest[longest.len() - 1], 1_220_848);
+    within("ring sample median", at(50), 306_875);
+    within("ring sample p99", at(99), 978_285);
+    within("ring sample worst", longest[longest.len() - 1], 1_221_914);
 }

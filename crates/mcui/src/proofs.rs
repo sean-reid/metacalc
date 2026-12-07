@@ -83,9 +83,6 @@ pub struct Model {
     /// A screen starts every landing with its list still filling: no row found and no busy mark in
     /// the title yet, until the test that drives it says how far the scan has come.
     pub lagging: bool,
-    /// The candidate list marks the unchecked and the failed; off for a calculator that holds no
-    /// status table.
-    pub marks: bool,
 }
 
 impl Default for Model {
@@ -96,7 +93,6 @@ impl Default for Model {
             auto: true,
             tree: true,
             lagging: false,
-            marks: true,
         }
     }
 }
@@ -133,10 +129,6 @@ impl Proofs {
 
     pub fn set_tree(&mut self, on: bool) {
         self.model.tree = on;
-    }
-
-    pub fn set_marks(&mut self, on: bool) {
-        self.model.marks = on;
     }
 
     pub fn set_lagging(&mut self, on: bool) {

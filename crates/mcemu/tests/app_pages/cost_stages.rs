@@ -8,10 +8,11 @@ use crate::shell_cost::*;
 
 /// The most bytes the five code pages (entry, draw, data, kernel and try) may use in the builds
 /// around the fixture library as three and as six stages, and around ring as its shipped three. The data page holds the
-/// reader, 881 bytes more than main's 13,795 (shell_cost.rs says where).
-const PAGES_THREE: [u32; 5] = [15_456, 14_779, 14_676, 12_183, 6_901];
-const PAGES_SIX: [u32; 5] = [15_533, 14_779, 14_676, 12_183, 6_901];
-const PAGES_RING: [u32; 5] = [15_480, 14_779, 14_676, 12_183, 6_901];
+/// reader, 881 bytes more than main's 13,795 (shell_cost.rs says where). The entry page holds store_get_own, 47 bytes, and the
+/// Try page ty_library, ty_status and the two stubs, 75, and ty_failed's read of a record's kind, 24 more.
+const PAGES_THREE: [u32; 5] = [15_503, 14_779, 14_676, 12_183, 7_000];
+const PAGES_SIX: [u32; 5] = [15_580, 14_779, 14_676, 12_183, 7_000];
+const PAGES_RING: [u32; 5] = [15_527, 14_779, 14_676, 12_183, 7_000];
 
 fn fits(name: &str, built: &Built, ceilings: [u32; 5]) {
     println!("{name}: code pages {:?} of 16384 bytes", built.used);

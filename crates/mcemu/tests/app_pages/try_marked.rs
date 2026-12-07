@@ -46,7 +46,6 @@ pub fn opened_marked(
     walker.gap = 600_000;
     walker.mirrored = false;
     calculator_model(&mut walker.list.ui);
-    walker.list.ui.set_marks(true);
     walker.goto(n);
     walker.open();
     walker
@@ -63,7 +62,21 @@ pub fn opened_checked(built: &'static Built, real: bool, stage: usize, n: usize)
     let mut walker = Walker::on_list(built, Some((&table, &status)), stage);
     walker.mirrored = false;
     calculator_model(&mut walker.list.ui);
-    walker.list.ui.set_marks(true);
+    walker.goto(n);
+    walker.open();
+    walker
+}
+
+/// `opened_on` for a rig that holds no status table, the state before a first check: every theorem is unchecked in the app
+/// and in the model.
+pub fn opened_unchecked(built: &'static Built, stage: usize, n: usize) -> Walker {
+    let mut list = Lister::on_rom_of(built, stage);
+    list.open_on_rom();
+    assert_eq!(list.run.top_kind(), KIND_LIST);
+    let mut walker = Walker::new(list, stage, built);
+    walker.gap = 600_000;
+    walker.mirrored = false;
+    calculator_model(&mut walker.list.ui);
     walker.goto(n);
     walker.open();
     walker

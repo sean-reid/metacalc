@@ -367,7 +367,8 @@ both! {
 /// The scan advanced until it holds `rows`, the cursor following the newest row when `chase` says, then `scan, key` pressed with
 /// the scan running. A hit outside the window draws nothing, so the rows past the page are waited for by running the machine.
 /// A slice that draws lands one row, so the counts to four are exact; past four the machine runs in steps of 3,000 T-states,
-/// several slices each, and the count the key meets is the OS's timing: 5, 6 and 7 on the stub, 6 and 7 on the reference OS.
+/// several slices each, and the count the key meets is the OS's timing: 5, 6 and 7 on both OSes. The rig's status table, one more
+/// entry in the OS's symbol table, makes a slice and a row cost enough more for the reference OS to meet 5 too.
 /// Returns the rows found and the cursor when the key came, and whether it drew; the frames after it are the model's.
 fn filling_key(real: bool, rows: u8, chase: bool, scan: u8, key: Key) -> (u8, usize, bool) {
     let mut w = try_of(real, "b3");
@@ -436,12 +437,11 @@ fn the_arrows_while_the_list_fills(real: bool) {
         .collect::<std::collections::BTreeSet<u8>>()
         .into_iter()
         .collect();
-    let want: &[u8] = if real {
-        &[0, 1, 2, 3, 4, 6, 7]
-    } else {
-        &[0, 1, 2, 3, 4, 5, 6, 7]
-    };
-    assert_eq!(found, want, "the counts a key meets while the list fills");
+    assert_eq!(
+        found,
+        [0, 1, 2, 3, 4, 5, 6, 7],
+        "the counts a key meets while the list fills"
+    );
     assert!(
         seen.keys()
             .any(|&(found, at, _)| found > 0 && at + 1 == usize::from(found)),

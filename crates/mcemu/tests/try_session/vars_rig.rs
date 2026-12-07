@@ -222,6 +222,10 @@ pub const MCWORK_FILL: i32 = 20_736;
 /// What eg_start spends on the try flag.
 pub const TRY_FLAG_START: i32 = 22;
 
+/// What the enter spends to write ts_lib on either OS: one far call to lib_assertion_count and the copy of the count and
+/// the log's CRC.
+pub const TRY_LIB: i32 = 611;
+
 /// What the Tree view's changes to the Try screen's key dispatch and draw make in a call, against main (28721098), counted from the
 /// listing as app_pages/try_views.rs's `order` counts them (the emulator charges one more T-state for every opcode byte fetched
 /// and every byte written): Enter skips 91 of main's chain, CLEAR meets 24 more, Undo 24 more and its landing tests the view, 64

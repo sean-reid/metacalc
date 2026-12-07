@@ -4,8 +4,8 @@
 ; with ts_find and uses the addresses at once.
 ;
 ; In this order, each refusal a notice titled "Apply" that changes nothing: a bare unknown for the goal ("Not known yet"),
-; no row under the cursor, which is an empty list or one still empty while it fills ("No candidate"), the status table's
-; mark for the row, asked of the table before any engine call ("It has not been checked" for unchecked, "It failed its
+; no row under the cursor, which is an empty list or one still empty while it fills ("No candidate"), the row's
+; status, asked of ty_status (screen_try_marks.inc) before any engine call ("It has not been checked" for unchecked, "It failed its
 ; check" for failed), a log of EG_MAX_STEPS steps ("Its proof is too large" before anything runs, since eg_restore must not
 ; follow a step the log could not take). Then eg_save, eg_apply with no hook, eg_log_append with the group mark and the
 ; assertion's number as the step's word (a close sets bit 14 of it), eg_following, eg_log_screen and the landing
@@ -19,14 +19,14 @@
 ; scan needs after it.
 ;
 ; In: E = the frame's goal byte, TY_FRAME. Out: A = SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_STAY. Interrupts
-; and ports as the caller had them. Stack, the stub's return address counted, interrupts off: 30 bytes on the stub OS and 42 on the
+; and ports as the caller had them. Stack, the stub's return address counted, interrupts off: 32 bytes on the stub OS and 46 on the
 ; reference OS at the deepest instruction; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the
 ; reference OS. Destroys every register but IY.
 ;
 ; Cost on the reference OS at 6 MHz, key to the end of the blit of the new goal's frame, which the scan's first slice does not
-; join: the fixture's five steps 333,476 to 476,184 T-states with 8 to 11 engine calls each; over 119 steps of ring's own
-; proofs, each reached through its saved prefix, the median is 629,594, the 99th percentile 1,783,143 and the worst 2,893,430
-; (482 ms, step 18 of tfrlem5).
+; join: the fixture's five steps 334,846 to 482,158 T-states with 8 to 11 engine calls each; over 130 steps of ring's own
+; proofs, each reached through its saved prefix, the median is 642,614, the 99th percentile 1,795,031 and the worst 2,907,863
+; (485 ms, step 18 of tfrlem5).
 
 tyk_aply:
 	inc e
@@ -65,15 +65,11 @@ tyk_aply:
 	ld d, (hl)
 	ex de, hl
 	push hl
-	call tyf_store_get
+	call ty_status
+	jr z, tya_find
 	ld c, TYT_UNCHECKED
-	or a
-	jr nz, tya_find
-	ld a, b
-	or a
+	dec a
 	jr z, tya_barred
-	cp 2
-	jr nz, tya_find
 	ld c, TYT_BARRED
 tya_barred:
 	pop hl

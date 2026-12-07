@@ -26,12 +26,12 @@
 ; In: A = scr_patch. Destroys every register but IY. Interrupts and ports as the caller had them. Stack, the stub's return
 ; address counted, interrupts off: 16 bytes for the first case on both OSes, and the Hyps view's full draw, 32 on the stub OS
 ; and 46 on the reference OS, for the others; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the
-; reference OS. Cost on the reference OS at 6 MHz, key to the end of the blit: a move inside the page is about 45,500 T-states
-; (7.5 ms), of which the blit of two rows alone is 22,676; a move that scrolls is 118,110 to 235,038; on ring's theorem
-; with 12 hypotheses an Up that scrolls is 320,701 and a page Left 317,781, the row coming into view being its heaviest hypothesis.
-; In the Candidates view, on a one row goal with 200 candidates, a move inside the page is 44,427 to 44,529 (21,763 to the blit,
-; the rest in it), a scroll by a row 120,359, a scroll by a page 209,281, and the idle call that finds a row inside the window
-; 140,428 to 184,921 to the end of the blit it asks for. The moves make no engine call; the idle call's own eg_try is the scan's.
+; reference OS. Cost on the reference OS at 6 MHz, key to the end of the blit: a move inside the page is about 46,500 T-states
+; (7.8 ms), of which the blit of two rows alone is 22,676; a move that scrolls is 120,620 to 237,766; on ring's theorem
+; with 12 hypotheses an Up that scrolls is 323,554 and a page Left 320,634, the row coming into view being its heaviest hypothesis.
+; In the Candidates view, on a one row goal with 200 candidates, a move inside the page is 45,386 to 45,488 (22,722 to the blit,
+; the rest in it), a scroll by a row 124,613, a scroll by a page 222,934, and the idle call that finds a row inside the window
+; 150,076 to 194,666 to the end of the blit it asks for. The moves make no engine call; the idle call's own eg_try is the scan's.
 
 TYP_LIST	.equ 5
 TYP_TITLE	.equ 6

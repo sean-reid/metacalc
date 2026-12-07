@@ -141,6 +141,8 @@ pub enum Cmd {
     PrevNotOne(u16),
     /// The least number of the list from start up to below limit whose value is not 1.
     LeastNotOne(u16, u16, &'static [u16]),
+    /// store_get_own: the value of this assertion in the table of this CRC and assertion count.
+    GetOwn(u16, u32, u16),
     /// Asks _EnoughMem for this many bytes: 0 when they are free, 1 when not.
     Room(u16),
 }
@@ -166,6 +168,13 @@ impl Cmd {
             Cmd::Nop => vec![11],
             Cmd::Repeat(n) => [&[12][..], &n.to_le_bytes()].concat(),
             Cmd::Room(n) => [&[15][..], &n.to_le_bytes()].concat(),
+            Cmd::GetOwn(n, crc, count) => [
+                &[26][..],
+                &n.to_le_bytes(),
+                &count.to_le_bytes(),
+                &crc.to_le_bytes(),
+            ]
+            .concat(),
             Cmd::List(n) => [&[16][..], &n.to_le_bytes()].concat(),
             Cmd::CountTo(n) => [&[17][..], &n.to_le_bytes()].concat(),
             Cmd::CountEnds(ends) => {
@@ -221,6 +230,11 @@ impl Rec {
         u16::from_le_bytes([self.rest[at], self.rest[at + 1]])
     }
 
+    /// A `GetOwn` record: the six identity bytes as the routine left them.
+    pub fn identity(&self) -> &[u8] {
+        &self.rest[1..7]
+    }
+
     pub fn counts(&self) -> [u16; 4] {
         self.counts_at(0)
     }
@@ -253,6 +267,7 @@ fn record_len(at: &[u8]) -> usize {
     match cmd {
         1 | 2 | 21 => 3,
         4 | 22..=25 => 4,
+        26 => 9,
         6 | 17 => 10,
         10 if a == 0 => 6,
         18 => 67,
@@ -284,6 +299,28 @@ struct Guards {
     after: Option<Vec<u8>>,
     heap_end: u16,
     past: Vec<u8>,
+}
+
+/// The data heap, the symbol table and the OS's pointer block, which a call that creates, moves or deletes a variable
+/// changes.
+#[derive(PartialEq, Eq, Debug)]
+pub struct Memory {
+    pub heap: Vec<u8>,
+    pub symbols: Vec<u8>,
+    pub pointers: Vec<u8>,
+}
+
+fn memory(m: &mut Machine) -> Memory {
+    const USER_MEM: u16 = 0x9D95;
+    const SYM_TABLE: usize = 0xFE66;
+    let end = m.heap_end();
+    let low = m.read_ram(0x982E, 2);
+    let low = usize::from(u16::from_le_bytes([low[0], low[1]]));
+    Memory {
+        heap: m.read_ram(USER_MEM, usize::from(end - USER_MEM)),
+        symbols: m.read_ram(low as u16, SYM_TABLE + 1 - low),
+        pointers: m.read_ram(0x9820, 20),
+    }
 }
 
 pub struct Rig {
@@ -367,6 +404,14 @@ impl Rig {
             hits = call_hits(m, BASE, entry, 0, target, window)
         });
         (hits, window)
+    }
+
+    /// `run` with the OS's memory as it was at the app's first instruction and as it is once the app has exited.
+    pub fn run_memory(&mut self, cmds: &[Cmd]) -> (Vec<Rec>, Memory, Memory) {
+        let mut before = None;
+        let (log, _) = self.run_script_with(Some(cmds), None, |m| before = Some(memory(m)));
+        let after = memory(&mut self.m);
+        (log, before.expect("the app started"), after)
     }
 
     fn run_script(&mut self, cmds: Option<&[Cmd]>, free: Option<usize>) -> (Vec<Rec>, u32) {

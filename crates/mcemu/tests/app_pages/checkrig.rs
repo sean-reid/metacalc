@@ -571,7 +571,7 @@ pub fn key_code(scan: u8) -> u8 {
 pub fn values_of(data: &[u8]) -> Vec<u8> {
     let count = usize::from(u16::from_le_bytes([data[6], data[7]]));
     (0..count)
-        .map(|i| (data[10 + i / 4] >> (2 * (i % 4))) & 3)
+        .map(|i| crate::try_marks_rig::table_value(data, i))
         .collect()
 }
 

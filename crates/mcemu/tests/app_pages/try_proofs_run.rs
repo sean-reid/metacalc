@@ -136,7 +136,6 @@ pub fn run(sweep: &Sweep, real: bool, plans: &[Plan], rules: &Rules) -> Played {
             Some(w) => {
                 w.back();
                 calculator_model(&mut w.list.ui);
-                w.list.ui.set_marks(true);
                 w.hold_preview();
                 w.goto(plan.number);
                 w.hold_preview();

@@ -5,7 +5,7 @@
 use crate::app::Built;
 use crate::engine::{SRC, fixture};
 use crate::rig::*;
-use crate::scan::{CHECKED, FAILED, log_of as saved_log, table_with};
+use crate::scan::{CHECKED, FAILED, log_words, table_held};
 use crate::screen::*;
 use crate::step::{
     after_the_apply, bases, built as step_built, engine, entered, log_of, source as step_source,
@@ -99,28 +99,59 @@ fn partial(real: bool, out: &mut Vec<Entry>) {
     }
 }
 
+/// A saved proof's steps, the values its status table holds and its name in the stack table.
+type Saved = (Vec<u16>, Vec<(u16, u8)>, &'static str);
+
+/// Saved proofs of `idi` entered over a status table: logs of one step and of 96 that the table lets through and logs
+/// whose first step applies the theorem `idi` held as failed, which the scan refuses; then a log of 96 steps applying an
+/// axiom held as failed, which reads each step's record and opens, and a log of that axiom and then the failed theorem.
 fn saved_proofs(real: bool, out: &mut Vec<Entry>) {
     let n = number_in(SRC, "idi");
     let ax = number_in(SRC, "ax-1");
     let crc = table::header_of(fixture().library.as_ref().unwrap()).0;
-    for (steps, mark, name) in [
-        (1, CHECKED, "enter, a saved proof of 1 step"),
-        (96, CHECKED, "enter, a saved proof of 96 steps"),
-        (1, FAILED, "enter, a saved proof refused, 1 step"),
-        (96, FAILED, "enter, a saved proof refused, 96 steps"),
-    ] {
+    let cases: [Saved; 6] = [
+        (vec![ax], vec![], "enter, a saved proof of 1 step"),
+        (vec![ax; 96], vec![], "enter, a saved proof of 96 steps"),
+        (
+            vec![n],
+            vec![(n, FAILED)],
+            "enter, a saved proof refused, 1 step",
+        ),
+        (
+            vec![n; 96],
+            vec![(n, FAILED)],
+            "enter, a saved proof refused, 96 steps",
+        ),
+        (
+            vec![ax; 96],
+            vec![(ax, FAILED)],
+            "enter, a saved proof of 96 steps, an axiom held as failed",
+        ),
+        (
+            vec![ax, n],
+            vec![(ax, FAILED), (n, FAILED)],
+            "enter, a saved proof refused after an axiom held as failed",
+        ),
+    ];
+    for (words, held, name) in cases {
         let mut c = caller(fixture(), real);
-        let stat = table_with(mark, ax);
+        let stat = table_held(&held);
         make(&mut c, table::VAR, stat.len(), 0);
         let at = entry_of(&mut c, table::VAR).3;
         c.m().load_ram(at + 2, &stat);
-        let log = saved_log(crc, n, steps, ax);
+        let log = log_words(crc, n, &words);
         let var = format!("MP{n:04X}");
         make(&mut c, &var, log.len(), 0);
         let at = entry_of(&mut c, &var).3;
         c.m().load_ram(at + 2, &log);
         let frame = put_frame(&mut c, n);
-        keep(out, name, off(&mut c, "try_enter_far", 0xA5, frame));
+        let back = off(&mut c, "try_enter_far", 0xA5, frame);
+        let refused = name.contains("refused");
+        assert_eq!(back.status(), 0, "{name}");
+        let at = frame_bytes(&mut c, frame);
+        assert_eq!(at[4] == 4 && at[5] == 16, refused, "{name}: the notice");
+        assert_eq!(at[4] == 2, !refused, "{name}: the frame replays");
+        keep(out, name, back);
     }
 }
 
@@ -350,6 +381,55 @@ fn idle_slices(real: bool, out: &mut Vec<Entry>) {
     }
 }
 
+/// The Candidates draw of `two` with the scan done and rows in the list, entered over a table that holds every assertion
+/// checked, so each row's lookup answers at once, and over no table, where each row reads its record.
+fn listed_draws(real: bool, out: &mut Vec<Entry>) {
+    let two = number_in(&step_source(), "two");
+    let library = step_built().library.as_ref().unwrap();
+    let (crc, count) = table::header_of(library);
+    let mut cost = Vec::new();
+    for (stat, name) in [
+        (
+            Some(table::bytes(
+                crc,
+                count,
+                0,
+                &vec![CHECKED; usize::from(count)],
+            )),
+            "draw, Candidates with rows, a checked table",
+        ),
+        (None, "draw, Candidates with rows, no table"),
+    ] {
+        let mut c = caller_on(step_built(), real);
+        if let Some(stat) = &stat {
+            make(&mut c, table::VAR, stat.len(), 0);
+            let at = entry_of(&mut c, table::VAR).3;
+            c.m().load_ram(at + 2, stat);
+        }
+        let at = put_frame(&mut c, two);
+        assert_eq!(off(&mut c, "try_enter_far", 0xA5, at).status(), 0);
+        narrow(&mut c);
+        for _ in 0..10_000 {
+            if !carry(&off(&mut c, "try_idle_far", 0xA5, at)) {
+                break;
+            }
+        }
+        let (work, _) = bases(&mut c, two);
+        let block = c.m().read_ram(work + k("EG_SIZE") as u16, 8);
+        assert!(block[2] >= 1, "{name}: the list has a row");
+        c.m().load_ram(k("scr_patch") as u16, &[0]);
+        let back = off(&mut c, "try_draw_far", 0xA5, at);
+        cost.push(back.tstates);
+        keep(out, name, back);
+    }
+    assert!(
+        cost[1] > cost[0],
+        "the rows with no table read their records: {} against {} T-states",
+        cost[1],
+        cost[0]
+    );
+}
+
 /// Every entry and path, on the stub OS or the reference OS.
 pub fn entries(real: bool) -> Vec<Entry> {
     let mut out = Vec::new();
@@ -361,6 +441,7 @@ pub fn entries(real: bool) -> Vec<Entry> {
     tree_arrows(real, &mut out);
     tree_page(real, &mut out);
     aply(real, &mut out);
+    listed_draws(real, &mut out);
     idle_slices(real, &mut out);
     out
 }

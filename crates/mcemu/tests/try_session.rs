@@ -36,6 +36,8 @@ mod screen;
 mod stack_chain;
 #[path = "try_session/stack_entry.rs"]
 mod stack_entry;
+#[path = "try_session/stack_marks.rs"]
+mod stack_marks;
 #[path = "try_session/stack_ring.rs"]
 mod stack_ring;
 #[path = "try_session/stack_table.rs"]

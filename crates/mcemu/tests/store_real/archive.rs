@@ -80,6 +80,26 @@ fn an_archived_table_is_refused_by_every_routine_until_open_brings_it_back() {
 
 #[test]
 #[ignore = "needs the reference ROM image"]
+fn store_get_own_leaves_an_archived_table_archived() {
+    let (t, script) = written();
+    let mut p = archived(&t, &script);
+    let log = p.launch(&[Cmd::GetOwn(7, CRC, COUNT), Cmd::GetOwn(3325, CRC, COUNT)]);
+    assert_eq!([log[0].a, log[1].a], [ST_ARCHIVED; 2]);
+    assert_eq!(
+        table(&mut p.os),
+        Some((layout::encode(&t), true)),
+        "still archived"
+    );
+    p.leave();
+    let log = p.launch(&[Cmd::Open(CRC, COUNT), Cmd::GetOwn(7, CRC, COUNT)]);
+    assert_eq!((log[0].a, log[0].b()), (ST_OK, WAS_ARCHIVED));
+    assert_eq!((log[1].a, log[1].b()), (ST_OK, 2), "brought back");
+    p.leave();
+    p.finish("archived, get_own");
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
 fn an_archived_table_stays_archived_below_the_need_and_comes_back_at_it() {
     let (t, script) = written();
     let mut p = archived(&t, &script);

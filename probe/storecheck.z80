@@ -24,6 +24,7 @@
 ;     CMD_LOCATE                           log: 0 in RAM, 1 absent, 2 archived; data pointer (2), size (2)
 ;     CMD_DROP                             deletes the table; log: 0 deleted, 1 absent
 ;     CMD_HAS        crc (4), count (2)    log: A
+;     CMD_GET_OWN    n (2), count (2), crc (4)   log: A, B, the six identity bytes as the routine left them
 ;     CMD_ALL_ONES   k (1), k words        log: A, B
 ;     CMD_NEXT_ZERO  from (2), end (2)     log: A, the answer (2)
 ;     CMD_NEXT_NOT_ONE from (2), end (2)   log: A, the answer (2)
@@ -65,6 +66,7 @@ CMD_NEXT_ZERO  = 22
 CMD_NEXT_NOT_ONE = 23
 CMD_PREV_NOT_ONE = 24
 CMD_LEAST_NOT_ONE = 25
+CMD_GET_OWN    = 26
 SCRIPT_ARCHIVED = 0FFh
 
 #include "storeram.inc"
@@ -214,6 +216,8 @@ dispatch:
 	jp z, do_prev_not_one
 	cp CMD_LEAST_NOT_ONE
 	jp z, do_least_not_one
+	cp CMD_GET_OWN
+	jp z, do_get_own
 	cp CMD_LIST
 	jp z, do_list
 	cp CMD_ROOM
@@ -271,6 +275,32 @@ do_get:
 	ld a, b
 	ld (S_RES + 2), a
 	ld a, 3
+	jp result_len
+
+; A and B are loaded with values no status or table value takes, so a routine that returns at once logs them.
+do_get_own:
+	call fetch_word
+	push hl
+	call fetch_word
+	ld (S_COUNTS), hl
+	call fetch_word
+	ld (S_COUNTS + 2), hl
+	call fetch_word
+	ld (S_COUNTS + 4), hl
+	pop hl
+	ld de, S_COUNTS
+	ld bc, 0BBBBh
+	ld a, 0AAh
+	scf
+	call store_get_own
+	ld (S_RES + 1), a
+	ld a, b
+	ld (S_RES + 2), a
+	ld hl, S_COUNTS
+	ld de, S_RES + 3
+	ld bc, 6
+	ldir
+	ld a, 9
 	jp result_len
 
 do_set:

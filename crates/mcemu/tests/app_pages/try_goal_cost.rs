@@ -184,11 +184,16 @@ fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_over_ring_s_samples(
 /// T-states a slice of the try flag eg_apply tests, the two engine calls and the resolve of the landing's check of the goal's
 /// bytes, the busy mark's estimate at the landing and the goal's draw, not split. For a replay marked at its landing the last
 /// window is the landing slice alone.
-const FIXTURE_REPLAYS: [u32; 3] = [430_496, 7_040_623, 14_357_677];
+/// The three pins of a series hold the rig's status table and no Z80: the fixture's replays moved from 430,496, 7,040,623
+/// and 14,357,677 by 3,198, 24,518 and 18,122, its uses from 380,776 (the median and the p99) and 609,723 by 3,198, ring's
+/// replays from 981,153, 11,579,104 and 13,139,100 by 7,462, 60,762 and 69,290, and its uses from 501,145, 1,806,193 and
+/// 2,434,902 by 3,198 (one more entry in the OS's symbol table for each lookup, create and delete in the window).
+const FIXTURE_REPLAYS: [u32; 3] = [433_694, 7_065_141, 14_375_799];
 const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
     (
         1,
-        Account::new(381_543, 430_496, 11, 7)
+        Account::new(381_543, 433_694, 11, 8)
+            .table(3_198)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(3 * SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -196,18 +201,20 @@ const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
     ),
     (
         4,
-        Account::new(14_127_473, 14_357_677, 23, 56)
+        Account::new(14_127_473, 14_375_799, 23, 55)
+            .table(18_122)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(64 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(214_223),
     ),
 ];
-const FIXTURE_USES: [u32; 3] = [380_776, 380_776, 609_723];
+const FIXTURE_USES: [u32; 3] = [383_974, 383_974, 612_921];
 const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
     (
         0,
-        Account::new(348_979, 380_776, 12, 8)
+        Account::new(348_979, 383_974, 12, 8)
+            .table(3_198)
             .moved(order::ENTER + order::DRAW)
             .moved(SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -215,19 +222,21 @@ const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
     ),
     (
         1,
-        Account::new(565_561, 609_723, 12, 13)
+        Account::new(565_561, 612_921, 12, 13)
+            .table(3_198)
             .moved(order::ENTER + order::DRAW)
             .moved(6 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(37_386),
     ),
 ];
-const RING_REPLAYS: [u32; 3] = [981_153, 11_579_104, 13_139_100];
+const RING_REPLAYS: [u32; 3] = [988_615, 11_639_866, 13_208_390];
 const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
     (
         43,
         // main's 966,102 is the branch's tip at 9d1e90ec, before the landing's busy mark, not a measurement of main
-        Account::new(966_102, 981_153, 15, 18)
+        Account::new(966_102, 988_615, 15, 18)
+            .table(7_462)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(2 * SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -235,18 +244,20 @@ const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
     ),
     (
         155,
-        Account::new(13_069_091, 13_139_100, 71, 240)
+        Account::new(13_069_091, 13_208_390, 71, 242)
+            .table(69_290)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(5 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(48_555),
     ),
 ];
-const RING_USES: [u32; 3] = [501_145, 1_806_193, 2_434_902];
+const RING_USES: [u32; 3] = [504_343, 1_809_391, 2_438_100];
 const RING_USES_EXACT: [(usize, Account); 2] = [
     (
         56,
-        Account::new(457_408, 501_145, 12, 11)
+        Account::new(457_408, 504_343, 12, 11)
+            .table(3_198)
             .moved(order::ENTER + order::DRAW)
             .moved(3 * SHAPE_NODE)
             .moved(ARITY_COPY)
@@ -254,7 +265,8 @@ const RING_USES_EXACT: [(usize, Account); 2] = [
     ),
     (
         63,
-        Account::new(2_272_175, 2_434_902, 12, 33)
+        Account::new(2_272_175, 2_438_100, 12, 33)
+            .table(3_198)
             .moved(order::ENTER + order::DRAW)
             .moved(41 * SHAPE_NODE)
             .moved(ARITY_COPY)

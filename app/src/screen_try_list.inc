@@ -3,7 +3,7 @@
 
 ; The list in the Candidates view, from the row after "hyps: N": the rows from the frame's first shown, as many as the
 ; rows the goal leaves (5 less its rows in TY_ROWS), each the label cut to the room its right text leaves and at the
-; right "+k" with the mark's glyph and a space before it for an assertion the status table marks unchecked or failed,
+; right "+k" with the mark's glyph and a space before it for a theorem ty_status (screen_try_marks.inc) answers unchecked or failed,
 ; the cursor's row inverted; "not known yet" for a bare unknown and "no candidates" once the scan ended with none,
 ; centred; nothing while the scan runs with no hit or never ran. Every row finds the workspace again, since the reader and the
 ; status table may move it. In: TY_FRAME, TY_ROWS. Out: nothing. Destroys every register but IY.
@@ -103,16 +103,12 @@ tcd_row:
 	ld (TY_LABEL), a
 tcr_label:
 	ld hl, (TC_N)
-	call tyf_store_get
+	call ty_status
 	ld de, TY_RIGHT
-	or a
-	jr nz, tcr_plain
-	ld a, b
-	or a
+	jr z, tcr_plain
 	ld c, UI_FONT_CH_3F
+	dec a
 	jr z, tcr_glyph
-	cp 2
-	jr nz, tcr_plain
 	ld c, UI_FONT_CH_2717
 tcr_glyph:
 	ld a, c

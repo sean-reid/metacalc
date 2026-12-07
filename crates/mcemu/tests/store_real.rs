@@ -16,6 +16,8 @@ mod archive;
 mod harness;
 #[path = "store_real/open.rs"]
 mod open;
+#[path = "store_real/own.rs"]
+mod own;
 #[path = "store_real/pair.rs"]
 mod pair;
 #[path = "store_real/same.rs"]

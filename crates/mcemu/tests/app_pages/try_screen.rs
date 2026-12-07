@@ -22,22 +22,9 @@ pub fn opened(built: &'static Built, real: bool, n: usize) -> Walker {
     opened_on(built, real, 0, n)
 }
 
-/// `opened` for the list of `stage`.
+/// `opened` for the list of `stage`, with a status table of the library in which every assertion is checked.
 pub fn opened_on(built: &'static Built, real: bool, stage: usize, n: usize) -> Walker {
-    let mut walker = if real {
-        let mut list = Lister::on_rom_of(built, stage);
-        list.open_on_rom();
-        let mut walker = Walker::new(list, stage, built);
-        walker.gap = 600_000;
-        walker
-    } else {
-        Walker::on_list(built, None, stage)
-    };
-    walker.mirrored = false;
-    crate::theorem_rig::calculator_model(&mut walker.list.ui);
-    walker.goto(n);
-    walker.open();
-    walker
+    crate::try_marked::opened_checked(built, real, stage, n)
 }
 
 pub fn word(m: &mut Machine, at: u16) -> u16 {
@@ -444,8 +431,11 @@ fn try_to_the_first_frame_costs_what_it_prints_on_ring() {
         all.len()
     );
     assert_eq!((all.len(), median.1, worst.1), (29, 488, 2622));
-    within("ring median", median.0, 558_880);
-    within("ring worst", worst.0, 890_553);
+    // From 558,880: the rig's status table adds 5,961 and the Z80 -46. The window ends at the first poll after the blit starts, a
+    // poll being 334 µs or 2,004 T-states, so ty_library's 611, which every exact window holds, moves the end by nothing here
+    // and the -46 is the drift. The worst, from 890,553, takes 5,956 and -92.
+    within("ring median", median.0, 564_795);
+    within("ring worst", worst.0, 896_417);
 }
 
 /// T-states from CLEAR's key to the end of the blit of the theorem frame it draws, on the reference OS.
@@ -489,8 +479,11 @@ fn costs_of_the_fixture_theorem() -> (u32, u32) {
 fn try_and_clear_cost_what_they_print_on_the_fixture() {
     let (try_cost, clear) = costs_of_the_fixture_theorem();
     println!("fixture polled: Try {try_cost}, CLEAR {clear}");
-    within("Try to the first frame", try_cost, 321_773);
-    within("CLEAR to the theorem frame", clear, 406_051);
+    // From 321,773 and 406,051: the rig's status table adds 6,099 and 12,078 (the OS's lookups, creates and deletes walk one
+    // more entry), the Z80 2,039 to Try, ty_library's 611 and 1,428 more because it moves the blit's start past a poll (334 µs,
+    // 2,004 T-states) and the end to the next, and nothing to CLEAR.
+    within("Try to the first frame", try_cost, 329_911);
+    within("CLEAR to the theorem frame", clear, 418_129);
 }
 
 #[test]
@@ -548,19 +541,26 @@ fn try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing() {
     }
 }
 
-const FIXTURE_TRY: Account = Account::new(362_253, 388_426, 9, 6)
+const FIXTURE_TRY: Account = Account::new(362_253, 395_082, 9, 7)
+    .table(6_045)
+    .z80(611)
     .moved(order::DRAW)
     .moved(ARITY_COPY)
     .left(20_704);
-const FIXTURE_CLEAR: Account = Account::new(459_327, 470_895, 0, 9)
+const FIXTURE_CLEAR: Account = Account::new(459_327, 481_819, 0, 9)
+    .table(10_924)
     .moved(order::CLEAR)
     .left(11_544);
-const RING_MEDIAN: Account = Account::new(577_568, 619_019, 9, 11)
+const RING_MEDIAN: Account = Account::new(577_568, 625_619, 9, 12)
+    .table(5_989)
+    .z80(611)
     .moved(order::DRAW)
     .moved(3 * SHAPE_NODE)
     .moved(ARITY_COPY)
     .left(35_655);
-const RING_WORST: Account = Account::new(889_704, 945_402, 9, 16)
+const RING_WORST: Account = Account::new(889_704, 952_002, 9, 16)
+    .table(5_989)
+    .z80(611)
     .moved(order::DRAW)
     .moved(10 * SHAPE_NODE)
     .moved(ARITY_COPY)
@@ -568,7 +568,9 @@ const RING_WORST: Account = Account::new(889_704, 945_402, 9, 16)
 
 /// The same window less handlers and acceptance: main's figure, the head's and the engine calls (main's whole window
 /// is 2,042,441 T-states, 340 ms).
-const ISMND: Account = Account::new(2_009_288, 2_118_039, 9, 29)
+const ISMND: Account = Account::new(2_009_288, 2_124_639, 9, 31)
+    .table(5_989)
+    .z80(611)
     .moved(order::DRAW)
     .moved(36 * SHAPE_NODE)
     .moved(ARITY_COPY)

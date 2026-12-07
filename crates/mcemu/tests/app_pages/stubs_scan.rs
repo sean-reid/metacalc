@@ -7,7 +7,7 @@ use crate::stubs_job::{defined, instruction, source};
 use std::collections::BTreeSet;
 
 /// The files of page 4's code that the scan reads, written here and not read from page_try.inc.
-pub const SCANNED: [&str; 16] = [
+pub const SCANNED: [&str; 17] = [
     "try_session.inc",
     "try_vars.inc",
     "screen_try.inc",
@@ -17,6 +17,7 @@ pub const SCANNED: [&str; 16] = [
     "screen_try_replay.inc",
     "screen_try_scan.inc",
     "screen_try_list.inc",
+    "screen_try_marks.inc",
     "screen_try_draw.inc",
     "screen_try_hyps.inc",
     "screen_try_part.inc",
@@ -32,7 +33,7 @@ const STUBS_FILE: &str = "far_eg.inc";
 const FAR_CALL_FILE: &str = "farcall.inc";
 
 /// The calls, jumps and djnz the scan follows in page 4's files.
-const SCANNED_OPERANDS: usize = 593;
+const SCANNED_OPERANDS: usize = 606;
 
 /// Lines (file, line number, the reason) allowed to jump through a register, restart or make a bcall. None is.
 const ALLOWED_JUMPS: [(&str, usize, &str); 0] = [];
@@ -155,6 +156,7 @@ fn page_4_calls_nothing_off_its_page_but_through_its_stubs() {
     let all: BTreeSet<&str> = ENTRIES.into_iter().collect();
     assert_eq!(called, all, "the screen calls every engine stub");
     let readers: BTreeSet<String> = [
+        "tyf_lib_assertion_count",
         "tyf_lib_conclusion",
         "tyf_lib_pack",
         "tyf_lib_record",

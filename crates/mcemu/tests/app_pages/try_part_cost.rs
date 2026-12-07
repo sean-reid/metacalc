@@ -2,7 +2,7 @@
 //! and a two row goal and for ring's theorem with the most hypotheses. The design's budget is 4.5 ms (27,000
 //! T-states) for a move that keeps the first shown hypothesis and 45 ms (270,000) for one that changes it, the
 //! whole window counted, interrupt handlers included. A scrolling move on the fixtures is asserted under its
-//! budget. The budget is missed by decision where a move stays inside the page (about 45,500 T-states, 7.5 ms,
+//! budget. The budget is missed by decision where a move stays inside the page (about 46,500 T-states, 7.8 ms,
 //! of which the blit of two rows is 22,676) and by the two scrolls on ovmpodxf that bring its heaviest row into
 //! view (screen_try_part.inc's header); those are asserted over the budget and under a ceiling a little above
 //! what they measure. Every move has an account (main's figure, the head's, the engine calls and the interrupts taken, less the
@@ -22,9 +22,9 @@ use mcui::Key;
 const STILL: u32 = 27_000;
 const SCROLL: u32 = 270_000;
 /// The greatest whole window of a move inside the page over the two fixture theorems, measured.
-pub const IN_PAGE: u32 = 45_461;
+pub const IN_PAGE: u32 = 46_527;
 /// The greatest whole window of a move inside the page on ovmpodxf.
-const OVMPODXF_IN_PAGE: u32 = 45_464;
+const OVMPODXF_IN_PAGE: u32 = 46_530;
 
 /// The ceiling of a window measured at `measured`: ceil(measured x 1.001 / 250) x 250.
 const fn ceiling(measured: u32) -> u32 {
@@ -181,7 +181,7 @@ fn the_moves_over_ring_theorem_with_most_hypotheses_cost_what_they_print() {
         "ovmpodxf",
         &got,
         &OVMPODXF,
-        &[("Up 8", 321_422), ("Left 10", 318_502)],
+        &[("Up 8", 323_554), ("Left 10", 320_634)],
     );
     assert_eq!(
         top, OVMPODXF_IN_PAGE,
@@ -189,121 +189,154 @@ fn the_moves_over_ring_theorem_with_most_hypotheses_cost_what_they_print() {
     );
 }
 
+/// What the rig's status table adds to a move of the Hyps view, which makes no status lookup: the move's ts_find makes two
+/// lookups of the OS, each walking one more entry. A scroll makes two moves' worth. The Z80 adds nothing here: the figures
+/// are the same on the code without the status lookup.
+const TABLE_WALK: i32 = 1_066;
+
 /// The accounts of the ten moves over the theorem with more than a page of hypotheses and a one row goal, of the eight
 /// over the one with a two row goal, and of the ten over ovmpodxf, in the order `walk` presses them: main's figure,
 /// the head's, the engine calls and the interrupts taken, less the handlers and their acceptance. Every move
 /// inside the page takes one interrupt, the first Down on ovmpodxf too, and a scroll takes four to seven.
 const MANY: [Account; 10] = [
-    Account::new(44_531, 44_855, 1, 1)
+    Account::new(44_531, 45_921, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_582, 44_906, 1, 1)
+    Account::new(44_582, 45_972, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_633, 44_957, 1, 1)
+    Account::new(44_633, 46_023, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(118_117, 118_795, 3, 4)
+    Account::new(118_117, 120_927, 3, 4)
         .moved(order::HYPS_SCROLL)
+        .table(2 * TABLE_WALK)
         .left(6),
-    Account::new(44_628, 44_952, 1, 1)
+    Account::new(44_628, 46_018, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_577, 44_901, 1, 1)
+    Account::new(44_577, 45_967, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_526, 44_850, 1, 1)
+    Account::new(44_526, 45_916, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(117_524, 118_218, 3, 4)
+    Account::new(117_524, 120_350, 3, 4)
         .moved(order::HYPS_SCROLL)
+        .table(2 * TABLE_WALK)
         .left(22),
-    Account::new(114_382, 115_060, 3, 4)
+    Account::new(114_382, 117_192, 3, 4)
         .moved(order::HYPS_SCROLL)
+        .table(2 * TABLE_WALK)
         .left(6),
-    Account::new(114_604, 115_298, 3, 4)
+    Account::new(114_604, 117_430, 3, 4)
         .moved(order::HYPS_SCROLL)
+        .table(2 * TABLE_WALK)
         .left(22),
 ];
 const TWO: [Account; 8] = [
-    Account::new(44_579, 44_903, 1, 1)
+    Account::new(44_579, 45_969, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_630, 44_954, 1, 1)
+    Account::new(44_630, 46_020, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(178_030, 178_173, 3, 5)
+    Account::new(178_030, 180_305, 3, 5)
         .moved(order::HYPS_SCROLL)
+        .table(2 * TABLE_WALK)
         .moved(SHAPE_NODE)
         .left(-638),
-    Account::new(44_625, 44_949, 1, 1)
+    Account::new(44_625, 46_015, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_574, 44_898, 1, 1)
+    Account::new(44_574, 45_964, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(178_006, 178_165, 3, 5)
+    Account::new(178_006, 180_297, 3, 5)
         .moved(order::HYPS_SCROLL)
+        .table(2 * TABLE_WALK)
         .moved(SHAPE_NODE)
         .left(-622),
-    Account::new(175_118, 175_261, 3, 5)
+    Account::new(175_118, 177_393, 3, 5)
         .moved(order::HYPS_SCROLL)
+        .table(2 * TABLE_WALK)
         .moved(SHAPE_NODE)
         .left(-638),
-    Account::new(175_086, 175_245, 3, 5)
+    Account::new(175_086, 177_377, 3, 5)
         .moved(order::HYPS_SCROLL)
+        .table(2 * TABLE_WALK)
         .moved(SHAPE_NODE)
         .left(-622),
 ];
 const OVMPODXF: [Account; 10] = [
-    Account::new(44_534, 44_858, 1, 1)
+    Account::new(44_534, 45_924, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_585, 44_909, 1, 1)
+    Account::new(44_585, 45_975, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_636, 44_960, 1, 1)
+    Account::new(44_636, 46_026, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(230_218, 229_936, 3, 6)
+    Account::new(230_218, 232_068, 3, 6)
         .moved(order::HYPS_SCROLL)
+        .table(2 * TABLE_WALK)
         .moved(2 * SHAPE_NODE)
         .left(-1_172),
-    Account::new(44_631, 44_955, 1, 1)
+    Account::new(44_631, 46_021, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_580, 44_904, 1, 1)
+    Account::new(44_580, 45_970, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(44_529, 44_853, 1, 1)
+    Account::new(44_529, 45_919, 1, 1)
         .moved(order::HYPS_MOVE)
+        .table(TABLE_WALK)
         .moved(VIEW_CHECK)
         .left(21),
-    Account::new(314_668, 314_411, 3, 7)
+    Account::new(314_668, 316_543, 3, 7)
         .moved(order::HYPS_SCROLL)
+        .table(2 * TABLE_WALK)
         .moved(3 * SHAPE_NODE)
         .left(-1_256),
-    Account::new(227_306, 227_024, 3, 6)
+    Account::new(227_306, 229_156, 3, 6)
         .moved(order::HYPS_SCROLL)
+        .table(2 * TABLE_WALK)
         .moved(2 * SHAPE_NODE)
         .left(-1_172),
-    Account::new(311_748, 311_491, 3, 7)
+    Account::new(311_748, 313_623, 3, 7)
         .moved(order::HYPS_SCROLL)
+        .table(2 * TABLE_WALK)
         .moved(3 * SHAPE_NODE)
         .left(-1_256),
 ];

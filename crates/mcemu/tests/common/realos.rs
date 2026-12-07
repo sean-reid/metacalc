@@ -260,15 +260,13 @@ pub fn libraries_ui(library: Option<&Shown>) -> mcui::Ui {
 }
 
 /// The proving screen as the calculator draws it: the candidate list drawn in section order, no finish and no Auto,
-/// the cursor and Apply acting in the Candidates view, the Tree view, and no marks on the rows (the rigs hold no status
-/// table unless they plant one).
+/// the cursor and Apply acting in the Candidates view, and the Tree view.
 pub fn calculator_model(ui: &mut mcui::Ui) {
     ui.set_search(true);
     ui.set_finish(false);
     ui.set_auto(false);
     ui.set_tree(true);
     ui.set_lagging(true);
-    ui.set_marks(false);
 }
 
 /// What the model draws on the Libraries screen: `libraries_ui`'s frame.

@@ -177,7 +177,7 @@ const TRY_PAGE_INDEX: usize = 4;
 
 /// Every FAR_JUMP_ line of page 4's sources in the order the scan reads them, with the label before it, the macro's page
 /// and the routine it names, written here and not read from the sources.
-const FAR_JUMPS: [(&str, &str, &str); 56] = [
+const FAR_JUMPS: [(&str, &str, &str); 57] = [
     ("ts_far_find", "ENTRY", "ts_os_find"),
     ("ts_far_enough", "ENTRY", "ts_os_enough"),
     ("ts_far_create", "ENTRY", "ts_os_create"),
@@ -208,7 +208,8 @@ const FAR_JUMPS: [(&str, &str, &str); 56] = [
     ("tyf_room", "ENTRY", "list_room"),
     ("tyf_dec", "ENTRY", "app_dec16"),
     ("tyf_push", "ENTRY", "screen_push_param"),
-    ("tyf_store_get", "ENTRY", "store_get"),
+    ("tyf_store_get_own", "ENTRY", "store_get_own"),
+    ("tyf_lib_assertion_count", "DATA", "lib_assertion_count"),
     ("tyf_ui_list_row", "DRAW", "ui_list_row"),
     ("tyf_eg_start", "KERNEL", "tyw_eg_start"),
     ("tyf_eg_open", "KERNEL", "tyw_eg_open"),

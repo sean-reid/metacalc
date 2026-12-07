@@ -257,6 +257,28 @@ pub const TABLE: &[Row] = &[
         ],
     ),
     (
+        "enter, a saved proof of 96 steps, an axiom held as failed",
+        1,
+        [
+            (
+                32,
+                "reader:lr_overlap[entry>try,try>kernel,kernel>reader]+os[entry>try,try>entry]",
+            ),
+            (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "enter, a saved proof refused after an axiom held as failed",
+        1,
+        [
+            (
+                32,
+                "reader:lr_overlap[entry>try,try>kernel,kernel>reader]+os[entry>try,try>entry]",
+            ),
+            (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
         "key, Use",
         1,
         [
@@ -308,8 +330,16 @@ pub const TABLE: &[Row] = &[
         "key, Aply",
         1,
         [
-            (30, "reader:lr_overlap[entry>try,try>kernel,kernel>reader]"),
-            (42, "os[entry>try,try>entry]"),
+            (32, "os[entry>try,try>entry]"),
+            (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, Aply refused as unchecked",
+        1,
+        [
+            (32, "os[entry>try,try>entry]"),
+            (46, "os[entry>try,try>entry]"),
         ],
     ),
     (
@@ -318,6 +348,22 @@ pub const TABLE: &[Row] = &[
         [
             (30, "draw:tf_run_text[entry>try,try>draw]"),
             (42, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "draw, Candidates with rows, a checked table",
+        1,
+        [
+            (34, "os[entry>try,try>entry]"),
+            (48, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "draw, Candidates with rows, no table",
+        1,
+        [
+            (34, "os[entry>try,try>entry]"),
+            (48, "os[entry>try,try>entry]"),
         ],
     ),
     (
@@ -399,7 +445,10 @@ fn measure(real: bool) {
     let tables = tables_of(built);
     let pages = Pages::of(built);
     let mut seen: BTreeMap<String, usize> = BTreeMap::new();
-    for e in entries(real) {
+    for e in entries(real)
+        .into_iter()
+        .chain(crate::stack_marks::refused(real))
+    {
         let all = chains(&e.back, &tables, &pages);
         let ways: Vec<String> = all.iter().map(Chain::way).collect();
         let ways = ways.join("+");
@@ -512,6 +561,8 @@ fn the_headers_state_the_stack_the_table_measures() {
         "enter, a saved proof refused, 1 step",
         "enter, a saved proof refused, 96 steps",
         "enter, a saved proof of 96 steps",
+        "enter, a saved proof of 96 steps, an axiom held as failed",
+        "enter, a saved proof refused after an axiom held as failed",
     ] {
         assert_eq!(b(refused), saved, "{refused}");
     }
@@ -531,14 +582,24 @@ fn the_headers_state_the_stack_the_table_measures() {
         assert!(screen.contains(&want), "screen_try.inc lacks: {want}");
     }
     let (cand, hyps) = (b("draw, Candidates"), b("draw, Hyps"));
+    let rows = b("draw, Candidates with rows, a checked table");
+    assert_eq!(
+        b("draw, Candidates with rows, no table"),
+        rows,
+        "a row that reads its record is no deeper than the one that finds a value"
+    );
+    assert!(
+        rows.0 > cand.0 && rows.1 > cand.1,
+        "a row's lookup is deeper"
+    );
     assert_eq!(
         b("draw, after Use"),
         (cand.0, 40),
         "the draw after Use: as the Candidates draw on the stub OS, and on the reference OS without the list's rows"
     );
     let want = format!(
-        "{} bytes on the stub OS and {} on the reference OS in the Candidates view, {} and {} in the Hyps view,",
-        cand.0, cand.1, hyps.0, hyps.1
+        "{} bytes on the stub OS and {} on the reference OS in the Candidates view with no row in its list, {} and {} with a row, and {} and {} in the Hyps view;",
+        cand.0, cand.1, rows.0, rows.1, hyps.0, hyps.1
     );
     assert!(
         flat(DRAW).contains(&want),
@@ -610,6 +671,11 @@ fn the_headers_state_the_stack_the_table_measures() {
         "screen_try_tree_move.inc lacks: {want}"
     );
     let aply = b("key, Aply");
+    assert_eq!(
+        b("key, Aply refused as unchecked"),
+        aply,
+        "the refusal is as deep as the apply the header states"
+    );
     let want = format!(
         "{} bytes on the stub OS and {} on the reference OS at the deepest instruction",
         aply.0, aply.1
