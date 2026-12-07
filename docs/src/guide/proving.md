@@ -80,6 +80,26 @@ Press `ENTER` to apply it to the other.
 
 ![The finished screen for ancom: 0 open, Proof finished and the conclusion ⊢ ((φ ∧ ψ) ↔ (ψ ∧ φ)).](proving/ancom-finished.png)
 
+## The tree
+
+The Tree view shows every goal of the proof so far at once, each indented under the step that made it. Try it on a1i. Press `CLEAR` twice to get back to the list and `WINDOW`, the key under Find. Then type a1i: `MATH` for A, `ALPHA` and `1` for the digit, `x²` for I. Press `ENTER` to open a1i and `TRACE`, the key under Try. Press `ENTER` to apply ax-mp, the first row, then `GRAPH`, the key under Tree.
+
+![The Tree view of a1i with 2 open: the conclusion ⊢ (ψ → φ), under it the goals ⊢ ?0 and ⊢ (?0 → (ψ → φ)), each with a question mark, the last one selected, and the keys Go, Undo and Tree.](proving/tree-open.png)
+
+A question mark marks a goal that is open. A check mark marks one that is finished, and a goal with no mark is partly done: you applied a theorem to it and a goal under it is still open. The cursor starts on the goal the list was showing.
+
+The up and down arrows move the cursor a row. The left and right arrows move it a page, which is six rows.
+
+Press the up arrow to move to ⊢ ?0, then `ENTER`, the key under Go. Go is on the key row only when the cursor is on a goal that is open.
+
+![The Try screen for a1i with 2 open: the goal ⊢ ?0, hyps: 1, and the words not known yet in place of the rows.](proving/tree-go.png)
+
+Go takes you back to the list with that goal in front. It adds no step to the proof, so you can prove the goals in any order. Press `WINDOW`, the key under Hyp, and `ENTER`, the key under Use, to close this goal with hypothesis 1. Then press `GRAPH` again.
+
+![The Tree view of a1i with 1 open: the goal ⊢ φ with a check mark, and ⊢ (φ → (ψ → φ)) with a question mark and selected.](proving/tree-closed.png)
+
+Press `GRAPH` or `CLEAR` to leave the Tree view for the list.
+
 ## Where next
 
 [Examples](examples.md) shows eight proofs as goal trees.
