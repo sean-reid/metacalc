@@ -57,14 +57,24 @@ fn the_rigs_ram_blocks_are_in_bank_b_and_do_not_overlap() {
     }
 }
 
-/// The sources of the Tree view's rigs: the ones that name a RAM address would have to name a block above.
-const UNIT: [(&str, &str); 6] = [
-    ("tree_rig.rs", include_str!("tree_rig.rs")),
-    ("tree_arrows.rs", include_str!("tree_arrows.rs")),
-    ("tree_keys.rs", include_str!("tree_keys.rs")),
-    ("tree_wake.rs", include_str!("tree_wake.rs")),
-    ("tree_sweep.rs", include_str!("tree_sweep.rs")),
-    ("tree_sweep_ship.rs", include_str!("tree_sweep_ship.rs")),
+/// The sources of the Tree view's rigs and tests, with the number of RAM literals each names: one that names a RAM address would
+/// have to name a block above, and a count that moves is a literal to place.
+const UNIT: [(&str, &str, usize); 11] = [
+    ("tree_rig.rs", include_str!("tree_rig.rs"), 0),
+    ("tree_arrows.rs", include_str!("tree_arrows.rs"), 0),
+    ("tree_keys.rs", include_str!("tree_keys.rs"), 0),
+    ("tree_wake.rs", include_str!("tree_wake.rs"), 0),
+    ("tree_sweep.rs", include_str!("tree_sweep.rs"), 0),
+    ("tree_sweep_ship.rs", include_str!("tree_sweep_ship.rs"), 0),
+    ("try_tree.rs", include_str!("try_tree.rs"), 0),
+    ("try_tree_go.rs", include_str!("try_tree_go.rs"), 0),
+    ("try_tree_cost.rs", include_str!("try_tree_cost.rs"), 0),
+    (
+        "try_tree_move_cost.rs",
+        include_str!("try_tree_move_cost.rs"),
+        0,
+    ),
+    ("try_key_cost.rs", include_str!("try_key_cost.rs"), 0),
 ];
 
 /// The literals of `text` that are `0x` and four hex digits, in the RAM that user programs and the rigs share.
@@ -99,8 +109,11 @@ fn the_tree_views_rigs_name_no_ram_the_blocks_do_not_hold() {
             .any(|&(start, len)| (start..start + len).contains(&at))
     };
     assert!(!held(0x86EC), "saveSScreen is the OS's, not a rig block");
-    for (file, text) in UNIT {
-        for at in ram_literals(text) {
+    for (file, text, known) in UNIT {
+        assert!(text.lines().count() > 50, "{file} is read");
+        let literals = ram_literals(text);
+        assert_eq!(literals.len(), known, "{file}: the RAM literals it names");
+        for at in literals {
             assert!(
                 held(at),
                 "{file} names {at:04X}, which no block of BLOCKS holds"
