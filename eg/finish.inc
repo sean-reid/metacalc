@@ -54,6 +54,10 @@ ef_begin:
 	xor a
 	ld (ix+V_FSTATE),a
 	ld (ix+V_FIN),a
+	ld (ix+V_FASSIGN),a
+	ld (ix+V_FASSIGN+1),a
+	ld (ix+V_FBACK),a
+	ld (ix+V_FBACK+1),a
 	call fin_pairs
 	jp nz,fin_leave
 	call eg_unbound
@@ -64,10 +68,6 @@ ef_begin:
 	jp nz,fin_leave
 	call fin_save_done
 	xor a
-	ld (ix+V_FASSIGN),a
-	ld (ix+V_FASSIGN+1),a
-	ld (ix+V_FBACK),a
-	ld (ix+V_FBACK+1),a
 	ld (ix+V_FNEXT),a
 	call fin_unbound_from
 	ld (ix+V_FUNK),a
