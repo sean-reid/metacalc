@@ -53,15 +53,24 @@ Open the [latest release](https://github.com/sean-reid/metacalc/releases/latest)
 grep -e ' metacalc.8xk$' -e ' mcsend-.*-macos-arm64.tar.gz$' SHA256SUMS | shasum -a 256 -c
 ```
 
-Change `macos-arm64` to `macos-x86_64` or `linux-x86_64` to match the archive you downloaded. On Linux, use `sha256sum -c` in place of `shasum -a 256 -c`. Every line must say OK. Then unpack the archive and send the app:
+Change `macos-arm64` to `macos-x86_64` or `linux-x86_64` to match the archive you downloaded. On Linux, use `sha256sum -c` in place of `shasum -a 256 -c`. Every line must say OK. Then unpack the archive:
 
 ```sh
 tar -xzf mcsend-*.tar.gz
+```
+
+On macOS, a browser marks what it downloads, and macOS may refuse to open `mcsend` because it is not signed with an Apple developer account. Remove the mark:
+
+```sh
+xattr -dr com.apple.quarantine mcsend-*/
+```
+
+Then send the app:
+
+```sh
 ./mcsend-*/mcsend metacalc.8xk
 ```
 
 On Linux, if access is denied, run the last command with `sudo`.
-
-On macOS, a browser marks what it downloads, and macOS may refuse to open `mcsend` because it is not signed with an Apple developer account. After the sums say OK, remove the mark with `xattr -dr com.apple.quarantine mcsend-*/` and run `mcsend` again.
 
 `mcsend --help` lists its options. The archive also holds the licence files. `mcsend` links libusb statically under the LGPL-2.1, and the `NOTICE` file says where to get the source.
