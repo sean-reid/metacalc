@@ -174,10 +174,6 @@ fn tree_view(real: bool, out: &mut Vec<Entry>) {
     off(&mut c, "try_key_far", KEY_ENTER, at);
     off(&mut c, "try_key_far", KEY_F5, at);
     assert_eq!(frame_bytes(&mut c, at)[6], 2, "F5 opened the Tree view");
-    let stays = off(&mut c, "try_key_far", KEY_F2, at);
-    assert_eq!(stays.status(), 0, "F2 stays in the Tree view");
-    assert_eq!(frame_bytes(&mut c, at)[6], 2, "F2 leaves the Tree view up");
-    keep(out, "key, F2 in the Tree view", stays);
     let closes = off(&mut c, "try_key_far", KEY_F5, at);
     assert_eq!(closes.status(), REDRAW, "F5 in the Tree view redraws");
     assert_eq!(frame_bytes(&mut c, at)[6], 0, "F5 goes back to Candidates");
@@ -224,6 +220,11 @@ fn tree_arrows(real: bool, out: &mut Vec<Entry>) {
         off(&mut c, "try_key_far", key, at);
         off(&mut c, "try_draw_far", 0xA5, at);
     }
+    assert_ne!(frame_bytes(&mut c, at)[5], 0xFF, "a goal is on screen");
+    let stays = off(&mut c, "try_key_far", KEY_F2, at);
+    assert_eq!(stays.status(), 0, "F2 stays in the Tree view");
+    assert_eq!(frame_bytes(&mut c, at)[6], 2, "F2 leaves the Tree view up");
+    keep(out, "key, F2 in the Tree view", stays);
     let stays = off(&mut c, "try_key_far", KEY_ENTER, at);
     keep(out, "key, Go on a row that is not open", stays);
     assert_eq!(frame_bytes(&mut c, at)[6], 2, "the Tree view is up");
