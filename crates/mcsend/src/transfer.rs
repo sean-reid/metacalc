@@ -2,7 +2,7 @@ use crate::calculator;
 use crate::error::Error;
 use crate::progress::Progress;
 use crate::session::Session;
-use crate::tifile::App;
+use crate::tifile::{App, PAGE};
 use crate::transport::Transport;
 use std::io::Write;
 use std::time::Duration;
@@ -35,13 +35,27 @@ pub fn transfer<T: Transport, W: Write>(
         format!(", {} KB flash free", bytes / 1024)
     });
     let _ = writeln!(out, "found {}{flash}", info.name);
+    let short = info.free_flash.and_then(|free| shortfall(app, free));
+    if let Some((need, free)) = short {
+        let _ = writeln!(
+            out,
+            "this app needs {need} KB of flash and the calculator reports {free} KB free; delete apps or archived variables in the memory menu (MEM, Mem Mgmt/Del) to make room. Sending anyway, as the calculator may win back space itself"
+        );
+    }
     session.begin()?;
     if calculator::installed_apps(session)?.contains(&app.name) {
         return Err(Error::Duplicate(app.name.clone()));
     }
     session.reconnect()?;
     session.begin()?;
-    calculator::send_app(session, app, &mut |sent| progress.update(sent))?;
+    calculator::send_app(session, app, &mut |sent| progress.update(sent)).map_err(|e| match e {
+        Error::Refused {
+            code,
+            name,
+            short: None,
+        } => Error::Refused { code, name, short },
+        other => other,
+    })?;
     progress.finish();
     let _ = writeln!(out, "app sent, asking the calculator to confirm it");
     let timeout = session.timeout();
@@ -49,6 +63,12 @@ pub fn transfer<T: Transport, W: Write>(
     let sent = confirm_with_retries(session, &app.name);
     session.set_timeout(timeout);
     sent
+}
+
+/// The app's size in flash and the free flash, both in KB, when the app is bigger.
+fn shortfall(app: &App, free: u64) -> Option<(u64, u64)> {
+    let need = (app.page_count() * PAGE) as u64;
+    (need > free).then_some((need / 1024, free / 1024))
 }
 
 /// A try that fails says nothing about the app, so the send counts as failed only when every

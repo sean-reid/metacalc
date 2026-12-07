@@ -187,6 +187,7 @@ pub fn send_app<T: Transport>(
         Error::Calculator(code) => Error::Refused {
             code,
             name: app.name.clone(),
+            short: None,
         },
         other => other,
     })?;

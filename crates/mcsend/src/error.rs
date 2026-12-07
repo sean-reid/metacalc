@@ -23,6 +23,8 @@ pub enum Error {
     Refused {
         code: u16,
         name: String,
+        /// The app's flash in KB and the calculator's free flash in KB, when the app needed more.
+        short: Option<(u64, u64)>,
     },
     NotInstalled(String),
     /// The calculator answered the request for a saved proof with an error.
@@ -101,10 +103,19 @@ impl fmt::Display for Error {
                 f,
                 "an app named {name} is already on the calculator; delete it from the memory menu (MEM, Mem Mgmt/Del, Apps) and run again"
             ),
-            Error::Refused { code, name } => write!(
-                f,
-                "the calculator refused the app with error {code:#06x}; if an app named {name} is already installed, delete it from the memory menu (MEM, Mem Mgmt/Del, Apps) and run again"
-            ),
+            Error::Refused { code, name, short } => {
+                write!(
+                    f,
+                    "the calculator refused the app with error {code:#06x}; if an app named {name} is already installed, delete it from the memory menu (MEM, Mem Mgmt/Del, Apps) and run again"
+                )?;
+                match short {
+                    Some((need, free)) => write!(
+                        f,
+                        "; the app needs {need} KB of flash and the calculator had {free} KB free, so delete apps or archived variables there to make room"
+                    ),
+                    None => Ok(()),
+                }
+            }
             Error::NotInstalled(name) => write!(
                 f,
                 "the calculator took the data but {name} is not in its app list; the signature may not match this calculator's OS"

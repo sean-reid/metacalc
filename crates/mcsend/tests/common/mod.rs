@@ -60,7 +60,8 @@ pub struct Calc {
     pub alloc: u32,
     pub product: u8,
     pub name: &'static str,
-    pub flash: u64,
+    /// The free flash the calculator reports, or none when it gives no figure.
+    pub flash: Option<u64>,
     pub apps: Vec<String>,
     /// A variable that is not an app, listed before the apps.
     pub variable: String,
@@ -117,7 +118,7 @@ impl Default for Calc {
             alloc: 0xFA,
             product: 0x0A,
             name: "TI-84 Plus Silver Edition",
-            flash: 1_572_864,
+            flash: Some(1_572_864),
             apps: vec!["Finance".into()],
             variable: "A".into(),
             delays: Vec::new(),
@@ -234,10 +235,14 @@ impl Peer {
                 for i in 0..n {
                     let id = be16(&data[2 + 2 * i..]) as u16;
                     reply.extend_from_slice(&id.to_be_bytes());
+                    if id == 0x0011 && self.cfg.flash.is_none() {
+                        reply.push(1);
+                        continue;
+                    }
                     let value: Vec<u8> = match id {
                         0x0001 => vec![0, 0, 0, self.cfg.product],
                         0x0002 => self.cfg.name.as_bytes().to_vec(),
-                        0x0011 => self.cfg.flash.to_be_bytes().to_vec(),
+                        0x0011 => self.cfg.flash.unwrap().to_be_bytes().to_vec(),
                         other => panic!("parameter {other:#06x} was not expected"),
                     };
                     reply.push(0);
