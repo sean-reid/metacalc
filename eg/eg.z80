@@ -31,7 +31,7 @@
 ; the recheck's verdict, 0 not checked and 1 clean, and eg_start zeroes all three. The counters and the place in the search are
 ; scratch that eg_pass and eg_apply own otherwise: V_FUNK (45, the unknown in hand), V_FNEXT (46, its next variable, bit 7
 ; for the pass over the variables the theorem does not have), V_FDUM (47, the dummy pairs), V_SPENT (48, the visits of the
-; call), V_FASSIGN (51), V_FNV (53, the variables), V_FBACK (55), V_BUDGET (57, 0 outside a call) and V_LAST (90, the visits
+; call), V_FASSIGN (51), V_FNV (53, the variables), V_FBACK (55), V_BUDGET (57, the budget of the call) and V_LAST (90, the visits
 ; counted so far in the check). The finish also owns EG_LENS from 0 to 126 (the leaf 80h + i of variable i, which a binding
 ; of the finish points at), the first 24 bytes of EG_TRAIL (EG_DONE as it was at the start), its bytes 113 to 239 (the
 ; typecode of each variable) and 240 to 255 (the set of the theorem's own variables), and the first 104 bytes of EG_RANK
@@ -66,7 +66,7 @@
 ; and its three pushes (6). The reader's documented worst, 16 bytes below its return address, would
 ; give 6 + 2 + 16 = 24 from eg_replay; no run reaches it, so the reader's calls from the engine
 ; stay within 10 below their return address. Over every ring proof: eg_replay 18, eg_open 16,
-; eg_apply 12, eg_try 14 (eg_apply's and the call to it), eg_close 12, eg_start 12, eg_finish 12 (over the finishes of solin, sbth and grpinva at budgets of 128 and 1), eg_log_start 6, eg_log_append 2, eg_log_screen 2. On the
+; eg_apply 12, eg_try 14 (eg_apply's and the call to it), eg_close 12, eg_start 12, eg_finish 12 (over the finishes of solin, sbth and grpinva at budgets of 128 and 1, and over its refusals: 12 for EG_SEARCH, 12 for EG_TOO_LARGE in a check, 10 for EG_TOO_LARGE in the setup, 6 for a status of the reader, 0 for EG_NO_SESSION), eg_log_start 6, eg_log_append 2, eg_log_screen 2. On the
 ; fixture proofs only (a1i, t1, bk): eg_undo 16 (its 4 and eg_start's 12), eg_restore 4 (the cut
 ; of the log), eg_save 2, eg_following 6, eg_resolve 8, eg_row 2, eg_row_of 2, eg_goal 2, eg_counts 0, eg_unbound 2, eg_hyp 2, and eg_close 10,
 ; where the ring's 12 is the figure to rely on. Each interrupt taken adds 2 and its handler's own.
