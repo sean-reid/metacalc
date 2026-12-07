@@ -10,7 +10,16 @@ use std::path::Path;
 /// The directories each page's sources are in, and the files of app/src it holds besides.
 fn sources(page: u8) -> (&'static [&'static str], &'static [&'static str]) {
     match page {
-        p if p == KERNEL_PAGE => (&["kernel", "eg"], &["page_kernel.inc", "eg_wrappers.inc"]),
+        p if p == KERNEL_PAGE => (
+            &["kernel", "eg"],
+            &[
+                "page_kernel.inc",
+                "eg_wrappers.inc",
+                "far_job.inc",
+                "check.inc",
+                "check_step.inc",
+            ],
+        ),
         p if p == TRY_PAGE => (&[], &["try_session.inc", "far_eg.inc", "screen_try"]),
         p if p == DATA_PAGE => (&["lib", "pw"], &["try_build.inc"]),
         p if p == DRAW_PAGE => (&["ui", "fm"], &[]),
@@ -61,6 +70,9 @@ pub fn labels_of(built: &Built, page: u8) -> Vec<(u16, String)> {
                 "page_",
                 "far_eg",
                 "eg_wrappers",
+                "far_job",
+                "check.inc",
+                "check_step",
                 "try_build",
             ],
             &mut names,

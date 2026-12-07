@@ -311,6 +311,8 @@ kx_checking:
 	.db UI_FONT_CH_43, UI_FONT_CH_68, UI_FONT_CH_65, UI_FONT_CH_63, UI_FONT_CH_6B, UI_FONT_CH_69, UI_FONT_CH_6E, UI_FONT_CH_67, 0
 kx_all:
 	.db UI_FONT_CH_41, UI_FONT_CH_6C, UI_FONT_CH_6C, UI_FONT_CH_20, UI_FONT_CH_63, UI_FONT_CH_68, UI_FONT_CH_65, UI_FONT_CH_63, UI_FONT_CH_6B, UI_FONT_CH_65, UI_FONT_CH_64, 0
+kx_finished:
+	.db UI_FONT_CH_43, UI_FONT_CH_68, UI_FONT_CH_65, UI_FONT_CH_63, UI_FONT_CH_6B, UI_FONT_CH_20, UI_FONT_CH_66, UI_FONT_CH_69, UI_FONT_CH_6E, UI_FONT_CH_69, UI_FONT_CH_73, UI_FONT_CH_68, UI_FONT_CH_65, UI_FONT_CH_64, 0
 kx_reading:
 	.db UI_FONT_CH_52, UI_FONT_CH_65, UI_FONT_CH_61, UI_FONT_CH_64, UI_FONT_CH_69, UI_FONT_CH_6E, UI_FONT_CH_67, UI_FONT_CH_20, UI_FONT_CH_6C, UI_FONT_CH_69, UI_FONT_CH_62, UI_FONT_CH_72, UI_FONT_CH_61, UI_FONT_CH_72, UI_FONT_CH_79, 0
 kx_pauses:
@@ -328,6 +330,7 @@ kx_keys_done:
 checking_block_end:
 STG_CK_CHECKING	.equ APP_STAGE_DATA + (kx_checking - checking_block)
 STG_CK_ALL	.equ APP_STAGE_DATA + (kx_all - checking_block)
+STG_CK_FINISHED	.equ APP_STAGE_DATA + (kx_finished - checking_block)
 STG_CK_READING	.equ APP_STAGE_DATA + (kx_reading - checking_block)
 STG_CK_PAUSES	.equ APP_STAGE_DATA + (kx_pauses - checking_block)
 STG_CK_NONE	.equ APP_STAGE_DATA + (kx_none - checking_block)

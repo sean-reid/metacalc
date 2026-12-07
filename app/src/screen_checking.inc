@@ -1,6 +1,7 @@
 ; Kind 5, the checking screen as Checking in crates/mcui/src/screens/checking.rs draws it: the stage's name
-; and done/total in the title bar, "Checking" or "All checked", the bar, the label of the next assertion to
-; check, "N failed", "ON pauses" and Stop or Done over F1. While the library's CRC is read, "Reading
+; and done/total in the title bar, "Checking", "All checked" or, with nothing left and a failure, "Check
+; finished", the bar, the label of the next assertion to check, "N failed", "ON pauses" and Stop or Done
+; over F1. While the library's CRC is read, "Reading
 ; library" replaces the first line, the bar counts the chunks read of the chunks in the library, and there
 ; is no label and no failed count. It runs the check job (check.inc) between keys: idle does one unit of the
 ; job per call, so the shell looks for a key between every two. The job is on the kernel's page: the screen
@@ -17,7 +18,7 @@
 ;                 or 0 for CK_RANGE and CK_BAD_STATE. CK_REFUSED shows the kernel's status as 00 to 1F,
 ;                 CK_STORE the store's as 20 to 3F, CK_RANGE 40, CK_READER the reader's as 60 to 7F and
 ;                 CK_BAD_STATE 80. A finished frame whose table is counted stays finished, so a refresh
-;                 after a power down shows "All checked" with no CRC run.
+;                 after a power down shows the same headline with no CRC run.
 ; checking_idle   in: HL = the frame. out: A and carry as scr_idle takes them. APP_ON set, which it clears,
 ;                 or CK_PAUSED, calls check_end and answers SCR_POP. CKP_DONE answers SCR_STAY with carry
 ;                 clear and touches nothing, APP_ON included. Stepping: one check_step; CK_MORE answers
@@ -48,8 +49,8 @@
 ; lost or a reader failure 34 stub; the damaged notice 16 stub. The deepest, 38 and 52, is the call
 ; that ends the CRC run. An interrupt adds the handler's bytes, 4 on the stub OS and 10 on the
 ; reference OS: 42 and 62 at the deepest instruction.
-; Cost of scr_draw and ui_blit for a frame, cold, in T-states. Stub OS: 130,588 reading, 149,994 steps with
-; a label, 125,546 finished, 128,861 damaged notice. Reference OS: 131,758, 156,351, 129,558.
+; Cost of scr_draw and ui_blit for a frame, cold, in T-states. Stub OS: 130,948 reading, 150,348 steps with
+; a label, 128,714 finished with a failure, 128,861 damaged notice. Reference OS: 132,118, 156,705, 129,964.
 ; checking_draw   clears the canvas, stages checking_block, builds the strings in APP_TEXT and draws. done
 ;                 is N less the first count of the job and failed the third. The label is the library's
 ;                 label of the first assertion with value 0 from the job's cursor ck_i, found by
@@ -367,9 +368,14 @@ kd_store:
 	ld hl, (CKS_LEFT)
 	ld a, h
 	or l
+	ld hl, STG_CK_CHECKING
+	jr nz, kd_row1
+	ld hl, (CKS_FAILED)
+	ld a, h
+	or l
 	ld hl, STG_CK_ALL
 	jr z, kd_row1
-	ld hl, STG_CK_CHECKING
+	ld hl, STG_CK_FINISHED
 kd_row1:
 	ld b, 1
 	call far_ui_text_centered
