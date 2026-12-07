@@ -68,7 +68,10 @@ pub fn timed_fill_or_stay(w: &mut Walker, scan: u8) -> Option<Opened> {
         let limit = if n == 0 { 3_000_000 } else { 60_000_000 };
         if !run_counting(w.list.run.m(), arm, limit, &mut handled) {
             assert_eq!(n, 0, "the blit's end");
-            w.list.run.run(300_000);
+            assert!(
+                !run_counting(w.list.run.m(), arm, 300_000, &mut handled),
+                "a key that draws nothing comes to no blit"
+            );
             return None;
         }
         let now = Mark {
@@ -98,6 +101,11 @@ pub fn timed_fill_or_stay(w: &mut Walker, scan: u8) -> Option<Opened> {
 /// Go on the cursor's row of the view, the model not asked: the key to the end of the blit of the landing.
 #[track_caller]
 pub fn timed_go(w: &mut Walker) -> u32 {
+    assert_eq!(
+        live_frame_of(&mut w.list)[VIEW],
+        TREE,
+        "Go in the Tree view"
+    );
     pause(w);
     let entered = tap_counting(&mut w.list, ENTER);
     let arm = w.list.run.shell.app.label("app_arm");
@@ -114,7 +122,19 @@ pub fn timed_go(w: &mut Walker) -> u32 {
         calls: 0,
     };
     w.list.run.run(300_000);
+    assert_eq!(
+        live_frame_of(&mut w.list)[VIEW],
+        0,
+        "the Go landed, in the Candidates view"
+    );
     start.to(&end).cost
+}
+
+/// The rows of the tree the app has just opened, as the model counts them; the model takes F5 here, which it was not asked.
+#[track_caller]
+pub fn model_rows(w: &mut Walker) -> usize {
+    w.list.ui.press(mcui::Key::F5);
+    w.list.ui.tree_rows().len()
 }
 
 pub fn ms(t: u32) -> f64 {
@@ -153,16 +173,19 @@ fn pin(what: &str, got: &Opened) {
 fn the_view_costs_what_it_prints() {
     let (mut w, _) = settled_try(true, "tmp");
     pin("one goal", &timed_open(&mut w));
+    assert_eq!(model_rows(&mut w), 1, "one goal: its rows");
     let (mut w, n) = settled_try(true, "tmp");
     for _ in 0..3 {
         aply(&mut w, n, "ax-mp");
     }
     pin("seven rows", &timed_open(&mut w));
+    assert_eq!(model_rows(&mut w), 7, "seven rows: its rows");
     let go = timed_go(&mut w);
     println!("Go on the goal on screen: {go} ({:.1} ms)", ms(go));
     within("Go on seven rows", go, 364_118);
     let (mut w, _) = opened_with(true, "t0", &steps(&[("r9", 12), ("r6", 3)]));
     pin("sixteen rows", &timed_open(&mut w));
+    assert_eq!(model_rows(&mut w), 16, "sixteen rows: its rows");
     let go = timed_go(&mut w);
     println!("Go on the last row of sixteen: {go} ({:.1} ms)", ms(go));
 }
@@ -179,6 +202,12 @@ const LARGEST: [&str; 9] = [
     "mul02lem1",
     "ringcom",
     "cnegex",
+];
+
+/// The rows of each tree opened by the sample below, in its order.
+const TREE_SIZES: [usize; 27] = [
+    29, 54, 85, 29, 61, 85, 29, 57, 85, 29, 57, 81, 37, 65, 92, 32, 58, 78, 36, 64, 96, 33, 59, 79,
+    30, 56, 86,
 ];
 
 #[test]
@@ -198,7 +227,7 @@ fn the_view_over_the_theorems_of_ring_with_the_largest_trees() {
     let built = shipped_staged();
     let mut h = lib_of(built).crc().to_le_bytes().to_vec();
     h.splice(0..0, *b"MCTP\x01");
-    let (mut wholes, mut longest, mut rows, mut gos) =
+    let (mut wholes, mut longest, mut sizes, mut gos) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for (n, steps) in &logs {
         for cut in [
@@ -223,12 +252,13 @@ fn the_view_over_the_theorems_of_ring_with_the_largest_trees() {
                 got.longest(),
                 got.whole
             );
-            let go = if cut > 0 { timed_go(&mut w) } else { 0 };
+            sizes.push(model_rows(&mut w));
+            assert!(cut > 0, "a proof of the sample is cut after a step");
+            let go = timed_go(&mut w);
             println!("ring {} steps {cut}: Go {go}", lib_of(built).label(*n));
             gos.push(go);
             wholes.push(got.whole);
             longest.push(got.longest());
-            rows.push(got.rows.len() + 1);
         }
     }
     for (what, all) in [
@@ -249,7 +279,7 @@ fn the_view_over_the_theorems_of_ring_with_the_largest_trees() {
             ms(all[all.len() - 1])
         );
     }
-    assert!(rows.iter().all(|&r| r > 0), "every sample drew rows");
+    assert_eq!(sizes, TREE_SIZES, "the rows of each tree of the sample");
     for (what, got, pinned) in [
         ("whole median", wholes[(wholes.len() - 1) / 2], 3_166_479),
         (

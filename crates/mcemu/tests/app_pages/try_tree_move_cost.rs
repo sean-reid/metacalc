@@ -12,7 +12,9 @@ use crate::theorem_rig::*;
 use crate::tree_rig::*;
 use crate::try_goals::{opened_with, steps};
 use crate::try_pending::live_frame_of;
-use crate::try_tree_cost::{AUDIBLE, Opened, ms, timed_fill, timed_fill_or_stay, timed_open};
+use crate::try_tree_cost::{
+    AUDIBLE, Opened, model_rows, ms, timed_fill, timed_fill_or_stay, timed_open,
+};
 use mcui::Key;
 
 fn report(what: &str, got: &Opened) {
@@ -137,23 +139,34 @@ fn the_standing_of_the_new_row_costs_what_it_prints() {
 }
 
 /// Every row of a tree takes the arrows' one idle call each when the window reaches it: the cost of the dearest, over the whole
-/// tree, from the top row to the last.
+/// tree, from the cursor's row up to the first and down to the last. A key that draws no frame is accepted only at an end row,
+/// where it moves nothing and comes to no blit; each direction takes as many presses as rows to cross.
 fn walk_the_tree(w: &mut Walker) -> (Vec<u32>, usize) {
+    let rows = model_rows(w);
+    assert!(rows > 1, "a tree of more than one row");
     let mut idle = Vec::new();
     let mut presses = 0;
-    for (scan, key) in [(UP, Key::Up), (DOWN, Key::Down)] {
-        let _ = key;
+    for (scan, end, name) in [(UP, 0, "up"), (DOWN, rows - 1, "down")] {
+        let start = usize::from(at_and_top(w).0);
+        let mut taken = 0;
         loop {
             let before = at_and_top(w);
             let Some(got) = timed_fill_or_stay(w, scan) else {
+                assert_eq!(
+                    (usize::from(before.0), at_and_top(w)),
+                    (end, before),
+                    "{name}: a key that draws no frame stays at the end row"
+                );
                 break;
             };
-            presses += 1;
+            taken += 1;
             idle.extend(got.rows.iter().copied());
             idle.push(got.key_frame);
             assert_ne!(at_and_top(w), before, "a key that draws moves the cursor");
-            assert!(presses < 400, "the walk ends");
+            assert!(taken < 400, "the walk ends");
         }
+        assert_eq!(taken, start.abs_diff(end), "{name}: a press for each row");
+        presses += taken;
     }
     (idle, presses)
 }
