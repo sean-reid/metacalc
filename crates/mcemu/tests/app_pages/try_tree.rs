@@ -104,9 +104,14 @@ fn stages_of_a_proof(real: bool) {
 /// goal of 193 bytes is the ellipsis row.
 fn long_chains(real: bool) {
     let at_the_limit = steps(&[("r9", 12), ("r6", 3)]);
-    for (theorem, chain, what) in [
-        ("t0", at_the_limit.clone(), "a goal of 192 bytes"),
-        ("t1", at_the_limit, "a goal of 193 bytes, the ellipsis row"),
+    for (theorem, chain, what, ellipsis) in [
+        ("t0", at_the_limit.clone(), "a goal of 192 bytes", false),
+        (
+            "t1",
+            at_the_limit,
+            "a goal of 193 bytes, the ellipsis row",
+            true,
+        ),
     ] {
         let (mut w, _) = opened_with(real, theorem, &chain);
         let fill = stage(&mut w, what);
@@ -115,6 +120,13 @@ fn long_chains(real: bool) {
         assert!(rows.iter().any(|r| r.0 > 8), "{what}: deeper than 8");
         assert_eq!(fill.outline.at, rows.len() - 1, "{what}: the goal is last");
         assert_eq!(fill.outline.top, rows.len() - 6, "{what}: the window");
+        let shapes = w.list.ui.tree_shapes();
+        assert_eq!(shapes.len(), rows.len(), "{what}: a shape for each row");
+        assert_eq!(
+            shapes[rows.len() - 1].0,
+            ellipsis,
+            "{what}: the goal's row is the ellipsis alone only past 192 bytes"
+        );
     }
 }
 
@@ -258,19 +270,38 @@ const SOURCES: [(&str, &str); 6] = [
     ),
 ];
 
-/// The instructions of `file` that read the frame byte `name` into a register (`ld r, (ix + name...`) and the ones that store to it.
+/// The instructions of `file` that read the frame byte `name` (`ld r, (ix + name...`, and the arithmetic, logic, compare and bit
+/// forms with it as operand) and the ones that write it (`ld (ix + name...), r` and the read-modify-write forms: res, set, inc, dec,
+/// the shifts and rotates), through IX or IY.
 fn users(file: &str, name: &str) -> (usize, usize) {
+    const READS: [&str; 9] = ["add", "adc", "sub", "sbc", "and", "or", "xor", "cp", "bit"];
+    const WRITES: [&str; 11] = [
+        "res", "set", "inc", "dec", "rl", "rr", "rlc", "rrc", "sla", "sra", "srl",
+    ];
     let text = SOURCES.iter().find(|s| s.0 == file).expect("a source").1;
     let code = text.lines().filter(|l| !l.trim_start().starts_with(';'));
     let (mut reads, mut writes) = (0, 0);
     for line in code {
         let line = line.trim();
-        if line.starts_with("ld ") && line.contains(&format!("(ix + {name}")) {
-            if line.starts_with("ld (ix") {
+        let mnemonic = line.split_whitespace().next().unwrap_or("");
+        let at = ["ix", "iy"]
+            .iter()
+            .any(|r| line.contains(&format!("({r} + {name}")));
+        if !at {
+            continue;
+        }
+        if mnemonic == "ld" {
+            if line.starts_with("ld (i") {
                 writes += 1;
             } else {
                 reads += 1;
             }
+        } else if WRITES.contains(&mnemonic) {
+            writes += 1;
+        } else if READS.contains(&mnemonic) {
+            reads += 1;
+        } else {
+            panic!("{file}: an instruction on {name} this count does not know: {line}");
         }
     }
     (reads, writes)
@@ -303,7 +334,7 @@ fn the_frames_byte_10_is_read_only_where_the_header_says() {
     }
     for (file, reads, writes) in [
         ("screen_try_tree.inc", 0, 1),
-        ("screen_try_tree_move.inc", 1, 2),
+        ("screen_try_tree_move.inc", 3, 2),
         ("screen_try_key.inc", 0, 0),
         ("screen_try.inc", 0, 0),
         ("screen_try_replay.inc", 0, 0),
