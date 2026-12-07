@@ -6,7 +6,7 @@ Plug the calculator into your computer, then run this in a terminal:
 curl -fsSL https://raw.githubusercontent.com/sean-reid/metacalc/main/scripts/install.sh | sh
 ```
 
-The script finds the latest release and downloads the app (`metacalc.8xk`), a small sender for your computer called `mcsend`, and a `SHA256SUMS` file. It checks both downloads against the sums, then runs `mcsend`, which sends the app over USB and prints its progress. It writes only to a temporary directory and removes it when it finishes. It never uses `sudo`. It runs on macOS (Apple silicon and Intel) and on Linux (x86_64). There is no `mcsend` for Windows yet. `mcsend` needs nothing installed beyond the system itself: it carries its own USB library.
+The script finds the latest release and downloads the app (`metacalc.8xk`), a small sender for your computer called `mcsend`, and a `SHA256SUMS` file. It checks both downloads against the sums, then runs `mcsend`, which sends the app over USB and prints its progress. It writes only to a temporary directory and removes it when it finishes. It never uses `sudo`. It runs on macOS (Apple silicon and Intel) and on Linux (x86_64). There is no `mcsend` for Windows. `mcsend` needs nothing installed beyond the system itself: it carries its own USB library.
 
 ## What you need
 
@@ -53,10 +53,21 @@ Open the [latest release](https://github.com/sean-reid/metacalc/releases/latest)
 grep -e ' metacalc.8xk$' -e ' mcsend-.*-macos-arm64.tar.gz$' SHA256SUMS | shasum -a 256 -c
 ```
 
-Change `macos-arm64` to `macos-x86_64` or `linux-x86_64` to match the archive you downloaded. On Linux, use `sha256sum -c` in place of `shasum -a 256 -c`. Every line must say OK. Then unpack the archive and send the app:
+Change `macos-arm64` to `macos-x86_64` or `linux-x86_64` to match the archive you downloaded. On Linux, use `sha256sum -c` in place of `shasum -a 256 -c`. Every line must say OK. Then unpack the archive:
 
 ```sh
 tar -xzf mcsend-*.tar.gz
+```
+
+On macOS, a browser marks what it downloads, and macOS may refuse to open `mcsend` because it is not signed with an Apple developer account. Remove the mark:
+
+```sh
+xattr -dr com.apple.quarantine mcsend-*/
+```
+
+Then send the app:
+
+```sh
 ./mcsend-*/mcsend metacalc.8xk
 ```
 
