@@ -3,7 +3,6 @@
 //! frame as the oracle, and a counter on every call of the kernel's verify.
 
 use crate::app::*;
-use crate::builds::*;
 use crate::realos::BASE;
 use crate::shellrig::*;
 use crate::table;
@@ -135,7 +134,17 @@ impl Run {
     /// The app on `built` booted on the stub OS with `data` as the status table if there is one,
     /// and a counter on the kernel's verify.
     pub fn boot(built: &'static Built, data: Option<&[u8]>) -> Run {
-        let mut shell = booted(built, data);
+        Run::boot_with(built, |m| {
+            if let Some(data) = data {
+                table::install(m, data);
+            }
+        })
+    }
+
+    /// `boot` with `setup` run on the launched machine first, to set the OS's variables up.
+    pub fn boot_with(built: &'static Built, setup: impl FnOnce(&mut Machine)) -> Run {
+        let mut shell = Shell::boot_with(built, Enter::Real, setup);
+        assert_eq!((shell.depth(), shell.blits()), (1, 1));
         hook_kernel(&mut shell.app.m, built);
         Run {
             shell,

@@ -42,7 +42,11 @@ pub fn launched(built: &'static Built, row: usize, patch: &[(u16, &[u8])]) -> Ru
 /// `launched` with nothing written into the machine, left at the first frame of the Libraries
 /// screen: no counter, no hook.
 pub fn launched_bare(built: &'static Built) -> Run {
-    let mut os = RealOs::boot(&built.file);
+    opened(RealOs::boot(&built.file), built)
+}
+
+/// The app started from the APPS menu on `os`, at the first frame of its Libraries screen.
+pub fn opened(mut os: RealOs, built: &'static Built) -> Run {
     os.tap(KEY_APPS, 150, 600);
     os.m.press_key(KEY_2);
     os.run_ms(20);
