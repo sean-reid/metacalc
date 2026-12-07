@@ -111,16 +111,10 @@ fn opened_over(real: bool, model: &'static Built, marks: &[(&str, u8)]) -> Walke
         let table = table_of(built, &vec![mcui::Status::Unchecked; count(built)]);
         plant(&mut w, "MCSTAT", &table);
     }
-    let (data, table) = appvar(&mut w, "MCSTAT").expect("the status table");
+    let (_, table) = appvar(&mut w, "MCSTAT").expect("the status table");
     assert!(table.len() > 10, "a table of assertions");
     for &(label, value) in marks {
-        let n = number_in(built, label);
-        let (at, shift) = (data + 2 + 10 + (n / 4) as u16, 2 * (n % 4));
-        let byte = w.list.run.m().read_ram(at, 1)[0];
-        w.list
-            .run
-            .m()
-            .load_ram(at, &[byte & !(3 << shift) | (value << shift)]);
+        crate::try_marks_rig::hold_value(&mut w, number_in(built, label), value);
     }
     w
 }

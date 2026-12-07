@@ -62,18 +62,17 @@ pub fn own_of(status: &[Status]) -> Vec<u8> {
 
 /// Writes `value` over the value MCSTAT holds for `label`, in RAM where the table is.
 pub fn hold_as(w: &mut Walker, label: &str, value: u8) {
-    let i = number(label);
+    hold_value(w, number(label), value);
+}
+
+/// Writes `value` over the value MCSTAT holds for assertion `i`, and asserts the table reads it back.
+pub fn hold_value(w: &mut Walker, i: usize, value: u8) {
     let (at, bytes) = appvar(w, VAR).expect("the table is in RAM");
     let (byte, shift) = (10 + i / 4, 2 * (i % 4));
     let new = bytes[byte] & !(3 << shift) | value << shift;
-    w.list
-        .run
-        .shell
-        .app
-        .m
-        .load_ram(at + 2 + byte as u16, &[new]);
+    w.list.run.m().load_ram(at + 2 + byte as u16, &[new]);
     let (_, held) = appvar(w, VAR).expect("the table is still there");
-    assert_eq!(table_value(&held, i), value, "{label} is held as {value}");
+    assert_eq!(table_value(&held, i), value, "{i} is held as {value}");
 }
 
 pub fn table_value(bytes: &[u8], i: usize) -> u8 {
