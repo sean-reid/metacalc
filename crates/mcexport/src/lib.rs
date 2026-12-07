@@ -34,7 +34,7 @@ pub const REJECTED: u8 = 5;
 const EXITS: &str = "\
 Exit codes:
   0  the statement was written
-  2  the arguments are wrong
+  2  the arguments are wrong, or -o is the .8xv, the library or the database
   3  a file cannot be read or is refused (the .8xv, the library, the database), or the output
      cannot be written
   4  the proof is refused: the saved form does not open or does not replay, the AppVar's name
@@ -49,7 +49,8 @@ On any failure nothing is written to standard output or to -o.";
 /// holding the one AppVar MPnnnn of a proof saved on the calculator. The library and the database
 /// are the library's .mclib and the .mm that `mcpack export` writes from it. The proof is
 /// replayed, finished, and checked by the reference verifier in the database before the statement
-/// is written to standard output or -o.
+/// is written to standard output or -o. The statement uses the labels of the database given, the
+/// one `mcpack export` writes, so it goes into that file and not into set.mm.
 #[derive(Parser)]
 #[command(name = "mcexport", version, after_help = EXITS)]
 struct Cli {
@@ -195,6 +196,49 @@ fn deliver(
     }
 }
 
+fn same_file(a: &Path, b: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (std::fs::metadata(a), std::fs::metadata(b)) {
+            (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
+            _ => false,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+/// Refuses an output that is a file the command reads, before any file is opened.
+fn distinct_output(cli: &Cli) -> Result<(), Refusal> {
+    let Some(output) = cli.output.as_deref() else {
+        return Ok(());
+    };
+    let inputs = [
+        (&cli.file, "the .8xv file"),
+        (&cli.library, "the library"),
+        (&cli.database, "the database"),
+    ];
+    for (path, role) in inputs {
+        if same_file(output, path) {
+            return Err(Refusal {
+                code: USAGE,
+                message: format!(
+                    "{}: -o is {role} the command reads ({}); give -o another file",
+                    output.display(),
+                    path.display()
+                ),
+            });
+        }
+    }
+    Ok(())
+}
+
 /// Writes `text` to a new file beside `path` and renames it over `path`, so a failure leaves
 /// whatever `path` held. A symlink at `path` is followed and stays a link, and a file it replaces
 /// keeps its permissions.
@@ -252,8 +296,9 @@ where
             };
         }
     };
-    let written =
-        model(&cli).and_then(|m| deliver(&m.source, &m.db, &m.done, cli.output.as_deref(), out));
+    let written = distinct_output(&cli)
+        .and_then(|()| model(&cli))
+        .and_then(|m| deliver(&m.source, &m.db, &m.done, cli.output.as_deref(), out));
     match written {
         Ok(()) => OK,
         Err(refusal) => {

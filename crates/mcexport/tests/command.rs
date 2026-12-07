@@ -130,7 +130,7 @@ fn help_lists_every_exit_code_and_is_not_an_error() {
         assert_eq!((ran.code, ran.err.as_str()), (OK, ""));
         for line in [
             "  0  the statement was written",
-            "  2  the arguments are wrong",
+            "  2  the arguments are wrong, or -o is the .8xv, the library or the database",
             "  3  a file cannot be read or is refused (the .8xv, the library, the database), or the output",
             "  4  the proof is refused:",
             "  5  the reference verifier rejects the statement in the database",
@@ -141,6 +141,9 @@ fn help_lists_every_exit_code_and_is_not_an_error() {
             assert!(ran.out.contains(line), "{flag}: {line}");
         }
     }
+    let long = run(&["--help"]).out;
+    let words = long.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(words.contains("it goes into that file and not into set.mm"));
     assert_eq!(mcexport::USAGE, 2);
     assert_eq!(mcexport::FILE, 3);
     assert_eq!(mcexport::PROOF, 4);
