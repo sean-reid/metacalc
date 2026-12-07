@@ -60,9 +60,9 @@ TY_PER_STEP	.equ 625
 TY_PER_BYTE	.equ 82
 
 ; In: TY_LOG, a log eg_open accepted, and ts_lib. Out: carry set when a step applies an assertion this library's status
-; table marks failed, found one step at a time with store_get_own; a step that closes by a hypothesis is out of the
-; table's range, and a table that is absent, archived, damaged or another library's marks nothing. Destroys every
-; register but IY.
+; table marks failed, found one step at a time with store_get_own; it reads no kind, so an axiom the table holds as
+; failed refuses too. A step that closes by a hypothesis is out of the table's range, and a table that is absent,
+; archived, damaged or another library's marks nothing. Destroys every register but IY.
 ty_failed:
 	ld hl, (TY_LOG)
 	ld de, TS_STEPS

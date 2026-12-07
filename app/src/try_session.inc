@@ -97,7 +97,7 @@ ts_flag         .equ (ts_lib + 6)
 ts_num          .equ (ts_flag + 1)
 #ifdef LIBRARY
 #if (SCR_USED + CK_USED) > (SCR_VARS_SIZE - SESSION_VARS_SIZE)
- .error "the session's three bytes overlap the check job's variables"
+ .error "the session's nine bytes overlap the check job's variables"
 #endif
 #endif
 
