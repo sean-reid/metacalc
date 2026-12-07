@@ -35,7 +35,7 @@
 ; notice "the saved proof uses a theorem that failed its check", the log as it was, and an axiom refuses nothing. The model refuses on the library's own record
 ; that the kernel rejected the theorem at export; the calculator knows only what a check marked, so a proof resting on a
 ; rejected theorem no check has visited opens. The scan costs 7,474 T-states a step and 143 more on the reference OS
-; (4,566 and 143 on the stub OS): the open of 96 steps takes 907,338 before its first slice. A step held as failed adds 4,547 or 4,509 to read its record.
+; (4,566 and 143 on the stub OS): the open of 96 steps takes 907,338 before its first slice. A step held as failed adds its record's read: 4,547 for ax-1's, 651 for one the reader holds, more with more hypotheses.
 ; A frame whose byte 4 is not 0 is entered again after a power down or an uncovering: it builds nothing.
 ; Stack, the stub's return address counted, interrupts off: the enter of a new proof 28 bytes on the stub OS and 42 on the
 ; reference OS, of a saved proof 32 and 46 whether the scan refuses it or not, F2 or CLEAR in the Hyps view 8, CLEAR 24 and
