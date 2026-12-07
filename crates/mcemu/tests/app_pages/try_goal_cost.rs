@@ -184,7 +184,7 @@ fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_over_ring_s_samples(
 /// T-states a slice of the try flag eg_apply tests, the two engine calls and the resolve of the landing's check of the goal's
 /// bytes, the busy mark's estimate at the landing and the goal's draw, not split. For a replay marked at its landing the last
 /// window is the landing slice alone.
-const FIXTURE_REPLAYS: [u32; 3] = [430_399, 7_040_526, 14_357_580];
+const FIXTURE_REPLAYS: [u32; 3] = [430_496, 7_040_623, 14_357_677];
 const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
     (
         1,
@@ -203,7 +203,7 @@ const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
             .left(214_223),
     ),
 ];
-const FIXTURE_USES: [u32; 3] = [380_834, 380_834, 609_781];
+const FIXTURE_USES: [u32; 3] = [380_776, 380_776, 609_723];
 const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
     (
         0,
@@ -222,7 +222,7 @@ const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
             .left(37_386),
     ),
 ];
-const RING_REPLAYS: [u32; 3] = [981_056, 11_579_007, 13_139_003];
+const RING_REPLAYS: [u32; 3] = [981_153, 11_579_104, 13_139_100];
 const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
     (
         43,
@@ -242,7 +242,7 @@ const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
             .left(48_555),
     ),
 ];
-const RING_USES: [u32; 3] = [501_203, 1_806_251, 2_434_960];
+const RING_USES: [u32; 3] = [501_145, 1_806_193, 2_434_902];
 const RING_USES_EXACT: [(usize, Account); 2] = [
     (
         56,
