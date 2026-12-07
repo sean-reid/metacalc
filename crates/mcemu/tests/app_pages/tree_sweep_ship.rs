@@ -34,13 +34,17 @@ const BIG: &[(&str, Option<usize>)] = &[
     ("mul02lem1", None),
 ];
 
-/// What a sweep must have done. The four counts are exact; each category in `floors` is present at least that often, a little under
-/// the count measured; a category not named is absent from the library, and is asserted to be.
+/// What a sweep must have done. The counts are exact, the rows of the biggest tree and the four totals over every tree opened
+/// among them; each category in `floors` is present at least that often, a little under the count measured; a category not named
+/// is absent from the library, and is asserted to be.
 struct Want {
     theorems: usize,
     steps: usize,
     views: usize,
     gos: usize,
+    biggest: usize,
+    /// The rows of all the trees opened, those deeper than the eighth level, the ellipsis rows and those with an unknown.
+    trees: [usize; 4],
     floors: &'static [(&'static str, usize)],
 }
 
@@ -108,7 +112,20 @@ fn play(name: &'static str, real: bool, rule: &Sample, walk: &Walk, want: &Want)
             None => assert_eq!(got, 0, "{name}: {category} is absent from the library"),
         }
     }
-    assert!(seen.biggest > 1, "{name}: a tree of more than one row");
+    assert_eq!(
+        seen.biggest, want.biggest,
+        "{name}: the biggest tree opened"
+    );
+    assert_eq!(
+        [
+            seen.tree_rows,
+            seen.tree_deep,
+            seen.tree_ellipsis,
+            seen.tree_unknown
+        ],
+        want.trees,
+        "{name}: rows, rows deeper than 8, ellipsis rows and rows with an unknown over every tree opened"
+    );
 }
 
 const PROP: [Want; 2] = [
@@ -117,6 +134,8 @@ const PROP: [Want; 2] = [
         steps: 2474,
         views: 2638,
         gos: 1814,
+        biggest: 14,
+        trees: [8232, 0, 0, 2502],
         floors: &[
             ("rows", 14_800),
             ("open", 6_000),
@@ -134,6 +153,8 @@ const PROP: [Want; 2] = [
         steps: 1258,
         views: 1343,
         gos: 921,
+        biggest: 14,
+        trees: [4286, 0, 0, 1324],
         floors: &[
             ("rows", 7_600),
             ("open", 3_100),
@@ -154,6 +175,8 @@ const PRED: [Want; 2] = [
         steps: 4123,
         views: 4576,
         gos: 3028,
+        biggest: 50,
+        trees: [20123, 518, 0, 8515],
         floors: &[
             ("rows", 30_900),
             ("open", 11_600),
@@ -172,6 +195,8 @@ const PRED: [Want; 2] = [
         steps: 961,
         views: 1119,
         gos: 722,
+        biggest: 50,
+        trees: [7680, 518, 0, 3995],
         floors: &[
             ("rows", 9_100),
             ("open", 3_100),
@@ -193,6 +218,8 @@ const RING: [Want; 2] = [
         steps: 3002,
         views: 3827,
         gos: 1936,
+        biggest: 96,
+        trees: [74040, 14118, 3, 39108],
         floors: &[
             ("rows", 48_800),
             ("open", 14_600),
@@ -212,6 +239,8 @@ const RING: [Want; 2] = [
         steps: 1133,
         views: 1596,
         gos: 823,
+        biggest: 96,
+        trees: [46265, 8420, 3, 21176],
         floors: &[
             ("rows", 25_000),
             ("open", 7_800),
