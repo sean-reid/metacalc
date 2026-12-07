@@ -11,8 +11,11 @@ pub const PARAM_FREE_FLASH: u16 = 0x0011;
 pub const ATTR_VAR_SIZE: u16 = 0x0001;
 pub const ATTR_VAR_TYPE: u16 = 0x0002;
 pub const ATTR_ARCHIVED: u16 = 0x0003;
+pub const ATTR_VERSION: u16 = 0x0008;
+pub const ATTR_TYPE_FILTER: u16 = 0x0011;
 
 pub const TYPE_APP: u8 = 0x24;
+pub const TYPE_APPVAR: u8 = 0x15;
 pub const VAR_TYPE_PREFIX: [u8; 3] = [0xF0, 0x07, 0x00];
 
 #[derive(Debug, PartialEq, Eq)]
@@ -66,6 +69,26 @@ pub fn request_to_send_app(name: &str, size: u32) -> Vec<u8> {
     out.extend_from_slice(&ATTR_ARCHIVED.to_be_bytes());
     out.extend_from_slice(&1u16.to_be_bytes());
     out.push(0x00);
+    out
+}
+
+/// The request for one AppVar: an empty folder, the name, the five bytes 01 FF FF FF FF, the
+/// attributes wanted (archived, version, size) and the one attribute given, the data type.
+pub fn request_var(name: &str) -> Vec<u8> {
+    let mut out = vec![0x00, name.len() as u8];
+    out.extend_from_slice(name.as_bytes());
+    out.push(0x00);
+    out.extend_from_slice(&[0x01, 0xFF, 0xFF, 0xFF, 0xFF]);
+    out.extend_from_slice(&3u16.to_be_bytes());
+    for id in [ATTR_ARCHIVED, ATTR_VERSION, ATTR_VAR_SIZE] {
+        out.extend_from_slice(&id.to_be_bytes());
+    }
+    out.extend_from_slice(&1u16.to_be_bytes());
+    out.extend_from_slice(&ATTR_TYPE_FILTER.to_be_bytes());
+    out.extend_from_slice(&4u16.to_be_bytes());
+    out.extend_from_slice(&VAR_TYPE_PREFIX);
+    out.push(TYPE_APPVAR);
+    out.extend_from_slice(&[0x00, 0x00]);
     out
 }
 
@@ -140,6 +163,11 @@ pub fn parse_var_header(data: &[u8]) -> Result<VarHeader, Error> {
             .to_string(),
         attrs,
     })
+}
+
+/// Whether an archived attribute says archived: one byte, non-zero.
+pub fn archived_flag(value: Option<&[u8]>) -> bool {
+    matches!(value, Some([b]) if *b != 0)
 }
 
 /// Reads up to eight bytes as a big-endian number.

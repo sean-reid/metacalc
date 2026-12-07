@@ -10,6 +10,9 @@ use mcsend::transport::Transport;
 use std::collections::VecDeque;
 use std::time::Duration;
 
+mod fetch;
+pub use fetch::*;
+
 pub const ACK: [u8; 2] = [0xE0, 0x00];
 pub const PAGE: usize = 0x4000;
 
@@ -27,10 +30,15 @@ pub fn virt(kind: u16, data: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A virtual packet as the raw packets that carry it, each holding at most `max` bytes.
-pub fn raw_packets(kind: u16, data: &[u8], max: usize) -> Vec<Vec<u8>> {
+/// A virtual packet as the raw packets that carry it, each holding at most `max` bytes. One that
+/// fills several raw packets exactly ends with a full-size type 4 packet, or with an empty one
+/// after the type 3 packets when `empty_last` is set.
+pub fn raw_packets(kind: u16, data: &[u8], max: usize, empty_last: bool) -> Vec<Vec<u8>> {
     let bytes = virt(kind, data);
-    let chunks: Vec<&[u8]> = bytes.chunks(max).collect();
+    let mut chunks: Vec<&[u8]> = bytes.chunks(max).collect();
+    if empty_last && bytes.len() > max && bytes.len().is_multiple_of(max) {
+        chunks.push(&[]);
+    }
     let last = chunks.len() - 1;
     chunks
         .iter()
@@ -76,6 +84,10 @@ pub struct Calc {
     pub fail_reconnect: Option<usize>,
     /// How many listings after the send still lack the app, as while it installs.
     pub slow_install: usize,
+    /// A virtual packet that fills several raw packets exactly ends with an empty type 4 packet
+    /// instead of a full-size one.
+    pub empty_last_raw: bool,
+    pub fetch: Fetch,
 }
 
 /// The calculator keeps the sender waiting for the acknowledgement of content packet `at`:
@@ -120,6 +132,8 @@ impl Default for Calc {
             refuse_rts: None,
             fail_reconnect: None,
             slow_install: 0,
+            empty_last_raw: false,
+            fetch: Fetch::default(),
         }
     }
 }
@@ -187,7 +201,7 @@ impl Peer {
 
     fn queue(&mut self, kind: u16, data: &[u8]) {
         let max = self.cfg.alloc as usize;
-        for bytes in raw_packets(kind, data, max) {
+        for bytes in raw_packets(kind, data, max, self.cfg.empty_last_raw) {
             self.out.push_back(Out::Packet { bytes, data: true });
         }
     }
@@ -200,6 +214,7 @@ impl Peer {
     }
 
     fn dispatch(&mut self, kind: u16, data: Vec<u8>) {
+        self.guard_read_only(kind);
         assert!(
             self.mode_set || kind == 0x0001,
             "virtual packet {kind:#06x} before the ping set the mode"
@@ -267,10 +282,12 @@ impl Peer {
                     h.extend_from_slice(&[0, 3, 0, 0, 1, u8::from(kind == 0x24)]);
                     self.queue(0x000A, &h);
                 }
+                self.queue_vars();
                 self.queue(0xDD00, &[]);
                 // A TI-84 Plus Silver Edition on OS 2.43 answers nothing after a listing.
                 self.deaf = true;
             }
+            0x000C => self.var_request(data),
             0x000B => {
                 self.events.push("rts");
                 assert_eq!(data[0], 0, "folder length");
@@ -335,6 +352,7 @@ impl Transport for Peer {
         );
         assert_eq!(be32(data), data.len() - 5, "raw length field");
         if self.deaf && data[4] != 5 {
+            self.guard_deaf(data);
             return Ok(());
         }
         let payload = &data[5..];
@@ -457,6 +475,7 @@ impl Transport for Peer {
         self.mode_set = false;
         self.unacked = false;
         self.vbuf.clear();
+        self.cfg.fetch.deaf_vbuf.clear();
         self.cur = None;
         Ok(())
     }

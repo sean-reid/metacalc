@@ -4,7 +4,7 @@
 # outdir/mcsend-tag-os-arch.tar.gz with the repo's LICENSE, a NOTICE, the COPYING and AUTHORS
 # files of the libusb that libusb1-sys bundles at the locked version, which the binary links
 # statically under LGPL-2.1, and THIRD-PARTY, the licence expression and licence files of every
-# crate the binary is built from. os is macos or linux, arch is arm64 or x86_64.
+# crate the binary is built from, except this repo's own crates, which the LICENSE covers. os is macos or linux, arch is arm64 or x86_64.
 set -eu
 
 [ $# -eq 4 ] || { echo "usage: package-mcsend.sh tag os arch outdir" >&2; exit 2; }
@@ -34,13 +34,14 @@ host=$(rustc -vV | sed -n 's/^host: //p')
 cargo metadata --format-version 1 --locked --manifest-path "$manifest" --filter-platform "$host" >"$stage/metadata.json"
 sh "$root/scripts/check-mcsend-links.sh" "$bin" >&2 || exit 1
 mkdir "$stage/$name"
-python3 -I - "$stage/metadata.json" >"$stage/$name/THIRD-PARTY" <<'PY'
+python3 -I - "$stage/metadata.json" "$root" >"$stage/$name/THIRD-PARTY" <<'PY'
 import json, os, sys
 
 meta = json.load(open(sys.argv[1]))
 packages = {p["id"]: p for p in meta["packages"]}
 nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
 root = next(p["id"] for p in meta["packages"] if p["name"] == "mcsend")
+own = os.path.realpath(sys.argv[2]) + os.sep
 seen, todo = set(), [root]
 while todo:
     for dep in nodes[todo.pop()]["deps"]:
@@ -50,6 +51,8 @@ while todo:
 
 out = ["Licences of the crates mcsend is built from.\n"]
 for pkg in sorted((packages[i] for i in seen), key=lambda p: (p["name"], p["version"])):
+    if pkg["source"] is None and os.path.realpath(pkg["manifest_path"]).startswith(own):
+        continue
     directory = os.path.dirname(pkg["manifest_path"])
     files = sorted(
         f for f in os.listdir(directory)
