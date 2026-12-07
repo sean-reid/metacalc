@@ -74,11 +74,24 @@ pub fn step_counting(m: &mut Machine, handled: &mut Handled) {
     }
 }
 
-/// The same step taken with an interrupt pending and with port 3 masked: the pending one lands at 0038h and takes
-/// `ACCEPTANCE` T-states more.
-#[test]
-#[ignore = "needs the reference ROM image"]
-fn an_interrupt_costs_the_acceptance_the_accounts_take_out() {
+/// `step_counting` that also reports whether `at` was reached: an interrupt accepted at the end of the step that lands on
+/// `at` runs its handler and returns to `at`, which is then the next instruction and not yet executed.
+pub fn step_counting_to(m: &mut Machine, at: u16, handled: &mut Handled) -> bool {
+    loop {
+        if m.run_to(BASE, 0x4000, 1) != Reached::Vector38 {
+            return m.pc() == at;
+        }
+        through_handler(m, handled);
+        if m.pc() == at {
+            return true;
+        }
+    }
+}
+
+/// Runs the Try screen's list view up to the step that takes an interrupt: the walker, the machine as it was before that
+/// step, the address of the instruction the step executes and the T-states it took with the acceptance. The machine stands
+/// at 0038h.
+fn the_step_that_takes_an_interrupt() -> (crate::theorem_rig::Walker, mcemu::Snapshot, u16, u32) {
     use crate::shellrig::F4;
     use crate::try_screen::opened;
     use crate::try_views::{views_built, walked};
@@ -98,17 +111,25 @@ fn an_interrupt_costs_the_acceptance_the_accounts_take_out() {
     let until = m.clock().wrapping_sub(from);
     m.restore(&start);
     assert_eq!(m.run_to(BASE, 0x4000, until - 100), Reached::Limit);
-    let mut taken = None;
     for _ in 0..1_000 {
         let before = m.snapshot();
         let (pc, clock) = (m.pc(), m.clock());
         if m.run_to(BASE, 0x4000, 1) == Reached::Vector38 {
-            taken = Some((before, pc, m.clock().wrapping_sub(clock)));
-            break;
+            let cost = m.clock().wrapping_sub(clock);
+            assert_eq!(m.pc(), 0x38, "the pending step lands at the vector");
+            return (w, before, pc, cost);
         }
     }
-    let (before, pc, pending) = taken.expect("the interrupt was taken at one of the steps");
-    assert_eq!(m.pc(), 0x38, "the pending step lands at the vector");
+    panic!("the interrupt was taken at one of the steps");
+}
+
+/// The same step taken with an interrupt pending and with port 3 masked: the pending one lands at 0038h and takes
+/// `ACCEPTANCE` T-states more.
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn an_interrupt_costs_the_acceptance_the_accounts_take_out() {
+    let (mut w, before, pc, pending) = the_step_that_takes_an_interrupt();
+    let m = w.list.run.m();
     m.restore(&before);
     m.out_port(3, 0);
     let clock = m.clock();
@@ -122,4 +143,33 @@ fn an_interrupt_costs_the_acceptance_the_accounts_take_out() {
         "the step at {pc:04X}: {pending} T-states with the interrupt pending, {masked} masked"
     );
     assert_eq!(pending - masked, ACCEPTANCE, "the acceptance");
+}
+
+/// An interrupt accepted at the end of the step that lands on `at` leaves `at` as the next instruction: `step_counting`
+/// goes on and executes it, `step_counting_to` stops there.
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn a_step_that_lands_on_the_target_with_an_interrupt_pending_stops_there() {
+    let (mut w, before, from, _) = the_step_that_takes_an_interrupt();
+    let m = w.list.run.m();
+    let sp = m.regs().sp;
+    let pushed = crate::try_use::ram_pages(m, sp, 2);
+    let lands = u16::from_le_bytes([pushed[0], pushed[1]]);
+    assert_ne!(lands, from, "the step moved");
+    m.restore(&before);
+    let mut handled = Handled::default();
+    assert!(
+        step_counting_to(m, lands, &mut handled),
+        "the target is reached"
+    );
+    assert_eq!(
+        (m.pc(), handled.taken),
+        (lands, 1),
+        "at the target, handler run"
+    );
+    m.restore(&before);
+    let mut handled = Handled::default();
+    step_counting(m, &mut handled);
+    assert_eq!(handled.taken, 1, "the same interrupt");
+    assert_ne!(m.pc(), lands, "step_counting goes past the target");
 }

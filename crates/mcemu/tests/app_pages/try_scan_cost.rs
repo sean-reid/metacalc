@@ -3,7 +3,7 @@
 //! is for; the windows run from the end of that blit (app_arm after it) to the end of the blit that first shows a candidate
 //! row, to the end of the blit that takes the mark down, and one idle call from its entry to its return.
 
-use crate::handled::{Handled, run_counting, step_counting};
+use crate::handled::{Handled, run_counting, step_counting_to};
 use crate::list_rig::Lister;
 use crate::theorem_rig::*;
 use crate::try_exact::{Exact, Mark};
@@ -78,8 +78,7 @@ fn list_head(list: &mut Lister) -> Option<u16> {
 /// Steps the machine until the instruction at `ret`, in RAM where the far call's trampoline returns to, is next.
 fn through_call(m: &mut mcemu::Machine, ret: u16, handled: &mut Handled) -> bool {
     for _ in 0..20_000_000 {
-        step_counting(m, handled);
-        if m.pc() == ret {
+        if step_counting_to(m, ret, handled) {
             return true;
         }
     }
