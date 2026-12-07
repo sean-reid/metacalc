@@ -2,7 +2,8 @@
 //! holds, so its engine tables and the candidate block can lie below, across or above C000h, where the spare page that
 //! the reader and fm map in bank C hides them. A filler AppVar made before Try puts the workspace's base where the test
 //! says; each body runs a fresh Try to the settled list, the cursor, Use, Undo by restore, Aply twice, Undo by restore and by
-//! replay, and the saved proof's replay, every frame and the log's bytes against the host model. Each runs on the stub OS
+//! replay, the Tree view (open, the cursor, a scroll, a page, Go, Undo in the view) and the saved proof's replay, every frame and
+//! the log's bytes against the host model. Each runs on the stub OS
 //! and, ignored, on the reference OS.
 
 use crate::shellrig::*;
@@ -140,6 +141,60 @@ fn listed_whole(w: &mut Walker, names: &[&str], what: &str) {
     assert_eq!(&labels[..names.len()], names, "{what}: the first rows");
 }
 
+/// The Tree view over the workspace where it lies: two steps taken to make a tree of nine rows, the view opened, the cursor
+/// moved inside the window, by a scroll and by a page, Go to another open goal, the view opened again and Undo in it, then
+/// Undo again from Candidates, which leaves the proof as it was. Every frame is the model's and the log is the model's saved form.
+fn tree_leg(w: &mut Walker, n: usize, base: usize, table: Where, block: Where) {
+    use crate::tree_arrows::walk;
+    use crate::tree_rig::open_tree;
+    use crate::try_tree_go::{go, undo_in_the_view};
+    use mcui::Standing;
+    let what = format!("the Tree view with the workspace at {base:04X}");
+    aply(w, n, "g5");
+    aply(w, n, "g2");
+    assert_placed(w, base, table, block);
+    let fill = open_tree(w, &what);
+    assert_eq!(fill.outline.rows.len(), 9, "{what}: the tree");
+    assert_eq!(
+        fill.outline.at, 3,
+        "{what}: the cursor opens on the goal on screen"
+    );
+    walk(
+        w,
+        &[
+            Key::Up,
+            Key::Left,
+            Key::Right,
+            Key::Down,
+            Key::Right,
+            Key::Left,
+        ],
+        &what,
+    );
+    let live = live_frame(w);
+    let rows = w.list.ui.tree_rows();
+    let at = usize::from(live[crate::tree_rig::AT]);
+    let other = (0..rows.len())
+        .find(|&r| r != at && rows[r].1 == Standing::Open)
+        .expect("another open goal");
+    crate::tree_sweep::walk_to(w, at, other, &mut Default::default(), &what);
+    go(w, n, &what);
+    same_log(w, n, &format!("{what}: Go"));
+    let fill = open_tree(w, &format!("{what}, on the goal Go chose"));
+    assert_eq!(fill.outline.at, other, "{what}: the view opens on it");
+    let (_, fill) = undo_in_the_view(w, &format!("{what}: Undo in the view"));
+    assert_eq!(fill.outline.rows.len(), 7, "{what}: g2 is undone");
+    same_log(w, n, &format!("{what}: Undo"));
+    assert_eq!(live_frame(w)[crate::tree_rig::VIEW], crate::tree_rig::TREE);
+    assert!(w.key(CLEAR, Key::Clear), "{what}: CLEAR back to Candidates");
+    assert!(
+        undo(w, &format!("{what}: Undo from Candidates")) > 1,
+        "the copy is spent: the second Undo replays"
+    );
+    same_log(w, n, &format!("{what}: Undo again"));
+    assert_placed(w, base, table, block);
+}
+
 /// The whole journey with MCWORK's base at `base`; the saved proof's replay opens the log first, which lifts the base
 /// until the block lies `again`.
 fn journey(real: bool, base: usize, table: Where, block: Where, again: Where) {
@@ -172,6 +227,7 @@ fn journey(real: bool, base: usize, table: Where, block: Where, again: Where) {
     same_log(&mut w, n, "Undo by replay");
     assert_placed(&mut w, base, table, block);
     aply(&mut w, n, "g1");
+    tree_leg(&mut w, n, base, table, block);
     assert!(w.key(CLEAR, Key::Clear), "CLEAR leaves");
     assert!(appvar(&mut w, "MCWORK").is_none(), "the workspace is gone");
     let kept = appvar(&mut w, &log_name(n)).expect("the proof is kept").1;
