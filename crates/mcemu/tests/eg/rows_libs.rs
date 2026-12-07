@@ -77,8 +77,12 @@ fn every_row_and_every_goal_of_a_sample_of_the_shipped_libraries_is_the_models()
         "rnglz reaches 96 goals: {}",
         ring.max_goals
     );
-    for (name, seen, theorems) in &got {
-        assert!(*theorems >= 1, "{name}");
+    assert_eq!(
+        got.iter().map(|g| (g.0, g.2)).collect::<Vec<_>>(),
+        [("prop", 95), ("pred", 94), ("ring", 129)],
+        "the theorems each library's sample replays"
+    );
+    for (name, seen, _) in &got {
         assert_eq!(seen.by_standing.iter().sum::<usize>(), seen.rows, "{name}");
     }
     let total = got.iter().fold(Seen::default(), |mut all, g| {
