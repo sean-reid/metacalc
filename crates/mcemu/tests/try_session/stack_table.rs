@@ -308,7 +308,7 @@ pub const TABLE: &[Row] = &[
         "key, Aply",
         1,
         [
-            (30, "reader:lr_overlap[entry>try,try>kernel,kernel>reader]"),
+            (32, "os[entry>try,try>entry]"),
             (42, "os[entry>try,try>entry]"),
         ],
     ),
