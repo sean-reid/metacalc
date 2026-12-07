@@ -482,6 +482,8 @@ mod sweep_rig;
 mod table;
 #[path = "app_pages/table_watch.rs"]
 mod table_watch;
+#[path = "app_pages/table_watch_plants.rs"]
+mod table_watch_plants;
 #[path = "app_pages/table_watch_real.rs"]
 mod table_watch_real;
 #[path = "app_pages/theorem_caps.rs"]

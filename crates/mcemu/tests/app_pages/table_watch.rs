@@ -2,7 +2,10 @@
 //! kernel_verify: store_has and store_open call _ChkFindSym, _Arc_Unarc, _DelVarArc, _EnoughMem and
 //! _CreateAppVar, and the kernel verifies on the tables init left. The write watch records every
 //! write into the kernel's two regions; a write that reached the spare page from anything but the
-//! kernel, or from the reader into its bounce buffer, is a hit.
+//! kernel's own code, or from the reader into its bounce buffer, is a hit. The spare page is also
+//! compared whole before and after, apart from the bytes a recorded write reached, so a write
+//! through another bank shows. Each case proves its branch of store_open by the OS calls it
+//! entered and the status and fate the job got back.
 
 use crate::app::*;
 use crate::checking_frames::proofs;
@@ -11,11 +14,12 @@ use crate::realos::BASE;
 use crate::shellrig::*;
 use crate::table;
 use mcemu::{Machine, Reached, Write};
+use std::collections::HashSet;
 
 /// The kernel's low region, $1200 bytes, and its high region, $2000 bytes (ram_map.inc). The watch
 /// covers both and the OS's own $D700 to $DEFF between them, which the records ignore.
-const LOW: (u16, u16) = (0xC500, 0xD700);
-const HIGH: (u16, u16) = (0xDF00, 0xFF00);
+pub const LOW: (u16, u16) = (0xC500, 0xD700);
+pub const HIGH: (u16, u16) = (0xDF00, 0xFF00);
 /// The reader's bounce buffer, the last $100 bytes of the high region.
 const BOUNCE: (u16, u16) = (0xFE00, 0xFF00);
 /// The RAM page the kernel keeps its tables in: port 5 = 3, of which the machine has the one page.
@@ -23,15 +27,19 @@ const SPARE: u8 = 2;
 /// T-states between two takes of the record, which holds 65536 writes.
 const SLICE: u32 = 300_000;
 
-/// What the kernel relies on from kernel_init to kernel_verify, from ram.inc and init.inc: the
-/// parameter block and the header and limits init copies, the ready mark, the typecodes and the
-/// cache. The rest of the regions is rewritten by each call that uses it.
-const RELIED_ON: [(u16, u16); 5] = [
+/// What the kernel relies on from kernel_init to the end of kernel_verify. kernel_init sets up the
+/// parameter block, the header and limits it copies, the ready mark, the CRC state, the serial, the
+/// typecodes, the cache and the substitution table, which verify reads: subst_get compares a
+/// binding's serial with the serial of the apply in progress before any apply has bound it.
+/// kv_listed is left out because verify_body stores it before it reads it.
+pub const RELIED_ON: [(u16, u16); 7] = [
     (0xC500, 0xC509),
     (0xC517, 0xC560),
-    (0xC5A0, 0xC5A2),
+    (0xC5A0, 0xC5A4),
     (0xC600, 0xC700),
     (0xC900, 0xCD00),
+    (0xC547, 0xC549),
+    (0xDF00, 0xE700),
 ];
 
 fn inside((from, to): (u16, u16), addr: u16) -> bool {
@@ -40,7 +48,10 @@ fn inside((from, to): (u16, u16), addr: u16) -> bool {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Writer {
+    /// The kernel's own code, from kernel_init to the job's first far entry.
     Kernel,
+    /// Anything else on the kernel's page: the check job and the engine.
+    Job,
     Reader,
     App(u8),
     Os,
@@ -55,8 +66,7 @@ pub struct Hit {
     pub by: Writer,
 }
 
-/// What the write watch saw between two points, and whether the bytes the kernel relies on are as
-/// they were.
+/// What the write watch saw between two points.
 #[derive(Debug, Default)]
 pub struct Window {
     pub kernel: usize,
@@ -65,53 +75,64 @@ pub struct Window {
     pub foreign: Vec<Hit>,
     /// Writes at the regions' addresses that reached another RAM page, which is TI-OS's own.
     pub other_pages: usize,
-    pub relied_on_changed: Vec<u16>,
+    /// Bytes of the regions in the spare page that changed with no recorded write to them.
+    pub unrecorded: Vec<u16>,
 }
 
 impl Window {
     pub fn summary(&self) -> String {
         format!(
-            "kernel {} reader {} foreign {} (other pages {}), relied-on bytes changed {}",
+            "kernel {} reader {} foreign {} (other pages {}), unrecorded changes {}",
             self.kernel,
             self.reader,
             self.foreign.len(),
             self.other_pages,
-            self.relied_on_changed.len()
+            self.unrecorded.len()
         )
     }
-}
 
-fn relied_on(m: &mut Machine) -> Vec<(u16, u8)> {
-    let page = m.ram_page(SPARE).to_vec();
-    RELIED_ON
-        .iter()
-        .flat_map(|&(from, to)| from..to)
-        .map(|a| (a, page[usize::from(a - 0xC000)]))
-        .collect()
-}
-
-fn writer(m: &Machine, w: &Write) -> Writer {
-    match m.code_flash_page(w) {
-        Some(p) if p == KERNEL_PAGE => Writer::Kernel,
-        Some(p) if p == DATA_PAGE => Writer::Reader,
-        Some(p) if (LIBRARY_PAGE + 1..=BASE).contains(&p) => Writer::App(p),
-        _ => Writer::Os,
+    /// Whether anything touched a byte of `RELIED_ON` that the kernel's own code did not write.
+    pub fn touched_relied_on(&self) -> bool {
+        self.foreign
+            .iter()
+            .map(|h| h.addr)
+            .chain(self.unrecorded.iter().copied())
+            .any(|a| RELIED_ON.iter().any(|&r| inside(r, a)))
     }
+}
+
+fn spare(m: &mut Machine) -> Vec<u8> {
+    m.ram_page(SPARE).to_vec()
 }
 
 /// A watch armed on the kernel's regions that collects what it sees as the machine runs.
 pub struct Watcher {
     win: Window,
-    before: Vec<(u16, u8)>,
+    before: Vec<u8>,
+    recorded: HashSet<u16>,
+    kernel: (u16, u16),
 }
 
 impl Watcher {
-    pub fn start(m: &mut Machine) -> Watcher {
-        let before = relied_on(m);
+    /// `kernel` is the address range of the kernel's own code on its page.
+    pub fn start(m: &mut Machine, kernel: (u16, u16)) -> Watcher {
+        let before = spare(m);
         m.watch_writes(LOW.0, HIGH.1 - LOW.0);
         Watcher {
             win: Window::default(),
             before,
+            recorded: HashSet::new(),
+            kernel,
+        }
+    }
+
+    fn writer(&self, m: &Machine, w: &Write) -> Writer {
+        match m.code_flash_page(w) {
+            Some(p) if p == KERNEL_PAGE && inside(self.kernel, w.pc) => Writer::Kernel,
+            Some(p) if p == KERNEL_PAGE => Writer::Job,
+            Some(p) if p == DATA_PAGE => Writer::Reader,
+            Some(p) if (LIBRARY_PAGE + 1..=BASE).contains(&p) => Writer::App(p),
+            _ => Writer::Os,
         }
     }
 
@@ -124,7 +145,8 @@ impl Watcher {
                 self.win.other_pages += 1;
                 continue;
             }
-            let by = writer(m, &w);
+            self.recorded.insert(w.addr);
+            let by = self.writer(m, &w);
             match by {
                 Writer::Kernel => self.win.kernel += 1,
                 Writer::Reader if inside(BOUNCE, w.addr) => self.win.reader += 1,
@@ -169,13 +191,11 @@ impl Watcher {
     pub fn finish(mut self, m: &mut Machine) -> Window {
         self.take(m);
         m.unwatch_writes();
-        let after = relied_on(m);
-        self.win.relied_on_changed = self
-            .before
-            .iter()
-            .zip(&after)
-            .filter(|(b, a)| b != a)
-            .map(|(b, _)| b.0)
+        let after = spare(m);
+        self.win.unrecorded = (LOW.0..LOW.1)
+            .chain(HIGH.0..HIGH.1)
+            .filter(|a| !self.recorded.contains(a))
+            .filter(|&a| self.before[usize::from(a - 0xC000)] != after[usize::from(a - 0xC000)])
             .collect();
         self.win
     }
@@ -197,30 +217,142 @@ impl End {
     }
 }
 
-/// F2 on the Libraries screen, then the watch from the end of kernel_init to `end`.
-pub fn observe(run: &mut Run, end: End) -> Window {
-    run.m().press_key(F2);
-    run.run_to_on(KERNEL_PAGE, "ck_slow", WAIT);
-    let target = run.shell.app.label(end.label());
-    let mut watch = Watcher::start(run.m());
-    watch.until(run.m(), KERNEL_PAGE, target);
-    let win = watch.finish(run.m());
-    run.m().release_key(F2);
-    win
+const BCALLS: [(&str, u16); 3] = [
+    ("_Arc_Unarc", 0x4FD8),
+    ("_DelVarArc", 0x4FC6),
+    ("_CreateAppVar", 0x4E6A),
+];
+const BCALL_COUNTERS: u16 = 0xBC00;
+const BCALL_HOOKS: u16 = 0xBC10;
+const BCALL_HOOK_LEN: u16 = 16;
+
+/// Sends each call of _Arc_Unarc, _DelVarArc and _CreateAppVar that store_open's file makes to a
+/// RAM routine that counts it and makes the call, so the count shows which of them the OS was
+/// entered for. The call site is the 3 bytes `rst 28h`, `.dw call`, which become `call hook`.
+pub fn hook_bcalls(m: &mut Machine, built: &Built) {
+    let page = &mcemu::decode_app(&built.file).unwrap()[0];
+    let (from, to) = (built.label("so_check"), built.label("store_has"));
+    m.load_ram(BCALL_COUNTERS, &[0; 6]);
+    for (i, (name, entry)) in BCALLS.into_iter().enumerate() {
+        let [e0, e1] = entry.to_le_bytes();
+        let sites: Vec<u16> = (from..to)
+            .filter(|&a| page[usize::from(a - 0x4000)..][..3] == [0xEF, e0, e1])
+            .collect();
+        assert_eq!(sites.len(), 1, "one call of {name} in store_open's file");
+        let hook = BCALL_HOOKS + BCALL_HOOK_LEN * i as u16;
+        let [c0, c1] = (BCALL_COUNTERS + 2 * i as u16).to_le_bytes();
+        m.load_ram(
+            hook,
+            &[
+                0xE5, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0xE1, 0xEF, e0, e1, 0xC9,
+            ],
+        );
+        let [h0, h1] = hook.to_le_bytes();
+        m.load_flash(BASE, usize::from(sites[0] - 0x4000), &[0xCD, h0, h1]);
+    }
 }
 
-/// A RAM routine that maps the spare page into bank C, stores `value` at `addr`, puts port 5 back
-/// and halts; returns the address of the store.
-fn plant(m: &mut Machine, at: u16, addr: u16, value: u8) -> u16 {
-    let [lo, hi] = addr.to_le_bytes();
-    m.load_ram(
-        at,
-        &[
-            0xF3, 0xDB, 0x05, 0x47, 0x3E, 0x03, 0xD3, 0x05, 0x3E, value, 0x32, lo, hi, 0x78, 0xD3,
-            0x05, 0x76,
-        ],
+/// How many times the OS was entered for _Arc_Unarc, _DelVarArc and _CreateAppVar since the hooks.
+pub fn bcalls(run: &mut Run) -> [u16; 3] {
+    let b = run.peek(BCALL_COUNTERS, 6);
+    std::array::from_fn(|i| u16::from_le_bytes([b[2 * i], b[2 * i + 1]]))
+}
+
+/// What a window showed besides the writes: the OS calls entered, the job's CRC runs begun, the
+/// fate store_open reported in B when the job took the table (None when store_open was not called)
+/// and the status the job stopped on (None when it did not stop).
+#[derive(Debug)]
+pub struct Observed {
+    pub win: Window,
+    pub bcalls: [u16; 3],
+    pub crc_runs: u16,
+    pub fate: Option<u8>,
+    pub stop: Option<u8>,
+}
+
+/// The kernel's own code: from kernel_init to the first far entry of the check job.
+pub fn kernel_range(run: &Run) -> (u16, u16) {
+    let app = &run.shell.app;
+    let range = (app.label("kernel_init"), app.label("ckfar_store_has"));
+    assert!(
+        range.0 < range.1,
+        "the kernel comes before the job's entries"
     );
-    at + 10
+    range
+}
+
+/// F2 on the Libraries screen, then the watch from the end of kernel_init to `end`.
+pub fn observe(run: &mut Run, end: End) -> Observed {
+    run.m().press_key(F2);
+    run.run_to_on(KERNEL_PAGE, "ck_slow", WAIT);
+    let (calls, crc) = (bcalls(run), run.crc_calls().0);
+    let kernel = kernel_range(run);
+    let table_at = run.shell.app.label("ck_table");
+    let target = run.shell.app.label(end.label());
+    let mut watch = Watcher::start(run.m(), kernel);
+    let (mut fate, mut stop) = (None, None);
+    if let End::Verify = end {
+        watch.until(run.m(), KERNEL_PAGE, table_at);
+        fate = Some((run.m().regs().bc >> 8) as u8);
+    }
+    watch.until(run.m(), KERNEL_PAGE, target);
+    if let End::Stop = end {
+        stop = Some((run.m().regs().af >> 8) as u8);
+    }
+    let win = watch.finish(run.m());
+    let after = bcalls(run);
+    let crc_runs = run.crc_calls().0 - crc;
+    run.m().release_key(F2);
+    Observed {
+        win,
+        bcalls: std::array::from_fn(|i| after[i] - calls[i]),
+        crc_runs,
+        fate: fate.filter(|_| crc_runs > 0),
+        stop,
+    }
+}
+
+/// What a case's branch of store_open must look like from outside.
+pub struct Expect {
+    /// Calls entered for _Arc_Unarc, _DelVarArc and _CreateAppVar.
+    pub bcalls: [u16; 3],
+    /// store_open's fate byte in B, or None when store_open is not called at all.
+    pub fate: Option<u8>,
+    /// The status the job stopped with, for a case that must refuse.
+    pub stop: Option<u8>,
+}
+
+impl Expect {
+    #[track_caller]
+    pub fn holds(&self, seen: &Observed, what: &str) {
+        assert_eq!(
+            seen.bcalls, self.bcalls,
+            "{what}: Arc_Unarc, DelVarArc, CreateAppVar"
+        );
+        assert_eq!(seen.fate, self.fate, "{what}: store_open's fate");
+        assert_eq!(
+            seen.stop, self.stop,
+            "{what}: the status the job stopped on"
+        );
+        assert_eq!(
+            seen.crc_runs > 0,
+            self.fate.is_some() || self.stop.is_some(),
+            "{what}: store_open was entered"
+        );
+    }
+}
+
+/// store_open's statuses and fates (store.inc).
+pub const ST_NO_RAM: u8 = 1;
+pub const ST_ARCHIVED: u8 = 2;
+pub const ST_OTHER_LIBRARY: u8 = 4;
+pub const ST_BAD_SIZE: u8 = 5;
+pub const ST_ABSENT: u8 = 7;
+pub const WAS_ARCHIVED: u8 = 0x80;
+
+/// The header of this library's table: the magic, the version, the CRC and the count.
+pub fn own_header() -> Vec<u8> {
+    own()[..8].to_vec()
 }
 
 /// The four-byte CRC and the count of the fixture library.
@@ -232,7 +364,7 @@ fn zeros() -> Vec<u8> {
     vec![0; usize::from(header().1)]
 }
 
-fn own() -> Vec<u8> {
+pub fn own() -> Vec<u8> {
     let (crc, count) = header();
     table::bytes(crc, count, 0, &zeros())
 }
@@ -250,11 +382,12 @@ fn wrong_size() -> Vec<u8> {
 /// The stub OS leaves 20 bytes free: not even the 16 bytes store_open asks for beyond the table.
 const SCARCE: usize = 20;
 
-/// One setup of the OS's variables on the stub and where the watch ends.
+/// One setup of the OS's variables on the stub, where the watch ends and what the branch must show.
 struct Case {
     name: &'static str,
     setup: fn(&mut Machine),
     end: End,
+    expect: Expect,
 }
 
 fn archived(m: &mut Machine, data: &[u8]) {
@@ -262,105 +395,123 @@ fn archived(m: &mut Machine, data: &[u8]) {
     m.archive_var(table::VAR);
 }
 
-const CASES: [Case; 8] = [
-    Case {
-        name: "no table",
-        setup: |_| {},
-        end: End::Verify,
-    },
-    Case {
-        name: "this library's table in RAM",
-        setup: |m| table::install(m, &own()),
-        end: End::Verify,
-    },
-    Case {
-        name: "this library's table archived",
-        setup: |m| archived(m, &own()),
-        end: End::Verify,
-    },
-    Case {
-        name: "another library's table in RAM",
-        setup: |m| table::install(m, &other()),
-        end: End::Verify,
-    },
-    Case {
-        name: "another library's table archived",
-        setup: |m| archived(m, &other()),
-        end: End::Verify,
-    },
-    Case {
-        name: "a table of the wrong size",
-        setup: |m| table::install(m, &wrong_size()),
-        end: End::Verify,
-    },
-    Case {
-        name: "too little free RAM",
-        setup: |m| m.set_free_ram(SCARCE),
-        end: End::Stop,
-    },
-    Case {
-        name: "this library's table archived, too little free RAM",
-        setup: |m| {
-            archived(m, &own());
-            m.set_free_ram(SCARCE);
+fn cases() -> [Case; 8] {
+    let ex = |bcalls, fate, stop| Expect { bcalls, fate, stop };
+    [
+        Case {
+            name: "no table",
+            setup: |_| {},
+            end: End::Verify,
+            expect: ex([0, 0, 1], Some(ST_ABSENT), None),
         },
-        end: End::Stop,
-    },
-];
+        Case {
+            name: "this library's table in RAM, found by store_has, store_open not called",
+            setup: |m| table::install(m, &own()),
+            end: End::Verify,
+            expect: ex([0, 0, 0], None, None),
+        },
+        Case {
+            name: "this library's table archived, moved back by store_open",
+            setup: |m| archived(m, &own()),
+            end: End::Verify,
+            expect: ex([1, 0, 0], Some(WAS_ARCHIVED), None),
+        },
+        Case {
+            name: "another library's table in RAM, replaced",
+            setup: |m| table::install(m, &other()),
+            end: End::Verify,
+            expect: ex([0, 1, 1], Some(ST_OTHER_LIBRARY), None),
+        },
+        Case {
+            name: "another library's table archived, moved back and replaced",
+            setup: |m| archived(m, &other()),
+            end: End::Verify,
+            expect: ex([1, 1, 1], Some(WAS_ARCHIVED | ST_OTHER_LIBRARY), None),
+        },
+        Case {
+            name: "a table of the wrong size, replaced",
+            setup: |m| table::install(m, &wrong_size()),
+            end: End::Verify,
+            expect: ex([0, 1, 1], Some(ST_BAD_SIZE), None),
+        },
+        Case {
+            name: "too little free RAM, refused",
+            setup: |m| m.set_free_ram(SCARCE),
+            end: End::Stop,
+            expect: ex([0, 0, 0], None, Some(ST_NO_RAM)),
+        },
+        Case {
+            name: "this library's table archived, too little free RAM, refused",
+            setup: |m| {
+                archived(m, &own());
+                m.set_free_ram(SCARCE);
+            },
+            end: End::Stop,
+            expect: ex([0, 0, 0], None, Some(ST_ARCHIVED)),
+        },
+    ]
+}
 
+/// The header of MCSTAT as the stub holds it once the machine is at rest at the next frame.
+fn stub_header(run: &mut Run) -> Option<Vec<u8>> {
+    run.run_to("far_ui_blit", WAIT);
+    run.m().read_var(table::VAR).map(|v| v.data[..8].to_vec())
+}
+
+/// The stub's variable services (create_var, archive_var, read_var) are host calls whose writes
+/// the watch leaves out, so on the stub this shows the writes of the app, the kernel and the
+/// stub's ROM routines the app calls, not the services the test itself uses.
 #[test]
 fn on_the_stub_os_no_branch_of_store_open_writes_the_kernels_ram_before_the_first_verify() {
-    for case in CASES {
+    for case in cases() {
         let mut run = Run::boot_with(proofs(), case.setup);
-        let win = observe(&mut run, case.end);
-        println!("{}: {}", case.name, win.summary());
-        assert_eq!(win.foreign, [], "{}", case.name);
-        assert_eq!(win.relied_on_changed, [], "{}", case.name);
+        hook_bcalls(run.m(), proofs());
+        let seen = observe(&mut run, case.end);
+        println!("{}: {}", case.name, seen.win.summary());
+        case.expect.holds(&seen, case.name);
+        assert_eq!(seen.win.foreign, [], "{}", case.name);
+        assert_eq!(seen.win.unrecorded, [], "{}", case.name);
+        assert!(!seen.win.touched_relied_on(), "{}", case.name);
+        if let End::Verify = case.end {
+            assert_eq!(
+                stub_header(&mut run),
+                Some(own_header()),
+                "{}: the table's header",
+                case.name
+            );
+        }
     }
 }
 
-#[test]
-fn the_watch_reports_a_write_planted_in_the_window() {
-    let mut run = Run::boot(proofs(), None);
-    run.m().press_key(F2);
-    run.run_to_on(KERNEL_PAGE, "ck_slow", WAIT);
-    let mut watch = Watcher::start(run.m());
-    let saved = run.m().regs();
-    let at = plant(run.m(), 0xA000, 0xC610, 0x55);
-    let _ = run.m().run(0xA000, 10_000);
-    run.m().set_regs(&saved);
-    let target = run.shell.app.label("kernel_verify");
-    watch.until(run.m(), KERNEL_PAGE, target);
-    let win = watch.finish(run.m());
-    assert_eq!(
-        win.foreign,
-        [Hit {
-            addr: 0xC610,
-            value: 0x55,
-            pc: at,
-            by: Writer::Os
-        }]
-    );
-    assert_eq!(win.relied_on_changed, [0xC610]);
-}
-
 /// F2 on the Libraries screen and the first verify, then the watch across an ON that pauses the
-/// job and the verifies that follow it.
+/// job, the job's answer, and the verifies after a second Run, which begin with kernel_init again.
 pub fn observe_on_pause(run: &mut Run) -> Window {
     run.m().press_key(F2);
     run.run_to_on(KERNEL_PAGE, "kernel_verify", WAIT);
     let target = run.shell.app.label("kernel_verify");
-    let mut watch = Watcher::start(run.m());
+    let paused = run.shell.app.label("cs_paused");
+    let kernel = kernel_range(run);
+    let inits = run.kernel_calls()[3];
+    let mut watch = Watcher::start(run.m(), kernel);
     watch.until(run.m(), KERNEL_PAGE, target);
     run.m().press_key(mcemu::Machine::KEY_ON);
-    watch.run_for(run.m(), 100_000);
+    watch.until(run.m(), KERNEL_PAGE, paused);
     run.m().release_key(mcemu::Machine::KEY_ON);
     run.m().release_key(F2);
+    assert_eq!(
+        run.kernel_calls()[3],
+        inits,
+        "no init before the run goes on"
+    );
     watch.run_for(run.m(), 1_500_000);
     run.m().press_key(F2);
     for _ in 0..3 {
         watch.until(run.m(), KERNEL_PAGE, target);
     }
+    assert!(
+        run.kernel_calls()[3] > inits,
+        "kernel_init was entered again before the next verify"
+    );
     let win = watch.finish(run.m());
     run.m().release_key(F2);
     win
@@ -372,4 +523,5 @@ fn on_the_stub_os_an_on_that_pauses_the_job_and_its_resume_write_nothing_into_th
     let win = observe_on_pause(&mut run);
     println!("ON pause: {}", win.summary());
     assert_eq!(win.foreign, []);
+    assert_eq!(win.unrecorded, []);
 }

@@ -32,64 +32,77 @@ struct Case {
     table: Table,
     scarce: bool,
     end: End,
+    expect: Expect,
 }
 
-const CASES: [Case; 8] = [
-    Case {
-        name: "no table",
-        table: Table::None,
-        scarce: false,
-        end: End::Verify,
-    },
-    Case {
-        name: "this library's table in RAM",
-        table: Table::Own { archived: false },
-        scarce: false,
-        end: End::Verify,
-    },
-    Case {
-        name: "this library's table archived",
-        table: Table::Own { archived: true },
-        scarce: false,
-        end: End::Verify,
-    },
-    Case {
-        name: "another library's table in RAM",
-        table: Table::Other { archived: false },
-        scarce: false,
-        end: End::Verify,
-    },
-    Case {
-        name: "another library's table archived",
-        table: Table::Other { archived: true },
-        scarce: false,
-        end: End::Verify,
-    },
-    Case {
-        name: "a table of the wrong size",
-        table: Table::WrongSize,
-        scarce: false,
-        end: End::Verify,
-    },
-    Case {
-        name: "too little free RAM",
-        table: Table::None,
-        scarce: true,
-        end: End::Stop,
-    },
-    Case {
-        name: "this library's table archived, too little free RAM",
-        table: Table::Own { archived: true },
-        scarce: true,
-        end: End::Stop,
-    },
-];
+fn cases() -> [Case; 8] {
+    let ex = |bcalls, fate, stop| Expect { bcalls, fate, stop };
+    [
+        Case {
+            name: "no table",
+            table: Table::None,
+            scarce: false,
+            end: End::Verify,
+            expect: ex([0, 0, 1], Some(ST_ABSENT), None),
+        },
+        Case {
+            name: "this library's table in RAM, found by store_has, store_open not called",
+            table: Table::Own { archived: false },
+            scarce: false,
+            end: End::Verify,
+            expect: ex([0, 0, 0], None, None),
+        },
+        Case {
+            name: "this library's table archived, moved back by store_open",
+            table: Table::Own { archived: true },
+            scarce: false,
+            end: End::Verify,
+            expect: ex([1, 0, 0], Some(WAS_ARCHIVED), None),
+        },
+        Case {
+            name: "another library's table in RAM, replaced",
+            table: Table::Other { archived: false },
+            scarce: false,
+            end: End::Verify,
+            expect: ex([0, 1, 1], Some(ST_OTHER_LIBRARY), None),
+        },
+        Case {
+            name: "another library's table archived, moved back and replaced",
+            table: Table::Other { archived: true },
+            scarce: false,
+            end: End::Verify,
+            expect: ex([1, 1, 1], Some(WAS_ARCHIVED | ST_OTHER_LIBRARY), None),
+        },
+        Case {
+            name: "a table of the wrong size, archived, moved back and replaced",
+            table: Table::WrongSize,
+            scarce: false,
+            end: End::Verify,
+            expect: ex([1, 1, 1], Some(WAS_ARCHIVED | ST_BAD_SIZE), None),
+        },
+        Case {
+            name: "too little free RAM, refused",
+            table: Table::None,
+            scarce: true,
+            end: End::Stop,
+            expect: ex([0, 0, 0], None, Some(ST_NO_RAM)),
+        },
+        Case {
+            name: "this library's table archived, too little free RAM, refused",
+            table: Table::Own { archived: true },
+            scarce: true,
+            end: End::Stop,
+            expect: ex([0, 0, 0], None, Some(ST_ARCHIVED)),
+        },
+    ]
+}
 
 fn booted() -> RealOs {
     let built = proofs();
     let mut os = RealOs::boot(&built.file);
     install_hooks(&mut os.m, built, Enter::Real);
     hook_kernel(&mut os.m, built);
+    hook_bcalls(&mut os.m, built);
     os
 }
 
@@ -140,7 +153,8 @@ fn prepared(case: &Case) -> RealOs {
         Table::None | Table::Own { archived: false } => {}
         Table::Own { archived: true } => archive(&mut os),
         Table::Other { archived } => {
-            poke_appvar(&mut os, VAR, 2, &[0xA5]);
+            let crc = appvar_data(&mut os, VAR).expect("the table").0[2];
+            poke_appvar(&mut os, VAR, 2, &[crc ^ 1]);
             if archived {
                 archive(&mut os);
             }
@@ -157,7 +171,7 @@ fn prepared(case: &Case) -> RealOs {
     os
 }
 
-fn on_the_reference_os(case: &Case) -> Window {
+fn on_the_reference_os(case: &Case) -> Observed {
     let built = proofs();
     let mut run = opened(prepared(case), built);
     if case.scarce {
@@ -168,21 +182,35 @@ fn on_the_reference_os(case: &Case) -> Window {
         assert_eq!(free_ram(&mut os), SCARCE);
         run = Run::from_shell(Shell::over(App::on_real_os_in(os.m, built)), built);
     }
-    let win = observe(&mut run, case.end);
-    println!("{}: {}", case.name, win.summary());
-    for hit in win.foreign.iter().take(40) {
+    let seen = observe(&mut run, case.end);
+    println!("{}: {}", case.name, seen.win.summary());
+    for hit in seen.win.foreign.iter().take(40) {
         println!("  {hit:?}");
     }
-    win
+    case.expect.holds(&seen, case.name);
+    if let End::Verify = case.end {
+        run.run_to("far_ui_blit", WAIT);
+        let mut os = RealOs { m: run.shell.app.m };
+        let (bytes, archived) = appvar_data(&mut os, VAR).expect("the table is there");
+        assert!(!archived, "{}: the table is in RAM", case.name);
+        assert_eq!(
+            bytes[..8],
+            own_header()[..],
+            "{}: the table's header",
+            case.name
+        );
+    }
+    seen
 }
 
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn on_the_reference_os_no_branch_of_store_open_writes_the_kernels_ram_before_the_first_verify() {
-    for case in &CASES {
-        let win = on_the_reference_os(case);
-        assert_eq!(win.foreign, [], "{}", case.name);
-        assert_eq!(win.relied_on_changed, [], "{}", case.name);
+    for case in &cases() {
+        let seen = on_the_reference_os(case);
+        assert_eq!(seen.win.foreign, [], "{}", case.name);
+        assert_eq!(seen.win.unrecorded, [], "{}", case.name);
+        assert!(!seen.win.touched_relied_on(), "{}", case.name);
     }
 }
 
@@ -194,6 +222,7 @@ fn on_the_reference_os_an_on_that_pauses_the_job_and_its_resume_write_nothing_in
     let win = observe_on_pause(&mut run);
     println!("ON pause: {}", win.summary());
     assert_eq!(win.foreign, []);
+    assert_eq!(win.unrecorded, []);
 }
 
 /// 2nd pressed and let go in the middle of a check, then the OS's own timer until it powers the
@@ -206,7 +235,9 @@ fn on_the_reference_os_a_second_chord_held_to_the_power_down_and_the_wake_write_
     run.m().press_key(F2);
     run.run_to_on(KERNEL_PAGE, "kernel_verify", WAIT);
     let target = run.shell.app.label("kernel_verify");
-    let mut watch = Watcher::start(run.m());
+    let kernel = kernel_range(&run);
+    let inits = run.kernel_calls()[3];
+    let mut watch = Watcher::start(run.m(), kernel);
     run.m().release_key(F2);
     run.m().press_key(SECOND);
     watch.run_for(run.m(), 150_000);
@@ -222,12 +253,18 @@ fn on_the_reference_os_a_second_chord_held_to_the_power_down_and_the_wake_write_
     watch.run_for(run.m(), 150_000);
     run.m().release_key(mcemu::Machine::KEY_ON);
     watch.run_for(run.m(), 3_000_000);
+    assert_eq!(run.m().in_port(3) & 0x10, 0, "the calculator woke");
     run.m().press_key(SECOND);
     watch.run_for(run.m(), 150_000);
     run.m().release_key(SECOND);
     run.m().press_key(F2);
     watch.until(run.m(), KERNEL_PAGE, target);
+    assert!(
+        run.kernel_calls()[3] > inits,
+        "kernel_init was entered again before the next verify"
+    );
     let win = watch.finish(run.m());
     println!("2nd chord, power down, wake: {}", win.summary());
     assert_eq!(win.foreign, []);
+    assert_eq!(win.unrecorded, []);
 }
