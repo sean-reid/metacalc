@@ -92,21 +92,42 @@ pub fn without_kernel_hooks<T>(f: impl FnOnce() -> T) -> T {
     out
 }
 
+/// The bytes of the hook that counts calls of `routine` at `counter` and then does what the entry did.
+fn hook_code(built: &Built, routine: &str, counter: u16) -> Vec<u8> {
+    let [s0, s1] = SAVED_HL.to_le_bytes();
+    let [c0, c1] = counter.to_le_bytes();
+    let mut code = vec![0x22, s0, s1, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0x2A, s0, s1];
+    code.extend(kernel_resume(built, routine));
+    assert_eq!(code.len(), usize::from(HOOK_LEN));
+    code
+}
+
 /// Puts the counters and hooks of the kernel's entries in a machine the app is installed on.
 pub fn hook_kernel(m: &mut Machine, built: &Built) {
     if !KERNEL_HOOKS.with(Cell::get) {
         return;
     }
     m.load_ram(VERIFIES, &[0; 12]);
-    let [s0, s1] = SAVED_HL.to_le_bytes();
     for (i, (routine, counter)) in KERNEL_ENTRIES.into_iter().enumerate() {
         let at = HOOKS_AT + HOOK_LEN * i as u16;
-        let [c0, c1] = counter.to_le_bytes();
-        let mut code = vec![0x22, s0, s1, 0x2A, c0, c1, 0x23, 0x22, c0, c1, 0x2A, s0, s1];
-        code.extend(kernel_resume(built, routine));
-        assert_eq!(code.len(), usize::from(HOOK_LEN));
-        m.load_ram(at, &code);
+        m.load_ram(at, &hook_code(built, routine, counter));
         hook_kernel_entry(m, built, routine, at);
+    }
+}
+
+/// Panics unless every hook `hook_kernel` put in RAM is still there. The kernel's entries in the app's flash jump to
+/// them, so a start of the app after the OS or the Try engine has used that RAM would run what is left.
+pub fn assert_kernel_hooks(m: &mut Machine, built: &Built) {
+    if !KERNEL_HOOKS.with(Cell::get) {
+        return;
+    }
+    for (i, (routine, counter)) in KERNEL_ENTRIES.into_iter().enumerate() {
+        let at = usize::from(HOOKS_AT + HOOK_LEN * i as u16) - 0x8000;
+        let want = hook_code(built, routine, counter);
+        assert!(
+            m.ram_page(1)[at..at + want.len()] == want[..],
+            "the rig's hook for {routine} is gone from RAM: a second start would jump into it"
+        );
     }
 }
 
