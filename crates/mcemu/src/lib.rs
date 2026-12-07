@@ -379,6 +379,19 @@ impl Machine {
         self.calc.watch(addr, len.into());
     }
 
+    /// The RAM page a recorded write reached, with every page from the spare one up as that page
+    /// (see `ram_page`), and `None` for a write to flash.
+    pub fn ram_page_of(&self, write: &Write) -> Option<u8> {
+        let at = (write.addr_physical as usize).checked_sub(self.calc.rom_size())?;
+        Some((at / RAM_PAGE_SIZE) as u8)
+    }
+
+    /// The flash page the instruction of a recorded write stood on, and `None` when it ran from RAM.
+    pub fn code_flash_page(&self, write: &Write) -> Option<u8> {
+        let at = write.pc_physical as usize;
+        (at < self.calc.rom_size()).then_some((at / FLASH_PAGE_SIZE) as u8)
+    }
+
     /// Stops recording; what is recorded stays until `take_writes`.
     pub fn unwatch_writes(&mut self) {
         self.calc.unwatch();

@@ -98,6 +98,9 @@ pub struct Write {
     /// The flat memory offset of `pc` under the bank mapping at the time of the write, flash
     /// first and then RAM.
     pub pc_physical: u32,
+    /// The flat offset of `addr` under the same mapping: with the flash first, the RAM page and
+    /// the offset in it tell which page a write to bank C reached.
+    pub addr_physical: u32,
     pub addr: u16,
     /// The logical address of the writing instruction's first byte; an interrupt's pushes carry
     /// the instruction that completed before it.
