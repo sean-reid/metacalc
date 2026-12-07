@@ -21,6 +21,8 @@ mod leastreads;
 mod marks;
 #[path = "store/open.rs"]
 mod open;
+#[path = "store/own.rs"]
+mod own;
 #[path = "store/prefix.rs"]
 mod prefix;
 #[path = "store/production.rs"]
