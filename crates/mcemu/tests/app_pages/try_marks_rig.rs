@@ -31,6 +31,11 @@ pub fn own(values: &[u8]) -> Vec<u8> {
     table::of(built().library.as_ref().unwrap(), values)
 }
 
+/// MCSTAT of this library's CRC and `count` assertions, every value `value`.
+pub fn own_counted(count: usize, value: u8) -> Vec<u8> {
+    table::bytes(crc_of(), count as u16, 0, &vec![value; count])
+}
+
 /// MCSTAT of another library of `count` assertions, every value `value`.
 pub fn other(count: usize, value: u8) -> Vec<u8> {
     let mut crc = crc_of();
@@ -53,6 +58,15 @@ pub fn statuses(unchecked: &[&str], failed: &[&str]) -> Vec<Status> {
 /// This library's table for `status`.
 pub fn own_of(status: &[Status]) -> Vec<u8> {
     own(&table::values(built(), status))
+}
+
+/// This library's table for `status` with the value of each label in `set` written over the model's.
+pub fn own_with(status: &[Status], set: &[(&str, u8)]) -> Vec<u8> {
+    let mut values = table::values(built(), status);
+    for &(label, value) in set {
+        values[number(label)] = value;
+    }
+    own(&values)
 }
 
 pub fn model_on(ui: &mut mcui::Ui) {
@@ -228,24 +242,30 @@ pub fn aply_faults(w: &mut Walker, label: &str, refusal: Option<&str>) -> Vec<St
     faults
 }
 
-/// The saved proof of `tsym` whose one step applies `label`, which leaves no goal.
-pub fn applied_log(label: &str) -> Vec<u8> {
+/// The saved proof of `tsym` whose steps apply `labels` in turn, each as the first goal's step. One step applying a
+/// theorem of no hypothesis leaves no goal; a second then has none to apply to.
+pub fn applied_log_of(labels: &[&str]) -> Vec<u8> {
     let mut header = crc_of().to_vec();
     header.splice(0..0, *b"MCTP\x01");
-    saved(
-        &header,
-        number("tsym"),
-        0xFF,
-        &[(0x80, number(label) as u16)],
-    )
+    let steps: Vec<(u8, u16)> = labels.iter().map(|l| (0x80, number(l) as u16)).collect();
+    saved(&header, number("tsym"), 0xFF, &steps)
+}
+
+/// The saved proof of `tsym` whose one step applies `label`, which leaves no goal.
+pub fn applied_log(label: &str) -> Vec<u8> {
+    applied_log_of(&[label])
 }
 
 /// The open of Try on the saved proof that applies `label`, on `w`, a theorem screen of `tsym`, against `want`, the top
 /// kind and the frame's bytes 4 and 5. Whatever the open does the log's bytes are as they were; a refusal leaves the
 /// variables as they were and draws the model's notice for `FAILED_TEXT`.
 pub fn replay_faults(w: &mut Walker, label: &str, want: (u8, u8, u8)) -> Vec<String> {
-    let log = applied_log(label);
-    plant(w, &log_name(number("tsym")), &log);
+    replay_log_faults(w, &applied_log(label), want)
+}
+
+/// `replay_faults` for the saved proof `log`.
+pub fn replay_log_faults(w: &mut Walker, log: &[u8], want: (u8, u8, u8)) -> Vec<String> {
+    plant(w, &log_name(number("tsym")), log);
     let before = (want == REFUSED).then(|| variables(w));
     w.tap(F4);
     w.list.run.run(8_000_000);
@@ -256,7 +276,7 @@ pub fn replay_faults(w: &mut Walker, label: &str, want: (u8, u8, u8)) -> Vec<Str
         faults.push(format!("the saved proof opened as {got:?}, not {want:?}"));
     }
     let (_, held) = appvar(w, &log_name(number("tsym"))).expect("the log is kept");
-    if held[..log.len()] != log {
+    if held[..log.len()] != *log {
         faults.push("the open changed the log's bytes".to_string());
     }
     if want == REFUSED {

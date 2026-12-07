@@ -602,6 +602,8 @@ mod try_marked;
 mod try_marks_kept;
 #[path = "app_pages/try_marks_rig.rs"]
 mod try_marks_rig;
+#[path = "app_pages/try_marks_steps.rs"]
+mod try_marks_steps;
 #[path = "app_pages/try_marks_table.rs"]
 mod try_marks_table;
 #[path = "app_pages/try_moves.rs"]

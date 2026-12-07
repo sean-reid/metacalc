@@ -264,10 +264,20 @@ fn checked_then_try(real: bool) {
     assert!(faults.is_empty(), "after a check: {faults:?}");
 }
 
+/// After the check run the table holds `tnv` as failed, and the saved proof that applies it is refused.
+fn checked_then_failed_replay(real: bool) {
+    let mut w = after_a_check(real);
+    let held = w.list.run.values().expect("the check wrote the table");
+    assert_eq!(held[number("tnv")], 2, "the check wrote tnv as failed");
+    let faults = replay_faults(&mut w, "tnv", REFUSED);
+    assert!(faults.is_empty(), "after a check: {faults:?}");
+}
+
 crate::try_aply::both! {
     archived_stub, archived_real, archived_all_checked;
     archived_failed_stub, archived_failed_real, archived_tid_failed;
     deleted_before_stub, deleted_before_real, deleted_before;
     deleted_open_stub, deleted_open_real, deleted_while_open;
     checked_stub, checked_real, checked_then_try;
+    checked_failed_stub, checked_failed_real, checked_then_failed_replay;
 }

@@ -55,7 +55,8 @@ pub fn judge(real: bool, c: &Case) {
     assert!(faults.is_empty(), "{}: {faults:?}", c.name);
 }
 
-/// A table of another library: the rows are unchecked, `tid` is refused and the saved proof opens whatever it holds.
+/// A table the app reads as none, another library's or a damaged one: the rows are unchecked, `tid` is refused and the
+/// saved proof opens whatever the table holds.
 fn foreign(name: &str, table: Vec<u8>) -> Case<'_> {
     Case {
         name,
@@ -204,6 +205,71 @@ fn axiom_the_table_holds_unchecked(real: bool) {
     );
 }
 
+/// An axiom this library's table holds as failed has no mark and Aply applies it, as with every other table; the saved
+/// proof that applies it is refused, as the scan reads no kind. The model cannot hold an axiom as failed, so the value is
+/// written into the table's bytes and the rows are the model's with every theorem checked.
+fn axiom_the_table_holds_failed(real: bool) {
+    let status = statuses(&[], &[]);
+    let t = own_with(&status, &[("ax-id", 2)]);
+    assert_ne!(t, own_of(&status), "the table holds the axiom as failed");
+    judge(
+        real,
+        &Case {
+            name: "axiom, own table holds 2",
+            table: Some(t),
+            status,
+            row: "ax-id",
+            refusal: None,
+            marked: &[("tnv", CROSS)],
+            replay: REFUSED,
+            kept: Kept::Ram,
+        },
+    );
+}
+
+/// An axiom has no mark, Aply applies it and the saved proof opens under another library's table of failures.
+fn axiom_under_another_library(real: bool) {
+    judge(
+        real,
+        &Case {
+            name: "axiom, other library, all 2",
+            table: Some(other(lib_len(), 2)),
+            status: Vec::new(),
+            row: "ax-id",
+            refusal: None,
+            marked: &THEOREMS_UNCHECKED,
+            replay: OPENED,
+            kept: Kept::Ram,
+        },
+    );
+}
+
+/// This library's CRC with one assertion more than it has, every value failed: read as no table.
+fn count_one_over(real: bool) {
+    let t = own_counted(lib_len() + 1, 2);
+    judge(real, &foreign("own CRC, one more assertion, all 2", t));
+}
+
+/// This library's CRC and its table one value short, every value failed: read as no table.
+fn one_value_short(real: bool) {
+    let t = own_counted(lib_len() - 1, 2);
+    judge(real, &foreign("own CRC, one value short, all 2", t));
+}
+
+/// This library's table, every value failed, with a wrong magic byte.
+fn wrong_magic(real: bool) {
+    let mut t = own_counted(lib_len(), 2);
+    t[0] = 0x4E;
+    judge(real, &foreign("wrong magic, all 2", t));
+}
+
+/// This library's table, every value failed, with a byte more than its header implies.
+fn wrong_size(real: bool) {
+    let mut t = own_counted(lib_len(), 2);
+    t.push(0);
+    judge(real, &foreign("a byte too long, all 2", t));
+}
+
 crate::try_aply::both! {
     no_table_stub, no_table_real, no_table;
     same_count_stub, same_count_real, same_count_all_checked;
@@ -215,6 +281,12 @@ crate::try_aply::both! {
     own_failed_stub, own_failed_real, own_failed;
     axiom_no_table_stub, axiom_no_table_real, axiom_without_a_table;
     axiom_zero_stub, axiom_zero_real, axiom_the_table_holds_unchecked;
+    axiom_failed_stub, axiom_failed_real, axiom_the_table_holds_failed;
+    axiom_other_stub, axiom_other_real, axiom_under_another_library;
+    count_over_stub, count_over_real, count_one_over;
+    short_stub, short_real, one_value_short;
+    magic_stub, magic_real, wrong_magic;
+    size_stub, size_real, wrong_size;
     control_all_checked_stub, control_all_checked_real, all_checked;
     control_one_unchecked_stub, control_one_unchecked_real, one_unchecked;
 }
