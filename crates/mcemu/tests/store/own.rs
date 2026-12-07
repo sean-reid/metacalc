@@ -176,6 +176,38 @@ fn every_other_answer_is_a_status_and_names_its_reason() {
     assert_eq!(all[4], (ST_OK, 3), "the number before the last");
 }
 
+/// The last number, the count, the number past it and the count plus 256, for a count of each residue mod 4: the last
+/// byte of the table holds four, three, two or one values, and a read at the count is past the table's end or into
+/// the padding.
+#[test]
+fn the_last_number_and_the_ones_past_it_for_a_count_of_every_residue() {
+    let counts: Vec<u16> = (COUNT - 2..COUNT + 2).collect();
+    let residues: Vec<u16> = counts.iter().map(|c| c % 4).collect();
+    assert_eq!(residues, [0, 1, 2, 3], "a count of each residue");
+    for count in counts {
+        let t = seeded(CRC, count, &[(count - 1, 2)]);
+        assert_eq!(
+            (
+                t.values[usize::from(count) - 1],
+                t.values[usize::from(count) - 2]
+            ),
+            (2, 3),
+            "{count}: the last two values"
+        );
+        let mut rig = planted(&t);
+        let before = rig.raw();
+        let asked = [count - 1, count, count + 1, count + 256];
+        let log = rig.run(&asked.map(|n| Cmd::GetOwn(n, CRC, count)));
+        let answers: Vec<(u8, u8)> = log.iter().map(got).collect();
+        assert_eq!(answers.len(), asked.len(), "{count}: one record each");
+        assert_eq!(answers[0], (ST_OK, 2), "{count}: the last number");
+        for (n, answer) in asked.iter().zip(&answers).skip(1) {
+            assert_eq!(answer.0, ST_RANGE, "count {count}: number {n}");
+        }
+        assert_eq!(rig.raw(), before, "{count}: reading writes nothing");
+    }
+}
+
 /// The table, the heap, the symbol table and the OS's pointers are what they were, and so are the identity words,
 /// for a value, another library, the range, an absent table and an archived one.
 #[test]

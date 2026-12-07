@@ -53,12 +53,11 @@ fn identity(crc: u32, count: u16) -> Vec<u8> {
 fn every_value_and_every_status_of_a_table_in_ram_is_stated() {
     let (t, mut script) = written();
     let places: Vec<u16> = cases().iter().map(|c| c.0 % 4).collect();
-    for k in 0..4 {
-        assert!(
-            places.iter().filter(|&&p| p == k).count() >= 2,
-            "two cases at place {k} of a byte"
-        );
-    }
+    assert_eq!(
+        places,
+        [0, 1, 2, 3, 2, 3, 0, 1, 1],
+        "the place of each case in its byte"
+    );
     let first = script.len();
     script.extend(cases().iter().map(|&(n, _)| Cmd::GetOwn(n, CRC, COUNT)));
     let others = script.len();
@@ -124,4 +123,37 @@ fn no_table_and_a_damaged_one_are_statuses() {
     assert_eq!((log[0].a, log[0].b()), (ST_OK, v), "mended");
     p.leave();
     p.finish("get_own, damaged");
+}
+
+/// The last number, the count, the number past it and the count plus 256, for a count of each residue mod 4, in the
+/// table the OS creates for it.
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn the_last_number_and_the_ones_past_it_for_a_count_of_every_residue() {
+    let counts: Vec<u16> = (COUNT - 2..COUNT + 2).collect();
+    let residues: Vec<u16> = counts.iter().map(|c| c % 4).collect();
+    assert_eq!(residues, [0, 1, 2, 3], "a count of each residue");
+    let mut script = Vec::new();
+    for &count in &counts {
+        script.extend([
+            Cmd::Open(CRC, count),
+            Cmd::Set(count - 2, 3),
+            Cmd::Set(count - 1, 2),
+        ]);
+        script
+            .extend([count - 1, count, count + 1, count + 256].map(|n| Cmd::GetOwn(n, CRC, count)));
+    }
+    let mut p = Pair::boot();
+    let log = p.launch(&script);
+    assert_eq!(log.len(), script.len());
+    for (i, &count) in counts.iter().enumerate() {
+        let at = 7 * i + 3;
+        let answers: Vec<(u8, u8)> = log[at..at + 4].iter().map(|r| (r.a, r.b())).collect();
+        assert_eq!(answers[0], (ST_OK, 2), "{count}: the last number");
+        for (k, answer) in answers.iter().enumerate().skip(1) {
+            assert_eq!(answer.0, ST_RANGE, "count {count}: the number {k} past it");
+        }
+    }
+    p.leave();
+    p.finish("get_own, residues");
 }
