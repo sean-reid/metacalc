@@ -89,13 +89,23 @@ fua_loop:
 	ret nc
 	call fin_leaf_of
 	jr nz,fua_next
+	call fin_zero2
+fua_next:
+	inc c
+	jr fua_loop
+
+; Unbinds the unknown V_FUNK.
+fin_unbind_funk:
+	ld a,(ix+V_FUNK)
+	call fin_unk_ptr
+
+; Zeroes the word at HL. Destroys A, HL.
+fin_zero2:
 	xor a
 	ld (hl),a
 	inc hl
 	ld (hl),a
-fua_next:
-	inc c
-	jr fua_loop
+	ret
 
 ; The next variable for the unknown V_FUNK from V_FNEXT, advancing it. out: Z and C = the variable's
 ; index, or NZ when the two passes are done. The first pass takes the theorem's own variables of
@@ -163,16 +173,13 @@ fin_save_done:
 	EG_PTR(EG_DONE)
 	push hl
 	EG_PTR(FIN_DONE)
-	ex de,hl
-	pop hl
-	ld bc,EG_DONE_SIZE
-	ldir
-	ret
+	jr fd_copy
 
 fin_restore_done:
 	EG_PTR(FIN_DONE)
 	push hl
 	EG_PTR(EG_DONE)
+fd_copy:
 	ex de,hl
 	pop hl
 	ld bc,EG_DONE_SIZE
@@ -239,11 +246,8 @@ fo_leaf:
 fin_walk:
 	EG_LHL(0)
 	add hl,de
-	xor a
-	ld (ix+V_VISITS),a
-	ld (ix+V_VISITS+1),a
 	push hl
-	call fin_frames
+	call fin_fresh
 	pop hl
 	ld (ix+V_WMODE),2
 	call eg_walk
@@ -300,17 +304,13 @@ fin_pairs:
 fp_pair:
 	ld a,(de)
 	inc de
-	sub (ix+V_NCONST)
+	call eg_var_index
 	jp c,est_library
-	cp EG_MAX_VARS
-	jp nc,est_library
 	ld c,a
 	ld a,(de)
 	inc de
-	sub (ix+V_NCONST)
+	call eg_var_index
 	jp c,est_library
-	cp EG_MAX_VARS
-	jp nc,est_library
 	cp c
 	jr c,fp_swap
 	ld (hl),c

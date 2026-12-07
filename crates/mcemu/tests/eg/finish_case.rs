@@ -170,15 +170,31 @@ impl Case<'_> {
     /// Runs the engine's finish from the end state at `budget` and compares everything with the
     /// model's.
     pub fn run(&mut self, mirror: &Mirror, budget: u16) -> Done {
+        self.run_with(mirror, budget, finish)
+    }
+
+    /// The same with the finish driven by `drive`, which must end it with the answer OK.
+    pub fn run_with(
+        &mut self,
+        mirror: &Mirror,
+        budget: u16,
+        drive: impl FnOnce(&mut Eg, u16) -> Run,
+    ) -> Done {
         let label = format!("{} at {budget}", self.label);
         self.eg.rig.m.restore(&self.snapshot);
         let eg = &mut self.eg;
         let before = eg.workspace();
-        let fixed = (k("EG_FIXED"), k("EG_FIXED_SIZE"));
-        let fixed_before = eg.rig.peek(fixed.0 as u16, fixed.1);
         let heap = eg.counts().1.hl;
-        let run = finish(eg, budget);
+        let run = drive(eg, budget);
         let after = eg.workspace();
+        let (_, cut) = run.each.split_last().expect("a call was made");
+        for (n, call) in cut.iter().enumerate() {
+            assert!(
+                call.1 >= budget.max(1),
+                "{label}: call {n} answered EG_MORE having counted {} of {budget}",
+                call.1
+            );
+        }
 
         let left = self.opened.session().store().unbound().count();
         let verdict = u8::from(self.opened.finished());
@@ -211,8 +227,8 @@ impl Case<'_> {
             assert_eq!(resolve_unknown(eg, m as u8), want, "{label}: unknown {m}");
         }
         assert_eq!(
-            eg.rig.peek(fixed.0 as u16, 2),
-            fixed_before[..2],
+            eg.rig.peek(k("EG_FIXED") as u16, 2),
+            eg.base.to_le_bytes(),
             "{label}: the base word"
         );
         let shape = Shape {
@@ -311,7 +327,7 @@ pub fn kept(label: &str, before: &[u8], after: &[u8], shape: Shape) {
         stray.is_empty(),
         "{label}: variable bytes {stray:?} changed and are not the finish's"
     );
-    for name in ["V_FSTATE", "V_FACT", "V_TRAIL"] {
+    for name in ["V_FSTATE", "V_FACT"] {
         assert_eq!(after[k(name)], 0, "{label}: {name} at the end");
     }
     let unk = range("EG_UNK");

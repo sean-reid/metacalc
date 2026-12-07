@@ -45,12 +45,15 @@ ef_budget:
 	jr z,ef_recheck
 	jp fs_head
 ef_check:
-	call eg_dv_on
+	call dv_next
 	jp fs_result
 ef_recheck:
-	call eg_dv_on
+	call dv_next
 	jp fr_result
 ef_begin:
+	ld a,(ix+V_FSTATE)
+	or a
+	call nz,fin_undo
 	xor a
 	ld (ix+V_FSTATE),a
 	ld (ix+V_FIN),a
@@ -60,28 +63,20 @@ ef_begin:
 	ld (ix+V_FBACK+1),a
 	call fin_pairs
 	jp nz,fin_leave
+	call fin_save_done
 	call eg_unbound
 	ld a,b
 	or a
 	jp z,fr_start
 	call fin_tables
 	jp nz,fin_leave
-	call fin_save_done
 	xor a
-	ld (ix+V_FNEXT),a
-	call fin_unbound_from
-	ld (ix+V_FUNK),a
-	ld (ix+V_FSTATE),FS_SEARCH
+	jr fs_first
 
 ; The search at its head: the unknown V_FUNK and its next variable V_FNEXT, bit 7 for the second
 ; pass over the variables the theorem does not have.
 fs_head:
-	ld l,(ix+V_SPENT)
-	ld h,(ix+V_SPENT+1)
-	ld e,(ix+V_BUDGET)
-	ld d,(ix+V_BUDGET+1)
-	or a
-	sbc hl,de
+	call fin_over
 	jr c,fs_go
 	ld a,EG_MORE
 	jp fin_leave
@@ -115,10 +110,7 @@ fs_bind:
 	ld (hl),e
 	inc hl
 	ld (hl),d
-	xor a
-	ld (ix+V_VISITS),a
-	ld (ix+V_VISITS+1),a
-	call fin_frames
+	call fin_fresh
 	call eg_dv
 fs_result:
 	push af
@@ -133,18 +125,14 @@ fs_result:
 	ld (ix+V_FSTATE),FS_CHECK
 	jp fin_leave
 fs_misfit:
-	ld a,(ix+V_FUNK)
-	call fin_unk_ptr
-	xor a
-	ld (hl),a
-	inc hl
-	ld (hl),a
+	call fin_unbind_funk
 	ld (ix+V_FSTATE),FS_SEARCH
 	jp fs_head
 fs_fit:
 	call eg_done_commit
 	ld a,(ix+V_FUNK)
 	inc a
+fs_first:
 	call fin_unbound_from
 	jr nz,fr_start
 	ld (ix+V_FUNK),a
@@ -177,12 +165,7 @@ fs_own:
 	inc a
 	or d
 	ld (ix+V_FNEXT),a
-	ld a,(ix+V_FUNK)
-	call fin_unk_ptr
-	xor a
-	ld (hl),a
-	inc hl
-	ld (hl),a
+	call fin_unbind_funk
 	jp fs_head
 fin_fail:
 	call fin_restore_done
@@ -196,15 +179,13 @@ fin_end:
 	xor a
 fin_leave:
 	ld (ix+V_FACT),0
-	ld (ix+V_TRAIL),0
 	or a
 	ret
 
 ; A refusal: EG_DONE and the bindings are as they were before the finish.
 fin_refuse:
 	push af
-	call fin_restore_done
-	call fin_unbind_all
+	call fin_undo
 	xor a
 	ld (ix+V_FSTATE),a
 	pop af
@@ -219,10 +200,8 @@ fr_clear:
 	ld (hl),a
 	inc hl
 	djnz fr_clear
-	ld (ix+V_VISITS),a
-	ld (ix+V_VISITS+1),a
 	ld (ix+V_FSTATE),FS_RECHECK
-	call fin_frames
+	call fin_fresh
 	call eg_dv
 fr_result:
 	push af
@@ -241,6 +220,17 @@ fr_clean:
 	ld (ix+V_FIN),1
 	jr fin_end
 
+; Takes the finish back: EG_DONE as it was at the start and no unknown bound to a leaf.
+fin_undo:
+	call fin_restore_done
+	jp fin_unbind_all
+
+; Starts a check from the first condition with V_VISITS zeroed, as fin_frames.
+fin_fresh:
+	xor a
+	ld (ix+V_VISITS),a
+	ld (ix+V_VISITS+1),a
+
 ; Starts a check: no frame held, the frame stack at its base, every condition from the first, and
 ; the visits of the slice counted from V_VISITS.
 fin_frames:
@@ -256,10 +246,6 @@ fin_frames:
 	ld a,(ix+V_VISITS+1)
 	ld (ix+V_LAST+1),a
 	ret
-
-; Resumes a cut check at the condition V_STEP.
-eg_dv_on:
-	jp dv_next
 
 ; Adds the visits made since the last call to V_SPENT. out: HL = V_SPENT. Destroys DE.
 fin_account:
@@ -294,10 +280,7 @@ eg_dv_tick:
 	ld (ix+V_LAST),a
 	ld (ix+V_LAST+1),a
 dt_cmp:
-	ld e,(ix+V_BUDGET)
-	ld d,(ix+V_BUDGET+1)
-	or a
-	sbc hl,de
+	call fin_over
 	jr c,dt_go
 	ld a,(ix+V_STEP)
 	cp (ix+V_NCOND)
@@ -306,4 +289,14 @@ dt_cmp:
 	ret
 dt_go:
 	xor a
+	ret
+
+; out: carry when V_SPENT is under V_BUDGET. Destroys DE, HL.
+fin_over:
+	ld l,(ix+V_SPENT)
+	ld h,(ix+V_SPENT+1)
+	ld e,(ix+V_BUDGET)
+	ld d,(ix+V_BUDGET+1)
+	or a
+	sbc hl,de
 	ret

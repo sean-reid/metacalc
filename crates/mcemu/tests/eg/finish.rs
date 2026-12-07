@@ -26,6 +26,12 @@ pub struct Run {
 
 /// eg_finish started with `budget` and called again until it answers 0, every register it does not read seeded.
 pub fn finish(eg: &mut Eg, budget: u16) -> Run {
+    finish_with(eg, budget, |_, _| 0)
+}
+
+/// The same, with `before` run ahead of every call after the first, given the calls made so far: it
+/// may change the machine and answers the A to call with.
+pub fn finish_with(eg: &mut Eg, budget: u16, mut before: impl FnMut(&mut Eg, usize) -> u8) -> Run {
     let mut run = Run {
         calls: 0,
         tstates: 0,
@@ -34,7 +40,12 @@ pub fn finish(eg: &mut Eg, budget: u16) -> Run {
         each: Vec::new(),
     };
     loop {
-        let mut regs = eg.regs(u8::from(run.calls == 0), 0x5A5A);
+        let first = if run.calls == 0 {
+            1
+        } else {
+            before(eg, run.calls)
+        };
+        let mut regs = eg.regs(first, 0x5A5A);
         regs.bc = budget;
         regs.de = 0x5A5A;
         let out = eg.call("EG_FINISH", regs);
@@ -76,9 +87,13 @@ pub fn resolve_unknown(eg: &mut Eg, id: u8) -> Vec<u8> {
     bytes
 }
 
-/// (the theorem, the model's assigns, its back-ups): the three dearest finishes of ring.
-const THEOREMS: [(&str, usize, usize); 3] =
-    [("solin", 324, 15), ("sbth", 281, 12), ("grpinva", 50, 0)];
+/// (the theorem, the model's assigns, its back-ups, the T-states of the whole finish at a budget of
+/// 128 as the header of eg/eg.z80 gives them): the three dearest finishes of ring.
+const THEOREMS: [(&str, usize, usize, u64); 3] = [
+    ("solin", 324, 15, 43_700_000),
+    ("sbth", 281, 12, 38_700_000),
+    ("grpinva", 50, 0, 11_200_000),
+];
 
 /// One ring theorem's own proof driven to its end on both sides with the model's finish off, the
 /// model's finish run on a second trial opened from the saved log, and the engine's end state saved.
@@ -216,7 +231,7 @@ fn the_finish_of_the_dearest_ring_proofs_takes_the_models_assigns_and_back_ups_a
     let mirror = Mirror::new(&db, catalog, &bytes);
     let mut machine = Eg::new(&bytes, WS_ABOVE);
     machine.watch = false;
-    for (label, assigns, backups) in THEOREMS {
+    for (label, assigns, backups, figure) in THEOREMS {
         let mut end = ended(machine, &db, &mirror, label, (assigns, backups));
         let run = end.compare(&mirror, BUDGET);
         let one = end.compare(&mirror, 1);
@@ -249,7 +264,7 @@ fn the_finish_of_the_dearest_ring_proofs_takes_the_models_assigns_and_back_ups_a
             }
         }
         let inclusive = |name: &str| all.rows.get(name).map_or(0, |r| r.inclusive);
-        let inside = inclusive("eg_dv") + inclusive("eg_dv_on");
+        let inside = inclusive("eg_dv") + inclusive("dv_next");
         assert_eq!(
             all.total, run.tstates,
             "{label}: the profiled run is the plain run"
@@ -266,8 +281,9 @@ fn the_finish_of_the_dearest_ring_proofs_takes_the_models_assigns_and_back_ups_a
             one.calls,
         );
         assert!(
-            run.tstates < 60_000_000,
-            "{label}: a whole finish under 10 s"
+            run.tstates.abs_diff(figure) <= figure / 50,
+            "{label}: a whole finish takes {} T-states, the header says {figure}",
+            run.tstates
         );
         machine = end.eg;
     }
@@ -286,7 +302,7 @@ fn the_finish_writes_the_stack_the_header_states() {
     let mut machine = Eg::new(&bytes, WS_ABOVE);
     machine.watch = false;
     let mut deepest = 0;
-    for (label, assigns, backups) in THEOREMS {
+    for (label, assigns, backups, _) in THEOREMS {
         let mut end = ended(machine, &db, &mirror, label, (assigns, backups));
         end.eg.probe_stack();
         for budget in [BUDGET, 1] {

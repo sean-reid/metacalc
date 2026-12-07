@@ -66,7 +66,7 @@
 ; and its three pushes (6). The reader's documented worst, 16 bytes below its return address, would
 ; give 6 + 2 + 16 = 24 from eg_replay; no run reaches it, so the reader's calls from the engine
 ; stay within 10 below their return address. Over every ring proof: eg_replay 18, eg_open 16,
-; eg_apply 12, eg_try 14 (eg_apply's and the call to it), eg_close 12, eg_start 12, eg_finish 12 (over the finishes of solin, sbth and grpinva at budgets of 128 and 1, and over its refusals: 12 for EG_SEARCH, 12 for EG_TOO_LARGE in a check, 10 for EG_TOO_LARGE in the setup, 6 for a status of the reader, 0 for EG_NO_SESSION), eg_log_start 6, eg_log_append 2, eg_log_screen 2. On the
+; eg_apply 12, eg_try 14 (eg_apply's and the call to it), eg_close 12, eg_start 12, eg_finish 12 (over the finishes of solin, sbth and grpinva at budgets of 128 and 1, and over its refusals: 12 for EG_SEARCH, 12 for EG_TOO_LARGE in a check, 10 for EG_TOO_LARGE in the setup, 6 for a status of the reader in the second list of pairs, 10 for one in the typecodes, 0 for EG_NO_SESSION), eg_log_start 6, eg_log_append 2, eg_log_screen 2. On the
 ; fixture proofs only (a1i, t1, bk): eg_undo 16 (its 4 and eg_start's 12), eg_restore 4 (the cut
 ; of the log), eg_save 2, eg_following 6, eg_resolve 8, eg_row 2, eg_row_of 2, eg_goal 2, eg_counts 0, eg_unbound 2, eg_hyp 2, and eg_close 10,
 ; where the ring's 12 is the figure to rely on. Each interrupt taken adds 2 and its handler's own.
@@ -246,7 +246,12 @@
 ;   which loads HL.
 ;
 ;   eg_finish     in:  A = 1 to start a finish and 0 to go on with the one an earlier call left cut, BC = the budget in visits
-;                      (0 is 1); a 0 with no finish in progress starts one. With no goal open it gives each unbound unknown, lowest id first, a variable of its typecode, which is the
+;                      (0 is 1); a 0 with no finish in progress starts one, and a 1 while one is cut first takes
+;                      that one back (EG_DONE from the copy taken at its start, every unknown a leaf binds unbound, those of an
+;                      earlier finished finish included) and then starts, so its result is the one of a first call. The caller calls
+;                      it only with no goal open and nothing refuses it otherwise: with a goal open a later eg_apply writes the tree
+;                      lengths in EG_LENS under the leaves, and the bindings of the finish then point at those bytes.
+;                      It gives each unbound unknown, lowest id first, a variable of its typecode, which is the
 ;                      typecode of the variable it renames. An unknown tries the theorem's own variables of that typecode in rising index,
 ;                      then the library's other variables of it in rising index, and takes the first that breaks no distinct variable
 ;                      rule, the pairs declared being those of EG_PAIRS and the theorem's second list of pairs, the ones that involve a
@@ -266,13 +271,13 @@
 ;                 out: A = 0 with B = the unknowns left unbound and C = V_FIN, 0 for a finish that left unknowns or whose recheck found a
 ;                      distinct variable rule broken; EG_MORE, the finish cut and BC and the rest destroyed; EG_NO_SESSION; EG_SEARCH
 ;                      (103) when assign 401 would be tried; EG_TOO_LARGE when a check passes a cap or the second list holds more than 52
-;                      pairs; the reader's status. A refusal leaves every unknown unbound that was unbound at the start and EG_DONE as it was.
+;                      pairs; the reader's status. A refusal, one in the recheck of a finish that bound nothing included, leaves every unknown unbound that was unbound at the start and EG_DONE as it was.
 ;                      IX and IY are kept and interrupts and ports 5, 7 and 20 are as the caller had them. V_FASSIGN and V_FBACK
 ;                      hold the assigns and back-ups of the finish until another entry writes that scratch.
 ;                      The model's finish (crates/mcedit's Trial::bind_unknowns) is not metered and has no limit of 52 pairs; the
 ;                      engine takes the same assigns, back-ups and bindings, which the eg target compares on solin, sbth and grpinva.
-;                      At a budget of 128 the finish of solin takes 43.5 million T-states, sbth's 38.6 and grpinva's 11.2; the dearest call
-;                      of the three is 605,982, grpinva's.
+;                      At a budget of 128 the finish of solin takes 43.7 million T-states, sbth's 38.7 and grpinva's 11.2; the dearest call
+;                      of the three is 607,312, grpinva's.
 ;
 ; Undo is: try eg_restore; on EG_NO_SNAP call eg_undo and then eg_replay in slices.
 ;
