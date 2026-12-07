@@ -4,8 +4,7 @@
 //! cross, an axiom has no mark. A saved proof is refused at the open only when a step's theorem is failed in this
 //! library's table or a failed step's record is unreadable. The candidate rows and Aply are the host model's; the model
 //! refuses a saved proof on the kernel's record and not on marks, so the open is judged by the frame's bytes 4 and 5. Each
-//! body runs on the stub OS and,
-//! ignored, on the reference OS. The tables that are archived, deleted or written by a check are in try_marks_kept.rs.
+//! body runs on the stub OS and, ignored, on the reference OS. The tables that are archived, deleted or written by a check are in try_marks_kept.rs.
 
 use crate::theorem_rig::Walker;
 use crate::try_aply::number;

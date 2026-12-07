@@ -2,7 +2,8 @@
 //! and ty_status reads the row's record. The full Candidates draw (F2 back from the Hyps view) and the scroll by a page are
 //! the keys of try_cursor_cost.rs on the list of 200 of `b1`, and the fill is ring's `grpinva` from its own goal, the
 //! whole list of try_scan_cost.rs's longest idle call. Each is printed beside the same key over a table with every
-//! assertion checked and beside main's pin, and none may wait 100 ms (600,000 T-states) longer than main's figure.
+//! assertion checked. The scroll and the fill are printed beside main's pin too and may not wait 100 ms (600,000 T-states)
+//! longer than it; main pins no full draw, whose four lookups are pinned by themselves.
 
 use crate::app::{Built, TRY_PAGE};
 use crate::handled::{ACCEPTANCE, run_counting_page, step_counting_to};
@@ -103,16 +104,9 @@ fn the_candidates_keys_before_a_first_check_cost_what_they_print() {
     assert!(none.key(F4, Key::F4), "Try draws");
     let mut all = try_of(true, "b1");
     let (none, all) = (keys(&mut none), keys(&mut all));
-    for (what, a, n, pin, rows, calls) in [
-        ("full draw", &all[0], &none[0], FULL, &FULL_ROWS[..], 4),
-        (
-            "scroll by a page",
-            &all[1],
-            &none[1],
-            PAGE,
-            &PAGE_ROWS[..],
-            0,
-        ),
+    for (what, a, n, pin, calls) in [
+        ("full draw", &all[0], &none[0], FULL, 4),
+        ("scroll by a page", &all[1], &none[1], PAGE, 0),
     ] {
         println!(
             "UNCHECKED {what}: ty_status per row {:?} with no table, {:?} with every row checked",
@@ -132,7 +126,6 @@ fn the_candidates_keys_before_a_first_check_cost_what_they_print() {
         assert_eq!(n.calls, calls, "{what}: the engine calls in the window");
         within(&format!("{what}: to the blit"), n.to_blit, pin.0);
         within(&format!("{what}: the blit"), n.blit, pin.1);
-        assert_eq!(rows.len(), 4, "{what}: four rows are drawn");
     }
     assert_eq!(none[0].1, FULL_ROWS, "the full draw's four lookups");
     assert_eq!(none[1].1, PAGE_ROWS, "the scroll by a page's four lookups");
@@ -145,11 +138,6 @@ fn the_candidates_keys_before_a_first_check_cost_what_they_print() {
     assert!(
         page <= main + BUDGET,
         "the scroll by a page is over main's by 100 ms"
-    );
-    let full: u32 = FULL_ROWS.iter().sum();
-    assert!(
-        full < BUDGET,
-        "the full draw's lookups are 100 ms under main's"
     );
 }
 
