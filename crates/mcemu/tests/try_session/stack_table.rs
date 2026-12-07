@@ -621,6 +621,11 @@ fn the_headers_state_the_stack_the_table_measures() {
         "screen_try_tree_move.inc lacks: {want}"
     );
     let aply = b("key, Aply");
+    assert_eq!(
+        b("key, Aply refused as unchecked"),
+        aply,
+        "the refusal is as deep as the apply the header states"
+    );
     let want = format!(
         "{} bytes on the stub OS and {} on the reference OS at the deepest instruction",
         aply.0, aply.1

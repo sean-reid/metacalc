@@ -12,8 +12,10 @@ pub fn refused(real: bool) -> Vec<Entry> {
     let two = number_in(&step_source(), "two");
     let idi = number_in(&step_source(), "idi");
     let (mut c, at) = entered(real, step_built(), two);
+    let held = entries(&mut c);
+    assert!(!held.is_empty(), "the symbol table lists its entries");
     assert!(
-        entries(&mut c).iter().all(|e| e.2 != b"MCSTAT"),
+        held.iter().all(|e| e.2 != b"MCSTAT"),
         "the calculator holds no status table"
     );
     c.watch = (STACK_TOP - STACK_ROOM, STACK_ROOM);
@@ -44,6 +46,11 @@ pub fn refused(real: bool) -> Vec<Entry> {
     let frame = frame_bytes(&mut c, at);
     let back = stub(&mut c, "try_key_far", KEY_ENTER, at, false);
     assert_eq!(back.status(), PUSH, "the refusal is a notice");
+    assert_eq!(
+        pushed(&mut c)[..3],
+        [KIND_NOTICE, NOTICE_TRY, k("TYT_UNCHECKED") as u8],
+        "the notice is the unchecked text"
+    );
     assert_eq!(
         frame_bytes(&mut c, at)[..14],
         frame[..14],
