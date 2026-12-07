@@ -72,7 +72,7 @@ pub fn request_to_send_app(name: &str, size: u32) -> Vec<u8> {
     out
 }
 
-/// The request for one AppVar: an empty folder, the name, the flag that asks for the data too, the
+/// The request for one AppVar: an empty folder, the name, the five bytes 01 FF FF FF FF, the
 /// attributes wanted (archived, version, size) and the one attribute given, the data type.
 pub fn request_var(name: &str) -> Vec<u8> {
     let mut out = vec![0x00, name.len() as u8];
@@ -163,6 +163,11 @@ pub fn parse_var_header(data: &[u8]) -> Result<VarHeader, Error> {
             .to_string(),
         attrs,
     })
+}
+
+/// Whether an archived attribute says archived: one byte, non-zero.
+pub fn archived_flag(value: Option<&[u8]>) -> bool {
+    matches!(value, Some([b]) if *b != 0)
 }
 
 /// Reads up to eight bytes as a big-endian number.

@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Calc, Peer, Var};
+use common::{Calc, Listed, Peer, Var};
 use mcsend::calculator::Proof;
 use mcsend::error::Error;
 use mcsend::fetch::list_proofs;
@@ -44,7 +44,12 @@ fn only_an_appvar_named_mp_and_four_upper_case_hex_digits_is_a_saved_proof() {
         Var::appvar("mp0008", false, &[3; 4]),
         Var::appvar("MP0001", false, &[4; 10]),
         Var::appvar("MP06AF", true, &[5; 20]),
+        Var::appvar("MP00af", false, &[8; 4]),
         Var::appvar("MP00G8", false, &[6; 4]),
+        Var {
+            listed: Listed::Neither,
+            ..Var::appvar("OTHER", false, &[9; 4])
+        },
         Var::appvar("MP008", false, &[7; 4]),
     ]);
     assert_eq!(cfg.apps, ["Finance"]);
@@ -62,4 +67,45 @@ fn only_an_appvar_named_mp_and_four_upper_case_hex_digits_is_a_saved_proof() {
         },
     ];
     assert_eq!(proofs(cfg).unwrap(), want);
+}
+
+#[test]
+fn the_archived_attribute_is_one_byte_and_non_zero() {
+    let listed = |listed| Var {
+        listed,
+        archived: false,
+        ..Var::appvar("MP0001", false, &[1; 4])
+    };
+    const CASES: [(&[u8], bool); 6] = [
+        (&[0x01], true),
+        (&[0x80], true),
+        (&[0x00], false),
+        (&[0x01, 0x01], false),
+        (&[0x00, 0x01], false),
+        (&[], false),
+    ];
+    for (bytes, archived) in CASES {
+        let got = proofs(Calc::with_vars(vec![listed(Listed::ArchivedAs(bytes))])).unwrap();
+        let want = vec![Proof {
+            name: "MP0001".into(),
+            size: 6,
+            archived,
+        }];
+        assert_eq!(got, want, "{bytes:?}");
+    }
+}
+
+#[test]
+fn a_listing_that_names_a_proof_twice_is_a_protocol_error() {
+    let cfg = Calc::with_vars(vec![
+        Var::appvar("MP0001", false, &[1; 4]),
+        Var::appvar("MP0002", false, &[2; 4]),
+        Var::appvar("MP0001", true, &[3; 4]),
+    ]);
+    let e = proofs(cfg).unwrap_err();
+    assert!(matches!(e, Error::Protocol(_)), "{e}");
+    assert_eq!(
+        e.to_string(),
+        "unexpected answer from the calculator: the listing names MP0001 twice"
+    );
 }

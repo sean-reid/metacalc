@@ -14,6 +14,10 @@ pub enum Listed {
     Full,
     NoSize,
     NoType,
+    /// Neither a size nor a type.
+    Neither,
+    /// The archived attribute carries these bytes.
+    ArchivedAs(&'static [u8]),
 }
 
 /// A variable the calculator holds: the bytes of the whole variable, own size word first.
@@ -27,6 +31,8 @@ pub struct Var {
     /// Bytes after the variable in the content packet.
     pub trailing: usize,
     pub listed: Listed,
+    /// The size the listing gives, where the content's length is not it.
+    pub listed_size: Option<u32>,
 }
 
 impl Var {
@@ -42,6 +48,7 @@ impl Var {
             content,
             trailing: 0,
             listed: Listed::Full,
+            listed_size: None,
         }
     }
 
@@ -70,6 +77,12 @@ pub enum Fault {
     DisconnectAfterHeader,
     DisconnectAfterFirstRaw,
     SilentContent,
+    /// An end of transmission where the header is due.
+    EotForHeader,
+    /// A second header where the content is due.
+    SecondHeader,
+    /// The header's attribute of this id carries these bytes.
+    Attr(u16, &'static [u8]),
 }
 
 #[derive(Default)]
@@ -83,6 +96,8 @@ pub struct Fetch {
     pub requested: Vec<String>,
     /// The raw packets each content went out in.
     pub content_raws: Vec<usize>,
+    /// The bytes of the virtual packet a deaf calculator is being sent.
+    deaf_vbuf: Vec<u8>,
 }
 
 impl Calc {
@@ -130,6 +145,22 @@ impl Peer {
         );
     }
 
+    /// Looks at what the sender writes to a calculator that answers nothing.
+    pub(super) fn guard_deaf(&mut self, data: &[u8]) {
+        if !self.cfg.fetch.read_only || !matches!(data[4], 3 | 4) {
+            return;
+        }
+        self.cfg.fetch.deaf_vbuf.extend_from_slice(&data[5..]);
+        let seen = &self.cfg.fetch.deaf_vbuf;
+        if seen.len() >= 6 {
+            let kind = be16(&seen[4..]) as u16;
+            self.guard_read_only(kind);
+        }
+        if data[4] == 4 {
+            self.cfg.fetch.deaf_vbuf.clear();
+        }
+    }
+
     /// The listing's entries for the variables, after the app and the variable of `Calc`.
     pub(super) fn queue_vars(&mut self) {
         for var in self.cfg.fetch.vars.clone() {
@@ -137,13 +168,20 @@ impl Peer {
             name.extend(std::iter::repeat_n(0, self.cfg.pad_listing));
             let name = String::from_utf8(name).unwrap();
             let mut attrs = Vec::new();
-            if var.listed != Listed::NoSize {
-                attrs.push((1, (var.content.len() as u32).to_be_bytes().to_vec()));
+            if !matches!(var.listed, Listed::NoSize | Listed::Neither) {
+                let size = var.listed_size.unwrap_or(var.content.len() as u32);
+                attrs.push((1, size.to_be_bytes().to_vec()));
             }
-            if var.listed != Listed::NoType {
+            if !matches!(var.listed, Listed::NoType | Listed::Neither) {
                 attrs.push((2, vec![0xF0, 0x07, 0x00, var.kind]));
             }
-            attrs.push((3, vec![u8::from(var.archived)]));
+            attrs.push((
+                3,
+                match var.listed {
+                    Listed::ArchivedAs(bytes) => bytes.to_vec(),
+                    _ => vec![u8::from(var.archived)],
+                },
+            ));
             self.queue(0x000A, &header(&name, &attrs));
         }
     }
@@ -203,6 +241,15 @@ impl Peer {
             Some(Fault::NoSizeAttr) => attrs.retain(|(id, _)| *id != 1),
             Some(Fault::OnlySize) => attrs.retain(|(id, _)| *id == 1),
             Some(Fault::HeaderFor(other)) => shown = other.into(),
+            Some(Fault::Attr(id, bytes)) => {
+                for attr in attrs.iter_mut().filter(|a| a.0 == id) {
+                    attr.1 = bytes.to_vec();
+                }
+            }
+            Some(Fault::EotForHeader) => {
+                self.queue(0xDD00, &[]);
+                return;
+            }
             Some(Fault::ErrorForHeader(code)) => {
                 self.queue(0xEE00, &code.to_be_bytes());
                 self.aborted = true;
@@ -238,6 +285,7 @@ impl Peer {
                 self.out.push_back(Out::Disconnect);
             }
             Some(Fault::SilentContent) => {}
+            Some(Fault::SecondHeader) => self.queue(0x000A, &header(&shown, &attrs)),
             _ => {
                 let raws = raw_packets(0x000D, &content, self.cfg.alloc as usize).len();
                 self.cfg.fetch.content_raws.push(raws);
@@ -351,4 +399,40 @@ pub fn expected_file(name: &str, version: u8, archived: bool, data: &[u8]) -> Ve
 /// Bytes that tell their position apart, `len` of them.
 pub fn pattern(len: usize) -> Vec<u8> {
     (0..len).map(|i| (i * 31 + i / 256) as u8).collect()
+}
+
+pub const LISTED: [&str; 6] = ["negotiate", "ping", "params", "negotiate", "ping", "dir"];
+
+pub fn one(name: &str) -> Selection {
+    Selection::One(name.into())
+}
+
+pub fn three() -> Vec<Var> {
+    vec![
+        Var::appvar("MP0001", false, &[1; 6]),
+        Var::appvar("MP0002", true, &[2; 7]),
+        Var::appvar("MP0003", false, &[3; 8]),
+    ]
+}
+
+/// The error a fetch ended with, whatever it had written.
+pub fn failure(o: &Fetched) -> &Error {
+    o.result.as_ref().expect_err("the fetch succeeded")
+}
+
+/// The error of a fetch that wrote nothing to standard output.
+pub fn failed(o: &Fetched) -> &Error {
+    assert_eq!(o.stdout, "");
+    failure(o)
+}
+
+pub fn says(error: &Error, words: &[&str]) {
+    let text = error.to_string();
+    for word in words {
+        assert!(text.contains(word), "{word:?} is not in {text:?}");
+    }
+}
+
+pub fn nothing_written(dir: &TempDir) {
+    assert_eq!(dir.names(), Vec::<String>::new());
 }

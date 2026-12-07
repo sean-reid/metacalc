@@ -3,8 +3,8 @@
 use crate::error::Error;
 use crate::message::{
     ATTR_ARCHIVED, ATTR_VAR_SIZE, ATTR_VAR_TYPE, PARAM_FREE_FLASH, PARAM_PRODUCT_NAME,
-    PARAM_PRODUCT_NUMBER, TYPE_APP, TYPE_APPVAR, be_number, dir_request, param_request,
-    parse_params, parse_var_header, request_to_send_app,
+    PARAM_PRODUCT_NUMBER, TYPE_APP, TYPE_APPVAR, archived_flag, be_number, dir_request,
+    param_request, parse_params, parse_var_header, request_to_send_app,
 };
 use crate::packet::vtype;
 use crate::session::{Session, into_expected};
@@ -104,7 +104,7 @@ pub fn listing<T: Transport, R>(
         let entry = Entry {
             kind: value(ATTR_VAR_TYPE).and_then(|v| v.last().copied()),
             size: value(ATTR_VAR_SIZE).and_then(be_number),
-            archived: value(ATTR_ARCHIVED).is_some_and(|v| v.iter().any(|&b| b != 0)),
+            archived: archived_flag(value(ATTR_ARCHIVED)),
             name: header.name.clone(),
         };
         kept.extend(keep(entry)?);
@@ -154,8 +154,22 @@ fn proof_of(entry: Entry) -> Result<Option<Proof>, Error> {
 }
 
 /// The saved proofs on the calculator, in the order it lists them. The session must have begun.
+/// A listing that names the same proof twice is a protocol error.
 pub fn saved_proofs<T: Transport>(session: &mut Session<T>) -> Result<Vec<Proof>, Error> {
-    listing(session, proof_of)
+    let mut seen: Vec<String> = Vec::new();
+    listing(session, |entry| {
+        let Some(proof) = proof_of(entry)? else {
+            return Ok(None);
+        };
+        if seen.contains(&proof.name) {
+            return Err(Error::Protocol(format!(
+                "the listing names {} twice",
+                proof.name
+            )));
+        }
+        seen.push(proof.name.clone());
+        Ok(Some(proof))
+    })
 }
 
 /// Sends the app and stops after the end of transmission, as the calculator says nothing more.

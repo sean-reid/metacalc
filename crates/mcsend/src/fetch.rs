@@ -5,16 +5,18 @@
 use crate::calculator::{self, Proof};
 use crate::error::Error;
 use crate::message::{
-    ATTR_ARCHIVED, ATTR_VAR_SIZE, ATTR_VERSION, be_number, parse_var_header, request_var,
+    ATTR_ARCHIVED, ATTR_VAR_SIZE, ATTR_VERSION, archived_flag, be_number, parse_var_header,
+    request_var,
 };
 use crate::packet::vtype;
 use crate::session::Session;
 use crate::transport::Transport;
 use std::fs::OpenOptions;
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 /// Which saved proofs to fetch.
+#[derive(Debug, PartialEq, Eq)]
 pub enum Selection {
     One(String),
     All,
@@ -63,8 +65,7 @@ fn unreadable(name: &str) -> impl Fn(Error) -> Error + '_ {
     }
 }
 
-/// Fetches one AppVar on a fresh link, as the listing's end of transmission leaves the
-/// calculator deaf to the next request.
+/// Fetches one AppVar on a fresh link.
 pub fn fetch_variable<T: Transport>(
     session: &mut Session<T>,
     name: &str,
@@ -100,7 +101,7 @@ pub fn fetch_variable<T: Transport>(
             "{name} is {size} bytes, too few for the AppVar's own size word"
         )));
     }
-    let archived = attr(ATTR_ARCHIVED).is_some_and(|v| v.len() == 1 && v[0] != 0);
+    let archived = archived_flag(attr(ATTR_ARCHIVED));
     let version = attr(ATTR_VERSION)
         .filter(|v| v.len() == 4)
         .map_or(0, |v| v[3]);
@@ -140,38 +141,57 @@ pub fn file_of(name: &str, variable: &Variable) -> Result<Vec<u8>, Error> {
 /// Fails unless `dir` is a directory.
 pub fn check_dir(dir: &Path) -> Result<(), Error> {
     if dir.is_dir() {
-        Ok(())
-    } else {
-        Err(Error::File(format!("{}: no such directory", dir.display())))
+        return Ok(());
     }
+    let why = if dir.exists() {
+        "is not a directory"
+    } else {
+        "no such directory"
+    };
+    Err(Error::File(format!("{}: {why}", dir.display())))
 }
 
 fn target(dir: &Path, name: &str) -> PathBuf {
     dir.join(format!("{name}.8xv"))
 }
 
-/// Writes `bytes` to a temporary file in `dir` and renames it to `path`, so a failure leaves
-/// nothing new and keeps whatever `path` held.
-fn write_whole(dir: &Path, name: &str, path: &Path, bytes: &[u8]) -> Result<(), Error> {
-    let failed = |e: std::io::Error| Error::File(format!("{}: {e}", path.display()));
+fn exists(path: &Path) -> Error {
+    Error::File(format!(
+        "{} exists; pass --overwrite to replace it",
+        path.display()
+    ))
+}
+
+/// Writes `bytes` to a temporary file in `dir` and publishes it as `NAME.8xv`, so a failure
+/// leaves nothing new and keeps whatever the target held. Without `overwrite` the target is
+/// never replaced, even by a file that appears while this runs.
+pub fn publish(dir: &Path, name: &str, bytes: &[u8], overwrite: bool) -> Result<(), Error> {
+    let path = target(dir, name);
     let temp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
+    let at = |p: &Path| {
+        let p = p.display().to_string();
+        move |e: std::io::Error| Error::File(format!("{p}: {e}"))
+    };
     let mut handle = OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&temp)
-        .map_err(failed)?;
-    let written = handle
-        .write_all(bytes)
-        .and_then(|()| handle.sync_all())
-        .and_then(|()| {
-            drop(handle);
-            std::fs::rename(&temp, path)
-        });
-    if let Err(e) = written {
-        let _ = std::fs::remove_file(&temp);
-        return Err(failed(e));
-    }
-    Ok(())
+        .map_err(at(&temp))?;
+    let written = handle.write_all(bytes).and_then(|()| handle.sync_all());
+    drop(handle);
+    let result = written.map_err(at(&temp)).and_then(|()| {
+        if overwrite {
+            return std::fs::rename(&temp, &path).map_err(at(&path));
+        }
+        match std::fs::hard_link(&temp, &path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(exists(&path)),
+            Err(_) if std::fs::symlink_metadata(&path).is_ok() => Err(exists(&path)),
+            Err(_) => std::fs::rename(&temp, &path).map_err(at(&path)),
+        }
+    });
+    let _ = std::fs::remove_file(&temp);
+    result
 }
 
 /// Fetches the chosen proofs into `dir`, one file each in the calculator's order, and says on
@@ -201,18 +221,15 @@ pub fn fetch_proofs<T: Transport>(
         for proof in &chosen {
             let path = target(dir, &proof.name);
             if std::fs::symlink_metadata(&path).is_ok() {
-                return Err(Error::File(format!(
-                    "{} exists; pass --overwrite to replace it",
-                    path.display()
-                )));
+                return Err(exists(&path));
             }
         }
     }
     for proof in chosen {
         let variable = fetch_variable(session, &proof.name)?;
         let file = file_of(&proof.name, &variable)?;
+        publish(dir, &proof.name, &file, overwrite)?;
         let path = target(dir, &proof.name);
-        write_whole(dir, &proof.name, &path, &file)?;
         let _ = writeln!(
             out,
             "fetched {}, {} bytes, to {}",

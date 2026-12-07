@@ -30,10 +30,14 @@ pub fn virt(kind: u16, data: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A virtual packet as the raw packets that carry it, each holding at most `max` bytes.
+/// A virtual packet as the raw packets that carry it, each holding at most `max` bytes. A packet
+/// that fills several raw packets exactly ends with an empty one.
 pub fn raw_packets(kind: u16, data: &[u8], max: usize) -> Vec<Vec<u8>> {
     let bytes = virt(kind, data);
-    let chunks: Vec<&[u8]> = bytes.chunks(max).collect();
+    let mut chunks: Vec<&[u8]> = bytes.chunks(max).collect();
+    if bytes.len() > max && bytes.len().is_multiple_of(max) {
+        chunks.push(&[]);
+    }
     let last = chunks.len() - 1;
     chunks
         .iter()
@@ -343,6 +347,7 @@ impl Transport for Peer {
         );
         assert_eq!(be32(data), data.len() - 5, "raw length field");
         if self.deaf && data[4] != 5 {
+            self.guard_deaf(data);
             return Ok(());
         }
         let payload = &data[5..];
