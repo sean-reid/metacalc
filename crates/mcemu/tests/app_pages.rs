@@ -598,6 +598,12 @@ mod try_limits;
 mod try_mark;
 #[path = "app_pages/try_marked.rs"]
 mod try_marked;
+#[path = "app_pages/try_marks_kept.rs"]
+mod try_marks_kept;
+#[path = "app_pages/try_marks_rig.rs"]
+mod try_marks_rig;
+#[path = "app_pages/try_marks_table.rs"]
+mod try_marks_table;
 #[path = "app_pages/try_moves.rs"]
 mod try_moves;
 #[path = "app_pages/try_notices.rs"]

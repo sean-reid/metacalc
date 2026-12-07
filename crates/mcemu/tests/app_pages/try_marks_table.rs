@@ -1,0 +1,220 @@
+//! Try's marks and Aply against the status table the calculator can be in: none, another library's, this library's, and
+//! the saved proof's open under each. The rule is the theorem list's: a theorem is unchecked unless the status table is
+//! this library's and holds a value for it; an unchecked theorem shows "?" and Aply refuses it, a failed one shows the
+//! cross, an axiom has no mark. A saved proof is refused at the open only when a step's theorem is failed in this
+//! library's table. The candidate rows and Aply are the host model's; the model refuses a saved proof on the kernel's
+//! record and not on marks, so the open is judged by the frame's bytes 4 and 5. Each body runs on the stub OS and,
+//! ignored, on the reference OS. The tables that are archived, deleted or written by a check are in try_marks_kept.rs.
+
+use crate::try_marks_kept::{Kept, rig_kept};
+use crate::try_marks_rig::*;
+use mcui::Status;
+
+/// The candidates of the goal on screen.
+pub const ROWS: usize = 9;
+pub const NO: char = '?';
+pub const CROSS: char = '✗';
+pub const THEOREMS_UNCHECKED: [(&str, char); 3] = [("tid", NO), ("tnv", NO), ("tmp", NO)];
+
+/// One table the calculator can hold and what Try does under it.
+pub struct Case<'a> {
+    pub name: &'a str,
+    pub table: Option<Vec<u8>>,
+    /// What the model knows of the statuses: nothing where the table is none or another library's.
+    pub status: Vec<Status>,
+    /// The row Aply is pressed on, and the saved proof applies.
+    pub row: &'a str,
+    /// The notice Aply must give, none when it applies the row.
+    pub refusal: Option<&'a str>,
+    /// The labels the model marks, which the app must mark the same.
+    pub marked: &'a [(&'a str, char)],
+    /// The top kind and the frame's bytes 4 and 5 after Try on the saved proof that applies `row`.
+    pub replay: (u8, u8, u8),
+    /// Where the table is when Try opens.
+    pub kept: Kept,
+}
+
+/// The rows, Aply and the open of the saved proof under `c`; every divergence from the model and the stated bytes is
+/// named, and none means the app does what the rule says.
+pub fn judge(real: bool, c: &Case) {
+    let mut w = rig_kept(real, c.table.as_deref(), &c.status, c.kept);
+    open_try(&mut w);
+    let (marked, rows) = marked(&w);
+    println!("{}: the model marks {marked:?} of {rows} rows", c.name);
+    assert_eq!(rows, ROWS, "{}: the rows of the list", c.name);
+    let marked: Vec<_> = marked.iter().map(|(l, g)| (l.as_str(), *g)).collect();
+    assert_eq!(marked, c.marked, "{}: the model's marks", c.name);
+    let mut faults = Vec::new();
+    for label in rows_that_differ(&mut w) {
+        faults.push(format!("the row `{label}` is not the model's"));
+    }
+    faults.extend(aply_faults(&mut w, c.row, c.refusal));
+    let mut fresh = rig_kept(real, c.table.as_deref(), &c.status, c.kept);
+    faults.extend(replay_faults(&mut fresh, c.row, c.replay));
+    println!("{}: {faults:?}", c.name);
+    assert!(faults.is_empty(), "{}: {faults:?}", c.name);
+}
+
+/// A table of another library: the rows are unchecked, `tid` is refused and the saved proof opens whatever it holds.
+fn foreign(name: &str, table: Vec<u8>) -> Case<'_> {
+    Case {
+        name,
+        table: Some(table),
+        status: Vec::new(),
+        row: "tid",
+        refusal: Some(UNCHECKED),
+        marked: &THEOREMS_UNCHECKED,
+        replay: OPENED,
+        kept: Kept::Ram,
+    }
+}
+
+fn no_table(real: bool) {
+    judge(
+        real,
+        &Case {
+            name: "no table",
+            table: None,
+            status: Vec::new(),
+            row: "tid",
+            refusal: Some(UNCHECKED),
+            marked: &THEOREMS_UNCHECKED,
+            replay: OPENED,
+            kept: Kept::Ram,
+        },
+    );
+}
+
+fn same_count_all_checked(real: bool) {
+    let t = other(lib_len(), 1);
+    judge(real, &foreign("other library, same count, all 1", t));
+}
+
+fn same_count_all_failed(real: bool) {
+    let t = other(lib_len(), 2);
+    judge(real, &foreign("other library, same count, all 2", t));
+}
+
+fn larger_all_checked(real: bool) {
+    let t = other(lib_len() + 40, 1);
+    judge(real, &foreign("other library, larger, all 1", t));
+}
+
+fn larger_all_failed(real: bool) {
+    let t = other(lib_len() + 40, 2);
+    judge(real, &foreign("other library, larger, all 2", t));
+}
+
+fn eight_all_checked(real: bool) {
+    let t = other(8, 1);
+    judge(real, &foreign("other library, 8 assertions, all 1", t));
+}
+
+fn eight_all_failed(real: bool) {
+    let t = other(8, 2);
+    judge(real, &foreign("other library, 8 assertions, all 2", t));
+}
+
+/// This library's table holding `tid` as failed: the row shows the cross, Aply says it failed, and the saved proof
+/// that applies it is refused with the Try screen's own notice.
+fn own_failed(real: bool) {
+    let status = statuses(&[], &["tid"]);
+    judge(
+        real,
+        &Case {
+            name: "own table, tid failed",
+            table: Some(own_of(&status)),
+            status,
+            row: "tid",
+            refusal: Some(FAILED),
+            marked: &[("tid", CROSS), ("tnv", CROSS)],
+            replay: REFUSED,
+            kept: Kept::Ram,
+        },
+    );
+}
+
+/// Controls: this library's table with every row checked, and with `tid` unchecked and `tnv` failed.
+fn all_checked(real: bool) {
+    let status = statuses(&[], &[]);
+    judge(
+        real,
+        &Case {
+            name: "own table, all checked",
+            table: Some(own_of(&status)),
+            status,
+            row: "tid",
+            refusal: None,
+            marked: &[("tnv", CROSS)],
+            replay: OPENED,
+            kept: Kept::Ram,
+        },
+    );
+}
+
+fn one_unchecked(real: bool) {
+    let status = statuses(&["tid"], &["tnv"]);
+    judge(
+        real,
+        &Case {
+            name: "own table, tid unchecked, tnv failed",
+            table: Some(own_of(&status)),
+            status,
+            row: "tid",
+            refusal: Some(UNCHECKED),
+            marked: &[("tid", NO), ("tnv", CROSS)],
+            replay: OPENED,
+            kept: Kept::Ram,
+        },
+    );
+}
+
+/// An axiom has no mark and Aply applies it with no table.
+fn axiom_without_a_table(real: bool) {
+    judge(
+        real,
+        &Case {
+            name: "axiom, no table",
+            table: None,
+            status: Vec::new(),
+            row: "ax-id",
+            refusal: None,
+            marked: &THEOREMS_UNCHECKED,
+            replay: OPENED,
+            kept: Kept::Ram,
+        },
+    );
+}
+
+/// An axiom has no mark and Aply applies it where this library's table holds 0 for it.
+fn axiom_the_table_holds_unchecked(real: bool) {
+    let status = statuses(&["ax-id"], &[]);
+    judge(
+        real,
+        &Case {
+            name: "axiom, own table holds 0",
+            table: Some(own_of(&status)),
+            status,
+            row: "ax-id",
+            refusal: None,
+            marked: &[("tnv", CROSS)],
+            replay: OPENED,
+            kept: Kept::Ram,
+        },
+    );
+}
+
+crate::try_aply::both! {
+    no_table_stub, no_table_real, no_table;
+    same_count_stub, same_count_real, same_count_all_checked;
+    same_count_failed_stub, same_count_failed_real, same_count_all_failed;
+    larger_stub, larger_real, larger_all_checked;
+    larger_failed_stub, larger_failed_real, larger_all_failed;
+    smaller_stub, smaller_real, eight_all_checked;
+    smaller_failed_stub, smaller_failed_real, eight_all_failed;
+    own_failed_stub, own_failed_real, own_failed;
+    axiom_no_table_stub, axiom_no_table_real, axiom_without_a_table;
+    axiom_zero_stub, axiom_zero_real, axiom_the_table_holds_unchecked;
+    control_all_checked_stub, control_all_checked_real, all_checked;
+    control_one_unchecked_stub, control_one_unchecked_real, one_unchecked;
+}
