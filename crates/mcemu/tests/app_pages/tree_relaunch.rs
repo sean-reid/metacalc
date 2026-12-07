@@ -240,7 +240,7 @@ fn leave_and_start_again(how: Leave, case: Case) {
     match &kept {
         Some(bytes) => {
             let (_, log) = appvar(&mut w, &log_name(n)).expect("the log stays");
-            assert_eq!(&log[..bytes.len()], &bytes[..], "{what}: the saved proof");
+            assert_eq!(&log, bytes, "{what}: the saved proof");
         }
         None => assert!(
             appvar(&mut w, &log_name(n)).is_none_or(|(_, log)| log[12..14] == [0, 0]),
