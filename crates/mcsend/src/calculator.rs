@@ -1,4 +1,4 @@
-//! The three operations a send needs: device information, the installed apps, and the transfer.
+//! What a send needs of the calculator: its model, the directory listing, and the transfer.
 
 use crate::error::Error;
 use crate::message::{
@@ -49,30 +49,74 @@ pub fn info<T: Transport>(session: &mut Session<T>) -> Result<Info, Error> {
     })
 }
 
-/// Names of the apps installed on the calculator. The session must have begun.
-pub fn installed_apps<T: Transport>(session: &mut Session<T>) -> Result<Vec<String>, Error> {
+/// Begins the link, asks for the model and refuses any but the TI-84 Plus family.
+pub fn identify<T: Transport>(session: &mut Session<T>) -> Result<Info, Error> {
+    session.begin()?;
+    let info = info(session)?;
+    if info.product != PRODUCT_84_PLUS {
+        let name = if info.name.is_empty() {
+            "an unknown model"
+        } else {
+            &info.name
+        };
+        return Err(Error::WrongModel(format!(
+            "this calculator is {name}; mcsend works with the TI-84 Plus and TI-84 Plus Silver Edition"
+        )));
+    }
+    Ok(info)
+}
+
+/// One entry of the calculator's directory listing.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub name: String,
+    /// The last byte of the type attribute.
+    pub kind: Option<u8>,
+    pub size: Option<u64>,
+    pub archived: bool,
+}
+
+/// Reads the directory listing to its end of transmission and gives each entry to `keep`, which
+/// returns what to remember of it. The session must have begun.
+pub fn listing<T: Transport, R>(
+    session: &mut Session<T>,
+    mut keep: impl FnMut(Entry) -> Result<Option<R>, Error>,
+) -> Result<Vec<R>, Error> {
     session.send_virtual(
         vtype::DIR_REQUEST,
         &dir_request(&[ATTR_VAR_SIZE, ATTR_VAR_TYPE, ATTR_ARCHIVED]),
         &mut |_| {},
     )?;
-    let mut apps = Vec::new();
+    let mut kept = Vec::new();
     loop {
         let packet = session.recv_virtual()?;
         if packet.kind == vtype::EOT {
-            return Ok(apps);
+            return Ok(kept);
         }
         let header = parse_var_header(&into_expected(packet, vtype::VAR_HEADER)?)?;
-        let is_app = header
-            .attrs
-            .iter()
-            .find(|a| a.id == ATTR_VAR_TYPE)
-            .and_then(|a| a.value.as_deref())
-            .is_some_and(|v| v.last() == Some(&TYPE_APP));
-        if is_app {
-            apps.push(header.name);
-        }
+        let value = |id: u16| {
+            header
+                .attrs
+                .iter()
+                .find(|a| a.id == id)
+                .and_then(|a| a.value.as_deref())
+        };
+        let entry = Entry {
+            kind: value(ATTR_VAR_TYPE).and_then(|v| v.last().copied()),
+            size: value(ATTR_VAR_SIZE).and_then(be_number),
+            archived: value(ATTR_ARCHIVED).is_some_and(|v| v.iter().any(|&b| b != 0)),
+            name: header.name.clone(),
+        };
+        kept.extend(keep(entry)?);
     }
+}
+
+/// Names of the apps installed on the calculator. The session must have begun.
+pub fn installed_apps<T: Transport>(session: &mut Session<T>) -> Result<Vec<String>, Error> {
+    listing(
+        session,
+        |e| Ok((e.kind == Some(TYPE_APP)).then_some(e.name)),
+    )
 }
 
 /// Sends the app and stops after the end of transmission, as the calculator says nothing more.
