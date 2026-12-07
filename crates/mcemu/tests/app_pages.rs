@@ -548,6 +548,8 @@ mod tree_rig;
 mod tree_sweep;
 #[path = "app_pages/tree_sweep_ship.rs"]
 mod tree_sweep_ship;
+#[path = "app_pages/tree_wake.rs"]
+mod tree_wake;
 #[path = "app_pages/try_aply.rs"]
 mod try_aply;
 #[path = "app_pages/try_aply_cost.rs"]
