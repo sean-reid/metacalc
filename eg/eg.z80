@@ -249,8 +249,8 @@
 ;                      (0 is 1); a 0 with no finish in progress starts one, and a 1 while one is cut first takes
 ;                      that one back (EG_DONE from the copy taken at its start, every unknown a leaf binds unbound, those of an
 ;                      earlier finished finish included) and then starts, so its result is the one of a first call. The caller calls
-;                      it only with no goal open and nothing refuses it otherwise: with a goal open a later eg_apply writes the tree
-;                      lengths in EG_LENS under the leaves, and the bindings of the finish then point at those bytes.
+;                      it only with no goal open and nothing refuses it otherwise: with a goal open a later eg_apply writes the trees' lengths and heap offsets
+;                      in EG_LENS under the leaves, and the bindings of the finish then point at those bytes.
 ;                      It gives each unbound unknown, lowest id first, a variable of its typecode, which is the
 ;                      typecode of the variable it renames. An unknown tries the theorem's own variables of that typecode in rising index,
 ;                      then the library's other variables of it in rising index, and takes the first that breaks no distinct variable
