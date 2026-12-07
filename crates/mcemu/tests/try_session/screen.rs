@@ -385,15 +385,16 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
     }
 }
 
-/// Main's figures. The enter holds a landing: the stub OS's fill of MCWORK, eg_start's flag and the arity copy are the
-/// terms, and 7,543 more is the landing's resolve of the goal's key, lib_pack on the fixture and the block's reset, not split.
+/// Main's figures. The enter holds a landing: the stub OS's fill of MCWORK, eg_start's flag, the write of ts_lib and the
+/// arity copy are the terms, and 7,543 more is the landing's resolve of the goal's key, lib_pack on the fixture and the block's reset, not split.
 /// The draw, facts, tokens and fm figures differ from main's by what `left` states: tokens and fm are 729 and 1,330
 /// fewer where the builder runs on the data page, facts is 1,391 more, the draw of the fixture's goal is dearer by 7,035
 /// on the stub and 12,919 on the reference OS; none of the four is measured apart.
 const STUB_ACCOUNTS: [Account; 6] = [
-    Account::new(268_214, 300_959, 5)
+    Account::new(268_214, 301_570, 5)
         .moved(MCWORK_FILL)
         .moved(TRY_FLAG_START)
+        .moved(TRY_LIB_STUB)
         .moved(ARITY_COPY)
         .left(7_543),
     Account::new(108_625, 116_685, 4)

@@ -144,29 +144,42 @@ twin!(
     the_scan_costs_what_it_prints_a_step
 );
 
+/// What a step of the scan spends where it asks store_get_own and not store_get: the stub OS's lookup differs from the
+/// reference OS's 338.
+const OWN_STEP_STUB: i32 = 349;
+
 /// The enter's figure is main's with the terms the head adds: the stub OS's create fills MCWORK's 864 more bytes, which the
-/// reference OS's does not, and eg_start's try flag on both.
+/// reference OS's does not, eg_start's try flag on both, the write of ts_lib and the scan's lookups.
 const STUB_SCANS: [(u16, Account, Account); 3] = [
     (
         1,
-        Account::new(4_360, 4_360, 0),
-        Account::new(270_231, 291_237, 1)
+        Account::new(4_360, 4_709, 0).moved(OWN_STEP_STUB),
+        Account::new(270_231, 292_200, 1)
             .moved(MCWORK_FILL)
-            .moved(TRY_FLAG_START),
+            .moved(TRY_FLAG_START)
+            .moved(TRY_LIB_STUB)
+            .moved(OWN_STEP_STUB)
+            .left(3),
     ),
     (
         33,
-        Account::new(139_304, 139_304, 0),
-        Account::new(427_191, 448_197, 1)
+        Account::new(139_304, 150_821, 0).moved(33 * OWN_STEP_STUB),
+        Account::new(427_191, 460_328, 1)
             .moved(MCWORK_FILL)
-            .moved(TRY_FLAG_START),
+            .moved(TRY_FLAG_START)
+            .moved(TRY_LIB_STUB)
+            .moved(33 * OWN_STEP_STUB)
+            .left(3),
     ),
     (
         96,
-        Account::new(404_975, 404_975, 0),
-        Account::new(732_632, 753_638, 1)
+        Account::new(404_975, 438_479, 0).moved(96 * OWN_STEP_STUB),
+        Account::new(732_632, 787_756, 1)
             .moved(MCWORK_FILL)
-            .moved(TRY_FLAG_START),
+            .moved(TRY_FLAG_START)
+            .moved(TRY_LIB_STUB)
+            .moved(96 * OWN_STEP_STUB)
+            .left(3),
     ),
 ];
 const REAL_SCANS: [(u16, Account, Account); 3] = [
