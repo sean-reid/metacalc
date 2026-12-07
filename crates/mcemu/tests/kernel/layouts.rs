@@ -4,7 +4,7 @@ use crate::support::*;
 use mcpack::library::KernelError;
 
 /// The code of a step number in a compressed proof.
-fn step(n: usize) -> String {
+pub fn step(n: usize) -> String {
     let (mut high, last) = ((n - 1) / 20, (n - 1) % 20);
     let mut prefix = Vec::new();
     while high > 0 {

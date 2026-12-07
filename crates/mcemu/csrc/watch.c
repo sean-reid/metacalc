@@ -57,6 +57,7 @@ static int note_write(TilemCalc *calc, dword addr, void *data)
 	r = &w->rec[w->len++];
 	r->clock = calc->z80.clock;
 	r->pc_physical = calc->hw.mem_ltop(calc, w->pc);
+	r->addr_physical = at;
 	r->addr = addr;
 	r->pc = w->pc;
 	r->value = calc->mem[at];

@@ -297,6 +297,8 @@ mod list_wait;
 mod numbers;
 #[path = "common/refs.rs"]
 mod oracle;
+#[path = "common/osvars.rs"]
+mod osvars;
 #[path = "common/page_labels.rs"]
 mod page_labels;
 #[path = "app_pages/patch_cost.rs"]
@@ -478,6 +480,12 @@ mod stubs_scan;
 mod sweep_rig;
 #[path = "app_pages/table.rs"]
 mod table;
+#[path = "app_pages/table_watch.rs"]
+mod table_watch;
+#[path = "app_pages/table_watch_plants.rs"]
+mod table_watch_plants;
+#[path = "app_pages/table_watch_real.rs"]
+mod table_watch_real;
 #[path = "app_pages/theorem_caps.rs"]
 mod theorem_caps;
 #[path = "app_pages/theorem_cases.rs"]
