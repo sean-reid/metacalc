@@ -22,7 +22,8 @@ ${
 $}
 ";
 
-/// The proof of a1i as three groups of one step: ax-mp on goal 0, ax-1 on goal 2, a1i.1 on goal 1.
+/// The proof of a1i as three groups of one step: ax-mp on goal 0, ax-1 on goal 2, a1i.1 on goal 1,
+/// with FFh for the goal on screen, as a proof saved before the finished mark was.
 const BYTES: [u8; 25] = [
     0x4d, 0x43, 0x54, 0x50, 0x01, 0x0d, 0x0c, 0x0b, 0x0a, 0x03, 0x00, 0xff, 0x03, 0x00, 0x2e, 0x04,
     0x80, 0x02, 0x00, 0x82, 0x01, 0x00, 0x81, 0x00, 0x40,
@@ -49,12 +50,83 @@ fn counts(goals: usize, unknowns: usize, heap: usize) -> Counts {
 fn the_log_is_written_byte_for_byte() {
     let cat = catalog(SRC);
     let t = proved(&cat);
-    assert_eq!(t.save(None), BYTES);
+    let mut finished = BYTES;
+    finished[11] = 0xfe;
+    finished[14..16].copy_from_slice(&0x042du16.to_le_bytes());
+    assert_eq!(t.save(None), finished);
     assert_eq!(LIBRARY.to_le_bytes(), [0x0d, 0x0c, 0x0b, 0x0a]);
     let mut on_screen = BYTES;
     on_screen[11] = 1;
     on_screen[14..16].copy_from_slice(&(0x042e - 0xff + 1u16).to_le_bytes());
     assert_eq!(t.save(Some(1)), on_screen);
+}
+
+#[test]
+fn only_a_finished_proof_saves_the_finished_mark() {
+    let cat = catalog(SRC);
+    let mut t = start(&cat, "a1i");
+    assert_eq!(t.save(None)[11], 0xff);
+    t.apply(0, id(&cat, "ax-mp")).unwrap();
+    t.apply(2, id(&cat, "ax-1")).unwrap();
+    assert!(!t.finished());
+    assert_eq!(t.save(None)[11], 0xff);
+    assert_eq!(t.save(Some(1))[11], 1);
+    t.close(1, id(&cat, "a1i.1")).unwrap();
+    assert!(t.finished());
+    assert_eq!(t.save(None)[11], 0xfe);
+    assert_eq!(Trial::saved_finished(&t.save(None)), Some(true));
+    assert_eq!(t.undo(), Ok(1));
+    assert_eq!(t.save(None)[11], 0xff);
+}
+
+#[test]
+fn bytes_saved_with_ff_from_a_finished_proof_save_back_as_fe() {
+    assert_eq!(BYTES[11], 0xff);
+    let (opened, screen) = open(&BYTES).unwrap();
+    assert!(opened.finished());
+    assert_eq!(screen, None);
+    let back = opened.save(screen);
+    assert_eq!(back[11], 0xfe);
+    assert_eq!(back[..11], BYTES[..11]);
+    assert_eq!(back[12..14], BYTES[12..14]);
+    assert_eq!(back[16..], BYTES[16..]);
+    let (again, screen) = open(&back).unwrap();
+    assert_eq!(screen, None);
+    assert_eq!(snapshot(&again), snapshot(&opened));
+}
+
+#[test]
+fn fe_on_a_log_with_goals_open_opens_as_that_log_with_no_goal_on_screen() {
+    let cat = catalog(SRC);
+    let mut part = BYTES[..22].to_vec();
+    part[12] = 2;
+    part[11] = 0xfe;
+    resum(&mut part);
+    let (opened, screen) = open(&part).unwrap();
+    assert_eq!(screen, None);
+    assert!(!opened.finished());
+    let mut direct = start(&cat, "a1i");
+    direct.apply(0, id(&cat, "ax-mp")).unwrap();
+    direct.apply(2, id(&cat, "ax-1")).unwrap();
+    assert_eq!(snapshot(&opened), snapshot(&direct));
+    assert_eq!(opened.save(None)[11], 0xff);
+}
+
+#[test]
+fn the_finished_mark_is_read_from_the_header_alone() {
+    let mark = |byte: u8, len: usize| {
+        let mut bytes = BYTES.to_vec();
+        bytes[11] = byte;
+        bytes.truncate(len);
+        Trial::saved_finished(&bytes)
+    };
+    assert_eq!(mark(0xfe, 25), Some(true));
+    assert_eq!(mark(0xfe, 16), Some(true));
+    assert_eq!(mark(0xfe, 15), None);
+    assert_eq!(mark(0xfe, 0), None);
+    for byte in [0xff, 0x00, 0x5f, 0x60, 0xfd] {
+        assert_eq!(mark(byte, 25), Some(false), "{byte:#x}");
+    }
 }
 
 #[test]
@@ -325,9 +397,10 @@ fn export_from_opened_bytes_writes_what_the_direct_session_writes() {
 }
 
 /// The proof of a1i as two groups: ax-mp on goal 0, then ax-1 on goal 2 and a1i.1 on goal 1
-/// together. The second step of the group has no 80h mark; the sum is 03AEh.
+/// together. The second step of the group has no 80h mark; the goal on screen is FEh, as a
+/// finished proof saves it, and the sum is 03ADh.
 const GROUPED: [u8; 25] = [
-    0x4d, 0x43, 0x54, 0x50, 0x01, 0x0d, 0x0c, 0x0b, 0x0a, 0x03, 0x00, 0xff, 0x03, 0x00, 0xae, 0x03,
+    0x4d, 0x43, 0x54, 0x50, 0x01, 0x0d, 0x0c, 0x0b, 0x0a, 0x03, 0x00, 0xfe, 0x03, 0x00, 0xad, 0x03,
     0x80, 0x02, 0x00, 0x82, 0x01, 0x00, 0x01, 0x00, 0x40,
 ];
 
@@ -339,7 +412,7 @@ fn a_group_of_two_steps_opens_to_the_state_the_direct_path_gave_and_one_undo_tak
         .chain(&GROUPED[16..])
         .map(|&b| u16::from(b))
         .sum();
-    assert_eq!(sum, 0x03ae);
+    assert_eq!(sum, 0x03ad);
     let mut direct = start(&cat, "a1i");
     direct.apply(0, id(&cat, "ax-mp")).unwrap();
     let after_first = snapshot(&direct);
@@ -436,4 +509,20 @@ fn every_refusal_a_replay_can_give_reads_as_a_sentence() {
         Error::Cap(mcedit::Cap::Heap).to_string(),
         "the proof is too large for the calculator: more than 1400 bytes of terms"
     );
+}
+
+#[test]
+fn a_cut_drops_the_whole_last_group_and_says_where_it_began() {
+    let cut = Trial::saved_cut(&GROUPED).unwrap();
+    assert_eq!((cut.goal, cut.close), (2, true));
+    assert_eq!(cut.bytes.len(), 19);
+    assert_eq!(cut.bytes[11], 0xff);
+    assert_eq!(cut.bytes[12..14], [1, 0]);
+    assert_eq!(cut.bytes[16..], GROUPED[16..19]);
+    let (opened, _) = open(&cut.bytes).unwrap();
+    let mut direct = start(&catalog(SRC), "a1i");
+    direct.apply(0, id(&catalog(SRC), "ax-mp")).unwrap();
+    assert_eq!(opened.log(), direct.log());
+    let one = Trial::saved_cut(&cut.bytes).unwrap();
+    assert_eq!((one.bytes.len(), one.goal, one.close), (16, 0, false));
 }

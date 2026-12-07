@@ -33,3 +33,23 @@ fn the_set_never_holds_more_than_sixteen_whichever_way_a_proof_comes_in() {
     set.store(&proof(16));
     assert_eq!(set.iter().count(), 16);
 }
+
+#[test]
+fn the_goal_the_screen_was_on_reads_from_byte_11() {
+    let goal = |byte: u8| {
+        let mut saved = proof(0);
+        saved.bytes[11] = byte;
+        saved.goal()
+    };
+    assert_eq!(goal(0xfe), None);
+    assert_eq!(goal(0xff), None);
+    assert_eq!(goal(95), Some(95));
+    assert_eq!(goal(96), Some(96));
+    assert_eq!(goal(0), Some(0));
+    assert_eq!(goal(0xfd), Some(0xfd));
+    let short = SavedProof {
+        library: 0,
+        bytes: vec![0; 11],
+    };
+    assert_eq!(short.goal(), None);
+}

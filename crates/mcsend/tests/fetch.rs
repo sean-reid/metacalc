@@ -76,6 +76,22 @@ fn a_proof_in_ram_is_written_byte_for_byte() {
 }
 
 #[test]
+fn the_goal_byte_of_a_saved_proof_is_written_as_the_calculator_held_it() {
+    for mark in [0xfe, 0xff] {
+        let mut data = [0u8; 25];
+        data[..5].copy_from_slice(b"MCTP\x01");
+        data[11] = mark;
+        let dir = TempDir::new();
+        let cfg = Calc::with_vars(vec![Var::appvar("MP0008", false, &data)]);
+        let o = fetch(cfg, &Selection::One("MP0008".into()), dir.path(), false);
+        o.result.unwrap();
+        let file = dir.read("MP0008.8xv");
+        assert_eq!(file, expected_file("MP0008", 0, false, &data));
+        assert_eq!(mc8xv::parse(&file).unwrap().data[11], mark);
+    }
+}
+
+#[test]
 fn an_archived_proof_keeps_its_version_and_flag() {
     let dir = TempDir::new();
     let cfg = Calc::with_vars(vec![ram(), archived()]);

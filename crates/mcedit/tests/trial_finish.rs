@@ -3,7 +3,7 @@ mod support;
 use mcedit::oracle::verify_spliced;
 use mcedit::{Catalog, Counts, Error, Finish, MAX_ASSIGNS, Trial};
 use std::rc::Rc;
-use support::{catalog, id, snapshot, start};
+use support::{catalog, forge, id, snapshot, start};
 
 /// Variables of `wff` and the three theorems the finish is tried on. `ax` has two essential
 /// variables joined by a distinct pair, and `axv` closes its hypothesis leaving two unknowns.
@@ -138,6 +138,7 @@ fn a_search_with_no_assignment_ends_with_the_unknowns_unbound() {
     );
     assert_eq!(t.session().store().unbound().collect::<Vec<_>>(), [3, 4]);
     assert!(!t.finished());
+    assert_eq!(t.save(None)[11], 0xff);
     assert_eq!(t.log().len(), 2);
     assert!(t.export().is_err());
 }
@@ -235,4 +236,35 @@ fn a_step_can_stop_before_its_finish_and_leaves_the_unknowns_it_would_bind() {
     assert_eq!(t.session().store().unbound().count(), 2);
     assert!(!t.finished());
     assert_eq!(finished_t(&cat).session().store().unbound().count(), 0);
+}
+
+#[test]
+fn the_last_group_is_cut_off_the_saved_bytes_and_the_goal_it_began_on_comes_back() {
+    let cat = catalog(&src(0));
+    let t = finished_t(&cat);
+    let bytes = t.save(None);
+    assert_eq!(bytes[11], 0xfe);
+    let cut = Trial::saved_cut(&bytes).unwrap();
+    let kept = before_the_finish(&cat, "t", "ax");
+    assert_eq!(cut.bytes, kept.save(None));
+    assert_eq!(cut.bytes[11], 0xff);
+    assert_eq!((cut.goal, cut.close), (1, false));
+    let (opened, _) = Trial::open(cat.clone(), &cut.bytes).unwrap();
+    assert_eq!(snapshot(&opened), snapshot(&kept));
+}
+
+#[test]
+fn a_cut_names_a_close_by_its_last_step_and_refuses_bytes_with_no_group() {
+    let cat = catalog(&src(0));
+    let bytes = forge(&cat, "t", &[(0x80, 0x4000)]);
+    let cut = Trial::saved_cut(&bytes).unwrap();
+    assert_eq!((cut.bytes.len(), cut.goal, cut.close), (16, 0, true));
+    let mut nothing = bytes.clone();
+    nothing[12] = 0;
+    assert_eq!(Trial::saved_cut(&nothing), None);
+    assert_eq!(Trial::saved_cut(&bytes[..bytes.len() - 1]), None);
+    assert_eq!(Trial::saved_cut(&bytes[..15]), None);
+    let mut unmarked = bytes.clone();
+    unmarked[16] = 0;
+    assert_eq!(Trial::saved_cut(&unmarked), None);
 }
