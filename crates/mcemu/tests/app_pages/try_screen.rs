@@ -7,7 +7,7 @@ use crate::list_rig::*;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_exact::exact_key;
-use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE};
+use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE, order};
 use mcemu::{Machine, Stop};
 use mcui::Key;
 use mcui::canvas::STATEMENT_WIDTH;
@@ -548,22 +548,28 @@ fn try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing() {
     }
 }
 
-const FIXTURE_TRY: Account = Account::new(362_253, 388_393, 9, 6)
+const FIXTURE_TRY: Account = Account::new(362_253, 388_426, 9, 6)
+    .moved(order::DRAW)
     .moved(ARITY_COPY)
     .left(20_704);
-const FIXTURE_CLEAR: Account = Account::new(459_327, 470_871, 0, 9).left(11_544);
-const RING_MEDIAN: Account = Account::new(577_568, 618_986, 9, 11)
+const FIXTURE_CLEAR: Account = Account::new(459_327, 470_895, 0, 9)
+    .moved(order::CLEAR)
+    .left(11_544);
+const RING_MEDIAN: Account = Account::new(577_568, 619_019, 9, 11)
+    .moved(order::DRAW)
     .moved(3 * SHAPE_NODE)
     .moved(ARITY_COPY)
     .left(35_655);
-const RING_WORST: Account = Account::new(889_704, 945_369, 9, 16)
+const RING_WORST: Account = Account::new(889_704, 945_402, 9, 16)
+    .moved(order::DRAW)
     .moved(10 * SHAPE_NODE)
     .moved(ARITY_COPY)
     .left(49_139);
 
 /// The same window less handlers and acceptance: main's figure, the head's and the engine calls (main's whole window
 /// is 2,042,441 T-states, 340 ms).
-const ISMND: Account = Account::new(2_009_288, 2_118_006, 9, 29)
+const ISMND: Account = Account::new(2_009_288, 2_118_039, 9, 29)
+    .moved(order::DRAW)
     .moved(36 * SHAPE_NODE)
     .moved(ARITY_COPY)
     .left(99_358);

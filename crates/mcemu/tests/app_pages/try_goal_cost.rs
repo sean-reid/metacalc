@@ -12,7 +12,7 @@ use crate::try_goals::{prepared, steps};
 use crate::try_prefixes::*;
 use crate::try_screen::*;
 use crate::try_sweeps::*;
-use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE};
+use crate::try_views::{ARITY_COPY, Account, SHAPE_NODE, order};
 use mcui::Key;
 
 const MS: f64 = 6000.0;
@@ -188,14 +188,16 @@ const FIXTURE_REPLAYS: [u32; 3] = [430_399, 7_040_526, 14_357_580];
 const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
     (
         1,
-        Account::new(381_543, 430_399, 11, 7)
+        Account::new(381_543, 430_496, 11, 7)
+            .moved(order::LAND_VIEW + order::DRAW)
             .moved(3 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(42_597),
     ),
     (
         4,
-        Account::new(14_127_473, 14_357_580, 23, 55)
+        Account::new(14_127_473, 14_357_677, 23, 56)
+            .moved(order::LAND_VIEW + order::DRAW)
             .moved(64 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(214_223),
@@ -205,14 +207,16 @@ const FIXTURE_USES: [u32; 3] = [380_834, 380_834, 609_781];
 const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
     (
         0,
-        Account::new(348_979, 380_834, 12, 8)
+        Account::new(348_979, 380_776, 12, 8)
+            .moved(order::ENTER + order::DRAW)
             .moved(SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(25_566),
     ),
     (
         1,
-        Account::new(565_561, 609_781, 12, 13)
+        Account::new(565_561, 609_723, 12, 13)
+            .moved(order::ENTER + order::DRAW)
             .moved(6 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(37_386),
@@ -223,14 +227,16 @@ const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
     (
         43,
         // main's 966,102 is the branch's tip at 9d1e90ec, before the landing's busy mark, not a measurement of main
-        Account::new(966_102, 981_056, 15, 18)
+        Account::new(966_102, 981_153, 15, 18)
+            .moved(order::LAND_VIEW + order::DRAW)
             .moved(2 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(7_812),
     ),
     (
         155,
-        Account::new(13_069_091, 13_139_003, 71, 240)
+        Account::new(13_069_091, 13_139_100, 71, 240)
+            .moved(order::LAND_VIEW + order::DRAW)
             .moved(5 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(48_555),
@@ -240,14 +246,16 @@ const RING_USES: [u32; 3] = [501_203, 1_806_251, 2_434_960];
 const RING_USES_EXACT: [(usize, Account); 2] = [
     (
         56,
-        Account::new(457_408, 501_203, 12, 11)
+        Account::new(457_408, 501_145, 12, 11)
+            .moved(order::ENTER + order::DRAW)
             .moved(3 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(37_288),
     ),
     (
         63,
-        Account::new(2_272_175, 2_434_960, 12, 33)
+        Account::new(2_272_175, 2_434_902, 12, 33)
+            .moved(order::ENTER + order::DRAW)
             .moved(41 * SHAPE_NODE)
             .moved(ARITY_COPY)
             .left(152_136),
