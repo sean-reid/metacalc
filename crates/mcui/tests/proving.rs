@@ -249,16 +249,16 @@ fn the_tree_jumps_to_an_open_goal_that_is_not_next() {
 }
 
 #[test]
-fn auto_proves_a_goal_that_one_assertion_settles() {
+fn an_assertion_that_settles_a_goal_finishes_the_proof() {
     let mut p = Prover::new(proving_bytes(), "alid");
-    p.keys(&[F3]);
+    p.aply("ax-5");
     p.finished();
     p.keys(&[F4]);
     assert_eq!(at(&p.ui).open, 1);
-    p.keys(&[F3]);
+    p.aply("ax-5");
     p.finished();
     let mut p = Prover::new(proving_bytes(), "foo");
-    p.keys(&[F3]);
+    p.hyp(1);
     p.finished();
 }
 
@@ -319,32 +319,6 @@ fn undo_with_nothing_done_is_refused() {
     ui.press_settled(F4);
     assert_eq!(notice(&ui), "Undo");
     check(&ui, "proving-notice-nothing-to-undo");
-}
-
-#[test]
-fn auto_that_finds_nothing_or_meets_unknowns_is_refused() {
-    let mut ui = prove(&proving_bytes(), "a1i");
-    ui.press_settled(F3);
-    assert_eq!(notice(&ui), "Auto");
-    check(&ui, "proving-notice-auto-nothing");
-    ui.press_settled(Clear);
-    select(&mut ui, "ax-mp");
-    press(&mut ui, &[F1, F3]);
-    assert_eq!(notice(&ui), "Auto");
-    press(&mut ui, &[Clear, F4, F3]);
-    assert_eq!(notice(&ui), "Auto");
-}
-
-#[test]
-fn auto_on_a_goal_with_unknowns_says_so() {
-    let mut ui = prove(&proving_bytes(), "mpd");
-    select(&mut ui, "ax-mp");
-    ui.press_settled(F1);
-    select(&mut ui, "a2i");
-    ui.press_settled(F1);
-    ui.press_settled(F3);
-    assert_eq!(notice(&ui), "Auto");
-    check(&ui, "proving-notice-auto-unknowns");
 }
 
 #[test]
@@ -427,7 +401,7 @@ fn the_hyp_key_collapses_the_list_again() {
 #[test]
 fn a_finished_proof_names_itself_and_only_undo_and_tree_remain() {
     let mut p = Prover::new(proving_bytes(), "alid");
-    p.keys(&[F3]);
+    p.aply("ax-5");
     p.keys(&[F1, F2, F3]);
     p.finished();
     p.keys(&[F5]);
@@ -835,47 +809,6 @@ fn a_rejected_theorem_is_listed_for_a_goal_it_matches_and_refused_on_aply() {
         ui.press_settled(F1);
         assert_eq!(matches!(ui.state(), State::Notice { .. }), refused);
     }
-}
-
-#[test]
-fn auto_does_not_use_a_rejected_theorem() {
-    let mut sound = prove(&proving_bytes(), "ta1");
-    press(&mut sound, &[F3]);
-    assert!(at(&sound).finished);
-    let mut ui = prove(&support::rejected_proving_bytes(), "ta1");
-    press(&mut ui, &[F3]);
-    assert!(matches!(ui.state(), State::Notice { .. }));
-    press(&mut ui, &[Clear]);
-    assert_eq!(
-        (at(&ui).finished, at(&ui).steps, at(&ui).open),
-        (false, 0, 1)
-    );
-    press(&mut ui, &[F4]);
-    assert!(
-        matches!(ui.state(), State::Notice { .. }),
-        "nothing to undo"
-    );
-    press(&mut ui, &[Clear]);
-    assert_eq!(at(&ui).steps, 0);
-}
-
-const TWO_ROUTES: &str = "
-${ a1b.1 $e |- ph $. a1b $p |- ( ps -> ph ) $= wph wps a1b.1 a1i $. $}
-${ tb.1 $e |- ph $. tb $p |- ( ps -> ph ) $= wph wps tb.1 a1i $. $}
-";
-
-#[test]
-fn auto_finds_the_route_that_avoids_a_rejected_theorem() {
-    let src = format!("{}{TWO_ROUTES}", support::LOGIC);
-    let sound = support::pack_all(&support::db(&src)).unwrap();
-    let alid = index_of(&sound, "alid") as u16;
-    let bytes = support::refreshed(support::patch_reference(&sound, "a1i", 0, alid));
-    let mut ui = prove(&bytes, "tb");
-    press(&mut ui, &[F3]);
-    assert!(at(&ui).finished);
-    let saved = ui.saved_proofs().next().unwrap().clone();
-    let mut again = ui_over(bytes, &[], &[]);
-    assert_eq!(again.restore_proof(saved), Ok(()));
 }
 
 #[test]

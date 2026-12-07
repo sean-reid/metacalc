@@ -253,31 +253,29 @@ fn main() {
     s.select("mpd");
     s.press(&[Key::F1, Key::F5]);
     s.shot("33-proving-syl-tree");
-    s.press(&[Key::Clear, Key::F3]);
-    s.shot("34-proving-auto-refused");
 
     s.theorem(0, "ax-mp");
     s.press(&[Key::F4]);
-    s.shot("35-proving-axiom-refused");
+    s.shot("34-proving-axiom-refused");
 
     s.ui = calculator(&libdir, &stages, first * 6 / 10);
     s.home();
     s.press(&[Key::F2]);
-    s.shot("36-checking-prop-start");
+    s.shot("35-checking-prop-start");
     for _ in 0..20 {
         s.ui.step_check();
     }
-    s.shot("37-checking-prop-midway");
+    s.shot("36-checking-prop-midway");
     s.press(&[Key::F1]);
-    s.shot("38-checking-paused-libraries");
+    s.shot("37-checking-paused-libraries");
     s.press(&[Key::F2]);
     s.check_all();
-    s.shot("39-checking-prop-finished");
+    s.shot("38-checking-prop-finished");
     s.press(&[Key::Clear]);
-    s.shot("40-checking-finished-libraries");
+    s.shot("39-checking-finished-libraries");
     s.ui = calculator(&libdir, &stages, total * 6 / 10);
     s.press(&[Key::Down, Key::Down, Key::F2]);
-    s.shot("41-checking-ring-with-failure");
+    s.shot("40-checking-ring-with-failure");
 
     s.theorem(0, "id");
     s.press(&[Key::F4]);
@@ -285,21 +283,21 @@ fn main() {
         s.select(label);
         s.press(&[Key::F1]);
     }
-    s.shot("42-proving-id-finished");
+    s.shot("41-proving-id-finished");
     s.press(&[Key::F5]);
-    s.shot("43-proving-id-tree");
+    s.shot("42-proving-id-tree");
     s.press(&[Key::F5, Key::F4]);
-    s.shot("44-proving-id-after-undo");
+    s.shot("43-proving-id-after-undo");
 
     s.ui = calculator(&libdir, &stages, 0);
     s.home();
     s.press(&[Key::F2]);
     s.ui.begin_reading();
-    s.shot("45-checking-ring-reading-start");
+    s.shot("44-checking-ring-reading-start");
     for _ in 0..14 {
         s.ui.read_chunk();
     }
-    s.shot("46-checking-ring-reading-midway");
+    s.shot("45-checking-ring-reading-midway");
     while !matches!(
         s.ui.state(),
         State::Checking {
@@ -309,5 +307,5 @@ fn main() {
     ) {
         s.ui.read_chunk();
     }
-    s.shot("47-checking-ring-reading-last-chunk");
+    s.shot("46-checking-ring-reading-last-chunk");
 }

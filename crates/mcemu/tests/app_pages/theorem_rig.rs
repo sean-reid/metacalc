@@ -693,7 +693,6 @@ pub use crate::realos::calculator_model;
 pub fn own_model(ui: &mut mcui::Ui) {
     ui.set_search(true);
     ui.set_finish(true);
-    ui.set_auto(true);
     ui.set_tree(true);
     ui.set_lagging(false);
 }

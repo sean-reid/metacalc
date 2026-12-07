@@ -211,7 +211,6 @@ fn a_goal_that_is_a_bare_unknown_has_nothing_to_apply() {
     let bytes = t.save(None);
     assert_eq!(t.apply(1, id(&cat, "ax-1")), Err(Error::BareUnknown));
     assert_eq!(t.apply(1, id(&cat, "axv")), Err(Error::BareUnknown));
-    assert_eq!(t.auto(1, || false), Err(Error::BareUnknown));
     assert_eq!(t.candidates(1, 10), Ok(Candidates::Unconstrained));
     assert_eq!(t.save(None), bytes);
     assert_eq!(snapshot(&t), before);
@@ -267,25 +266,6 @@ fn an_unknown_no_variable_fits_stays_and_the_proof_is_not_finished() {
     let bytes = t.save(None);
     assert_eq!(t.undo(), Ok(1));
     assert_eq!(t.save(None).len(), bytes.len() - 3);
-}
-
-#[test]
-fn a_step_inside_auto_obeys_the_distinct_variable_rules() {
-    let cat = catalog(DV);
-    let mut bad = start(&cat, "bad");
-    // ax-5 is the only provable assertion before the theorem, and applying it breaks a rule
-    let run = bad.auto(0, || false).unwrap();
-    assert_eq!(run.outcome, mcedit::AutoOutcome::Nothing);
-    assert_eq!(run.attempts, 1);
-    let mut ok = start(&cat, "ok");
-    let run = ok.auto(0, || false).unwrap();
-    assert_eq!(
-        run.outcome,
-        mcedit::AutoOutcome::Found(vec![mcedit::Step {
-            goal: 0,
-            act: mcedit::Act::Apply(id(&cat, "ax-5"))
-        }])
-    );
 }
 
 #[test]

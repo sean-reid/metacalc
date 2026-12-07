@@ -3,8 +3,11 @@
 
 mod support;
 
+use mcedit::{Act, Catalog, Step, Trial};
+use mcpack::library;
+use mcpack::mm::{self, Grammar};
 use mcui::Key::*;
-use mcui::Ui;
+use mcui::{SavedProof, Ui};
 use support::kit::{
     TWO_STEPS, at, kept, marked, marks, notice, offered, pack, refused, select, steps_of, summed,
     try_open,
@@ -66,23 +69,23 @@ fn restoring_a_saved_proof_gives_the_same_screen_goal_and_undo() {
     assert!(fresh.frame() == ui.frame());
 }
 
-#[test]
-fn one_undo_takes_back_a_whole_auto() {
-    let mut ui = ui_over(pack(&format!("{LOGIC}{TWO_STEPS}")), &[], &[]);
-    try_open(&mut ui, "tt");
-    let start = ui.frame();
-    press(&mut ui, &[F3]);
-    let now = at(&ui);
-    assert_eq!((now.steps, now.open, now.finished), (2, 0, true));
-    assert_eq!(kept(&ui).len(), 1);
-    press(&mut ui, &[F4]);
-    let now = at(&ui);
-    assert_eq!(
-        (now.steps, now.open, now.finished, now.goal),
-        (0, 1, false, Some(0))
-    );
-    assert!(ui.frame() == start);
-    assert_eq!(kept(&ui), []);
+/// The saved form of `tt` with both applications of `axs` done as one group.
+fn two_step_group(bytes: &[u8]) -> SavedProof {
+    let text = library::export_accepted(bytes).unwrap().text;
+    let db = mm::parse(text.into_bytes()).unwrap();
+    let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
+    let crc = u32::from_le_bytes(bytes[4..8].try_into().unwrap());
+    let mut trial = Trial::start(Catalog::new(&db, &grammar, crc), db.find("tt").unwrap()).unwrap();
+    let axs = db.find("axs").unwrap();
+    let step = |goal| Step {
+        goal,
+        act: Act::Apply(axs),
+    };
+    trial.group(&[step(0), step(1)]).unwrap();
+    SavedProof {
+        library: 0,
+        bytes: trial.save(Some(0)),
+    }
 }
 
 #[test]
@@ -91,8 +94,7 @@ fn a_restored_two_step_group_goes_with_one_undo() {
     let mut ui = ui_over(bytes.clone(), &[], &[]);
     try_open(&mut ui, "tt");
     let start = ui.frame();
-    press(&mut ui, &[F3]);
-    let saved = kept(&ui).remove(0);
+    let saved = two_step_group(&bytes);
     let marks: Vec<u8> = steps_of(&saved).iter().map(|s| s.0 & 0x80).collect();
     assert_eq!(marks, [0x80, 0], "one group of two steps");
 
@@ -101,7 +103,6 @@ fn a_restored_two_step_group_goes_with_one_undo() {
     try_open(&mut fresh, "tt");
     let now = at(&fresh);
     assert_eq!((now.steps, now.open, now.finished), (2, 0, true));
-    assert!(fresh.frame() == ui.frame());
     press(&mut fresh, &[F4]);
     let now = at(&fresh);
     assert_eq!(
@@ -287,30 +288,6 @@ fn an_axiom_is_never_barred_whatever_its_status() {
     select(&mut ui, "ax-mp");
     ui.press_settled(F1);
     assert_eq!((at(&ui).steps, at(&ui).open), (1, 2));
-}
-
-#[test]
-fn auto_does_not_use_an_unchecked_or_a_failed_assertion_and_finds_the_route_around() {
-    let mut open_ui = ui_over(marks(), &[], &[]);
-    try_open(&mut open_ui, "tg2");
-    press(&mut open_ui, &[F3]);
-    let first: Vec<u16> = steps_of(&kept(&open_ui)[0]).iter().map(|s| s.1).collect();
-    let bytes = marks();
-    let number = |l: &str| index_of(&bytes, l) as u16;
-    assert_eq!(
-        first,
-        [number("a1f"), number("a1f")],
-        "with all checked the first in order is used"
-    );
-
-    let mut ui = marked();
-    try_open(&mut ui, "tg2");
-    press(&mut ui, &[F3]);
-    let now = at(&ui);
-    assert_eq!((now.steps, now.open, now.finished), (2, 0, true));
-    let used: Vec<u16> = steps_of(&kept(&ui)[0]).iter().map(|s| s.1).collect();
-    assert_eq!(used, [number("a1k"), number("a1k")]);
-    check_frame(&ui.frame(), "proving-auto-found");
 }
 
 #[test]

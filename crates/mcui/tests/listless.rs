@@ -1,4 +1,4 @@
-//! The proving screen with the candidate search, Apply and Auto switched off, which is how the
+//! The proving screen with the candidate search and Apply switched off, which is how the
 //! calculator's screen behaves until those exist.
 
 mod support;
@@ -96,13 +96,12 @@ fn a_switched_off_screen_moves_with_the_arrows() {
 }
 
 #[test]
-fn apply_and_auto_say_they_are_not_available() {
+fn apply_says_it_is_not_available() {
     let mut ui = opened(proving_bytes(), "a1i");
     let look = |key: Key, title: &str, name: &str| (key, title.to_string(), name.to_string());
     let cases = [
         look(Enter, "Apply", "proving-listless-apply"),
         look(F1, "Apply", "proving-listless-apply"),
-        look(F3, "Auto", "proving-listless-auto"),
     ];
     for (key, title, name) in &cases {
         refused(&mut ui, &[*key], title, "Not available yet", Some(name));
@@ -144,7 +143,9 @@ fn the_hyps_view_moves_uses_and_gives_the_same_notices() {
     refused(&mut ui, &[Enter], "Use", "No match", None);
     refused(&mut ui, &[F1], "Use", "No match", None);
     assert_eq!(at(&ui).view, View::Hyps);
-    refused(&mut ui, &[F3], "Auto", "Not available yet", None);
+    let before = ui.frame();
+    ui.press_settled(F3);
+    assert!(ui.frame() == before, "the third key does nothing");
     assert_eq!(at(&ui).view, View::Hyps);
     ui.press_settled(F5);
     assert_eq!(at(&ui).view, View::Tree);

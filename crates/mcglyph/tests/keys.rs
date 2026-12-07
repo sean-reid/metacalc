@@ -1,8 +1,8 @@
 use mcglyph::Font;
 
-const LABELS: [&str; 20] = [
+const LABELS: [&str; 19] = [
     "Open", "Run", "Info", "Find", "Kind", "Try", "Sect", "Fold", "Dist", "Why", "Up", "Thm",
-    "Aply", "Use", "Hyp", "Auto", "Undo", "Tree", "Go", "Stop",
+    "Aply", "Use", "Hyp", "Undo", "Tree", "Go", "Stop",
 ];
 
 /// Letters that need more than three columns to read apart from their neighbours.
@@ -68,7 +68,7 @@ fn every_key_label_is_within_sixteen_pixels() {
 #[test]
 fn a_four_letter_word_without_a_wide_letter_is_at_most_fifteen_pixels() {
     for word in [
-        "Open", "Find", "Kind", "Fold", "Dist", "Aply", "Auto", "Undo", "Tree",
+        "Open", "Find", "Kind", "Fold", "Dist", "Aply", "Undo", "Tree",
     ] {
         assert!(keys().text_width(word) <= 15, "{word}");
     }

@@ -1,7 +1,7 @@
 mod support;
 
 use mcedit::oracle::{End, Failure, Unfinished, drive, drive_with, verify_spliced};
-use mcedit::{AutoOrder, AutoOutcome, Cap, Catalog, Counts, Finish, GoalId, MAX_ASSIGNS, Trial};
+use mcedit::{Cap, Catalog, Counts, Finish, MAX_ASSIGNS, Trial};
 use mcpack::library;
 use mcpack::mm::{self, Grammar};
 use std::sync::OnceLock;
@@ -31,15 +31,6 @@ struct Entry {
     closed_otherwise: usize,
 }
 
-#[derive(Default)]
-struct AutoStats {
-    goals: usize,
-    found: usize,
-    nothing: usize,
-    stopped: usize,
-    attempts: usize,
-}
-
 struct Lib {
     name: &'static str,
     /// Theorems whose own proof the reference check accepts.
@@ -47,8 +38,6 @@ struct Lib {
     skipped: usize,
     verified: usize,
     failures: Vec<String>,
-    candidate_order: AutoStats,
-    database_order: AutoStats,
 }
 
 fn dir() -> String {
@@ -66,19 +55,11 @@ fn run(name: &'static str) -> Lib {
         skipped: 0,
         verified: 0,
         failures: Vec::new(),
-        candidate_order: AutoStats::default(),
-        database_order: AutoStats::default(),
     };
     let started = Instant::now();
     for theorem in db.theorems() {
         let label = db.stmt(theorem).label.clone();
-        let mut measured = (AutoStats::default(), AutoStats::default());
-        let driven = if name == "ring" {
-            drive_with(&cat, theorem, |t, goal| auto_both(t, goal, &mut measured))
-        } else {
-            drive(&cat, theorem)
-        };
-        let driven = match driven {
+        let driven = match drive(&cat, theorem) {
             Ok(d) => d,
             Err(Failure::Original(_)) => {
                 lib.skipped += 1;
@@ -89,16 +70,6 @@ fn run(name: &'static str) -> Lib {
                 continue;
             }
         };
-        for (to, from) in [
-            (&mut lib.candidate_order, &measured.0),
-            (&mut lib.database_order, &measured.1),
-        ] {
-            to.goals += from.goals;
-            to.found += from.found;
-            to.nothing += from.nothing;
-            to.stopped += from.stopped;
-            to.attempts += from.attempts;
-        }
         let mut passed = false;
         let bytes = driven.trial.save(None);
         match Trial::open(cat.clone(), &bytes) {
@@ -149,27 +120,6 @@ fn run(name: &'static str) -> Lib {
         started.elapsed()
     );
     lib
-}
-
-/// Auto in both orders on a goal with no unknown, leaving the trial as it was.
-fn auto_both(t: &mut Trial, goal: GoalId, stats: &mut (AutoStats, AutoStats)) {
-    let term = t.session().goal(goal).unwrap().term;
-    if !t.session().store().is_ground(term) {
-        return;
-    }
-    for (order, to) in [
-        (AutoOrder::Candidates, &mut stats.0),
-        (AutoOrder::Database, &mut stats.1),
-    ] {
-        let run = t.auto_ordered(goal, order, || false).unwrap();
-        to.goals += 1;
-        to.attempts += run.attempts;
-        match run.outcome {
-            AutoOutcome::Found(_) => to.found += 1,
-            AutoOutcome::Nothing => to.nothing += 1,
-            AutoOutcome::Stopped => to.stopped += 1,
-        }
-    }
 }
 
 fn libs() -> &'static [Lib] {
@@ -475,22 +425,4 @@ fn goals_unknowns_and_heap_bytes_stay_under_the_caps() {
             "{name}"
         );
     }
-}
-
-#[test]
-#[ignore = "needs the exported libraries; run through scripts/require-tests.sh"]
-fn auto_finds_more_in_candidate_order_than_in_database_order() {
-    let r = lib("ring");
-    for (order, a) in [
-        ("candidate", &r.candidate_order),
-        ("database", &r.database_order),
-    ] {
-        println!(
-            "auto, {order} order, on every goal with no unknown in ring: {} goals, found {}, nothing {}, stopped {}, {} attempts",
-            a.goals, a.found, a.nothing, a.stopped, a.attempts
-        );
-    }
-    let key = |a: &AutoStats| (a.goals, a.found, a.nothing, a.stopped, a.attempts);
-    assert_eq!(key(&r.candidate_order), (7651, 2848, 101, 4702, 2718673));
-    assert_eq!(key(&r.database_order), (7651, 835, 99, 6717, 3416810));
 }

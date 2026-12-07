@@ -103,7 +103,6 @@ fn a_goal_past_192_bytes_draws_an_ellipsis_and_no_list_and_the_keys_work() {
 fn a_tree_row_past_192_bytes_is_the_ellipsis_row_on_the_calculators_model() {
     let mut ui = opened_on(4, |ui| {
         ui.set_finish(false);
-        ui.set_auto(false);
     });
     assert_eq!(ui.goal_term_bytes(), Some(193));
     ui.press_settled(F5);
@@ -111,7 +110,6 @@ fn a_tree_row_past_192_bytes_is_the_ellipsis_row_on_the_calculators_model() {
     check_frame(&ui.frame(), "proving-calc-tree-term-past-192");
     let mut fits = opened_on(3, |ui| {
         ui.set_finish(false);
-        ui.set_auto(false);
     });
     assert_eq!(fits.goal_term_bytes(), Some(190));
     fits.press_settled(F5);

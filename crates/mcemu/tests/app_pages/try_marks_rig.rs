@@ -82,7 +82,6 @@ pub fn table_value(bytes: &[u8], i: usize) -> u8 {
 pub fn model_on(ui: &mut mcui::Ui) {
     ui.set_search(true);
     ui.set_finish(false);
-    ui.set_auto(false);
     ui.set_tree(true);
     ui.set_lagging(true);
 }

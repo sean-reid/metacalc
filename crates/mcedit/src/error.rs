@@ -40,8 +40,6 @@ pub enum Error {
     Distinct(Vec<Violation>),
     /// The goal is a bare unknown, which nothing can be applied to.
     BareUnknown,
-    /// Auto needs a goal with no unknown in it.
-    HasUnknowns,
     /// The assertion is one the caller bars.
     Barred,
     /// Saved log bytes that cannot be opened.
@@ -135,7 +133,6 @@ impl fmt::Display for Error {
             ),
             Error::Distinct(v) => write!(f, "it breaks {} distinct variable rules", v.len()),
             Error::BareUnknown => f.write_str("the goal is an unknown, which nothing applies to"),
-            Error::HasUnknowns => f.write_str("the goal still holds an unknown"),
             Error::Barred => f.write_str("the assertion is one this proof may not use"),
             Error::Saved(why) => write!(f, "the saved proof does not open: {why}"),
             Error::Corrupt => f.write_str("the proof's state is damaged"),
