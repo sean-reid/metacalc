@@ -2,11 +2,11 @@
 
 A Metamath proof verifier and interactive proof editor for the monochrome TI-84 Plus Silver Edition.
 
-metacalc has two halves. A desktop tool extracts a dependency-complete subset of a Metamath database such as set.mm and packs it into a compact binary library. A check app on the calculator reads that library from flash and runs every proof through its own kernel; an app that browses theorems and reads their proofs is there, and a proving screen lists the theorems that fit a goal and takes Aply, Use and Undo.
+On the calculator you browse a library of theorems, read how each one is proved, check every proof with the app's own kernel, and prove theorems yourself step by step. The libraries are parts of [set.mm](https://github.com/metamath/set.mm): propositional calculus, predicate calculus and ring theory. `mcpack`, a desktop tool, extracts them with everything they depend on.
 
-## Status
+## Install
 
-Early development. The desktop tool parses, verifies and packs Metamath databases, and signed apps run the proof kernel over a whole library on the calculator.
+You need a TI-84 Plus Silver Edition, its USB cable, and macOS or Linux. [Installing](https://sean-reid.github.io/metacalc/guide/install.html) has the one command to run, and [Getting started](https://sean-reid.github.io/metacalc/guide/getting-started.html) goes on from there.
 
 ## Build
 
@@ -26,3 +26,5 @@ cargo run --release -p mcpack -- verify "$(sh scripts/fetch-setmm.sh)"
 ## Licence
 
 MIT. Library data extracted from set.mm stays under set.mm's CC0 dedication.
+
+metacalc is not affiliated with or endorsed by Texas Instruments.
