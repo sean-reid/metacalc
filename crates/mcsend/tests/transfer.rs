@@ -10,6 +10,9 @@ use mcsend::progress::Progress;
 use mcsend::session::Session;
 use mcsend::tifile::App;
 use mcsend::transfer::{Sent, transfer};
+use std::cell::RefCell;
+use std::io::Write;
+use std::rc::Rc;
 use std::time::Duration;
 
 struct Outcome {
@@ -17,14 +20,36 @@ struct Outcome {
     peer: Peer,
     stdout: String,
     progress: String,
+    /// Both streams in the order they were written.
+    printed: String,
+}
+
+#[derive(Default)]
+struct Tee {
+    own: Vec<u8>,
+    all: Rc<RefCell<Vec<u8>>>,
+}
+
+impl Write for Tee {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        self.all.borrow_mut().extend_from_slice(data);
+        self.own.write(data)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 fn run(cfg: Calc, timeout: u64, pages: &[Vec<u8>]) -> Outcome {
     let file = build_8xk("metacalc", pages, 0x73, 0x24, Signature::Valid);
     let app = App::parse(&file).unwrap();
     let mut peer = Peer::new(cfg);
-    let mut out = Vec::new();
-    let mut shown = Vec::new();
+    let mut out = Tee::default();
+    let mut shown = Tee {
+        all: out.all.clone(),
+        ..Tee::default()
+    };
     let result = {
         let mut session = Session::new(&mut peer, Duration::from_secs(timeout));
         let mut progress = Progress::new(&mut shown, false, app.page_count());
@@ -33,8 +58,9 @@ fn run(cfg: Calc, timeout: u64, pages: &[Vec<u8>]) -> Outcome {
     Outcome {
         result,
         peer,
-        stdout: String::from_utf8(out).unwrap(),
-        progress: String::from_utf8(shown).unwrap(),
+        printed: String::from_utf8(out.all.take()).unwrap(),
+        stdout: String::from_utf8(out.own).unwrap(),
+        progress: String::from_utf8(shown.own).unwrap(),
     }
 }
 
@@ -546,4 +572,102 @@ fn a_calculator_gone_at_the_reconnect_before_the_send_gets_no_app_and_no_replug_
     let err = o.result.unwrap_err();
     assert!(matches!(err, Error::Disconnected), "{err}");
     assert!(!err.to_string().contains("replug"));
+}
+
+fn flash_calc(free: Option<u64>) -> Calc {
+    Calc {
+        flash: free,
+        ..Calc::default()
+    }
+}
+
+#[test]
+fn an_app_one_page_over_the_free_flash_is_warned_about_before_the_first_page_and_still_sent() {
+    let free = 3 * PAGE as u64 - 1;
+    let o = run(flash_calc(Some(free)), 120, &sample_pages(3, 100));
+    assert!(o.stdout.contains("needs 48 KB of flash"), "{}", o.stdout);
+    assert!(o.stdout.contains("47 KB free"), "{}", o.stdout);
+    assert!(o.stdout.contains("Mem Mgmt/Del"), "{}", o.stdout);
+    assert!(
+        o.printed.find("needs").unwrap() < o.printed.find("page 1 of 3 sent").unwrap(),
+        "{}",
+        o.printed
+    );
+    assert!(o.peer.events.contains(&"content"));
+    assert_eq!(o.result.unwrap(), Sent::Confirmed);
+}
+
+#[test]
+fn an_app_already_installed_gets_no_warning_as_nothing_is_sent() {
+    let cfg = Calc {
+        apps: vec!["metacalc".into()],
+        ..flash_calc(Some(PAGE as u64))
+    };
+    let o = run(cfg, 120, &sample_pages(3, 100));
+    assert!(!o.stdout.contains("needs"), "{}", o.stdout);
+    assert!(matches!(o.result, Err(Error::Duplicate(_))));
+}
+
+#[test]
+fn an_app_that_exactly_fits_the_free_flash_gets_no_warning() {
+    let o = run(
+        flash_calc(Some(3 * PAGE as u64)),
+        120,
+        &sample_pages(3, 100),
+    );
+    assert!(!o.stdout.contains("needs"), "{}", o.stdout);
+    assert_eq!(o.stdout.lines().count(), 2, "{}", o.stdout);
+    assert_eq!(o.result.unwrap(), Sent::Confirmed);
+}
+
+#[test]
+fn a_calculator_that_gives_no_flash_figure_gets_no_warning_and_no_figure_is_printed() {
+    let o = run(flash_calc(None), 120, &sample_pages(3, 100));
+    assert!(
+        o.stdout.starts_with("found TI-84 Plus Silver Edition\n"),
+        "{}",
+        o.stdout
+    );
+    assert!(!o.stdout.contains("needs"), "{}", o.stdout);
+    assert_eq!(o.result.unwrap(), Sent::Confirmed);
+}
+
+#[test]
+fn a_refusal_after_the_warning_repeats_both_figures() {
+    let cfg = Calc {
+        refuse_rts: Some(0x000E),
+        ..flash_calc(Some(2 * PAGE as u64))
+    };
+    let o = run(cfg, 120, &sample_pages(3, 100));
+    assert!(o.stdout.contains("needs 48 KB"), "{}", o.stdout);
+    let err = o.result.unwrap_err();
+    assert!(
+        matches!(
+            err.root(),
+            Error::Refused {
+                code: 0x000E,
+                short: Some((48, 32)),
+                ..
+            }
+        ),
+        "{err}"
+    );
+    let text = err.to_string();
+    assert!(
+        text.contains("48 KB") && text.contains("32 KB free"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_refusal_of_an_app_that_fits_repeats_no_figures() {
+    let cfg = Calc {
+        refuse_rts: Some(0x000E),
+        ..flash_calc(Some(4 * PAGE as u64))
+    };
+    let text = run(cfg, 120, &sample_pages(3, 100))
+        .result
+        .unwrap_err()
+        .to_string();
+    assert!(!text.contains("KB"), "{text}");
 }
