@@ -41,6 +41,7 @@ pub mod vtype {
     pub const DIR_REQUEST: u16 = 0x0009;
     pub const VAR_HEADER: u16 = 0x000A;
     pub const REQUEST_TO_SEND: u16 = 0x000B;
+    pub const VAR_REQUEST: u16 = 0x000C;
     pub const VAR_CONTENT: u16 = 0x000D;
     pub const MODE_ACK: u16 = 0x0012;
     pub const DATA_ACK: u16 = 0xAA00;

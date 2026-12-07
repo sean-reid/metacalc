@@ -3,8 +3,8 @@
 use crate::error::Error;
 use crate::message::{
     ATTR_ARCHIVED, ATTR_VAR_SIZE, ATTR_VAR_TYPE, PARAM_FREE_FLASH, PARAM_PRODUCT_NAME,
-    PARAM_PRODUCT_NUMBER, TYPE_APP, be_number, dir_request, param_request, parse_params,
-    parse_var_header, request_to_send_app,
+    PARAM_PRODUCT_NUMBER, TYPE_APP, TYPE_APPVAR, be_number, dir_request, param_request,
+    parse_params, parse_var_header, request_to_send_app,
 };
 use crate::packet::vtype;
 use crate::session::{Session, into_expected};
@@ -117,6 +117,45 @@ pub fn installed_apps<T: Transport>(session: &mut Session<T>) -> Result<Vec<Stri
         session,
         |e| Ok((e.kind == Some(TYPE_APP)).then_some(e.name)),
     )
+}
+
+/// A saved proof as the listing gives it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Proof {
+    pub name: String,
+    pub size: u64,
+    pub archived: bool,
+}
+
+/// Whether `name` is MP and four upper-case hex digits.
+pub fn is_proof_name(name: &str) -> bool {
+    name.strip_prefix("MP").is_some_and(|digits| {
+        digits.len() == 4
+            && digits
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'A'..=b'F').contains(&b))
+    })
+}
+
+fn proof_of(entry: Entry) -> Result<Option<Proof>, Error> {
+    if !is_proof_name(&entry.name) {
+        return Ok(None);
+    }
+    let missing =
+        |what: &str| Error::Protocol(format!("the listing gives no {what} for {}", entry.name));
+    match entry.kind.ok_or_else(|| missing("type"))? {
+        TYPE_APPVAR => Ok(Some(Proof {
+            size: entry.size.ok_or_else(|| missing("size"))?,
+            archived: entry.archived,
+            name: entry.name,
+        })),
+        _ => Ok(None),
+    }
+}
+
+/// The saved proofs on the calculator, in the order it lists them. The session must have begun.
+pub fn saved_proofs<T: Transport>(session: &mut Session<T>) -> Result<Vec<Proof>, Error> {
+    listing(session, proof_of)
 }
 
 /// Sends the app and stops after the end of transmission, as the calculator says nothing more.

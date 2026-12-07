@@ -10,6 +10,9 @@ use mcsend::transport::Transport;
 use std::collections::VecDeque;
 use std::time::Duration;
 
+mod fetch;
+pub use fetch::*;
+
 pub const ACK: [u8; 2] = [0xE0, 0x00];
 pub const PAGE: usize = 0x4000;
 
@@ -76,6 +79,7 @@ pub struct Calc {
     pub fail_reconnect: Option<usize>,
     /// How many listings after the send still lack the app, as while it installs.
     pub slow_install: usize,
+    pub fetch: Fetch,
 }
 
 /// The calculator keeps the sender waiting for the acknowledgement of content packet `at`:
@@ -120,6 +124,7 @@ impl Default for Calc {
             refuse_rts: None,
             fail_reconnect: None,
             slow_install: 0,
+            fetch: Fetch::default(),
         }
     }
 }
@@ -200,6 +205,7 @@ impl Peer {
     }
 
     fn dispatch(&mut self, kind: u16, data: Vec<u8>) {
+        self.guard_read_only(kind);
         assert!(
             self.mode_set || kind == 0x0001,
             "virtual packet {kind:#06x} before the ping set the mode"
@@ -267,10 +273,12 @@ impl Peer {
                     h.extend_from_slice(&[0, 3, 0, 0, 1, u8::from(kind == 0x24)]);
                     self.queue(0x000A, &h);
                 }
+                self.queue_vars();
                 self.queue(0xDD00, &[]);
                 // A TI-84 Plus Silver Edition on OS 2.43 answers nothing after a listing.
                 self.deaf = true;
             }
+            0x000C => self.var_request(data),
             0x000B => {
                 self.events.push("rts");
                 assert_eq!(data[0], 0, "folder length");
