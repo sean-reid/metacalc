@@ -14,8 +14,9 @@
 ; byte 4 is 0 before the enter, 1 once the session is open and settled, 2 while a saved proof or an Undo replays, 3 while
 ; it replays with the busy mark up and 4 for a notice this screen draws itself, byte 5 then its text; byte 5 the goal on screen, FFh for none; byte 6 the view, 0
 ; Candidates, 1 Hyps or 2 Tree; byte 7 the hypothesis under the cursor and byte 8 the first one shown; byte 9 the rows the
-; goal takes, which every draw writes and the cursor's page reads; bytes 10 and 11 the log's length before the open grew
-; it, which the replay's failure cuts it back to, and in a settled Tree frame byte 10 the rows of the window still to draw and byte 11 1 while the key row shows Go, else 0;
+; goal takes, which the full draw of the Candidates and Hyps views writes and the cursor's page reads; bytes 10 and 11 the log's
+; length before the open grew it, which the replay's failure cuts it back to (written by te_saved, 0 in a fresh frame), and in a
+; settled Tree frame byte 10 the rows of the window still to draw and byte 11 1 while the key row shows Go, else 0;
 ; byte 12 the candidate under the cursor and byte 13 the first candidate shown, 0 at every landing; byte 14 the row under the
 ; Tree view's cursor and byte 15 the first row it shows. Position only: the derived state is the engine's,
 ; kept in MCWORK, and every draw and key finds MCWORK and the log again with ts_find and uses the addresses at once.
@@ -45,8 +46,9 @@
 ; A status a reader call answers and the status of ts_find or eg_log_start are the enter's, which the shell shows as
 ; the error notice.
 ;
-; Key (screen_try_key.inc): CLEAR in the Hyps view goes back to Candidates, else closes the session with ts_close and
-; pops, the log cut to its steps and a proof with none leaving no AppVar. F2 switches the view, and the arrows move the
+; Key (screen_try_key.inc): CLEAR in the Hyps and Tree views goes back to Candidates; in the Candidates view it closes the
+; session with ts_close and pops, the log cut to its steps and a proof with none leaving no AppVar. F2 switches between
+; Candidates and Hyps and does nothing in the Tree view, and the arrows move the
 ; hypothesis cursor in the Hyps view, the candidate cursor in the Candidates view (within the rows found so far) and the row
 ; cursor of the Tree view (within its rows), each redrawing only when the cursor moved. An arrow reaches 28 bytes of stack on
 ; the stub OS and 42 on the reference OS. While

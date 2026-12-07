@@ -4,8 +4,8 @@
 ;
 ; In: A = the key, HL = the frame. Out: A = SCR_STAY, SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_POP.
 ; Destroys every register but IY.
-;   CLEAR       the Hyps view goes back to Candidates; Candidates closes the session and pops.
-;   F2          the other view, with a goal on screen.
+;   CLEAR       the Hyps and Tree views go back to Candidates; Candidates closes the session and pops.
+;   F2          Candidates and Hyps switch, with a goal on screen; the Tree view stays.
 ;   arrows      in the Tree view screen_try_tree_move.inc's. Else the cursor of the view moves one row (Up, Down) or a page of
 ;               5 less the goal's rows (Left, Right), kept inside the rows (the hypotheses, whose count comes from eg_hyp, or the candidates found so far, the block's
 ;               CB_COUNT) and the first shown moved to show it, one routine (tya_go) over the frame's cursor byte and the byte

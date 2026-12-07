@@ -2,16 +2,18 @@
 ; drawn in parts since a row of the tree costs up to 0.8 s.
 ;
 ; Frame: byte 6 is 2, byte 14 the row under the cursor and byte 15 the first row shown, 6 rows at most. Byte 10 holds the rows
-; of the window that still lack their formula, bit i for the row i places under the first shown; it is read by this view alone
-; (the log's length that bytes 10 and 11 hold is read in a replay's frame, never in a settled one). The full draw, the idle call
-; and the arrows' scrolls (screen_try_tree_move.inc) write it, CLEAR (tyk_clear) and every landing, Undo among them (tyk_undo, through
-; tyu_land), set it to 0, and it is 0 in the other views. Byte 11 is 1 while the key row shows Go, else 0: the full draw and the
-; arrows write it and a landing sets it to 0. It is the log's length too (see above), read only in a replay's frame.
+; of the window that still lack their formula, bit i for the row i places under the first shown; a settled frame's byte 10 is read by
+; this view alone (the log's length that bytes 10 and 11 hold is read in a replay's frame). Writers of byte 10: the full draw (ttd,
+; 0 and then the rows it drew), the idle call (ty_tree, the bit it takes cleared), the arrows' scrolls (trv_scroll,
+; screen_try_tree_move.inc), tyk_clear (0), tyu_land (0, so every landing), the start of Undo's replay (screen_try_step.inc, 0)
+; and te_saved (the low byte of the log's length). Byte 11 is 1 while the key row shows Go, else 0. Writers of byte 11: the full
+; draw (ttd), the arrows (tyk_tree_arrow, trv_keys), tyu_land and the start of Undo's replay (0), and te_saved (the high byte).
+; A fresh frame holds 0 in both, te_started writing neither; CLEAR leaves byte 11 alone.
 ;
 ; The full draw is the key's frame: the title with the busy mark in place of "N open", every shown row's mark at x = 1 + 3 *
 ; min(depth, 8), the cursor's row inverted, the keys, the formulas blank, and byte 10 set to the rows it drew. Its only engine
 ; calls are eg_counts and eg_row, one for each row, which gives the row's depth and standing. It does not need a goal on screen
-; and leaves frame byte 9 alone, which the Candidates view's full draw writes before anything reads it.
+; and leaves frame byte 9 alone, which the full draw of the Candidates and Hyps views writes before anything reads it.
 ; An idle call with a bit set in byte 10 (try_idle, ty_tree) takes the lowest, clears it and stores the patch TYP_TREE + the
 ; row for the draw, which clears that row and draws it again with its formula as try_hyp_row draws a hypothesis, the cursor's
 ; row inverted again; the patch of the last bit adds TYP_TREE_TITLE, which draws the title again as the scan's patch does: the

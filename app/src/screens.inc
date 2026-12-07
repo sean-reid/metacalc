@@ -28,9 +28,9 @@
 ;                   10 the first display row shown, 11 to 13 the parent's place from 1 (0 none; ENTER and RIGHT
 ;                   write the node they leave, LEFT and F2 write FFFFFFh, not known until the find has run),
 ;                   14 the node's index among its parent's subgoals, 15 the subgoal a Left came from
-;   KIND_TRY        byte 1 the stage, bytes 2 and 3 the assertion, 4 1 once the session is open, 5 the goal on screen
+;   KIND_TRY        byte 1 the stage, bytes 2 and 3 the assertion, 4 0 to 4 as screen_try.inc gives them, 5 the goal on screen
 ;                   (FFh for none), 6 the view (0 Candidates, 1 Hyps, 2 Tree), 7 the hypothesis under the cursor, 8 the
-;                   first one shown, 9 the rows the goal takes, which each draw writes, 10 and 11 the log's length
+;                   first one shown, 9 the rows the goal takes, which the Candidates and Hyps views' full draw writes, 10 and 11 the log's length
 ;                   before the open (a Tree frame: 10 the rows still to draw, 11 1 while the key row shows Go), 12 the
 ;                   candidate under the cursor, 13 the first shown, 14 the Tree view's cursor row, 15 its first row shown
 ;
