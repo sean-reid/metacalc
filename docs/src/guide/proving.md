@@ -90,11 +90,11 @@ A question mark marks a goal that is open. A check mark marks one that is finish
 
 The up and down arrows move the cursor a row. The left and right arrows move it a page, which is six rows.
 
-Press the up arrow to move to ⊢ ?0, then `ENTER`, the key under Go. Go is on the key row only when the cursor is on a goal that is open.
+Press the up arrow to move to ⊢ ?0, then `ENTER` or `Y=`, the key under Go. Go is on the key row only when the cursor is on a goal that is open.
 
 ![The Try screen for a1i with 2 open: the goal ⊢ ?0, hyps: 1, and the words not known yet in place of the rows.](proving/tree-go.png)
 
-Go takes you back to the list with that goal in front. It adds no step to the proof, so you can prove the goals in any order. Press `WINDOW`, the key under Hyp, and `ENTER`, the key under Use, to close this goal with hypothesis 1. Then press `GRAPH` again.
+Go takes you back to the list with that goal in front. It adds no step to the proof, so you can prove the goals in any order. Press `WINDOW`, the key under Hyp, then `ENTER` or `Y=`, the key under Use, to close this goal with hypothesis 1. Then press `GRAPH` again.
 
 ![The Tree view of a1i with 1 open: the goal ⊢ φ with a check mark, and ⊢ (φ → (ψ → φ)) with a question mark and selected.](proving/tree-closed.png)
 
