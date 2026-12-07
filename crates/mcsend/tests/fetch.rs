@@ -114,27 +114,34 @@ fn a_content_over_1024_bytes_comes_whole_in_several_raw_packets() {
 
 #[test]
 fn a_content_that_fills_whole_raw_packets_comes_whole() {
-    for (alloc, content_len, raws) in [
-        (0xFA, 994, 5),
-        (0xFA, 244, 1),
-        (0x400, 2042, 3),
-        (0x400, 1018, 1),
+    for (alloc, content_len, full, empty) in [
+        (0xFA, 994, 4, 5),
+        (0xFA, 244, 1, 1),
+        (0x400, 2042, 2, 3),
+        (0x400, 1018, 1, 1),
     ] {
         assert_eq!((6 + content_len) % alloc, 0);
-        let dir = TempDir::new();
-        let data = pattern(content_len - 2);
-        let cfg = Calc {
-            alloc: alloc as u32,
-            ..Calc::with_vars(vec![Var::appvar("MP00A0", false, &data)])
-        };
-        let o = fetch(cfg, &Selection::One("MP00A0".into()), dir.path(), false);
-        o.result.unwrap();
-        assert_eq!(o.peer.content_raws(), [raws], "raw packets at {alloc:#x}");
-        assert_eq!(dir.names(), ["MP00A0.8xv"]);
-        assert_eq!(
-            dir.read("MP00A0.8xv"),
-            expected_file("MP00A0", 0, false, &data)
-        );
+        for (empty_last_raw, raws) in [(false, full), (true, empty)] {
+            let dir = TempDir::new();
+            let data = pattern(content_len - 2);
+            let cfg = Calc {
+                alloc: alloc as u32,
+                empty_last_raw,
+                ..Calc::with_vars(vec![Var::appvar("MP00A0", false, &data)])
+            };
+            let o = fetch(cfg, &Selection::One("MP00A0".into()), dir.path(), false);
+            o.result.unwrap();
+            assert_eq!(
+                o.peer.content_raws(),
+                [raws],
+                "raw packets at {alloc:#x}, empty last {empty_last_raw}"
+            );
+            assert_eq!(dir.names(), ["MP00A0.8xv"]);
+            assert_eq!(
+                dir.read("MP00A0.8xv"),
+                expected_file("MP00A0", 0, false, &data)
+            );
+        }
     }
 }
 

@@ -63,15 +63,20 @@ fn an_archived_attribute_of_2_bytes_writes_a_file_flagged_ram() {
 
 #[test]
 fn a_version_attribute_of_1_byte_writes_a_file_of_version_0() {
-    let dir = TempDir::new();
-    let cfg = Calc::with_vars(three()).failing("MP0002", Fault::Attr(8, &[7]));
-    let o = fetch(cfg, &one("MP0002"), dir.path(), false);
-    o.result.unwrap();
-    assert_eq!(dir.names(), ["MP0002.8xv"]);
-    assert_eq!(
-        dir.read("MP0002.8xv"),
-        expected_file("MP0002", 0, true, &[2; 7])
-    );
+    let mut vars = three();
+    vars[1].version = 3;
+    for (fault, version) in [(Some(Fault::Attr(8, &[7])), 0), (None, 3)] {
+        let dir = TempDir::new();
+        let mut cfg = Calc::with_vars(vars.clone());
+        cfg.fetch.fault = fault.map(|f| ("MP0002".to_string(), f));
+        let o = fetch(cfg, &one("MP0002"), dir.path(), false);
+        o.result.unwrap();
+        assert_eq!(dir.names(), ["MP0002.8xv"]);
+        assert_eq!(
+            dir.read("MP0002.8xv"),
+            expected_file("MP0002", version, true, &[2; 7])
+        );
+    }
 }
 
 #[test]

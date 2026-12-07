@@ -97,7 +97,7 @@ pub struct Fetch {
     /// The raw packets each content went out in.
     pub content_raws: Vec<usize>,
     /// The bytes of the virtual packet a deaf calculator is being sent.
-    deaf_vbuf: Vec<u8>,
+    pub(super) deaf_vbuf: Vec<u8>,
 }
 
 impl Calc {
@@ -272,7 +272,12 @@ impl Peer {
             }
             Some(Fault::DisconnectAfterHeader) => self.out.push_back(Out::Disconnect),
             Some(Fault::DisconnectAfterFirstRaw) => {
-                let mut packets = raw_packets(0x000D, &content, self.cfg.alloc as usize);
+                let mut packets = raw_packets(
+                    0x000D,
+                    &content,
+                    self.cfg.alloc as usize,
+                    self.cfg.empty_last_raw,
+                );
                 assert!(
                     packets.len() > 1,
                     "the content must span several raw packets"
@@ -287,7 +292,13 @@ impl Peer {
             Some(Fault::SilentContent) => {}
             Some(Fault::SecondHeader) => self.queue(0x000A, &header(&shown, &attrs)),
             _ => {
-                let raws = raw_packets(0x000D, &content, self.cfg.alloc as usize).len();
+                let raws = raw_packets(
+                    0x000D,
+                    &content,
+                    self.cfg.alloc as usize,
+                    self.cfg.empty_last_raw,
+                )
+                .len();
                 self.cfg.fetch.content_raws.push(raws);
                 self.queue(0x000D, &content);
             }
