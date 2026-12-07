@@ -6,7 +6,7 @@ The five keys under the screen are printed `Y=`, `WINDOW`, `ZOOM`, `TRACE` and `
 
 ## Libraries
 
-When you start the app you see the libraries, and prop is selected.
+When you start the app you see the libraries, and prop is selected. Starting it erases anything you drew on the graph screen. Your variables and Y= functions stay.
 
 ![The Libraries screen: prop, pred and ring each marked with a question mark, My proofs with 0, and the keys Open, Run and Info.](getting-started/libraries.png)
 
@@ -80,7 +80,7 @@ Then it checks one assertion after another.
 
 ![The check screen partway: Checking, 384/779 in the title, a bar about half full, the label jca, 0 failed, ON pauses and the key Stop.](getting-started/check-partway.png)
 
-The label is the assertion being checked. Press `ON`, or `Y=`, the key under Stop, to pause. At 779/779 the screen reads All checked.
+The label is the assertion being checked. Press `ON`, or `Y=`, the key under Stop, to pause. At 779/779 the screen reads All checked. That means the calculator went through the proof of every theorem in prop and accepted each one. Axioms and definitions have no proof, so they are taken as given and count as checked.
 
 ![The check screen when finished: All checked, 779/779, a full bar, 0 failed and the key Done.](getting-started/check-done.png)
 
