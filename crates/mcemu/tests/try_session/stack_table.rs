@@ -347,36 +347,44 @@ pub const TABLE: &[Row] = &[
             (40, "os[entry>try,try>entry]"),
         ],
     ),
-];
-
-/// Entries of the Tree view measured on the stub OS alone: the reference OS's figures wait for the ROM. The row is the name, how many
-/// times the scenarios call it, the bytes and the routines at the deepest write.
-pub const STUB_ONLY: &[(&str, usize, u16, &str)] = &[
-    ("key, F2 in the Tree view", 1, 8, "try:try_key[entry>try]"),
-    ("key, F5 closes the Tree", 1, 8, "try:try_key[entry>try]"),
+    (
+        "key, F2 in the Tree view",
+        1,
+        [(8, "try:try_key[entry>try]"), (8, "try:try_key[entry>try]")],
+    ),
+    (
+        "key, F5 closes the Tree",
+        1,
+        [(8, "try:try_key[entry>try]"), (8, "try:try_key[entry>try]")],
+    ),
     (
         "key, Go on a row that is not open",
         1,
-        26,
-        "os[entry>try,try>entry]",
+        [
+            (26, "os[entry>try,try>entry]"),
+            (40, "os[entry>try,try>entry]"),
+        ],
     ),
     (
         "key, CLEAR in the Tree view",
         1,
-        8,
-        "try:try_key[entry>try]",
+        [(8, "try:try_key[entry>try]"), (8, "try:try_key[entry>try]")],
     ),
     (
         "key, arrow a page in the Tree view",
         1,
-        28,
-        "os[entry>try,try>entry]",
+        [
+            (28, "os[entry>try,try>entry]"),
+            (42, "os[entry>try,try>entry]"),
+        ],
     ),
     (
         "draw, a page in the Tree view",
         1,
-        30,
-        "os[entry>try,try>entry]",
+        [
+            (30, "os[entry>try,try>entry]"),
+            (44, "os[entry>try,try>entry]"),
+        ],
     ),
 ];
 
@@ -403,13 +411,7 @@ fn measure(real: bool) {
         );
         let want = match TABLE.iter().find(|r| r.0 == e.name) {
             Some(row) => row.2[usize::from(real)],
-            None => {
-                let only = STUB_ONLY
-                    .iter()
-                    .find(|r| !real && r.0 == e.name)
-                    .expect("a row for the entry");
-                (only.2, only.3)
-            }
+            None => panic!("{}: a row for the entry", e.name),
         };
         assert_eq!(depth(&e.back), want.0, "{}: bytes", e.name);
         assert_eq!(
@@ -454,10 +456,7 @@ fn measure(real: bool) {
             }
         }
     }
-    let mut counts: Vec<(&str, usize)> = TABLE.iter().map(|r| (r.0, r.1)).collect();
-    if !real {
-        counts.extend(STUB_ONLY.iter().map(|r| (r.0, r.1)));
-    }
+    let counts: Vec<(&str, usize)> = TABLE.iter().map(|r| (r.0, r.1)).collect();
     let got: Vec<(&str, usize)> = counts
         .iter()
         .map(|(n, _)| (*n, seen.get(*n).copied().unwrap_or(0)))
