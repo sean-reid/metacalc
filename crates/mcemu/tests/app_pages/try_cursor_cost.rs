@@ -21,17 +21,22 @@ use mcui::Key;
 
 /// What the moves measured, less handlers and their acceptance: the key's routine and the draw, then the blit, for the first
 /// move inside the page, a scroll by a row (two rows shifted and one drawn) and by a page (the list drawn again).
-const IN_PAGE: (u32, u32) = (21_763, 22_664);
+/// To the blit, from 21,763, 80,209 and 172,227: the rig's status table adds 959, 3,860 and 8,909 (the key's lookups walk
+/// one more entry of the OS's symbol table); the Z80 adds 0 inside the page and 418 for each row a draw states, 1 for the
+/// scroll by a row and 4 for the page.
+const IN_PAGE: (u32, u32) = (22_722, 22_664);
 /// The scroll by a page draws the list again, and the rows it draws are the ones section order puts there: 3,072 more
 /// than main's 169,155 to the blit. The scroll by a row draws the fifth row, g3 here and g4 on main (s1 now leads the
 /// list and main had it after g5), 24 fewer than main's 80,233: a row's draw follows its text.
-const SCROLL_ROW: (u32, u32) = (80_209, 40_126);
-const SCROLL_PAGE: (u32, u32) = (172_227, 40_126);
+const SCROLL_ROW: (u32, u32) = (84_487, 40_126);
+const SCROLL_PAGE: (u32, u32) = (182_808, 40_126);
 /// The idle calls that find a row inside the window, from the call's entry to the end of the blit, for the first four rows.
 /// The first row of `s1` is the first slice's, which also puts the mark up and draws the title, 28,934 more than main's
 /// 158,343; main found it after the slices that skipped the 200 rules of another root. The other three are the calls
 /// that find the next rows: 5,313, 5,334 and 5,334 more than main's 140,428, 164,667 and 184,921.
-const ARRIVALS: [u32; 4] = [187_277, 145_741, 170_001, 190_255];
+/// From 187,277, 145,741, 170,001 and 190,255: the rig's status table adds 4,945, 3,917, 3,955 and 3,993, the Z80 418 to
+/// each (the row's lookup of 338 and ty_status).
+const ARRIVALS: [u32; 4] = [192_640, 150_076, 174_374, 194_666];
 
 /// A window's account: the T-states to the blit's entry and the blit's, less handlers and their acceptance, and the engine
 /// calls.

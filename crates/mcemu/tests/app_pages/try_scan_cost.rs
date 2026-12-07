@@ -342,14 +342,17 @@ pub fn ring_landings() -> Vec<Landing> {
 /// 0.58 million of the 1.89 million, and the 1,337 entries below the bound that are not hits cost main the rest, about
 /// 1,000 each against 101 or 187 now. Calls, main's 185, 262 and 276 against 150, 214 and 214, fall for the same reason:
 /// a call buys 256 units, which is 256 entries when they are skipped or refused and 32 when they are compared.
-const RING_FIRST: [u32; 3] = [339_187, 1_465_330, 1_494_970];
+///
+/// The first row's median is 339,187 less the rig's status table and the Z80: the table adds 6,066 (one more entry in the OS's
+/// symbol table for each lookup, create and delete in the window) and the Z80 418, the row's lookup of 338 and ty_status.
+const RING_FIRST: [u32; 3] = [345_671, 1_465_330, 1_511_318];
 const RING_WHOLE: [u32; 3] = [18_989_091, 37_095_750, 42_107_113];
 const RING_LONGEST: [u32; 3] = [177_021, 443_956, 661_143];
 const RING_CALLS: [u32; 3] = [150, 214, 214];
 /// raleqbi1dv step 1, the median goal: first row, whole list, idle calls and longest call. Main's were 233,005,
 /// 20,878,293, 166 and 223,248; the account is above, the longest call is 5,595 over main's, of which 5,305 is the
 /// reads of the run starts every call makes.
-const RALEQBI1DV: (u32, u32, usize, u32) = (763_876, 18_989_091, 148, 228_843);
+const RALEQBI1DV: (u32, u32, usize, u32) = (776_974, 18_989_091, 148, 228_843);
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
@@ -486,40 +489,43 @@ const WORST: [(&str, usize); 32] = [
 ];
 
 /// What the scan costs for each of `WORST`: the landing's blit to the first row's, the idle calls to it, the longest of
-/// them, and the whole list. Pinned from the printed figures as (theorem, step, first row, calls, longest, whole).
+/// them, and the whole list. Pinned from the printed figures as (theorem, step, first row, calls, longest, whole). Each first row
+/// is 12,680 to 38,996 more than before the rig planted a status table, a whole list 14,977 to 417,196 more, the longest
+/// call 1,111 to 1,150 more. The Z80 adds 418 for each row the list draws: 418 to a first row, 1,254 to a whole list of three
+/// rows and 1,672 to one of four (mp2b's two rows 836), and nothing to a call that draws none.
 const WORST_COSTS: [(&str, usize, u32, usize, u32, u32); 32] = [
-    ("onprc", 3, 2_654_563, 24, 153_732, 20_471_570),
+    ("onprc", 3, 2_687_665, 24, 153_732, 20_699_308),
     ("rngdir", 43, 3_633_601, 17, 322_113, 43_351_228),
-    ("tfrlem13", 3, 2_049_343, 18, 168_186, 21_602_982),
-    ("tfrlem5", 11, 3_621_477, 17, 418_264, 40_022_933),
+    ("tfrlem13", 3, 2_075_091, 18, 168_186, 21_832_805),
+    ("tfrlem5", 11, 3_660_891, 17, 418_264, 40_441_383),
     ("o2timesd", 37, 2_348_476, 15, 249_119, 31_434_780),
-    ("cbvraldva2", 0, 2_019_302, 16, 214_763, 21_376_271),
+    ("cbvraldva2", 0, 2_041_830, 16, 214_763, 21_376_271),
     ("caovdirg", 0, 2_357_219, 14, 237_324, 33_578_950),
-    ("axc11rv", 0, 1_985_130, 15, 180_955, 23_251_036),
-    ("grpinvalem", 0, 1_683_895, 12, 226_206, 40_260_340),
-    ("grpinva", 0, 1_712_267, 12, 238_529, 46_329_560),
-    ("grpinvid1", 7, 1_781_173, 11, 236_840, 30_635_390),
-    ("00id", 3, 1_688_420, 11, 206_643, 28_112_468),
-    ("tfrlem11", 56, 1_734_328, 11, 191_276, 32_471_496),
-    ("riota2f", 5, 1_567_103, 11, 168_135, 29_077_527),
-    ("riota2df", 0, 1_536_490, 11, 180_220, 33_665_475),
-    ("eqfnfv", 0, 1_542_031, 11, 165_833, 27_525_500),
-    ("ringcomlem", 10, 921_443, 8, 169_539, 19_469_522),
-    ("grpinvf", 0, 851_194, 8, 141_817, 16_020_963),
-    ("mgmidcl", 6, 935_079, 8, 200_798, 19_610_908),
-    ("mgmlrid", 7, 935_434, 8, 200_798, 19_611_727),
-    ("ringgrpd", 0, 895_828, 8, 164_369, 17_813_319),
-    ("grpinva", 43, 887_821, 8, 184_789, 25_984_154),
-    ("grpinvalem", 34, 886_335, 8, 179_781, 24_838_534),
-    ("iscmnd", 0, 930_008, 8, 208_610, 22_050_511),
-    ("mp2", 1, 646_192, 8, 123_180, 736_670),
-    ("mp2b", 1, 650_937, 8, 126_870, 933_415),
-    ("a1i", 0, 637_184, 8, 115_106, 1_070_419),
-    ("ax1w", 0, 712_784, 9, 99_128, 1_317_968),
-    ("mp1i", 0, 619_468, 8, 99_466, 1_252_452),
-    ("a2i", 0, 730_749, 9, 107_010, 1_470_214),
-    ("mpd", 0, 618_511, 8, 99_466, 1_375_804),
-    ("imim2i", 1, 729_669, 9, 112_665, 1_590_546),
+    ("axc11rv", 0, 2_007_932, 15, 180_955, 23_503_552),
+    ("grpinvalem", 0, 1_701_987, 12, 226_206, 40_260_340),
+    ("grpinva", 0, 1_730_515, 12, 238_529, 46_329_560),
+    ("grpinvid1", 7, 1_800_188, 11, 236_840, 30_635_390),
+    ("00id", 3, 1_707_870, 11, 206_643, 28_415_035),
+    ("tfrlem11", 56, 1_754_124, 11, 191_276, 32_471_496),
+    ("riota2f", 5, 1_584_776, 11, 168_135, 29_077_527),
+    ("riota2df", 0, 1_553_822, 11, 180_220, 33_665_475),
+    ("eqfnfv", 0, 1_560_144, 11, 165_833, 27_808_072),
+    ("ringcomlem", 10, 935_735, 8, 169_539, 19_469_522),
+    ("grpinvf", 0, 864_894, 8, 141_817, 16_198_286),
+    ("mgmidcl", 6, 949_331, 8, 200_798, 19_610_908),
+    ("mgmlrid", 7, 949_686, 8, 200_798, 19_611_727),
+    ("ringgrpd", 0, 909_292, 8, 164_369, 17_996_694),
+    ("grpinva", 43, 901_477, 8, 184_789, 25_984_154),
+    ("grpinvalem", 34, 899_991, 8, 179_781, 24_838_534),
+    ("iscmnd", 0, 943_472, 8, 208_610, 22_050_511),
+    ("mp2", 1, 659_410, 8, 123_180, 752_065),
+    ("mp2b", 1, 664_155, 8, 126_870, 953_185),
+    ("a1i", 0, 650_402, 8, 115_106, 1_094_602),
+    ("ax1w", 0, 727_271, 9, 100_265, 1_347_899),
+    ("mp1i", 0, 632_610, 8, 100_577, 1_280_934),
+    ("a2i", 0, 745_353, 9, 108_160, 1_501_426),
+    ("mpd", 0, 631_653, 8, 100_577, 1_405_359),
+    ("imim2i", 1, 744_039, 9, 112_665, 1_622_442),
 ];
 
 /// The goals of `WORST` as prefixes in the library's order: a step of 0 is the theorem's own goal, with nothing saved.

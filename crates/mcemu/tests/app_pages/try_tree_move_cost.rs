@@ -33,14 +33,16 @@ fn at_and_top(w: &mut Walker) -> (u8, u8) {
     (live[AT], live[TOP])
 }
 
-/// The pins: the key's frame of each case and, for the scrolls, the first formula after it.
+/// The pins: the key's frame of each case and, for the scrolls, the first formula after it. The moves inside the window are
+/// 1,066 more than before the rig planted a status table, the scrolls by a row 3,198 and by a page 8,528: the OS's lookups walk
+/// one more entry. The Z80 adds nothing, the arrows ask for no status.
 const PINS: [(&str, u32); 7] = [
-    ("inside, Go changes", 80_245),
-    ("inside, Go stays", 54_564),
-    ("scroll by a row, Go stays", 163_206),
-    ("scroll by a row, Go changes", 188_937),
+    ("inside, Go changes", 81_311),
+    ("inside, Go stays", 55_630),
+    ("scroll by a row, Go stays", 166_404),
+    ("scroll by a row, Go changes", 192_135),
     ("scroll by a row, its formula", 672_463),
-    ("by a page", 294_456),
+    ("by a page", 302_984),
     ("by a page, its first formula", 231_172),
 ];
 

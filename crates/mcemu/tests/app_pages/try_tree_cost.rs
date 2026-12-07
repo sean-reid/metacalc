@@ -141,11 +141,13 @@ pub fn ms(t: u32) -> f64 {
     f64::from(t) / MS
 }
 
-/// The pins: what each case measured, whole and key's frame.
+/// The pins: what each case measured, whole and key's frame. From 304,381 and 180,989, 1,016,602 and 276,036, and the 306,881
+/// of sixteen rows' key's frame: the rig's status table adds 6,486 and 4,420, 16,730 and 8,684, and 8,684 (the OS's lookups
+/// walk one more entry), the Z80 adds nothing, the view asks for no status.
 const PINS: [(&str, u32, u32); 3] = [
-    ("one goal", 304_381, 180_989),
-    ("seven rows", 1_016_602, 276_036),
-    ("sixteen rows", 70_963_695, 306_881),
+    ("one goal", 310_867, 185_409),
+    ("seven rows", 1_033_332, 284_720),
+    ("sixteen rows", 70_963_695, 315_565),
 ];
 
 fn pin(what: &str, got: &Opened) {

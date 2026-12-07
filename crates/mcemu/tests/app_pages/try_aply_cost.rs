@@ -100,17 +100,21 @@ fn figures(what: &str, all: &mut [u32]) -> [u32; 3] {
 }
 
 /// The median, the 99th percentile and the worst over ring's sample, which the worst of (tfrlem5, step 18, row 0 of 188) is
-/// under the owner's 500 ms by 97,467 T-states. Main measured 629,594, 1,783,143 and 2,893,430 (row 185 of 188 for the worst):
-/// the sample has 130 steps in the list where main's had 119, and the median moves by the steps that joined it.
-const RING: [u32; 3] = [637_360, 1_789_739, 2_902_533];
+/// under the owner's 500 ms by 92,137 T-states. Main measured 629,594, 1,783,143 and 2,893,430 (row 185 of 188 for the worst):
+/// the sample has 130 steps in the list where main's had 119, and the median moves by the steps that joined it. From
+/// 637,360, 1,789,739 and 2,902,533: the rig's status table moves each Aply by 4,836 (the OS's symbol table holds one more
+/// entry), the Z80 by 418 (the row's lookup of 338 and ty_status).
+const RING: [u32; 3] = [642_614, 1_795_031, 2_907_863];
 
-/// What each Aply of the fixture's steps measured, less handlers and their acceptance, and the engine calls it made.
+/// What each Aply of the fixture's steps measured, less handlers and their acceptance, and the engine calls it made. From
+/// 476,184, 397,264, 465,412, 333,476 and 369,383: the rig's status table adds 5,556, 2,018, 5,518, 952 and 3,762 (one more
+/// entry in the OS's symbol table for each lookup, create and delete in the window), the Z80 adds 418 to each.
 const FIXTURE: [(&str, &str, u32, u32); 5] = [
-    ("tid", "ax-mp", 476_184, 11),
-    ("tid", "ax-id2", 397_264, 11),
-    ("tnv", "g1", 465_412, 11),
-    ("tnv", "ax-id2", 333_476, 8),
-    ("tid", "ax-id", 369_383, 8),
+    ("tid", "ax-mp", 482_158, 11),
+    ("tid", "ax-id2", 399_700, 11),
+    ("tnv", "g1", 471_348, 11),
+    ("tnv", "ax-id2", 334_846, 8),
+    ("tid", "ax-id", 373_563, 8),
 ];
 
 #[test]
