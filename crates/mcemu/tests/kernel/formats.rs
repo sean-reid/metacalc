@@ -5,7 +5,6 @@
 use crate::layouts::step;
 use crate::support::*;
 use mcpack::library::{KernelError, Limits};
-use mcpack::mm::Verifier;
 
 /// `copies` copies of an axiom's statement of `size` symbols pushed by a proof that then applies
 /// `vdrop` to the last three, with x taking the statement's value, and drops the rest in pairs: the
@@ -22,14 +21,11 @@ fn variable_src(size: usize, copies: usize) -> String {
     )
 }
 
-/// The most symbols the reference verifier holds at once while checking `big` of `src`.
-fn peak(src: &str) -> usize {
-    let db = parse(src);
-    let mut reference = Verifier::new(&db);
-    reference
-        .verify(db.find("big").unwrap())
-        .expect("the proof is valid");
-    reference.usage().stack_syms
+/// The most symbols `variable_src` holds at once, from the format's rules: each pushed statement
+/// is `size` symbols counting its typecode, and vdrop's first substitution is built above the
+/// `copies` entries still on the stack, before any is popped.
+fn peak(size: usize, copies: usize) -> usize {
+    (copies + 1) * size
 }
 
 fn limited(stack_syms: usize) -> Limits {
@@ -46,7 +42,7 @@ fn a_variable_that_fills_the_symbol_limit_is_accepted_and_one_symbol_more_is_ref
     for (layout, image) in LAYOUTS {
         for (copies, expected) in [(fit, Ok(())), (fit + 1, Err(KernelError::OutOfMemory))] {
             let src = variable_src(size, copies);
-            let want = peak(&src);
+            let want = peak(size, copies);
             let db = parse(&src);
             let bytes = pack_all(&db);
             let id = number(&db, "big");
