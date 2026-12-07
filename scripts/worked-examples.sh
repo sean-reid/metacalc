@@ -1,25 +1,23 @@
 #!/bin/sh
 # Usage: worked-examples.sh check database
 #        worked-examples.sh write database
-#        worked-examples.sh images dir
 # The worked examples page marks each goal tree with a line `<!-- outline: LABEL -->` followed by an
 # HTML list that `mcpack outline --html` writes. check fails unless every numbered section has one
-# library link, one image and one marker that name the same label, a list right after the marker,
-# and a Hypotheses list equal to the essential hypotheses the database gives the theorem. It then
+# library link, one marker, a theorem screen capture and a proof screen capture that name the same
+# label (a dot in the label is a dash in the file name), a list right after the marker, and a
+# Hypotheses list equal to the essential hypotheses the database gives the theorem. It then
 # regenerates every list from the database and fails when one differs. It also fails when the symbol
 # table between `<!-- symbols -->` and `<!-- /symbols -->` lacks a symbol the examples use, lists one
 # they do not, or spells one differently from mcpack, and when inline code outside the table still
-# holds an ASCII Metamath token. write rewrites the lists. images draws the statement at the top of
-# each list in the calculator font into dir, one PNG per label; it needs no database.
+# holds an ASCII Metamath token. write rewrites the lists.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 page=$root/docs/src/guide/examples.md
-command=${1:?usage: worked-examples.sh check|write database | images dir}
-target=${2:?usage: worked-examples.sh check|write database | images dir}
+command=${1:?usage: worked-examples.sh check|write database}
+target=${2:?usage: worked-examples.sh check|write database}
 
 mcpack() { cargo run --release --locked -q --manifest-path "$root/Cargo.toml" -p mcpack -- "$@"; }
-mcglyph() { cargo run --release --locked -q --manifest-path "$root/Cargo.toml" -p mcglyph -- "$@"; }
 
 labels() { sed -n 's/^<!-- outline: \(.*\) -->$/\1/p' "$page"; }
 
@@ -32,8 +30,8 @@ block() {
 	' "$page"
 }
 
-# Prints a message to stderr for each numbered section that lacks its link, image, marker or block,
-# or whose label differs between them, and writes tab-separated "HYPS label", "HYP label hypothesis"
+# Prints a message to stderr for each numbered section that lacks its link, captures, marker or
+# block, or whose label differs between them, and writes tab-separated "HYPS label", "HYP label hypothesis"
 # and "FILE file" lines to the file $1.
 structure() {
 	awk -v out="$1" '
@@ -42,11 +40,18 @@ structure() {
 			if (!title) return
 			if (links != 1) bad(title ": expected one library link, found " links)
 			if (markers != 1) bad(title ": expected one outline marker, found " markers)
-			if (images != 1) bad(title ": expected one image, found " images)
+			if (images != 2) bad(title ": expected two captures, found " images)
 			if (markers == 1 && links == 1 && marker != link) bad(title ": the link names " link " but the marker names " marker)
-			if (markers == 1 && images == 1 && marker != image) bad(title ": the image names " image " but the marker names " marker)
-			if (images == 1 && !described) bad(title ": the image alt text must read " marker ": followed by a description")
-			if (markers == 1 && images == 1 && marker != imagefile) bad(title ": the image file is " imagefile ".png but the marker names " marker)
+			if (markers == 1 && images == 2) {
+				stem = marker
+				gsub(/[.]/, "-", stem)
+				if (files[1] != stem "-theorem") bad(title ": the first capture is " files[1] ".png but it must be " stem "-theorem.png")
+				if (files[2] != stem "-why") bad(title ": the second capture is " files[2] ".png but it must be " stem "-why.png")
+				head1 = "The theorem screen for " marker ": "
+				head2 = "The proof screen for " marker ": "
+				if (index(alts[1], head1) != 1 || length(alts[1]) <= length(head1) + 1) bad(title ": the alt text of the theorem capture must read " head1 "followed by a description")
+				if (index(alts[2], head2) != 1 || length(alts[2]) <= length(head2) + 1) bad(title ": the alt text of the proof capture must read " head2 "followed by a description")
+			}
 			if (markers == 1 && !fenced) bad(title ": the marker for " marker " is not followed by a tree")
 			if (markers == 1 && seen[marker]++) bad(title ": the marker " marker " is used in another section")
 			n = split(hyps, list, "\n")
@@ -59,7 +64,8 @@ structure() {
 		/^## / {
 			flush()
 			title = ($0 ~ /^## [0-9]+\. /) ? $0 : ""
-			links = markers = images = described = fenced = inh = afterMarker = 0
+			links = markers = images = fenced = inh = afterMarker = 0
+			files[1] = files[2] = alts[1] = alts[2] = ""
 			hyps = ""
 			examples += (title != "")
 			next
@@ -90,14 +96,16 @@ structure() {
 		}
 		/^!\[[^]]*\]\(examples\/[^)]*\.png\)$/ {
 			images++
-			image = $0
-			sub(/^!\[/, "", image)
-			sub(/\].*/, "", image)
-			described = (image ~ /^[^:]+: ./)
-			sub(/: .*/, "", image)
-			imagefile = $0
-			sub(/^!\[[^]]*\]\(examples\//, "", imagefile)
-			sub(/\.png\)$/, "", imagefile)
+			alt = $0
+			sub(/^!\[/, "", alt)
+			sub(/\].*/, "", alt)
+			file = $0
+			sub(/^!\[[^]]*\]\(examples\//, "", file)
+			sub(/\.png\)$/, "", file)
+			if (images <= 2) {
+				files[images] = file
+				alts[images] = alt
+			}
 			next
 		}
 		/^Hypotheses:$/ { inh = 1; next }
@@ -353,22 +361,8 @@ write)
 	' "$page" >"$tmp/page"
 	cp "$tmp/page" "$page"
 	;;
-images)
-	mkdir -p "$target"
-	set -f
-	for label in $(labels); do
-		statement=$(block "$label" | sed -n '1s/^<ul class="tree" role="list" data-statement="\(.*\)">$/\1/p' |
-			sed 's/&lt;/</g; s/&gt;/>/g; s/&quot;/"/g; s/&amp;/\&/g')
-		# shellcheck disable=SC2086
-		mcglyph -o "$target/$label.png" $statement
-		if [ ! -f "$target/$label.png" ]; then
-			echo "worked-examples: the statement of $label needs more than one screen, so $label.png was not written; choose another example or link the numbered files by hand" >&2
-			exit 1
-		fi
-	done
-	;;
 *)
-	echo "usage: worked-examples.sh check|write database | images dir" >&2
+	echo "usage: worked-examples.sh check|write database" >&2
 	exit 2
 	;;
 esac

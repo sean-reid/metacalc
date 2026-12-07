@@ -1,0 +1,99 @@
+# Checking ring marks prop, pred and ring, so Find lists every theorem as checked.
+down 2
+limit 2000000000
+f2
+limit 200000000
+f1
+enter
+f2
+x^2
+x^-1
+enter
+shot id-theorem
+f3
+shot id-why
+clear 2
+f2
+ln
+1
+)
+enter
+shot syl-theorem
+f3
+shot syl-why
+clear 2
+f2
+prgm
+7
+log
+alpha
+3
+x^2
+enter
+shot con3i-theorem
+f3
+shot con3i-why
+clear 2
+f2
+8
+div
+alpha
+2
+alpha
+dot
+alpha
+6
+alpha
+1
+x^2
+enter
+shot pm2-61i-theorem
+f3
+shot pm2-61i-why
+clear 2
+f2
+x^2
+math
+log
+7
+mul
+enter
+shot ianor-theorem
+f3
+shot ianor-why
+clear 2
+f2
+ln
+ln
+4
+mul
+x^2
+enter
+shot sstri-theorem
+f3
+shot sstri-why
+clear 2
+f2
+tan
+mul
+8
+)
+x^2
+x^-1
+enter
+shot grplid-theorem
+f3
+shot grplid-why
+clear 2
+f2
+mul
+x^2
+log
+tan
+)
+2
+enter
+shot ringlz-theorem
+f3
+shot ringlz-why
+clear 2

@@ -16,7 +16,7 @@ printf '# Prop\n\ngenerated prop text\n' >"$tmp/pages/prop.md"
 printf '[book]\ntitle = "t"\n' >"$tmp/docs/book.toml"
 printf '# Summary\n\n- [Examples](guide/examples.md)\n- [Libraries](libraries/index.md)\n  - [Prop](libraries/prop.md)\n' >"$tmp/docs/src/SUMMARY.md"
 mkdir -p "$tmp/docs/src/guide"
-cp "$root/docs/src/guide/examples.md" "$tmp/docs/src/guide/"
+grep -v '^!\[' "$root/docs/src/guide/examples.md" >"$tmp/docs/src/guide/examples.md"
 printf '# Prop\n\nThis page is generated from the packed library when the site is built.\n' >"$tmp/docs/src/libraries/prop.md"
 good='intro text\n\n<!-- libraries-table -->\nBuilt with the site\n<!-- /libraries-table -->\n\noutro text\n'
 printf "$good" >"$tmp/docs/src/libraries/index.md"

@@ -1,9 +1,9 @@
 #!/bin/sh
 # Usage: build-site.sh pagedir libdir sitedir [docsdir]
 # Copies docs/ (or docsdir) into sitedir, which must not exist, fills in every library page and the
-# index table that build-libraries.sh wrote into pagedir, draws the worked example images, takes the
-# captures of the guide pages from the app built on libdir's ring library (site-captures.sh, run on
-# the copy, so docs is never written), and builds the book into sitedir/book. Fails when the built
+# index table that build-libraries.sh wrote into pagedir, takes the captures of the guide pages,
+# examples included, from the app built on libdir's ring library (site-captures.sh, run on the copy,
+# so docs is never written), and builds the book into sitedir/book. Fails when the built
 # worked examples page is missing, has no tree link to a library page as .html, or links a library
 # page as .md, or when a built guide page has an img with a relative src whose file is not in the
 # book. Refuses to run when the table, a marker line of the index or the generated page for a
@@ -45,7 +45,6 @@ awk -v table="$table" '
 	!skip { print }
 ' "$index" >"$index.new"
 mv "$index.new" "$index"
-sh "$root/scripts/worked-examples.sh" images "$sitedir/src/guide/examples"
 sh "$root/scripts/site-captures.sh" "$libdir" "$sitedir/src/guide"
 mdbook build "$sitedir"
 
