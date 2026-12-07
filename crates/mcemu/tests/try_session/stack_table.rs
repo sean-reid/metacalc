@@ -315,7 +315,10 @@ pub const TABLE: &[Row] = &[
     (
         "key, Aply refused as unchecked",
         1,
-        [(0, "unmeasured"), (0, "unmeasured")],
+        [
+            (32, "os[entry>try,try>entry]"),
+            (46, "os[entry>try,try>entry]"),
+        ],
     ),
     (
         "draw, after Aply",
