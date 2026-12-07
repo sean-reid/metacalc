@@ -15,7 +15,7 @@ use crate::try_use::{appvar, log_name, model_bytes, same_log};
 use mcemu::Machine;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Leave {
+pub enum Leave {
     Quit,
     Off,
 }
@@ -45,7 +45,7 @@ fn view_up(real: bool, state: &str, what: &str) -> (Walker, usize) {
 /// scan are still pending when the second key goes in. After 2nd+OFF the calculator is asleep and ON wakes it to the home
 /// screen.
 #[track_caller]
-fn leave_keys(w: &mut Walker, real: bool, how: Leave, work: bool, what: &str) {
+pub fn leave_keys(w: &mut Walker, real: bool, how: Leave, work: bool, what: &str) {
     let run = &mut w.list.run;
     if real {
         run.press_us(SECOND, 150_000);
