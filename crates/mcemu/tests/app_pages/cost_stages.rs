@@ -8,8 +8,8 @@ use crate::shell_cost::*;
 
 /// The most bytes the five code pages (entry, draw, data, kernel and try) may use in the builds
 /// around the fixture library as three and as six stages, and around ring as its shipped three. The data page holds the
-/// reader, 881 bytes more than main's 13,795 (shell_cost.rs says where). The entry page holds store_get_own's 47 bytes more
-/// than before the status lookup and the Try page ty_library, ty_status and the two stubs' 75.
+/// reader, 881 bytes more than main's 13,795 (shell_cost.rs says where). The entry page holds store_get_own, 47 bytes, and the
+/// Try page ty_library, ty_status and the two stubs, 75.
 const PAGES_THREE: [u32; 5] = [15_503, 14_779, 14_676, 12_183, 6_976];
 const PAGES_SIX: [u32; 5] = [15_580, 14_779, 14_676, 12_183, 6_976];
 const PAGES_RING: [u32; 5] = [15_527, 14_779, 14_676, 12_183, 6_976];
