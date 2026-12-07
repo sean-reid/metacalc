@@ -17,13 +17,14 @@ while IFS= read -r path; do
 	LICENSE) installer=true ;;
 	docs/src/guide/*) docs=true libraries=true ;;
 	docs/*) docs=true site=true ;;
-	crates/mcsend/Cargo.toml) rust=true emu=true audit=true app=true libraries=true installer=true ;;
+	crates/mcsend/Cargo.toml | crates/mc8xv/Cargo.toml) rust=true emu=true audit=true app=true libraries=true installer=true ;;
 	crates/*/Cargo.toml) rust=true emu=true audit=true app=true libraries=true ;;
 	crates/mcglyph/*) rust=true emu=true app=true libraries=true ;;
 	crates/mcpack/* | crates/mcedit/* | crates/mcexport/* | crates/mcui/* | crates/mcemu/*)
 		rust=true emu=true libraries=true
 		;;
 	crates/mcsend/*) rust=true audit=true app=true installer=true ;;
+	crates/mc8xv/*) rust=true emu=true audit=true app=true libraries=true installer=true ;;
 	crates/*) rust=true audit=true ;;
 	kernel/* | lib/* | pw/* | ui/* | fm/* | scr/* | app/* | probe/*) emu=true app=true libraries=true ;;
 	libraries/*) rust=true libraries=true ;;

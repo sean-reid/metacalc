@@ -226,6 +226,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "mc8xv"
+version = "0.1.0"
+
+[[package]]
 name = "mcedit"
 version = "0.1.0"
 dependencies = [
@@ -249,6 +253,7 @@ name = "mcexport"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "mc8xv",
  "mcedit",
  "mcpack",
 ]

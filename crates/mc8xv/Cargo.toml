@@ -1,0 +1,8 @@
+[package]
+name = "mc8xv"
+description = "Reads and writes the TI-83 Plus family variable file that holds one AppVar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false

@@ -8,7 +8,7 @@
 #[cfg(test)]
 mod fixture;
 mod refusal;
-pub mod tifile;
+pub use mc8xv as tifile;
 mod verify;
 
 use clap::Parser;

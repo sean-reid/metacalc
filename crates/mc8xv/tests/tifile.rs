@@ -1,4 +1,4 @@
-use mcexport::tifile::{AppVar, FileError, WriteError, parse, write_appvar};
+use mc8xv::{AppVar, FileError, WriteError, parse, write_appvar};
 
 /// A hand-built file in the 0Dh layout: a 28-byte saved proof of theorem 06AFh.
 const SHORT: [u8; 104] = [
