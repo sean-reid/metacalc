@@ -75,10 +75,10 @@ impl Checking {
         let next = lib.next_unchecked_in(self.stage);
         canvas.text_centered(
             1,
-            if next.is_some() {
-                "Checking"
-            } else {
-                "All checked"
+            match (next.is_some(), counts.failed_checks) {
+                (true, _) => "Checking",
+                (false, 0) => "All checked",
+                (false, _) => "Check finished",
             },
         );
         canvas.bar(2, done, total);

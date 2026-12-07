@@ -1,4 +1,4 @@
-//! The checking screen as a user drives it on the stub OS: Run from Libraries to "All checked", a
+//! The checking screen as a user drives it on the stub OS: Run from Libraries to the finished screen, a
 //! stop by F1, CLEAR or ON in the middle of the reading and of the steps and a second Run, the
 //! CRC that is wrong, a table that disappears, and what the table holds each time.
 
@@ -11,7 +11,7 @@ use mcemu::Machine;
 /// The proofs library's check from the Libraries screen to the end, with no stop: every mark is the
 /// host's, each assertion was verified once, and the last frame is the model's finished screen.
 #[test]
-fn run_on_a_stage_checks_every_assertion_once_and_ends_on_all_checked() {
+fn run_on_a_stage_checks_every_assertion_once_and_ends_on_the_finished_screen() {
     let built = proofs();
     let verdicts = host_verdicts(built.library.as_ref().unwrap());
     let n = verdicts.len();
@@ -59,7 +59,7 @@ fn run_on_a_stage_checks_every_assertion_once_and_ends_on_all_checked() {
     run.tap(CLEAR);
     let libraries = run.next_blit();
     shows(
-        "Libraries after All checked",
+        "Libraries after the finished screen",
         &libraries,
         &model::ui(built, &status_of(&values)),
     );

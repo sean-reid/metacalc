@@ -14,7 +14,7 @@ use crate::table::{self, VAR};
 use std::path::Path;
 
 /// MCSTAT as the three page app, the tree at 0e9d8edd, left it after Run on the one stage of the
-/// proofs library (crate::fixture::proofs) reached "All checked". Made with:
+/// proofs library (crate::fixture::proofs) finished. Made with:
 ///
 /// ```text
 /// tree=$(mktemp -d)

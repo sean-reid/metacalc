@@ -176,7 +176,7 @@ fn on_the_reference_os_an_on_tap_between_two_idle_points_stops_the_check() {
 
 /// While the check runs the app never waits in the OS's key wait, which is the only place the OS
 /// powers the calculator down; when it ends it does, and the refresh on wake runs the enter again,
-/// which counts the table and shows "All checked" with no CRC run.
+/// which counts the table and shows the finished screen with no CRC run.
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn on_the_reference_os_a_check_holds_off_the_power_down_and_the_refresh_after_it_is_from_the_table()

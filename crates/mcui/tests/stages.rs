@@ -409,9 +409,14 @@ fn a_failed_check_counts_in_the_stages_that_hold_it_and_not_in_the_ones_before()
     let mut ui = open(0);
     assert_eq!(run_all(&mut ui), (5, 0));
     assert_eq!(checking(&ui), (0, 5, 5, 0, true));
+    assert!(support::text_at(&ui.frame(), 24, 1, "All checked", false));
     let mut ui = open(1);
     assert_eq!(run_all(&mut ui), (7, 1));
     assert_eq!(checking(&ui), (1, 8, 8, 1, true));
+    assert!(ui.frame_calls().1.contains(&Call::TextCentered {
+        row: 1,
+        text: "Check finished".into()
+    }));
     ui.press_settled(Clear);
     assert_eq!(
         rows(&ui)[..3],

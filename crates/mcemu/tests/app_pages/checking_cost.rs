@@ -11,9 +11,9 @@ use crate::shellrig::*;
 /// what they take, and what the warm frame saves.
 const FRAME_READING: (u32, u32) = (128_784, 133_184);
 const FRAME_STEPS: (u32, u32) = (147_798, 152_990);
-const FRAME_FINISHED: (u32, u32) = (123_834, 128_050);
+const FRAME_FINISHED: (u32, u32) = (127_000, 131_220);
 const FRAME_DAMAGED: (u32, u32) = (127_090, 131_430);
-const SAVED_WARM: u32 = 1_921;
+const SAVED_WARM: u32 = 2_281;
 const SAVED_WARM_DAMAGED: u32 = 2_641;
 
 /// What one frame costs, printed on every run and held to a floor and a ceiling: the reading frame,

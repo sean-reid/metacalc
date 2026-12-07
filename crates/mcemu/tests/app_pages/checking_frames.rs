@@ -211,7 +211,7 @@ fn the_first_frame_with_a_table_is_the_models_stepping_screen_at_its_start() {
 /// model's, so the frame is, the counts rise by 16 from one frame to the next and the last frame is
 /// finished.
 #[test]
-fn every_frame_of_a_check_with_a_failure_is_the_models_and_the_last_says_all_checked() {
+fn every_frame_of_a_check_with_a_failure_is_the_models_and_the_last_is_finished() {
     let built = proofs_failing_early();
     let verdicts = host_verdicts(built.library.as_ref().unwrap());
     let failing = verdicts.iter().filter(|&&ok| !ok).count();

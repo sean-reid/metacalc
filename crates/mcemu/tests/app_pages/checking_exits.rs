@@ -118,7 +118,7 @@ fn an_on_tap_between_two_idle_points_leaves_only_the_os_flag_and_stops_the_check
 }
 
 /// When the check has ended the shell blocks and the OS powers down as on any screen; the refresh on
-/// wake runs the enter again, which finds the table, counts it and shows "All checked", with no
+/// wake runs the enter again, which finds the table, counts it and shows the finished screen, with no
 /// CRC run and no step.
 #[test]
 fn a_power_down_after_the_end_is_refreshed_from_the_table_with_no_crc_run() {

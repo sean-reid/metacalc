@@ -37,6 +37,8 @@ mod checking_flow;
 mod checking_forced;
 #[path = "app_pages/checking_frames.rs"]
 mod checking_frames;
+#[path = "app_pages/checking_headline.rs"]
+mod checking_headline;
 #[path = "app_pages/checking_idle.rs"]
 mod checking_idle;
 #[path = "app_pages/checking_keys.rs"]
