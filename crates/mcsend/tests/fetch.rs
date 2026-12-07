@@ -39,6 +39,14 @@ const ARCHIVE_FILE: [u8; 84] = [
     0x07, 0x08, 0x6F, 0x02,
 ];
 
+const EMPTY_FILE: [u8; 76] = [
+    0x2A, 0x2A, 0x54, 0x49, 0x38, 0x33, 0x46, 0x2A, 0x1A, 0x0A, 0x00, 0x6D, 0x65, 0x74, 0x61, 0x63,
+    0x61, 0x6C, 0x63, 0x20, 0x73, 0x61, 0x76, 0x65, 0x64, 0x20, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x13, 0x00, 0x0D, 0x00, 0x02, 0x00, 0x15, 0x4D, 0x50, 0x30, 0x30,
+    0x30, 0x31, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x84, 0x01,
+];
+
 fn ram() -> Var {
     Var::appvar("MP0008", false, &[0xAA, 0xBB, 0xCC])
 }
@@ -102,6 +110,68 @@ fn a_content_over_1024_bytes_comes_whole_in_several_raw_packets() {
         );
         assert!(o.stdout.starts_with("fetched MP00A0, 2002 bytes, to "));
     }
+}
+
+#[test]
+fn a_content_that_fills_whole_raw_packets_comes_whole() {
+    for (alloc, content_len, raws) in [
+        (0xFA, 994, 5),
+        (0xFA, 244, 1),
+        (0x400, 2042, 3),
+        (0x400, 1018, 1),
+    ] {
+        assert_eq!((6 + content_len) % alloc, 0);
+        let dir = TempDir::new();
+        let data = pattern(content_len - 2);
+        let cfg = Calc {
+            alloc: alloc as u32,
+            ..Calc::with_vars(vec![Var::appvar("MP00A0", false, &data)])
+        };
+        let o = fetch(cfg, &Selection::One("MP00A0".into()), dir.path(), false);
+        o.result.unwrap();
+        assert_eq!(o.peer.content_raws(), [raws], "raw packets at {alloc:#x}");
+        assert_eq!(dir.names(), ["MP00A0.8xv"]);
+        assert_eq!(
+            dir.read("MP00A0.8xv"),
+            expected_file("MP00A0", 0, false, &data)
+        );
+    }
+}
+
+#[test]
+fn an_appvar_of_size_2_is_an_empty_file() {
+    let dir = TempDir::new();
+    let cfg = Calc::with_vars(vec![Var::appvar("MP0001", false, &[])]);
+    let o = fetch(cfg, &Selection::One("MP0001".into()), dir.path(), false);
+    o.result.unwrap();
+    assert_eq!(dir.names(), ["MP0001.8xv"]);
+    assert_eq!(dir.read("MP0001.8xv"), EMPTY_FILE);
+    let path = dir.path().join("MP0001.8xv");
+    assert_eq!(
+        o.stdout,
+        format!("fetched MP0001, 2 bytes, to {}\n", path.display())
+    );
+}
+
+#[test]
+fn the_fetched_line_says_the_headers_size_and_the_listing_the_listings() {
+    let dir = TempDir::new();
+    let var = Var {
+        listed_size: Some(100),
+        ..Var::appvar("MP0001", false, &[1; 6])
+    };
+    let cfg = Calc::with_vars(vec![var.clone()]);
+    let o = fetch(cfg, &Selection::One("MP0001".into()), dir.path(), false);
+    o.result.unwrap();
+    let path = dir.path().join("MP0001.8xv");
+    assert_eq!(
+        o.stdout,
+        format!("fetched MP0001, 8 bytes, to {}\n", path.display())
+    );
+    let mut peer = Peer::new(Calc::with_vars(vec![var]));
+    let mut session = Session::new(&mut peer, Duration::from_secs(120));
+    let text = describe(&list_proofs(&mut session).unwrap());
+    assert_eq!(text, "MP0001  100 bytes  RAM");
 }
 
 #[test]

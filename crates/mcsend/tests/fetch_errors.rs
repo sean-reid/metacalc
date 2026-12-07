@@ -2,44 +2,13 @@
 
 mod common;
 
-use common::{Calc, Fault, Fetched, TempDir, Var, expected_file, fetch, pattern};
+use common::{
+    Calc, Fault, Fetched, LISTED, TempDir, Var, expected_file, failed, failure, fetch,
+    nothing_written, one, pattern, says, three,
+};
 use mcsend::error::Error;
 use mcsend::fetch::Selection;
 use std::path::Path;
-
-const LISTED: [&str; 6] = ["negotiate", "ping", "params", "negotiate", "ping", "dir"];
-
-fn one(name: &str) -> Selection {
-    Selection::One(name.into())
-}
-
-fn three() -> Vec<Var> {
-    vec![
-        Var::appvar("MP0001", false, &[1; 6]),
-        Var::appvar("MP0002", true, &[2; 7]),
-        Var::appvar("MP0003", false, &[3; 8]),
-    ]
-}
-
-fn failed(o: &Fetched) -> &Error {
-    assert!(
-        o.stdout.is_empty() || o.stdout.starts_with("fetched"),
-        "{}",
-        o.stdout
-    );
-    o.result.as_ref().expect_err("the fetch succeeded")
-}
-
-fn says(error: &Error, words: &[&str]) {
-    let text = error.to_string();
-    for word in words {
-        assert!(text.contains(word), "{word:?} is not in {text:?}");
-    }
-}
-
-fn nothing_written(dir: &TempDir) {
-    assert_eq!(dir.names(), Vec::<String>::new());
-}
 
 fn proof_fails(fault: Fault, selection: Selection) -> (Fetched, TempDir) {
     let dir = TempDir::new();
@@ -173,7 +142,7 @@ fn a_disconnect_on_the_second_of_three_proofs_leaves_exactly_the_first() {
     ])
     .failing("MP0002", Fault::DisconnectAfterFirstRaw);
     let o = fetch(cfg, &Selection::All, dir.path(), false);
-    let e = failed(&o);
+    let e = failure(&o);
     assert!(matches!(e, Error::Disconnected), "{e}");
     assert_eq!(o.peer.requested(), ["MP0001", "MP0002"]);
     assert_eq!(dir.names(), ["MP0001.8xv"]);
@@ -253,7 +222,6 @@ fn a_file_that_exists_stops_the_fetch_before_anything_is_requested() {
         assert!(o.peer.requested().is_empty());
         assert_eq!(dir.names(), ["MP0002.8xv"]);
         assert_eq!(dir.read("MP0002.8xv"), b"mine");
-        assert!(o.stdout.is_empty());
     }
 }
 
@@ -293,10 +261,13 @@ fn a_file_that_cannot_be_written_is_a_file_error_with_the_path_and_leaves_no_tem
     let e = failed(&o);
     assert!(matches!(e, Error::File(_)), "{e}");
     says(e, &[&target.display().to_string()]);
+    let probe = TempDir::new();
+    probe.write("probe", b"x");
+    let os = std::fs::rename(probe.path().join("probe"), &target).unwrap_err();
+    says(e, &[&os.to_string()]);
     assert_eq!(o.peer.requested(), ["MP0001"]);
     assert_eq!(dir.names(), ["MP0001.8xv"]);
     assert_eq!(std::fs::read(target.join("kept")).unwrap(), b"kept");
-    assert!(o.stdout.is_empty());
 }
 
 #[test]
