@@ -14,7 +14,7 @@ while IFS= read -r path; do
 	case $path in
 	'') ;;
 	README.md | .gitignore) ;;
-	LICENSE) installer=true ;;
+	LICENSE) installer=true site=true ;;
 	docs/src/guide/*) docs=true libraries=true ;;
 	docs/*) docs=true site=true ;;
 	crates/mcsend/Cargo.toml | crates/mc8xv/Cargo.toml) rust=true emu=true audit=true app=true libraries=true installer=true ;;
@@ -31,6 +31,7 @@ while IFS= read -r path; do
 	release-please-config.json | .release-please-manifest.json) site=true ;;
 	scripts/install.sh | scripts/package-mcsend.sh | scripts/check-mcsend-links.sh | .github/workflows/release-please.yml) installer=true site=true ;;
 	scripts/test-install.sh) installer=true ;;
+	scripts/make-notice.sh | scripts/publish-release.sh | scripts/test-publish-release.sh) site=true ;;
 	*) all ;;
 	esac
 done
