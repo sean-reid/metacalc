@@ -313,6 +313,21 @@ impl Proving {
             .collect()
     }
 
+    /// For each goal of the outline: whether it is drawn as the ellipsis alone, and whether its term holds an unknown.
+    pub(crate) fn tree_shapes(&self) -> Vec<(bool, bool)> {
+        self.tree_list
+            .iter()
+            .map(|n| {
+                let unknown = n
+                    .expr
+                    .tokens()
+                    .iter()
+                    .any(|t| t.len() > 1 && t.starts_with('?'));
+                (!drawable(&n.expr, n.bytes), unknown)
+            })
+            .collect()
+    }
+
     fn mark_of(&self, pick: &crate::edit::Pick) -> Option<Mark> {
         pick.mark.filter(|_| self.model.marks)
     }

@@ -270,6 +270,16 @@ impl Ui {
         }
     }
 
+    /// For each row of the outline `tree_rows` gives: whether the goal is drawn as the ellipsis alone, and whether its term
+    /// holds an unknown.
+    #[doc(hidden)]
+    pub fn tree_shapes(&self) -> Vec<(bool, bool)> {
+        match self.stack.last() {
+            Some(Screen::Proving(screen)) => screen.tree_shapes(),
+            _ => Vec::new(),
+        }
+    }
+
     /// Hands back a proof saved earlier; the proving screen of its theorem opens on it. The
     /// status table's count of proofs is taken to include it already.
     pub fn restore_proof(&mut self, proof: SavedProof) -> Result<(), RestoreError> {
