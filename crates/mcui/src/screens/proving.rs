@@ -3,7 +3,7 @@ use crate::canvas::{
     CONTENT_ROWS, Canvas, GUTTER, MARGIN, STATEMENT_WIDTH, TEXT_WIDTH, text_width,
 };
 use crate::caps::drawable;
-use crate::edit::{Editor, Hyp, Node, Picks, Snap, Standing};
+use crate::edit::{Editor, Hyp, Node, Picks, Snap, Standing, TOO_MANY_UNKNOWNS};
 use crate::fold::{Folds, Layout, fitted, layout};
 use crate::key::Key;
 use crate::proofs::{Model, SavedProof};
@@ -89,15 +89,16 @@ fn number(n: usize) -> String {
 impl Proving {
     /// Opens the proof of theorem `index`, from the saved form the interface holds for it or
     /// from the bare statement.
-    pub fn open(ctx: &Ctx, library: usize, index: usize) -> Screen {
+    /// A proof that opens without its last group has the notice for it pushed over it.
+    pub fn open(ctx: &Ctx, library: usize, index: usize) -> Nav {
         let held = ctx.proofs.find(library, index);
         let lib = &ctx.libs[library];
-        let (mut editor, screen) = match Editor::start(lib, index, held, ctx.proofs.model()) {
+        let (mut editor, screen, cut) = match Editor::start(lib, index, held, ctx.proofs.model()) {
             Ok(started) => started,
-            Err(why) => return Notice::screen("Prove", &[why]),
+            Err(why) => return Nav::push(Notice::screen("Prove", &[why])),
         };
         if !ctx.proofs.admits(library, index) {
-            return Notice::screen("Prove", &[FULL]);
+            return Nav::push(Notice::screen("Prove", &[FULL]));
         }
         let snap = editor.snap(screen, None);
         let hyp_list = editor.hyps();
@@ -134,7 +135,14 @@ impl Proving {
             filling: ctx.proofs.model().lagging.then_some((0, false)),
         };
         proving.refresh();
-        Screen::Proving(Box::new(proving))
+        let proving = Screen::Proving(Box::new(proving));
+        match cut {
+            Some(title) => Nav::Over(
+                Box::new(proving),
+                Box::new(Notice::screen(title, &[TOO_MANY_UNKNOWNS])),
+            ),
+            None => Nav::push(proving),
+        }
     }
 
     /// The tokens of the goal on screen, typecode first.

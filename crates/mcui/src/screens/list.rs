@@ -192,7 +192,7 @@ impl List {
             }
             Key::F4 => {
                 if let Some(i) = self.current() {
-                    return Nav::push(Proving::open(ctx, self.library, i));
+                    return Proving::open(ctx, self.library, i);
                 }
             }
             Key::F5 => {

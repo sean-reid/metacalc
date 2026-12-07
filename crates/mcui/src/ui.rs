@@ -94,11 +94,13 @@ impl Ui {
         let nav = top.press(&ctx, key);
         match nav {
             Nav::Stay => {}
-            Nav::Push(screen) => {
-                if self.stack.len() == MAX_DEPTH {
-                    self.stack.remove(2);
+            Nav::Push(screen) => self.push(*screen),
+            Nav::Over(below, screen) => {
+                if let Screen::Proving(proving) = &*below {
+                    self.proofs.store(proving.saved());
                 }
-                self.stack.push(*screen);
+                self.push(*below);
+                self.push(*screen);
             }
             Nav::Pop => {
                 if self.stack.len() > 1 {
@@ -126,6 +128,13 @@ impl Ui {
         } else if before.is_some() {
             self.held = before;
         }
+    }
+
+    fn push(&mut self, screen: Screen) {
+        if self.stack.len() == MAX_DEPTH {
+            self.stack.remove(2);
+        }
+        self.stack.push(screen);
     }
 
     /// Presses `key`, then does the screen's pending work, so the frame is what the user sees
