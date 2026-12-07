@@ -36,15 +36,15 @@ pub fn transfer<T: Transport, W: Write>(
     });
     let _ = writeln!(out, "found {}{flash}", info.name);
     let short = info.free_flash.and_then(|free| shortfall(app, free));
+    session.begin()?;
+    if calculator::installed_apps(session)?.contains(&app.name) {
+        return Err(Error::Duplicate(app.name.clone()));
+    }
     if let Some((need, free)) = short {
         let _ = writeln!(
             out,
             "this app needs {need} KB of flash and the calculator reports {free} KB free; delete apps or archived variables in the memory menu (MEM, Mem Mgmt/Del) to make room. Sending anyway, as the calculator may win back space itself"
         );
-    }
-    session.begin()?;
-    if calculator::installed_apps(session)?.contains(&app.name) {
-        return Err(Error::Duplicate(app.name.clone()));
     }
     session.reconnect()?;
     session.begin()?;

@@ -10,6 +10,9 @@ use mcsend::progress::Progress;
 use mcsend::session::Session;
 use mcsend::tifile::App;
 use mcsend::transfer::{Sent, transfer};
+use std::cell::RefCell;
+use std::io::Write;
+use std::rc::Rc;
 use std::time::Duration;
 
 struct Outcome {
@@ -17,14 +20,36 @@ struct Outcome {
     peer: Peer,
     stdout: String,
     progress: String,
+    /// Both streams in the order they were written.
+    printed: String,
+}
+
+#[derive(Default)]
+struct Tee {
+    own: Vec<u8>,
+    all: Rc<RefCell<Vec<u8>>>,
+}
+
+impl Write for Tee {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        self.all.borrow_mut().extend_from_slice(data);
+        self.own.write(data)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 fn run(cfg: Calc, timeout: u64, pages: &[Vec<u8>]) -> Outcome {
     let file = build_8xk("metacalc", pages, 0x73, 0x24, Signature::Valid);
     let app = App::parse(&file).unwrap();
     let mut peer = Peer::new(cfg);
-    let mut out = Vec::new();
-    let mut shown = Vec::new();
+    let mut out = Tee::default();
+    let mut shown = Tee {
+        all: out.all.clone(),
+        ..Tee::default()
+    };
     let result = {
         let mut session = Session::new(&mut peer, Duration::from_secs(timeout));
         let mut progress = Progress::new(&mut shown, false, app.page_count());
@@ -33,8 +58,9 @@ fn run(cfg: Calc, timeout: u64, pages: &[Vec<u8>]) -> Outcome {
     Outcome {
         result,
         peer,
-        stdout: String::from_utf8(out).unwrap(),
-        progress: String::from_utf8(shown).unwrap(),
+        printed: String::from_utf8(out.all.take()).unwrap(),
+        stdout: String::from_utf8(out.own).unwrap(),
+        progress: String::from_utf8(shown.own).unwrap(),
     }
 }
 
@@ -556,19 +582,30 @@ fn flash_calc(free: Option<u64>) -> Calc {
 }
 
 #[test]
-fn an_app_one_page_over_the_free_flash_is_warned_about_before_the_first_packet_and_still_sent() {
+fn an_app_one_page_over_the_free_flash_is_warned_about_before_the_first_page_and_still_sent() {
     let free = 3 * PAGE as u64 - 1;
     let o = run(flash_calc(Some(free)), 120, &sample_pages(3, 100));
     assert!(o.stdout.contains("needs 48 KB of flash"), "{}", o.stdout);
     assert!(o.stdout.contains("47 KB free"), "{}", o.stdout);
     assert!(o.stdout.contains("Mem Mgmt/Del"), "{}", o.stdout);
     assert!(
-        o.stdout.find("needs").unwrap() < o.stdout.find("app sent").unwrap(),
+        o.printed.find("needs").unwrap() < o.printed.find("page 1 of 3 sent").unwrap(),
         "{}",
-        o.stdout
+        o.printed
     );
     assert!(o.peer.events.contains(&"content"));
     assert_eq!(o.result.unwrap(), Sent::Confirmed);
+}
+
+#[test]
+fn an_app_already_installed_gets_no_warning_as_nothing_is_sent() {
+    let cfg = Calc {
+        apps: vec!["metacalc".into()],
+        ..flash_calc(Some(PAGE as u64))
+    };
+    let o = run(cfg, 120, &sample_pages(3, 100));
+    assert!(!o.stdout.contains("needs"), "{}", o.stdout);
+    assert!(matches!(o.result, Err(Error::Duplicate(_))));
 }
 
 #[test]
