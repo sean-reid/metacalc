@@ -59,9 +59,10 @@ TY_PER_SYNTAX	.equ 3
 TY_PER_STEP	.equ 625
 TY_PER_BYTE	.equ 82
 
-; In: TY_LOG, a log eg_open accepted. Out: carry set when a step applies an assertion the status table marks failed,
-; found one step at a time with store_get through tyf_store_get; a step that closes by a hypothesis is out of the
-; table's range, and a table that is absent or damaged marks nothing. Destroys every register but IY.
+; In: TY_LOG, a log eg_open accepted, and ts_lib. Out: carry set when a step applies an assertion this library's status
+; table marks failed, found one step at a time with store_get_own; a step that closes by a hypothesis is out of the
+; table's range, and a table that is absent, archived, damaged or another library's marks nothing. Destroys every
+; register but IY.
 ty_failed:
 	ld hl, (TY_LOG)
 	ld de, TS_STEPS
@@ -80,7 +81,8 @@ tf_next:
 	push hl
 	push bc
 	ex de, hl
-	call tyf_store_get
+	ld de, ts_lib
+	call tyf_store_get_own
 	ld e, b
 	pop bc
 	pop hl

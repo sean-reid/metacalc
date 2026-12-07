@@ -31,7 +31,7 @@
 ; A fresh Try shows no pending frame however long it takes: the frame before the key stays until the goal is drawn,
 ; 359 ms at 6 MHz from the key to the end of the blit, ismnd's, the slowest of ring's theorems on the reference OS.
 ; A saved proof is scanned once eg_open has accepted the log and the theorem is the frame's, before the first slice: ty_failed
-; (screen_try_replay.inc) asks the status table, one lookup a step, and a step that applies a theorem marked failed is the
+; (screen_try_replay.inc) asks the status table, one lookup a step, and a step that applies a theorem this library's table marks failed is the
 ; notice "the saved proof uses a theorem that failed its check", the log as it was. The model refuses on the library's own record
 ; that the kernel rejected the theorem at export; the calculator knows only what a check marked, so a proof resting on a
 ; rejected theorem no check has visited opens. The scan costs 7,125 T-states a step and 143 more on the reference OS
@@ -183,8 +183,10 @@ tyf_dec:
 	FAR_JUMP_ENTRY(app_dec16)
 tyf_push:
 	FAR_JUMP_ENTRY(screen_push_param)
-tyf_store_get:
-	FAR_JUMP_ENTRY(store_get)
+tyf_store_get_own:
+	FAR_JUMP_ENTRY(store_get_own)
+tyf_lib_assertion_count:
+	FAR_JUMP_DATA(lib_assertion_count)
 tyf_ui_list_row:
 	FAR_JUMP_DRAW(ui_list_row)
 
@@ -296,6 +298,9 @@ te_opened:
 	sbc hl, de
 	ld a, TYT_OTHER
 	jr nz, te_abort
+	call ty_library
+	or a
+	jp nz, te_lost
 	call ty_failed
 	ld a, TYT_FAILED
 	jr c, te_abort
@@ -336,6 +341,9 @@ te_new:
 te_started:
 	ld hl, (TY_LOG)
 	call tyf_eg_log_start
+	or a
+	jr nz, te_lost
+	call ty_library
 	or a
 	jr nz, te_lost
 	ld a, $FF
@@ -459,6 +467,7 @@ try_lines:
 #include "screen_try_key.inc"
 #include "screen_try_step.inc"
 #include "screen_try_apply.inc"
+#include "screen_try_marks.inc"
 #include "screen_try_replay.inc"
 #include "screen_try_draw.inc"
 #include "screen_try_hyps.inc"

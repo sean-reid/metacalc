@@ -18,7 +18,9 @@
 ; Session. ts_open makes both and notes the theorem's number in ts_flag and ts_num, three bytes at
 ; the end of SCR_VARS that the check job's variables stop short of, which survive a key wait and
 ; are zeroed by app_putaway. ts_close ends the session and is the only thing that does. One session
-; at a time: ts_open closes the one that is open first.
+; at a time: ts_open closes the one that is open first. The six bytes before them, ts_lib, are the
+; Try screen's: the library's assertion count and its CRC as store_get_own takes them, which the
+; screen's enter writes (ty_library, screen_try_marks.inc) and this file never reads.
 ;
 ; Rule for every caller: a pointer into either variable is good until the next OS call that makes,
 ; deletes, resizes or archives a variable, a key wait or an idle point, whichever is first, since
@@ -90,7 +92,8 @@ TS_WSIZE         .equ EG_SIZE + CB_SIZE
  .error "the session's needs do not fit 16 bits"
 #endif
 
-ts_flag         .equ (SCR_VARS + SCR_VARS_SIZE - SESSION_VARS_SIZE)
+ts_lib          .equ (SCR_VARS + SCR_VARS_SIZE - SESSION_VARS_SIZE)
+ts_flag         .equ (ts_lib + 6)
 ts_num          .equ (ts_flag + 1)
 #ifdef LIBRARY
 #if (SCR_USED + CK_USED) > (SCR_VARS_SIZE - SESSION_VARS_SIZE)

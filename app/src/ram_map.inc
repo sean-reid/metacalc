@@ -106,7 +106,7 @@ SCR_VARS            .equ $90D3
 SCR_VARS_SIZE       .equ 108
 #endif
 #ifndef SESSION_VARS_SIZE
-SESSION_VARS_SIZE   .equ 3
+SESSION_VARS_SIZE   .equ 9
 #endif
 #ifndef SCR_STACK
 SCR_STACK           .equ $966E

@@ -272,3 +272,38 @@ sh_end:
 	pop hl
 	pop de
 	ret
+
+store_get_own:
+	push hl
+	push de
+	call store_name
+	bcall(_ChkFindSym)
+	pop hl
+	jr c, sgo_absent
+	ld a, b
+	or a
+	jr nz, sgo_archived
+	push de
+	call so_check
+	pop hl
+	pop de
+	or a
+	ret nz
+	inc hl
+	inc hl
+	call store_count_of
+	call store_locate
+	or a
+	ret nz
+	call store_unpack
+	ld b, a
+	xor a
+	ret
+sgo_absent:
+	pop de
+	ld a, ST_ABSENT
+	ret
+sgo_archived:
+	pop de
+	ld a, ST_ARCHIVED
+	ret

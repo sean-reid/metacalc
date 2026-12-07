@@ -12,7 +12,7 @@
 ; so the size is 10 + ceil(count / 4); 842 bytes for 3,326 assertions.
 ;
 ; The module keeps no state and no pointer. The table moves whenever the OS creates or deletes
-; a variable, so every routine but store_open and store_has finds MCSTAT again through
+; a variable, so every routine but store_open, store_has and store_get_own finds MCSTAT again through
 ; store_data, the one routine that returns the data pointer, and uses that pointer only until its
 ; next OS call; store_open and store_has call _ChkFindSym themselves because they have to deal
 ; with a variable that is absent, archived or not this library's, and store_has returns no
@@ -65,6 +65,14 @@ ST_ABSENT        = 7    ; no variable: open was not called, or the user deleted 
 ;                   CRC and count; else ST_ABSENT, ST_ARCHIVED, ST_BAD_MAGIC, ST_OTHER_LIBRARY or
 ;                   ST_BAD_SIZE as store_open would find it. It writes nothing and makes no OS
 ;                   call but _ChkFindSym, so it never creates, deletes or unarchives anything.
+; store_get_own  in:  HL = assertion number, DE = three words outside the table and OP1: the
+;              library's assertion count, then its CRC-32, low word first
+;              out: A = status, B = value 0 to 3. It is store_get for a table store_has accepts
+;                   for that count and CRC, and the value is read from the table that was
+;                   tested, which is found once: ST_ABSENT, ST_ARCHIVED, ST_BAD_MAGIC,
+;                   ST_OTHER_LIBRARY or ST_BAD_SIZE as store_has gives them, ST_RANGE for a
+;                   number not below the count. It writes nothing and makes no OS call but
+;                   _ChkFindSym.
 ; store_all_ones  in:  HL = a list of BC 16-bit little-endian entries outside the table and OP1
 ;              to OP3, BC = the entry count, 0 allowed
 ;              out: A = status; with 0, B = 1 when every entry with bit 15 clear names an

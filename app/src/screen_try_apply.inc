@@ -4,8 +4,8 @@
 ; with ts_find and uses the addresses at once.
 ;
 ; In this order, each refusal a notice titled "Apply" that changes nothing: a bare unknown for the goal ("Not known yet"),
-; no row under the cursor, which is an empty list or one still empty while it fills ("No candidate"), the status table's
-; mark for the row, asked of the table before any engine call ("It has not been checked" for unchecked, "It failed its
+; no row under the cursor, which is an empty list or one still empty while it fills ("No candidate"), the row's
+; status, asked of ty_status (screen_try_marks.inc) before any engine call ("It has not been checked" for unchecked, "It failed its
 ; check" for failed), a log of EG_MAX_STEPS steps ("Its proof is too large" before anything runs, since eg_restore must not
 ; follow a step the log could not take). Then eg_save, eg_apply with no hook, eg_log_append with the group mark and the
 ; assertion's number as the step's word (a close sets bit 14 of it), eg_following, eg_log_screen and the landing
@@ -65,15 +65,11 @@ tyk_aply:
 	ld d, (hl)
 	ex de, hl
 	push hl
-	call tyf_store_get
+	call ty_status
+	jr z, tya_find
 	ld c, TYT_UNCHECKED
-	or a
-	jr nz, tya_find
-	ld a, b
-	or a
+	dec a
 	jr z, tya_barred
-	cp 2
-	jr nz, tya_find
 	ld c, TYT_BARRED
 tya_barred:
 	pop hl
