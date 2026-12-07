@@ -26,7 +26,8 @@
 ; goal nor writes the frame's byte 9.
 ; In: HL = the frame. Out: nothing. Destroys every register but IY. Interrupts and ports as the caller had them. Stack,
 ; the stub's return address counted, interrupts off: 30 bytes on the stub OS and 42 on the reference OS in the Candidates
-; view, 32 and 46 in the Hyps view, where the lookup of ts_find under try_hyp_row is the deepest; an interrupt taken adds
+; view with no row in its list, 34 and 48 with a row, and 32 and 46 in the Hyps view; the OS's lookup is the deepest point
+; under try_cands' ts_find, under tcd_row's ty_status (store_get_own) and under try_hyp_row's ts_find; an interrupt taken adds
 ; the handler's frame, 2 bytes on the stub and at most 10 on the reference OS.
 
 TY_WIDTH	.equ 92

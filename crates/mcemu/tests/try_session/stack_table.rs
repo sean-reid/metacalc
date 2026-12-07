@@ -351,6 +351,22 @@ pub const TABLE: &[Row] = &[
         ],
     ),
     (
+        "draw, Candidates with rows, a checked table",
+        1,
+        [
+            (34, "os[entry>try,try>entry]"),
+            (48, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "draw, Candidates with rows, no table",
+        1,
+        [
+            (34, "os[entry>try,try>entry]"),
+            (48, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
         "idle, a replay of 1 step, slice 1",
         1,
         [
@@ -566,14 +582,24 @@ fn the_headers_state_the_stack_the_table_measures() {
         assert!(screen.contains(&want), "screen_try.inc lacks: {want}");
     }
     let (cand, hyps) = (b("draw, Candidates"), b("draw, Hyps"));
+    let rows = b("draw, Candidates with rows, a checked table");
+    assert_eq!(
+        b("draw, Candidates with rows, no table"),
+        rows,
+        "a row that reads its record is no deeper than the one that finds a value"
+    );
+    assert!(
+        rows.0 > cand.0 && rows.1 > cand.1,
+        "a row's lookup is deeper"
+    );
     assert_eq!(
         b("draw, after Use"),
         (cand.0, 40),
         "the draw after Use: as the Candidates draw on the stub OS, and on the reference OS without the list's rows"
     );
     let want = format!(
-        "{} bytes on the stub OS and {} on the reference OS in the Candidates view, {} and {} in the Hyps view,",
-        cand.0, cand.1, hyps.0, hyps.1
+        "{} bytes on the stub OS and {} on the reference OS in the Candidates view with no row in its list, {} and {} with a row, and {} and {} in the Hyps view;",
+        cand.0, cand.1, rows.0, rows.1, hyps.0, hyps.1
     );
     assert!(
         flat(DRAW).contains(&want),
