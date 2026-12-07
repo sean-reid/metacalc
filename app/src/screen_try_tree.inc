@@ -3,9 +3,10 @@
 ;
 ; Frame: byte 6 is 2, byte 14 the row under the cursor and byte 15 the first row shown, 6 rows at most. Byte 10 holds the rows
 ; of the window that still lack their formula, bit i for the row i places under the first shown; it is read by this view alone
-; (the log's length that bytes 10 and 11 hold is read in a replay's frame, never in a settled one), written by the full draw and
-; by the idle call and by the arrows' scrolls (screen_try_tree_move.inc), and 0 in the other views. Byte 11 is 1 while the key row shows Go, which the full draw and the arrows
-; (screen_try_tree_move.inc) write. Byte 11 is the log's length too (see above), read only in a replay's frame.
+; (the log's length that bytes 10 and 11 hold is read in a replay's frame, never in a settled one). The full draw, the idle call
+; and the arrows' scrolls (screen_try_tree_move.inc) write it, CLEAR (tyk_clear) and every landing, Undo among them (tyk_undo, through
+; tyu_land), set it to 0, and it is 0 in the other views. Byte 11 is 1 while the key row shows Go, else 0: the full draw and the
+; arrows write it and a landing sets it to 0. It is the log's length too (see above), read only in a replay's frame.
 ;
 ; The full draw is the key's frame: the title with the busy mark in place of "N open", every shown row's mark at x = 1 + 3 *
 ; min(depth, 8), the cursor's row inverted, the keys, the formulas blank, and byte 10 set to the rows it drew. Its only engine
@@ -24,7 +25,8 @@
 ;
 ; In: HL = the frame. Out: nothing. Destroys every register but IY. Interrupts and ports as the caller had them. Stack, the
 ; stub's return address counted, interrupts off: F5 26 bytes on the stub OS and 40 on the reference OS, the full draw 30 and 44, a
-; row's patch 30 and 44, Go 26 and 40, Undo in the view 26 and 40; the idle call 8 on both. An interrupt taken adds the handler's
+; row's patch 30 and 44, Go 26 and 40, Undo in the view 26 and 40; the idle call 8 on both: the caller's return address, the far call's 4
+; bytes and the 2 that try_idle pushes for the frame, ty_tree pushing nothing. An interrupt taken adds the handler's
 ; frame, 2 bytes on the stub and at most 10 on the reference OS.
 
 TYP_TREE	.equ $10
@@ -288,7 +290,7 @@ tyk_go:
 	jp tyu_land
 
 ; In: TY_BASE, TY_FRAME, TY_GOAL. Puts the cursor on the row of the goal and the first shown as the model's Cursor::to(row, 6)
-; gives it: the row of the goal, 0 for none. Destroys every register but IY.
+; gives it: the row of the goal, 0 for none. Out: IX = the frame. Destroys every register but IX and IY.
 trv_cursor:
 	ld a, (TY_GOAL)
 	call tyf_eg_row_of

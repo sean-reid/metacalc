@@ -3,9 +3,7 @@
 ; answers SCR_STAY.
 ;
 ; In: A = the key, HL = the frame. Out: A = SCR_STAY, SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_POP.
-; Destroys every register but IY. The keys are tested in the order arrows, Enter, CLEAR, F1, F4, F3, F2, F5, so the Candidates
-; and Hyps views meet the view byte at the arrows of the Hyps view, at F2 and F3 (the Tree view leaves them alone), and at Enter
-; and F1, which route on it as they did, each by one test.
+; Destroys every register but IY.
 ;   CLEAR       the Hyps view goes back to Candidates; Candidates closes the session and pops.
 ;   F2          the other view, with a goal on screen.
 ;   arrows      in the Tree view screen_try_tree_move.inc's. Else the cursor of the view moves one row (Up, Down) or a page of

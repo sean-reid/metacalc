@@ -29,7 +29,8 @@
 ;
 ; The replay ends when eg_replay answers 0. The goal is then the frame's byte 5, the log header's goal for an open and
 ; the goal the undone group began on for an Undo, if that goal is open, else eg_following; eg_log_screen writes it to the
-; log and the frame is the settled Candidates view of it, as tyu_land leaves it. A log whose step does not replay (the
+; log and the frame is the settled view of it, as tyu_land_view leaves it: the Tree view with the cursor on the goal's row (trv_cursor)
+; when the replay began in the Tree view, else the Candidates view. A log whose step does not replay (the
 ; open's eg_open does not run the steps) is the notice "the saved proof is damaged", drawn by the screen itself, with the
 ; workspace deleted and the log cut back to the length in bytes 10 and 11, or closed when they are 0.
 ;

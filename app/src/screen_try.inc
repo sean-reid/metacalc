@@ -15,7 +15,7 @@
 ; it replays with the busy mark up and 4 for a notice this screen draws itself, byte 5 then its text; byte 5 the goal on screen, FFh for none; byte 6 the view, 0
 ; Candidates, 1 Hyps or 2 Tree; byte 7 the hypothesis under the cursor and byte 8 the first one shown; byte 9 the rows the
 ; goal takes, which every draw writes and the cursor's page reads; bytes 10 and 11 the log's length before the open grew
-; it, which the replay's failure cuts it back to, and in a settled Tree frame byte 10 the rows of the window still to draw;
+; it, which the replay's failure cuts it back to, and in a settled Tree frame byte 10 the rows of the window still to draw and byte 11 1 while the key row shows Go, else 0;
 ; byte 12 the candidate under the cursor and byte 13 the first candidate shown, 0 at every landing; byte 14 the row under the
 ; Tree view's cursor and byte 15 the first row it shows. Position only: the derived state is the engine's,
 ; kept in MCWORK, and every draw and key finds MCWORK and the log again with ts_find and uses the addresses at once.
@@ -67,7 +67,7 @@
 ;
 ; The scan keeps its state in MCWORK (try_session.inc, screen_try_scan.inc), so the frame has no more of it than the
 ; cursor and the first row shown. The reset is at every landing and nowhere else: a fresh Try's enter, the end of a replay
-; (a saved proof's open, Undo by replay), Use and Undo by restore, all through tyu_land and te_started.
+; (a saved proof's open, Undo by replay), Use, Aply, Go and Undo by restore, all through tyu_land and te_started.
 ;
 ; Variables (try_vars.inc, shared with the builder on the data page). The frame holds the position. What a call works on
 ; lies in four places, all in bank B, which the OS overwrites at an auto power down, so nothing here outlives a call but

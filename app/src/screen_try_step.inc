@@ -10,7 +10,7 @@
 ; "Use", and leaves the session's tables and variables and the log as they were; eg_save has put the copy before the step
 ; over the one that was valid, so the next undo replays.
 ;
-; Undo, F4, in either view with or without a goal: eg_restore puts the copy back and cuts the log by its last group. With
+; Undo, F4, in any of the three views with or without a goal: eg_restore puts the copy back and cuts the log by its last group. With
 ; no valid copy (a refused Use in between) eg_undo cuts the log and starts a fresh session and the frame goes to TYF_REPLAY,
 ; which try_idle (screen_try_replay.inc) replays one step a call. The goal shown is the one the group began on,
 ; which is open again. A log with no step answers "Nothing to undo" before any engine call, which leaves the workspace's
