@@ -245,14 +245,9 @@ impl<T: Transport> Session<T> {
             };
             match raw.kind {
                 RawKind::Data | RawKind::DataLast => {
-                    let allowed = if self.max_raw == 0 {
-                        REQUESTED_BUFFER as usize
-                    } else {
-                        self.max_raw
-                    };
-                    if raw.data.len() > allowed {
+                    if raw.data.len() > REQUESTED_BUFFER as usize {
                         return Err(Error::Protocol(format!(
-                            "a raw packet of {} bytes where {allowed} is the most",
+                            "a raw packet of {} bytes where {REQUESTED_BUFFER} is the most",
                             raw.data.len()
                         )));
                     }

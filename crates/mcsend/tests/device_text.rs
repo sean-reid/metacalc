@@ -178,20 +178,20 @@ fn a_virtual_packet_of_the_most_data_is_read_and_one_byte_more_is_refused() {
 }
 
 #[test]
-fn a_raw_packet_of_the_negotiated_size_is_read_and_one_byte_more_is_refused() {
-    let mut chunks = opening(0x100);
-    chunks.push(raw(4, &virt(vtype::VAR_CONTENT, &[7; 250])));
-    let mut s = session(chunks);
-    s.begin().unwrap();
-    assert_eq!(s.recv_virtual().unwrap().data.len(), 250);
-
-    let mut chunks = opening(0x100);
-    chunks.push(raw(4, &virt(vtype::VAR_CONTENT, &[7; 251])));
-    let mut s = session(chunks);
-    s.begin().unwrap();
-    let e = s.recv_virtual().unwrap_err().to_string();
-    assert!(
-        e.contains("a raw packet of 257 bytes where 256 is the most"),
-        "{e}"
-    );
+fn a_raw_packet_of_the_requested_buffer_is_read_and_one_byte_more_is_refused() {
+    for alloc in [0x100, 0x400] {
+        let received = |data: usize| {
+            let mut chunks = opening(alloc);
+            chunks.push(raw(4, &virt(vtype::VAR_CONTENT, &vec![7; data])));
+            let mut s = session(chunks);
+            s.begin().unwrap();
+            s.recv_virtual()
+        };
+        assert_eq!(received(1018).unwrap().data.len(), 1018);
+        let e = received(1019).unwrap_err().to_string();
+        assert!(
+            e.contains("a raw packet of 1025 bytes where 1024 is the most"),
+            "{e}"
+        );
+    }
 }

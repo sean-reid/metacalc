@@ -13,7 +13,7 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 const EXIT_CODES: &str = "Exit codes:
-  0  done; a send that ends \"not confirmed\" also exits 0, so read the last line
+  0  done; a send that says \"not confirmed\" also exits 0, so read the last line
   1  failed
   2  the arguments were wrong";
 
@@ -182,7 +182,7 @@ mod tests {
     fn help_lists_the_exit_codes_and_says_an_unconfirmed_send_exits_0() {
         let help = Cli::command().render_long_help().to_string();
         for line in [
-            "  0  done; a send that ends \"not confirmed\" also exits 0, so read the last line",
+            "  0  done; a send that says \"not confirmed\" also exits 0, so read the last line",
             "  1  failed",
             "  2  the arguments were wrong",
         ] {

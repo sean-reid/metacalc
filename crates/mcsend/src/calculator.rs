@@ -12,8 +12,8 @@ use crate::text::show;
 use crate::tifile::App;
 use crate::transport::Transport;
 
-/// The most entries a listing may hold: the 1.5 MiB of archive at 12 bytes for the smallest
-/// variable is about 131,000, and the RAM adds about 2,000, rounded up to leave room.
+/// The most entries a listing may hold. That many in the 1.5 MiB of archive would leave each under
+/// 8 bytes, less than a variable takes with its name and size.
 pub const MAX_LISTING: usize = 200_000;
 
 /// Product number of the 84 Plus family in the parameter data.

@@ -18,7 +18,7 @@ The script finds the latest release and downloads the app (`metacalc.8xk`), a sm
 
 ## Starting the app
 
-After "app sent", `mcsend` still asks the calculator to confirm it, which can take a minute. Leave the cable in until the last line, which starts with "sent metacalc". If that line ends with "not confirmed", the app went across but the calculator did not say it arrived, and the script still finishes without an error. Press `APPS` on the calculator and look for metacalc before you go on; if it is there, choose it. [Getting started](getting-started.md) goes on from there.
+After "app sent", `mcsend` still asks the calculator to confirm it, which can take a minute. Leave the cable in until the last line, which starts with "sent metacalc". Then press `APPS` on the calculator and choose metacalc. If the last line says "not confirmed", the app may not have arrived, so look for it there before you unplug. [Getting started](getting-started.md) goes on from there.
 
 The guide on this site follows the newest app, which can be ahead of the release you install. A screen or a key here may be missing from your copy until the next release.
 
