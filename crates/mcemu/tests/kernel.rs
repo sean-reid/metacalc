@@ -6,6 +6,8 @@ mod capacity;
 mod crc;
 #[path = "kernel/edges.rs"]
 mod edges;
+#[path = "kernel/formats.rs"]
+mod formats;
 #[path = "kernel/init_on.rs"]
 mod init_on;
 #[path = "kernel/isolation.rs"]
