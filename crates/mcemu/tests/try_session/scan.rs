@@ -3,6 +3,7 @@
 
 use crate::app::{In, TRY_PAGE};
 use crate::engine::{SRC, fixture};
+use crate::rig::*;
 use crate::screen::*;
 use crate::table;
 use crate::vars_rig::*;
@@ -16,15 +17,15 @@ fn sum(bytes: &[u8]) -> u16 {
         .fold(0u16, |a, &b| a.wrapping_add(u16::from(b)))
 }
 
-/// A saved log of theorem `n` whose every step applies assertion `word`, laid out as the app reads it.
-pub fn log_of(crc: [u8; 4], n: u16, steps: u16, word: u16) -> Vec<u8> {
+/// A saved log of theorem `n` whose steps apply the assertions of `words` in turn, laid out as the app reads it.
+pub fn log_words(crc: [u8; 4], n: u16, words: &[u16]) -> Vec<u8> {
     let mut out = b"MCTP\x01".to_vec();
     out.extend(crc);
     out.extend(n.to_le_bytes());
     out.push(0xFF);
-    out.extend(steps.to_le_bytes());
+    out.extend((words.len() as u16).to_le_bytes());
     out.extend([0, 0]);
-    for i in 0..steps {
+    for (i, word) in words.iter().enumerate() {
         out.push(0x80 | (i as u8 & 0x7F));
         out.extend(word.to_le_bytes());
     }
@@ -33,12 +34,14 @@ pub fn log_of(crc: [u8; 4], n: u16, steps: u16, word: u16) -> Vec<u8> {
     out
 }
 
-/// The status table with `mark` on every assertion the library has but `ax-1`, which holds `on_ax`.
-pub fn table_with(on_ax: u8, ax: u16) -> Vec<u8> {
+/// The status table holding each value of `held` for its assertion and checked for every other.
+pub fn table_held(held: &[(u16, u8)]) -> Vec<u8> {
     let library = fixture().library.as_ref().unwrap();
     let (crc, count) = table::header_of(library);
     let mut values = vec![CHECKED; usize::from(count)];
-    values[usize::from(ax)] = on_ax;
+    for &(number, value) in held {
+        values[usize::from(number)] = value;
+    }
     table::bytes(crc, count, 0, &values)
 }
 
@@ -47,6 +50,7 @@ struct Open {
     stack: u16,
     tstates: u32,
     scan: u32,
+    scan_stack: u16,
     scan_calls: u32,
     calls: u32,
     scan_carry: bool,
@@ -54,15 +58,45 @@ struct Open {
 }
 
 /// Enters Try on the saved proof of `idi` with `steps` steps applying `ax-1`, over a table that marks `ax-1`
-/// `mark`, with interrupts off.
+/// `mark`, with interrupts off. A failed mark is the theorem `idi` applied and held as failed: an axiom held as failed
+/// refuses nothing.
 fn open(real: bool, steps: u16, mark: u8) -> Open {
     let n = number_in(SRC, "idi");
     let ax = number_in(SRC, "ax-1");
+    if mark == FAILED {
+        return open_words(
+            real,
+            &vec![n; usize::from(steps)],
+            &[(n, FAILED)],
+            true,
+            &|_| (),
+        );
+    }
+    open_words(
+        real,
+        &vec![ax; usize::from(steps)],
+        &[(ax, mark)],
+        false,
+        &|_| (),
+    )
+}
+
+/// Enters Try on the saved proof of `idi` whose steps apply `words`, over the table holding `held`, as `open` does,
+/// and calls the scan again on the machine the enter left, the reader's descriptor describing no assertion and `between`
+/// run first. `refused` is what the enter must answer.
+fn open_words(
+    real: bool,
+    words: &[u16],
+    held: &[(u16, u8)],
+    refused: bool,
+    between: &dyn Fn(&mut Caller),
+) -> Open {
+    let n = number_in(SRC, "idi");
     let library = fixture().library.as_ref().unwrap();
     let crc = table::header_of(library).0;
-    let log = log_of(crc, n, steps, ax);
+    let log = log_words(crc, n, words);
     let mut c = caller_on(fixture(), real);
-    let stat = table_with(mark, ax);
+    let stat = table_held(held);
     make(&mut c, table::VAR, stat.len(), 0);
     let at = entry_of(&mut c, table::VAR).3;
     c.m().load_ram(at + 2, &stat);
@@ -74,7 +108,6 @@ fn open(real: bool, steps: u16, mark: u8) -> Open {
     let before = snapshot(&mut c);
     let enter = stub(&mut c, "try_enter_far", 0xA5, frame_at, false);
     let frame = frame_bytes(&mut c, frame_at);
-    let refused = mark == FAILED;
     if refused {
         assert_eq!(snapshot(&mut c), before, "a refusal leaves every variable");
     } else {
@@ -87,12 +120,16 @@ fn open(real: bool, steps: u16, mark: u8) -> Open {
         de: 0x5678,
         hl: frame_at,
     };
+    let none = c.app.label("lr_dn");
+    c.m().load_ram(none, &[0xFF, 0xFF]);
+    between(&mut c);
     let scan = c.call(TRY_PAGE, "ty_failed", input, 0x1111, false, true);
     Open {
         status: enter.status(),
         stack: depth(&enter),
         tstates: enter.tstates,
         scan: scan.tstates,
+        scan_stack: depth(&scan),
         scan_calls: c.engine_calls(&scan),
         calls: c.engine_calls(&enter),
         scan_carry: scan.regs.af & 1 != 0,
@@ -213,3 +250,168 @@ const REAL_SCANS: [(u16, Account, Account); 3] = [
             .left(3),
     ),
 ];
+
+/// The refusal's notice is on the frame the enter wrote over the screen's.
+fn noticed(o: &Open) -> bool {
+    o.frame[4] == 4 && o.frame[5] == 16
+}
+
+/// A case of the scan: its name, the assertions its steps apply, the values the table holds and whether the proof is refused.
+type Case = (&'static str, Vec<u16>, Vec<(u16, u8)>, bool);
+
+/// A step is refused for a theorem the table holds as failed and never for an axiom: the order of the steps, which
+/// assertion is held and which is not decide it, and an enter that refuses leaves every variable.
+fn a_failed_theorem_refuses_the_proof_and_a_failed_axiom_does_not(real: bool) {
+    let ax = number_in(SRC, "ax-1");
+    let wi = number_in(SRC, "wi");
+    let idi = number_in(SRC, "idi");
+    let cases: [Case; 8] = [
+        ("an axiom held as 2", vec![ax], vec![(ax, FAILED)], false),
+        (
+            "two axioms held as 2",
+            vec![ax, wi],
+            vec![(ax, FAILED), (wi, FAILED)],
+            false,
+        ),
+        (
+            "an axiom held as 2, then a theorem held as 2",
+            vec![ax, idi],
+            vec![(ax, FAILED), (idi, FAILED)],
+            true,
+        ),
+        (
+            "a theorem held as 2, then an axiom held as 2",
+            vec![idi, ax],
+            vec![(ax, FAILED), (idi, FAILED)],
+            true,
+        ),
+        (
+            "an axiom held as 2, then a theorem held as checked",
+            vec![ax, idi],
+            vec![(ax, FAILED)],
+            false,
+        ),
+        (
+            "an axiom held as checked, then a theorem held as 2",
+            vec![ax, idi],
+            vec![(idi, FAILED)],
+            true,
+        ),
+        ("a theorem held as 0", vec![idi], vec![(idi, 0)], false),
+        ("a theorem held as 3", vec![idi], vec![(idi, 3)], false),
+    ];
+    for (name, words, held, refused) in cases {
+        let o = open_words(real, &words, &held, refused, &|_| ());
+        println!(
+            "{}: {name}: carry {}, stack {}",
+            os_name(real),
+            o.scan_carry,
+            o.scan_stack
+        );
+        assert_eq!(o.status, 0, "{name}: the enter");
+        assert_eq!(o.scan_carry, refused, "{name}: the scan's answer");
+        assert_eq!(noticed(&o), refused, "{name}: the refusal's notice");
+        assert_eq!(o.frame[4] == 2, !refused, "{name}: the frame replays");
+    }
+}
+twin!(
+    scan_theorem_stub,
+    scan_theorem_real,
+    a_failed_theorem_refuses_the_proof_and_a_failed_axiom_does_not
+);
+
+/// A step the table holds as failed whose record the reader refuses refuses the proof, axiom or not.
+fn a_record_the_reader_refuses_refuses_the_proof(real: bool) {
+    let ax = number_in(SRC, "ax-1");
+    let open = open_words(real, &[ax], &[(ax, FAILED)], false, &|c| {
+        let at = c.app.label("lr_open");
+        c.m().load_ram(at, &[0, 0]);
+    });
+    assert!(open.scan_carry, "the reader is closed");
+    assert!(!noticed(&open), "the enter before it opened the proof");
+}
+twin!(
+    scan_unreadable_stub,
+    scan_unreadable_real,
+    a_record_the_reader_refuses_refuses_the_proof
+);
+
+/// What the scan spends on a log of `words` held as `held`, on a machine whose reader describes no assertion.
+fn scan_of(real: bool, words: &[u16], held: &[(u16, u8)]) -> u32 {
+    let o = open_words(real, words, held, false, &|_| ());
+    assert!(!o.scan_carry, "no step refuses");
+    o.scan
+}
+
+/// What a step the table holds as 2 spends beyond the ordinary step's 349, on either OS, where the record is read: the
+/// lookup's own work is the same, the record is one far call into the reader and no OS call. A fill of `ax-1`'s record,
+/// of `wi`'s, and a step for the number the reader already describes.
+const FILL_AX: u32 = 4_547;
+const FILL_WI: u32 = 4_509;
+const HIT: u32 = 651;
+
+/// A scan over steps held as failed costs each step's read of its record beyond the ordinary scan of as many steps,
+/// whose figure the cost test above pins: a fill when the descriptor holds another assertion, a hit when it holds this one.
+fn the_scan_costs_a_step_held_as_failed_more(real: bool) {
+    let ax = number_in(SRC, "ax-1");
+    let wi = number_in(SRC, "wi");
+    let held = [(ax, FAILED), (wi, FAILED)];
+    for steps in [1usize, 2, 96] {
+        let alternate: Vec<u16> = (0..steps).map(|i| [ax, wi][i % 2]).collect();
+        let same = vec![ax; steps];
+        let ordinary = scan_of(real, &same, &[]);
+        let fills = scan_of(real, &alternate, &held);
+        let hits = scan_of(real, &same, &held);
+        println!(
+            "{}: {steps} steps: ordinary {ordinary}, each held as 2 and read {fills}, the same one held as 2 {hits}",
+            os_name(real)
+        );
+        let alternating = (steps as u32).div_ceil(2) * FILL_AX + (steps as u32 / 2) * FILL_WI;
+        assert_eq!(fills - ordinary, alternating, "{steps} steps, each a fill");
+        assert_eq!(
+            hits - ordinary,
+            FILL_AX + (steps as u32 - 1) * HIT,
+            "{steps} steps of one assertion, the first a fill"
+        );
+    }
+}
+twin!(
+    scan_failed_cost_stub,
+    scan_failed_cost_real,
+    the_scan_costs_a_step_held_as_failed_more
+);
+
+/// The record read goes no deeper than the lookup: ty_failed's call, the two words it saves and tyf_lib_record's own
+/// depth, which includes its return address, against the lookup's depth under the same call.
+fn the_record_read_is_shallower_than_the_lookup(real: bool) {
+    let ax = number_in(SRC, "ax-1");
+    let read = std::cell::Cell::new(0);
+    let o = open_words(real, &[ax], &[(ax, FAILED)], false, &|c| {
+        let input = In {
+            a: 0xA5,
+            f: 0xFF,
+            bc: 0x1234,
+            de: 0x5678,
+            hl: ax,
+        };
+        let back = c.call(TRY_PAGE, "tyf_lib_record", input, 0x1111, false, true);
+        read.set(depth(&back));
+    });
+    let lookup = if real { 40 } else { 26 };
+    println!(
+        "{}: tyf_lib_record {} bytes, so {} under ty_failed's call; the lookup {}",
+        os_name(real),
+        read.get(),
+        2 + 4 + read.get(),
+        o.scan_stack
+    );
+    assert_eq!(o.scan_stack, lookup, "the scan's depth is the lookup's");
+    assert_eq!(read.get(), 10, "tyf_lib_record's bytes on either OS");
+    assert_eq!(2 + 4 + read.get(), 16, "under ty_failed's call");
+    assert!(16 < lookup, "the record read is shallower");
+}
+twin!(
+    scan_record_depth_stub,
+    scan_record_depth_real,
+    the_record_read_is_shallower_than_the_lookup
+);

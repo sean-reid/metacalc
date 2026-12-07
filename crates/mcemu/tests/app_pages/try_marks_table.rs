@@ -2,8 +2,9 @@
 //! the saved proof's open under each. The rule is the theorem list's: a theorem is unchecked unless the status table is
 //! this library's and holds a value for it; an unchecked theorem shows "?" and Aply refuses it, a failed one shows the
 //! cross, an axiom has no mark. A saved proof is refused at the open only when a step's theorem is failed in this
-//! library's table. The candidate rows and Aply are the host model's; the model refuses a saved proof on the kernel's
-//! record and not on marks, so the open is judged by the frame's bytes 4 and 5. Each body runs on the stub OS and,
+//! library's table or a failed step's record is unreadable. The candidate rows and Aply are the host model's; the model
+//! refuses a saved proof on the kernel's record and not on marks, so the open is judged by the frame's bytes 4 and 5. Each
+//! body runs on the stub OS and,
 //! ignored, on the reference OS. The tables that are archived, deleted or written by a check are in try_marks_kept.rs.
 
 use crate::theorem_rig::Walker;
@@ -214,13 +215,13 @@ fn axiom_the_table_holds_unchecked(real: bool) {
     );
 }
 
-/// An axiom this library's table holds as failed has no mark and Aply applies it, as with every other table; the saved
-/// proof that applies it is refused. The model cannot hold an axiom as failed, so both come from the Z80. Aply: ty_status
-/// gets A = 0, B = 2 from store_get_own, takes `jr z, tys_kind` after `cp 2`, reads the record and leaves A = 0 for the
-/// axiom's kind, so the row applies. The open: ty_failed takes each step's assertion number, store_get_own answers A = 0,
-/// B = 2, and `ld e, b`, `or a; jr nz`, `ld a, e; cp 2; scf; ret z` returns carry with no kind read, which is the refusal. The
-/// theorem screens before Try draw the table's values, so the table is the model's until Try is about to open and the
-/// axiom's value is then written into it.
+/// An axiom this library's table holds as failed has no mark, Aply applies it, and the saved proof that applies it opens,
+/// as the model's does: the model refuses on rejected theorems only. The model cannot hold an axiom as failed, so the
+/// table comes from the Z80. Aply: ty_status gets A = 0, B = 2 from store_get_own, takes `jr z, tys_kind` after `cp 2`,
+/// reads the record and leaves A = 0 for the axiom's kind, so the row applies. The open: ty_failed takes each step's
+/// assertion number, store_get_own answers A = 0, B = 2, the record is read and its kind is 0, so the scan goes on and the
+/// proof opens. The theorem screens before Try draw the table's values, so the table is the model's until Try is about to
+/// open and the axiom's value is then written into it.
 fn axiom_the_table_holds_failed(real: bool) {
     let status = statuses(&[], &[]);
     let t = own_of(&status);
@@ -238,7 +239,7 @@ fn axiom_the_table_holds_failed(real: bool) {
             row: "ax-id",
             refusal: None,
             marked: &[("tnv", CROSS)],
-            replay: REFUSED,
+            replay: OPENED,
             kept: Kept::Ram,
         },
         &|w| hold_as(w, "ax-id", 2),

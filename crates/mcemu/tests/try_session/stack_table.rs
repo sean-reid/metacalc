@@ -257,6 +257,28 @@ pub const TABLE: &[Row] = &[
         ],
     ),
     (
+        "enter, a saved proof of 96 steps, an axiom held as failed",
+        1,
+        [
+            (
+                32,
+                "reader:lr_overlap[entry>try,try>kernel,kernel>reader]+os[entry>try,try>entry]",
+            ),
+            (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "enter, a saved proof refused after an axiom held as failed",
+        1,
+        [
+            (
+                32,
+                "reader:lr_overlap[entry>try,try>kernel,kernel>reader]+os[entry>try,try>entry]",
+            ),
+            (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
         "key, Use",
         1,
         [
@@ -523,6 +545,8 @@ fn the_headers_state_the_stack_the_table_measures() {
         "enter, a saved proof refused, 1 step",
         "enter, a saved proof refused, 96 steps",
         "enter, a saved proof of 96 steps",
+        "enter, a saved proof of 96 steps, an axiom held as failed",
+        "enter, a saved proof refused after an axiom held as failed",
     ] {
         assert_eq!(b(refused), saved, "{refused}");
     }

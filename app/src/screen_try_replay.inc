@@ -59,10 +59,12 @@ TY_PER_SYNTAX	.equ 3
 TY_PER_STEP	.equ 625
 TY_PER_BYTE	.equ 82
 
-; In: TY_LOG, a log eg_open accepted, and ts_lib. Out: carry set when a step applies an assertion this library's status
-; table marks failed, found one step at a time with store_get_own; it reads no kind, so an axiom the table holds as
-; failed refuses too. A step that closes by a hypothesis is out of the table's range, and a table that is absent,
-; archived, damaged or another library's marks nothing. Destroys every register but IY.
+; In: TY_LOG, a log eg_open accepted, and ts_lib. Out: carry set when a step applies a theorem this library's status table
+; marks failed, found one step at a time with store_get_own, or a step the table marks failed whose record the reader refuses.
+; The record's kind is read for a step the table holds as 2 and for no other, so an axiom held as failed refuses nothing. A
+; step that closes by a hypothesis is out of the table's range, and a table that is absent, archived, damaged or another
+; library's marks nothing. Destroys every register but IY. The record read is 16 bytes of stack under the call, the lookup's
+; 26 on the stub OS and 40 on the reference OS.
 ty_failed:
 	ld hl, (TY_LOG)
 	ld de, TS_STEPS
@@ -90,8 +92,25 @@ tf_next:
 	jr nz, tf_test
 	ld a, e
 	cp 2
+	jp nz, tf_test
+	push hl
+	push bc
+	dec hl
+	ld d, (hl)
+	dec hl
+	ld e, (hl)
+	ex de, hl
+	call tyf_lib_record
+	pop bc
+	pop hl
+	or a
+	jr nz, tf_barred
+	ld a, (lr_dkind)
+	or a
+	jr z, tf_test
+tf_barred:
 	scf
-	ret z
+	ret
 tf_test:
 	djnz tf_next
 	or a
