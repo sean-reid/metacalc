@@ -196,7 +196,8 @@ const EXACT_ONE: [Account; 4] = [
         .moved(2 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(151_212),
-    Account::new(408_053, 432_113, 14, 8)
+    Account::new(408_053, 432_237, 14, 8)
+        .moved(order::UNDO + order::UNDO_REPLAY + order::LAND_VIEW + order::DRAW)
         .moved(SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(17_275),
@@ -217,7 +218,8 @@ const EXACT_LONG: [Account; 4] = [
         .moved(34 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(5_257_053),
-    Account::new(3_120_991, 8_029_964, 43, 72)
+    Account::new(3_120_991, 8_030_088, 43, 72)
+        .moved(order::UNDO + order::UNDO_REPLAY + order::LAND_VIEW + order::DRAW)
         .moved(33 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(4_891_508),

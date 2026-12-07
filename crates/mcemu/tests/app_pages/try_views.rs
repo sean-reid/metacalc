@@ -30,7 +30,8 @@ pub const VIEW_CHECK: i32 = 146;
 /// more; Enter skips 91 and F1 43 of the chain, CLEAR meets 24 more and in the Hyps view stores byte 10, 22, Undo 24 more,
 /// F3 and F2 42 more (`bit 1, b` 10 and `jr nz` 8 after the chain's 24); a full draw tests the view with `bit 1, (ix + 6)` 22 and
 /// `jp nz` 11, 33 more; Undo's landing tests the view first, `ld ix, (TY_FRAME)` 22, `ld a, (ix + 6)` 21, `cp n` 8 and `jr nz` taken
-/// 13, 64 more, and Use's and Aply's landing is main's.
+/// 13, 64 more, and Use's and Aply's landing is main's; Undo by replay is 3 more on top of that, `jp nz` for the `jr nz` that
+/// tests eg_restore's EG_NO_SNAP answer, 10 untaken against 7.
 pub mod order {
     pub const ARROW: i32 = -107;
     pub const HYPS_ARROW: i32 = 16;
@@ -41,6 +42,7 @@ pub mod order {
     pub const AUTO_OR_VIEW: i32 = 42;
     pub const DRAW: i32 = 33;
     pub const LAND_VIEW: i32 = 64;
+    pub const UNDO_REPLAY: i32 = 3;
 
     /// An arrow of the Hyps view that moves inside the page or by a page, and one that scrolls.
     pub const HYPS_MOVE: i32 = ARROW + HYPS_ARROW;
