@@ -4,6 +4,8 @@
 
 #[path = "store/layout.rs"]
 mod layout;
+#[path = "common/osvars.rs"]
+mod osvars;
 #[path = "common/realos.rs"]
 mod realos;
 #[allow(dead_code)]
