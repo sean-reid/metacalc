@@ -11,8 +11,13 @@ tag=$1 dir=$2
 : "${GH_REPO:?publish-release: GH_REPO is not set}"
 
 releases=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | "\(.tag_name) \(.id) \(.draft)"')
-found=$(printf '%s\n' "$releases" | awk -v t="$tag" '$1 == t { print $2, $3; exit }')
-[ -n "$found" ] || { echo "publish-release: no release for $tag" >&2; exit 1; }
+matches=$(printf '%s\n' "$releases" | awk -v t="$tag" '$1 == t { print $2, $3 }')
+[ -n "$matches" ] || { echo "publish-release: no release for $tag" >&2; exit 1; }
+if [ "$(printf '%s\n' "$matches" | wc -l)" -gt 1 ]; then
+	echo "publish-release: more than one release for $tag, ids $(printf '%s\n' "$matches" | cut -d' ' -f1 | tr '\n' ' ')" >&2
+	exit 1
+fi
+found=$matches
 id=${found% *}
 draft=${found#* }
 
