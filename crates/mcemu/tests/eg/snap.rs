@@ -64,7 +64,10 @@ pub fn press_at(b: &mut Both, steps: &[Step], ctx: &str, places: &[u16]) -> Pres
     }
     let model = b.trial.group(steps);
     match (refused, model) {
-        (None, Ok(())) => Pressed::Done,
+        (None, Ok(())) => {
+            b.show(b.screen);
+            Pressed::Done
+        }
         (Some((at, status)), Err(e)) => {
             assert_eq!(status, status_of(&e), "{ctx}: step {at}: {e:?}");
             if at > 0 {
@@ -115,6 +118,7 @@ pub fn undo_both_ways_seen(
     let out = b.eg.restore(b.log_at);
     assert_eq!(out.status(), OK, "{ctx}: restore");
     let goal = b.trial.undo().unwrap();
+    b.show(b.screen);
     assert_eq!(out.de, goal as u16, "{ctx}: restore's E and D");
     let st = State::read(&mut b.eg);
     let log_after = b.eg.log_bytes(b.log_at);
@@ -140,6 +144,7 @@ pub fn undo_both_ways_seen(
     assert_eq!(out.de, goal as u16, "{ctx}: undo's E");
     assert_eq!(b.eg.replay(b.log_at, 0).status(), OK, "{ctx}: replay");
     assert_eq!(b.trial.undo().unwrap(), goal);
+    b.show(b.screen);
     b.compare(&format!("{ctx} replayed"));
     let by_replay = (State::read(&mut b.eg).session(), b.eg.log_bytes(b.log_at));
     assert!(by_copy == by_replay, "{ctx}: the two paths");
@@ -217,6 +222,7 @@ fn a_second_undo_in_a_row_gets_the_no_copy_status_and_the_replay_gives_the_model
                     }
                     assert_eq!(b.eg.restore(b.log_at).status(), OK);
                     b.trial.undo().unwrap();
+                    b.show(b.screen);
                     b.compare(&format!("{ctx} restored"));
                     let kept = whole(b);
                     let out = b.eg.restore(b.log_at);
@@ -228,6 +234,7 @@ fn a_second_undo_in_a_row_gets_the_no_copy_status_and_the_replay_gives_the_model
                     assert_eq!(b.eg.undo(b.log_at).status(), OK, "{ctx}: undo");
                     assert_eq!(b.eg.replay(b.log_at, 0).status(), OK);
                     b.trial.undo().unwrap();
+                    b.show(b.screen);
                     b.compare(&format!("{ctx} undone twice"));
                     seconds += 1;
                 });

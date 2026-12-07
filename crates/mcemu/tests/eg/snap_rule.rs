@@ -65,6 +65,7 @@ fn a_group_of_only_refused_steps_leaves_a_copy_a_restore_will_not_use() {
             assert_eq!(b.eg.undo(b.log_at).status(), OK);
             assert_eq!(b.eg.replay(b.log_at, 0).status(), OK);
             b.trial.undo().unwrap();
+            b.show(b.screen);
             b.compare("the older group undone by the replay");
         });
     });
@@ -176,6 +177,7 @@ fn a_workspace_moved_between_the_save_the_steps_and_the_restore_is_restored() {
                     b.eg.move_to(to);
                     assert_eq!(b.eg.restore(b.log_at).status(), OK, "{ctx}: restore");
                     b.trial.undo().unwrap();
+                    b.show(b.screen);
                     b.compare(&format!("{ctx} restored at {to:04X}"));
                     assert_eq!(press(b, group, &ctx), Pressed::Done);
                     moved += 1;

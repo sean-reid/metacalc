@@ -119,12 +119,27 @@ fn ended<'a>(
     let mut both = Both::start_in(eg, mirror, label).unwrap();
     both.thorough = false;
     both.quiet = true;
+    both.show(None);
+    assert!(
+        !both.trial.finished(),
+        "{label}: a proof not yet begun is unfinished"
+    );
+    assert_eq!(
+        both.eg.log_bytes(both.log_at)[11],
+        0xFF,
+        "{label}: unfinished, no goal"
+    );
     walk(&mut both, db, root, &mut Tally::default());
     let session = both.trial.session();
     assert!(
         (0..session.goal_count() as u32).all(|g| session.goal(g).unwrap().state != GoalState::Open),
         "{label}: the proof's own steps close every goal"
     );
+    both.show(None);
+    let log = both.eg.log_bytes(both.log_at);
+    assert!(!both.trial.finished(), "{label}: unknowns are left");
+    assert_eq!(log[11], 0xFF, "{label}: unfinished, no goal");
+    assert_eq!(log, both.trial.save(None), "{label}: the log's bytes");
     let saved = both.trial.save(both.screen);
     let (opened, _) = Trial::open(mirror.catalog.clone(), &saved).unwrap();
     let model = opened.finish();
@@ -220,6 +235,32 @@ impl Ended<'_> {
 fn library() -> (mm::Database, Vec<u8>) {
     let (src, bytes) = shipped("ring");
     (mm::parse(src.into_bytes()).unwrap(), bytes)
+}
+
+/// The screen byte of the log with no goal on screen: FEh once prop's mp2 is proved to the end,
+/// FFh before its first step, each compared whole with the model's save.
+#[test]
+#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
+fn a_finished_proof_logs_fe_for_no_goal_and_an_unfinished_one_ff() {
+    let (src, bytes) = shipped("prop");
+    let db = mm::parse(src.into_bytes()).unwrap();
+    let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
+    let catalog = Catalog::new(&db, &grammar, crc(&bytes));
+    let mirror = Mirror::new(&db, catalog, &bytes);
+    let root = proof_tree(&db, db.find("mp2").unwrap()).unwrap();
+    let mut both = Both::start(&bytes, WS_ABOVE, &mirror, "mp2").unwrap();
+    both.thorough = false;
+    both.show(None);
+    assert!(!both.trial.finished());
+    let log = both.eg.log_bytes(both.log_at);
+    assert_eq!(log[11], 0xFF, "mp2 before its first step");
+    assert_eq!(log, both.trial.save(None));
+    walk(&mut both, &db, root, &mut Tally::default());
+    both.show(None);
+    assert!(both.trial.finished());
+    let log = both.eg.log_bytes(both.log_at);
+    assert_eq!(log[11], 0xFE, "mp2 proved to its end");
+    assert_eq!(log, both.trial.save(None));
 }
 
 #[test]
