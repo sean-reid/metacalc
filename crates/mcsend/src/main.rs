@@ -8,7 +8,7 @@ use mcsend::tifile::App;
 use mcsend::transfer::{Sent, transfer};
 use mcsend::usb::UsbTransport;
 use std::io::IsTerminal;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
@@ -84,14 +84,26 @@ fn proofs(cli: &Cli) -> Result<String, Error> {
     Ok(describe(&list_proofs(&mut connect(cli)?)?))
 }
 
-fn fetch(cli: &Cli, selection: &Selection) -> Result<(), Error> {
-    let dir = cli.dir.clone().unwrap_or_else(|| PathBuf::from("."));
-    check_dir(&dir)?;
+/// What `--fetch` and `--fetch-all` ask for and where the files go, or None for any other action.
+fn fetch_plan(cli: &Cli) -> Option<(Selection, PathBuf)> {
+    let selection = match (&cli.fetch, cli.fetch_all) {
+        (Some(name), _) => Selection::One(name.clone()),
+        (None, true) => Selection::All,
+        (None, false) => return None,
+    };
+    Some((
+        selection,
+        cli.dir.clone().unwrap_or_else(|| PathBuf::from(".")),
+    ))
+}
+
+fn fetch(cli: &Cli, selection: &Selection, dir: &Path) -> Result<(), Error> {
+    check_dir(dir)?;
     let mut session = connect(cli)?;
     fetch_proofs(
         &mut session,
         selection,
-        &dir,
+        dir,
         cli.overwrite,
         &mut std::io::stdout(),
     )
@@ -102,11 +114,8 @@ fn run(cli: &Cli) -> Result<Option<String>, Error> {
     if cli.proofs {
         return proofs(cli).map(Some);
     }
-    if let Some(name) = &cli.fetch {
-        return fetch(cli, &Selection::One(name.clone())).map(|()| None);
-    }
-    if cli.fetch_all {
-        return fetch(cli, &Selection::All).map(|()| None);
+    if let Some((selection, dir)) = fetch_plan(cli) {
+        return fetch(cli, &selection, &dir).map(|()| None);
     }
     let Some(path) = &cli.app else {
         return list(cli).map(Some);
@@ -152,9 +161,11 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::Cli;
+    use super::{Cli, fetch_plan};
     use clap::error::ErrorKind;
     use clap::{CommandFactory, Parser};
+    use mcsend::fetch::Selection;
+    use std::path::PathBuf;
 
     fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
         Cli::try_parse_from(std::iter::once("mcsend").chain(args.iter().copied()))
@@ -249,5 +260,21 @@ mod tests {
                 "{bad}: {e}"
             );
         }
+    }
+
+    #[test]
+    fn the_selection_and_the_directory_come_from_the_flags() {
+        let plan = |args: &[&str]| fetch_plan(&parse(args).unwrap());
+        assert_eq!(
+            plan(&["--fetch", "MP0008"]),
+            Some((Selection::One("MP0008".into()), PathBuf::from(".")))
+        );
+        assert_eq!(
+            plan(&["--fetch-all", "--dir", "d"]),
+            Some((Selection::All, PathBuf::from("d")))
+        );
+        assert_eq!(plan(&["--proofs"]), None);
+        assert_eq!(plan(&["--apps"]), None);
+        assert_eq!(plan(&["app.8xk"]), None);
     }
 }
