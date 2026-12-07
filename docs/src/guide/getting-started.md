@@ -32,7 +32,7 @@ The sign ⊢ means "is provable".
 
 ## Finding a theorem
 
-You can jump to a label by typing it. Find is `WINDOW` on this screen. It reads the green letters above the keys, so you do not press `ALPHA`. To reach syl, press `WINDOW` to clear anything typed, then `LN` for S, `1` for Y and `)` for L.
+You can jump to a label by typing it. Find is `WINDOW` on this screen. It reads the green letters above the keys, so a letter needs no `ALPHA`. For a digit, press `ALPHA` first, each time. To reach syl, press `WINDOW` to clear anything typed, then `LN` for S, `1` for Y and `)` for L.
 
 ![The list after typing syl: syl in the title, rows syl, 3syl, 4syl, mpi and mpisyl, and the line ⊢ (φ → χ) under them.](getting-started/find.png)
 

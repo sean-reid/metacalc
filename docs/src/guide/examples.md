@@ -41,7 +41,7 @@ A goal closes when the theorem applied to it has no hypotheses, as `ax-1` does. 
 
 The proof screen shows one step of the tree at a time, shortens a long subgoal with an ellipsis and leaves out the spaces.
 
-Each example shows two screens of the app: the theorem screen and the proof screen that opens from it. To reach them, press `WINDOW` in a library's list, type the label and press `ENTER` for the theorem screen, then `ZOOM`, the key under Why, for the proof screen. [Finding a theorem](getting-started.md#finding-a-theorem) and [Why it holds](getting-started.md#why-it-holds) show the keys.
+Each example shows two screens of the app: the theorem screen and the proof screen that opens from it. To reach them, press `WINDOW` in a library's list, type the label and press `ENTER` for the theorem screen, then `ZOOM`, the key under Why, for the proof screen. The digits in con3i and pm2.61i each need `ALPHA` first. [Finding a theorem](getting-started.md#finding-a-theorem) and [Why it holds](getting-started.md#why-it-holds) show the keys.
 
 ## 1. Every statement implies itself
 
