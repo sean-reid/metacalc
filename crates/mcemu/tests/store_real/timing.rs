@@ -57,8 +57,8 @@ fn the_routines_cost_on_the_reference_os_stays_inside_its_budgets() {
         ),
     ];
     for (name, (real, stub), ceiling) in rows {
-        println!("{name}: {real} T-states on OS 2.43, {stub} on the stub");
-        assert!(real < ceiling, "{name}: {real}");
+        println!("{name}: {real} T-states on OS 2.43, {stub} on the stub, ceiling {ceiling}");
+        assert!(real < ceiling, "{name}: {real} T-states, ceiling {ceiling}");
     }
     // store_data is the one lookup, and the OS's costs 2,289 more than the stub's: the real
     // _ChkFindSym and bcall against the stub's. The routines compared here are dearer on the OS

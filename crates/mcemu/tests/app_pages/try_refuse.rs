@@ -158,7 +158,8 @@ fn refuses(real: bool, labels: &[&str], marks: &[(&str, u8)], model_refuses: boo
 }
 
 /// Try on a log applying `labels` with `marks` in the table opens and ends on the frame of the model over `model`, whose
-/// candidate list is left out of the comparison: the model holds no such table, so it marks no row.
+/// candidate list is left out of the comparison: the model knows no statuses while the table holds `marks`, so the rows'
+/// marks differ.
 fn opens(real: bool, model: &'static Built, steps: &[(u8, u16)], marks: &[(&str, u8)]) {
     crate::try_pending::leave_the_list_uncompared(true);
     let mut w = opened_over(real, model, marks);

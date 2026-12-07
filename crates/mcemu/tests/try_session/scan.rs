@@ -144,12 +144,13 @@ twin!(
     the_scan_costs_what_it_prints_a_step
 );
 
-/// What a step of the scan spends where it asks store_get_own and not store_get: the stub OS's lookup differs from the
-/// reference OS's 338.
+/// What a step of the scan spends where it asks store_get_own and not store_get: 349 T-states on the stub OS, 338 on the
+/// reference OS.
 const OWN_STEP_STUB: i32 = 349;
 
 /// The enter's figure is main's with the terms the head adds: the stub OS's create fills MCWORK's 864 more bytes, which the
-/// reference OS's does not, eg_start's try flag on both, the write of ts_lib and the scan's lookups.
+/// reference OS's does not, eg_start's try flag on both, the write of ts_lib and the scan's lookups. The 3 left over is the
+/// saved path's `jp nz, te_lost`, 10 T-states, where the fresh path has a `jr nz` not taken, 7.
 const STUB_SCANS: [(u16, Account, Account); 3] = [
     (
         1,
