@@ -349,6 +349,37 @@ pub const TABLE: &[Row] = &[
     ),
 ];
 
+/// Entries of the Tree view measured on the stub OS alone: the reference OS's figures wait for the ROM. The row is the name, how many
+/// times the scenarios call it, the bytes and the routines at the deepest write.
+pub const STUB_ONLY: &[(&str, usize, u16, &str)] = &[
+    ("key, F2 in the Tree view", 1, 8, "try:try_key[entry>try]"),
+    ("key, F5 closes the Tree", 1, 8, "try:try_key[entry>try]"),
+    (
+        "key, Go on a row that is not open",
+        1,
+        26,
+        "os[entry>try,try>entry]",
+    ),
+    (
+        "key, CLEAR in the Tree view",
+        1,
+        8,
+        "try:try_key[entry>try]",
+    ),
+    (
+        "key, arrow a page in the Tree view",
+        1,
+        28,
+        "os[entry>try,try>entry]",
+    ),
+    (
+        "draw, a page in the Tree view",
+        1,
+        30,
+        "os[entry>try,try>entry]",
+    ),
+];
+
 /// The bytes the table gives `name` on the stub OS or the reference OS.
 pub fn bytes_of(name: &str, real: bool) -> u16 {
     let row = TABLE.iter().find(|r| r.0 == name).expect("a row");
@@ -370,11 +401,16 @@ fn measure(real: bool) {
             e.name,
             depth(&e.back)
         );
-        let row = TABLE
-            .iter()
-            .find(|r| r.0 == e.name)
-            .expect("a row for the entry");
-        let want = row.2[usize::from(real)];
+        let want = match TABLE.iter().find(|r| r.0 == e.name) {
+            Some(row) => row.2[usize::from(real)],
+            None => {
+                let only = STUB_ONLY
+                    .iter()
+                    .find(|r| !real && r.0 == e.name)
+                    .expect("a row for the entry");
+                (only.2, only.3)
+            }
+        };
         assert_eq!(depth(&e.back), want.0, "{}: bytes", e.name);
         assert_eq!(
             ways, want.1,
@@ -418,7 +454,10 @@ fn measure(real: bool) {
             }
         }
     }
-    let counts: Vec<(&str, usize)> = TABLE.iter().map(|r| (r.0, r.1)).collect();
+    let mut counts: Vec<(&str, usize)> = TABLE.iter().map(|r| (r.0, r.1)).collect();
+    if !real {
+        counts.extend(STUB_ONLY.iter().map(|r| (r.0, r.1)));
+    }
     let got: Vec<(&str, usize)> = counts
         .iter()
         .map(|(n, _)| (*n, seen.get(*n).copied().unwrap_or(0)))

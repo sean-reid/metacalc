@@ -36,6 +36,13 @@ fn keep(out: &mut Vec<Entry>, name: &str, back: Back) {
     });
 }
 
+/// `keep` for an entry whose figure is measured on the stub OS alone.
+fn keep_on_stub(out: &mut Vec<Entry>, real: bool, name: &str, back: Back) {
+    if !real {
+        keep(out, name, back);
+    }
+}
+
 /// A call of one of the screen's stubs with interrupts off.
 fn off(c: &mut Caller, label: &str, a: u8, at: u16) -> Back {
     stub(c, label, a, at, false)
@@ -173,6 +180,11 @@ fn tree_view(real: bool, out: &mut Vec<Entry>) {
     off(&mut c, "try_key_far", KEY_F2, at);
     off(&mut c, "try_key_far", KEY_ENTER, at);
     off(&mut c, "try_key_far", KEY_F5, at);
+    let stays = off(&mut c, "try_key_far", KEY_F2, at);
+    keep_on_stub(out, real, "key, F2 in the Tree view", stays);
+    let closes = off(&mut c, "try_key_far", KEY_F5, at);
+    keep_on_stub(out, real, "key, F5 closes the Tree", closes);
+    off(&mut c, "try_key_far", KEY_F5, at);
     keep(
         out,
         "key, Undo by restore in the Tree view",
@@ -210,6 +222,39 @@ fn tree_arrows(real: bool, out: &mut Vec<Entry>) {
         keep(out, "key, arrow in the Tree view", moved);
         keep(out, draw_name, drawn);
     }
+    for key in [KEY_UP, KEY_UP] {
+        off(&mut c, "try_key_far", key, at);
+        off(&mut c, "try_draw_far", 0xA5, at);
+    }
+    let stays = off(&mut c, "try_key_far", KEY_ENTER, at);
+    keep_on_stub(out, real, "key, Go on a row that is not open", stays);
+    let leaves = off(&mut c, "try_key_far", KEY_CLEAR, at);
+    keep_on_stub(out, real, "key, CLEAR in the Tree view", leaves);
+}
+
+/// A tree of thirteen rows: ax-mp applied to goals 0, 2, 4, 6, 8 and 10 of `two` leaves goals 1, 3, 5, 7, 9, 11 and 12 open with goal 12
+/// on screen, the view opens with its cursor on row 12 and row 7 first, and Left twice moves the window by a row and then by six, a page.
+fn tree_page(real: bool, out: &mut Vec<Entry>) {
+    let source = step_source();
+    let (two, ax_mp) = (number_in(&source, "two"), number_in(&source, "ax-mp"));
+    let (mut c, at) = entered(real, step_built(), two);
+    let (work, log) = bases(&mut c, two);
+    let header = c.m().read_ram(log, 16);
+    let steps: Vec<(u8, u16)> = (0..6).map(|i| (0x80 + 2 * i, ax_mp)).collect();
+    let bytes = log_of(&header, two, 12, &steps);
+    c.m().load_ram(log, &bytes);
+    let len = bytes.len() as u16;
+    assert_eq!(engine(&mut c, "eg_open", 0, log, len, 0, work).status(), 0);
+    assert_eq!(engine(&mut c, "eg_replay", 0, log, 0, 0, work).status(), 0);
+    c.m().load_ram(at + 5, &[12]);
+    narrow(&mut c);
+    off(&mut c, "try_key_far", KEY_F5, at);
+    off(&mut c, "try_key_far", KEY_LEFT, at);
+    off(&mut c, "try_draw_far", 0xA5, at);
+    let moved = off(&mut c, "try_key_far", KEY_LEFT, at);
+    let drawn = off(&mut c, "try_draw_far", 0xA5, at);
+    keep_on_stub(out, real, "key, arrow a page in the Tree view", moved);
+    keep_on_stub(out, real, "draw, a page in the Tree view", drawn);
 }
 
 /// Aply on the goal of `two`: the list scanned by idle calls, the cursor set to ax-mp's row, and the key, then the draw.
@@ -308,6 +353,7 @@ pub fn entries(real: bool) -> Vec<Entry> {
     steps(real, &mut out);
     tree_view(real, &mut out);
     tree_arrows(real, &mut out);
+    tree_page(real, &mut out);
     aply(real, &mut out);
     idle_slices(real, &mut out);
     out
