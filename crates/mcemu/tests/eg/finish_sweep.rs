@@ -129,6 +129,12 @@ fn add(totals: &mut Totals, case: &mut Case, mirror: &Mirror) {
     totals.dearest.sort_by_key(|c| std::cmp::Reverse(c.0));
     totals.dearest.truncate(5);
     let condition = case.stepped(128, &wide.after);
+    for &(_, spent, ..) in &wide.run.each {
+        assert!(
+            spent <= 128 + condition,
+            "{label}: a call counted {spent} visits, past 128 by more than the {condition} of one condition"
+        );
+    }
     if condition > totals.condition.0 {
         totals.condition = (condition, label);
     }

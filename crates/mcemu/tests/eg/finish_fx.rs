@@ -129,8 +129,13 @@ pub fn seed_done(eg: &mut Eg) {
 /// eg_finish started with `budget` and called again until it answers anything but EG_MORE: that
 /// answer and the calls made.
 pub fn finish_end(eg: &mut Eg, budget: u16) -> (Out, usize) {
+    finish_from(eg, 1, budget)
+}
+
+/// The same with `first` in A at the first call.
+pub fn finish_from(eg: &mut Eg, first: u8, budget: u16) -> (Out, usize) {
     for call in 0..100_000 {
-        let mut regs = eg.regs(u8::from(call == 0), 0x5A5A);
+        let mut regs = eg.regs(if call == 0 { first } else { 0 }, 0x5A5A);
         regs.bc = budget;
         regs.de = 0x5A5A;
         let out = eg.call("EG_FINISH", regs);

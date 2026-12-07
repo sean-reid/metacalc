@@ -1,6 +1,7 @@
 use crate::finish::resolve_unknown;
 use crate::finish_case::{Shape, kept};
 use crate::finish_fx::*;
+use crate::finish_probe::done_when_reached;
 use crate::model_state::same_session;
 use crate::rig::*;
 use crate::state::State;
@@ -27,6 +28,10 @@ fn leaf(f: &Fx, name: &str) -> Vec<u8> {
 #[test]
 fn the_three_fixtures_finish_as_the_model_pins_them() {
     let f = fx(&src(0));
+    both_interrupt_states(|| fixtures_finish(&f));
+}
+
+fn fixtures_finish(f: &Fx) {
     assert_eq!(f.mirror.variables[..4], ["ph", "ps", "ch", "th"]);
     let cases: [(&str, [(u32, &str); 2], (usize, usize), usize, &[&str]); 3] = [
         ("t", STEPS, (9, 1), 0, &["ph", "ps", "ch", "ps", "ch"]),
@@ -81,20 +86,26 @@ fn the_three_fixtures_finish_as_the_model_pins_them() {
 
 /// `theorem` with the cap of assigns at `cap` in the image (or the engine's own 400 when `cap`
 /// is None): the model's answer and the engine's, on a session that is a step short of its finish.
-fn capped(extra: usize, theorem: &str, cap: Option<u16>) -> (Result<Finish, Error>, u8, u16) {
-    let f = fx(&src(extra));
+fn capped(
+    f: &Fx,
+    theorem: &str,
+    steps: [(u32, &str); 2],
+    cap: Option<u16>,
+) -> (Result<Finish, Error>, u8, u16) {
     let mut eg = f.eg(WS_ABOVE);
     if let Some(cap) = cap {
         patch_cap(&mut eg, cap);
     }
-    let mut both = f.both(eg, theorem, &STEPS[..1]);
+    let mut both = f.both(eg, theorem, &steps[..1]);
     let model = {
         let mut trial =
             Trial::start(f.mirror.catalog.clone(), f.db.find(theorem).unwrap()).unwrap();
         if let Some(cap) = cap {
             trial.set_finish_cap(usize::from(cap));
         }
-        trial.apply(0, f.db.find("ax").unwrap()).unwrap();
+        trial
+            .apply(steps[0].0, f.db.find(steps[0].1).unwrap())
+            .unwrap();
         trial
     };
     let before_step = (
@@ -103,12 +114,14 @@ fn capped(extra: usize, theorem: &str, cap: Option<u16>) -> (Result<Finish, Erro
     );
     assert_eq!(both.eg.save().status(), OK);
     both.trial.set_finish(false);
-    let (status, error) = both.step(1, mcedit::Act::Apply(f.db.find("axv").unwrap()));
+    let last = f.db.find(steps[1].1).unwrap();
+    let (status, error) = both.step(steps[1].0, mcedit::Act::Apply(last));
     assert_eq!((status, error), (OK, None));
     seed_done(&mut both.eg);
     let before = both.eg.workspace();
+    let unbound = usize::from(both.eg.unbound().1.bc >> 8);
     let mut model_after = model;
-    let applied = model_after.apply(1, f.db.find("axv").unwrap());
+    let applied = model_after.apply(steps[1].0, last);
     let (out, _) = finish_end(&mut both.eg, 128);
     let after = both.eg.workspace();
     let assigns = both.eg.word(k("V_FASSIGN"));
@@ -118,7 +131,7 @@ fn capped(extra: usize, theorem: &str, cap: Option<u16>) -> (Result<Finish, Erro
             let left = usize::from(out.bc >> 8);
             assert_eq!(left, model_after.session().store().unbound().count());
             let shape = Shape {
-                unbound: 2,
+                unbound,
                 left,
                 leaves: true,
                 rechecked: left == 0,
@@ -133,8 +146,8 @@ fn capped(extra: usize, theorem: &str, cap: Option<u16>) -> (Result<Finish, Erro
                 "{theorem}: the model refuses with {error:?}"
             );
             let shape = Shape {
-                unbound: 2,
-                left: 2,
+                unbound,
+                left: unbound,
                 leaves: true,
                 rechecked: false,
             };
@@ -205,7 +218,7 @@ fn the_cap_of_assigns_accepts_the_search_that_needs_it_and_refuses_one_more() {
         ("tn", 16, None, Err(Error::Search), 400),
     ];
     for (theorem, extra, cap, model, assigns) in cases {
-        let (got, status, counted) = capped(extra, theorem, cap);
+        let (got, status, counted) = capped(&fx(&src(extra)), theorem, STEPS, cap);
         assert_eq!(
             got, model,
             "{theorem} with {extra} more variables, cap {cap:?}"
@@ -216,6 +229,27 @@ fn the_cap_of_assigns_accepts_the_search_that_needs_it_and_refuses_one_more() {
             "{theorem}, cap {cap:?}: the assigns made when it ended"
         );
     }
+}
+
+/// The marks at a refusal: `tm` needs 14 assigns, and at 13 the finish has marked the condition its
+/// last assign made ground when the cap refuses it. EG_DONE must be what it was, and was not
+/// when the refusal came.
+#[test]
+fn a_refusal_by_the_cap_takes_back_the_marks_its_assigns_made() {
+    let f = fx(MARKS);
+    let steps = [(0, "mk"), (1, "axv")];
+    let (got, status, counted) = capped(&f, "tm", steps, Some(13));
+    assert_eq!((got, status, counted), (Err(Error::Search), OK, 13));
+    let mut case = f.ended(f.eg(WS_ABOVE), "tm", &steps);
+    case.restore();
+    patch_cap(&mut case.eg, 13);
+    let at_start = case.eg.bytes(k("EG_DONE"), k("EG_DONE_SIZE"));
+    let marks = done_when_reached(&mut case.eg, 128, "FIN_REFUSE").expect("the cap refuses");
+    assert!(
+        marks != at_start,
+        "the refusal comes with a mark made: {marks:?}"
+    );
+    assert_eq!(marks[..3], [1, 0, 0], "the mark of the condition (ph, u)");
 }
 
 /// `t` takes the dummy pair `ps ch` from the theorem's second list: its first list is empty, so
@@ -357,5 +391,39 @@ fn the_recheck_trusts_no_mark_and_answers_verdict_zero_for_a_broken_rule() {
             );
             assert!(calls >= 1);
         }
+    }
+}
+
+/// A first call with 0 in A and no finish in progress starts one, and a budget of 0 is a budget of 1:
+/// the same calls and the same session as the ones that say so.
+#[test]
+fn a_zero_in_a_with_no_finish_starts_one_and_a_budget_of_zero_is_one() {
+    let f = fx(&src(0));
+    let mut case = f.ended(f.eg(WS_ABOVE), "t", &STEPS);
+    let wide = case.run(&f.mirror, 128);
+    let one = case.run(&f.mirror, 1);
+    assert!(one.run.calls > wide.run.calls);
+    for (first, budget, calls) in [
+        (0, 128, wide.run.calls),
+        (0, 1, one.run.calls),
+        (1, 0, one.run.calls),
+        (0, 0, one.run.calls),
+    ] {
+        case.restore();
+        let eg = &mut case.eg;
+        let (out, made) = finish_from(eg, first, budget);
+        let ctx = format!("A = {first}, budget {budget}");
+        assert_eq!((out.status(), out.bc), (OK, 1), "{ctx}");
+        assert_eq!(made, calls, "{ctx}: the calls");
+        assert_eq!(
+            (eg.word(k("V_FASSIGN")), eg.word(k("V_FBACK"))),
+            (9, 1),
+            "{ctx}"
+        );
+        assert_eq!(
+            unknowns(eg, 5)[1..3],
+            [leaf(&f, "ps"), leaf(&f, "ch")],
+            "{ctx}"
+        );
     }
 }

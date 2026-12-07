@@ -31,3 +31,29 @@ pub fn stepped_condition_visits(eg: &mut Eg, budget: u16) -> u16 {
     }
     most
 }
+
+/// EG_DONE as it stands when the finish, run an instruction at a time from the start, first reaches
+/// `label`: None when the finish ends without reaching it. The machine is left where it stopped.
+pub fn done_when_reached(eg: &mut Eg, budget: u16, label: &str) -> Option<Vec<u8>> {
+    let target = eg.rig.label(label);
+    for call in 0.. {
+        let mut regs = eg.regs(u8::from(call == 0), 0x5A5A);
+        regs.bc = budget;
+        eg.rig.prepare("EG_FINISH", regs);
+        let mut run = eg.rig.m.run(eg.rig.label("CALL_ENTRY"), 1);
+        loop {
+            if eg.rig.m.pc() == target {
+                return Some(eg.bytes(k("EG_DONE"), k("EG_DONE_SIZE")));
+            }
+            if run.stop == Stop::Halted {
+                break;
+            }
+            assert_eq!(run.stop, Stop::Limit);
+            run = eg.rig.m.resume(1);
+        }
+        if eg.rig.outcome(0).status() != MORE {
+            return None;
+        }
+    }
+    None
+}
