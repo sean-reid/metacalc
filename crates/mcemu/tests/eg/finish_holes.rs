@@ -75,7 +75,44 @@ fn a_refusal_in_the_recheck_puts_back_the_marks() {
 }
 
 /// A restart while cut: at every call of a finish at a budget of 1 the next call is made with A = 1,
-/// which takes the old finish back and starts over, and ends with what the model has.
+/// which takes the old finish back and starts over, and ends with what the model has. `left` is the
+/// unknowns the model leaves unbound, and the cuts that come with a mark in EG_DONE are counted: a
+/// restart that left that mark for the new finish's copy ends with EG_DONE other than at the start,
+/// which `run_with` compares in a finish that leaves an unknown unbound.
+fn restarts(src: &str, theorem: &str, steps: &[(u32, &str)], left: usize) -> ([usize; 4], usize) {
+    let f = fx(src);
+    let mut case = f.ended(f.eg(WS_ABOVE), theorem, steps);
+    assert!(case.unbound > 0, "{theorem}: the finish has unknowns");
+    let whole = case.run(&f.mirror, 1).run.calls;
+    case.restore();
+    let start = case.eg.bytes(k("EG_DONE"), k("EG_DONE_SIZE"));
+    let (mut seen, mut marked) = ([0usize; 4], 0);
+    for cut in 1..whole {
+        let mut state = 0;
+        let mut dirty = false;
+        let done = case.run_with(&f.mirror, 1, |eg, budget| {
+            finish_with(eg, budget, |eg, n| {
+                if n == cut {
+                    state = eg.var("V_FSTATE");
+                    dirty = eg.bytes(k("EG_DONE"), k("EG_DONE_SIZE")) != start;
+                    1
+                } else {
+                    0
+                }
+            })
+        });
+        assert!(
+            (1..=3).contains(&state),
+            "{theorem}: cut {cut} is a cut finish"
+        );
+        seen[usize::from(state)] += 1;
+        marked += usize::from(dirty);
+        assert_eq!(done.left, left, "{theorem}: restarted after {cut} calls");
+    }
+    println!("{theorem}: {whole} calls, restarts by state {seen:?}, {marked} with a mark");
+    (seen, marked)
+}
+
 #[test]
 fn a_restart_while_cut_takes_the_old_finish_back() {
     let marks = [(0, "mk"), (1, "axv")];
@@ -83,35 +120,21 @@ fn a_restart_while_cut_takes_the_old_finish_back() {
         (MARKS, "tm", &marks[..], [10, 8, 2]),
         (BACK, "tb", &BACK_STEPS[..], [10, 12, 2]),
     ] {
-        let f = fx(src);
-        let mut case = f.ended(f.eg(WS_ABOVE), theorem, steps);
-        let whole = case.run(&f.mirror, 1).run.calls;
-        let mut seen = [0usize; 4];
-        for cut in 1..whole {
-            let mut state = 0;
-            let done = case.run_with(&f.mirror, 1, |eg, budget| {
-                finish_with(eg, budget, |eg, n| {
-                    if n == cut {
-                        state = eg.var("V_FSTATE");
-                        1
-                    } else {
-                        0
-                    }
-                })
-            });
-            assert!(
-                (1..=3).contains(&state),
-                "{theorem}: cut {cut} is a cut finish"
-            );
-            seen[usize::from(state)] += 1;
-            assert_eq!(done.left, 0, "{theorem}: restarted after {cut} calls");
-        }
-        println!("{theorem}: {whole} calls, restarts by state {seen:?}");
+        let (seen, _) = restarts(src, theorem, steps, 0);
         assert!(
             seen[1..].iter().zip(floor).all(|(&n, f)| n >= f),
             "{theorem}: {seen:?}"
         );
     }
+}
+
+/// The same on a finish that ends with both unknowns unbound, where nothing empties EG_DONE
+/// after the search: the old finish's marks must be put back by the restart itself.
+#[test]
+fn a_restart_while_cut_on_a_finish_that_binds_nothing_leaves_the_marks_as_they_were() {
+    let (seen, marked) = restarts(STUCK, "ts", &STUCK_STEPS, 2);
+    assert!(seen[1..].iter().all(|&n| n > 0), "{seen:?}");
+    assert!(marked > 0, "{marked} cuts came with a mark made");
 }
 
 /// Every call that answers EG_MORE counted at least the budget, which `run` asserts for each call.

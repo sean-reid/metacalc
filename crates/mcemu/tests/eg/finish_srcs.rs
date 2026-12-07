@@ -182,3 +182,30 @@ pub const BACK_STEPS: [(u32, &str); 5] = [
     (4, "!tb.1"),
     (3, "axid"),
 ];
+
+/// A finish that ends with both unknowns unbound after marking conditions on the way. `mk` leaves
+/// the unknowns u and w with the conditions (ph, u), (u, w) and (ph, w), and `ts` declares only
+/// ph ps and ph th: u takes ps or th, which marks (ph, u), and w fits no variable under either.
+pub const STUCK: &str = "
+$c ( ) -> wff |- $.
+$v ph ps ch th $.
+wph $f wff ph $.
+wps $f wff ps $.
+wch $f wff ch $.
+wth $f wff th $.
+wi $a wff ( ph -> ps ) $.
+axv $a |- ( ph -> ps ) $.
+${
+  $d ph ps $.
+  $d ps ch $.
+  $d ph ch $.
+  mk.1 $e |- ( ps -> ch ) $.
+  mk $a |- ( ph -> ph ) $.
+$}
+${
+  $d ph ps $.
+  $d ph th $.
+  ts $p |- ( ph -> ph ) $= wph wph axv $.
+$}
+";
+pub const STUCK_STEPS: [(u32, &str); 2] = [(0, "mk"), (1, "axv")];
