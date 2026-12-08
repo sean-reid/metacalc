@@ -181,11 +181,14 @@ fn closed_and_back(w: &mut Walker, goal: u8, what: &str, modeled: bool, hyps: bo
         list.ui.press(Key::Clear);
         list.log.push(Key::Clear);
     }
-    if hyps {
-        list.ui.press(Key::F2);
-    }
-    for _ in 0..40 {
-        list.ui.press(Key::Up);
+    if !modeled {
+        // The model has no refusal for the work cap, so it stays where the step began; the calculator lands as after Undo.
+        if hyps {
+            list.ui.press(Key::F2);
+        }
+        for _ in 0..40 {
+            list.ui.press(Key::Up);
+        }
     }
     list.ui.set_filling(Some(0));
     list.ui.set_filling_mark(false);
