@@ -190,7 +190,11 @@ fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_over_ring_s_samples(
 /// 2,434,902 by 3,198 (one more entry in the OS's symbol table for each lookup, create and delete in the window).
 /// The fixture's median replay (two unknowns) moved from 428,828 to 428,881 (+53, in `left`, 42,597 to 42,650): ty_finish
 /// zeroes bytes 10 and 11 of a key's frame before its first call, which tyi_key did after the finish.
-const FIXTURE_REPLAYS: [u32; 3] = [428_881, 7_060_275, 14_370_933];
+/// The worst replay (192 bytes) moved from 14,370,933 to 14,371,252 (+319, in `left`), the median ring replay from 983,749 to
+/// 984,052 (+303) and the fixture's uses by 34 each (to 379,142 and 608,089). With the branch's changes to this path taken out
+/// together (the finish's tests in try_facts, tyu_land, tyu_logged, te_opened, try_idle and try_draw_pending, ty_finish's
+/// zeroing, and eg_dv, eg_declared and est_pair's added tests) the fixture's figures return to 14,370,933, 379,108 and 608,055.
+const FIXTURE_REPLAYS: [u32; 3] = [428_881, 7_060_275, 14_371_252];
 const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
     (
         1,
@@ -204,50 +208,50 @@ const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
     ),
     (
         4,
-        Account::new(14_127_473, 14_370_933, 23, 55)
+        Account::new(14_127_473, 14_371_252, 23, 55)
             .table(18_122)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(64 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(214_223),
+            .left(214_542),
     ),
 ];
-const FIXTURE_USES: [u32; 3] = [379_108, 379_108, 608_055];
+const FIXTURE_USES: [u32; 3] = [379_142, 379_142, 608_089];
 const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
     (
         0,
-        Account::new(348_979, 379_108, 12, 8)
+        Account::new(348_979, 379_142, 12, 8)
             .table(3_198)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .moved(order::ENTER + order::DRAW)
             .moved(SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(25_566),
+            .left(25_600),
     ),
     (
         1,
-        Account::new(565_561, 608_055, 12, 12)
+        Account::new(565_561, 608_089, 12, 12)
             .table(3_198)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .moved(order::ENTER + order::DRAW)
             .moved(6 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(37_386),
+            .left(37_420),
     ),
 ];
-const RING_REPLAYS: [u32; 3] = [983_749, 11_635_000, 13_203_524];
+const RING_REPLAYS: [u32; 3] = [984_052, 11_635_000, 13_203_524];
 const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
     (
         43,
         // main's 966,102 is the branch's tip at 9d1e90ec, before the landing's busy mark, not a measurement of main
-        Account::new(966_102, 983_749, 15, 17)
+        Account::new(966_102, 984_052, 15, 17)
             .table(7_462)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(2 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(7_812),
+            .left(8_115),
     ),
     (
         155,

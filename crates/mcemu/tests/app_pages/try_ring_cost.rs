@@ -299,14 +299,14 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         0,
         148,
-        Account::new(2_009_232, 2_119_773, 9, 30)
+        Account::new(2_009_232, 2_120_769, 9, 31)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(6_045)
             .z80(611)
             .moved(order::DRAW)
             .moved(36 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(99_358),
+            .left(100_354),
     ),
     (
         1,

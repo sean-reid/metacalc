@@ -206,20 +206,20 @@ const EXACT_ONE: [Account; 4] = [
         .moved(2 * SHAPE_NODE)
         .moved(ARITY_COPY)
         .left(151_265),
-    Account::new(408_053, 431_515, 14, 8)
+    Account::new(408_053, 431_650, 14, 8)
         .moved(2 * SHORTER_COPY + BLANK_THIRD_KEY)
         .table(4_264)
         .moved(order::UNDO + order::UNDO_REPLAY + order::LAND_VIEW + order::DRAW)
         .moved(SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(17_275),
-    Account::new(252_621, 274_289, 11, 4)
+        .left(17_410),
+    Account::new(252_621, 274_342, 11, 4)
         .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .table(3_198)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(17_198),
+        .left(17_251),
 ];
 const EXACT_LONG: [Account; 4] = [
     Account::new(3_558_682, 8_840_962, 42, 82)
@@ -278,14 +278,14 @@ const IDLE_LONG: [Account; 3] = [
         .z80(12_131)
         .moved(TRY_FLAG_START)
         .left(141),
-    Account::new(118_125, 53_297, 0, 1)
+    Account::new(118_125, 53_321, 0, 1)
         .moved(SHORTER_COPY)
         .table(1_066)
-        .left(-65_774),
-    Account::new(105_973, 107_329, 1, 2)
+        .left(-65_750),
+    Account::new(105_973, 107_348, 1, 2)
         .table(1_066)
         .moved(TRY_FLAG_STEP)
-        .left(5),
+        .left(24),
 ];
 /// The final draw and the total of Try on a saved proof of one step and of the longest, measured. Both end at the first
 /// poll after the blit starts and the settled frame is found at a poll too (334 µs, 2,004 T-states each), so they are polled;

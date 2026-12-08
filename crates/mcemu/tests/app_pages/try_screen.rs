@@ -576,14 +576,14 @@ const RING_WORST: Account = Account::new(889_704, 947_136, 9, 16)
 
 /// The same window less handlers and acceptance: main's figure, the head's and the engine calls (main's whole window
 /// is 2,042,441 T-states, 340 ms).
-const ISMND: Account = Account::new(2_009_288, 2_119_773, 9, 30)
+const ISMND: Account = Account::new(2_009_288, 2_120_769, 9, 31)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
     .table(5_989)
     .z80(611)
     .moved(order::DRAW)
     .moved(36 * SHAPE_NODE)
     .moved(ARITY_COPY)
-    .left(99_358);
+    .left(100_354);
 const SCREEN: &str = include_str!("../../../../app/src/screen_try.inc");
 
 /// A fresh Try on ismnd, assertion 3243 of ring and its slowest theorem to open, from the key to the end of the blit on
