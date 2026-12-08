@@ -119,7 +119,7 @@ fn sweep(real: bool, states: &[At]) {
             let opens_try = matches!(at, At::Open(0, _))
                 || matches!(at, At::List(0)) && (probe.name == "enter" || probe.name == "f1");
             if opens_try {
-                same_but(&what, &now, &before, &[own.clone()]);
+                same_but(&what, &now, &before, std::slice::from_ref(&own));
             } else {
                 same(&what, &now, &before);
             }

@@ -80,7 +80,9 @@ pub fn measure(real: bool, plants: &[Plant], what: &str) -> Figures {
 
 /// The stack of the enter, the draw and a key, the caller's return address counted, for each population: on the stub OS and on
 /// the reference OS, where the OS's flash copy of an archived proof's variable adds 14 to the enter.
-const STACKS: [(&str, (u16, u16, u16), (u16, u16, u16)); 5] = [
+type Stacks = (u16, u16, u16);
+
+const STACKS: [(&str, Stacks, Stacks); 5] = [
     ("0 proofs", (18, 22, 8), (18, 22, 8)),
     ("1 proof", (24, 30, 8), (24, 30, 8)),
     ("6 mixed proofs", (26, 30, 8), (40, 30, 8)),
