@@ -115,7 +115,7 @@ fn work_byte(w: &mut Walker, at: usize) -> u8 {
 
 /// The ring theorem `name`'s screen with the saved proof up to its last step planted and the cursor on that step's row, one
 /// tap from the end: the walker, the plan and the label.
-fn at_last(real: bool, name: &str) -> (Walker, Plan, String) {
+pub fn at_last(real: bool, name: &str) -> (Walker, Plan, String) {
     let sweep = Sweep::shipped("ring");
     let plan = plans(&sweep, 0..sweep.len())
         .into_iter()

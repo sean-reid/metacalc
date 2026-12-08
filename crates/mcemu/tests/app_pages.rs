@@ -588,6 +588,8 @@ mod try_exact;
 mod try_export;
 #[path = "app_pages/try_finish.rs"]
 mod try_finish;
+#[path = "app_pages/try_finish_cost.rs"]
+mod try_finish_cost;
 #[path = "app_pages/try_goal_cost.rs"]
 mod try_goal_cost;
 #[path = "app_pages/try_goals.rs"]

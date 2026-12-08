@@ -77,7 +77,7 @@ fn list_head(list: &mut Lister) -> Option<u16> {
 
 /// Steps the machine until the instruction at `ret`, in RAM where the far call's trampoline returns to, is next with the
 /// return address popped. Called at the entry of the callee, with the return address on top of the stack.
-fn through_call(m: &mut mcemu::Machine, ret: u16, handled: &mut Handled) -> bool {
+pub fn through_call(m: &mut mcemu::Machine, ret: u16, handled: &mut Handled) -> bool {
     let after = m.regs().sp + 2;
     for _ in 0..20_000_000 {
         if step_counting_to(m, ret, after, handled) {
@@ -87,7 +87,7 @@ fn through_call(m: &mut mcemu::Machine, ret: u16, handled: &mut Handled) -> bool
     false
 }
 
-fn mark(list: &mut Lister, handled: Handled) -> Mark {
+pub fn mark(list: &mut Lister, handled: Handled) -> Mark {
     Mark {
         clock: list.run.m().clock(),
         handled,
