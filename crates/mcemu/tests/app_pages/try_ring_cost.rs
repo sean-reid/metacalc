@@ -278,6 +278,9 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
 /// Try on a new proof calls ts_count once: 7,226 T-states over the ring table's three entries, where main's walk cost 6,254.
 const TS_COUNT_WALK: i32 = 7_226 - 6_254;
 
+/// Try on a saved proof tests for an archived log in ts_open (5 T-states) and calls ts_handed from te_saved (303 with its loads).
+const SAVED_OPEN: i32 = 5 + 303;
+
 /// The series, the sample (as `figures` printed it for the median and the worst when main was measured, so the number
 /// is fixed and not the median now), and the account of its exact window. A window that draws a goal holding an
 /// unknown has main's ellipsis row in its main figure and the goal's draw in `left`; one that does not has the
@@ -326,25 +329,27 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         1,
         98,
-        Account::new(859_399, 921_089, 14, 15)
+        Account::new(859_399, 921_089 + SAVED_OPEN as u32, 14, 15)
             .moved(2 * SHORTER_COPY + BLANK_THIRD_KEY)
             .table(10_695)
             .z80(1_661)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(SHAPE_NODE)
             .moved(ARITY_COPY)
+            .moved(SAVED_OPEN)
             .left(47_438),
     ),
     (
         1,
         147,
-        Account::new(13_211_714, 13_551_321, 54, 247)
+        Account::new(13_211_714, 13_551_321 + SAVED_OPEN as u32, 54, 247)
             .moved(3 * SHORTER_COPY + BLANK_THIRD_KEY)
             .table(79_593)
             .z80(16_319)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(4 * SHAPE_NODE)
             .moved(ARITY_COPY)
+            .moved(SAVED_OPEN)
             .left(231_672),
     ),
     (
