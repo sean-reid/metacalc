@@ -227,6 +227,31 @@ fn long_finish_shows_the_mark_and_ends_on_the_models_frame(real: bool, name: &st
         "{name}: the saved bytes are the model's"
     );
     same_log(&mut w, n, name);
+    for undo in ["first", "second"] {
+        let what = format!("{name}: the {undo} Undo of the finished proof");
+        w.list.ui.press(Key::F4);
+        w.list.log.push(Key::F4);
+        let want = w.list.shown();
+        w.tap(F4);
+        let (_, phases) = settled_phases_of(&mut w, &want, &what, &|_| label.clone());
+        println!("{what}: frames {phases:?}");
+        if undo == "first" {
+            assert_eq!(phases, [SETTLED], "{what}: the copy restores at once");
+        } else {
+            assert_eq!(
+                phases[0], REPLAYING,
+                "{what}: the copy is spent, so it replays"
+            );
+        }
+        assert_eq!(phases.last(), Some(&SETTLED), "{what}");
+        assert_ne!(w.frame()[FRAME_GOAL], 0xFF, "{what}: a goal is open again");
+        same_log(&mut w, n, &what);
+        assert_eq!(
+            log_of(&mut w, n)[11],
+            w.frame()[FRAME_GOAL],
+            "{what}: the header"
+        );
+    }
     assert!(w.key(CLEAR, Key::Clear));
 }
 
