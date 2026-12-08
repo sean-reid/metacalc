@@ -11,6 +11,8 @@ mod app;
 mod built;
 #[path = "try_session/count.rs"]
 mod count;
+#[path = "try_session/count_limit.rs"]
+mod count_limit;
 #[path = "try_session/delete_cost.rs"]
 mod delete_cost;
 #[path = "try_session/delete_no.rs"]

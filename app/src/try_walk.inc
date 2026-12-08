@@ -3,7 +3,7 @@
 ; case hex digits. It reads the table and the OS's pointers and writes nothing.
 ;
 ; ts_count    out: A = how many AppVars named MP and four upper case hex digits (0 to 9, A to F) the symbol table holds,
-;                  archived ones too, mod 256. Reads RAM only. Destroys every register but IY. Stack: 8 bytes, its return
+;                  archived ones too, and 255 when it holds more. Reads RAM only. Destroys every register but IY. Stack: 8 bytes, its return
 ;                  address and the calls to ts_is_proof, ts_nibble_high and ts_unhex.
 ;
 ; ts_first, ts_more, ts_below, ts_is_proof, ts_nibble_high and ts_unhex are the walk's steps; each says what it takes and
@@ -130,6 +130,8 @@ ts_named:
 	call ts_is_proof
 	jr nz, ts_next
 	inc b
+	jr nz, ts_next
+	dec b
 ts_next:
 	call ts_below
 	jr ts_named

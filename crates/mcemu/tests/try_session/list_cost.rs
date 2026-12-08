@@ -145,7 +145,7 @@ fn cost(label: &str, plants: &[Plant], rows: usize) -> u32 {
     let got = call(&mut c, false, false);
     assert_eq!(
         (got.rows.len(), usize::from(got.found)),
-        (rows, plants.len() % 256),
+        (rows, plants.len().min(255)),
         "{label}"
     );
     println!("{label}: {} T-states", got.back.tstates);

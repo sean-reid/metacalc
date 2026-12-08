@@ -4,6 +4,7 @@
 use crate::myp_del_rig::*;
 use crate::myp_frames::mixed;
 use crate::myp_rig::*;
+use crate::rig::k;
 use crate::screen::{KEY_F2, KEY_F5, PUSH, REDRAW, depth};
 
 /// What the keys of one run measured: a name, T-states, stack bytes.

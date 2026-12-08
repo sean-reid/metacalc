@@ -86,8 +86,8 @@ pub fn foreign(number: u16) -> Plant {
     Plant::new(number, vec![9; 5])
 }
 
-/// The model holding `plants`, on its My proofs screen.
-pub fn model(plants: &[Plant]) -> Ui {
+/// The model holding `plants`, on its Libraries screen.
+pub fn libraries(plants: &[Plant]) -> Ui {
     let mut ui = Ui::new(
         vec![Installed {
             name: "logic".into(),
@@ -104,6 +104,12 @@ pub fn model(plants: &[Plant]) -> Ui {
     for p in plants {
         ui.plant_proof(p.number, p.bytes.clone(), p.archived);
     }
+    ui
+}
+
+/// The model holding `plants`, on its My proofs screen.
+pub fn model(plants: &[Plant]) -> Ui {
+    let mut ui = libraries(plants);
     for _ in 0..4 {
         ui.press(Key::Down);
     }
@@ -195,7 +201,7 @@ impl Screen {
             (cursor, top),
             "{what}: cursor and first row"
         );
-        assert!(count < 256, "{what}");
+        assert!(count <= 255, "{what}");
     }
 
     /// Draws and compares the canvas with the model's frame.

@@ -16,7 +16,7 @@
 ; counts come from a table with this library's CRC and count; with none, an archived one or one the
 ; count pass refuses, every mark shows as unchecked until a check runs.
 ;
-; The count beside My proofs is ts_count's, the AppVars named MP and four upper case hex digits, archived ones too, mod 256,
+; The count beside My proofs is ts_count's, the AppVars named MP and four upper case hex digits, archived ones too, 255 at the most,
 ; read at every enter: the shell enters the screen again after a power down and every time a screen above it closes, which is
 ; when a proof may have been saved or deleted. libs_draw writes it in decimal over LIBS_RAW, the name the enter cut the stages' names from, dead by then.
 ; LIBS_PROOFS is the byte the figures of libs_progress leave dead once the enter has cut the rows: LIBS_TOTAL.

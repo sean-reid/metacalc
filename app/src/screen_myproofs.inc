@@ -1,5 +1,5 @@
 ; Kind 12, My proofs as MyProofs in crates/mcui/src/screens/my_proofs.rs draws and moves it, on the Try page beside try_list.inc,
-; with a library. The title "My proofs" and the count as "N/16" (the true count, so 17 shows as "17/16"), up to six rows from
+; with a library. The title "My proofs" and the count as "N/16" (the true count to 255, so 17 shows as "17/16"), up to six rows from
 ; the first shown, each with the saved proof's label, or "MP" and four upper case hex digits when it is not sound, on the left
 ; and its state on the right: "done", "1 step", "N steps", "changed", "damaged" or "not a proof", "* " in front for an archived
 ; variable. The keys are Open on F1 and Del on F5, and with no row "none" on row 3 and no keys. Reached from Libraries

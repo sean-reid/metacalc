@@ -242,6 +242,6 @@ pub fn agrees(c: &mut Caller, real: bool, plants: &[Plant]) -> Listing {
     let (listed, held) = model(plants);
     let want = rows_of(&listed);
     assert_eq!(got.rows, want, "the rows, the model's listing cut to 32");
-    assert_eq!(usize::from(got.found), held % 256, "the count");
+    assert_eq!(usize::from(got.found), held.min(255), "the count");
     got
 }

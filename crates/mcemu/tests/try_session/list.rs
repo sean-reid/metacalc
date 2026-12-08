@@ -226,7 +226,7 @@ fn the_rows_are_the_models_at_every_edge(real: bool) {
             );
             assert_eq!(
                 usize::from(got.found),
-                held % 256,
+                held.min(255),
                 "{batch}, archived {archived}: the count"
             );
             let want = rows_of(&listed);

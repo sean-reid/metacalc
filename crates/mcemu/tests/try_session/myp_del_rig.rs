@@ -4,7 +4,7 @@
 use crate::delete_rig::{self as dr, Item, State as Snap};
 use crate::list_rig::Plant;
 use crate::myp_rig::*;
-use crate::rig::Caller;
+use crate::rig::{Caller, k};
 use crate::screen::{KEY_CLEAR, KEY_DOWN, KEY_ENTER, KEY_F1, KEY_F5, REDRAW, frame_at};
 use mcui::Key;
 

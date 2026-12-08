@@ -6,7 +6,7 @@
 ; ts_list  in:   HL = a buffer of 128 bytes in RAM, outside 4000h to 7FFFh and clear of FM_SCRATCH and the reader's state.
 ;                The library's reader must be open. With it closed the read of
 ;                the library's CRC is refused, and every header that passes the version check is changed.
-;          out:  A = the rows written, 0 to 32. B = how many AppVars ts_count would count, mod 256. The buffer holds the rows,
+;          out:  A = the rows written, 0 to 32. B = how many AppVars ts_count would count, 255 at the most. The buffer holds the rows,
 ;                4 bytes each, from its start; the bytes after them are not touched. The flags, C, D, E, H, L and IX are
 ;                destroyed, and so are AF', BC', DE' and HL', which the reader's calls (lib_read, lib_record) use. IY and
 ;                OP1 are as they were. Interrupts are as they were at entry: the reader and the OS's flash copy leave them
@@ -101,6 +101,9 @@ tl_next:
 	ld (TL_NUM), de
 	ld hl, TL_FOUND
 	inc (hl)
+	jr nz, tl_counted
+	dec (hl)
+tl_counted:
 	call ts_one
 tl_skip:
 	ld hl, (TL_ENT)
