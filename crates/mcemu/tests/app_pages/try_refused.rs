@@ -304,25 +304,23 @@ fn list_frame(w: &mut Walker) -> Vec<u8> {
 }
 
 #[test]
-#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn apply_search_stub() {
     the_key_that_ends_the_proof_is_refused_and_taken_back(false, Step::Apply);
 }
 
 #[test]
-#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn use_search_stub() {
     the_key_that_ends_the_proof_is_refused_and_taken_back(false, Step::Use);
 }
 
 #[test]
-#[ignore = "needs the reference ROM image and the built libraries"]
+#[ignore = "needs the reference ROM image"]
 fn apply_search_real() {
     the_key_that_ends_the_proof_is_refused_and_taken_back(true, Step::Apply);
 }
 
 #[test]
-#[ignore = "needs the reference ROM image and the built libraries"]
+#[ignore = "needs the reference ROM image"]
 fn use_search_real() {
     the_key_that_ends_the_proof_is_refused_and_taken_back(true, Step::Use);
 }
@@ -402,25 +400,23 @@ fn a_reopened_proof_whose_finish_is_refused(real: bool, step: Step) {
 }
 
 #[test]
-#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn apply_reopen_stub() {
     a_reopened_proof_whose_finish_is_refused(false, Step::Apply);
 }
 
 #[test]
-#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn use_reopen_stub() {
     a_reopened_proof_whose_finish_is_refused(false, Step::Use);
 }
 
 #[test]
-#[ignore = "needs the reference ROM image and the built libraries"]
+#[ignore = "needs the reference ROM image"]
 fn apply_reopen_real() {
     a_reopened_proof_whose_finish_is_refused(true, Step::Apply);
 }
 
 #[test]
-#[ignore = "needs the reference ROM image and the built libraries"]
+#[ignore = "needs the reference ROM image"]
 fn use_reopen_real() {
     a_reopened_proof_whose_finish_is_refused(true, Step::Use);
 }
@@ -487,25 +483,23 @@ fn a_finish_past_the_visit_cap_is_refused_and_taken_back(real: bool, step: Step)
 }
 
 #[test]
-#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn apply_cap_stub() {
     a_finish_past_the_visit_cap_is_refused_and_taken_back(false, Step::Apply);
 }
 
 #[test]
-#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn use_cap_stub() {
     a_finish_past_the_visit_cap_is_refused_and_taken_back(false, Step::Use);
 }
 
 #[test]
-#[ignore = "needs the reference ROM image and the built libraries"]
+#[ignore = "needs the reference ROM image"]
 fn apply_cap_real() {
     a_finish_past_the_visit_cap_is_refused_and_taken_back(true, Step::Apply);
 }
 
 #[test]
-#[ignore = "needs the reference ROM image and the built libraries"]
+#[ignore = "needs the reference ROM image"]
 fn use_cap_real() {
     a_finish_past_the_visit_cap_is_refused_and_taken_back(true, Step::Use);
 }
@@ -555,13 +549,12 @@ fn a_long_replay_goes_on_behind_the_refusal(real: bool) {
 }
 
 #[test]
-#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn long_reopen_stub() {
     a_long_replay_goes_on_behind_the_refusal(false);
 }
 
 #[test]
-#[ignore = "needs the reference ROM image and the built libraries"]
+#[ignore = "needs the reference ROM image"]
 fn long_reopen_real() {
     a_long_replay_goes_on_behind_the_refusal(true);
 }
