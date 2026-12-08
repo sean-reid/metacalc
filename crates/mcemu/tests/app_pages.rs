@@ -307,12 +307,16 @@ mod myp_open_more;
 mod myp_open_ram;
 #[path = "app_pages/myp_open_return.rs"]
 mod myp_open_return;
+#[path = "app_pages/myp_power.rs"]
+mod myp_power;
 #[path = "app_pages/myp_refused.rs"]
 mod myp_refused;
 #[path = "app_pages/myp_shots.rs"]
 mod myp_shots;
 #[path = "app_pages/myp_shots_rig.rs"]
 mod myp_shots_rig;
+#[path = "app_pages/myp_snap.rs"]
+mod myp_snap;
 #[path = "app_pages/numbers.rs"]
 mod numbers;
 #[path = "common/refs.rs"]

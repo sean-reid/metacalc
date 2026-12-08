@@ -12,7 +12,7 @@ use crate::ui_support::same_frame;
 use mcui::{Key, State};
 
 /// The app on the My proofs screen over `vars`, the cursor on the first row.
-fn on_proofs(real: bool, vars: &[Var]) -> Walker {
+pub fn on_proofs(real: bool, vars: &[Var]) -> Walker {
     let mut w = start_on(real);
     w.list.run.run(w.gap);
     w.list.run.shell.forget_model();
