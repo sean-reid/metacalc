@@ -565,14 +565,15 @@ const RING_MEDIAN: Account = Account::new(577_568, 620_819, 9, 11)
     .moved(3 * SHAPE_NODE)
     .moved(ARITY_COPY)
     .left(35_721);
-const RING_WORST: Account = Account::new(889_704, 947_136, 9, 16)
+/// The worst ring theorem's Try moved from 947,136 to 947,202 (+66, `left` 49,139 to 49,205), as the median's did.
+const RING_WORST: Account = Account::new(889_704, 947_202, 9, 16)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
     .table(5_989)
     .z80(611)
     .moved(order::DRAW)
     .moved(10 * SHAPE_NODE)
     .moved(ARITY_COPY)
-    .left(49_139);
+    .left(49_205);
 
 /// The same window less handlers and acceptance: main's figure, the head's and the engine calls (main's whole window
 /// is 2,042,441 T-states, 340 ms).
