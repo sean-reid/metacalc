@@ -310,7 +310,7 @@ fn the_count_sees_appvars_named_mp_and_four_characters_and_no_look_alike(real: b
         .count();
     assert_eq!((usize::from(back.status()), all), (16, 16));
     if real {
-        pinned("ts_count at 16 proofs", back.tstates, 23_935);
+        pinned("ts_count at 16 proofs", back.tstates, 24_143);
     }
 }
 

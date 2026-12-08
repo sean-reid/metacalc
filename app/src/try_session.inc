@@ -63,7 +63,7 @@ TS_ARCHIVED     .equ 5      ; open: the log is archived
 ; ts_open 85,354 new, 50,591 saved with a 304 byte log, 453,172 saved with a 100 byte log (the
 ; insert moves what lies above it); ts_find 12,953; ts_close 86,422 with 1 or 2 steps, 54,603 with
 ; 96 (nothing to cut), 5,228 with no session open (5,465 through far_ts_close, which every launch
-; and putaway pays); ts_count 6,827 with no proof, 23,935 with 16 and the 4 look-alikes of vars.rs.
+; and putaway pays); ts_count 6,827 with no proof, 24,143 with 16 and the 4 look-alikes of vars.rs.
 TS_OVERHEAD     .equ 15     ; a symbol table entry of 13 bytes and the size word
 TS_SLACK        .equ 1      ; the byte store_open also keeps free
 TS_MAGIC        .equ $A5

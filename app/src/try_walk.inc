@@ -4,7 +4,9 @@
 ;
 ; ts_count    out: A = how many AppVars named MP and four upper case hex digits (0 to 9, A to F) the symbol table holds,
 ;                  archived ones too, and 255 when it holds more. Reads RAM only. Destroys every register but IY. Stack: 8 bytes, its return
-;                  address and the calls to ts_is_proof, ts_nibble_high and ts_unhex.
+;                  address and the calls to ts_is_proof, ts_nibble_high and ts_unhex. Cost on the reference OS at 6 MHz, from
+;                  tests/try_session/vars.rs and count_limit.rs: 6,827 T-states with no proof, 24,143 with 16 and the 4
+;                  look-alikes of vars.rs, 265,872 with 255.
 ;
 ; ts_first, ts_more, ts_below, ts_is_proof, ts_nibble_high and ts_unhex are the walk's steps; each says what it takes and
 ; gives above its label.

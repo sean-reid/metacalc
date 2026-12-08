@@ -51,7 +51,7 @@ const LIBRARIES_THREE_TABLE: u32 = 148_050;
 const STAGE_ABOUT: u32 = 135_450;
 const ABOUT: u32 = 140_950;
 const NOTICE: u32 = 114_200;
-const MYPROOFS: u32 = 104_850;
+const MYPROOFS: u32 = 104_900;
 /// The same for the cold frame, the first one after a screen opens or after a power down, which
 /// copies the screen's strings into APP_STAGE first. That is the frame a user sees first.
 const LIBRARIES_PLAIN_COLD: u32 = 128_200;
@@ -63,7 +63,7 @@ const LIBRARIES_THREE_TABLE_COLD: u32 = 149_450;
 const STAGE_ABOUT_COLD: u32 = 135_450;
 const ABOUT_COLD: u32 = 142_650;
 const NOTICE_COLD: u32 = 116_850;
-const MYPROOFS_COLD: u32 = 104_850;
+const MYPROOFS_COLD: u32 = 104_900;
 /// The theorem screen's frame of the first assertion's conclusion, which has no hypothesis.
 const THEOREM: u32 = 121_300;
 const THEOREM_COLD: u32 = 123_550;
@@ -84,9 +84,11 @@ const WARM_STAGE: u32 = 120;
 /// With a library the Try page holds 75 for ty_library, ty_status and the two stubs and 24 more for ty_failed's
 /// read of a record's kind, less the 72 bytes of the Auto key: 23 of code, 33 of strings and 16 of tables.
 /// 6,928 is the measured use of the Try page before the finish, which adds 1,154 bytes to the kernel page (1,147 with
-/// no library), 159 to the data page and 393 to the Try page, which with the 6,928 is the ceiling of 7,321.
-const PAGES_PLAIN: [u32; 5] = [3_308, 14_779, 14_291, 12_385, 788];
-const PAGES_LIBRARY: [u32; 5] = [15_447, 14_779, 14_850, 13_337, 7_321];
+/// no library), 159 to the data page and 393 to the Try page, which with the 6,928 is 7,321. The My proofs screen, its walk, list and delete and the
+/// five notices they push take 2,061 bytes of the Try page and 86 of the entry page with a library, and 134 and 61
+/// without one, the count Libraries shows being 33 of the entry page's.
+const PAGES_PLAIN: [u32; 5] = [3_369, 14_779, 14_291, 12_385, 922];
+const PAGES_LIBRARY: [u32; 5] = [15_533, 14_779, 14_850, 13_337, 9_382];
 
 /// Clears the staging tag, so that the next draw copies its screen's strings.
 pub fn go_cold(app: &mut App) {

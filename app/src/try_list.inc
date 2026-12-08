@@ -43,10 +43,11 @@ TL_FOREIGN      .equ 3      ; under 16 bytes, or not starting with MCTP
 ; are as they were.
 ;
 ; Cost on the reference OS at 6 MHz with interrupts off, measured by tests/try_session/list_cost.rs: 8,940 T-states with no
-; proof; 219,566 with 16 proofs, 1 of them archived; 288,506 with 16, all archived. The most is 658,047, with 33 proofs all
-; archived and made with the numbers rising, so that each insertion searches every row and the 33rd sorts last and falls
-; off. The same 33 in RAM take 506,379; 32 in RAM take 487,562 with the numbers rising and 408,729 with them falling, which
-; moves every row at each insertion.
+; proof; 219,774 with 16 proofs, 1 of them archived; 288,714 with 16, all archived. With 33 proofs all archived and made with
+; the numbers rising, so that each insertion searches every row and the 33rd sorts last and falls off, 658,476. The same 33
+; in RAM take 506,808; 32 in RAM take 487,978 with the numbers rising and 409,145 with them falling, which moves every row
+; at each insertion. The most is with 255, the count's limit: 2,866,293 in RAM, 45 of them sound and 210 whose headers are
+; sound for numbers the library does not hold, made with the numbers rising; 4,038,273 with the 255 all archived.
 
 TL_VARS         .equ FM_SCRATCH
 TL_HEAD         .equ TL_VARS            ; the size word of an archived variable and its first 16 bytes

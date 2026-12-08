@@ -21,6 +21,9 @@ fn proof_names(c: &mut Caller) -> usize {
         .count()
 }
 
+/// The figure of try_walk.inc's header, in T-states on the reference OS at 6 MHz.
+const COUNT_255: u32 = 265_872;
+
 fn the_count_of_ts_count_stops_at_255(real: bool) {
     let mut c = caller(real);
     let mut seen = Vec::new();
@@ -28,8 +31,12 @@ fn the_count_of_ts_count_stops_at_255(real: bool) {
         make(&mut c, &format!("MP{:04X}", n - 1), 16, 0);
         if [15, 16, 254, 255, 256, 257].contains(&n) {
             assert_eq!(proof_names(&mut c), n, "{n} variables are held");
-            let got = usize::from(count(&mut c));
+            let back = session_call(&mut c, "ts_count", 0xA5, 0);
+            let got = usize::from(back.status());
             assert_eq!(got, n.min(255), "the count of {n}");
+            if real && n == 255 {
+                pinned("ts_count at 255 proofs", back.tstates, COUNT_255);
+            }
             seen.push((n, got, free(&mut c)));
         }
     }

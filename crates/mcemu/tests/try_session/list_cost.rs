@@ -216,18 +216,35 @@ fn the_cost_on_the_reference_os() {
         "the walk with 16 archived passes 100 ms: {arc} T-states"
     );
     let ram = worst_of_the_orders();
+    let most = most_variables();
+    let most_archived: Vec<Plant> = most.iter().map(|p| p.clone().archived()).collect();
+    let at_255 = cost("255 in RAM, 210 of them reaching the reader", &most, 32);
+    let at_255_archived = cost("255 archived", &most_archived, 32);
     for (what, measured, header) in [
         ("0 proofs", none, COST[0]),
         ("16 proofs, 1 archived", one, COST[1]),
         ("16 proofs, 16 archived", arc, COST[2]),
         ("the worst order of 32 or 33", ram, COST[3]),
+        ("255 in RAM", at_255, COST[4]),
+        ("255 archived", at_255_archived, COST[5]),
     ] {
         pinned(what, measured, header);
     }
 }
 
 /// The figures of the header of try_list.inc, in T-states at 6 MHz.
-const COST: [u32; 4] = [8_940, 219_566, 288_506, 658_047];
+const COST: [u32; 6] = [8_940, 219_774, 288_714, 658_476, 2_866_293, 4_038_273];
+
+/// 255 variables: the library's 45 sound proofs, then 210 whose headers are sound for numbers the library does not hold, so that
+/// each reaches the reader's record, made with the numbers rising so that each insertion searches every row.
+fn most_variables() -> Vec<Plant> {
+    let mut plants: Vec<Plant> = (1..=THEOREMS).map(|k| sound(k, 3)).collect();
+    plants.extend((0..255 - THEOREMS).map(|i| {
+        let number = 0x2000 + i as u16;
+        Plant::new(number, head(crc(), number, 1, 19))
+    }));
+    plants
+}
 
 /// The bytes of stack and the interrupt state of a call over `plants`, with interrupts off.
 fn depth_of(real: bool, plants: &[Plant]) -> u16 {

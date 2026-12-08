@@ -412,7 +412,8 @@ const STUB_ACCOUNTS: [Account; 6] = [
     Account::new(25_722, 25_746, 0).moved(TREE_CLEAR),
 ];
 const REAL_ACCOUNTS: [Account; 6] = [
-    Account::new(157_084, 169_770, 5)
+    Account::new(157_084, 170_646, 5)
+        .moved(REAL_COUNT_WALK)
         .moved(TRY_FLAG_START)
         .moved(TRY_LIB)
         .moved(ARITY_COPY)
