@@ -52,7 +52,9 @@ pub fn to_settled(list: &mut Lister, want: &[u8], label: &str, what: &str) -> Ve
             );
         }
         assert!(
-            phases.last().is_none_or(|&last| last < phase || phase == SETTLED),
+            phases
+                .last()
+                .is_none_or(|&last| last < phase || phase == SETTLED),
             "{what}: phases {phases:?} then {phase}"
         );
         phases.push(phase);
@@ -121,7 +123,10 @@ fn at_last(real: bool, name: &str) -> (Walker, Plan, String) {
         .unwrap_or_else(|| panic!("ring has {name}"));
     let last = plan.moves.len() - 1;
     let prefix = plan.moves[last - 1].after.clone();
-    assert_eq!(prefix[11], plan.moves[last].goal, "{name}: the goal the last step closes");
+    assert_eq!(
+        prefix[11], plan.moves[last].goal,
+        "{name}: the goal the last step closes"
+    );
     let mut w = crate::try_marked::opened_checked(sweep.built, real, sweep.stage(), plan.number);
     plant_prefix(
         &mut w,
@@ -171,7 +176,11 @@ fn start_finish(w: &mut Walker, label: &str) -> Vec<u8> {
     let want = list.shown();
     tap(list, ENTER);
     list.run.reach_blit();
-    assert_eq!(live_frame_of(list)[PHASE], FINISHING, "the finish is pending");
+    assert_eq!(
+        live_frame_of(list)[PHASE],
+        FINISHING,
+        "the finish is pending"
+    );
     let frame = list.run.pass_blit();
     same_frame("the pending frame", &frame, &pending_titled(label, true));
     capture("finish-pending-mark", &frame);
@@ -182,11 +191,19 @@ fn long_finish_shows_the_mark_and_ends_on_the_models_frame(real: bool, name: &st
     let (mut w, plan, label) = at_last(real, name);
     let n = plan.number;
     let phases = finish_key(&mut w, ENTER, Key::Enter, &label, name);
-    assert_eq!(phases, [FINISHING, SETTLED], "{name}: the mark, then the model's frame");
+    assert_eq!(
+        phases,
+        [FINISHING, SETTLED],
+        "{name}: the mark, then the model's frame"
+    );
     let log = log_of(&mut w, n);
     let after = &plan.moves.last().expect("a step").after;
     assert_eq!(after[11], 0xFE, "the model finished");
-    assert_eq!(log[..after.len()], after[..], "{name}: the saved bytes are the model's");
+    assert_eq!(
+        log[..after.len()],
+        after[..],
+        "{name}: the saved bytes are the model's"
+    );
     same_log(&mut w, n, name);
     assert!(w.key(CLEAR, Key::Clear));
 }
@@ -246,12 +263,19 @@ fn only_clear_acts_while_the_finish_runs(real: bool, name: &str) {
         tap(list, scan);
         assert_eq!(list.run.scr_keys(), scans + 1, "{key:?} reached scr_key");
         list.run.run(150_000);
-        assert_eq!(live_frame_of(list), frame, "{name}: {key:?} changes no frame byte");
+        assert_eq!(
+            live_frame_of(list),
+            frame,
+            "{name}: {key:?} changes no frame byte"
+        );
         assert_eq!(list.run.blits(), blits, "{name}: {key:?} draws nothing");
         pressed += 1;
     }
     println!("{name}: {pressed} keys pressed while the finish ran");
-    assert!(pressed >= 5, "{name}: the finish outlasted only {pressed} keys");
+    assert!(
+        pressed >= 5,
+        "{name}: the finish outlasted only {pressed} keys"
+    );
     assert_eq!(log_of(&mut w, n)[..16], held[..16], "{name}: the header");
     to_settled(&mut w.list, &want, &label, name);
     same_log(&mut w, n, name);
@@ -299,7 +323,11 @@ fn clear_leaves_a_proof_whose_reopen_finishes(real: bool, moment: Moment) {
             }
         }
     }
-    assert_eq!(live_frame_of(&mut w.list)[PHASE], FINISHING, "{moment:?}: still finishing");
+    assert_eq!(
+        live_frame_of(&mut w.list)[PHASE],
+        FINISHING,
+        "{moment:?}: still finishing"
+    );
     tap(&mut w.list, CLEAR);
     for _ in 0..400 {
         if w.list.run.top_kind() == KIND_THEOREM {
@@ -308,7 +336,11 @@ fn clear_leaves_a_proof_whose_reopen_finishes(real: bool, moment: Moment) {
         w.list.run.run(50_000);
     }
     w.list.run.run(300_000);
-    assert_eq!(w.list.run.top_kind(), KIND_THEOREM, "{moment:?}: CLEAR leaves");
+    assert_eq!(
+        w.list.run.top_kind(),
+        KIND_THEOREM,
+        "{moment:?}: CLEAR leaves"
+    );
     assert!(appvar(&mut w, "MCWORK").is_none(), "the workspace is gone");
     let after = &plan.moves.last().expect("a step").after;
     let mut cut = after.clone();
@@ -344,11 +376,23 @@ fn clear_leaves_a_proof_whose_reopen_finishes(real: bool, moment: Moment) {
         seen.push(phase);
     }
     list.run.run_to_on(TRY_PAGE, "ti_finish", WAIT);
-    assert_eq!(live_frame_of(list)[PHASE], FINISHING, "{what}: the replay's end runs the finish in idle slices");
+    assert_eq!(
+        live_frame_of(list)[PHASE],
+        FINISHING,
+        "{what}: the replay's end runs the finish in idle slices"
+    );
     let rest = to_settled(list, &want, &label, &what);
-    assert_eq!(rest, [SETTLED], "{what}: nothing is drawn between the mark and the end");
+    assert_eq!(
+        rest,
+        [SETTLED],
+        "{what}: nothing is drawn between the mark and the end"
+    );
     let log = log_of(&mut w, n);
-    assert_eq!(log[..after.len()], after[..], "{moment:?}: the reopen saves what the model does");
+    assert_eq!(
+        log[..after.len()],
+        after[..],
+        "{moment:?}: the reopen saves what the model does"
+    );
     same_log(&mut w, n, "the reopen");
 }
 
@@ -410,9 +454,17 @@ fn a_power_down_while_the_finish_runs_ends_where_it_would_have(real: bool) {
     power_wipe(&mut w);
     w.tap(LETTER);
     let phases = to_settled(&mut w.list, &want, &label, "after the power down");
-    assert_eq!(phases, [FINISHING, SETTLED], "the wake redraws the title with the mark and the finish goes on");
+    assert_eq!(
+        phases,
+        [FINISHING, SETTLED],
+        "the wake redraws the title with the mark and the finish goes on"
+    );
     let after = &plan.moves.last().expect("a step").after;
-    assert_eq!(log_of(&mut w, n)[..after.len()], after[..], "the saved bytes are the model's");
+    assert_eq!(
+        log_of(&mut w, n)[..after.len()],
+        after[..],
+        "the saved bytes are the model's"
+    );
     same_log(&mut w, n, "after the wake");
 }
 
@@ -467,7 +519,13 @@ fn stuck_not_valid(real: bool) -> (Walker, Vec<u8>) {
     crate::try_aply::aply(&mut w, n, "mk");
     crate::try_aply::cursor_to(&mut w, "axv");
     let label = lib_of(stuck_built()).label(n).to_string();
-    let phases = finish_key(&mut w, ENTER, Key::Enter, &label, "the finish that leaves unknowns");
+    let phases = finish_key(
+        &mut w,
+        ENTER,
+        Key::Enter,
+        &label,
+        "the finish that leaves unknowns",
+    );
     assert_eq!(phases, [SETTLED], "a short finish draws one frame");
     let frame = w.list.run.frame();
     (w, frame)
@@ -510,7 +568,11 @@ fn a_short_finish_is_the_keys_own_frame(real: bool) {
     crate::try_aply::cursor_to(&mut w, "ax-id2");
     let label = lib_of(built()).label(n).to_string();
     let phases = finish_key(&mut w, ENTER, Key::Enter, &label, "the short finish");
-    assert_eq!(phases, [SETTLED], "no pending frame between the key and the finished frame");
+    assert_eq!(
+        phases,
+        [SETTLED],
+        "no pending frame between the key and the finished frame"
+    );
     assert_eq!(log_of(&mut w, n)[11], 0xFE);
     same_log(&mut w, n, "the short finish");
 }
@@ -528,7 +590,10 @@ fn short_real() {
 
 fn a_saved_ff_opens_finished_and_a_fe_on_open_goals_opens_as_the_log(real: bool) {
     let n = number("nv");
-    let steps = [(0x80, number("rule") as u16), (0x81, number("ax-id2") as u16)];
+    let steps = [
+        (0x80, number("rule") as u16),
+        (0x81, number("ax-id2") as u16),
+    ];
     let bytes = saved(&header(), n, 0xFF, &steps);
     let (mut w, _) = crate::try_open::kept_bytes(real, "nv", &bytes, true);
     let before = variables(&mut w);
@@ -543,7 +608,11 @@ fn a_saved_ff_opens_finished_and_a_fe_on_open_goals_opens_as_the_log(real: bool)
     assert_eq!(log_of(&mut w, n)[11], 0xFE, "the finish saved FEh");
     same_log(&mut w, n, "the opened proof");
     assert!(w.key(CLEAR, Key::Clear));
-    assert_eq!(Some(log_of(&mut w, n)), model_bytes(&w), "the kept log is the model's");
+    assert_eq!(
+        Some(log_of(&mut w, n)),
+        model_bytes(&w),
+        "the kept log is the model's"
+    );
     assert_eq!(
         variables(&mut w).0.len(),
         before.0.len(),
@@ -560,8 +629,16 @@ fn a_saved_ff_opens_finished_and_a_fe_on_open_goals_opens_as_the_log(real: bool)
     to_settled(&mut w.list, &want, &label, "FEh on open goals");
     assert_ne!(w.frame()[FRAME_GOAL], 0xFF, "a goal is open");
     let log = log_of(&mut w, n);
-    assert_eq!(log[16..bytes.len()], bytes[16..], "the steps are as they were");
-    assert_eq!(log[11], w.frame()[FRAME_GOAL], "the header names the goal the screen opened on");
+    assert_eq!(
+        log[16..bytes.len()],
+        bytes[16..],
+        "the steps are as they were"
+    );
+    assert_eq!(
+        log[11],
+        w.frame()[FRAME_GOAL],
+        "the header names the goal the screen opened on"
+    );
     same_log(&mut w, n, "FEh on open goals");
     assert!(w.key(CLEAR, Key::Clear));
 }
@@ -588,9 +665,14 @@ fn the_tree_of_a_finished_proof_with_a_bound_unknown_is_the_models(real: bool) {
     crate::tree_rig::open_tree(&mut w, "the finished proof's Tree view");
     show("Tree of the finished proof", &w.list.run.frame());
     capture("finished-unknown-tree", &w.list.run.frame());
-    let (pending, _) = crate::try_tree_go::undo_in_the_view(&mut w, "Undo by the copy from the Tree");
+    let (pending, _) =
+        crate::try_tree_go::undo_in_the_view(&mut w, "Undo by the copy from the Tree");
     assert_eq!(pending, 0, "a restore has no pending frame");
-    assert_eq!(live_frame_of(&mut w.list)[FRAME_VIEW], crate::tree_rig::TREE, "the view stays");
+    assert_eq!(
+        live_frame_of(&mut w.list)[FRAME_VIEW],
+        crate::tree_rig::TREE,
+        "the view stays"
+    );
     assert_eq!(w.frame()[FRAME_GOAL], 1);
     same_log(&mut w, n, "after the copy's Undo");
     let (pending, _) = crate::try_tree_go::undo_in_the_view(&mut w, "Undo by replay from the Tree");
@@ -629,7 +711,11 @@ fn a_session_the_engine_refuses_is_drawn_as_not_valid(real: bool) {
     w.list.run.run(300_000);
     let title = 12 * 8;
     assert_ne!(frame[title..], finished[title..], "not the finished frame");
-    same_frame("the body of Not valid yet", &frame[title..], &not_valid[title..]);
+    same_frame(
+        "the body of Not valid yet",
+        &frame[title..],
+        &not_valid[title..],
+    );
 }
 
 #[test]

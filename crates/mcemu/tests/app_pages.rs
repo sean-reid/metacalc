@@ -586,6 +586,8 @@ mod try_cursor_cost;
 mod try_exact;
 #[path = "app_pages/try_export.rs"]
 mod try_export;
+#[path = "app_pages/try_finish.rs"]
+mod try_finish;
 #[path = "app_pages/try_goal_cost.rs"]
 mod try_goal_cost;
 #[path = "app_pages/try_goals.rs"]
@@ -630,8 +632,6 @@ mod try_part;
 mod try_part_cost;
 #[path = "app_pages/try_part_frames.rs"]
 mod try_part_frames;
-#[path = "app_pages/try_finish.rs"]
-mod try_finish;
 #[path = "app_pages/try_pending.rs"]
 mod try_pending;
 #[path = "app_pages/try_prefixes.rs"]

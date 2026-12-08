@@ -328,7 +328,11 @@ fn took(w: &mut Walker, plan: &Plan, mv: &Move, here: &str) {
         "{here}: the log is the driver's saved form"
     );
     let f = live_frame(w);
-    let goal = if mv.after[11] == 0xFE { 0xFF } else { mv.after[11] };
+    let goal = if mv.after[11] == 0xFE {
+        0xFF
+    } else {
+        mv.after[11]
+    };
     assert_eq!(f[FRAME_GOAL], goal, "{here}: the next goal");
     assert_eq!(f[FRAME_VIEW], 0, "{here}: the Candidates view");
     assert_eq!(f[CURSOR..CURSOR + 2], [0, 0], "{here}: the cursor");
@@ -406,7 +410,11 @@ fn restore(w: &mut Walker, ctx: &Ctx, plan: &Plan, i: usize, here: &str) {
     );
     assert_eq!(w.list.run.top_kind(), KIND_TRY, "{here}");
     let goal = plan.moves[i].after[11];
-    assert_eq!(live_frame(w)[FRAME_GOAL], if goal == 0xFE { 0xFF } else { goal }, "{here}");
+    assert_eq!(
+        live_frame(w)[FRAME_GOAL],
+        if goal == 0xFE { 0xFF } else { goal },
+        "{here}"
+    );
 }
 
 fn play(w: &mut Walker, ctx: &mut Ctx, plan: &Plan, keyed: bool) {
