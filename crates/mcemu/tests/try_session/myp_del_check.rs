@@ -90,7 +90,7 @@ fn changed_after_the_question(real: bool) {
         let before = snap(&mut s, &["SCR_STACK", "SCR_VARS"]);
         let answer = press(&mut s, YES.0, YES.1);
         assert_eq!(answer, PUSH, "{what}: the notice is pushed");
-        assert_eq!(pushed(&mut s), CHANGED_NOTICE, "{what}: Not deleted");
+        assert_eq!(pushed(&mut s), changed_notice(), "{what}: Not deleted");
         assert_eq!(
             mode(&mut s),
             (LISTING, vec![0; 4]),
@@ -139,7 +139,7 @@ fn changed_before_del(real: bool) {
             PUSH,
             "{what}: the notice at once"
         );
-        assert_eq!(pushed(&mut s), CHANGED_NOTICE, "{what}");
+        assert_eq!(pushed(&mut s), changed_notice(), "{what}");
         assert_eq!(s.bytes(), frame, "{what}: the frame as it was");
         same_snap(
             &snap(&mut s, &["SCR_STACK", "SCR_VARS"]),

@@ -23,7 +23,9 @@ pub const SCRATCH: [&str; 7] = [
 pub const ASKING: u8 = 0x81;
 pub const LISTING: u8 = 0x80;
 /// The notice frame Del and a refused Yes push: KIND_NOTICE, NOTICE_TRY and TYT_DEL_CHANGED.
-pub const CHANGED_NOTICE: [u8; 3] = [2, 9, 25];
+pub fn changed_notice() -> [u8; 3] {
+    [2, 9, k("TYT_DEL_CHANGED") as u8]
+}
 
 /// The app over `items`, made in this order, and the model holding `plants`; the frame is entered.
 pub fn open_items(real: bool, items: &[Item], plants: &[Plant]) -> Screen {

@@ -10,9 +10,10 @@ use crate::screen::{KEY_F2, KEY_F5, PUSH, REDRAW, depth};
 pub type Figure = (&'static str, u32, u16);
 
 fn pushed_kind(s: &mut Screen) -> &'static str {
-    match pushed(s)[2] {
-        23 => "Del on an archived row",
-        24 => "Del on a foreign row",
+    let text = pushed(s)[2] as usize;
+    match text {
+        t if t == k("TYT_DEL_ARCHIVED") => "Del on an archived row",
+        t if t == k("TYT_DEL_FOREIGN") => "Del on a foreign row",
         _ => "Del on a row that is gone",
     }
 }

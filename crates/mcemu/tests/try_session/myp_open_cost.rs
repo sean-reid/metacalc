@@ -32,10 +32,10 @@ fn measure(real: bool) -> Vec<Figure> {
     out.push(key(&mut s, "ENTER, formulas open", KEY_ENTER, try_frame));
     out.push(key(&mut s, "F1, formulas open", KEY_F1, try_frame));
     let rows: [(&'static str, Plant, u8); 4] = [
-        ("an archived row", sound(1, 3, false).archived(), 22),
+        ("an archived row", sound(1, 3, false).archived(), k("TYT_ARCHIVED") as u8),
         ("a changed row", changed(1), 11),
         ("a damaged row", damaged(1), 4),
-        ("a foreign row", foreign(0x201), 26),
+        ("a foreign row", foreign(0x201), k("TYT_OPEN_FOREIGN") as u8),
     ];
     for (name, plant, text) in rows {
         let mut s = open(real, &[plant]);
