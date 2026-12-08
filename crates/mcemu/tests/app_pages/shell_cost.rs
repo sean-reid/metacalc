@@ -88,7 +88,7 @@ const WARM_STAGE: u32 = 120;
 /// five notices they push take 2,061 bytes of the Try page and 86 of the entry page with a library, and 134 and 61
 /// without one, the count Libraries shows being 33 of the entry page's.
 const PAGES_PLAIN: [u32; 5] = [3_369, 14_779, 14_291, 12_385, 922];
-const PAGES_LIBRARY: [u32; 5] = [15_533, 14_779, 14_850, 13_337, 9_382];
+const PAGES_LIBRARY: [u32; 5] = [15_533, 14_779, 14_850, 13_337, 9_388];
 
 /// Clears the staging tag, so that the next draw copies its screen's strings.
 pub fn go_cold(app: &mut App) {

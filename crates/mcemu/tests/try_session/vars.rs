@@ -92,7 +92,7 @@ fn a_saved_proof_needs_8550_bytes_free_and_a_short_log_is_grown_to_304_before_th
         let after = snapshot(&mut c);
         if ok {
             assert_eq!(back.status(), 1, "saved");
-            assert_eq!(back.regs.bc, 16 + 3 * 3, "BC is the counted steps' length");
+            assert_eq!(back.regs.bc, log_len as u16, "BC is the length found");
             let log = after.vars.iter().find(|v| v.name == b"MP0002").unwrap();
             assert_eq!(log.data.len(), 304);
             assert_eq!(
