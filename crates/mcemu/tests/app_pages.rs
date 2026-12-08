@@ -305,6 +305,8 @@ mod myp_del_keys;
 mod myp_del_shell;
 #[path = "app_pages/myp_del_watch.rs"]
 mod myp_del_watch;
+#[path = "app_pages/myp_finish.rs"]
+mod myp_finish;
 #[path = "app_pages/myp_leave.rs"]
 mod myp_leave;
 #[path = "app_pages/myp_open.rs"]

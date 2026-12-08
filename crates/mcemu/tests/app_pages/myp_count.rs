@@ -14,7 +14,7 @@ use mcui::{Key, State};
 const NOT_PROOFS: [&str; 4] = ["MP000", "MQ0001", "MP00012", "MPxyz1"];
 
 /// The count the model draws on Libraries' My proofs row, as text.
-fn libraries_count(w: &mut Walker) -> String {
+pub fn libraries_count(w: &mut Walker) -> String {
     let rows: Vec<String> = w
         .list
         .ui
@@ -31,7 +31,7 @@ fn libraries_count(w: &mut Walker) -> String {
 }
 
 /// The count in the list's title, from the model.
-fn title_count(w: &mut Walker) -> String {
+pub fn title_count(w: &mut Walker) -> String {
     let titles: Vec<String> = w
         .list
         .ui
