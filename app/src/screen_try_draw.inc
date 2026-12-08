@@ -205,7 +205,10 @@ try_draw_pending:
 	ld hl, TY_RIGHT
 	ld (hl), 0
 	cp TYF_MARK
+	jr z, tp_mark
+	cp TYF_FINISH
 	jr nz, tp_title
+tp_mark:
 	ld (hl), UI_FONT_CH_2026
 	inc hl
 	ld (hl), 0

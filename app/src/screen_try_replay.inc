@@ -227,11 +227,13 @@ try_idle:
 	cp TYF_REPLAY
 	jr nc, ti_replay
 	cp TYF_READY
-	jr nz, ti_none
+	jp nz, ti_none
 	bit 1, (ix + TYF_VIEW)
 	jp z, ty_scan
 	jp ty_tree
 ti_replay:
+	cp TYF_FINISH
+	jp z, ti_finish
 	cp TYF_NOTICE
 	jr nc, ti_none
 	call ts_find
@@ -252,6 +254,7 @@ ti_replay:
 ti_mark:
 	ld ix, (TY_FRAME)
 	ld (ix + TYF_OPEN), TYF_MARK
+ti_patch:
 	ld a, TYP_TITLE
 	ld (scr_patch), a
 	ld a, SCR_REDRAW
@@ -269,6 +272,8 @@ ti_step:
 	ld a, (ix + TYF_GOAL)
 	call ty_land
 	ld (TY_GOAL), a
+	inc a
+	jp z, ty_finish
 	ld ix, (TY_FRAME)
 	ld a, (ix + TYF_OPEN)
 	cp TYF_REPLAY

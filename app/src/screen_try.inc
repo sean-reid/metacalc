@@ -103,6 +103,7 @@ TYF_READY	.equ 1
 TYF_REPLAY	.equ 2
 TYF_MARK	.equ 3
 TYF_NOTICE	.equ 4
+TYF_FINISH	.equ 5
 TY_KEPT		.equ 16
 
 #include "try_vars.inc"
@@ -305,9 +306,13 @@ te_opened:
 	ld bc, 11
 	add hl, bc
 	ld e, (hl)
+	ld a, e
+	cp $FE
+	jr nz, te_goal
+	ld e, $FF
+te_goal:
 	ld ix, (TY_FRAME)
 	ld (ix + TYF_GOAL), e
-	ld ix, (TY_FRAME)
 	ld (ix + TYF_OPEN), TYF_REPLAY
 	xor a
 	ret
@@ -466,6 +471,7 @@ try_lines:
 #include "screen_try_apply.inc"
 #include "screen_try_marks.inc"
 #include "screen_try_replay.inc"
+#include "screen_try_finish.inc"
 #include "screen_try_draw.inc"
 #include "screen_try_hyps.inc"
 #include "screen_try_scan.inc"

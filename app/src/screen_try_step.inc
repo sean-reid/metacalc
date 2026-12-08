@@ -74,6 +74,8 @@ tyu_logged:
 	call tyf_eg_following
 	ld a, e
 	ld (TY_GOAL), a
+	inc a
+	jp z, ty_finish
 	jp tyu_land
 
 ; In: TY_LOG. Out: carry set when the log has room for another step.
@@ -174,9 +176,13 @@ tyu_land_view:
 	ld a, SCR_REDRAW
 	ret
 tyu_land:
-	ld hl, (TY_LOG)
 	ld a, (TY_GOAL)
+	inc a
+	jr z, tl_kept
+	dec a
+	ld hl, (TY_LOG)
 	call tyf_eg_log_screen
+tl_kept:
 	call ty_reset
 	ld ix, (TY_FRAME)
 	ld a, (TY_GOAL)

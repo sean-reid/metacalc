@@ -1,0 +1,168 @@
+; The Try screen's finish (screen_try.inc has the kind's header): when a step or a replay leaves no goal open, the engine's
+; finish (eg_finish, eg/eg.z80) gives the unknowns left a variable each, as Trial::bind_unknowns does for the model's Proving
+; with its finish on. ty_finish runs it, in slices of EG_FIN_BUDGET visits.
+;
+; ty_finish  In: TY_BASE, TY_LOG, TY_FRAME, a log with its steps, and no goal open. Out: as tyu_logged. It writes FFh to the
+;            log's header, calls eg_finish with A = 1, and then:
+;            done at once: the landing below;
+;            EG_MORE: the estimate of tyi_estimate. Under the line it calls eg_finish again at once, with A = 0, until it is
+;            done or 3 calls have spent 384 visits; over it, or after that, the frame is TYF_FINISH. A frame that was a
+;            replay's TYF_REPLAY goes to TYF_FINISH with the title's patch, which puts the mark up (SCR_REDRAW, carry set); one
+;            that was TYF_MARK goes on as it is (SCR_STAY, carry set); a key's frame is drawn whole (SCR_REDRAW). A status
+;            that is not 0 or EG_MORE (EG_SEARCH, EG_TOO_LARGE, a failure of the reader) is a replay failure's ti_bad.
+; The landing, with B unknowns left and C = the verdict V_FIN: the header's byte 11 becomes FEh when B is 0 and C is 1,
+; else it stays FFh; the frame's goal is FFh either way; tyu_land_view then draws the frame.
+; ti_finish, in try_idle for a frame at TYF_FINISH, calls eg_finish with A = 0 and a budget of 128 once, and answers a
+; replay slice's way: SCR_STAY with carry set while it is cut, ti_bad for a status, else the landing. The pending frame draws
+; the title with its mark and calls no engine entry, so only eg_finish runs between two calls of it; only CLEAR acts.
+; tyi_estimate  In: TY_BASE, B = the unknowns left unbound. Out: carry set when the finish is over the line. Destroys every
+;            register but IY.
+; The estimate, in units of 256 T-states, of what the finish still costs: TYI_BASE for the setup, then each unknown left costs
+; TYI_UNK and TYI_COND for each condition not marked done, then TYI_STORED for each condition stored, against TYI_LINE
+; (600,000 T-states, 100 ms at 6 MHz). A sum that carries out of 16 bits is over.
+
+EG_FIN_BUDGET	.equ 128
+TYI_BASE	.equ 117
+TYI_UNK		.equ 23
+TYI_COND	.equ 55
+TYI_STORED	.equ 94
+TYI_LINE	.equ 2343
+
+ty_finish:
+	ld hl, (TY_LOG)
+	ld a, $FF
+	call tyf_eg_log_screen
+	ld a, 1
+	call tyi_call
+	jr z, tyi_cut
+tyi_ended:
+	or a
+	jp nz, ti_bad
+tyi_done:
+	ld a, b
+	or a
+	jr nz, tyi_land
+	dec c
+	jr nz, tyi_land
+	ld hl, (TY_LOG)
+	ld a, $FE
+	call tyf_eg_log_screen
+tyi_land:
+	ld a, $FF
+	ld (TY_GOAL), a
+	jp tyu_land_view
+tyi_cut:
+	call tyf_eg_unbound
+	call tyi_estimate
+	jr c, tyi_pending
+	xor a
+	call tyi_call
+	jr nz, tyi_ended
+	xor a
+	call tyi_call
+	jr nz, tyi_ended
+tyi_pending:
+	ld ix, (TY_FRAME)
+	ld a, (ix + TYF_OPEN)
+	ld (ix + TYF_OPEN), TYF_FINISH
+	ld (ix + TYF_GOAL), $FF
+	cp TYF_REPLAY
+	jp z, ti_patch
+	cp TYF_MARK
+	jr nz, tyi_key
+	ld a, SCR_STAY
+	scf
+	ret
+tyi_key:
+	xor a
+	ld (ix + TYF_LEN), a
+	ld (ix + TYF_LEN + 1), a
+	ld a, SCR_REDRAW
+	scf
+	ret
+
+; In: A = 1 to start, 0 to go on. Calls eg_finish with the slice's budget. Out: Z when it answers EG_MORE, else NZ with A its
+; status and B, C as it gives them.
+tyi_call:
+	ld bc, EG_FIN_BUDGET
+	call tyf_eg_finish
+	cp EG_MORE
+	ret
+
+ti_finish:
+	call ts_find
+	jp c, ti_bad
+	ld (TY_BASE), hl
+	ld (TY_LOG), de
+	xor a
+	call tyi_call
+	jr nz, tyi_ended
+	ld a, SCR_STAY
+	scf
+	ret
+
+tyi_estimate:
+	push bc
+	ld ix, (TY_BASE)
+	ld b, (ix + V_NCOND)
+	ld hl, (TY_BASE)
+	ld de, EG_DONE
+	add hl, de
+	ld c, 0
+	ld a, b
+	or a
+	jr z, tye_count
+	ld e, 1
+tye_bit:
+	ld a, (hl)
+	and e
+	jr nz, tye_marked
+	inc c
+tye_marked:
+	sla e
+	jr nz, tye_more
+	inc hl
+	ld e, 1
+tye_more:
+	djnz tye_bit
+tye_count:
+	ld hl, TYI_UNK
+	ld de, TYI_COND
+	ld a, c
+	or a
+	jr z, tye_times
+tye_cond:
+	add hl, de
+	dec a
+	jr nz, tye_cond
+tye_times:
+	pop bc
+	ex de, hl
+	ld hl, 0
+	ld a, b
+	or a
+	jr z, tye_stored
+tye_unk:
+	add hl, de
+	ret c
+	dec a
+	jr nz, tye_unk
+tye_stored:
+	ld de, TYI_BASE
+	add hl, de
+	ret c
+	ld de, TYI_STORED
+	ld b, (ix + V_NCOND)
+	ld a, b
+	or a
+	jr z, tye_line
+tye_add:
+	add hl, de
+	ret c
+	djnz tye_add
+tye_line:
+	ld de, TYI_LINE + 1
+	or a
+	sbc hl, de
+	ccf
+	ret
