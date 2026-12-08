@@ -582,6 +582,8 @@ mod try_cap;
 mod try_cursor;
 #[path = "app_pages/try_cursor_cost.rs"]
 mod try_cursor_cost;
+#[path = "app_pages/try_direct.rs"]
+mod try_direct;
 #[path = "app_pages/try_exact.rs"]
 mod try_exact;
 #[path = "app_pages/try_export.rs"]

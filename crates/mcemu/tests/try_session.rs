@@ -11,6 +11,8 @@ mod app;
 mod built;
 #[path = "try_session/engine.rs"]
 mod engine;
+#[path = "try_session/estimate.rs"]
+mod estimate;
 #[allow(dead_code)]
 #[path = "fm/fixture.rs"]
 mod fixture;
