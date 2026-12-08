@@ -102,13 +102,14 @@ fn a_saved_proof_costs_what_it_prints_on_the_fixture() {
     for (steps, idle, polled) in [(1, IDLE_ONE, PARTS_ONE), (long, IDLE_LONG, PARTS_LONG)] {
         let (windows, p, calls, phases) = parts(steps);
         println!(
-            "Try on a saved proof of {steps} steps: open {} first call {} last call {} final draw {} total {} ({:.0} ms); engine calls in the final draw and the whole {calls:?}",
+            "Try on a saved proof of {steps} steps: open {} first call {} last call {} final draw {} total {} ({:.0} ms); engine calls in the final draw and the whole {calls:?}, {} idle calls",
             windows[0].cost,
             windows[1].cost,
             windows[2].cost,
             p[0],
             p[1],
-            f64::from(p[1]) / MS
+            f64::from(p[1]) / MS,
+            phases.len()
         );
         for ((what, e), account) in ["open", "first call", "last call"]
             .iter()
@@ -168,6 +169,12 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
     let long = longest();
     for (steps, accounts) in [(1, EXACT_ONE), (long, EXACT_LONG)] {
         let got = exact_saved(steps);
+        for e in got {
+            println!(
+                "EXACT {steps} steps: cost {} calls {} interrupts {}",
+                e.cost, e.calls, e.interrupts
+            );
+        }
         for ((what, e), account) in ["Try", "Try's last frame", "Undo", "Undo's last frame"]
             .iter()
             .zip(got)
@@ -190,6 +197,10 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
 /// about 10,000 T-states in `left`. The one step's Try moved from 646,562 to 646,701 (+139, in `left`, 151,289 to 151,428):
 /// the open's +86 of ty_finish's zeroing and the +53 of a second entry to it in the window; the last frame's window moved from
 /// 385,509 to 385,562 (+53, `left` 151,212 to 151,265).
+/// The longest proof's windows moved by one compare of try_idle's TYF_FINISH test, 19 T-states, on each idle call, 34 of Try's (646)
+/// and 33 of Undo's (627), and 15 more: Try's last frame by 661 (8,263,060 to 8,263,721), Undo's by 642 (7,850,717 to 7,851,359), Undo by 748
+/// (8,063,358 to 8,064,106, 642 and 106, the zeroing's 86 and 20) and Try by 771 (8,840,962 to 8,841,733: 661, the open's 86 and
+/// the first call's 24).
 const EXACT_ONE: [Account; 4] = [
     Account::new(485_279, 646_701, 12, 12)
         .moved(2 * SHORTER_COPY + BLANK_THIRD_KEY)
@@ -222,35 +233,35 @@ const EXACT_ONE: [Account; 4] = [
         .left(17_251),
 ];
 const EXACT_LONG: [Account; 4] = [
-    Account::new(3_558_682, 8_840_962, 42, 82)
+    Account::new(3_558_682, 8_841_733, 42, 82)
         .moved(3 * SHORTER_COPY + BLANK_THIRD_KEY)
         .table(66_476)
         .z80(12_131)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(34 * SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(5_191_356),
-    Account::new(2_956_388, 8_263_060, 41, 71)
+        .left(5_192_127),
+    Account::new(2_956_388, 8_263_721, 41, 71)
         .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .table(37_310)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(34 * SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(5_257_053),
-    Account::new(3_120_991, 8_063_358, 43, 73)
+        .left(5_257_714),
+    Account::new(3_120_991, 8_064_106, 43, 73)
         .moved(3 * SHORTER_COPY + BLANK_THIRD_KEY)
         .table(38_376)
         .moved(order::UNDO + order::UNDO_REPLAY + order::LAND_VIEW + order::DRAW)
         .moved(33 * SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(4_891_508),
-    Account::new(2_845_316, 7_850_717, 40, 68)
+        .left(4_892_256),
+    Account::new(2_845_316, 7_851_359, 40, 68)
         .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .table(36_244)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(33 * SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(4_957_205),
+        .left(4_957_847),
 ];
 
 /// The open, first call and last call of Try on a saved proof of one step and of the longest: main's figure, the head's,
