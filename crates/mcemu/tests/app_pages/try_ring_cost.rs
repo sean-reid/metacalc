@@ -183,13 +183,17 @@ fn the_keys_of_the_proving_screen_cost_what_they_print_over_ring_s_own_proofs() 
 /// A full draw of the Candidates or Hyps view spends 4,866 less (the label of the third key no longer drawn, 4,746, and a
 /// copy of 5 fewer bytes, 120); a polled figure moves by that and by the poll its end falls on, 2,004 T-states at most, and the
 /// sample at a percentile can be another.
+/// Use's median moved from 394,322 to 408,374 (+14,052), its p99 from 1,375,243 to 1,377,077 and its worst from 2,747,994 to
+/// 2,747,688: a Use that closes the last goal now runs the finish (6,936 T-states when it binds nothing, more when it
+/// binds), and the median sample is another. The first exact Try window (sample 33) moved from 633,680 to 633,746 (+66,
+/// `left` 35,655 to 35,721): ty_finish zeroes bytes 10 and 11 of a key's frame before its first call.
 const PINS: [(&str, [u32; 3]); 8] = [
     ("Try on a new proof", [572_990, 1_089_692, 2_082_208]),
     ("Try on a saved proof", [948_833, 8_071_516, 13_734_110]),
     ("the final draw", [227_127, 970_674, 1_515_238]),
     ("the Hyps key", [496_647, 1_925_713, 2_898_364]),
     ("a move in the Hyps list", [24_214, 472_488, 645_227]),
-    ("Use", [394_322, 1_375_243, 2_747_994]),
+    ("Use", [408_374, 1_377_077, 2_747_688]),
     ("Undo by restore", [348_139, 1_113_692, 1_696_517]),
     ("CLEAR with a step", [438_156, 1_664_269, 1_816_685]),
 ];
@@ -283,14 +287,14 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         0,
         33,
-        Account::new(590_439, 633_680, 9, 11)
+        Account::new(590_439, 633_746, 9, 11)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(6_045)
             .z80(611)
             .moved(order::DRAW)
             .moved(3 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(35_655),
+            .left(35_721),
     ),
     (
         0,

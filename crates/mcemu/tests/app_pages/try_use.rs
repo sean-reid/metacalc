@@ -648,11 +648,18 @@ fn use_and_undo_cost_what_they_print() {
     }
 }
 
-const USE: Account = Account::new(288_334, 296_957, 11, 7)
+/// What the finish adds to a Use that ends a proof with no unknown to bind: eg_finish's setup and recheck and the second log
+/// screen write, less the crossings of the two calls (step.rs has the same term).
+const FINISH_NOTHING_TO_BIND: i32 = 6_936 - 2 * CROSSING as i32;
+/// Old and new. Use moved from 290,084 (9 engine calls) to 296,957 (11 calls) with the finish, then to 297,067 (+110, ty_finish's
+/// zeroing of bytes 10 and 11 before its first call): the finish's own cost is FINISH_NOTHING_TO_BIND and `left` holds the
+/// rest, 3,941 + 110 less it. Undo in the same test went from 310,199 to 310,217 (+18, the landing's test of FFh).
+const USE: Account = Account::new(288_334, 297_067, 11, 7)
     .moved(SHORTER_COPY)
     .table(2_132)
     .moved(order::ENTER + order::DRAW)
-    .left(3_941);
+    .moved(FINISH_NOTHING_TO_BIND)
+    .left(3_941 + 110 - FINISH_NOTHING_TO_BIND);
 const UNDO: Account = Account::new(285_293, 310_217, 8, 7)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
     .table(3_198)

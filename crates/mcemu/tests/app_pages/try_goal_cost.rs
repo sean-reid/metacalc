@@ -188,17 +188,19 @@ fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_over_ring_s_samples(
 /// and 14,357,677 by 3,198, 24,518 and 18,122, its uses from 380,776 (the median and the p99) and 609,723 by 3,198, ring's
 /// replays from 981,153, 11,579,104 and 13,139,100 by 7,462, 60,762 and 69,290, and its uses from 501,145, 1,806,193 and
 /// 2,434,902 by 3,198 (one more entry in the OS's symbol table for each lookup, create and delete in the window).
-const FIXTURE_REPLAYS: [u32; 3] = [428_828, 7_060_275, 14_370_933];
+/// The fixture's median replay (two unknowns) moved from 428,828 to 428,881 (+53, in `left`, 42,597 to 42,650): ty_finish
+/// zeroes bytes 10 and 11 of a key's frame before its first call, which tyi_key did after the finish.
+const FIXTURE_REPLAYS: [u32; 3] = [428_881, 7_060_275, 14_370_933];
 const FIXTURE_REPLAYS_EXACT: [(usize, Account); 2] = [
     (
         1,
-        Account::new(381_543, 428_828, 11, 8)
+        Account::new(381_543, 428_881, 11, 8)
             .table(3_198)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(3 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(42_597),
+            .left(42_650),
     ),
     (
         4,

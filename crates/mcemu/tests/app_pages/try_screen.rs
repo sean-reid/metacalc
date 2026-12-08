@@ -543,25 +543,28 @@ fn try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing() {
     }
 }
 
-const FIXTURE_TRY: Account = Account::new(362_253, 390_216, 9, 7)
+/// The fixture's Try moved from 390,216 to 390,282 (+66, in `left`, 20,704 to 20,770): ty_finish zeroes bytes 10 and 11 of
+/// a key's frame before its first call.
+const FIXTURE_TRY: Account = Account::new(362_253, 390_282, 9, 7)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
     .table(6_045)
     .z80(611)
     .moved(order::DRAW)
     .moved(ARITY_COPY)
-    .left(20_704);
+    .left(20_770);
 const FIXTURE_CLEAR: Account = Account::new(459_327, 481_819, 0, 9)
     .table(10_924)
     .moved(order::CLEAR)
     .left(11_544);
-const RING_MEDIAN: Account = Account::new(577_568, 620_753, 9, 11)
+/// The median ring theorem's Try moved from 620,753 to 620,819 (+66, `left` 35,655 to 35,721), as the fixture's did.
+const RING_MEDIAN: Account = Account::new(577_568, 620_819, 9, 11)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
     .table(5_989)
     .z80(611)
     .moved(order::DRAW)
     .moved(3 * SHAPE_NODE)
     .moved(ARITY_COPY)
-    .left(35_655);
+    .left(35_721);
 const RING_WORST: Account = Account::new(889_704, 947_136, 9, 16)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
     .table(5_989)

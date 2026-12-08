@@ -82,7 +82,7 @@ const WARM_STAGE: u32 = 120;
 /// With a library the Try page holds 75 for ty_library, ty_status and the two stubs and 24 more for ty_failed's
 /// read of a record's kind, less the 72 bytes of the Auto key: 23 of code, 33 of strings and 16 of tables.
 /// 6,928 is the measured use of the Try page before the finish, which adds 1,154 bytes to the kernel page (1,147 with
-/// no library), 159 to the data page and 284 to the Try page.
+/// no library), 159 to the data page and 393 to the Try page, which with the 6,928 is the ceiling of 7,321.
 const PAGES_PLAIN: [u32; 5] = [3_308, 14_779, 14_291, 12_385, 788];
 const PAGES_LIBRARY: [u32; 5] = [15_447, 14_779, 14_850, 13_337, 7_321];
 

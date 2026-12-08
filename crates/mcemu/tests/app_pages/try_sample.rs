@@ -187,23 +187,25 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
 /// an unknown: main drew the ellipsis row there and the head draws the goal, which is most of Try's `left` (the
 /// longest proof's goal is a term nested 33 deep). Undo lands on the goal before, which holds none; its `left` is not
 /// accounted for. A replay that ends under the line makes the landing's check of the goal's bytes: two engine calls and
-/// about 10,000 T-states in `left`.
+/// about 10,000 T-states in `left`. The one step's Try moved from 646,562 to 646,701 (+139, in `left`, 151,289 to 151,428):
+/// the open's +86 of ty_finish's zeroing and the +53 of a second entry to it in the window; the last frame's window moved from
+/// 385,509 to 385,562 (+53, `left` 151,212 to 151,265).
 const EXACT_ONE: [Account; 4] = [
-    Account::new(485_279, 646_562, 12, 12)
+    Account::new(485_279, 646_701, 12, 12)
         .moved(2 * SHORTER_COPY + BLANK_THIRD_KEY)
         .table(7_522)
         .z80(963)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(2 * SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(151_289),
-    Account::new(229_718, 385_509, 11, 7)
+        .left(151_428),
+    Account::new(229_718, 385_562, 11, 7)
         .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .table(3_198)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(2 * SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(151_212),
+        .left(151_265),
     Account::new(408_053, 431_515, 14, 8)
         .moved(2 * SHORTER_COPY + BLANK_THIRD_KEY)
         .table(4_264)
@@ -256,24 +258,26 @@ const EXACT_LONG: [Account; 4] = [
 /// entry, so they are exact. None draws the goal. The long proof's first call is the one that puts the mark up and runs
 /// no step: main redrew the whole pending frame for it (118,125) and the head patches row 0 alone (TYP_TITLE, 52,351), so
 /// that window is 65,774 shorter and holds one interrupt less. The open's 77 is eg_start's try flag (22) and 55 not
-/// accounted for; the last call's 42 is a step's try flag (37) and 5 not accounted for.
+/// accounted for; the last call's 42 is a step's try flag (37) and 5 not accounted for. The one step's open moved from
+/// 262,413 to 262,499 and the longest's from 525,965 to 526,051 (+86 each, in `left`, 55 to 141): ty_finish zeroes bytes 10 and 11
+/// of a key's frame before its first call.
 const IDLE_ONE: [Account; 3] = [
-    Account::new(256_921, 262_413, 1, 5)
+    Account::new(256_921, 262_499, 1, 5)
         .moved(SHORTER_COPY)
         .table(4_324)
         .z80(963)
         .moved(TRY_FLAG_START)
-        .left(55),
+        .left(141),
     Account::new(0, 0, 0, 0),
     Account::new(0, 0, 0, 0),
 ];
 const IDLE_LONG: [Account; 3] = [
-    Account::new(485_529, 525_965, 1, 10)
+    Account::new(485_529, 526_051, 1, 10)
         .moved(SHORTER_COPY)
         .table(28_100)
         .z80(12_131)
         .moved(TRY_FLAG_START)
-        .left(55),
+        .left(141),
     Account::new(118_125, 53_297, 0, 1)
         .moved(SHORTER_COPY)
         .table(1_066)
