@@ -47,7 +47,7 @@ TS_ARCHIVED     .equ 5      ; open: the log is archived
 ;                  checked once before the log is grown and the workspace made. A step is saved in
 ;                  place, since the log is already EG_LOG_MAX long and eg_log_append writes inside
 ;                  it; no step makes an OS call, and no _InsertMem follows the workspace, which it
-;                  would move across a copy of 8,534 bytes. TS_DAMAGED and TS_ARCHIVED leave everything as it was. An archived log is
+;                  would move across a copy of 8,534 bytes. TS_DAMAGED and TS_ARCHIVED make and change no variable. ts_num holds the theorem's number after every status, TS_NO_RAM included, and ts_flag stays 0 until a session is open. An archived log is
 ;                  TS_ARCHIVED whatever its length.
 ; ts_find     out: A = 0, HL = the workspace's base, DE = the log's first byte, BC = the log's
 ;                  length, carry clear; or TS_NONE with carry set. Destroys every register but IY, and OP1.
