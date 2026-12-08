@@ -57,6 +57,8 @@ mod myp_del_check;
 mod myp_del_cost;
 #[path = "try_session/myp_del_rig.rs"]
 mod myp_del_rig;
+#[path = "try_session/myp_ei.rs"]
+mod myp_ei;
 #[path = "try_session/myp_frames.rs"]
 mod myp_frames;
 #[path = "try_session/myp_open_cost.rs"]
