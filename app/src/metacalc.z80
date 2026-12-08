@@ -84,8 +84,8 @@
 ;                 the rule names, UP and DOWN move, CLEAR goes back; the idle routine builds the view in slices
 ;                 (screen_proof.inc and the files it names)
 ;  12 my proofs   the saved proofs of the calculator, a row each with its state, six from the first shown, on the Try page
-;                 and with a library only; the arrows move the cursor, CLEAR goes back, and Open and Del are not built
-;                 (screen_myproofs.inc)
+;                 and with a library only; the arrows move the cursor, ENTER and F1 open the row
+;                 in Try, F5 asks whether to delete it and CLEAR goes back (screen_myproofs.inc)
 ; Stages. With LIBRARY the build's stage table (stages.inc, from app/Makefile) says what the rows
 ; are; STAGE_COUNT is 0 without one. The table is on this page, so the screens that draw it copy
 ; the strings they need to APP_TEXT. The status table store (store.inc) is linked in on this page,

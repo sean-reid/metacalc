@@ -275,7 +275,7 @@ ts_full:
 	scf
 	ret
 
-; In: BC = a log's first byte, DE = its length, EG_LOG_HEADER to EG_LOG_MAX. Out: HL = the length eg_open takes: EG_LOG_HEADER
+; In: BC = a log's first byte, DE = its length, EG_LOG_HEADER to EG_LOG_MAX. Destroys A and F. Out: HL = the length eg_open takes: EG_LOG_HEADER
 ; + 3 x the header's count when the log is longer than that and the count is at most EG_MAX_STEPS, else DE. BC and DE are kept.
 ts_handed:
 	ld hl, TS_STEPS

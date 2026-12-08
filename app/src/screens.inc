@@ -35,8 +35,7 @@
 ;                   candidate under the cursor, 13 the first shown, 14 the Tree view's cursor row, 15 its first row shown
 ;   KIND_MYPROOFS   byte 1 the cursor, byte 2 the first row shown, bytes 3 and 4 the number of the variable under the cursor,
 ;                   byte 5 the mode (bit 7 set when bytes 3 and 4 hold a number, bit 0 set in the delete question), bytes 6 and 7
-;                   the length and 8 and 9 the sum word of the variable the question is about, byte 10 the rows still to draw when
-;                   the rows come in parts
+;                   the length and 8 and 9 the sum word of the variable the question is about, byte 10 is not used
 ;
 ; The routines run on this page, and so do their constant strings, which the canvas cannot read: a
 ; draw copies its screen's block (strings.inc) to APP_STAGE with app_stage_block and hands the canvas

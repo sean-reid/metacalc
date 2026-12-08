@@ -8,7 +8,7 @@
 ; Frame: byte 1 the cursor, byte 2 the first row shown, bytes 3 and 4 the number of the variable under the cursor, byte 5 the
 ; mode: bit 7 set when bytes 3 and 4 hold a number, which a fresh frame and an empty list do not, bit 0 set in the question
 ; Del asks and clear in the list, bytes 6 and 7 the length and bytes 8 and 9 the sum word of the variable the question is about,
-; which are 0 in the list, byte 10 the rows still to draw when the rows come in parts. Everything else is 0.
+; which are 0 in the list. Byte 10 is not used and stays 0, as does everything else.
 ;
 ; ts_delete is called from exactly one place in the app, the F1 of the question (mpa_yes in screen_myproofs_del.inc), with the
 ; number, length and sum word the frame holds.
@@ -32,8 +32,12 @@
 ;              ENTER and F1 with a row answer SCR_PUSH, as myp_open says, and stay with none. F5 with a row is myp_del, and every
 ;              key in the question is myp_ask's (screen_myproofs_del.inc).
 ;
+; The shell calls enter, draw and key with interrupts as the key wait leaves them (on after the first frame), and each routine
+; leaves them as it found them: nothing here changes them, and the reader and the OS's flash copy give back the state they find
+; (tests/try_session/myp_ei.rs). The stack figures are with interrupts off; an interrupt taken adds the handler's frame, 2 bytes
+; on the stub OS and at most 10 on the reference OS (screen_try.inc).
 ; Stack, the stub's return address counted, interrupts off: the enter 18 bytes with no proof, 24 with one and 26 with more on
-; the stub OS, and 40 on the reference OS with 6 or more (the OS's flash copy under ts_list); the draw 22 bytes with no row and
+; the stub OS, and 40 on the reference OS when a proof is archived (ts_list's 34 for the OS's flash copy and the enter's 6); the draw 22 bytes with no row and
 ; 30 with rows and 28 for the question; a key 8 but Del and Open (screen_myproofs_open.inc), Del using 26 bytes on the stub OS and 40 on the reference OS, 14 when
 ; it pushes a notice for an archived or foreign row, and F1 in the question, 30 and 44. Cost on the reference OS at 6 MHz, from tests/try_session/myp_cost.rs: the enter 9,629 T-states with
 ; no proof, 22,944 with 1, 83,134 with 6, 211,029 with 16 and 261,585 with 16 archived; the draw 30,699 with no row, 57,049 with
@@ -451,6 +455,6 @@ MP_STR_BLANK	.equ MP_TEXT + (mb_blank - mp_block)
 MP_KEYS		.equ MP_TEXT + (mb_keys - mp_block)
 MP_KEYS_NONE	.equ MP_TEXT + (mb_keys_none - mp_block)
 MP_BLOCK_SIZE	.equ mp_block_end - mp_block
-#if MP_BLOCK_SIZE > (APP_TEXT - APP_BUF)
- .error "the My proofs screen's strings are longer than the bytes before APP_TEXT"
+#if MP_BLOCK_SIZE > (APP_LIST - APP_BUF)
+ .error "the My proofs screen's strings are longer than the bytes before APP_LIST"
 #endif

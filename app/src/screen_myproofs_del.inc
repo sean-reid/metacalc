@@ -6,7 +6,8 @@
 ;
 ; myp_del     in: IX = the frame, E = the cursor's row. Out: A = the key's answer. An archived row pushes the notice
 ;             TYT_DEL_ARCHIVED and a foreign one in RAM TYT_DEL_FOREIGN, as NOTICE_TRY frames beside the Try screen's. Any other
-;             row asks ts_del_note: a variable that is absent or under 16 bytes pushes TYT_DEL_CHANGED, else the frame takes
+;             row asks ts_del_note: any refusal of it (the variable is absent, under 16 bytes or archived since the list was built) pushes
+;             TYT_DEL_CHANGED, else the frame takes
 ;             the length and the sum word and the mode, and the answer is SCR_REDRAW.
 ; myp_ask     in: A = the key, IX = the frame, in the question. F5, ENTER and CLEAR are No: the mode and bytes 6 to 9 go back to
 ;             0 and the answer is SCR_REDRAW, the list as it was. F1 is Yes: the mode goes back first, then ts_delete. Deleted:
@@ -14,7 +15,7 @@
 ;             TYT_DEL_CHANGED is pushed over the list, which the shell lists again when the notice closes. Every other key
 ;             answers SCR_STAY and draws nothing.
 ; mp_unask    in: IX = the frame. Puts the mode back to the list and clears bytes 6 to 9. Destroys A.
-; myp_draw_ask in: IX = the frame, MP_TEXT copied. Draws the title "Delete" with no right text, "Delete this proof?" on row 2,
+; myp_draw_ask in: MP_FRAME = the frame, which it loads into IX; it copies its own strings to MP_TEXT. Draws the title "Delete" with no right text, "Delete this proof?" on row 2,
 ;             the cursor row's left text, cut to the notice's width, on row 3 and its right text on row 4, centred, and the keys
 ;             Yes and No.
 
@@ -160,6 +161,6 @@ MPA_STR_NO	.equ MP_TEXT + (mab_no - mpa_block)
 MPA_STR_BLANK	.equ MP_TEXT + (mab_blank - mpa_block)
 MP_KEYS_ASK	.equ MP_TEXT + (mab_keys - mpa_block)
 MPA_BLOCK_SIZE	.equ mpa_block_end - mpa_block
-#if MPA_BLOCK_SIZE > (APP_TEXT - APP_BUF)
- .error "the My proofs question's strings are longer than the bytes before APP_TEXT"
+#if MPA_BLOCK_SIZE > (APP_LIST - APP_BUF)
+ .error "the My proofs question's strings are longer than the bytes before APP_LIST"
 #endif

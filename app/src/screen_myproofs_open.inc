@@ -1,7 +1,8 @@
-; In: IX = the frame, E = the cursor's row. Out: A = SCR_PUSH, with scr_new the frame to push. The row's flags decide: an
+; In: E = the cursor's row; IX is not read and is destroyed. Out: A = SCR_PUSH, with scr_new the frame to push. The row's flags decide: an
 ; archived variable, in any state, pushes the notice TYT_ARCHIVED, a changed one TYT_LIBRARY, a damaged one TYT_DAMAGED and a
 ; foreign one TYT_OPEN_FOREIGN, each as a NOTICE_TRY frame; a sound one in RAM pushes KIND_TRY for its number with 0 in the stage byte, which
 ; Try never reads, after mp_large has written TV_LARGE. A status of fm pushes the error notice with it.
+; mp_large writes TV_LARGE into MP_TABLE, at row 3's flags byte, so the table is dead from there until the next myp_enter.
 ; Stack, the stub's return address counted, interrupts off, the same on both OSes: 18 bytes for a sound row, with the formulas
 ; open or not, and 14 for a row that pushes a notice. Cost on the reference OS at 6 MHz, from tests/try_session/myp_open_cost.rs: a
 ; sound row 62,685 T-states with the formulas closed and 60,769 (ENTER) or 60,788 (F1) with them open, a notice 1,295 for an
