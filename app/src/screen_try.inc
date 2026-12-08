@@ -31,7 +31,7 @@
 ; other status of eg_start), "Not enough memory" for TS_NO_RAM, "Unarchive it first" for TS_ARCHIVED (the variable is not touched)
 ; and "the saved proof is damaged" for a log that is there, which ts_close closes again. TV_LARGE is the theorem screen's
 ; or the My proofs screen's, which writes it before it pushes this one (screen_myproofs_open.inc). A saved proof left at
-; its open size by a crash opens by its counted steps (ts_open). A session that was opened is closed again by every refusal after ts_open.
+; its open size by a crash opens by its counted steps: te_saved keeps the log's own length in bytes 10 and 11 and gives eg_open ts_handed's. A session that was opened is closed again by every refusal after ts_open.
 ; A fresh Try shows no pending frame however long it takes: the frame before the key stays until the goal is drawn,
 ; 360 ms at 6 MHz from the key to the end of the blit, ismnd's, the slowest of ring's theorems on the reference OS.
 ; A saved proof is scanned once eg_open has accepted the log and the theorem is the frame's, before the first slice: ty_failed
@@ -281,10 +281,16 @@ te_saved:
 	jp c, te_lost
 	ld (TY_BASE), hl
 	ld (TY_LOG), de
-	ex de, hl
 	ld ix, (TY_FRAME)
-	ld c, (ix + TYF_LEN)
-	ld b, (ix + TYF_LEN + 1)
+	ld l, (ix + TYF_LEN)
+	ld h, (ix + TYF_LEN + 1)
+	ld b, d
+	ld c, e
+	ex de, hl
+	call ts_handed
+	ld b, h
+	ld c, l
+	ld hl, (TY_LOG)
 	call tyf_eg_open
 	or a
 	jr z, te_opened

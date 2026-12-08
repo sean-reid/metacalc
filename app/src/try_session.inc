@@ -37,10 +37,9 @@ TS_NONE         .equ 4      ; find: no session is open, or a variable of it is m
 TS_ARCHIVED     .equ 5      ; open: the log is archived
 ;
 ; ts_open     in:  HL = the theorem's number
-;             out: A = status. TS_NEW: BC = 0. TS_SAVED: BC = the length eg_open takes: the log's length as it was, which
-;                  is EG_LOG_HEADER + 3 x steps for a log ts_close cut; for a log longer than that and at most EG_LOG_MAX
-;                  with a count of at most EG_MAX_STEPS, which a crash leaves at the size Try made it at, that count's
-;                  length (the log itself is grown to EG_LOG_MAX as for any other). Every other
+;             out: A = status. TS_NEW: BC = 0. TS_SAVED: BC = the log's own length before the growth to EG_LOG_MAX, which is
+;                  what ts_abort cuts it back to, so a refused open leaves the variable as it was, byte for byte; ts_handed gives
+;                  the length eg_open takes. Every other
 ;                  register is destroyed and so is OP1. A session already open is closed first.
 ;                  TS_NEW needs TS_WSIZE + EG_LOG_MAX + 2 x TS_OVERHEAD + TS_SLACK bytes free
 ;                  (8,869), checked once before anything is made, workspace first and then log;
@@ -209,9 +208,7 @@ ts_sized:
 	jr c, ts_full_pop
 	pop de
 	pop bc
-	push hl
-	call ts_handed
-	ex (sp), hl
+	push de
 	ld a, h
 	or l
 	jr z, ts_work
@@ -275,8 +272,9 @@ ts_full:
 	scf
 	ret
 
-; In: BC = a log's first byte, DE = its length, EG_LOG_HEADER to EG_LOG_MAX. Destroys A and F. Out: HL = the length eg_open takes: EG_LOG_HEADER
-; + 3 x the header's count when the log is longer than that and the count is at most EG_MAX_STEPS, else DE. BC and DE are kept.
+; In: BC = a log's first byte, DE = its length before ts_open grew it, EG_LOG_HEADER to EG_LOG_MAX. Destroys A and F. Out: HL = the length
+; eg_open takes: EG_LOG_HEADER + 3 x the header's count when the log is longer than that and the count is at most EG_MAX_STEPS, which
+; a crash leaves at the size Try made it at, else DE. BC and DE are kept. The growth inserts past the old end, so the count is the one the log had.
 ts_handed:
 	ld hl, TS_STEPS
 	add hl, bc
@@ -419,6 +417,9 @@ ts_cut_to:
 	ld (hl), e
 	ret
 
+; In: HL = the log's length before ts_open grew it (ts_open's BC). Deletes MCWORK, clears the session flag and cuts the log of the
+; session back to HL, the bytes the growth added, so the variable is as it was; a log that is archived, missing or not longer than HL is
+; left as it is. Destroys every register but IY, and OP1.
 ts_abort:
 	push hl
 	call ts_name_work
