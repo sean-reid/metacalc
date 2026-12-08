@@ -25,8 +25,6 @@ ls_right:
 	.db UI_FONT_CH_6D, UI_FONT_CH_65, UI_FONT_CH_74, UI_FONT_CH_61, UI_FONT_CH_63, UI_FONT_CH_61, UI_FONT_CH_6C, UI_FONT_CH_63, 0
 ls_proofs:
 	.db UI_FONT_CH_4D, UI_FONT_CH_79, UI_FONT_CH_20, UI_FONT_CH_70, UI_FONT_CH_72, UI_FONT_CH_6F, UI_FONT_CH_6F, UI_FONT_CH_66, UI_FONT_CH_73, 0
-ls_zero:
-	.db UI_FONT_CH_30, 0
 ls_none:
 	.db 0
 ls_open:
@@ -41,7 +39,6 @@ libs_block_end:
 STG_LIBS_TITLE	.equ APP_STAGE_DATA + (ls_title - libs_block)
 STG_LIBS_RIGHT	.equ APP_STAGE_DATA + (ls_right - libs_block)
 STG_LIBS_PROOFS	.equ APP_STAGE_DATA + (ls_proofs - libs_block)
-STG_LIBS_ZERO	.equ APP_STAGE_DATA + (ls_zero - libs_block)
 STG_LIBS_NONE	.equ APP_STAGE_DATA + (ls_none - libs_block)
 STG_LIBS_OPEN	.equ APP_STAGE_DATA + (ls_open - libs_block)
 STG_LIBS_RUN	.equ APP_STAGE_DATA + (ls_run - libs_block)
@@ -59,8 +56,6 @@ ns_error:
 	.db UI_FONT_CH_45, UI_FONT_CH_72, UI_FONT_CH_72, UI_FONT_CH_6F, UI_FONT_CH_72, 0
 ns_unavailable:
 	.db UI_FONT_CH_4E, UI_FONT_CH_6F, UI_FONT_CH_74, UI_FONT_CH_20, UI_FONT_CH_61, UI_FONT_CH_76, UI_FONT_CH_61, UI_FONT_CH_69, UI_FONT_CH_6C, UI_FONT_CH_61, UI_FONT_CH_62, UI_FONT_CH_6C, UI_FONT_CH_65, UI_FONT_CH_20, UI_FONT_CH_79, UI_FONT_CH_65, UI_FONT_CH_74, 0
-ns_proofs:
-	.db UI_FONT_CH_4D, UI_FONT_CH_79, UI_FONT_CH_20, UI_FONT_CH_70, UI_FONT_CH_72, UI_FONT_CH_6F, UI_FONT_CH_6F, UI_FONT_CH_66, UI_FONT_CH_73, 0
 ns_pick:
 	.db UI_FONT_CH_50, UI_FONT_CH_69, UI_FONT_CH_63, UI_FONT_CH_6B, UI_FONT_CH_20, UI_FONT_CH_61, UI_FONT_CH_20, UI_FONT_CH_6C, UI_FONT_CH_69, UI_FONT_CH_62, UI_FONT_CH_72, UI_FONT_CH_61, UI_FONT_CH_72, UI_FONT_CH_79, 0
 ns_damaged:
@@ -79,7 +74,6 @@ notice_block_end:
 #endif
 STG_NOTICE_VERIFY	.equ APP_STAGE_DATA + (ns_verify - notice_block)
 STG_NOTICE_ERROR	.equ APP_STAGE_DATA + (ns_error - notice_block)
-STG_NOTICE_PROOFS	.equ APP_STAGE_DATA + (ns_proofs - notice_block)
 STG_NOTICE_PICK	.equ APP_STAGE_DATA + (ns_pick - notice_block)
 STG_NOTICE_DAMAGED	.equ APP_STAGE_DATA + (ns_damaged - notice_block)
 STG_NOTICE_AGAIN	.equ APP_STAGE_DATA + (ns_again - notice_block)

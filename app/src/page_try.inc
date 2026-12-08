@@ -1,5 +1,5 @@
-; Code page 4, the Try page: the session's two AppVars (try_session.inc) and, where APP_SCREENS is defined, the Try
-; screen (screen_try.inc and its includes) with its calls into the engine, stubs of far_eg.inc present with a library;
+; Code page 4, the Try page: the session's two AppVars (try_session.inc), the walk of the symbol table and ts_count (try_walk.inc), the list of saved proofs (try_list.inc, with a library), the delete of one (try_delete.inc, with a library) and, where
+; APP_SCREENS is defined, the Try screen (screen_try.inc and its includes) with its calls into the engine, stubs of far_eg.inc present with a library;
 ; the engine's wrappers they call are on the kernel page (eg_wrappers.inc). Included at the app's page 4 by
 ; metacalc.z80; see pages.inc. It is the last code page. With a library the library's first chunk is on the next flash
 ; page. With none the signature follows in this page, which is padded to 928 bytes.
@@ -11,7 +11,13 @@
 #endif
 #endif
 #include "try_session.inc"
+#include "try_walk.inc"
 #ifdef APP_SCREENS
+#ifdef LIBRARY
+#include "try_list.inc"
+#include "try_delete.inc"
+#include "screen_myproofs.inc"
+#endif
 #include "screen_try.inc"
 #endif
 #ifdef LIBRARY

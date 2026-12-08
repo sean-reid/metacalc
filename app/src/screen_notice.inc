@@ -8,7 +8,7 @@
 ;                   screen replaces itself with when the library's CRC is wrong
 ;   NOTICE_ERROR    "Error", "Status " and the parameter as two hex digits, built in NT_LINE by
 ;                   notice_enter, since the OS overwrites saveSScreen at an auto power down
-;   NOTICE_PROOFS   "My proofs", "Not available yet"
+;   NOTICE_UNUSED   no screen pushes it; it draws "Error" and no line, and the numbers after it keep the values the tests name
 ;   NOTICE_PICK     "Verify", "Pick a library"
 ;   NOTICE_AXIOM, NOTICE_SYNTAX, NOTICE_LARGE and NOTICE_VERIFY    "Proof" and the refusals the proof screen replaces
 ;                   itself with: "an axiom has no proof", "it proves a syntax statement" on two lines, "its proof
@@ -25,7 +25,7 @@
 NOTICE_LIST	.equ 0
 NOTICE_DAMAGED	.equ 1
 NOTICE_ERROR	.equ 2
-NOTICE_PROOFS	.equ 3
+NOTICE_UNUSED	.equ 3
 NOTICE_PICK	.equ 4
 NOTICE_AXIOM	.equ 5
 NOTICE_SYNTAX	.equ 6
@@ -47,10 +47,10 @@ NT_END		.equ NT_MORE + NT_MORE_SIZE
 #endif
 
 notice_titles:
-	.dw NT_TITLE, STG_NOTICE_VERIFY, STG_NOTICE_ERROR, STG_NOTICE_PROOFS, STG_NOTICE_VERIFY
+	.dw NT_TITLE, STG_NOTICE_VERIFY, STG_NOTICE_ERROR, STG_NOTICE_ERROR, STG_NOTICE_VERIFY
 	.dw STG_REFUSE_TITLE, STG_REFUSE_TITLE, STG_REFUSE_TITLE, STG_REFUSE_TITLE, NT_TITLE
 notice_lines:
-	.dw STG_NOTICE_UNAVAILABLE, STG_NOTICE_DAMAGED, NT_LINE, STG_NOTICE_UNAVAILABLE, STG_NOTICE_PICK
+	.dw STG_NOTICE_UNAVAILABLE, STG_NOTICE_DAMAGED, NT_LINE, STG_NOTICE_NONE, STG_NOTICE_PICK
 	.dw STG_REFUSE_AXIOM, STG_REFUSE_SYNTAX_1, STG_REFUSE_LARGE, STG_REFUSE_VERIFY_1, NT_LINE
 notice_more:
 	.dw 0, STG_NOTICE_AGAIN, 0, 0, 0

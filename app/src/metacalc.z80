@@ -55,9 +55,10 @@
 ; to app_key and the work waits for the key after it.
 ; Kinds, in screens.inc and the files it names, on this page:
 ;   1 libraries   one row for each stage of the library and then My proofs, with each stage's
-;                 progress read from the status table (screen_libraries.inc, screen_counts.inc);
+;                 progress read from the status table (screen_libraries.inc, screen_counts.inc),
+;                 and My proofs with the count of the saved proofs;
 ;                 F3 opens About, or the stage's About when there is more than one stage, F1 and
-;                 ENTER the list of a stage or a notice on My proofs, F2 the checking screen of a
+;                 ENTER the list of a stage or My proofs, F2 the checking screen of a
 ;                 stage or a notice, CLEAR leaves
 ;   2 notice      a title and one or two lines; F1, CLEAR and ENTER go back
 ;   3 about       the version, two lines and the count of libraries; CLEAR and ENTER go back
@@ -82,6 +83,9 @@
 ;                 RIGHT go into the highlighted subgoal, LEFT and F2 go up, F1 folds the goal, F3 opens the theorem
 ;                 the rule names, UP and DOWN move, CLEAR goes back; the idle routine builds the view in slices
 ;                 (screen_proof.inc and the files it names)
+;  12 my proofs   the saved proofs of the calculator, a row each with its state, six from the first shown, on the Try page
+;                 and with a library only; the arrows move the cursor, CLEAR goes back, and Open and Del are not built
+;                 (screen_myproofs.inc)
 ; Stages. With LIBRARY the build's stage table (stages.inc, from app/Makefile) says what the rows
 ; are; STAGE_COUNT is 0 without one. The table is on this page, so the screens that draw it copy
 ; the strings they need to APP_TEXT. The status table store (store.inc) is linked in on this page,

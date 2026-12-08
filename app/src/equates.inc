@@ -14,6 +14,7 @@ _CreateRList     = 4315h
 _DelVarArc       = 4FC6h
 _Arc_Unarc       = 4FD8h
 _LoadDEIndPaged  = 501Ah
+_FlashToRam      = 5017h
 _JForceCmdNoChar = 4027h
 _JForceCmd      = 402Ah
 _AppInit         = 404Bh

@@ -28,8 +28,10 @@
 ; not "|-", then ts_open and eg_start, eg_log_start and eg_following. Each refusal writes a notice frame
 ; (KIND_NOTICE, NOTICE_TRY and the text's number) over the screen's own and answers 0, so the notice is on top of the
 ; theorem: the axiom, "its statement is too large" (also for EG_CAP_HEAP), "it proves a syntax statement" (every
-; other status of eg_start), "Not enough memory" for TS_NO_RAM and "the saved proof is damaged" for a log that is
-; there, which ts_close closes again. A session that was opened is closed again by every refusal after ts_open.
+; other status of eg_start), "Not enough memory" for TS_NO_RAM, "Unarchive it first" for TS_ARCHIVED (the variable is not touched)
+; and "the saved proof is damaged" for a log that is there, which ts_close closes again. TV_LARGE is the theorem screen's
+; or the My proofs screen's, which writes it before it pushes this one (screen_myproofs_open.inc). A saved proof left at
+; its open size by a crash opens by its counted steps (ts_open). A session that was opened is closed again by every refusal after ts_open.
 ; A fresh Try shows no pending frame however long it takes: the frame before the key stays until the goal is drawn,
 ; 360 ms at 6 MHz from the key to the end of the blit, ismnd's, the slowest of ring's theorems on the reference OS.
 ; A saved proof is scanned once eg_open has accepted the log and the theorem is the frame's, before the first slice: ty_failed
@@ -135,6 +137,11 @@ TYT_UNCHECKED	.equ 20
 TYT_BARRED	.equ 21
 TYT_SEARCH	.equ 22
 TYT_SEARCH_A	.equ 23
+TYT_ARCHIVED	.equ 24
+TYT_DEL_ARCHIVED	.equ 25
+TYT_DEL_FOREIGN	.equ 26
+TYT_DEL_CHANGED	.equ 27
+TYT_OPEN_FOREIGN	.equ 28
 
 #ifdef LIBRARY
 tyf_ui_clear:
@@ -191,6 +198,8 @@ tyf_lib_assertion_count:
 	FAR_JUMP_DATA(lib_assertion_count)
 tyf_ui_list_row:
 	FAR_JUMP_DRAW(ui_list_row)
+tyf_fm_assertion:
+	FAR_JUMP_DRAW(fm_assertion)
 
 ; In: HL = the frame. Out: A = 0, or a status.
 try_enter:
@@ -254,6 +263,11 @@ te_go:
 	jp z, te_new
 	cp TS_SAVED
 	jr z, te_saved
+	cp TS_ARCHIVED
+	jr nz, te_status
+	ld a, TYT_ARCHIVED
+	jp te_notice
+te_status:
 	cp TS_NO_RAM
 	ld a, TYT_MEMORY
 	jp z, te_notice

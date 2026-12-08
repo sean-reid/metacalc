@@ -31,13 +31,16 @@
 ; Status, in A, with carry clear for 0 and 1 and set for the rest:
 TS_NEW          .equ 0      ; open: both made, the log's step count is 0 and its other bytes are the heap's
 TS_SAVED        .equ 1      ; open: the log was there, grown to EG_LOG_MAX; the caller checks its header
-TS_DAMAGED      .equ 2      ; open: the log is archived, shorter than a header or longer than EG_LOG_MAX
+TS_DAMAGED      .equ 2      ; open: the log is shorter than a header or longer than EG_LOG_MAX
 TS_NO_RAM       .equ 3      ; open: not enough free RAM, nothing made or changed
 TS_NONE         .equ 4      ; find: no session is open, or a variable of it is missing
+TS_ARCHIVED     .equ 5      ; open: the log is archived
 ;
 ; ts_open     in:  HL = the theorem's number
-;             out: A = status. TS_NEW: BC = 0. TS_SAVED: BC = the log's length as it
-;                  was, which is EG_LOG_HEADER + 3 x steps for a log ts_close cut. Every other
+;             out: A = status. TS_NEW: BC = 0. TS_SAVED: BC = the length eg_open takes: the log's length as it was, which
+;                  is EG_LOG_HEADER + 3 x steps for a log ts_close cut; for a log longer than that and at most EG_LOG_MAX
+;                  with a count of at most EG_MAX_STEPS, which a crash leaves at the size Try made it at, that count's
+;                  length (the log itself is grown to EG_LOG_MAX as for any other). Every other
 ;                  register is destroyed and so is OP1. A session already open is closed first.
 ;                  TS_NEW needs TS_WSIZE + EG_LOG_MAX + 2 x TS_OVERHEAD + TS_SLACK bytes free
 ;                  (8,869), checked once before anything is made, workspace first and then log;
@@ -45,7 +48,8 @@ TS_NONE         .equ 4      ; find: no session is open, or a variable of it is m
 ;                  checked once before the log is grown and the workspace made. A step is saved in
 ;                  place, since the log is already EG_LOG_MAX long and eg_log_append writes inside
 ;                  it; no step makes an OS call, and no _InsertMem follows the workspace, which it
-;                  would move across a copy of 8,534 bytes. TS_DAMAGED leaves everything as it was.
+;                  would move across a copy of 8,534 bytes. TS_DAMAGED and TS_ARCHIVED leave everything as it was. An archived log is
+;                  TS_ARCHIVED whatever its length.
 ; ts_find     out: A = 0, HL = the workspace's base, DE = the log's first byte, BC = the log's
 ;                  length, carry clear; or TS_NONE with carry set. Destroys every register but IY, and OP1.
 ; ts_close    out: nothing. Deletes MCWORK, if there, then cuts the log of the open session to
@@ -54,13 +58,12 @@ TS_NONE         .equ 4      ; find: no session is open, or a variable of it is m
 ;                  left as it is. With no session open it does the first part only, so it is safe
 ;                  to call twice and at the start of the app, where it finds MCWORK left by an app
 ;                  that did not close it. Destroys every register but IY, and OP1.
-; ts_count    out: A = how many AppVars named MP and four more characters the symbol table holds,
-;                  mod 256. Reads RAM only. Destroys every register but IY.
+; The walk of the symbol table and ts_count are in try_walk.inc, which page_try.inc includes after this file.
 ; Cost in T-states on the reference OS at 6 MHz, pinned by the tests of tests/try_session/vars.rs:
 ; ts_open 85,354 new, 50,591 saved with a 304 byte log, 453,172 saved with a 100 byte log (the
 ; insert moves what lies above it); ts_find 12,953; ts_close 86,422 with 1 or 2 steps, 54,603 with
 ; 96 (nothing to cut), 5,228 with no session open (5,465 through far_ts_close, which every launch
-; and putaway pays); ts_count 5,951 with no proof, 12,111 with 16.
+; and putaway pays); ts_count 6,827 with no proof, 23,935 with 16 and the 4 look-alikes of vars.rs.
 TS_OVERHEAD     .equ 15     ; a symbol table entry of 13 bytes and the size word
 TS_SLACK        .equ 1      ; the byte store_open also keeps free
 TS_MAGIC        .equ $A5
@@ -173,7 +176,11 @@ ts_open:
 	jr c, ts_make
 	ld a, b
 	or a
-	jr nz, ts_bad
+	jr z, ts_ram
+	ld a, TS_ARCHIVED
+	scf
+	ret
+ts_ram:
 	ex de, hl
 	ld e, (hl)
 	inc hl
@@ -202,7 +209,9 @@ ts_sized:
 	jr c, ts_full_pop
 	pop de
 	pop bc
-	push de
+	push hl
+	call ts_handed
+	ex (sp), hl
 	ld a, h
 	or l
 	jr z, ts_work
@@ -264,6 +273,39 @@ ts_full_pop:
 ts_full:
 	ld a, TS_NO_RAM
 	scf
+	ret
+
+; In: BC = a log's first byte, DE = its length, EG_LOG_HEADER to EG_LOG_MAX. Out: HL = the length eg_open takes: EG_LOG_HEADER
+; + 3 x the header's count when the log is longer than that and the count is at most EG_MAX_STEPS, else DE. BC and DE are kept.
+ts_handed:
+	ld hl, TS_STEPS
+	add hl, bc
+	ld a, (hl)
+	inc hl
+	ld h, (hl)
+	ld l, a
+	ld a, h
+	or a
+	jr nz, tsc_whole
+	ld a, l
+	cp EG_MAX_STEPS + 1
+	jr nc, tsc_whole
+	push de
+	ld d, h
+	ld e, l
+	add hl, hl
+	add hl, de
+	ld de, EG_LOG_HEADER
+	add hl, de
+	pop de
+	push hl
+	or a
+	sbc hl, de
+	pop hl
+	ret c
+tsc_whole:
+	ld h, d
+	ld l, e
 	ret
 
 ts_find:
@@ -404,56 +446,4 @@ ts_abort:
 	jr ts_cut_to
 ts_abort_end:
 	pop hl
-	ret
-
-ts_count:
-	ld b, 0
-	ld hl, symTable
-	ld de, (progPtr)
-ts_fixed:
-	or a
-	sbc hl, de
-	jr z, ts_fixed_end
-	jr c, ts_fixed_end
-	add hl, de
-	push de
-	ld de, 9
-	or a
-	sbc hl, de
-	pop de
-	jr ts_fixed
-ts_fixed_end:
-	add hl, de
-ts_named:
-	ld de, (pTemp)
-	or a
-	sbc hl, de
-	jr z, ts_counted
-	jr c, ts_counted
-	add hl, de
-	push hl
-	pop ix
-	ld a, (ix + 0)
-	cp appVarObj
-	jr nz, ts_next
-	ld a, (ix - 6)
-	cp 6
-	jr nz, ts_next
-	ld a, (ix - 7)
-	cp 'M'
-	jr nz, ts_next
-	ld a, (ix - 8)
-	cp 'P'
-	jr nz, ts_next
-	inc b
-ts_next:
-	ld a, (ix - 6)
-	add a, 7
-	ld e, a
-	ld d, 0
-	or a
-	sbc hl, de
-	jr ts_named
-ts_counted:
-	ld a, b
 	ret
