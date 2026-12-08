@@ -2,18 +2,22 @@
 //! acceptance of each: a ring theorem's last step by Enter from the key's entry to scr_key to the end of the blit of the
 //! finished frame, the key's own window to the first blit, and every idle call of the pending finish from its entry to its
 //! return. The short finish of the fixture's nv is the same window with no pending frame.
+//! Over ring: 45 finishes in three shards, the recheck of two proofs that bind nothing, and the reopen of a closed proof.
 
 use crate::handled::{Handled, run_counting};
 use crate::list_rig::within;
 use crate::shellrig::*;
+use crate::sweep_rig::*;
 use crate::theorem_rig::*;
 use crate::try_exact::{Exact, Mark, start_counting};
-use crate::try_finish::{FINISHING, at_last};
+use crate::try_finish::{FINISHING, at_last, at_last_of};
+use crate::try_open::header;
 use crate::try_pending::*;
+use crate::try_proofs::*;
 use crate::try_scan_cost::{mark, through_call};
 use crate::try_screen::*;
 use crate::try_use::ram_pages;
-use crate::try_use::{built, number};
+use crate::try_use::{FRAME_GOAL, built, number, saved};
 use mcui::Key;
 
 /// The most one idle call of a pending finish may cost: 300 ms at 6 MHz.
@@ -167,4 +171,164 @@ fn the_short_finish_of_nv_costs_what_it_prints() {
         "no pending frame: the key's frame is the finished one"
     );
     within("nv: the key's window", f.key.cost, 411_536);
+}
+
+/// The labels of ring's binding finishes taken from the host's ranking by the cost of the work (the unbound walk, the
+/// walks, the assigns and the recheck): every 12th rank, the median, the 99th percentile and the three dearest, cheapest
+/// first. A shard takes every third.
+const SAMPLE: [&str; 45] = [
+    "tru",
+    "pw0",
+    "ssun1",
+    "trin",
+    "ssdif0",
+    "dfun2",
+    "nnlim",
+    "ssequn1",
+    "erref",
+    "eldif",
+    "iftrue",
+    "difeq2",
+    "difin0ss",
+    "elrabi",
+    "ssconb",
+    "exel",
+    "reldom",
+    "xpsspw",
+    "opabbid",
+    "ax12v2",
+    "f1dom3g",
+    "mpteq12dva",
+    "trom",
+    "iunss",
+    "dffun6",
+    "fr0",
+    "po0",
+    "elidinxp",
+    "dfsb",
+    "xpeq2",
+    "funssres",
+    "breng",
+    "isgrp",
+    "peano2nn",
+    "nfco",
+    "funco",
+    "frirr",
+    "dffun6f",
+    "frrlem2",
+    "ismnddef",
+    "tfrlem9a",
+    "rdgseg",
+    "isrng",
+    "sbth",
+    "solin",
+];
+
+/// The finishes of the sample's labels that fall to `shard`, each from the key to the end of the finished frame's blit:
+/// printed and held to the ceilings of the design, then the median, the 99th percentile and the worst of the whole
+/// finish held to `pins`.
+fn sample_shard(shard: usize, pins: [u32; 3]) {
+    let sweep = Sweep::shipped("ring");
+    let all = plans(&sweep, 0..sweep.len());
+    let mine: Vec<&str> = SAMPLE
+        .iter()
+        .enumerate()
+        .filter(|(at, _)| at % 3 == shard)
+        .map(|(_, label)| *label)
+        .collect();
+    assert_eq!(mine.len(), 15, "the shard's labels");
+    let mut wholes: Vec<(u32, &str)> = Vec::new();
+    let mut dearest = (0, "");
+    for label in mine {
+        let plan = all
+            .iter()
+            .find(|p| p.label == label)
+            .unwrap_or_else(|| panic!("ring has {label}"));
+        let (mut w, _) = at_last_of(true, &sweep, plan);
+        let f = finish_costs(&mut w, label);
+        report(label, &f);
+        wholes.push((f.whole.cost, label));
+        if let Some((_, slice)) = f.dearest() {
+            dearest = dearest.max((slice.cost, label));
+        }
+    }
+    wholes.sort_unstable();
+    let at = |p: usize| wholes[(wholes.len() - 1) * p / 100];
+    let got = [at(50), at(99), wholes[wholes.len() - 1]];
+    println!(
+        "SAMPLE shard {shard}: median {} ({}) p99 {} ({}) worst {} ({}) T-states, dearest idle call {} ({})",
+        got[0].0, got[0].1, got[1].0, got[1].1, got[2].0, got[2].1, dearest.0, dearest.1
+    );
+    assert!(dearest.0 <= SLICE_LINE, "an idle call passes 300 ms");
+    assert!(got[2].0 <= WHOLE_LINE, "a finish passes 10 s");
+    for (part, (got, want)) in ["median", "p99", "worst"].iter().zip(got.iter().zip(pins)) {
+        within(
+            &format!("shard {shard}: the whole finish's {part}"),
+            got.0,
+            want,
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
+fn ring_finishes_cost_what_they_print_shard_0() {
+    sample_shard(0, [956_848, 4_094_514, 17_842_868]);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
+fn ring_finishes_cost_what_they_print_shard_1() {
+    sample_shard(1, [903_691, 9_640_494, 41_819_692]);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
+fn ring_finishes_cost_what_they_print_shard_2() {
+    sample_shard(2, [950_502, 13_000_029, 47_085_875]);
+}
+
+/// A proof that binds nothing: the finish is the recheck alone, from the key to the end of the finished frame's blit. Of
+/// ring's proofs that bind nothing, these two have the most conditions.
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
+fn the_recheck_of_a_proof_that_binds_nothing_costs_what_it_prints() {
+    let sweep = Sweep::shipped("ring");
+    let all = plans(&sweep, 0..sweep.len());
+    let mut got = Vec::new();
+    for (label, pin) in [("frrlem1", 1_712_738), ("tfrlem13", 1_480_759)] {
+        let plan = all
+            .iter()
+            .find(|p| p.label == label)
+            .unwrap_or_else(|| panic!("ring has {label}"));
+        let (mut w, _) = at_last_of(true, &sweep, plan);
+        let f = finish_costs(&mut w, label);
+        report(label, &f);
+        got.push((label, f.whole.cost, pin));
+    }
+    for (label, cost, pin) in got {
+        within(&format!("{label}: the whole finish"), cost, pin);
+    }
+}
+
+/// Try on a saved proof that is closed, with nothing left to bind: the replay and the finish after it, from the key to the
+/// end of the settled frame's blit, and the last slice alone.
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn the_reopen_of_a_closed_proof_with_nothing_to_bind_costs_what_it_prints() {
+    let n = number("nv");
+    let steps = [
+        (0x80, number("rule") as u16),
+        (0x81, number("ax-id2") as u16),
+    ];
+    let bytes = saved(&header(), n, 0xFF, &steps);
+    let (mut w, _) = crate::try_open::kept_bytes(true, "nv", &bytes, true);
+    let (whole, last) = crate::try_exact::exact_replay(&mut w, F4, Key::F4);
+    println!(
+        "REOPEN nv: {} T-states, {} engine calls, {} interrupts; last slice {}",
+        whole.cost, whole.calls, whole.interrupts, last.cost
+    );
+    assert_eq!(live_frame(&mut w)[PHASE], SETTLED);
+    assert_eq!(w.frame()[FRAME_GOAL], 0xFF, "no goal is open");
+    within("the reopen", whole.cost, 648_405);
 }
