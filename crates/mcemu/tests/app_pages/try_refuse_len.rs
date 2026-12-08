@@ -9,7 +9,7 @@ use crate::app::KERNEL_PAGE;
 use crate::checkrig::WAIT;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
-use crate::tree_rig::{VIEW, open_tree};
+use crate::tree_rig::{VIEW, frame_at, open_tree};
 use crate::try_finish::{FINISHING, to_settled};
 use crate::try_open::plant;
 use crate::try_pending::*;
@@ -29,6 +29,8 @@ const STATUSES: [u8; 2] = [2, 96];
 const CHAIN: usize = 10;
 /// The calls of eg_finish a frame spends in the key or the replay's last slice before it is pending.
 const LATER: usize = 3;
+/// Byte 10 of a frame that left the Tree view with rows still to draw.
+const ROWS_LEFT: u8 = 3;
 
 /// Arms the refusal at the entry of eg_finish that follows `calls` others, the key's call or a replay's first among them: the
 /// bytes it replaces, to put back.
@@ -104,21 +106,37 @@ fn leave_and_reopen(w: &mut Walker, n: usize, cut: &[u8], what: &str) {
     same_log(w, n, &what);
 }
 
-/// A Tree visit with the cursor on an open goal and back leaves byte 11 at 1, and the last step's key then meets a finish
-/// the reader refuses.
-fn a_refusal_after_a_tree_visit_keeps_the_proof(real: bool, step: Step, status: u8, calls: usize) {
+/// The last step's key meets a finish the reader refuses, from a frame whose bytes 10 and 11 the key must zero. With `visit`
+/// the frame is the one a Tree visit with the cursor on an open goal and back leaves, byte 11 at 1. Without it the frame is
+/// fresh, byte 11 at 0, and byte 10 is written by hand to the rows a Tree window left to draw (3): a key cannot be tapped
+/// between two formulas of the fill without the model's own fill state, so the settled frame is made to hold what leaving the
+/// view mid-fill leaves.
+fn a_refusal_keeps_the_proof(real: bool, step: Step, status: u8, calls: usize, visit: bool) {
     let (mut w, n) = before_the_last_in(built(), real, step);
-    let what = format!("{step:?}, status {status}, after {calls} calls");
-    open_tree(&mut w, &what);
-    let live = live_frame_of(&mut w.list);
-    assert_eq!((live[VIEW], live[GO]), (2, 1), "{what}: Go on the key row");
-    assert!(w.key(CLEAR, Key::Clear), "{what}: back");
-    if matches!(step, Step::Use) {
-        assert!(w.key(F2, Key::F2), "{what}: the Hyps view");
+    let what = format!("{step:?}, status {status}, after {calls} calls, visit {visit}");
+    if visit {
+        open_tree(&mut w, &what);
+        let live = live_frame_of(&mut w.list);
+        assert_eq!((live[VIEW], live[GO]), (2, 1), "{what}: Go on the key row");
+        assert!(w.key(CLEAR, Key::Clear), "{what}: back");
+        if matches!(step, Step::Use) {
+            assert!(w.key(F2, Key::F2), "{what}: the Hyps view");
+        }
+    }
+    if !visit {
+        follow_scan(&mut w.list, &what);
+        let at = frame_at(&mut w);
+        w.list.run.shell.at_rest();
+        w.list.run.shell.app.poke(at + LEN as u16, &[ROWS_LEFT]);
     }
     let live = live_frame_of(&mut w.list);
     assert_eq!(live[VIEW], u8::from(matches!(step, Step::Use)));
-    assert_eq!(live[GO], 1, "{what}: CLEAR leaves byte 11");
+    let before = if visit { [0, 1] } else { [ROWS_LEFT, 0] };
+    assert_eq!(
+        live[LEN..LEN + 2],
+        before,
+        "{what}: bytes 10 and 11 before the key"
+    );
     follow_scan(&mut w.list, &what);
     let cut = log_of_steps_in(built(), step.theorem(), &step.steps());
     w.list.ui.press(Key::Enter);
@@ -146,41 +164,57 @@ fn a_refusal_after_a_tree_visit_keeps_the_proof(real: bool, step: Step, status: 
 }
 
 #[test]
+fn rows_left_apply_stub() {
+    a_refusal_keeps_the_proof(false, Step::Apply, STATUSES[0], 0, false);
+}
+
+#[test]
+fn rows_left_use_stub() {
+    a_refusal_keeps_the_proof(false, Step::Use, STATUSES[1], 0, false);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn rows_left_apply_real() {
+    a_refusal_keeps_the_proof(true, Step::Apply, STATUSES[1], 0, false);
+}
+
+#[test]
 fn tree_apply_stub() {
-    a_refusal_after_a_tree_visit_keeps_the_proof(false, Step::Apply, STATUSES[0], 0);
+    a_refusal_keeps_the_proof(false, Step::Apply, STATUSES[0], 0, true);
 }
 
 #[test]
 fn tree_use_stub() {
-    a_refusal_after_a_tree_visit_keeps_the_proof(false, Step::Use, STATUSES[1], 0);
+    a_refusal_keeps_the_proof(false, Step::Use, STATUSES[1], 0, true);
 }
 
 #[test]
 fn tree_slice_stub() {
-    a_refusal_after_a_tree_visit_keeps_the_proof(false, Step::Apply, STATUSES[1], LATER);
+    a_refusal_keeps_the_proof(false, Step::Apply, STATUSES[1], LATER, true);
 }
 
 #[test]
 fn tree_second_stub() {
-    a_refusal_after_a_tree_visit_keeps_the_proof(false, Step::Use, STATUSES[0], 1);
+    a_refusal_keeps_the_proof(false, Step::Use, STATUSES[0], 1, true);
 }
 
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn tree_slice_real() {
-    a_refusal_after_a_tree_visit_keeps_the_proof(true, Step::Use, STATUSES[0], LATER);
+    a_refusal_keeps_the_proof(true, Step::Use, STATUSES[0], LATER, true);
 }
 
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn tree_apply_real() {
-    a_refusal_after_a_tree_visit_keeps_the_proof(true, Step::Apply, STATUSES[1], 0);
+    a_refusal_keeps_the_proof(true, Step::Apply, STATUSES[1], 0, true);
 }
 
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn tree_use_real() {
-    a_refusal_after_a_tree_visit_keeps_the_proof(true, Step::Use, STATUSES[0], 0);
+    a_refusal_keeps_the_proof(true, Step::Use, STATUSES[0], 0, true);
 }
 
 /// A saved proof opened again whose finish is refused at the end of its replay: the frame's bytes 10 and 11 are the log's
