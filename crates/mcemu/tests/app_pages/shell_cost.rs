@@ -79,8 +79,9 @@ const WARM_STAGE: u32 = 120;
 /// 896 bytes more than main's (13,236 and 13,795): lsx_cand 170, the helpers before lib_scan 140, lib_scan's setup 14
 /// fewer and its loop and exits 585 more, and lib_open's directory check 15.
 /// The entry page holds the 15 bytes of "Check finished", and with a library its test, 10, and store_get_own, 47.
-/// With a library the Try page holds 75 for ty_library, ty_status and the two stubs and 24 more for ty_failed's read of a record's kind, less the 72 bytes of the Auto key: 23 of code, 33 of strings and 16 of
-/// tables. 6,928 is the measured use of the Try page.
+/// With a library the Try page holds 75 for ty_library, ty_status and the two stubs and 24 more for ty_failed's
+/// read of a record's kind, less the 72 bytes of the Auto key: 23 of code, 33 of strings and 16 of tables.
+/// 6,928 is the measured use of the Try page.
 const PAGES_PLAIN: [u32; 5] = [3_308, 14_779, 14_132, 11_238, 788];
 const PAGES_LIBRARY: [u32; 5] = [15_447, 14_779, 14_691, 12_183, 6_928];
 

@@ -498,17 +498,19 @@ fn a_directory_past_the_length_is_refused_however_its_end_wraps() {
     let cases: Vec<(&str, Vec<u8>, u8)> = vec![
         ("count 1, dir FFFFFC", bare(20, 1, 0xFF_FFFC), ST_BAD),
         ("count 9, dir FFFFFC", bare(0x40, 9, 0xFF_FFFC), ST_BAD),
-        ("dir one word past the length", bare(23, 1, 24), ST_BAD),
+        ("dir one byte past the length", bare(23, 1, 24), ST_BAD),
         ("dir at the length", bare(24, 0, 24), ST_OK),
     ];
+    let malformed = constant_of(WITH_KERNEL.labels, "ST_MALFORMED") as u8;
     for (name, bytes, want) in cases {
         let (_, status, host) = both(&bytes);
         let mut rig = Rig::with_image(WITH_KERNEL);
         rig.load(&bytes);
-        let kernel = rig.kernel_init() == 0;
+        let kernel = rig.kernel_init();
+        let kernel_want = if want == ST_OK { 0 } else { malformed };
         assert_eq!(
             (status, host, kernel),
-            (want, want == ST_OK, want == ST_OK),
+            (want, want == ST_OK, kernel_want),
             "{name}"
         );
     }
