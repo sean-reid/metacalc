@@ -248,15 +248,8 @@ pub fn libraries_ui(library: Option<&Shown>) -> mcui::Ui {
             (vec![installed], vec![shown.stages.clone()], vec![status])
         }
     };
-    mcui::Ui::with_stages(
-        libraries,
-        stages,
-        mcui::Statuses {
-            libraries: tables,
-            my_proofs: 0,
-        },
-    )
-    .expect("the model loads")
+    mcui::Ui::with_stages(libraries, stages, mcui::Statuses { libraries: tables })
+        .expect("the model loads")
 }
 
 /// The proving screen as the calculator draws it: the candidate list drawn in section order, the finish on,

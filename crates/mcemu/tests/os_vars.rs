@@ -303,6 +303,37 @@ fn an_archived_variable_is_found_in_the_archive_page_and_takes_no_ram() {
 }
 
 #[test]
+fn records_archived_after_one_that_crosses_a_page_end_start_on_the_next_page() {
+    let mut m = machine();
+    let data =
+        |seed: u8, len: usize| -> Vec<u8> { (0..len).map(|i| seed ^ (i * 7) as u8).collect() };
+    // Three records of 6,014 bytes end at 18,042 of the archive, 1,658 bytes into its second page.
+    let names = ["F0", "F1", "F2", "AFTER1", "AFTER2"];
+    let sizes = [6000, 6000, 6000, 40, 300];
+    for (i, (name, size)) in names.iter().zip(sizes).enumerate() {
+        m.create_var(name, &data(i as u8 + 1, size)).unwrap();
+        m.archive_var(name);
+    }
+    let want_page = [ARC_PAGE, ARC_PAGE, ARC_PAGE, ARC_PAGE + 1, ARC_PAGE + 1];
+    let want_at = [
+        0x4000u16,
+        0x4000 + 6014,
+        0x4000 + 12028,
+        0x467A,
+        0x467A + 58,
+    ];
+    for (i, name) in names.iter().enumerate() {
+        let found = find(&mut m, name);
+        assert!(!found.carry(), "{name} is found");
+        assert_eq!(found.bc >> 8, u16::from(want_page[i]), "{name}'s page");
+        assert_eq!(found.de, want_at[i], "{name}'s pointer");
+        let var = m.read_var(name).unwrap();
+        assert!(var.archived, "{name} is archived");
+        assert_eq!(var.data, data(i as u8 + 1, sizes[i]), "{name}'s bytes");
+    }
+}
+
+#[test]
 fn unarchiving_with_room_puts_the_bytes_back_in_ram() {
     let mut m = machine();
     let bytes: Vec<u8> = (0..60).map(|i| 255 - i).collect();

@@ -9,6 +9,12 @@ use std::collections::BTreeSet;
 /// The files of page 4's code that the scan reads, written here and not read from page_try.inc.
 pub const SCANNED: [&str; 19] = [
     "try_session.inc",
+    "try_walk.inc",
+    "try_list.inc",
+    "try_delete.inc",
+    "screen_myproofs.inc",
+    "screen_myproofs_open.inc",
+    "screen_myproofs_del.inc",
     "try_vars.inc",
     "screen_try.inc",
     "screen_try_notice.inc",

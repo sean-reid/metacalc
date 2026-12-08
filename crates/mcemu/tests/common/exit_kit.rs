@@ -41,6 +41,7 @@ pub const APP_STACK_TOP: u16 = 0xFFE5;
 pub const SCAN_DOWN: u8 = 0x01;
 pub const SCAN_F3: u8 = 0x33;
 pub const SCAN_F1: u8 = 0x35;
+pub const SCAN_F2: u8 = 0x34;
 pub const SCAN_F4: u8 = 0x32;
 pub const POWER_DOWN: u8 = 0x10;
 pub const KEY_GRAPH: u8 = 0x31;

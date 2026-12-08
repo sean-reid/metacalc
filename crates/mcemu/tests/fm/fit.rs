@@ -439,7 +439,6 @@ fn on_screen(bytes: &[u8], label: &str) -> (mcglyph::Bitmap, usize) {
         vec![installed],
         Statuses {
             libraries: vec![status],
-            my_proofs: 0,
         },
     )
     .expect("the screen loads the library");

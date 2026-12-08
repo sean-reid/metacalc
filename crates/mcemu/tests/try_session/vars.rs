@@ -92,7 +92,7 @@ fn a_saved_proof_needs_8550_bytes_free_and_a_short_log_is_grown_to_304_before_th
         let after = snapshot(&mut c);
         if ok {
             assert_eq!(back.status(), 1, "saved");
-            assert_eq!(back.regs.bc, log_len as u16, "BC is the length found");
+            assert_eq!(back.regs.bc, 16 + 3 * 3, "BC is the counted steps' length");
             let log = after.vars.iter().find(|v| v.name == b"MP0002").unwrap();
             assert_eq!(log.data.len(), 304);
             assert_eq!(
@@ -274,7 +274,16 @@ fn the_count_sees_appvars_named_mp_and_four_characters_and_no_look_alike(real: b
     let none = count(&mut c);
     assert_eq!(none.status(), 0, "no proof yet");
     if real {
-        pinned("ts_count at 0 proofs", none.tstates, 5_951);
+        pinned("ts_count at 0 proofs", none.tstates, REAL_COUNT_EMPTY);
+    } else {
+        println!(
+            "ts_count at 0 proofs on the stub: {} T-states",
+            none.tstates
+        );
+        assert_eq!(
+            none.tstates, STUB_COUNT_EMPTY,
+            "ts_count on the stub's empty table"
+        );
     }
     for name in ["MP000", "MQ0001", "MP00012"] {
         make(&mut c, name, 20, 0);
@@ -301,7 +310,7 @@ fn the_count_sees_appvars_named_mp_and_four_characters_and_no_look_alike(real: b
         .count();
     assert_eq!((usize::from(back.status()), all), (16, 16));
     if real {
-        pinned("ts_count at 16 proofs", back.tstates, 12_111);
+        pinned("ts_count at 16 proofs", back.tstates, 23_935);
     }
 }
 

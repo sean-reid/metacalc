@@ -35,7 +35,24 @@ pub fn os_calls_here(w: &mut Walker, labels: &[&str], name: &str, hl: u16) -> u1
 }
 
 /// The routines `labels` in turn from the registers `[bc, de, hl]`; the registers the last one left.
-pub fn os_run(w: &mut Walker, labels: &[&str], name: &str, [bc, de, hl]: [u16; 3]) -> mcemu::Regs {
+pub fn os_run(w: &mut Walker, labels: &[&str], name: &str, regs: [u16; 3]) -> mcemu::Regs {
+    let app = &mut w.list.run.shell.app;
+    let mut code = Vec::new();
+    for label in labels {
+        let [l, h] = app.label(label).to_le_bytes();
+        code.extend([0xCD, l, h]);
+    }
+    os_run_with(w, &code, name, regs, CALL_STACK)
+}
+
+/// The machine code `code` run in the driver with OP1 = the AppVar `name`, from `[bc, de, hl]`, on a stack at `stack`.
+pub fn os_run_with(
+    w: &mut Walker,
+    code: &[u8],
+    name: &str,
+    [bc, de, hl]: [u16; 3],
+    stack: u16,
+) -> mcemu::Regs {
     let app = &mut w.list.run.shell.app;
     let mut op1 = vec![0x15u8];
     op1.extend(name.bytes());
@@ -43,12 +60,8 @@ pub fn os_run(w: &mut Walker, labels: &[&str], name: &str, [bc, de, hl]: [u16; 3
     app.poke(OP1, &op1);
     let saved = app.m.regs();
     let bank = app.m.in_port(0x06);
-    let (driver, stack) = (CALL_DRIVER, CALL_STACK);
-    let mut code = Vec::new();
-    for label in labels {
-        let [l, h] = app.label(label).to_le_bytes();
-        code.extend([0xCD, l, h]);
-    }
+    let driver = CALL_DRIVER;
+    let mut code = code.to_vec();
     code.extend([0xC3, STOP as u8, (STOP >> 8) as u8]);
     let m = &mut app.m;
     m.load_ram(driver, &code);
@@ -77,7 +90,7 @@ pub fn os_run(w: &mut Walker, labels: &[&str], name: &str, [bc, de, hl]: [u16; 3
         reached = m.run_to(crate::realos::BASE, STOP, 200_000_000);
     }
     assert_eq!(reached, Reached::Target);
-    println!("{labels:?}: {} T-states", m.clock().wrapping_sub(start));
+    println!("{} T-states", m.clock().wrapping_sub(start));
     let back = m.regs();
     m.out_port(0x06, bank);
     m.set_regs(&saved);

@@ -17,10 +17,10 @@ pub const KIND_ABOUT: u8 = 3;
 pub const KIND_STAGE: u8 = 4;
 pub const KIND_CHECKING: u8 = 5;
 pub const KIND_LIST: u8 = 6;
+pub const KIND_MYPROOFS: u8 = 12;
 pub const NOTICE_LIST: u8 = 0;
 pub const NOTICE_DAMAGED: u8 = 1;
 pub const NOTICE_ERROR: u8 = 2;
-pub const NOTICE_PROOFS: u8 = 3;
 pub const NOTICE_PICK: u8 = 4;
 
 const TAP: u32 = 120_000;

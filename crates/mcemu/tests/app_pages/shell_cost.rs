@@ -51,6 +51,7 @@ const LIBRARIES_THREE_TABLE: u32 = 148_050;
 const STAGE_ABOUT: u32 = 135_450;
 const ABOUT: u32 = 140_950;
 const NOTICE: u32 = 114_200;
+const MYPROOFS: u32 = 104_850;
 /// The same for the cold frame, the first one after a screen opens or after a power down, which
 /// copies the screen's strings into APP_STAGE first. That is the frame a user sees first.
 const LIBRARIES_PLAIN_COLD: u32 = 128_200;
@@ -62,6 +63,7 @@ const LIBRARIES_THREE_TABLE_COLD: u32 = 149_450;
 const STAGE_ABOUT_COLD: u32 = 135_450;
 const ABOUT_COLD: u32 = 142_650;
 const NOTICE_COLD: u32 = 116_850;
+const MYPROOFS_COLD: u32 = 104_850;
 /// The theorem screen's frame of the first assertion's conclusion, which has no hypothesis.
 const THEOREM: u32 = 121_300;
 const THEOREM_COLD: u32 = 123_550;
@@ -155,7 +157,13 @@ fn a_frame_of_each_screen_fits_its_warm_and_its_cold_ceiling() {
             ABOUT,
             ABOUT_COLD,
         ),
-        ("Notice", plain(), &[F1], NOTICE, NOTICE_COLD),
+        (
+            "My proofs, empty",
+            with_library(),
+            &[DOWN, F1],
+            MYPROOFS,
+            MYPROOFS_COLD,
+        ),
         (
             "Notice, Pick a library",
             plain(),
@@ -196,8 +204,17 @@ fn a_frame_of_each_screen_fits_its_warm_and_its_cold_ceiling() {
             let depth = app.label("scr_count");
             assert_eq!(
                 app.peek(depth, 1),
-                [1 + open.len() as u8],
+                [1 + open.iter().filter(|&&key| key != DOWN).count() as u8],
                 "{name}: the screen opened"
+            );
+        }
+        if name.starts_with("My proofs") {
+            let depth = usize::from(app.peek(app.label("scr_count"), 1)[0]);
+            let stack = app.label("SCR_STACK") + 16 * (depth as u16 - 1);
+            assert_eq!(
+                app.peek(stack, 1),
+                [KIND_MYPROOFS],
+                "{name}: the top screen is My proofs"
             );
         }
         if name.starts_with("Theorem") {
@@ -292,8 +309,9 @@ pub fn spinning(built: &'static Built) -> App {
 #[test]
 fn a_frame_of_the_error_notice_fits_its_ceiling() {
     let mut app = App::boot(plain());
-    tap(&mut app, F1);
+    tap(&mut app, F2);
     let at = app.label("SCR_STACK") + 16;
+    assert_eq!(app.peek(at, 1), [2], "F2 pushed a notice");
     app.poke(at + 1, &[2, 0x5A]);
     let enter = app.label("notice_enter");
     app.call(
@@ -426,10 +444,10 @@ fn the_app_with_no_library_builds_with_the_try_page_padded_for_the_exporter() {
 /// The most T-states the Libraries screen's enter may take, one store_has and one count pass and the
 /// strings of each row: on the fixture with one stage, three and six, whose table is 20 bytes, and on
 /// ring's three stages.
-const ENTER_ONE: u32 = 22_037;
-const ENTER_THREE: u32 = 35_650;
-const ENTER_SIX: u32 = 57_900;
-const ENTER_RING: u32 = 231_300;
+const ENTER_ONE: u32 = 22_950;
+const ENTER_THREE: u32 = 36_600;
+const ENTER_SIX: u32 = 58_800;
+const ENTER_RING: u32 = 231_500;
 /// The most T-states a cursor move may take: libs_key, which the frame the move redraws follows.
 const CURSOR_KEY: u32 = 150;
 

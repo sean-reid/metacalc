@@ -53,6 +53,7 @@ pub fn kind_of(state: &State) -> u8 {
         State::Notice { .. } => KIND_NOTICE,
         State::List { .. } => KIND_LIST,
         State::Checking { .. } => KIND_CHECKING,
+        State::MyProofs { .. } => KIND_MYPROOFS,
         State::About => KIND_ABOUT,
         State::StageAbout { .. } => KIND_STAGE,
         State::Theorem { .. } => crate::theorem_rig::KIND_THEOREM,

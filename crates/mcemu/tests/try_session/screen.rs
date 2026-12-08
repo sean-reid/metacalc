@@ -385,14 +385,19 @@ fn the_enter_the_draw_and_their_parts_cost_what_they_print(real: bool) {
     }
 }
 
+/// What ts_count's walk, now split into calls with a name test of four hex digits, spends over main's on the table of an
+/// enter with no proof: vars.rs's count at no proof less main's, on each OS.
+const STUB_COUNT_WALK: i32 = (STUB_COUNT_EMPTY - STUB_COUNT_MAIN) as i32;
+const REAL_COUNT_WALK: i32 = (REAL_COUNT_EMPTY - REAL_COUNT_MAIN) as i32;
 /// Main's figures. The enter holds a landing: the stub OS's fill of MCWORK, eg_start's flag, the write of ts_lib and the
 /// arity copy are the terms, and 7,543 more is the landing's resolve of the goal's key, lib_pack on the fixture and the block's reset, not split.
 /// The draw, facts, tokens and fm figures differ from main's by what `left` states: tokens and fm are 729 and 1,330
 /// fewer where the builder runs on the data page, facts is 1,391 more, the draw of the fixture's goal is dearer by 7,035
 /// on the stub and 12,919 on the reference OS; none of the four is measured apart.
 const STUB_ACCOUNTS: [Account; 6] = [
-    Account::new(268_214, 301_636, 5)
+    Account::new(268_214, 301_696, 5)
         .moved(MCWORK_FILL)
+        .moved(STUB_COUNT_WALK)
         .moved(TRY_FLAG_START)
         .moved(TRY_LIB)
         .moved(ARITY_COPY)

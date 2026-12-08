@@ -295,6 +295,22 @@ mod list_real_cost;
 mod list_rig;
 #[path = "app_pages/list_wait.rs"]
 mod list_wait;
+#[path = "app_pages/myp_del_shell.rs"]
+mod myp_del_shell;
+#[path = "app_pages/myp_open.rs"]
+mod myp_open;
+#[path = "app_pages/myp_open_cost.rs"]
+mod myp_open_cost;
+#[path = "app_pages/myp_open_more.rs"]
+mod myp_open_more;
+#[path = "app_pages/myp_open_ram.rs"]
+mod myp_open_ram;
+#[path = "app_pages/myp_open_return.rs"]
+mod myp_open_return;
+#[path = "app_pages/myp_shots.rs"]
+mod myp_shots;
+#[path = "app_pages/myp_shots_rig.rs"]
+mod myp_shots_rig;
 #[path = "app_pages/numbers.rs"]
 mod numbers;
 #[path = "common/refs.rs"]

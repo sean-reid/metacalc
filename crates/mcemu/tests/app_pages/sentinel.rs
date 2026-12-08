@@ -149,14 +149,22 @@ fn a_power_down_while_about_is_open_refreshes_it_on_the_next_key() {
 }
 
 #[test]
-fn a_power_down_while_a_notice_is_open_refreshes_it_on_the_next_key() {
-    refreshed(
-        plain(),
-        Enter::Real,
-        &[F1],
-        KIND_NOTICE,
-        &model::unavailable("My proofs"),
-    );
+fn a_power_down_while_my_proofs_is_open_refreshes_it_on_the_next_key() {
+    let built = with_library();
+    let mut ui = model::ui(built, &[]);
+    ui.press(mcui::Key::Down);
+    ui.press(mcui::Key::F1);
+    let want = model::frame(&ui);
+    let mut shell = booted(built, Enter::Real);
+    shell.tap(DOWN);
+    shell.tap(F1);
+    assert_eq!(shell.top_kind(), KIND_MYPROOFS);
+    shell.shows("before the power down", &want);
+    let blits = shell.blits();
+    shell.power_down();
+    shell.tap(F4);
+    assert_eq!(shell.blits(), blits + 1, "one frame for the refresh");
+    shell.shows("after the power down", &want);
 }
 
 #[test]
@@ -208,7 +216,7 @@ fn a_key_that_leaves_after_a_power_down_leaves_instead_of_drawing() {
 fn a_power_down_destroys_the_error_notices_line_and_the_next_key_builds_it_again() {
     for status in [0x5A, 0xC3] {
         let mut shell = booted(plain(), Enter::FailNotices(status));
-        shell.tap(F1);
+        shell.tap(F2);
         shell.shows("the error notice", &model::error(status));
         let buf = shell.app.label("NT_LINE");
         let line = shell.peek(buf, 9);
@@ -277,7 +285,7 @@ fn a_refresh_that_fails_after_a_power_down_pushes_the_error_notice() {
 #[test]
 fn a_notice_number_past_the_tables_draws_the_error_notice() {
     let mut shell = booted(plain(), Enter::Real);
-    shell.tap(F1);
+    shell.tap(F2);
     let at = shell.app.label("SCR_STACK") + 16 + 1;
     shell.app.poke(at, &[10]);
     let blits = shell.blits();

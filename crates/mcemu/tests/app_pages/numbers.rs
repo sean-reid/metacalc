@@ -56,6 +56,42 @@ fn the_decimal_conversion_writes_each_number_with_no_leading_zero_and_nothing_pa
     }
 }
 
+/// The My proofs row's count, 0 to 255, as libs_draw writes it over LIBS_RAW: its digits with no leading zero and a 0 after
+/// them, whatever LIBS_RAW held.
+#[test]
+fn the_my_proofs_row_writes_each_count_with_no_leading_zero() {
+    let mut app = App::boot(plain());
+    let (draw, stack) = (app.label("libs_draw"), app.label("SCR_STACK"));
+    let (proofs, raw) = (app.label("LIBS_PROOFS"), app.label("LIBS_RAW"));
+    let zero = app.label("UI_FONT_CH_30") as u8;
+    let mut by_length = [0; 4];
+    for n in 0..=255u8 {
+        app.poke(stack, &[1, 0, 0]);
+        app.poke(proofs, &[n]);
+        app.poke(raw, &[0xEE; 8]);
+        app.call(
+            BASE,
+            draw,
+            In {
+                hl: stack,
+                a: 0x55,
+                ..In::default()
+            },
+        );
+        let digits = n.to_string();
+        let mut want: Vec<u8> = digits.bytes().map(|d| zero + d - b'0').collect();
+        want.push(0);
+        assert_eq!(app.peek(raw, want.len()), want, "{n}: the row's text");
+        assert_eq!(
+            app.peek(raw + want.len() as u16, 1),
+            [0xEE],
+            "{n}: nothing past the 0"
+        );
+        by_length[digits.len()] += 1;
+    }
+    assert_eq!(by_length, [0, 10, 90, 156], "the numbers of each length");
+}
+
 /// The fixture's syntax and 12,000 axioms of one symbol: a library of more than 10,000 assertions.
 pub fn wide() -> &'static [u8] {
     static LIBRARY: OnceLock<Vec<u8>> = OnceLock::new();

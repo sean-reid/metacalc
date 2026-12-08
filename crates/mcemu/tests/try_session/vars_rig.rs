@@ -213,6 +213,13 @@ pub fn pinned(what: &str, measured: u32, header: u32) {
     );
 }
 
+/// ts_count with no proof, in T-states: on the stub OS, whose table holds no entry of the OS's, and on the reference OS at 6 MHz,
+/// and what the same walk took before it was split into calls and given a name test of four hex digits (measured on c3d1c68).
+pub const STUB_COUNT_EMPTY: u32 = 250;
+pub const STUB_COUNT_MAIN: u32 = 190;
+pub const REAL_COUNT_EMPTY: u32 = 6_827;
+pub const REAL_COUNT_MAIN: u32 = 5_951;
+
 /// What one far call across the Try page's boundary to the engine's page costs, in T-states.
 pub const CROSSING: u32 = 248;
 
