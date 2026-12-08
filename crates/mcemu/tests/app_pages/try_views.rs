@@ -621,7 +621,7 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
                 .moved(order::HYPS_SCROLL)
                 .left(-787),
         ),
-        ("a notice", notice, Account::new(131_777, 131_777, 0, 4)),
+        ("a notice", notice, Account::pinned(131_777, 0, 4)),
         (
             "CLEAR on the notice",
             back,
