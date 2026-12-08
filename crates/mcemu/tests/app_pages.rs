@@ -626,6 +626,8 @@ mod try_moves;
 mod try_notices;
 #[path = "app_pages/try_open.rs"]
 mod try_open;
+#[path = "app_pages/try_open_goal.rs"]
+mod try_open_goal;
 #[path = "app_pages/try_over32.rs"]
 mod try_over32;
 #[path = "app_pages/try_part.rs"]
