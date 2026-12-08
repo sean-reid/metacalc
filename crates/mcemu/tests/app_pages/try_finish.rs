@@ -465,15 +465,32 @@ pub fn power_wipe(w: &mut Walker) {
     shell.app.poke(SAVE_SCREEN, &pixels);
 }
 
-fn a_power_down_while_the_finish_runs_ends_where_it_would_have(real: bool) {
+fn a_power_down_while_the_finish_runs_ends_where_it_would_have(real: bool, moment: Moment) {
     let name = "grpinva";
     let (mut w, plan, label) = at_last(real, name);
     let n = plan.number;
     let want = start_finish(&mut w, &label);
-    for _ in 0..3 {
-        idle_call(&mut w);
+    match moment {
+        Moment::Recheck => {
+            let mut calls = 0;
+            while work_byte(&mut w, V_FSTATE) != FS_RECHECK {
+                calls += 1;
+                assert!(calls < 60, "the finish never reached its recheck");
+                idle_call(&mut w);
+            }
+        }
+        _ => {
+            for _ in 0..3 {
+                idle_call(&mut w);
+            }
+        }
     }
     w.list.run.run_to("try_idle_far", WAIT);
+    assert_eq!(
+        work_byte(&mut w, V_FSTATE) == FS_RECHECK,
+        matches!(moment, Moment::Recheck),
+        "{moment:?}: the finish is at its recheck or not"
+    );
     assert_eq!(live_frame_of(&mut w.list)[PHASE], FINISHING);
     power_wipe(&mut w);
     w.tap(LETTER);
@@ -495,13 +512,25 @@ fn a_power_down_while_the_finish_runs_ends_where_it_would_have(real: bool) {
 #[test]
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn wake_stub() {
-    a_power_down_while_the_finish_runs_ends_where_it_would_have(false);
+    a_power_down_while_the_finish_runs_ends_where_it_would_have(false, Moment::Middle);
+}
+
+#[test]
+#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
+fn wake_recheck_stub() {
+    a_power_down_while_the_finish_runs_ends_where_it_would_have(false, Moment::Recheck);
 }
 
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries"]
 fn wake_real() {
-    a_power_down_while_the_finish_runs_ends_where_it_would_have(true);
+    a_power_down_while_the_finish_runs_ends_where_it_would_have(true, Moment::Middle);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries"]
+fn wake_recheck_real() {
+    a_power_down_while_the_finish_runs_ends_where_it_would_have(true, Moment::Recheck);
 }
 
 /// `ts` of eg's STUCK source, after the fixture's header: the finish leaves both unknowns unbound.
