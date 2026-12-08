@@ -19,7 +19,7 @@
 ; The landing, tyu_land, is the end of Use, Aply and Go and puts the Candidates view up; tyu_land_view, the end of Undo by restore
 ; and of a replay, keeps the Tree view when the frame is in it, with the cursor on the row of the goal landed on (trv_cursor).
 ;
-; Aply (screen_try_apply.inc) ends as Use does: tyu_logged appends the step, finds the next goal and lands, and tyu_why maps an engine
+; Aply (screen_try_apply.inc) ends as Use does: tyu_logged appends the step, finds the next goal and lands, or runs the finish when none is open, and tyu_why maps an engine
 ; status to the notice's number. tyu_room says whether the log has room for another step.
 ;
 ; In: E = the frame's goal byte for Use, TY_FRAME. Out: A = SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_STAY.

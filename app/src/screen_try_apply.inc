@@ -1,6 +1,6 @@
 ; The Try screen's Aply (screen_try.inc has the kind's header): Enter or F1 in the Candidates view with a goal on screen
 ; applies the assertion under the cursor to the goal, as Proving::apply in crates/mcui/src/screens/proving.rs does with the
-; search on, the finish off and the candidates in the section's order. Like Use (screen_try_step.inc) it looks up the workspace and the log fresh
+; search on, the finish on and the candidates in the section's order. Like Use (screen_try_step.inc) it looks up the workspace and the log fresh
 ; with ts_find and uses the addresses at once.
 ;
 ; In this order, each refusal a notice titled "Apply" that changes nothing: a bare unknown for the goal ("Not known yet"),
@@ -9,7 +9,7 @@
 ; check" for failed), a log of EG_MAX_STEPS steps ("Its proof is too large" before anything runs, since eg_restore must not
 ; follow a step the log could not take). Then eg_save, eg_apply with no hook, eg_log_append with the group mark and the
 ; assertion's number as the step's word (a close sets bit 14 of it), eg_following, eg_log_screen and the landing
-; (tyu_land): the frame holds the goal that follows, the Candidates view, both cursors 0 and a new scan, whose list is empty.
+; (tyu_land), or the finish (ty_finish, screen_try_finish.inc) when no goal is left: the frame holds the goal that follows, the Candidates view, both cursors 0 and a new scan, whose list is empty.
 ; An engine refusal is the notice of the model's refusal and leaves the session and the log as they were; eg_save has put the
 ; copy before the step over the one that was valid, so the next Undo replays. The scan's state is the block's, which the
 ; engine's call leaves alone, so after a refusal the list is as it was and the scan goes on.

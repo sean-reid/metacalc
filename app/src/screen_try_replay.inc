@@ -27,7 +27,8 @@
 ; the frame is TYF_MARK and only CLEAR acts. A landing under the line draws at once. The settled frame that follows has no
 ; mark, since the scan's mark is its own (screen_try_scan.inc) and goes up in the scan's first slice that leaves it running.
 ;
-; The replay ends when eg_replay answers 0. The goal is then the frame's byte 5, the log header's goal for an open and
+; The replay ends when eg_replay answers 0, and with no goal open the finish follows (ty_finish, screen_try_finish.inc),
+; which a replay's frame enters at TYF_FINISH with the mark up as for a long replay. Otherwise the goal is then the frame's byte 5, the log header's goal for an open and
 ; the goal the undone group began on for an Undo, if that goal is open, else eg_following; eg_log_screen writes it to the
 ; log and the frame is the settled view of it, as tyu_land_view leaves it: the Tree view with the cursor on the goal's row (trv_cursor)
 ; when the replay began in the Tree view, else the Candidates view. A log whose step does not replay (the
@@ -38,7 +39,7 @@
 ; scr_patch 2, a redraw of row 0 by ppt_busy (screen_proof_part.inc); this screen's is the patch TYP_TITLE, and the draw of
 ; a pending frame with scr_patch not 0 clears row 0 and draws the title again, leaving the keys.
 ;
-; try_idle  In: HL = the frame. Out: SCR_STAY with carry clear when nothing is pending; SCR_STAY with carry set while
+; try_idle  In: HL = the frame. A frame at TYF_FINISH calls eg_finish with A = 0 and a budget of 128 once a call (ti_finish). Out: SCR_STAY with carry clear when nothing is pending; SCR_STAY with carry set while
 ;           steps are left; SCR_REDRAW with carry set once, for the mark, in the first slice or the last; SCR_REDRAW with
 ;           carry clear when the replay ended or failed. For a settled frame it is ty_scan's slice (screen_try_scan.inc), and in
 ;           the Tree view the next row's patch while one lacks its formula (ty_tree, screen_try_tree.inc).

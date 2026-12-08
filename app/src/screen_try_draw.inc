@@ -4,8 +4,9 @@
 ; it or fm does; "hyps: N" on the row under it, and under that the Hyps view's rows (screen_try_hyps.inc) when
 ; the frame's view is 1, else nothing, and the keys. Every draw writes the goal's rows to the frame's byte 9, since the
 ; hypothesis cursor's page is 5 less them. With no goal open: "Proof
-; finished" and the conclusion in up to four rows from row 2 when no unknown is unbound, else "No open goals" and "Not
-; valid yet", with the keys blank, blank, blank, Undo, Tree.
+; finished" and the conclusion in up to four rows from row 2 when no unknown is unbound and the finish's verdict V_FIN is
+; clean (try_facts folds both into TY_UNBOUND, and a status of eg_unbound that is not 0 counts as an unknown left), else
+; "No open goals" and "Not valid yet", with the keys blank, blank, blank, Undo, Tree.
 ;
 ; The order of a draw. Every engine call comes first (try_facts): the counts, the hypotheses, and the goal's term written
 ; to TY_TERM and the unbound count, since the engine writes the 194 bytes of EG_FIXED, which are fm's tokens' place. The
@@ -187,8 +188,8 @@ try_title:
 	ld de, TY_RIGHT
 	jp tyf_ui_title
 
-; The frame of a replay under way: the label, an ellipsis after it when the frame is TYF_MARK, an empty body and blank
-; keys. In: IX = the frame.
+; The frame of a replay or a finish under way: the label, an ellipsis after it when the frame is TYF_MARK or TYF_FINISH, an
+; empty body and blank keys. It calls no engine entry. In: IX = the frame.
 try_draw_pending:
 	ld e, (ix + TYF_OPEN)
 	ld l, (ix + 2)

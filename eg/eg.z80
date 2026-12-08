@@ -25,6 +25,8 @@
 ; the caller has, the reader maps the page only inside lib_read, and the engine touches no
 ; workspace byte while it does.
 ;
+; The Try screen (app/src/screen_try_finish.inc) is the finish's caller: eg_finish with A = 1 and a budget of 128 once a step or
+; a replay leaves no goal open, then slices of 128 from its idle calls, and nothing else between two slices.
 ; The finish's state. V_FSTATE (23) is 0 with no finish in progress, 1 for one at the head of its search, 2 for one cut
 ; in the middle of a check and 3 for one in its recheck. V_FACT (86) is 1 only while eg_finish runs: eg_dv then counts its
 ; visits against the budget and cuts between two conditions, and eg_declared also looks at the dummy pairs. V_FIN (94) is
@@ -181,7 +183,7 @@
 ;   on a session just opened or just undone: after steps made directly, or after a restore, it
 ;   would apply steps the session already holds, and answer EG_BAD_LOG or a wrong session.
 ;
-;   What the units after this one call. The screens: eg_goal (A = a goal; HL = its 7 byte entry,
+;   What the units after this one call. The screens (the Try screen calls eg_finish as the header above says): eg_goal (A = a goal; HL = its 7 byte entry,
 ;   whose first word is the term's offset), eg_counts, eg_following and eg_resolve. The scan: the
 ;   same and eg_apply with a hook. The finish is eg_finish, below. All take IX = the workspace and answer EG_NO_SESSION when there is none.
 ;   eg_goal       in:  A = a goal. out: 0 and HL = the entry's address, or EG_NO_GOAL; the address is

@@ -1,6 +1,7 @@
 ; Kind 10, the proving screen as Proving in crates/mcui/src/screens/proving.rs draws it with the search on, the candidates in the
-; section's order and no finish: the goal in up to two rows, "hyps: N" under it, the candidate list (screen_try_list.inc) with
-; its cursor and the keys Aply, Hyp, Undo and Tree, and the Tree view (screen_try_tree.inc).
+; section's order and the finish on: the goal in up to two rows, "hyps: N" under it, the candidate list (screen_try_list.inc) with
+; its cursor and the keys Aply, Hyp, Undo and Tree, and the Tree view (screen_try_tree.inc). A step or a replay that leaves no goal open runs the finish
+; (screen_try_finish.inc).
 ; The Try key of the theorem screen pushes it. The routines run on the Try page beside the session's
 ; AppVars (try_session.inc); the entry page has a stub for each (screens.inc). The screen calls the engine (eg/), which is on
 ; the kernel page, through a stub of far_eg.inc for each entry, which goes to the wrapper of eg_wrappers.inc that loads IX
@@ -12,7 +13,8 @@
 ;
 ; Frame: byte 1 the stage, bytes 2 and 3 the assertion, as the theorem screen pushes it with theorem_push_kind;
 ; byte 4 is 0 before the enter, 1 once the session is open and settled, 2 while a saved proof or an Undo replays, 3 while
-; it replays with the busy mark up and 4 for a notice this screen draws itself, byte 5 then its text; byte 5 the goal on screen, FFh for none; byte 6 the view, 0
+; it replays with the busy mark up, 4 for a notice this screen draws itself, byte 5 then its text, and 5 while the finish
+; goes on in idle slices behind the busy mark; byte 5 the goal on screen, FFh for none (a saved proof's FEh, the finished mark, opens as FFh); byte 6 the view, 0
 ; Candidates, 1 Hyps or 2 Tree; byte 7 the hypothesis under the cursor and byte 8 the first one shown; byte 9 the rows the
 ; goal takes, which the full draw of the Candidates and Hyps views writes and the cursor's page reads; bytes 10 and 11 the log's
 ; length before the open grew it, which the replay's failure cuts it back to (written by te_saved, 0 in a fresh frame), and in a

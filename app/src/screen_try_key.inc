@@ -1,5 +1,5 @@
 ; The Try screen's key (screen_try.inc has the kind's header): the model's Proving::press with the search on and the finish
-; off, over the frame's view and the cursor and first shown row of each view. A key that changes nothing the model draws
+; on, over the frame's view and the cursor and first shown row of each view. A key that changes nothing the model draws
 ; answers SCR_STAY.
 ;
 ; In: A = the key, HL = the frame. Out: A = SCR_STAY, SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_POP.
