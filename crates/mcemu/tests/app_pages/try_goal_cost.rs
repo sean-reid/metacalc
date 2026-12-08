@@ -9,6 +9,7 @@ use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_exact::{Exact, exact_key, exact_replay};
 use crate::try_goals::{prepared, steps};
+use crate::try_pending::{PHASE, SETTLED, follow_scan, live_frame};
 use crate::try_prefixes::*;
 use crate::try_screen::*;
 use crate::try_sweeps::*;
@@ -178,6 +179,133 @@ fn a_landing_on_a_goal_with_an_unknown_costs_what_it_prints_over_ring_s_samples(
     figures("ring uses", &uses);
     pinned("ring replays", &replays, RING_REPLAYS, RING_REPLAYS_EXACT);
     pinned("ring uses", &uses, RING_USES, RING_USES_EXACT);
+}
+
+/// The entries of eg_finish in the replay of ring's tfrlem5 at step 63, each with the top frame's goal byte and its cost from
+/// its entry to its return, and the whole window's figures. The machine is stepped one instruction at a time.
+fn finish_calls_of_the_replay(w: &mut Walker) -> (Exact, Vec<(u8, u32)>) {
+    use crate::handled::{Handled, step_counting};
+    use crate::realos::BASE;
+    use crate::try_exact::Mark;
+    use crate::try_use::{FRAME_GOAL, ram_pages};
+    follow_scan(&mut w.list, "before the key");
+    let before = w.list.shown();
+    w.list.ui.press(Key::F4);
+    w.list.log.push(Key::F4);
+    let want = w.list.shown();
+    w.list.run.shell.expect_model(before, want);
+    let entered = tap_counting(&mut w.list, F4);
+    let (arm, finish) = {
+        let app = &w.list.run.shell.app;
+        (app.label("app_arm"), app.label("eg_finish"))
+    };
+    let mut handled: Handled = entered.handled;
+    let mut calls = Vec::new();
+    let mut open: Option<(Mark, u16, u16, u8)> = None;
+    let mut blits = 0;
+    let mut from_blit = Mark::at(entered.clock);
+    for _ in 0..40_000_000 {
+        step_counting(w.list.run.m(), &mut handled);
+        let (pc, sp) = {
+            let m = w.list.run.m();
+            (m.pc(), m.regs().sp)
+        };
+        if let Some((from, ret, at, goal)) = open {
+            if pc == ret && sp == at + 2 {
+                let to = Mark {
+                    clock: w.list.run.m().clock(),
+                    handled,
+                    calls: 0,
+                };
+                calls.push((goal, from.to(&to).cost));
+                open = None;
+            }
+        } else if pc == finish && w.list.run.m().in_port(6) == crate::app::KERNEL_PAGE {
+            let back = ram_pages(w.list.run.m(), sp, 2);
+            let goal = live_frame(w)[FRAME_GOAL];
+            let from = Mark {
+                clock: w.list.run.m().clock(),
+                handled,
+                calls: 0,
+            };
+            open = Some((from, u16::from_le_bytes([back[0], back[1]]), sp, goal));
+        } else if pc == arm && w.list.run.m().in_port(6) == BASE {
+            blits += 1;
+            let live = live_frame(w);
+            let now = Mark {
+                clock: w.list.run.m().clock(),
+                handled,
+                calls: 0,
+            };
+            let slice = from_blit.to(&now);
+            from_blit = now;
+            println!(
+                "BLIT {blits} phase {} goal byte {:02X} eg_finish calls so far {}, slice {} T-states, {} interrupts",
+                live[PHASE],
+                live[FRAME_GOAL],
+                calls.len(),
+                slice.cost,
+                slice.interrupts
+            );
+            if live[PHASE] == SETTLED {
+                break;
+            }
+        }
+    }
+    assert!(open.is_none(), "an eg_finish call is open");
+    let end = Mark {
+        clock: w.list.run.m().clock(),
+        handled,
+        calls: 0,
+    };
+    w.list.run.run(300_000);
+    (Mark::at(entered.clock).to(&end), calls)
+}
+
+#[test]
+#[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
+fn the_ring_replay_of_tfrlem5_at_step_63_lands_on_an_open_goal_and_runs_no_finish() {
+    let (sweep, all, picked) = crate::try_prefixes::ring_selection();
+    let picked: Vec<&Prefix> = picked.into_iter().map(|i| &all[i]).collect();
+    let mut seen = None;
+    let mut n = 0;
+    each_prefix(&sweep, true, &picked, &mut |w, p| {
+        if seen.is_some() {
+            return;
+        }
+        plant_prefix(w, &p.close);
+        if p.label == "tfrlem5" && p.close.step == 63 {
+            let (e, calls) = finish_calls_of_the_replay(w);
+            assert!(holds_unknown(w));
+            assert_ne!(
+                w.frame()[crate::try_use::FRAME_GOAL],
+                0xFF,
+                "a goal is open"
+            );
+            seen = Some((n, e, calls));
+        } else {
+            let (_, last) = exact_replay(w, F4, Key::F4);
+            if holds_unknown(w) {
+                n += 1;
+                println!("PRIOR {n} {} {}", p.label, last.cost);
+            }
+        }
+        assert!(w.key(CLEAR, Key::Clear), "CLEAR leaves");
+        delete_log(w, p.close.theorem);
+    });
+    let (at, e, calls) = seen.expect("the replay ran");
+    println!(
+        "WINDOW sample {at} cost {} calls {} interrupts {}, {} entries of eg_finish",
+        e.cost,
+        e.calls,
+        e.interrupts,
+        calls.len()
+    );
+    assert_eq!(at, RING_REPLAYS_EXACT[1].0, "the sample");
+    assert!(
+        calls.is_empty(),
+        "the replay lands on an open goal and runs no finish: {calls:?}"
+    );
 }
 
 /// The replays' windows hold one landing: ARITY_COPY and the shape check's nodes are the terms, and `left` holds the 37
