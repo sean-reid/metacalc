@@ -10,10 +10,6 @@ use crate::vars_rig::*;
 use mcui::canvas::Call;
 use mcui::{State, Ui};
 
-fn count(c: &mut Caller) -> u8 {
-    session_call(c, "ts_count", 0xA5, 0).status()
-}
-
 fn proof_names(c: &mut Caller) -> usize {
     entries(c)
         .iter()
