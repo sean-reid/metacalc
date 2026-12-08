@@ -100,6 +100,26 @@ Go takes you back to the Try screen with that goal in front. It adds no step to 
 
 Press `GRAPH` or `CLEAR` to go back to the Try screen.
 
+## My proofs
+
+Every proof you leave in Try is saved. The Libraries screen lists them in its last row, My proofs, with the number of proofs saved. Press `CLEAR` until you are back on Libraries, press the down arrow to My proofs and press `ENTER`.
+
+![The My proofs list: 2/16 in the title, and the rows a1i with 1 step and syl with done, with the keys Open and Del.](proving/my-proofs.png)
+
+The title counts the proofs out of 16, the most the app keeps. Each row shows the name of the theorem and, on the right, "done" for a finished proof or the number of steps so far.
+
+Press `ENTER` or `Y=`, the key under Open, to continue the proof in Try. Press `CLEAR` there to come back to the list.
+
+Press `GRAPH`, the key under Del, to delete the proof. The app asks first.
+
+![The Delete question: Delete this proof?, the name a1i and 1 step, with the keys Yes and No.](proving/my-proofs-delete.png)
+
+`Y=`, the key under Yes, deletes it. A deleted proof is gone for good. `GRAPH`, `ENTER` and `CLEAR` all answer No and leave the proof alone.
+
+A star before the right-hand text marks a proof that is archived in the calculator's memory menu. Del leaves it alone, and Open refuses it with "Unarchive it first". Unarchive it in the memory menu and the star goes.
+
+Three other rows can show up. "changed" means the library was replaced after the proof was saved. You can delete that proof but not open it. "damaged" means the saved proof can no longer be read. "not a proof" is a variable of another program that has a name like a saved proof. The app leaves it alone, and Del refuses it with "Not a proof, use the memory menu".
+
 ## Where next
 
 [Examples](examples.md) shows eight proofs as goal trees.
