@@ -22,9 +22,11 @@ const TOO_LARGE: &str = "Its proof is too large";
 /// The chain of `ru` steps in front of the last two of `tl`, long enough that its replay shows the mark.
 const CHAIN: usize = 10;
 
-fn statements() -> String {
-    let more: String = (0..16).map(|i| format!(" v{i}")).collect();
-    let floats: String = (0..16)
+/// The fixture's source with `variables` wff variables besides ph, ps, ch and th: 16 makes the last step's finish pass 400
+/// assigns, 12 leaves it well under the cap, still long enough to run in idle slices.
+pub fn statements(variables: usize) -> String {
+    let more: String = (0..variables).map(|i| format!(" v{i}")).collect();
+    let floats: String = (0..variables)
         .map(|i| format!("wv{i} $f wff v{i} $.\nax{i} $a |- ( v{i} -> v{i} ) $.\n"))
         .collect();
     format!(
@@ -40,63 +42,75 @@ fn statements() -> String {
 
 pub fn built() -> &'static Built {
     static BUILT: OnceLock<&'static Built> = OnceLock::new();
-    BUILT.get_or_init(|| around("try-refused", &crate::fixture::custom(&statements())))
+    BUILT.get_or_init(|| around("try-refused", &crate::fixture::custom(&statements(16))))
 }
 
 pub fn number(name: &str) -> usize {
-    let lib = lib_of(built());
+    number_in(built(), name)
+}
+
+pub fn number_in(built: &Built, name: &str) -> usize {
+    let lib = lib_of(built);
     (0..lib.len())
         .find(|&i| lib.label(i) == name)
         .unwrap_or_else(|| panic!("the library has no {name}"))
 }
 
-fn header() -> Vec<u8> {
-    let mut h = lib_of(built()).crc().to_le_bytes().to_vec();
+fn header(built: &Built) -> Vec<u8> {
+    let mut h = lib_of(built).crc().to_le_bytes().to_vec();
     h.splice(0..0, *b"MCTP\x01");
     h
 }
 
 /// A saved form with no goal on screen, as the calculator saves a proof it left in a finish: each step a goal and a label.
 fn log_of_steps(theorem: &str, steps: &[(u8, &str)]) -> Vec<u8> {
+    log_of_steps_in(built(), theorem, steps)
+}
+
+pub fn log_of_steps_in(built: &Built, theorem: &str, steps: &[(u8, &str)]) -> Vec<u8> {
     let words: Vec<(u8, u16)> = steps
         .iter()
         .map(|&(goal, label)| {
             let word = if label == "tc.1" {
                 0x4000
             } else {
-                number(label) as u16
+                number_in(built, label) as u16
             };
             (0x80 | goal, word)
         })
         .collect();
-    saved(&header(), number(theorem), 0xFF, &words)
+    saved(&header(built), number_in(built, theorem), 0xFF, &words)
 }
 
 fn label_of(n: usize) -> String {
-    lib_of(built()).label(n).to_string()
+    label_in(built(), n)
+}
+
+pub fn label_in(built: &Built, n: usize) -> String {
+    lib_of(built).label(n).to_string()
 }
 
 /// How a step ended the proof: an apply of a row of the Candidates view or a close by a hypothesis of the Hyps view.
 #[derive(Clone, Copy, Debug)]
-enum Step {
+pub enum Step {
     Apply,
     Use,
 }
 
 impl Step {
-    fn title(self) -> &'static str {
+    pub fn title(self) -> &'static str {
         match self {
             Step::Apply => "Apply",
             Step::Use => "Use",
         }
     }
-    fn theorem(self) -> &'static str {
+    pub fn theorem(self) -> &'static str {
         match self {
             Step::Apply => "tn",
             Step::Use => "tc",
         }
     }
-    fn steps(self) -> Vec<(u8, &'static str)> {
+    pub fn steps(self) -> Vec<(u8, &'static str)> {
         match self {
             Step::Apply => vec![(0, "ax"), (1, "axv")],
             Step::Use => vec![(0, "axw"), (1, "axv"), (2, "tc.1")],
@@ -107,8 +121,12 @@ impl Step {
 /// The settled Try screen of `step`'s theorem with every step but the last taken, and the key that takes the last: the walker and
 /// the theorem's number.
 fn before_the_last(real: bool, step: Step) -> (Walker, usize) {
-    let n = number(step.theorem());
-    let mut w = opened(built(), real, n);
+    before_the_last_in(built(), real, step)
+}
+
+pub fn before_the_last_in(built: &'static Built, real: bool, step: Step) -> (Walker, usize) {
+    let n = number_in(built, step.theorem());
+    let mut w = opened(built, real, n);
     assert!(w.key(F4, Key::F4), "Try draws");
     let all = step.steps();
     for &(_, label) in &all[..all.len() - 1] {

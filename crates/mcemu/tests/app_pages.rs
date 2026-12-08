@@ -658,6 +658,8 @@ mod try_scan_cost;
 mod try_screen;
 #[path = "app_pages/try_shape_room.rs"]
 mod try_shape_room;
+#[path = "app_pages/try_slow.rs"]
+mod try_slow;
 #[path = "app_pages/try_sweeps.rs"]
 mod try_sweeps;
 #[path = "app_pages/try_sweeps_ship.rs"]
