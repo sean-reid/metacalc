@@ -16,7 +16,7 @@ use std::sync::OnceLock;
 
 const V_FSTATE: usize = 23;
 
-fn built() -> &'static Built {
+pub fn built() -> &'static Built {
     static BUILT: OnceLock<&'static Built> = OnceLock::new();
     BUILT.get_or_init(|| around("try-slow", &crate::fixture::custom(&statements(12))))
 }

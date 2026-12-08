@@ -2,7 +2,8 @@
 ; finish (eg_finish, eg/eg.z80) gives the unknowns left a variable each, as Trial::bind_unknowns does for the model's Proving
 ; with its finish on. ty_finish runs it, in slices of EG_FIN_BUDGET visits.
 ;
-; ty_finish  In: TY_BASE, TY_LOG, TY_FRAME, a log with its steps, and no goal open. Out: as tyu_logged. It writes FFh to the
+; ty_finish  In: TY_BASE, TY_LOG, TY_FRAME, a log with its steps, and no goal open. Out: as tyu_logged. A key's frame has
+;            bytes 10 and 11 zeroed first (the Tree view's), a replay's keeps them (the log's length). It writes FFh to the
 ;            log's header, calls eg_finish with A = 1, and then:
 ;            done at once: the landing below;
 ;            EG_MORE: the estimate of tyi_estimate. Under the line it calls eg_finish again at once, with A = 0, until it is
@@ -31,6 +32,14 @@ TYI_STORED	.equ 94
 TYI_LINE	.equ 2343
 
 ty_finish:
+	ld ix, (TY_FRAME)
+	ld a, (ix + TYF_OPEN)
+	cp TYF_REPLAY
+	jr nc, tyi_start
+	xor a
+	ld (ix + TYF_LEN), a
+	ld (ix + TYF_LEN + 1), a
+tyi_start:
 	ld hl, (TY_LOG)
 	ld a, $FF
 	call tyf_eg_log_screen
@@ -81,9 +90,6 @@ tyi_pending:
 	scf
 	ret
 tyi_key:
-	xor a
-	ld (ix + TYF_LEN), a
-	ld (ix + TYF_LEN + 1), a
 	ld a, SCR_REDRAW
 	scf
 	ret
