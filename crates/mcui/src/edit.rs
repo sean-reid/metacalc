@@ -9,6 +9,21 @@ use mcedit::{Act, Candidates, Error, GoalId, Head, Saved, Session, TermId, Trial
 use mcpack::mm::StmtId;
 use std::collections::{HashMap, HashSet};
 
+/// What a trial starts from.
+pub enum Start<'a> {
+    New,
+    /// The variable of the theorem is archived, so its bytes are not read.
+    Archived,
+    Saved(&'a SavedProof),
+}
+
+/// The notice for a variable that is archived.
+pub(crate) const ARCHIVED: &str = "Unarchive it first";
+/// The notice for a saved proof written against another library.
+pub(crate) const LIBRARY_CHANGED: &str = "the library has changed";
+/// The notice for a saved proof that is not one of this version.
+pub(crate) const DAMAGED: &str = "the saved proof is damaged";
+
 /// Candidates listed for one goal.
 const CANDIDATES: usize = 200;
 
@@ -89,7 +104,6 @@ pub struct Editor {
 
 const TOO_LARGE: &str = "Its proof is too large";
 pub(crate) const TOO_MANY_UNKNOWNS: &str = "Too many unknowns are left";
-const DAMAGED: &str = "the saved proof is damaged";
 const DISTINCT: &str = "It breaks a distinct variable rule";
 const UNCHECKED: &str = "It has not been checked";
 const FAILED: &str = "It failed its check";
@@ -123,7 +137,7 @@ fn rests_on(trial: &Trial<'_>, rejected: &HashSet<StmtId>) -> bool {
 }
 
 impl Editor {
-    /// A trial on theorem `theorem` of `lib`: a new one, or the one `saved` holds. Also gives the
+    /// A trial on theorem `theorem` of `lib`: a new one, or the one `from` holds. Also gives the
     /// goal that was on screen when it was saved. `model` says whether the finish runs, whether
     /// `snap` searches candidates and in what order they are listed.
     ///
@@ -133,7 +147,7 @@ impl Editor {
     pub fn start(
         lib: &Lib,
         theorem: usize,
-        saved: Option<&SavedProof>,
+        from: Start,
         model: Model,
     ) -> Result<(Editor, Option<GoalId>, Option<&'static str>), &'static str> {
         if !lib.is_theorem(theorem) {
@@ -155,28 +169,28 @@ impl Editor {
         }
         let id = lib.stmt_of(theorem).ok_or("the library does not export")?;
         let mut cut = None;
-        let (mut trial, screen) = match saved {
-            Some(saved) => {
-                let opened = Trial::open_with(catalog.clone(), &saved.bytes, model.finish);
-                match opened {
+        let (mut trial, screen) = match from {
+            Start::Archived => return Err(ARCHIVED),
+            Start::Saved(saved) => {
+                let bytes = Trial::saved_steps(&saved.bytes);
+                match Trial::open_with(catalog.clone(), bytes, model.finish) {
                     Err(Error::Saved(Saved::Replay(at, why)))
-                        if *why == Error::Search
-                            && Trial::saved_count(&saved.bytes) == Some(at + 1) =>
+                        if *why == Error::Search && Trial::saved_count(bytes) == Some(at + 1) =>
                     {
-                        let dropped = Trial::saved_cut(&saved.bytes).ok_or(DAMAGED)?;
+                        let dropped = Trial::saved_cut(bytes).ok_or(DAMAGED)?;
                         cut = Some(if dropped.close { "Use" } else { "Apply" });
                         let (trial, _) = Trial::open_with(catalog, &dropped.bytes, model.finish)
                             .map_err(|_| DAMAGED)?;
                         (trial, Some(dropped.goal))
                     }
                     other => other.map_err(|e| match e {
-                        Error::Saved(Saved::Library) => "the library has changed",
+                        Error::Saved(Saved::Library) => LIBRARY_CHANGED,
                         Error::Cap(_) | Error::TooLarge => "its statement is too large",
                         _ => DAMAGED,
                     })?,
                 }
             }
-            None => {
+            Start::New => {
                 let mut trial = Trial::start(catalog, id).map_err(|e| match e {
                     Error::Cap(_) | Error::TooLarge => "its statement is too large",
                     _ => "it proves a syntax statement",

@@ -1047,13 +1047,18 @@ fn a_kind_with_nothing_in_it_shows_an_empty_list_that_does_not_open() {
 }
 
 #[test]
-fn my_proofs_opens_the_not_available_frame_and_verify_needs_a_library() {
+fn my_proofs_opens_its_list_and_verify_needs_a_library() {
     let mut ui = ui();
     press(&mut ui, &[Down, Enter]);
     assert_eq!(
         ui.state(),
-        State::Notice {
-            title: "My proofs".into()
+        State::MyProofs {
+            cursor: 0,
+            top: 0,
+            rows: 0,
+            count: 0,
+            name: None,
+            confirming: false
         }
     );
     ui.press_settled(Clear);

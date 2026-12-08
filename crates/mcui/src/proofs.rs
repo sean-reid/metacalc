@@ -1,4 +1,11 @@
-//! The proofs in progress the interface holds, each as the bytes of its logged session.
+//! The saved proofs the interface holds, as the variables the calculator keeps them in.
+
+use crate::data::Lib;
+use crate::edit::ARCHIVED;
+use mcedit::Trial;
+
+mod state;
+pub use state::{HEAD, MAGIC, VarState, state_of};
 
 pub const MAX_KEPT: usize = 16;
 
@@ -20,6 +27,7 @@ const GOAL_AT: usize = 11;
 const STEPS_AT: usize = 12;
 const NO_GOAL: u8 = 0xff;
 const FINISHED: u8 = 0xfe;
+const SUM_AT: usize = 14;
 
 impl SavedProof {
     fn word(&self, at: usize) -> Option<usize> {
@@ -57,17 +65,87 @@ pub enum RestoreError {
     Full,
 }
 
-struct Held {
+/// One variable the calculator holds: the AppVar named MP and four hex digits of a theorem's
+/// number, its bytes, and whether it is archived. The library on the saved form is the one it was
+/// begun against; no lookup reads it.
+#[derive(Debug, Clone)]
+pub struct Var {
+    number: u16,
     proof: SavedProof,
-    /// Whether the proofs count the status table gave already includes it.
-    counted: bool,
+    archived: bool,
 }
 
-/// The proofs in progress, and the count "My proofs" shows: the proofs the status table knew of
-/// plus the ones begun here. No more than 16 are kept.
+impl Var {
+    pub fn number(&self) -> u16 {
+        self.number
+    }
+
+    pub(crate) fn saved(&self) -> &SavedProof {
+        &self.proof
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        &self.proof.bytes
+    }
+
+    pub fn archived(&self) -> bool {
+        self.archived
+    }
+
+    /// Whether the proof is marked finished.
+    pub fn done(&self) -> bool {
+        Trial::saved_finished(&self.proof.bytes) == Some(true)
+    }
+
+    pub fn state(&self, libs: &[Lib]) -> VarState {
+        state_of(self.number, self.proof.bytes.len(), self.head(), libs)
+    }
+
+    fn head(&self) -> &[u8] {
+        &self.proof.bytes[..self.proof.bytes.len().min(HEAD)]
+    }
+}
+
+/// A variable as the delete confirmation saw it: its number, its length and the sum word of its
+/// header.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Confirmed {
+    number: u16,
+    len: usize,
+    sum: [u8; 2],
+}
+
+impl Confirmed {
+    /// What `var` is now, none when it is too short to have a header.
+    pub fn of(var: &Var) -> Option<Confirmed> {
+        let bytes = var.bytes();
+        Some(Confirmed {
+            number: var.number,
+            len: bytes.len(),
+            sum: bytes.get(SUM_AT..HEAD)?.try_into().ok()?,
+        })
+    }
+
+    fn matches(&self, var: &Var) -> bool {
+        !var.archived && Confirmed::of(var) == Some(*self) && var.bytes().starts_with(MAGIC)
+    }
+}
+
+/// One row of the My proofs list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Listed {
+    pub number: u16,
+    pub state: VarState,
+    pub done: bool,
+    /// The step count in the header, none when the bytes are too short to hold one.
+    pub steps: Option<usize>,
+    pub archived: bool,
+}
+
+/// The variables the calculator holds for saved proofs. `store`, `restore` and `admits` hold the
+/// limit of `MAX_KEPT`; `plant` does not.
 pub struct Proofs {
-    known: usize,
-    held: Vec<Held>,
+    held: Vec<Var>,
     model: Model,
 }
 
@@ -97,9 +175,8 @@ impl Default for Model {
 }
 
 impl Proofs {
-    pub fn new(known: usize) -> Proofs {
+    pub fn new() -> Proofs {
         Proofs {
-            known,
             held: Vec::new(),
             model: Model::default(),
         }
@@ -133,74 +210,132 @@ impl Proofs {
         self.model
     }
 
-    /// The table's count, or the proofs restored against it if they are more, plus the proofs
-    /// begun here: restoring never takes it past the number of proofs held.
+    /// The variables held, in any state.
     pub fn count(&self) -> usize {
-        let counted = self.held.iter().filter(|h| h.counted).count();
-        self.known.max(counted) + self.held.iter().filter(|h| !h.counted).count()
+        self.held.len()
     }
 
-    fn room(&self) -> bool {
-        self.held.len() < MAX_KEPT && self.count() < MAX_KEPT
+    /// Whether a proof of theorem `number` may be begun: a variable of that number exists, or
+    /// fewer than `MAX_KEPT` are held.
+    pub fn admits(&self, number: u16) -> bool {
+        self.find(number).is_some() || self.held.len() < MAX_KEPT
     }
 
-    /// Whether a proof of `theorem` may be begun: one is already kept, or fewer than `MAX_KEPT`
-    /// are.
-    pub fn admits(&self, library: usize, theorem: usize) -> bool {
-        self.find(library, theorem).is_some() || self.count() < MAX_KEPT
-    }
-
-    pub fn find(&self, library: usize, theorem: usize) -> Option<&SavedProof> {
-        self.held
-            .iter()
-            .map(|h| &h.proof)
-            .find(|p| p.library == library && p.theorem() == Some(theorem))
+    /// The variable of theorem `number`, whatever its bytes say.
+    pub fn find(&self, number: u16) -> Option<&Var> {
+        self.held.iter().find(|v| v.number == number)
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &SavedProof> {
-        self.held.iter().map(|h| &h.proof)
+        self.held.iter().map(|v| &v.proof)
     }
 
-    fn position(&self, proof: &SavedProof) -> Option<usize> {
-        self.held
-            .iter()
-            .position(|h| h.proof.library == proof.library && h.proof.theorem() == proof.theorem())
+    pub fn vars(&self) -> impl Iterator<Item = &Var> {
+        self.held.iter()
     }
 
-    /// Keeps `proof` as the saved form of its theorem. One with no steps left is dropped unless
-    /// the status table counted it.
-    pub fn store(&mut self, proof: &SavedProof) {
-        let at = self.position(proof);
-        if at.is_some_and(|at| self.held[at].proof == *proof) {
-            return;
+    /// Puts `bytes` under `number` with no check and no limit, replacing the variable of that
+    /// number.
+    pub fn plant(&mut self, number: u16, bytes: Vec<u8>, archived: bool) {
+        let var = Var {
+            number,
+            proof: SavedProof { library: 0, bytes },
+            archived,
+        };
+        match self.held.iter().position(|v| v.number == number) {
+            Some(at) => self.held[at] = var,
+            None => self.held.push(var),
         }
+    }
+
+    pub fn remove(&mut self, number: u16) {
+        self.held.retain(|v| v.number != number);
+    }
+
+    /// Deletes the variable `seen` describes, unless it is gone or is not what it was: archived,
+    /// of another length, without the magic, or with another sum word. Whether it was deleted.
+    pub fn remove_confirmed(&mut self, seen: &Confirmed) -> bool {
+        let Some(at) = self
+            .held
+            .iter()
+            .position(|v| v.number == seen.number && seen.matches(v))
+        else {
+            return false;
+        };
+        self.held.remove(at);
+        true
+    }
+
+    /// The variables in the order My proofs lists them: the sound ones by number, then every
+    /// other by number.
+    pub fn listing(&self, libs: &[Lib]) -> Vec<Listed> {
+        let mut rows: Vec<Listed> = self
+            .held
+            .iter()
+            .map(|v| Listed {
+                number: v.number,
+                state: v.state(libs),
+                done: v.done(),
+                steps: Trial::saved_count(&v.proof.bytes),
+                archived: v.archived,
+            })
+            .collect();
+        rows.sort_by_key(|r| (!matches!(r.state, VarState::Sound(_)), r.number));
+        rows
+    }
+
+    /// Keeps `proof` as the variable of its theorem. One with no step left is dropped, and a new
+    /// one is not kept while 16 variables are held. An archived variable is never touched.
+    pub fn store(&mut self, proof: &SavedProof) {
+        let Some(number) = proof.theorem().and_then(|n| u16::try_from(n).ok()) else {
+            return;
+        };
+        let at = self.held.iter().position(|v| v.number == number);
         match (at, proof.steps()) {
-            (Some(at), _) if self.held[at].counted => self.held[at].proof.clone_from(proof),
+            (Some(at), _) if self.held[at].archived => {}
             (Some(at), Some(0)) => {
                 self.held.remove(at);
             }
+            (Some(at), _) if self.held[at].proof == *proof => {}
             (Some(at), _) => self.held[at].proof.clone_from(proof),
             (None, Some(0) | None) => {}
-            (None, _) if !self.room() => {}
-            (None, _) => self.held.push(Held {
+            (None, _) if self.held.len() >= MAX_KEPT => {}
+            (None, _) => self.held.push(Var {
+                number,
                 proof: proof.clone(),
-                counted: false,
+                archived: false,
             }),
         }
     }
 
-    /// Takes back a proof the status table already counts. A 17th proof is refused.
+    /// Takes back a saved proof as the variable of its theorem, in RAM. A 17th is refused, and so
+    /// is a theorem whose variable is archived.
     pub fn restore(&mut self, proof: SavedProof) -> Result<(), RestoreError> {
-        let held = Held {
-            proof,
-            counted: true,
-        };
-        match self.position(&held.proof) {
-            Some(at) => self.held[at] = held,
+        let number = proof
+            .theorem()
+            .and_then(|n| u16::try_from(n).ok())
+            .ok_or(RestoreError::NoSuchTheorem)?;
+        match self.find(number) {
+            Some(var) if var.archived => return Err(RestoreError::Unreadable(ARCHIVED)),
             None if self.held.len() >= MAX_KEPT => return Err(RestoreError::Full),
-            None => self.held.push(held),
+            _ => {}
+        }
+        let var = Var {
+            number,
+            proof,
+            archived: false,
+        };
+        match self.held.iter().position(|v| v.number == number) {
+            Some(at) => self.held[at] = var,
+            None => self.held.push(var),
         }
         Ok(())
+    }
+}
+
+impl Default for Proofs {
+    fn default() -> Proofs {
+        Proofs::new()
     }
 }
 

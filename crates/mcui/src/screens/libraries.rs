@@ -1,6 +1,6 @@
 use super::{
-    Ctx, Nav, Screen, State, about::About, checking::Checking, list::List, notice::Notice, reveal,
-    step,
+    Ctx, Nav, Screen, State, about::About, checking::Checking, list::List, my_proofs::MyProofs,
+    notice::Notice, reveal, step,
 };
 use crate::canvas::{CONTENT_ROWS, Canvas};
 use crate::data::Lib;
@@ -50,7 +50,7 @@ impl Libraries {
             }
             Key::Enter | Key::F1 => match stage {
                 Some((library, stage)) => Nav::push(List::open(ctx, library, stage)),
-                None => Nav::push(Notice::unavailable("My proofs")),
+                None => Nav::push(MyProofs::open(ctx)),
             },
             Key::F2 => match stage {
                 Some((library, stage)) => {

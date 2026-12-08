@@ -34,7 +34,6 @@ fn screen_three_renders_every_assertion_of_the_ring_library_within_the_screen() 
         }],
         Statuses {
             libraries: vec![vec![Status::Checked; count]],
-            my_proofs: 0,
         },
     )
     .unwrap();
@@ -163,7 +162,6 @@ fn every_title_of_the_ring_library_can_be_jumped_to() {
         }],
         Statuses {
             libraries: vec![vec![Status::Checked; labels.len()]],
-            my_proofs: 0,
         },
     )
     .unwrap();

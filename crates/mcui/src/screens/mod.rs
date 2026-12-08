@@ -5,6 +5,8 @@ mod checking;
 mod dist;
 mod libraries;
 mod list;
+mod my_proofs;
+pub(crate) use my_proofs::NOT_DELETED;
 mod notice;
 mod proof;
 mod proving;
@@ -14,9 +16,10 @@ mod theorem;
 use crate::canvas::Canvas;
 use crate::data::Lib;
 use crate::key::Key;
-use crate::proofs::Proofs;
+use crate::proofs::{Confirmed, Proofs};
 
 pub use list::Kind;
+pub(crate) use notice::Notice;
 pub use proof::{goal_layout, subgoal_layouts};
 
 /// The frame of a notice with a title and lines, for tests that compare another implementation's
@@ -33,7 +36,7 @@ pub fn unavailable_frame(title: &str) -> mcglyph::Bitmap {
 }
 
 fn frame_of(screen: Screen) -> mcglyph::Bitmap {
-    let proofs = Proofs::new(0);
+    let proofs = Proofs::new();
     let ctx = Ctx {
         libs: &[],
         proofs: &proofs,
@@ -79,6 +82,8 @@ pub enum Nav {
     Pop,
     /// Pops the screen and moves the list under it to the assertion.
     Jump(usize),
+    /// Deletes the variable the confirmation saw, if it is still as it was.
+    Delete(Confirmed),
 }
 
 impl Nav {
@@ -98,6 +103,7 @@ pub enum Screen {
     Checking(checking::Checking),
     Proving(Box<proving::Proving>),
     Sections(sections::Sections),
+    MyProofs(my_proofs::MyProofs),
 }
 
 /// What the proving screen lists under the goal.
@@ -184,6 +190,18 @@ pub enum State {
         top: usize,
         len: usize,
     },
+    MyProofs {
+        cursor: usize,
+        top: usize,
+        /// The rows listed, at most 32.
+        rows: usize,
+        /// The variables held.
+        count: usize,
+        /// The variable under the cursor.
+        name: Option<String>,
+        /// The delete confirmation is up.
+        confirming: bool,
+    },
     Notice {
         title: String,
     },
@@ -252,8 +270,10 @@ impl Screen {
     }
 
     pub(crate) fn uncovered(&mut self, ctx: &Ctx) {
-        if let Screen::Theorem(theorem) = self {
-            theorem.refit(ctx);
+        match self {
+            Screen::Theorem(theorem) => theorem.refit(ctx),
+            Screen::MyProofs(mine) => mine.rebuild(ctx),
+            _ => {}
         }
     }
 
@@ -269,6 +289,7 @@ impl Screen {
             Screen::Checking(s) => s.press(key),
             Screen::Proving(s) => s.press(ctx, key),
             Screen::Sections(s) => s.press(ctx, key),
+            Screen::MyProofs(s) => s.press(ctx, key),
         }
     }
 
@@ -284,6 +305,7 @@ impl Screen {
             Screen::Checking(s) => s.draw(ctx, canvas),
             Screen::Proving(s) => s.draw(ctx, canvas),
             Screen::Sections(s) => s.draw(ctx, canvas),
+            Screen::MyProofs(s) => s.draw(ctx, canvas),
         }
     }
 
@@ -323,6 +345,7 @@ impl Screen {
             Screen::Checking(s) => s.state(ctx),
             Screen::Proving(s) => s.state(ctx),
             Screen::Sections(s) => s.state(ctx),
+            Screen::MyProofs(s) => s.state(),
         }
     }
 }
@@ -352,7 +375,7 @@ pub(crate) fn step(cursor: usize, len: usize, key: Key, page: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{checking, libraries, list, notice, proof, proving, sections, theorem};
+    use super::{checking, libraries, list, my_proofs, notice, proof, proving, sections, theorem};
     use crate::canvas::{key_text_width, soft_key_room};
 
     #[test]
@@ -368,6 +391,8 @@ mod tests {
             proving::KEYS,
             proving::HYPS_KEYS,
             sections::KEYS,
+            my_proofs::KEYS,
+            my_proofs::CONFIRM_KEYS,
         ];
         sets.push([proving::GO, "", "", proving::KEYS[3], proving::KEYS[4]]);
         for set in sets {

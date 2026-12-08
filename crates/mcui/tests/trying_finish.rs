@@ -127,7 +127,10 @@ fn an_apply_whose_finish_passes_the_cap_opens_without_its_group_under_an_apply_n
     ui.press_settled(F4);
     let undone = at(&ui);
     assert_eq!((undone.steps, undone.open, undone.goal), (0, 1, Some(0)));
-    assert_eq!(kept(&ui)[0].steps(), Some(0));
+    assert!(
+        kept(&ui).is_empty(),
+        "a proof with no step left is not kept"
+    );
     aply(&mut ui, "ax");
     assert_eq!(kept(&ui)[0].bytes, want);
 }

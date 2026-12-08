@@ -79,13 +79,6 @@ fn proof_subgoal() {
 }
 
 #[test]
-fn not_available_yet() {
-    let mut ui = ui();
-    press(&mut ui, &[Down, Enter]);
-    check(&ui, "unavailable");
-}
-
-#[test]
 fn about() {
     let mut ui = ui();
     press(&mut ui, &[F3]);
@@ -282,7 +275,6 @@ fn a_long_name_gives_way_to_a_kind_suffix_and_wide_counts() {
         }],
         mcui::Statuses {
             libraries: vec![table],
-            my_proofs: 0,
         },
     )
     .unwrap();

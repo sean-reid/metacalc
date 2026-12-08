@@ -174,7 +174,6 @@ fn every_screen_opens_for_every_assertion_of_the_packable_databases() {
             }],
             Statuses {
                 libraries: vec![vec![Status::Checked; count]],
-                my_proofs: 0,
             },
         )
         .unwrap();

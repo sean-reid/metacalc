@@ -39,12 +39,10 @@ pub struct Stage {
     pub end: usize,
 }
 
-/// The status table the caller keeps: one entry per assertion of each library, and the number of
-/// proofs the user has saved.
+/// The status table the caller keeps: one entry per assertion of each library.
 #[derive(Debug, Clone, Default)]
 pub struct Statuses {
     pub libraries: Vec<Vec<Status>>,
-    pub my_proofs: usize,
 }
 
 #[derive(Debug, PartialEq, Eq)]

@@ -3,7 +3,7 @@ use crate::canvas::{
     CONTENT_ROWS, Canvas, GUTTER, MARGIN, STATEMENT_WIDTH, TEXT_WIDTH, text_width,
 };
 use crate::caps::drawable;
-use crate::edit::{Editor, Hyp, Node, Picks, Snap, Standing, TOO_MANY_UNKNOWNS};
+use crate::edit::{Editor, Hyp, Node, Picks, Snap, Standing, Start, TOO_MANY_UNKNOWNS};
 use crate::fold::{Folds, Layout, fitted, layout};
 use crate::key::Key;
 use crate::proofs::{Model, SavedProof};
@@ -87,17 +87,23 @@ fn number(n: usize) -> String {
 }
 
 impl Proving {
-    /// Opens the proof of theorem `index`, from the saved form the interface holds for it or
-    /// from the bare statement.
+    /// Opens the proof of theorem `index` from its saved form or the bare statement; a notice
+    /// says why when it cannot, as it does for an archived variable.
     /// A proof that opens without its last group has the notice for it pushed over it.
     pub fn open(ctx: &Ctx, library: usize, index: usize) -> Nav {
-        let held = ctx.proofs.find(library, index);
+        let name = u16::try_from(index).ok();
+        let held = name.and_then(|n| ctx.proofs.find(n));
+        let from = match held {
+            None => Start::New,
+            Some(var) if var.archived() => Start::Archived,
+            Some(var) => Start::Saved(var.saved()),
+        };
         let lib = &ctx.libs[library];
-        let (mut editor, screen, cut) = match Editor::start(lib, index, held, ctx.proofs.model()) {
+        let (mut editor, screen, cut) = match Editor::start(lib, index, from, ctx.proofs.model()) {
             Ok(started) => started,
             Err(why) => return Nav::push(Notice::screen("Prove", &[why])),
         };
-        if !ctx.proofs.admits(library, index) {
+        if !name.is_some_and(|n| ctx.proofs.admits(n)) {
             return Nav::push(Notice::screen("Prove", &[FULL]));
         }
         let snap = editor.snap(screen, None);

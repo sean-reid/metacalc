@@ -1,9 +1,9 @@
 use crate::canvas::{Call, Canvas};
 use crate::data::{Installed, Lib, LoadError, Stage, Statuses};
-use crate::edit::Editor;
+use crate::edit::{DAMAGED, Editor, Start};
 use crate::key::Key;
-use crate::proofs::{Proofs, RestoreError, SavedProof};
-use crate::screens::{Ctx, Idle, Nav, Screen, State};
+use crate::proofs::{Listed, Proofs, RestoreError, SavedProof};
+use crate::screens::{Ctx, Idle, NOT_DELETED, Nav, Notice, Screen, State};
 use crate::status::Status;
 use mcglyph::Bitmap;
 
@@ -71,7 +71,7 @@ impl Ui {
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Ui {
             libs,
-            proofs: Proofs::new(statuses.my_proofs),
+            proofs: Proofs::new(),
             stack: vec![Screen::libraries()],
             busy: false,
             slow: false,
@@ -101,6 +101,20 @@ impl Ui {
                 }
                 self.push(*below);
                 self.push(*screen);
+            }
+            Nav::Delete(seen) => {
+                if self.proofs.remove_confirmed(&seen) {
+                    let ctx = Ctx {
+                        libs: &self.libs,
+                        proofs: &self.proofs,
+                        busy: self.busy,
+                    };
+                    if let Some(top) = self.stack.last_mut() {
+                        top.uncovered(&ctx);
+                    }
+                } else {
+                    self.push(Notice::screen("Delete", &[NOT_DELETED]));
+                }
             }
             Nav::Pop => {
                 if self.stack.len() > 1 {
@@ -194,6 +208,34 @@ impl Ui {
         self.proofs.iter()
     }
 
+    /// Puts `bytes` under `number` as a variable, archived or not, with no check and no limit of
+    /// 16, replacing the variable of that number.
+    #[doc(hidden)]
+    pub fn plant_proof(&mut self, number: u16, bytes: Vec<u8>, archived: bool) {
+        self.proofs.plant(number, bytes, archived);
+    }
+
+    /// Deletes the variable of `number`.
+    #[doc(hidden)]
+    pub fn remove_proof(&mut self, number: u16) {
+        self.proofs.remove(number);
+    }
+
+    /// The variables held, in the order held: number, bytes, archived.
+    #[doc(hidden)]
+    pub fn variables(&self) -> Vec<(u16, &[u8], bool)> {
+        self.proofs
+            .vars()
+            .map(|v| (v.number(), v.bytes(), v.archived()))
+            .collect()
+    }
+
+    /// The variables in the order My proofs lists them.
+    #[doc(hidden)]
+    pub fn listing(&self) -> Vec<Listed> {
+        self.proofs.listing(&self.libs)
+    }
+
     /// Whether the proving screen runs without candidates and Apply, as the calculator's
     /// does for now. Set it before opening a proof.
     pub fn set_listless(&mut self, on: bool) {
@@ -283,13 +325,11 @@ impl Ui {
             .libs
             .get(proof.library)
             .ok_or(RestoreError::NoSuchLibrary)?;
-        let theorem = proof
-            .theorem()
-            .ok_or(RestoreError::Unreadable("the saved proof is damaged"))?;
+        let theorem = proof.theorem().ok_or(RestoreError::Unreadable(DAMAGED))?;
         if theorem >= lib.len() {
             return Err(RestoreError::NoSuchTheorem);
         }
-        Editor::start(lib, theorem, Some(&proof), self.proofs.model())
+        Editor::start(lib, theorem, Start::Saved(&proof), self.proofs.model())
             .map_err(RestoreError::Unreadable)?;
         self.proofs.restore(proof)
     }
