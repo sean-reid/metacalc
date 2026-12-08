@@ -692,6 +692,9 @@ fn tree_real() {
     the_tree_of_a_finished_proof_with_a_bound_unknown_is_the_models(true);
 }
 
+/// A session whose state byte is poked to 0 draws the Not valid yet body. This does not show that try_facts needs its status
+/// test on eg_unbound: a refused far call leaves B as the refused calls before it left it, 1 on both OSes (BC = 0100 at
+/// tf_bound), so TY_UNBOUND is nonzero with the test taken out too. No state reached through the keys leaves B = 0 there.
 fn a_session_the_engine_refuses_is_drawn_as_not_valid(real: bool) {
     let (_stuck, not_valid) = stuck_not_valid(real);
     let n = number("nv");
