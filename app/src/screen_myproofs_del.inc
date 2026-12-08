@@ -21,10 +21,6 @@
 
 MP_ASK_WIDTH	.equ 94
 
-#if (TYT_DEL_FOREIGN - TYT_DEL_ARCHIVED) != 1 || (TYT_DEL_CHANGED - TYT_DEL_FOREIGN) != 1
- .error "myp_del counts the delete notices from TYT_DEL_ARCHIVED"
-#endif
-
 myp_del:
 	ld l, e
 	ld h, 0

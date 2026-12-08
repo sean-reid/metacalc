@@ -1,7 +1,8 @@
 ; The one delete of a saved proof, on the Try page beside try_list.inc: a note of the variable a person is asked about and
 ; the routine that deletes it only if it is still that variable. ts_del_note is called by Del on the My proofs screen and
-; ts_delete by the F1 of its question (screen_myproofs_del.inc); no other routine deletes a proof, and neither opens a
-; session or reads the list index. Both name the variable in OP1 from its number with ts_name_log and call nothing else
+; ts_delete by the F1 of its question (screen_myproofs_del.inc). ts_delete is the one delete a person asks for; ts_close also
+; deletes the open session's log when its step count is 0. Neither routine here opens a session or reads the list index, and both
+; name the variable in OP1 from its number with ts_name_log and call nothing else
 ; that reaches the OS but ts_far_find and, for ts_delete after every check, ts_far_delete.
 ;
 ; ts_del_note  in:  HL = the proof's number.

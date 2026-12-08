@@ -85,7 +85,7 @@ try_dchanged1:
 try_dchanged2:
 	.db UI_FONT_CH_63, UI_FONT_CH_68, UI_FONT_CH_61, UI_FONT_CH_6E, UI_FONT_CH_67, UI_FONT_CH_65, UI_FONT_CH_64, 0
 ; Every string a notice copies fits its buffer, a size in bytes with the 0: NT_TITLE_SIZE, NT_LINE_SIZE and NT_MORE_SIZE for the
-; texts try_notice_text builds (0 to TYT_REFUSED, and TYT_NOMATCH_A on), TN_TITLE_SIZE and TN_STRIDE for the notice the screen draws itself (TYT_LIBRARY
+; texts try_notice_text builds (0 to TYT_REFUSED, TYT_LIBRARY, which My proofs pushes as a notice frame, and TYT_NOMATCH_A on), TN_TITLE_SIZE and TN_STRIDE for the notice the screen draws itself (TYT_LIBRARY
 ; to TYT_FAILED). A string runs to the label of the one after it.
 #macro TRY_FITS(string, after, size)
 #if (after - string) > size
@@ -110,8 +110,8 @@ TRY_FITS(try_distinct1, try_distinct2, NT_LINE_SIZE)
 TRY_FITS(try_distinct2, try_big, NT_MORE_SIZE)
 TRY_FITS(try_big, try_refused, NT_LINE_SIZE)
 TRY_FITS(try_refused, try_library1, NT_LINE_SIZE)
-TRY_FITS(try_library1, try_library2, TN_STRIDE)
-TRY_FITS(try_library2, try_other1, TN_STRIDE)
+TRY_FITS(try_library1, try_library2, NT_LINE_SIZE)
+TRY_FITS(try_library2, try_other1, NT_MORE_SIZE)
 TRY_FITS(try_other1, try_other2, TN_STRIDE)
 TRY_FITS(try_other2, try_full1, TN_STRIDE)
 TRY_FITS(try_full1, try_full2, TN_STRIDE)

@@ -19,6 +19,14 @@
 #include "screen_myproofs.inc"
 #endif
 #include "screen_try.inc"
+#ifdef LIBRARY
+#if TYT_DEL_FOREIGN - TYT_DEL_ARCHIVED != 1
+ .error "myp_del counts the delete notices from TYT_DEL_ARCHIVED"
+#endif
+#if TYT_DEL_CHANGED - TYT_DEL_FOREIGN != 1
+ .error "myp_del counts the delete notices from TYT_DEL_ARCHIVED"
+#endif
+#endif
 #endif
 #ifdef LIBRARY
 	APP_PAGE_END(PAGE_TRY)
