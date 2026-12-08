@@ -15,7 +15,7 @@ fn pushed_kind(s: &mut Screen) -> &'static str {
     match text {
         t if t == k("TYT_DEL_ARCHIVED") => "Del on an archived row",
         t if t == k("TYT_DEL_FOREIGN") => "Del on a foreign row",
-        _ => "Del on a row that is gone",
+        other => panic!("Del pushed an unexpected notice, text {other}"),
     }
 }
 

@@ -78,6 +78,16 @@ pub fn measure(real: bool, plants: &[Plant], what: &str) -> Figures {
     figures
 }
 
+/// The stack of the enter, the draw and a key, the caller's return address counted, for each population: on the stub OS and on
+/// the reference OS, where the OS's flash copy of an archived proof's variable adds 14 to the enter.
+const STACKS: [(&str, (u16, u16, u16), (u16, u16, u16)); 5] = [
+    ("0 proofs", (18, 22, 8), (18, 22, 8)),
+    ("1 proof", (24, 30, 8), (24, 30, 8)),
+    ("6 mixed proofs", (26, 30, 8), (40, 30, 8)),
+    ("16 mixed proofs", (26, 30, 8), (40, 30, 8)),
+    ("16 archived proofs", (26, 30, 8), (40, 30, 8)),
+];
+
 fn archived_all(n: usize) -> Vec<Plant> {
     mixed(n).into_iter().map(Plant::archived).collect()
 }
@@ -85,14 +95,23 @@ fn archived_all(n: usize) -> Vec<Plant> {
 fn costs(real: bool) {
     let mut worst = 0;
     let mut slowest_move = 0;
-    for (n, plants) in [
-        (0, vec![]),
-        (1, mixed(1)),
-        (6, mixed(6)),
-        (16, mixed(16)),
-        (16, archived_all(16)),
+    for (name, plants) in [
+        ("0 proofs", vec![]),
+        ("1 proof", mixed(1)),
+        ("6 mixed proofs", mixed(6)),
+        ("16 mixed proofs", mixed(16)),
+        ("16 archived proofs", archived_all(16)),
     ] {
-        let f = measure(real, &plants, &format!("{n} proofs"));
+        let f = measure(real, &plants, name);
+        let (_, stub, reference) = STACKS
+            .iter()
+            .find(|row| row.0 == name)
+            .expect("the population has a stack row");
+        assert_eq!(
+            f.stack,
+            if real { *reference } else { *stub },
+            "{name}: the stack of the enter, the draw and a key"
+        );
         worst = worst.max(f.libs_key + f.enter + f.draw + f.blit);
         slowest_move = slowest_move.max(f.down).max(f.scroll);
     }
@@ -104,6 +123,7 @@ fn costs(real: bool) {
 /// Libraries' enter with the live count, and the count's own call, which is what the enter gained.
 fn libraries_enter(real: bool) {
     for (n, plants) in [(0, vec![]), (16, mixed(16))] {
+        assert_eq!(plants.len(), n, "the population holds {n} proofs");
         let mut s = open(real, &plants);
         let stack_at = s.c.app.label("SCR_STACK");
         s.c.m().load_ram(stack_at, &[1, 0, 0]);

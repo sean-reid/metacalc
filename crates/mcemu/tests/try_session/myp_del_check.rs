@@ -18,10 +18,12 @@ enum Change {
     Longer,
     Shorter,
     Byte(usize),
+    Longer256,
+    Shorter256,
     Replaced,
 }
 
-const CHANGES: [Change; 10] = [
+const CHANGES: [Change; 13] = [
     Change::Removed,
     Change::Archived,
     Change::Longer,
@@ -31,11 +33,24 @@ const CHANGES: [Change; 10] = [
     Change::Byte(2),
     Change::Byte(3),
     Change::Byte(14),
+    Change::Byte(15),
+    Change::Longer256,
+    Change::Shorter256,
     Change::Replaced,
 ];
 
-fn population() -> Vec<Plant> {
-    vec![sound(1, 2, false), sound(2, 3, false), sound(3, 1, false)]
+/// The target is 316 bytes long where a length of 256 less than it still holds a header.
+fn population(how: Change) -> Vec<Plant> {
+    let steps = if matches!(how, Change::Shorter256) {
+        96
+    } else {
+        3
+    };
+    vec![
+        sound(1, 2, false),
+        sound(2, steps, false),
+        sound(3, 1, false),
+    ]
 }
 
 /// Makes `how` of the proof in the machine and in the model; the bytes it holds afterwards, none when it is gone.
@@ -61,6 +76,15 @@ fn change(s: &mut Screen, real: bool, p: &Plant, how: Change) {
             resize_to(&mut s.c, &name, bytes.len() as u16 - 1);
             bytes.pop();
         }
+        Change::Longer256 => {
+            resize_to(&mut s.c, &name, bytes.len() as u16 + 256);
+            bytes.resize(bytes.len() + 256, 0);
+        }
+        Change::Shorter256 => {
+            assert_eq!(bytes.len(), 304, "the target is long enough to lose 256");
+            resize_to(&mut s.c, &name, bytes.len() as u16 - 256);
+            bytes.truncate(bytes.len() - 256);
+        }
         Change::Byte(i) => {
             bytes[i] ^= 1;
             let (at, _) = data_of(&mut s.c, &name);
@@ -80,7 +104,7 @@ fn change(s: &mut Screen, real: bool, p: &Plant, how: Change) {
 
 fn changed_after_the_question(real: bool) {
     for how in CHANGES {
-        let all = population();
+        let all = population(how);
         let mut s = open_items(real, &items_of(&all), &all);
         let target = all[1].clone();
         go_to(&mut s, target.number);
@@ -120,7 +144,7 @@ fn a_proof_that_changed_after_the_question_is_not_deleted_on_the_reference_os() 
 
 fn changed_before_del(real: bool) {
     for how in [Change::Removed, Change::Shorter] {
-        let all = population();
+        let all = population(how);
         let mut s = open_items(real, &items_of(&all), &all);
         let mut target = all[1].clone();
         go_to(&mut s, target.number);
@@ -150,7 +174,7 @@ fn changed_before_del(real: bool) {
         s.enter();
         s.same_frame(&format!("{what}: the list the notice closes on"));
     }
-    let all = population();
+    let all = population(Change::Removed);
     let mut s = open_items(real, &items_of(&all), &all);
     let mut target = all[1].clone();
     go_to(&mut s, target.number);
