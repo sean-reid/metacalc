@@ -46,15 +46,18 @@ fn on_view(real: bool, n: usize, hyps: bool, filling: bool, what: &str) -> (Walk
     (w, now)
 }
 
-/// The blits one press of `scan` makes while the list fills. The scan draws too, so the count is compared with a press that
-/// does nothing.
-fn blits_of_a_press(real: bool, n: usize, hyps: bool, scan: u8, key: Key, what: &str) -> u16 {
-    let (mut w, mut now) = on_view(real, n, hyps, true, what);
+/// The blits a press of `scan` while the list fills has made once the machine has run on a fixed time. The scan draws too, so
+/// the count is compared with a press that does nothing, on a machine in the same state.
+fn press_and_run_on(w: &mut Walker, now: &mut (u8, bool), scan: u8, key: Key, what: &str) -> u16 {
     let blits = w.list.run.blits();
-    let (drew, ..) = key_while_filling(&mut w, &mut now, scan, key);
+    let (drew, ..) = key_while_filling(w, now, scan, key);
     assert!(!drew, "{what}: the model draws nothing");
+    w.list.run.run(RUN_ON);
     w.list.run.blits() - blits
 }
+
+/// The T-states the machine runs on after the key, far more than the routine of F3 takes to answer and start a blit.
+const RUN_ON: u32 = 1_000_000;
 
 fn the_third_key_does_nothing(real: bool) {
     let n = number("two");
@@ -66,13 +69,11 @@ fn the_third_key_does_nothing(real: bool) {
             let scan = block(&mut w);
             let frame = live_frame(&mut w);
             if filling {
-                let idle = blits_of_a_press(real, n, hyps, LETTER, Key::Letter('a'), &what);
-                let blits = w.list.run.blits();
-                let (drew, ..) = key_while_filling(&mut w, &mut now, F3, Key::F3);
-                assert!(!drew, "{what}: the model draws nothing");
+                let (mut other, mut then) = on_view(real, n, hyps, true, &what);
+                let idle = press_and_run_on(&mut other, &mut then, LETTER, Key::Letter('a'), &what);
+                let pressed = press_and_run_on(&mut w, &mut now, F3, Key::F3, &what);
                 assert_eq!(
-                    w.list.run.blits() - blits,
-                    idle,
+                    pressed, idle,
                     "{what}: nothing is drawn that a letter does not draw"
                 );
                 assert_eq!(block(&mut w).done, 0, "{what}: the scan goes on");
