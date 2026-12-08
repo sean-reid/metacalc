@@ -26,7 +26,8 @@
 ; workspace byte while it does.
 ;
 ; The Try screen (app/src/screen_try_finish.inc) is the finish's caller: eg_finish with A = 1 and a budget of 128 once a step or
-; a replay leaves no goal open, then slices of 128 from its idle calls, and nothing else between two slices.
+; a replay leaves no goal open, then slices of 128 from its idle calls. Between two calls only eg_unbound runs (the key's direct run
+; of up to 3 calls, which writes nothing) or no entry at all.
 ; The finish's state. V_FSTATE (23) is 0 with no finish in progress, 1 for one at the head of its search, 2 for one cut
 ; in the middle of a check and 3 for one in its recheck. V_FACT (86) is 1 only while eg_finish runs: eg_dv then counts its
 ; visits against the budget and cuts between two conditions, and eg_declared also looks at the dummy pairs. V_FIN (94) is
@@ -38,7 +39,8 @@
 ; of the finish points at), the first 24 bytes of EG_TRAIL (EG_DONE as it was at the start), its bytes 113 to 239 (the
 ; typecode of each variable) and 240 to 255 (the set of the theorem's own variables), and the first 104 bytes of EG_RANK
 ; (the dummy pairs, 52 of 2). eg_start, eg_apply, eg_close, eg_try, eg_following, eg_row, eg_row_of, eg_open, eg_replay and
-; eg_undo write those and eg_restore the variables: no entry but eg_finish may be called between two calls of it that go on.
+; eg_undo write those and eg_restore the variables: between two calls of it that go on, no entry that writes them may be called; eg_unbound
+; and the entries that only read may.
 ;
 ; Terms. A term is the library's preorder tree: 00h to 7Eh a syntax index whose arity (EG_ARITY)
 ; says how many subterms follow, 80h to FEh the theorem's variable of that index less 80h, and an
@@ -268,7 +270,8 @@
 ;                      A call goes on through assigns until its checks have made BC visits, each assign counting one more, then answers
 ;                      EG_MORE; a check is cut only between two conditions, so a call passes BC by at most the visits of one condition, and
 ;                      V_VISITS, whose cap of 2,048 counts a whole assign over its slices, is zeroed at each assign and at each condition
-;                      of the recheck. A budget of 1 makes progress at every call. The setup reads the typecodes, the theorem's own
+;                      of the recheck. A budget of 1 makes progress at every call. A back-up spends no budget and one condition can make up to 2,048 visits in one call, so on input
+;                      no shipped proof comes near a call can run about a second. The setup reads the typecodes, the theorem's own
 ;                      variables (eg_walk over goal 0's term and each hypothesis) and the second list of pairs.
 ;                 out: A = 0 with B = the unknowns left unbound and C = V_FIN, 0 for a finish that left unknowns or whose recheck found a
 ;                      distinct variable rule broken; EG_MORE, the finish cut and BC and the rest destroyed; EG_NO_SESSION; EG_SEARCH

@@ -1,12 +1,12 @@
 //! The stack of the Try screen where a step or a replay leaves no goal open and the finish runs: Aply ending a proof with
 //! nothing to bind and with an unknown to bind, a replay's last slice that goes into the finish, and one idle slice of a
-//! finish the engine left cut.
+//! finish the engine left cut, and each of them again with the engine's finish refused, which takes the step back.
 
-use crate::app::Built;
+use crate::app::{Built, KERNEL_PAGE};
 use crate::rig::*;
 use crate::screen::*;
 use crate::stack_entry::{Entry, keep, narrow, off};
-use crate::step::{bases, engine, entered, log_of, source as step_source};
+use crate::step::{bases, built as step_built, engine, entered, log_of, source as step_source};
 use crate::support::{pack_all, parse};
 use crate::vars_rig::carry;
 use crate::vars_rig::*;
@@ -140,4 +140,89 @@ pub fn entries(real: bool, out: &mut Vec<Entry>) {
     aply_ends(real, out);
     replay_into_finish(real, out);
     idle_finish(real, out);
+    keys_refused(real, out);
+    idle_refused(real, out);
+    reopen_refused(real, out);
+}
+
+const TEXT_SEARCH: u8 = 22;
+
+/// From the next call of eg_finish the engine answers EG_SEARCH without a visit: the finish is refused whatever the proof.
+fn refuse_finish(c: &mut Caller) {
+    let at = usize::from(c.app.label("eg_finish") - 0x4000);
+    let search = k("EG_SEARCH") as u8;
+    c.m().load_flash(KERNEL_PAGE, at, &[0x3E, search, 0xC9]);
+}
+
+/// The notice of the refusal is on top, titled by the step's kind (`text` + 1 for an apply), and the frame is on a goal again.
+#[track_caller]
+fn taken_back(c: &mut Caller, at: u16, back: &Back, apply: bool, what: &str) {
+    assert_eq!(back.status(), PUSH, "{what}: a notice");
+    assert_eq!(
+        pushed(c)[..3],
+        [KIND_NOTICE, NOTICE_TRY, TEXT_SEARCH + u8::from(apply)],
+        "{what}: the refusal's notice"
+    );
+    assert_ne!(frame_bytes(c, at)[5], 0xFF, "{what}: a goal is back");
+}
+
+fn keys_refused(real: bool, out: &mut Vec<Entry>) {
+    let n = number_in(&source(), "tend");
+    let (mut c, at) = entered(real, built(), n);
+    narrow(&mut c);
+    refuse_finish(&mut c);
+    let back = aply(&mut c, at, n, "ax-id");
+    taken_back(&mut c, at, &back, true, "Aply");
+    keep(out, "key, Aply, the finish refused", back);
+
+    let idi = number_in(&step_source(), "idi");
+    let (mut c, at) = entered(real, step_built(), idi);
+    narrow(&mut c);
+    off(&mut c, "try_key_far", KEY_F2, at);
+    refuse_finish(&mut c);
+    let back = off(&mut c, "try_key_far", KEY_ENTER, at);
+    taken_back(&mut c, at, &back, false, "Use");
+    keep(out, "key, Use, the finish refused", back);
+}
+
+fn idle_refused(real: bool, out: &mut Vec<Entry>) {
+    let n = number_in(&source(), "tnv");
+    let (mut c, frame) = entered(real, built(), n);
+    let (work, log) = bases(&mut c, n);
+    let bytes = tnv_log(&mut c, n);
+    c.m().load_ram(log, &bytes);
+    let len = bytes.len() as u16;
+    assert_eq!(engine(&mut c, "eg_open", 0, log, len, 0, work).status(), 0);
+    assert_eq!(engine(&mut c, "eg_replay", 0, log, 0, 0, work).status(), 0);
+    let cut = engine(&mut c, "eg_finish", 1, 0, 1, 0, work);
+    assert_eq!(usize::from(cut.status()), k("EG_MORE"), "the finish is cut");
+    c.m().load_ram(frame + 4, &[5]);
+    c.m().load_ram(frame + 5, &[0xFF]);
+    narrow(&mut c);
+    refuse_finish(&mut c);
+    let back = off(&mut c, "try_idle_far", 0xA5, frame);
+    taken_back(&mut c, frame, &back, true, "the idle slice");
+    keep(out, "idle, a slice of a pending finish, refused", back);
+}
+
+fn reopen_refused(real: bool, out: &mut Vec<Entry>) {
+    let n = number_in(&source(), "tnv");
+    let (mut c, _) = entered(real, built(), n);
+    let bytes = tnv_log(&mut c, n);
+    let mut c = caller_on(built(), real);
+    let var = format!("MP{n:04X}");
+    make(&mut c, &var, bytes.len(), 0);
+    let at = entry_of(&mut c, &var).3;
+    c.m().load_ram(at + 2, &bytes);
+    narrow(&mut c);
+    let frame = put_frame(&mut c, n);
+    assert_eq!(off(&mut c, "try_enter_far", 0xA5, frame).status(), 0);
+    for slice in 1..=2 {
+        let back = off(&mut c, "try_idle_far", 0xA5, frame);
+        assert!(carry(&back), "slice {slice} applies g1 and goes on");
+    }
+    refuse_finish(&mut c);
+    let back = off(&mut c, "try_idle_far", 0xA5, frame);
+    taken_back(&mut c, frame, &back, true, "the reopen");
+    keep(out, "idle, a replay's last slice, the finish refused", back);
 }

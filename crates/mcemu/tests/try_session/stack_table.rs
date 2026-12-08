@@ -367,6 +367,38 @@ pub const TABLE: &[Row] = &[
         ],
     ),
     (
+        "key, Aply, the finish refused",
+        1,
+        [
+            (32, "os[entry>try,try>entry]"),
+            (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, Use, the finish refused",
+        1,
+        [
+            (28, "os[entry>try,try>entry]"),
+            (42, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "idle, a slice of a pending finish, refused",
+        1,
+        [
+            (34, "reader:lr_overlap[entry>try,try>kernel,kernel>reader]"),
+            (42, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "idle, a replay's last slice, the finish refused",
+        1,
+        [
+            (34, "reader:lr_overlap[entry>try,try>kernel,kernel>reader]"),
+            (42, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
         "key, Aply refused as unchecked",
         1,
         [
@@ -753,5 +785,37 @@ fn the_headers_state_the_stack_the_table_measures() {
     assert!(
         flat(FINISH).contains(&want),
         "screen_try_finish.inc lacks: {want}"
+    );
+    let (aply_no, use_no, idle_no, reopen_no) = (
+        b("key, Aply, the finish refused"),
+        b("key, Use, the finish refused"),
+        b("idle, a slice of a pending finish, refused"),
+        b("idle, a replay's last slice, the finish refused"),
+    );
+    assert_eq!(aply_no, aply, "a refused Aply is as deep as Aply");
+    assert_eq!(idle_no, reopen_no, "a refused slice and a refused reopen");
+    let want = format!(
+        "Aply's key {} and {}, Use's key {} and {}, ti_finish's slice {} and {} and a replay's last slice {} and {}.",
+        aply_no.0, aply_no.1, use_no.0, use_no.1, idle_no.0, idle_no.1, reopen_no.0, reopen_no.1
+    );
+    assert!(
+        flat(FINISH).contains(&want),
+        "screen_try_finish.inc lacks: {want}"
+    );
+    let want = format!(
+        "one whose finish is refused is {} bytes on the stub OS and {} on the reference OS",
+        use_no.0, use_no.1
+    );
+    assert!(
+        flat(STEP).contains(&want),
+        "screen_try_step.inc lacks: {want}"
+    );
+    let want = format!(
+        "one whose finish is refused {} and {} (screen_try_finish.inc)",
+        reopen_no.0, reopen_no.1
+    );
+    assert!(
+        flat(REPLAY).contains(&want),
+        "screen_try_replay.inc lacks: {want}"
     );
 }

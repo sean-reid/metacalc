@@ -39,15 +39,17 @@
 ; scr_patch 2, a redraw of row 0 by ppt_busy (screen_proof_part.inc); this screen's is the patch TYP_TITLE, and the draw of
 ; a pending frame with scr_patch not 0 clears row 0 and draws the title again, leaving the keys.
 ;
-; try_idle  In: HL = the frame. A frame at TYF_FINISH calls eg_finish with A = 0 and a budget of 128 once a call (ti_finish). Out: SCR_STAY with carry clear when nothing is pending; SCR_STAY with carry set while
-;           steps are left; SCR_REDRAW with carry set once, for the mark, in the first slice or the last; SCR_REDRAW with
-;           carry clear when the replay ended or failed. For a settled frame it is ty_scan's slice (screen_try_scan.inc), and in
+; try_idle  In: HL = the frame. A frame at TYF_FINISH calls eg_finish with A = 0 and a budget of 128 once a call (ti_finish).
+;           Out: SCR_STAY with carry clear when nothing is pending; SCR_STAY with carry set while steps are left; SCR_REDRAW
+;           with carry set once, for the mark, in the first slice or the last; SCR_REDRAW with carry clear when the replay ended or
+;           failed; SCR_PUSH with the notice in scr_new, in the slice whose finish the engine refuses (tyi_over,
+;           screen_try_finish.inc). For a settled frame it is ty_scan's slice (screen_try_scan.inc), and in
 ;           the Tree view the next row's patch while one lacks its formula (ty_tree, screen_try_tree.inc).
 ;           Destroys every register but IY.
 ;           Interrupts and ports as the caller had them; no OS call but the lookups. Stack, the stub's return address counted,
 ;           interrupts off: a slice that applies a step, a last one landing included, 34 bytes on the stub OS and 40 on the
 ;           reference OS; one that closes by a hypothesis and lands 26 and 40. The last slice of a replay that goes into the finish
-;           (ty_finish) is as deep as one that applies a step.
+;           (ty_finish) is as deep as one that applies a step; one whose finish is refused 34 and 42 (screen_try_finish.inc).
 ; ty_phase  In: A = the log's step count, IX = the workspace. Out: A = TYF_REPLAY or TYF_MARK. Destroys BC DE HL.
 ; ty_late   In: A = the log's step count, IX = the workspace, C = the bytes of the goal the replay lands on. Out: A as ty_phase,
 ;           for the estimate and the draw of that goal at 82 units a byte. Destroys BC DE HL.

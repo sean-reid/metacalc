@@ -5,9 +5,9 @@
 ; of the window that still lack their formula, bit i for the row i places under the first shown; a settled frame's byte 10 is read by
 ; this view alone (the log's length that bytes 10 and 11 hold is read in a replay's frame). Writers of byte 10: the full draw (ttd,
 ; 0 and then the rows it drew), the idle call (ty_tree, the bit it takes cleared), the arrows' scrolls (trv_scroll,
-; screen_try_tree_move.inc), tyk_clear (0), tyu_land (0, so every landing), the start of Undo's replay (screen_try_step.inc, 0)
-; and te_saved (the low byte of the log's length). Byte 11 is 1 while the key row shows Go, else 0. Writers of byte 11: the full
-; draw (ttd), the arrows (tyk_tree_arrow, trv_keys), tyu_land and the start of Undo's replay (0), and te_saved (the high byte).
+; screen_try_tree_move.inc), tyk_clear (0), tyu_land (0, so every landing), the start of Undo's replay (screen_try_step.inc, 0),
+; ty_finish (0, for a key's frame, screen_try_finish.inc) and te_saved (the low byte of the log's length). Byte 11 is 1 while the key row shows Go, else 0. Writers of byte 11: the full
+; draw (ttd), the arrows (tyk_tree_arrow, trv_keys), tyu_land, the start of Undo's replay and ty_finish for a key's frame (0), and te_saved (the high byte).
 ; A fresh frame holds 0 in both, te_started writing neither; CLEAR leaves byte 11 alone.
 ;
 ; The full draw is the key's frame: the title with the busy mark in place of "N open", every shown row's mark at x = 1 + 3 *

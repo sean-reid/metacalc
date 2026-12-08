@@ -22,7 +22,7 @@
 ; and ports as the caller had them. Stack, the stub's return address counted, interrupts off: 32 bytes on the stub OS and 46 on the
 ; reference OS at the deepest instruction; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the
 ; reference OS. Destroys every register but IY. A step that ends the proof runs the finish (ty_finish) in the key and is as deep, with
-; nothing to bind and with an unknown to bind.
+; nothing to bind, with an unknown to bind and with the finish refused.
 ;
 ; Cost on the reference OS at 6 MHz, key to the end of the blit of the new goal's frame, which the scan's first slice does not
 ; join: the fixture's five steps 334,846 to 482,158 T-states with 8 to 11 engine calls each; over 130 steps of ring's own

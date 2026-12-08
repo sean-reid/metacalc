@@ -139,7 +139,7 @@ sp_shift:
 ; hold a pair the theorem does not declare. A step that bound no unknown older than itself looks
 ; only at the conditions it made. See the header for the visits. A condition found ground and
 ; held is noted in EG_NEWDONE and V_FOUND; eg_done_commit keeps it once the step is accepted.
-; out: Z, or NZ and A = EG_DISTINCT or EG_TOO_LARGE.
+; out: Z, or NZ and A = EG_DISTINCT, EG_TOO_LARGE or, while eg_finish runs (V_FACT) and the budget is spent between two conditions, EG_MORE.
 eg_dv:
 	xor a
 	ld (ix+V_FOUND),a

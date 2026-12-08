@@ -17,8 +17,8 @@
 ; goes on in idle slices behind the busy mark; byte 5 the goal on screen, FFh for none (a saved proof's FEh, the finished mark, opens as FFh); byte 6 the view, 0
 ; Candidates, 1 Hyps or 2 Tree; byte 7 the hypothesis under the cursor and byte 8 the first one shown; byte 9 the rows the
 ; goal takes, which the full draw of the Candidates and Hyps views writes and the cursor's page reads; bytes 10 and 11 the log's
-; length before the open grew it, which the replay's failure cuts it back to (written by te_saved, 0 in a fresh frame), and in a
-; settled Tree frame byte 10 the rows of the window still to draw and byte 11 1 while the key row shows Go, else 0;
+; length before the open grew it, which the replay's failure cuts it back to (written by te_saved, 0 in a fresh frame and in a
+; key's frame that goes into the finish), and in a settled Tree frame byte 10 the rows of the window still to draw and byte 11 1 while the key row shows Go, else 0;
 ; byte 12 the candidate under the cursor and byte 13 the first candidate shown, 0 at every landing; byte 14 the row under the
 ; Tree view's cursor and byte 15 the first row it shows. Position only: the derived state is the engine's,
 ; kept in MCWORK, and every draw and key finds MCWORK and the log again with ts_find and uses the addresses at once.
