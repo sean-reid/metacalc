@@ -288,19 +288,25 @@ const FOLLOWING: Account = Account::new(1_300, 1_300, 0);
 /// commits that added them measured, and 279 not accounted for; the draw after Use has 51 not accounted for. Undo's window
 /// is a landing: ARITY_COPY is its term and 7,548 is the landing's resolve of the goal's key, lib_pack and the block's reset
 /// (7,543 in the enter of screen.rs) and 5 more, not split.
+/// What the finish adds to a Use that ends a proof with no unknown to bind: eg_finish's setup and recheck and the second
+/// log screen write, less the crossings of the two calls.
+const FINISH_NOTHING_TO_BIND: i32 = 6_826 - 2 * CROSSING as i32;
 const STUB_ACCOUNTS: [Account; 8] = [
-    Account::new(96_168, 98_020, 6).moved(TREE_ENTER).left(455),
+    Account::new(96_168, 104_846, 8)
+        .moved(TREE_ENTER)
+        .moved(FINISH_NOTHING_TO_BIND)
+        .left(455),
     Account::new(80_505, 80_505, 0),
     Account::new(4_996, 4_996, 0),
     Account::new(665, 665, 0),
-    Account::new(106_915, 107_623, 3)
+    Account::new(106_915, 107_702, 3)
         .moved(TREE_DRAW)
         .moved(SHORTER_COPY)
-        .left(51),
-    Account::new(89_834, 101_666, 4)
+        .left(130),
+    Account::new(89_834, 101_684, 4)
         .moved(ARITY_COPY)
         .moved(TREE_UNDO + TREE_LAND)
-        .left(7_548),
+        .left(7_566),
     Account::new(22_081, 22_105, 0).moved(TREE_CLEAR),
     Account::new(21_842, 21_842, 0),
 ];

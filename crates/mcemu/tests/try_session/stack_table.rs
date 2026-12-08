@@ -279,7 +279,10 @@ pub const TABLE: &[Row] = &[
         "key, Use",
         1,
         [
-            (26, "os[entry>try,try>entry]"),
+            (
+                26,
+                "os[entry>try,try>entry]+reader:lr_overlap[entry>try,try>kernel,kernel>reader]",
+            ),
             (40, "os[entry>try,try>entry]"),
         ],
     ),

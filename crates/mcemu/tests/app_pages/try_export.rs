@@ -376,16 +376,16 @@ fn a1i_open(real: bool) {
 
 const TNV: &str = "  tnv $p |- ( ch -> ch ) $= f.2 f.2 f.2 wi f.2 f.2 ax-id2 g1 $.\n";
 
-/// The walk that ends on "No open goals" and "Not valid yet": the calculator has no finish, the model's finish
-/// gives the unknown left a variable.
-fn tnv_not_valid_yet(real: bool) {
+/// The walk that ends with an unknown left, which the finish gives a variable: "Proof finished" and the byte FEh.
+fn tnv_finished_by_the_finish(real: bool) {
     let (mut w, n) = settled_try(real, "tnv");
     aply(&mut w, n, "g1");
     aply(&mut w, n, "ax-id2");
     assert_eq!(live_frame(&mut w)[FRAME_GOAL], 0xFF, "no goal is open");
-    says(&mut w, &[(1, "No open goals"), (2, "Not valid yet")]);
+    says(&mut w, &[(1, "Proof finished")]);
     let (name, bytes) = leave(&mut w, n);
     assert_eq!(steps_of(&bytes), 2);
+    assert_eq!(bytes[11], 0xFE, "a finished proof with no goal on screen");
     let (ran, text) = export("tnv", &name, &bytes);
     assert_eq!((ran.code, ran.out.as_str(), ran.err.as_str()), (0, TNV, ""));
     verified(&text, "tnv", &ran.out);
@@ -394,7 +394,7 @@ fn tnv_not_valid_yet(real: bool) {
 both! {
     export_stub, export_real, a1i_finished;
     open_stub, open_real, a1i_open;
-    unbound_stub, unbound_real, tnv_not_valid_yet;
+    unbound_stub, unbound_real, tnv_finished_by_the_finish;
     saved_open_stub, saved_open_real, a1i_finished_saved_open;
     unfinished_open_stub, unfinished_open_real, a1i_open_saved_open;
     undone_open_stub, undone_open_real, a1i_open_after_undo;

@@ -461,7 +461,7 @@ fn the_log_takes_the_step_that_fills_it_and_the_next_is_refused_untouched(real: 
         .collect();
     steps.push((0x80, 0x4000));
     let (_, got) = appvar(&mut w, &log_name(n)).unwrap();
-    assert_eq!(got, saved(&was, n, 0xFF, &steps), "the log of 96 steps");
+    assert_eq!(got, saved(&was, n, 0xFE, &steps), "the log of 96 steps");
     // The 97th: the log is as full as it holds and the next press is refused before the engine runs.
     let mut w = opened(built(), real, n);
     assert!(w.key(F4, Key::F4));
@@ -667,17 +667,20 @@ const CLEAR_STEP: Account = Account::new(314_514, 324_288, 0, 7)
 pub const FRAME_GOAL: usize = 5;
 pub const FRAME_VIEW: usize = 6;
 
-fn the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the_goals_again(
+fn the_last_goal_closed_with_an_unknown_left_is_finished_with_a_variable_and_undo_opens_the_goals_again(
     real: bool,
 ) {
-    // rule on the goal 0 leaves ( ?1 -> ( ch -> ch ) ), and ax-id2 closes goal 1 and leaves ?1 unbound.
-    let steps = [
-        (0x80, number("rule") as u16),
-        (0x81, number("ax-id2") as u16),
-    ];
-    let (mut w, n) = seeded(real, "nv", &steps, 0xFF);
+    let n = number("nv");
+    let mut w = opened(built(), real, n);
+    assert!(w.key(F4, Key::F4), "Try draws");
+    follow_scan(&mut w.list, "the list fills");
+    // rule on the goal 0 leaves ( ?1 -> ( ch -> ch ) ), and ax-id2 closes goal 1 and leaves ?1 for the finish.
+    crate::try_aply::aply(&mut w, n, "rule");
+    crate::try_aply::aply(&mut w, n, "ax-id2");
     assert_eq!(w.frame()[FRAME_GOAL], 0xFF);
-    show("No open goals, Not valid yet", &w.list.run.frame());
+    let (_, log) = appvar(&mut w, &log_name(n)).expect("the log");
+    assert_eq!(log[11], 0xFE, "the finish gave the unknown a variable");
+    show("Proof finished", &w.list.run.frame());
     for (scan, key) in [
         (ENTER, Key::Enter),
         (F1, Key::F1),
@@ -690,27 +693,31 @@ fn the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the
     }
     crate::tree_rig::open_tree(&mut w, "Tree with no goal");
     assert!(w.key(F5, Key::F5), "F5 back to Candidates");
-    assert!(
-        undo_settled(&mut w, "Undo opens goal 1 again, which holds the unknown") > 1,
-        "a replay draws its pending frame"
+    assert_eq!(
+        undo_settled(&mut w, "Undo by the copy opens goal 1 again"),
+        1,
+        "a restore draws one frame"
     );
     assert_eq!(w.frame()[FRAME_GOAL], 1);
     show("after Undo", &w.list.run.frame());
     same_log(&mut w, n, "after the first Undo");
-    assert!(undo_settled(&mut w, "Undo by replay") > 1);
+    assert!(
+        undo_settled(&mut w, "Undo by replay") > 1,
+        "a replay draws its pending frame"
+    );
     assert_eq!(w.frame()[FRAME_GOAL], 0);
     same_log(&mut w, n, "after the second Undo");
 }
 
 #[test]
-fn not_valid_yet_stub() {
-    the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the_goals_again(
+fn finished_with_a_variable_stub() {
+    the_last_goal_closed_with_an_unknown_left_is_finished_with_a_variable_and_undo_opens_the_goals_again(
         false,
     );
 }
 
 #[test]
 #[ignore = "needs the reference ROM image"]
-fn not_valid_yet_real() {
-    the_last_goal_closed_with_an_unknown_left_is_not_valid_yet_and_undo_opens_the_goals_again(true);
+fn finished_with_a_variable_real() {
+    the_last_goal_closed_with_an_unknown_left_is_finished_with_a_variable_and_undo_opens_the_goals_again(true);
 }
