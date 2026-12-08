@@ -91,7 +91,7 @@ pub fn use_hyp_to_end(w: &mut Walker, hyp: usize, label: &str, what: &str) {
 
 /// Writes `frame` as OUTDIR/`name`.png when MC_SHOTS_DIR names OUTDIR, with the encoder of mcemu-shots, 4 pixels to the LCD
 /// pixel.
-fn capture(name: &str, frame: &[u8]) {
+pub fn capture(name: &str, frame: &[u8]) {
     let Some(dir) = std::env::var_os("MC_SHOTS_DIR") else {
         return;
     };

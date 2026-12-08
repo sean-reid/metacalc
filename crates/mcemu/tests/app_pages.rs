@@ -646,6 +646,8 @@ mod try_proofs_run;
 mod try_proofs_ship;
 #[path = "app_pages/try_refuse.rs"]
 mod try_refuse;
+#[path = "app_pages/try_refused.rs"]
+mod try_refused;
 #[path = "app_pages/try_ring_cost.rs"]
 mod try_ring_cost;
 #[path = "app_pages/try_sample.rs"]
