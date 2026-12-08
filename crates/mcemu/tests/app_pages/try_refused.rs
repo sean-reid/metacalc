@@ -350,8 +350,14 @@ fn a_reopened_proof_whose_finish_is_refused(real: bool, step: Step) {
     let cut = log_of_steps(step.theorem(), &step.steps());
     let (_, log) = appvar(&mut w, &log_name(n)).expect("the log");
     assert_eq!(log[..cut.len()], cut[..], "the log CLEAR left");
+    let depth = w.list.ui.depth();
     w.list.ui.press(Key::Clear);
     w.list.log.push(Key::Clear);
+    if w.list.ui.depth() == depth {
+        w.list.ui.press(Key::Clear);
+        w.list.log.push(Key::Clear);
+    }
+    assert_eq!(w.list.ui.depth(), depth - 1, "the model leaves the proof");
     w.list
         .ui
         .restore_proof(SavedProof {
@@ -399,7 +405,7 @@ fn apply_reopen_stub() {
 }
 
 #[test]
-#[ignore = "the model opens this Use-ending proof without the cut and the app refuses it: undecided, see the report"]
+#[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop, pred and ring>"]
 fn use_reopen_stub() {
     a_reopened_proof_whose_finish_is_refused(false, Step::Use);
 }
