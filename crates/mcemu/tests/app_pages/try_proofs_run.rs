@@ -266,7 +266,7 @@ fn cursor_to(w: &mut Walker, row: usize, label: &str, here: &str) {
 
 /// Aply with the cursor set through the frame's bytes to `row`: the screen still shows the cursor on the first row, so the
 /// model takes its keys once the app has taken Aply and the frame it draws is compared with the model's after them.
-fn aply_set(w: &mut Walker, row: usize, label: &str, here: &str) {
+fn aply_set(w: &mut Walker, row: usize, label: &str, here: &str, ends: Option<&str>) {
     let (_, page) = at_of(w);
     let list = &mut w.list;
     let (before, depth, blits) = (list.shown(), list.ui.depth(), list.run.blits());
@@ -299,6 +299,10 @@ fn aply_set(w: &mut Walker, row: usize, label: &str, here: &str) {
     list.log.push(Key::Enter);
     let want = list.shown();
     assert_ne!(want, before, "{here}: Aply draws");
+    if let Some(title) = ends {
+        crate::try_finish::to_settled(list, &want, title, here);
+        return;
+    }
     list.run.shell.expect_model(before, want.clone());
     let drawn = list.run.next_blit();
     same_frame(&format!("{here}: after Aply"), &drawn, &want);
@@ -324,14 +328,15 @@ fn took(w: &mut Walker, plan: &Plan, mv: &Move, here: &str) {
         "{here}: the log is the driver's saved form"
     );
     let f = live_frame(w);
-    assert_eq!(f[FRAME_GOAL], mv.after[11], "{here}: the next goal");
+    let goal = if mv.after[11] == 0xFE { 0xFF } else { mv.after[11] };
+    assert_eq!(f[FRAME_GOAL], goal, "{here}: the next goal");
     assert_eq!(f[FRAME_VIEW], 0, "{here}: the Candidates view");
     assert_eq!(f[CURSOR..CURSOR + 2], [0, 0], "{here}: the cursor");
 }
 
 /// Aply on `row` as soon as the scan has found it: the model is told the rows found at each key. When the scan has ended
 /// by then the keys are the settled ones. Returns whether the scan was still filling at the Aply.
-fn aply_soon(w: &mut Walker, ctx: &mut Ctx, row: usize, here: &str) -> bool {
+fn aply_soon(w: &mut Walker, ctx: &mut Ctx, row: usize, here: &str, ends: Option<&str>) -> bool {
     if scan_state(&mut w.list) != Some((0, false, false)) {
         ctx.played.soon_moved += 1;
         return false;
@@ -355,6 +360,16 @@ fn aply_soon(w: &mut Walker, ctx: &mut Ctx, row: usize, here: &str) -> bool {
         let (scan, key) = toward(at, page, row);
         let (drew, _, _) = key_while_filling(w, &mut now, scan, key);
         assert!(drew, "{here}: the cursor moves");
+    }
+    if let Some(title) = ends {
+        let list = &mut w.list;
+        crate::theorem_rig::tap(list, ENTER);
+        list.ui.set_filling(None);
+        list.ui.press(Key::Enter);
+        list.log.push(Key::Enter);
+        let want = list.shown();
+        crate::try_finish::to_settled(list, &want, title, here);
+        return true;
     }
     let (drew, _, _) = key_while_filling(w, &mut now, ENTER, Key::Enter);
     assert!(drew, "{here}: Aply draws");
@@ -390,7 +405,8 @@ fn restore(w: &mut Walker, ctx: &Ctx, plan: &Plan, i: usize, here: &str) {
         &labels(ctx.lib),
     );
     assert_eq!(w.list.run.top_kind(), KIND_TRY, "{here}");
-    assert_eq!(live_frame(w)[FRAME_GOAL], plan.moves[i].after[11], "{here}");
+    let goal = plan.moves[i].after[11];
+    assert_eq!(live_frame(w)[FRAME_GOAL], if goal == 0xFE { 0xFF } else { goal }, "{here}");
 }
 
 fn play(w: &mut Walker, ctx: &mut Ctx, plan: &Plan, keyed: bool) {
@@ -399,6 +415,9 @@ fn play(w: &mut Walker, ctx: &mut Ctx, plan: &Plan, keyed: bool) {
     assert_eq!(w.list.run.top_kind(), KIND_TRY, "{what}");
     for (i, mv) in plan.moves.iter().enumerate() {
         let here = format!("{what} step {i}");
+        let ends = (i + 1 == plan.moves.len()
+            && matches!(plan.ending, Ending::Finished | Ending::NotValid))
+        .then_some(plan.label.as_str());
         let rows = landed(w, ctx, &here, mv.goal);
         if let Some(visit) = ctx.rules.visit {
             visit(w, plan, i);
@@ -406,7 +425,10 @@ fn play(w: &mut Walker, ctx: &mut Ctx, plan: &Plan, keyed: bool) {
         match &mv.what {
             Do::Use(hyp) => {
                 settle_list(w, ctx, &here, &rows);
-                use_hyp(w, *hyp, ENTER, Key::Enter);
+                match ends {
+                    Some(title) => crate::try_finish::use_hyp_to_end(w, *hyp, title, &here),
+                    None => use_hyp(w, *hyp, ENTER, Key::Enter),
+                }
                 ctx.played.by_use += 1;
                 took(w, plan, mv, &here);
             }
@@ -424,15 +446,20 @@ fn play(w: &mut Walker, ctx: &mut Ctx, plan: &Plan, keyed: bool) {
                 ctx.aplies += 1;
                 ctx.played.soon_asked += usize::from(asked);
                 ctx.played.soon_room += usize::from(soon);
-                let filling = soon && aply_soon(w, ctx, row, &here);
+                let filling = soon && aply_soon(w, ctx, row, &here, ends);
                 if !filling {
                     settle_list(w, ctx, &here, &rows);
                     let by_keys = keyed || row < KEYED_ROWS;
                     if by_keys {
                         cursor_to(w, row, label, &here);
-                        assert!(w.key(ENTER, Key::Enter), "{here}: Aply draws");
+                        match ends {
+                            Some(title) => {
+                                crate::try_finish::finish_key(w, ENTER, Key::Enter, title, &here);
+                            }
+                            None => assert!(w.key(ENTER, Key::Enter), "{here}: Aply draws"),
+                        }
                     } else {
-                        aply_set(w, row, label, &here);
+                        aply_set(w, row, label, &here, ends);
                     }
                     ctx.played.set += usize::from(!by_keys);
                 }
@@ -456,15 +483,8 @@ fn play(w: &mut Walker, ctx: &mut Ctx, plan: &Plan, keyed: bool) {
                     ..
                 }
             );
-            assert!(
-                !finished || plan.ending == Ending::Finished,
-                "{here}: the driver's verdict"
-            );
-            if finished {
-                ctx.played.finished += 1;
-            } else {
-                ctx.played.not_valid += 1;
-            }
+            assert!(finished, "{here}: the finish ends the proof");
+            ctx.played.finished += 1;
         }
         Ending::Refused {
             text,

@@ -77,6 +77,16 @@ pub fn finish_key(w: &mut Walker, scan: u8, key: Key, label: &str, what: &str) -
     to_settled(list, &want, label, what)
 }
 
+/// The Hyps view's row `hyp` used, as `use_hyp` does, the frames of the finish the last step may start followed to the settled one.
+#[track_caller]
+pub fn use_hyp_to_end(w: &mut Walker, hyp: usize, label: &str, what: &str) {
+    assert!(w.key(F2, Key::F2), "the Hyps view");
+    for _ in 0..hyp {
+        assert!(w.key(DOWN, Key::Down));
+    }
+    finish_key(w, ENTER, Key::Enter, label, what);
+}
+
 fn log_of(w: &mut Walker, n: usize) -> Vec<u8> {
     appvar(w, &log_name(n)).expect("the log").1
 }
