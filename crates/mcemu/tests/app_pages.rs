@@ -670,6 +670,8 @@ mod try_screen;
 mod try_shape_room;
 #[path = "app_pages/try_slow.rs"]
 mod try_slow;
+#[path = "app_pages/try_slow_power.rs"]
+mod try_slow_power;
 #[path = "app_pages/try_sweeps.rs"]
 mod try_sweeps;
 #[path = "app_pages/try_sweeps_ship.rs"]
