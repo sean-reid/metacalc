@@ -27,8 +27,10 @@ const MAIN_PAGE: (u32, u32) = (172_227, 40_126);
 /// Main's fill of `grpinva` from its own goal, from try_scan_cost.rs: the first row, the whole list and its longest idle call.
 const MAIN_FILL: (u32, u32, u32) = (1_712_267, 46_329_560, 794_758);
 
-/// The full draw, to the blit and in it, with no table. Its four rows' ty_status are 15,208, 13,348, 11,354 and 14,805.
-const FULL: (u32, u32) = (345_569, 73_775);
+/// The full draw by F2, to the blit and in it, with no table: 4,882 below the figure with the third key's label, 4,866 of the draw
+/// (4,746 for the label and 120 for a shorter copy) and 16 of the dispatch (the F3 compare). The fill's first row and whole list
+/// lose 120 and 240 to the shorter copy. Its four rows' ty_status are 15,208, 13,348, 11,354 and 14,805.
+const FULL: (u32, u32) = (340_687, 73_775);
 const FULL_ROWS: [u32; 4] = [15_208, 13_348, 11_354, 14_805];
 /// The scroll by a page, the dearest over main's of the keys main has a figure for: its four rows' ty_status, the lookup that finds no table
 /// (the OS's search of its whole symbol table) and the record's read, sum to 59,621 of which main's lookup of each row is part.
@@ -36,7 +38,7 @@ const FULL_ROWS: [u32; 4] = [15_208, 13_348, 11_354, 14_805];
 const PAGE: (u32, u32) = (206_493, 40_126);
 const PAGE_ROWS: [u32; 4] = [19_127, 16_658, 13_398, 10_438];
 /// The fill: the first row, the whole list and the longest idle call.
-const FILL: (u32, u32, u32) = (1_715_940, 46_359_926, 794_855);
+const FILL: (u32, u32, u32) = (1_715_820, 46_359_686, 794_855);
 
 /// The T-states of each call of ty_status in the window of the key `scan` just tapped, from its entry to the instruction
 /// after the call, less the handlers and their acceptance. `limit` is the window's length.

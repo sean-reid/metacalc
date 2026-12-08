@@ -291,10 +291,12 @@ const IDLE_LONG: [Account; 3] = [
 /// the open (ty_library's 611, the step's 349 and 3), reads -95 and -170: the open ends before the blit and the ends stay at
 /// their polls. For the longest, from 5,353,192 and 8,780,437, the table adds 4,483 and 73,203 and the Z80 1,573 and 15,447,
 /// where the open's exact 12,131 is 611, 349 for each of 33 steps and 3 and the rest, 3,316, is the two polls.
-const PARTS_ONE: [u32; 2] = [227_123, 591_081];
-const PARTS_LONG: [u32; 2] = [5_359_248, 8_869_087];
+/// The final draw and the total lose the full draw's 4,866 (the third key's label 4,746, a shorter copy 120) and the polled end moves
+/// by up to a poll, 2,004 T-states; the total of the longest also loses the copies of the open and of the first call, 240.
+const PARTS_ONE: [u32; 2] = [223_160, 587_086];
+const PARTS_LONG: [u32; 2] = [5_355_063, 8_863_298];
 /// Undo by replay of the longest, measured at the same polls: from 8,033,019 the table adds 46,711 and the Z80 nothing.
-const UNDO_LONG: u32 = 8_079_730;
+const UNDO_LONG: u32 = 8_075_500;
 
 /// The saved logs of every `every`th theorem of ring from the model's own driver.
 fn ring_logs(every: usize) -> Vec<(usize, Vec<(u8, u16)>)> {

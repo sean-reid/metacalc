@@ -431,11 +431,12 @@ fn try_to_the_first_frame_costs_what_it_prints_on_ring() {
         all.len()
     );
     assert_eq!((all.len(), median.1, worst.1), (29, 488, 2622));
+    // The full draw spends 4,866 less (the third key's label 4,746, a shorter copy 120), and the polled end moves by up to a poll.
     // From 558,880: the rig's status table adds 5,961 and the Z80 -46. The window ends at the first poll after the blit starts, a
     // poll being 334 µs or 2,004 T-states, so ty_library's 611, which every exact window holds, moves the end by nothing here
     // and the -46 is the drift. The worst, from 890,553, takes 5,956 and -92.
-    within("ring median", median.0, 564_795);
-    within("ring worst", worst.0, 896_417);
+    within("ring median", median.0, 560_788);
+    within("ring worst", worst.0, 892_404);
 }
 
 /// T-states from CLEAR's key to the end of the blit of the theorem frame it draws, on the reference OS.
@@ -479,10 +480,11 @@ fn costs_of_the_fixture_theorem() -> (u32, u32) {
 fn try_and_clear_cost_what_they_print_on_the_fixture() {
     let (try_cost, clear) = costs_of_the_fixture_theorem();
     println!("fixture polled: Try {try_cost}, CLEAR {clear}");
+    // Try loses the full draw's 4,866 and its polled end moves with it; CLEAR draws the theorem screen and is unchanged.
     // From 321,773 and 406,051: the rig's status table adds 6,099 and 12,078 (the OS's lookups, creates and deletes walk one
     // more entry), the Z80 2,039 to Try, ty_library's 611 and 1,428 more because it moves the blit's start past a poll (334 µs,
     // 2,004 T-states) and the end to the next, and nothing to CLEAR.
-    within("Try to the first frame", try_cost, 329_911);
+    within("Try to the first frame", try_cost, 323_862);
     within("CLEAR to the theorem frame", clear, 418_129);
 }
 

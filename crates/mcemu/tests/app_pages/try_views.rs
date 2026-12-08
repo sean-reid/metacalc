@@ -95,6 +95,11 @@ impl Account {
         }
     }
 
+    /// A window main has no figure for: the head's alone, with no terms.
+    pub const fn pinned(head: u32, calls: u32, interrupts: u32) -> Self {
+        Account::new(head, head, calls, interrupts)
+    }
+
     /// What the rig's status table adds to the window: one more entry in the OS's symbol table for each lookup, create and
     /// delete the window makes.
     pub const fn table(self, by: i32) -> Self {
