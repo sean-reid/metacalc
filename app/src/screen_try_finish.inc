@@ -15,6 +15,8 @@
 ; ti_finish, in try_idle for a frame at TYF_FINISH, calls eg_finish with A = 0 and a budget of 128 once, and answers a
 ; replay slice's way: SCR_STAY with carry set while it is cut, ti_bad for a status, else the landing. The pending frame draws
 ; the title with its mark and calls no engine entry, so only eg_finish runs between two calls of it; only CLEAR acts.
+; Stack, the stub's return address counted, interrupts off: ti_finish's slice that lands 26 bytes on the stub OS and 40 on the reference
+; OS; a slice that is cut makes the same calls and no landing, and is no deeper.
 ; tyi_estimate  In: TY_BASE, B = the unknowns left unbound. Out: carry set when the finish is over the line. Destroys every
 ;            register but IY.
 ; The estimate, in units of 256 T-states, of what the finish still costs: TYI_BASE for the setup, then each unknown left costs

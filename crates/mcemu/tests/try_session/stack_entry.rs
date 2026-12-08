@@ -19,17 +19,17 @@ pub struct Entry {
     pub back: Back,
 }
 
-fn narrow(c: &mut Caller) {
+pub fn narrow(c: &mut Caller) {
     c.watch = (STACK_TOP - STACK_ROOM, STACK_ROOM);
 }
 
-fn caller(built: &'static Built, real: bool) -> Caller {
+pub fn caller(built: &'static Built, real: bool) -> Caller {
     let mut c = caller_on(built, real);
     narrow(&mut c);
     c
 }
 
-fn keep(out: &mut Vec<Entry>, name: &str, back: Back) {
+pub fn keep(out: &mut Vec<Entry>, name: &str, back: Back) {
     out.push(Entry {
         name: name.to_string(),
         back,
@@ -37,7 +37,7 @@ fn keep(out: &mut Vec<Entry>, name: &str, back: Back) {
 }
 
 /// A call of one of the screen's stubs with interrupts off.
-fn off(c: &mut Caller, label: &str, a: u8, at: u16) -> Back {
+pub fn off(c: &mut Caller, label: &str, a: u8, at: u16) -> Back {
     stub(c, label, a, at, false)
 }
 
@@ -156,7 +156,9 @@ fn steps(real: bool, out: &mut Vec<Entry>) {
     let (mut c, at) = entered(real, step_built(), one);
     narrow(&mut c);
     off(&mut c, "try_key_far", KEY_F2, at);
-    keep(out, "key, Use", off(&mut c, "try_key_far", KEY_ENTER, at));
+    let used = off(&mut c, "try_key_far", KEY_ENTER, at);
+    assert_eq!(frame_bytes(&mut c, at)[5], 0xFF, "Use ends the proof");
+    keep(out, "key, Use", used);
     keep(
         out,
         "draw, after Use",
@@ -439,5 +441,6 @@ pub fn entries(real: bool) -> Vec<Entry> {
     aply(real, &mut out);
     listed_draws(real, &mut out);
     idle_slices(real, &mut out);
+    crate::stack_finish::entries(real, &mut out);
     out
 }

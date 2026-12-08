@@ -335,6 +335,38 @@ pub const TABLE: &[Row] = &[
         ],
     ),
     (
+        "key, Aply ending a proof, nothing to bind",
+        1,
+        [
+            (32, "os[entry>try,try>entry]"),
+            (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, Aply ending a proof, an unknown to bind",
+        1,
+        [
+            (32, "os[entry>try,try>entry]"),
+            (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "idle, a replay's last slice into the finish",
+        1,
+        [
+            (34, "reader:lr_overlap[entry>try,try>kernel,kernel>reader]"),
+            (40, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "idle, a slice of a pending finish",
+        1,
+        [
+            (26, "os[entry>try,try>entry]"),
+            (40, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
         "key, Aply refused as unchecked",
         1,
         [
@@ -533,6 +565,7 @@ const PART: &str = include_str!("../../../../app/src/screen_try_part.inc");
 const STEP: &str = include_str!("../../../../app/src/screen_try_step.inc");
 const REPLAY: &str = include_str!("../../../../app/src/screen_try_replay.inc");
 const APPLY: &str = include_str!("../../../../app/src/screen_try_apply.inc");
+const FINISH: &str = include_str!("../../../../app/src/screen_try_finish.inc");
 const TREE: &str = include_str!("../../../../app/src/screen_try_tree.inc");
 const MOVE: &str = include_str!("../../../../app/src/screen_try_tree_move.inc");
 
@@ -700,5 +733,25 @@ fn the_headers_state_the_stack_the_table_measures() {
     assert!(
         flat(REPLAY).contains(&want),
         "screen_try_replay.inc lacks: {want}"
+    );
+    assert_eq!(
+        b("idle, a replay's last slice into the finish"),
+        applies,
+        "the last slice of a replay that finishes"
+    );
+    for ends in [
+        "key, Aply ending a proof, nothing to bind",
+        "key, Aply ending a proof, an unknown to bind",
+    ] {
+        assert_eq!(b(ends), aply, "{ends}");
+    }
+    let slice = b("idle, a slice of a pending finish");
+    let want = format!(
+        "ti_finish's slice that lands {} bytes on the stub OS and {} on the reference OS",
+        slice.0, slice.1
+    );
+    assert!(
+        flat(FINISH).contains(&want),
+        "screen_try_finish.inc lacks: {want}"
     );
 }

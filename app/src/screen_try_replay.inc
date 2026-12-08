@@ -46,7 +46,8 @@
 ;           Destroys every register but IY.
 ;           Interrupts and ports as the caller had them; no OS call but the lookups. Stack, the stub's return address counted,
 ;           interrupts off: a slice that applies a step, a last one landing included, 34 bytes on the stub OS and 40 on the
-;           reference OS; one that closes by a hypothesis and lands 26 and 40.
+;           reference OS; one that closes by a hypothesis and lands 26 and 40. The last slice of a replay that goes into the finish
+;           (ty_finish) is as deep as one that applies a step.
 ; ty_phase  In: A = the log's step count, IX = the workspace. Out: A = TYF_REPLAY or TYF_MARK. Destroys BC DE HL.
 ; ty_late   In: A = the log's step count, IX = the workspace, C = the bytes of the goal the replay lands on. Out: A as ty_phase,
 ;           for the estimate and the draw of that goal at 82 units a byte. Destroys BC DE HL.
