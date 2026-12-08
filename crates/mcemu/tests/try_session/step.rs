@@ -290,9 +290,9 @@ const FOLLOWING: Account = Account::new(1_300, 1_300, 0);
 /// (7,543 in the enter of screen.rs) and 5 more, not split.
 /// What the finish adds to a Use that ends a proof with no unknown to bind: eg_finish's setup and recheck and the second
 /// log screen write, less the crossings of the two calls.
-const FINISH_NOTHING_TO_BIND: i32 = 6_826 - 2 * CROSSING as i32;
+const FINISH_NOTHING_TO_BIND: i32 = 6_936 - 2 * CROSSING as i32;
 const STUB_ACCOUNTS: [Account; 8] = [
-    Account::new(96_168, 104_846, 8)
+    Account::new(96_168, 104_956, 8)
         .moved(TREE_ENTER)
         .moved(FINISH_NOTHING_TO_BIND)
         .left(455),
@@ -311,7 +311,7 @@ const STUB_ACCOUNTS: [Account; 8] = [
     Account::new(21_842, 21_842, 0),
 ];
 const REAL_ACCOUNTS: [Account; 8] = [
-    Account::new(102_052, 110_730, 8)
+    Account::new(102_052, 110_840, 8)
         .moved(TREE_ENTER)
         .moved(FINISH_NOTHING_TO_BIND)
         .left(455),
