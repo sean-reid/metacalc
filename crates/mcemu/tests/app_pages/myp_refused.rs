@@ -111,7 +111,7 @@ fn a_listed_proof_whose_finish_is_refused_opens_without_its_last_group(real: boo
                 );
                 let cut_goal = log[11];
 
-                closed_and_back(&mut w, cut_goal, &what, true, false);
+                closed_and_back(&mut w, cut_goal, &what, true, false, true, &label_of(n));
                 same_log(&mut w, n, &format!("{what}: the notice closed"));
                 let kept = model_bytes(&w).expect("the model keeps the cut proof");
                 assert_eq!(usize::from(kept[12]), full - 1, "{what}: the model's cut");
