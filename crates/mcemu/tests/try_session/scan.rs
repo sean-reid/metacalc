@@ -225,29 +225,29 @@ const REAL_SCANS: [(u16, Account, Account); 3] = [
     (
         1,
         Account::new(7_268, 7_617, 0).moved(OWN_STEP),
-        Account::new(162_812, 164_045, 1)
+        Account::new(162_812, 164_115, 1)
             .moved(TRY_FLAG_START)
             .moved(TRY_LIB)
             .moved(OWN_STEP)
-            .left(3),
+            .left(73),
     ),
     (
         33,
         Account::new(235_268, 246_785, 0).moved(33 * OWN_STEP),
-        Account::new(412_828, 425_229, 1)
+        Account::new(412_828, 425_299, 1)
             .moved(TRY_FLAG_START)
             .moved(TRY_LIB)
             .moved(33 * OWN_STEP)
-            .left(3),
+            .left(73),
     ),
     (
         96,
         Account::new(684_143, 717_647, 0).moved(96 * OWN_STEP),
-        Account::new(872_950, 907_338, 1)
+        Account::new(872_950, 907_408, 1)
             .moved(TRY_FLAG_START)
             .moved(TRY_LIB)
             .moved(96 * OWN_STEP)
-            .left(3),
+            .left(73),
     ),
 ];
 

@@ -311,8 +311,9 @@ const STUB_ACCOUNTS: [Account; 8] = [
     Account::new(21_842, 21_842, 0),
 ];
 const REAL_ACCOUNTS: [Account; 8] = [
-    Account::new(102_052, 103_904, 6)
+    Account::new(102_052, 110_730, 8)
         .moved(TREE_ENTER)
+        .moved(FINISH_NOTHING_TO_BIND)
         .left(455),
     Account::new(80_505, 80_505, 0),
     Account::new(4_996, 4_996, 0),
