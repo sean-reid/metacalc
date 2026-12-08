@@ -70,7 +70,7 @@
 ;   lib_open          in:  A = flash page of chunk 0; DE = scratch of 256 bytes in bank B, used
 ;                          until the call returns, clear of the state block
 ;                     out: A = status, 2 for a scratch that is not allowed. Checks the magic, the length against the pages there
-;                          are, the counts, the directory's place and alignment, and every
+;                          are, the counts, the directory's place (inside the length) and alignment, and every
 ;                          symbol's typecode, and builds the symbol index. It does not check the
 ;                          CRC-32. A symbol name of 255 bytes is refused. The reader is closed
 ;                          until this returns 0.

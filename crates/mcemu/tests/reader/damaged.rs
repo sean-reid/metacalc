@@ -2,8 +2,8 @@ use crate::secrig::*;
 use crate::sections::*;
 use crate::support::*;
 use mcpack::library::{
-    CANDIDATE_ORDER, ENTRY_LEN, GLYPHS, HEADER_LEN, KINDS, SHAPES, TITLES, TRAILER_LEN, TREES,
-    crc32, decode, pack_kernel,
+    CANDIDATE_ORDER, ENTRY_LEN, GLYPHS, HEADER_LEN, KINDS, MAGIC, SHAPES, TITLES, TRAILER_LEN,
+    TREES, crc32, decode, pack_kernel,
 };
 
 pub fn reseal(bytes: &mut [u8]) {
@@ -481,4 +481,35 @@ fn a_hostile_byte_in_the_trailer_or_table_never_opens_for_the_reader_what_the_de
         "{agreed} agree at open, {lazy} the reader refuses at the first lookup it fails, {exempt} a shapes length grown into the {padding} bytes of padding"
     );
     assert!(exempt > 0 && lazy > 0 && agreed > 0);
+}
+
+/// A bare header: no symbols, `count` assertions, directory at `dir`, `length` bytes in all.
+fn bare(length: usize, count: u16, dir: u32) -> Vec<u8> {
+    let mut bytes = vec![0; length];
+    bytes[..4].copy_from_slice(MAGIC);
+    bytes[14..16].copy_from_slice(&count.to_le_bytes());
+    put32(&mut bytes, 16, dir);
+    reseal(&mut bytes);
+    bytes
+}
+
+#[test]
+fn a_directory_past_the_length_is_refused_however_its_end_wraps() {
+    let cases: Vec<(&str, Vec<u8>, u8)> = vec![
+        ("count 1, dir FFFFFC", bare(20, 1, 0xFF_FFFC), ST_BAD),
+        ("count 9, dir FFFFFC", bare(0x40, 9, 0xFF_FFFC), ST_BAD),
+        ("dir one word past the length", bare(23, 1, 24), ST_BAD),
+        ("dir at the length", bare(24, 0, 24), ST_OK),
+    ];
+    for (name, bytes, want) in cases {
+        let (_, status, host) = both(&bytes);
+        let mut rig = Rig::with_image(WITH_KERNEL);
+        rig.load(&bytes);
+        let kernel = rig.kernel_init() == 0;
+        assert_eq!(
+            (status, host, kernel),
+            (want, want == ST_OK, want == ST_OK),
+            "{name}"
+        );
+    }
 }

@@ -105,6 +105,11 @@ lo_magic_loop:
 	ld de,lr_tr
 	call lr_cmp24
 	jp c,lo_bad
+	ld hl,(lr_tr)
+	ld a,(lr_tr+2)
+	ld de,lr_dir
+	call lr_cmp24
+	jp c,lo_bad
 	ld hl,(lr_count)
 	xor a
 	add hl,hl
