@@ -279,6 +279,10 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
 /// is fixed and not the median now), and the account of its exact window. A window that draws a goal holding an
 /// unknown has main's ellipsis row in its main figure and the goal's draw in `left`; one that does not has the
 /// builder's saving, a negative `left`.
+/// Try on a saved proof moved by 177 T-states in sample 98 (3 steps) and by 36,915 in sample 147 (grpinva, 45 steps: a long
+/// replay that lands on an open goal and runs no finish), both in `left`. Sample 98's 177 are the open's 86, the first call's
+/// 24 and the idle calls' 19 each, to within 10. In sample 147 the finish flag's test after each condition in
+/// eg_dv and eg_declared's call, which every step of a replay pays, is part of it and the rest is not placed.
 /// The Hyps key of sample 5 and the Undo of sample 112 cost 37 T-states less than main's figures. A flat profile of
 /// sample 5's window by routine differs from main's in lw_seek alone, 2,133 against 2,170. 37 is what lw_seek takes
 /// when the offset lies below the window's base (220) over when the window holds it (183), so one seek of the window
@@ -311,26 +315,26 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         1,
         98,
-        Account::new(859_399, 920_912, 14, 15)
+        Account::new(859_399, 921_089, 14, 15)
             .moved(2 * SHORTER_COPY + BLANK_THIRD_KEY)
             .table(10_695)
             .z80(1_661)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(47_261),
+            .left(47_438),
     ),
     (
         1,
         147,
-        Account::new(13_211_714, 13_514_406, 54, 247)
+        Account::new(13_211_714, 13_551_321, 54, 247)
             .moved(3 * SHORTER_COPY + BLANK_THIRD_KEY)
             .table(79_593)
             .z80(16_319)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(4 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(194_757),
+            .left(231_672),
     ),
     (
         2,
