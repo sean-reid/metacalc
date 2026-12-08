@@ -111,7 +111,7 @@ fn take(w: &mut Walker, lib: &Lib, c: &Close) {
         goal,
         "{what}: the goal the step closes is on screen"
     );
-    use_hyp(w, c.hyp, ENTER, Key::Enter);
+    crate::try_finish::use_hyp_to_end(w, c.hyp, lib.label(n), &what);
     assert_eq!(w.list.run.top_kind(), KIND_TRY, "{what}");
     let (_, log) = appvar(w, &name).expect("the log");
     let steps = usize::from(u16::from_le_bytes([log[12], log[13]]));
