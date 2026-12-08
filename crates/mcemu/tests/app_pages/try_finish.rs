@@ -2,6 +2,7 @@
 //! then the model's frame, CLEAR leaves a saved proof that finishes when it is opened again, and what the finish leaves
 //! unbound is drawn as not valid. Each body runs on the stub OS and, ignored, on the reference OS.
 
+use crate::app::TRY_PAGE;
 use crate::checkrig::WAIT;
 use crate::list_rig::Lister;
 use crate::shellrig::*;
@@ -300,8 +301,24 @@ fn clear_leaves_a_proof_whose_reopen_finishes(real: bool, moment: Moment) {
     w.list.log.push(Key::F4);
     let want = w.list.shown();
     tap(&mut w.list, F4);
-    let phases = to_settled(&mut w.list, &want, &label, &format!("{moment:?}: the reopen"));
-    assert!(phases.contains(&FINISHING), "{moment:?}: the reopen finishes in slices: {phases:?}");
+    let what = format!("{moment:?}: the reopen");
+    let list = &mut w.list;
+    let mut seen = Vec::new();
+    while seen.last() != Some(&MARKED) {
+        assert!(seen.len() < 4, "{what}: no mark");
+        list.run.reach_blit();
+        let phase = live_frame_of(list)[PHASE];
+        if phase == MARKED {
+            list.run.shell.expect_idle_frame();
+        }
+        let frame = list.run.pass_blit();
+        same_frame(&what, &frame, &pending_titled(&label, phase == MARKED));
+        seen.push(phase);
+    }
+    list.run.run_to_on(TRY_PAGE, "ti_finish", WAIT);
+    assert_eq!(live_frame_of(list)[PHASE], FINISHING, "{what}: the replay's end runs the finish in idle slices");
+    let rest = to_settled(list, &want, &label, &what);
+    assert_eq!(rest, [SETTLED], "{what}: nothing is drawn between the mark and the end");
     let log = log_of(&mut w, n);
     assert_eq!(log[..after.len()], after[..], "{moment:?}: the reopen saves what the model does");
     same_log(&mut w, n, "the reopen");
