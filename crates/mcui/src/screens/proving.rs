@@ -208,8 +208,19 @@ impl Proving {
     ) -> Nav {
         let (goal, after) = match step(&mut self.editor) {
             Ok(moved) => moved,
-            Err(why) => return Nav::push(Notice::screen(title, &[why])),
+            Err(why) => {
+                if why == TOO_MANY_UNKNOWNS {
+                    self.land(self.snap.goal, None);
+                }
+                return Nav::push(Notice::screen(title, &[why]));
+            }
         };
+        self.land(goal, after);
+        Nav::Stay
+    }
+
+    /// Shows what the session holds on the Candidates view, as Undo leaves it: the cursors at the top and the list filling.
+    fn land(&mut self, goal: Option<GoalId>, after: Option<GoalId>) {
         self.snap = self.editor.snap(goal, after);
         self.filling = self.model.lagging.then_some((0, false));
         self.saved.bytes = self.editor.save(self.snap.goal);
@@ -222,7 +233,6 @@ impl Proving {
         if self.view == View::Tree {
             self.open_tree();
         }
-        Nav::Stay
     }
 
     fn apply(&mut self) -> Nav {

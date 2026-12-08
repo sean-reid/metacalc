@@ -4,11 +4,12 @@
 mod support;
 
 use mcedit::{Catalog, Trial};
+use mcglyph::Bitmap;
 use mcpack::mm::{self, Grammar};
 use mcui::Key::*;
 use mcui::{RestoreError, SavedProof, Ui};
-use support::kit::{aply, at, forged, kept, notice, pack, says, try_open};
-use support::{check_frame, ui_over};
+use support::kit::{aply, at, forged, kept, notice, pack, says, select, try_open};
+use support::{check_frame, press, ui_over};
 
 const DAMAGED: Result<(), RestoreError> =
     Err(RestoreError::Unreadable("the saved proof is damaged"));
@@ -186,4 +187,66 @@ fn every_other_replay_failure_still_says_damaged() {
         let mut ui = ui_over(library.clone(), &[], &[]);
         assert_eq!(ui.restore_proof(proof), DAMAGED, "{why}");
     }
+}
+
+/// Presses `key` on a proof whose step is refused by the finish, and returns the screen once the notice is closed.
+fn refused_by_the_finish(ui: &mut Ui, key: mcui::Key, title: &str) -> Bitmap {
+    let depth = ui.depth();
+    ui.press_settled(key);
+    assert_eq!((notice(ui), ui.depth()), (title.into(), depth + 1));
+    assert!(says(&ui.frame(), "Too many unknowns are left"));
+    ui.press_settled(Clear);
+    assert_eq!(ui.depth(), depth);
+    ui.frame()
+}
+
+#[test]
+fn an_apply_refused_by_the_finish_lands_where_undo_does() {
+    let library = pack(&source());
+    let mut ui = ui_over(library.clone(), &[], &[]);
+    try_open(&mut ui, "tn");
+    aply(&mut ui, "ax");
+    press(&mut ui, &[Up; 40]);
+    select(&mut ui, "axv");
+    let on = at(&ui).candidate;
+    let want = {
+        let mut top = ui_over(library, &[], &[]);
+        try_open(&mut top, "tn");
+        aply(&mut top, "ax");
+        press(&mut top, &[Up; 40]);
+        assert_ne!(at(&top).candidate, on, "the cursor was off the top row");
+        top.frame()
+    };
+    let kept_before = kept(&ui);
+    let frame = refused_by_the_finish(&mut ui, F1, "Apply");
+    assert!(
+        frame == want,
+        "the Candidates view with the cursor at the top"
+    );
+    assert_eq!(kept(&ui), kept_before);
+    assert_eq!(at(&ui).steps, 1);
+}
+
+#[test]
+fn a_use_refused_by_the_finish_lands_on_the_candidates_view_with_the_cursor_at_the_top() {
+    let library = pack(&source());
+    let mut ui = ui_over(library.clone(), &[], &[]);
+    try_open(&mut ui, "tc");
+    aply(&mut ui, "axw");
+    aply(&mut ui, "axv");
+    let want = {
+        let mut top = ui_over(library, &[], &[]);
+        try_open(&mut top, "tc");
+        aply(&mut top, "axw");
+        aply(&mut top, "axv");
+        top.frame()
+    };
+    ui.press_settled(F2);
+    assert_eq!(at(&ui).view, mcui::View::Hyps);
+    let frame = refused_by_the_finish(&mut ui, F1, "Use");
+    assert_eq!(at(&ui).view, mcui::View::Candidates);
+    assert!(
+        frame == want,
+        "the screen after the step before, as Undo shows it"
+    );
 }
