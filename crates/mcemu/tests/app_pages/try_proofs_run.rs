@@ -70,6 +70,11 @@ pub struct Played {
     pub ellipsis: usize,
     pub finished: usize,
     pub not_valid: usize,
+    /// Of the finishes: the last steps that ended in the key's own direct run, and those that went pending.
+    pub direct: usize,
+    pub pending: usize,
+    /// The closed proofs reopened from the saved bytes of a step past the list, whose finish went pending.
+    pub reopen_pending: usize,
     /// The steps the model refuses and the notice says so: the text, the theorem and the cause.
     pub refused: Vec<(String, String, String)>,
     /// A refused step whose assertion is not in the list, so no key takes it.
@@ -87,6 +92,17 @@ struct Ctx<'a> {
     rules: &'a Rules<'a>,
     played: Played,
     aplies: usize,
+}
+
+impl Played {
+    /// The frames a last step drew: pending when the finish ran in idle slices.
+    fn ended(&mut self, phases: &[u8]) {
+        if phases.contains(&crate::try_finish::FINISHING) {
+            self.pending += 1;
+        } else {
+            self.direct += 1;
+        }
+    }
 }
 
 type Rows = Vec<(String, usize, Option<char>)>;
@@ -266,7 +282,13 @@ fn cursor_to(w: &mut Walker, row: usize, label: &str, here: &str) {
 
 /// Aply with the cursor set through the frame's bytes to `row`: the screen still shows the cursor on the first row, so the
 /// model takes its keys once the app has taken Aply and the frame it draws is compared with the model's after them.
-fn aply_set(w: &mut Walker, row: usize, label: &str, here: &str, ends: Option<&str>) {
+fn aply_set(
+    w: &mut Walker,
+    row: usize,
+    label: &str,
+    here: &str,
+    ends: Option<&str>,
+) -> Option<Vec<u8>> {
     let (_, page) = at_of(w);
     let list = &mut w.list;
     let (before, depth, blits) = (list.shown(), list.ui.depth(), list.run.blits());
@@ -300,8 +322,7 @@ fn aply_set(w: &mut Walker, row: usize, label: &str, here: &str, ends: Option<&s
     let want = list.shown();
     assert_ne!(want, before, "{here}: Aply draws");
     if let Some(title) = ends {
-        crate::try_finish::to_settled(list, &want, title, here);
-        return;
+        return Some(crate::try_finish::to_settled(list, &want, title, here));
     }
     list.run.shell.expect_model(before, want.clone());
     let drawn = list.run.next_blit();
@@ -316,6 +337,7 @@ fn aply_set(w: &mut Walker, row: usize, label: &str, here: &str, ends: Option<&s
     assert_eq!(list.run.blits(), blits + 1, "{here}: the blits");
     assert_eq!(list.run.depth(), list.ui.depth(), "{here}: depth");
     assert_eq!(list.ui.depth(), depth, "{here}: the screen");
+    None
 }
 
 /// The log in the AppVar is the model's saved form and the driver's, and the goal on screen is the next.
@@ -372,7 +394,8 @@ fn aply_soon(w: &mut Walker, ctx: &mut Ctx, row: usize, here: &str, ends: Option
         list.ui.press(Key::Enter);
         list.log.push(Key::Enter);
         let want = list.shown();
-        crate::try_finish::to_settled(list, &want, title, here);
+        let phases = crate::try_finish::to_settled(list, &want, title, here);
+        ctx.played.ended(&phases);
         return true;
     }
     let (drew, _, _) = key_while_filling(w, &mut now, ENTER, Key::Enter);
@@ -381,7 +404,7 @@ fn aply_soon(w: &mut Walker, ctx: &mut Ctx, row: usize, here: &str, ends: Option
 }
 
 /// CLEAR, the saved proof planted as the driver has it after the step, and Try on it.
-fn restore(w: &mut Walker, ctx: &Ctx, plan: &Plan, i: usize, here: &str) {
+fn restore(w: &mut Walker, ctx: &mut Ctx, plan: &Plan, i: usize, here: &str) {
     let n = plan.number;
     assert!(w.key(CLEAR, Key::Clear), "{here}: CLEAR leaves");
     assert_eq!(w.list.run.top_kind(), KIND_THEOREM, "{here}");
@@ -402,12 +425,14 @@ fn restore(w: &mut Walker, ctx: &Ctx, plan: &Plan, i: usize, here: &str) {
     w.list.log.push(Key::F4);
     let want = w.list.shown();
     w.tap(F4);
-    settled_phases_of(
+    let closed = plan.moves[i].after[11] == 0xFE;
+    let phases = reopened(
         w,
-        &want,
+        (&want, &plan.label, closed),
+        ctx.lib,
         &format!("{here}: Try on the saved proof"),
-        &labels(ctx.lib),
     );
+    ctx.played.reopen_pending += usize::from(phases.contains(&crate::try_finish::FINISHING));
     assert_eq!(w.list.run.top_kind(), KIND_TRY, "{here}");
     let goal = plan.moves[i].after[11];
     assert_eq!(
@@ -415,6 +440,20 @@ fn restore(w: &mut Walker, ctx: &Ctx, plan: &Plan, i: usize, here: &str) {
         if goal == 0xFE { 0xFF } else { goal },
         "{here}"
     );
+}
+
+/// The frames of a reopen to the settled one. A closed proof (header FEh) finishes after its replay, and a long finish goes
+/// pending, which the scan of a goal's candidates does not follow.
+pub fn reopened(
+    w: &mut Walker,
+    (want, label, closed): (&[u8], &str, bool),
+    lib: &Lib,
+    what: &str,
+) -> Vec<u8> {
+    if closed {
+        return crate::try_finish::to_settled(&mut w.list, want, label, what);
+    }
+    settled_phases_of(w, want, what, &labels(lib)).1
 }
 
 fn play(w: &mut Walker, ctx: &mut Ctx, plan: &Plan, keyed: bool) {
@@ -434,7 +473,10 @@ fn play(w: &mut Walker, ctx: &mut Ctx, plan: &Plan, keyed: bool) {
             Do::Use(hyp) => {
                 settle_list(w, ctx, &here, &rows);
                 match ends {
-                    Some(title) => crate::try_finish::use_hyp_to_end(w, *hyp, title, &here),
+                    Some(title) => {
+                        let phases = crate::try_finish::use_hyp_to_end(w, *hyp, title, &here);
+                        ctx.played.ended(&phases);
+                    }
                     None => use_hyp(w, *hyp, ENTER, Key::Enter),
                 }
                 ctx.played.by_use += 1;
@@ -462,12 +504,21 @@ fn play(w: &mut Walker, ctx: &mut Ctx, plan: &Plan, keyed: bool) {
                         cursor_to(w, row, label, &here);
                         match ends {
                             Some(title) => {
-                                crate::try_finish::finish_key(w, ENTER, Key::Enter, title, &here);
+                                let phases = crate::try_finish::finish_key(
+                                    w,
+                                    ENTER,
+                                    Key::Enter,
+                                    title,
+                                    &here,
+                                );
+                                ctx.played.ended(&phases);
                             }
                             None => assert!(w.key(ENTER, Key::Enter), "{here}: Aply draws"),
                         }
                     } else {
-                        aply_set(w, row, label, &here, ends);
+                        if let Some(phases) = aply_set(w, row, label, &here, ends) {
+                            ctx.played.ended(&phases);
+                        }
                     }
                     ctx.played.set += usize::from(!by_keys);
                 }

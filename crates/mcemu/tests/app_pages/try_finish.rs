@@ -19,12 +19,12 @@ use mcui::{Key, SavedProof};
 
 /// The phase byte of the frame while a finish runs in idle slices.
 pub const FINISHING: u8 = 5;
-const V_FSTATE: usize = 23;
+pub const V_FSTATE: usize = 23;
 const V_SPENT: usize = 48;
 const V_FASSIGN: usize = 51;
 const V_STATE: usize = 16;
 const EG_LIVE: u8 = 0xA5;
-const FS_RECHECK: u8 = 3;
+pub const FS_RECHECK: u8 = 3;
 
 /// Follows the blits of the top Try frame to the settled one: each frame before it is the title with the mark, and the
 /// phases only go up. Returns the phases of the frames drawn, the last SETTLED, whose frame is `want`.
@@ -83,12 +83,12 @@ pub fn finish_key(w: &mut Walker, scan: u8, key: Key, label: &str, what: &str) -
 
 /// The Hyps view's row `hyp` used, as `use_hyp` does, the frames of the finish the last step may start followed to the settled one.
 #[track_caller]
-pub fn use_hyp_to_end(w: &mut Walker, hyp: usize, label: &str, what: &str) {
+pub fn use_hyp_to_end(w: &mut Walker, hyp: usize, label: &str, what: &str) -> Vec<u8> {
     assert!(w.key(F2, Key::F2), "the Hyps view");
     for _ in 0..hyp {
         assert!(w.key(DOWN, Key::Down));
     }
-    finish_key(w, ENTER, Key::Enter, label, what);
+    finish_key(w, ENTER, Key::Enter, label, what)
 }
 
 /// Writes `frame` as OUTDIR/`name`.png when MC_SHOTS_DIR names OUTDIR, with the encoder of mcemu-shots, 4 pixels to the LCD
@@ -111,7 +111,7 @@ fn log_of(w: &mut Walker, n: usize) -> Vec<u8> {
     appvar(w, &log_name(n)).expect("the log").1
 }
 
-fn work_byte(w: &mut Walker, at: usize) -> u8 {
+pub fn work_byte(w: &mut Walker, at: usize) -> u8 {
     appvar(w, "MCWORK").expect("the workspace").1[at]
 }
 
@@ -143,6 +143,13 @@ pub fn at_last(real: bool, name: &str) -> (Walker, Plan, String) {
         .into_iter()
         .find(|p| p.label == name)
         .unwrap_or_else(|| panic!("ring has {name}"));
+    let (w, label) = at_last_of(real, &sweep, &plan);
+    (w, plan, label)
+}
+
+/// `at_last` for a plan of `sweep` already in hand.
+pub fn at_last_of(real: bool, sweep: &Sweep, plan: &Plan) -> (Walker, String) {
+    let name = plan.label.as_str();
     let last = plan.moves.len() - 1;
     let prefix = plan.moves[last - 1].after.clone();
     assert_eq!(
@@ -180,7 +187,7 @@ pub fn at_last(real: bool, name: &str) -> (Walker, Plan, String) {
         }
         Do::Aply(row) => crate::try_aply::cursor_to(&mut w, row),
     }
-    (w, plan, label)
+    (w, label)
 }
 
 /// One idle call of the app's Try screen, run to its end.
