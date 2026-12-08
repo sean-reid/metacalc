@@ -39,7 +39,12 @@ ty_finish:
 	jr z, tyi_cut
 tyi_ended:
 	or a
-	jp nz, ti_bad
+	jr z, tyi_done
+	cp EG_SEARCH
+	jp z, tyi_over
+	cp EG_TOO_LARGE
+	jp z, tyi_over
+	jp ti_bad
 tyi_done:
 	ld a, b
 	or a
@@ -167,4 +172,34 @@ tye_line:
 	or a
 	sbc hl, de
 	ccf
+	ret
+
+tyi_over:
+	call tyu_why
+	ld hl, (TY_LOG)
+	ld de, TS_STEPS
+	add hl, de
+	ld e, (hl)
+	ld d, 0
+	ld h, d
+	ld l, e
+	add hl, hl
+	add hl, de
+	ld de, (TY_LOG)
+	add hl, de
+	ld de, EG_LOG_HEADER - 1
+	add hl, de
+	bit 6, (hl)
+	jr nz, tyi_titled
+	ld a, c
+	add a, TYT_APPLY_SHIFT
+	cp TYT_SEARCH + TYT_APPLY_SHIFT
+	jr nz, tyi_apply
+	ld a, TYT_SEARCH_A
+tyi_apply:
+	ld c, a
+tyi_titled:
+	call tyu_push
+	call tyk_undo
+	ld a, SCR_PUSH
 	ret

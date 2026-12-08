@@ -56,6 +56,7 @@ try_titles:
 	.dw try_t_use, try_t_use, try_t_use, try_t_use
 	.dw try_prove, try_prove, try_prove, try_prove
 	.dw try_t_apply, try_t_apply, try_t_apply, try_t_apply, try_t_apply, try_t_apply, try_t_apply
+	.dw try_t_use, try_t_apply
 try_lines:
 	.dw try_axiom, tb_blank, tb_blank, try_large1, try_large2, tb_blank, try_syntax1, try_syntax2, tb_blank
 	.dw try_memory, tb_blank, tb_blank, try_damaged1, try_damaged2, tb_blank
@@ -66,3 +67,4 @@ try_lines:
 	.dw try_failed1, try_failed2, try_failed3
 	.dw try_nomatch, tb_blank, tb_blank, try_distinct1, try_distinct2, tb_blank, try_big, tb_blank, tb_blank, try_refused, tb_blank, tb_blank
 	.dw try_notknown, tb_blank, tb_blank, try_unchecked1, try_unchecked2, tb_blank, try_barred, tb_blank, tb_blank
+	.dw try_search1, try_search2, tb_blank, try_search1, try_search2, tb_blank

@@ -19,7 +19,7 @@ const BIG: &str = "Its proof is too large";
 /// the notices the screen draws itself, which another path builds: 11 and 13 (the library has changed, another theorem) are
 /// pinned in try_open.rs by the open_refused tests, 12 (Sixteen proofs are kept) by its limit tests, and 14 (a theorem that
 /// failed its check) by try_marks_rig.rs's REFUSED and try_refuse.rs, each against the model's notice.
-const NOTICES: [(u8, &str, &str); 18] = [
+const NOTICES: [(u8, &str, &str); 20] = [
     (0, "Prove", "an axiom has no proof"),
     (1, "Prove", "its statement is too large"),
     (2, "Prove", "it proves a syntax statement"),
@@ -38,6 +38,8 @@ const NOTICES: [(u8, &str, &str); 18] = [
     (19, "Apply", "Not known yet"),
     (20, "Apply", "It has not been checked"),
     (21, "Apply", "It failed its check"),
+    (22, "Use", "Too many unknowns are left"),
+    (23, "Apply", "Too many unknowns are left"),
 ];
 
 fn every_notice_is_the_models(real: bool) {

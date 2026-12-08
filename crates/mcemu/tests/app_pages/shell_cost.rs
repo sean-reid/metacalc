@@ -84,7 +84,7 @@ const WARM_STAGE: u32 = 120;
 /// 6,928 is the measured use of the Try page before the finish, which adds 1,154 bytes to the kernel page (1,147 with
 /// no library), 159 to the data page and 273 to the Try page.
 const PAGES_PLAIN: [u32; 5] = [3_308, 14_779, 14_291, 12_385, 788];
-const PAGES_LIBRARY: [u32; 5] = [15_447, 14_779, 14_850, 13_337, 7_201];
+const PAGES_LIBRARY: [u32; 5] = [15_447, 14_779, 14_850, 13_337, 7_310];
 
 /// Clears the staging tag, so that the next draw copies its screen's strings.
 pub fn go_cold(app: &mut App) {

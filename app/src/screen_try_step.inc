@@ -117,6 +117,9 @@ tyu_why:
 	ld c, TYT_BIG
 	cp EG_TOO_LARGE
 	ret z
+	ld c, TYT_SEARCH
+	cp EG_SEARCH
+	ret z
 tyu_other:
 	ld c, TYT_REFUSED
 	ret
