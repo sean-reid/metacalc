@@ -275,6 +275,9 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
     }
 }
 
+/// Try on a new proof calls ts_count once: 7,226 T-states over the ring table's three entries, where main's walk cost 6,254.
+const TS_COUNT_WALK: i32 = 7_226 - 6_254;
+
 /// The series, the sample (as `figures` printed it for the median and the worst when main was measured, so the number
 /// is fixed and not the median now), and the account of its exact window. A window that draws a goal holding an
 /// unknown has main's ellipsis row in its main figure and the goal's draw in `left`; one that does not has the
@@ -297,25 +300,27 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         0,
         33,
-        Account::new(590_439, 633_746, 9, 11)
+        Account::new(590_439, 633_746 + TS_COUNT_WALK as u32, 9, 11)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(6_045)
             .z80(611)
             .moved(order::DRAW)
             .moved(3 * SHAPE_NODE)
             .moved(ARITY_COPY)
+            .moved(TS_COUNT_WALK)
             .left(35_721),
     ),
     (
         0,
         148,
-        Account::new(2_009_232, 2_120_769, 9, 30)
+        Account::new(2_009_232, 2_120_769 + TS_COUNT_WALK as u32, 9, 30)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(6_045)
             .z80(611)
             .moved(order::DRAW)
             .moved(36 * SHAPE_NODE)
             .moved(ARITY_COPY)
+            .moved(TS_COUNT_WALK)
             .left(100_354),
     ),
     (
