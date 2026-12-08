@@ -433,7 +433,7 @@ fn clear_recheck_real() {
 }
 
 /// What an auto power down does to the app's RAM: the LCD's pixels land over saveSScreen.
-fn power_wipe(w: &mut Walker) {
+pub fn power_wipe(w: &mut Walker) {
     let shell = &mut w.list.run.shell;
     shell.finish_frame();
     let pixels = shell.lcd_bytes();
@@ -512,7 +512,7 @@ fn stuck_number() -> usize {
 }
 
 /// The stuck proof's screen after its last step: the frame, with the model's "Not valid yet".
-fn stuck_not_valid(real: bool) -> (Walker, Vec<u8>) {
+pub fn stuck_not_valid(real: bool) -> (Walker, Vec<u8>) {
     let n = stuck_number();
     let mut w = opened(stuck_built(), real, n);
     assert!(w.key(F4, Key::F4), "Try draws");

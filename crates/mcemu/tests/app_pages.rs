@@ -682,6 +682,8 @@ mod try_unchecked_cost;
 mod try_undo_bad;
 #[path = "app_pages/try_use.rs"]
 mod try_use;
+#[path = "app_pages/try_verdict.rs"]
+mod try_verdict;
 #[path = "app_pages/try_views.rs"]
 mod try_views;
 #[path = "app_pages/try_wake.rs"]
