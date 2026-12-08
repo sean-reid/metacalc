@@ -318,14 +318,14 @@ const REAL_ACCOUNTS: [Account; 8] = [
     Account::new(80_505, 80_505, 0),
     Account::new(4_996, 4_996, 0),
     Account::new(665, 665, 0),
-    Account::new(112_799, 113_507, 3)
+    Account::new(112_799, 113_586, 3)
         .moved(TREE_DRAW)
         .moved(SHORTER_COPY)
-        .left(51),
-    Account::new(95_718, 107_550, 4)
+        .left(130),
+    Account::new(95_718, 107_568, 4)
         .moved(ARITY_COPY)
         .moved(TREE_UNDO + TREE_LAND)
-        .left(7_548),
+        .left(7_566),
     Account::new(85_040, 85_064, 0).moved(TREE_CLEAR),
     Account::new(84_801, 84_801, 0),
 ];
