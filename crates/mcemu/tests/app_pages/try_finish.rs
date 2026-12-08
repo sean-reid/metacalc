@@ -254,46 +254,14 @@ fn long_sbth_stub() {
     long_finish_shows_the_mark_and_ends_on_the_models_frame(false, "sbth");
 }
 
-const KEYS: [(u8, Key); 10] = [
-    (ENTER, Key::Enter),
-    (F1, Key::F1),
-    (F2, Key::F2),
-    (F3, Key::F3),
-    (F4, Key::F4),
-    (F5, Key::F5),
-    (UP, Key::Up),
-    (DOWN, Key::Down),
-    (LEFT, Key::Left),
-    (RIGHT, Key::Right),
-];
-
 fn only_clear_acts_while_the_finish_runs(real: bool, name: &str) {
     let (mut w, plan, label) = at_last(real, name);
     let n = plan.number;
     let want = start_finish(&mut w, &label);
     idle_call(&mut w);
-    let (frame, blits) = (live_frame_of(&mut w.list), w.list.run.blits());
     let held = log_of(&mut w, n);
     assert_eq!(held[11], 0xFF, "the header says unfinished");
-    let mut pressed = 0;
-    for &(scan, key) in &KEYS {
-        let list = &mut w.list;
-        if live_frame_of(list)[PHASE] != FINISHING {
-            break;
-        }
-        let scans = list.run.scr_keys();
-        tap(list, scan);
-        assert_eq!(list.run.scr_keys(), scans + 1, "{key:?} reached scr_key");
-        list.run.run(150_000);
-        assert_eq!(
-            live_frame_of(list),
-            frame,
-            "{name}: {key:?} changes no frame byte"
-        );
-        assert_eq!(list.run.blits(), blits, "{name}: {key:?} draws nothing");
-        pressed += 1;
-    }
-    println!("{name}: {pressed} keys pressed while the finish ran");
+    let pressed = crate::try_keys_pending::keys_change_nothing(&mut w, n, name);
     assert!(
         pressed >= 5,
         "{name}: the finish outlasted only {pressed} keys"

@@ -606,6 +606,8 @@ mod try_interrupt_keys;
 mod try_interrupt_watch;
 #[path = "app_pages/try_key_cost.rs"]
 mod try_key_cost;
+#[path = "app_pages/try_keys_pending.rs"]
+mod try_keys_pending;
 #[path = "app_pages/try_limits.rs"]
 mod try_limits;
 #[path = "app_pages/try_mark.rs"]

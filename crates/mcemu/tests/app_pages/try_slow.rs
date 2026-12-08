@@ -21,17 +21,17 @@ pub fn built() -> &'static Built {
     BUILT.get_or_init(|| around("try-slow", &crate::fixture::custom(&statements(12))))
 }
 
-fn idle_call(w: &mut Walker) {
+pub fn idle_call(w: &mut Walker) {
     w.list.run.run_to("try_idle_far", WAIT);
     w.list.run.m().resume(1);
 }
 
-fn log_of(w: &mut Walker, n: usize) -> Vec<u8> {
+pub fn log_of(w: &mut Walker, n: usize) -> Vec<u8> {
     appvar(w, &log_name(n)).expect("the log").1
 }
 
 /// Enter on the last step for the model, a tap for the app, the first blit passed: the title with the mark.
-fn start_finish(w: &mut Walker, label: &str) -> Vec<u8> {
+pub fn start_finish(w: &mut Walker, label: &str) -> Vec<u8> {
     let list = &mut w.list;
     follow_scan(list, "before the last step");
     list.ui.press(Key::Enter);
