@@ -648,17 +648,17 @@ fn use_and_undo_cost_what_they_print() {
     }
 }
 
-const USE: Account = Account::new(288_334, 290_084, 9, 7)
+const USE: Account = Account::new(288_334, 296_957, 11, 7)
     .moved(SHORTER_COPY)
     .table(2_132)
     .moved(order::ENTER + order::DRAW)
-    .left(-2_436);
-const UNDO: Account = Account::new(285_293, 310_199, 8, 7)
+    .left(3_941);
+const UNDO: Account = Account::new(285_293, 310_217, 8, 7)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
     .table(3_198)
     .moved(ARITY_COPY)
     .moved(order::UNDO + order::LAND_VIEW + order::DRAW)
-    .left(21_265);
+    .left(21_283);
 const CLEAR_STEP: Account = Account::new(314_514, 324_288, 0, 7)
     .table(9_830)
     .moved(order::CLEAR)
