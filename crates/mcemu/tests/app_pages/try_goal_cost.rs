@@ -318,6 +318,7 @@ fn the_ring_replay_of_tfrlem5_at_step_63_lands_on_an_open_goal_and_runs_no_finis
 /// 2,434,902 by 3,198 (one more entry in the OS's symbol table for each lookup, create and delete in the window).
 /// The fixture's median replay (two unknowns) moved from 428,828 to 428,881 (+53, in `left`, 42,597 to 42,650): ty_finish
 /// zeroes bytes 10 and 11 of a key's frame before its first call, which tyi_key did after the finish.
+/// Ring's median Use moved from 499,477 to 499,511 (+34, in `left`), as the fixture's did.
 /// The worst replay (192 bytes) moved from 14,370,933 to 14,371,252 (+319, in `left`), the median ring replay from 983,749 to
 /// 984,052 (+303) and the fixture's uses by 34 each (to 379,142 and 608,089). With the branch's changes to this path taken out
 /// together (the finish's tests in try_facts, tyu_land, tyu_logged, te_opened, try_idle and try_draw_pending, ty_finish's
@@ -395,17 +396,17 @@ const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
             .left(48_555 + 31_981 + 4_068),
     ),
 ];
-const RING_USES: [u32; 3] = [499_477, 1_804_525, 2_433_234];
+const RING_USES: [u32; 3] = [499_511, 1_804_525, 2_433_234];
 const RING_USES_EXACT: [(usize, Account); 2] = [
     (
         56,
-        Account::new(457_408, 499_477, 12, 10)
+        Account::new(457_408, 499_511, 12, 10)
             .table(3_198)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .moved(order::ENTER + order::DRAW)
             .moved(3 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(37_288),
+            .left(37_322),
     ),
     (
         63,
