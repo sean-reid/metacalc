@@ -243,8 +243,12 @@ fn a_use_refused_by_the_finish_lands_on_the_candidates_view_with_the_cursor_at_t
     };
     ui.press_settled(F2);
     assert_eq!(at(&ui).view, mcui::View::Hyps);
+    let kept_before = kept(&ui);
+    assert_eq!(at(&ui).steps, 2);
     let frame = refused_by_the_finish(&mut ui, F1, "Use");
     assert_eq!(at(&ui).view, mcui::View::Candidates);
+    assert_eq!(kept(&ui), kept_before, "the kept proof is as it was");
+    assert_eq!(at(&ui).steps, 2, "the steps are the two before the Use");
     assert!(
         frame == want,
         "the screen after the step before, as Undo shows it"

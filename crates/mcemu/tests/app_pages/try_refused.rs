@@ -202,6 +202,7 @@ pub fn closed_and_back(
     modeled: bool,
     hyps: bool,
     replayed: bool,
+    label: &str,
 ) {
     let list = &mut w.list;
     if modeled {
@@ -238,7 +239,7 @@ pub fn closed_and_back(
         same_frame(
             &format!("{what}: pending frame, phase {phase}"),
             &frame,
-            &pending_titled(&label_of(n_of(&live)), phase == MARKED),
+            &pending_titled(label, phase == MARKED),
         );
     }
     assert_eq!(phases.last(), Some(&SETTLED), "{what}: settled");
@@ -263,10 +264,6 @@ pub fn closed_and_back(
     assert_eq!(list.run.depth(), list.ui.depth(), "{what}: depth");
     assert_eq!(w.frame()[FRAME_GOAL], goal, "{what}: the goal is back");
     println!("{what}: frames after the notice {phases:?}");
-}
-
-fn n_of(live: &[u8]) -> usize {
-    usize::from(live[2]) | usize::from(live[3]) << 8
 }
 
 fn the_key_that_ends_the_proof_is_refused_and_taken_back(real: bool, step: Step) {
@@ -307,6 +304,7 @@ fn the_key_that_ends_the_proof_is_refused_and_taken_back(real: bool, step: Step)
         true,
         matches!(step, Step::Use),
         false,
+        &label,
     );
     assert_eq!(
         model_bytes(&w).expect("kept"),
@@ -431,7 +429,15 @@ fn a_reopened_proof_whose_finish_is_refused(real: bool, step: Step) {
         &format!("reopen-{}-notice", step.title().to_lowercase()),
         &w.list.run.frame(),
     );
-    closed_and_back(&mut w, goal, &format!("{step:?} reopen"), true, false, true);
+    closed_and_back(
+        &mut w,
+        goal,
+        &format!("{step:?} reopen"),
+        true,
+        false,
+        true,
+        &label,
+    );
     same_log(&mut w, n, "the reopen, notice closed");
 }
 
@@ -505,6 +511,7 @@ fn a_finish_past_the_visit_cap_is_refused_and_taken_back(real: bool, step: Step)
         false,
         matches!(step, Step::Use),
         false,
+        &label,
     );
     assert_eq!(
         model_bytes(&w).expect("kept"),

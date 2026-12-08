@@ -75,6 +75,7 @@ fn a_key_in_the_refusing_slice_reaches_only_the_notice(real: bool, step: Step) {
         true,
         false,
         false,
+        &label,
     );
     assert_eq!(
         model_bytes(&w).expect("kept"),

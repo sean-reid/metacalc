@@ -31,11 +31,14 @@ fn built() -> &'static Built {
 
 /// The idle calls the scan needs, then Aply of `ax` with the cursor set on its row: the key's result.
 fn aply(c: &mut Caller, at: u16, n: u16, ax: &str) -> Back {
+    let mut scanned = false;
     for _ in 0..10_000 {
         if !carry(&off(c, "try_idle_far", 0xA5, at)) {
+            scanned = true;
             break;
         }
     }
+    assert!(scanned, "the scan of the goal ends");
     let ax = number_in(&source(), ax);
     let (work, _) = bases(c, n);
     let block = c
