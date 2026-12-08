@@ -4,7 +4,7 @@
 //! frame. Each body runs on the stub OS and, ignored, on the reference OS. The variables are compared before and after through
 //! myp_snap.rs, and the frames with the model's, or with a model built over the variables as they are after the change.
 
-use crate::myp_del_shell::{key, on_proofs, quiet};
+use crate::myp_del_watch::{key, on_proofs, quiet};
 use crate::myp_open::Var;
 use crate::myp_shots_rig::*;
 use crate::myp_snap::{only_gone, same, snap};

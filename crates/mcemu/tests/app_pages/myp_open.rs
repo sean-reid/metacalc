@@ -4,6 +4,8 @@
 //! same bytes planted. Each body runs on the stub OS.
 
 use crate::list_rig::Lister;
+use crate::myp_del_shell::snapped;
+use crate::myp_snap::same;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_open::{header, plant};
@@ -114,7 +116,7 @@ fn on_proofs_real(
     w.list.run.shell.forget_model();
     w.tap(DOWN);
     w.list.ui.press(Key::Down);
-    crate::myp_del_shell::quiet(&mut w);
+    crate::myp_del_watch::quiet(&mut w);
     for var in vars {
         plant_var(&mut w, var, true);
         w.list.ui.plant_proof(var.0 as u16, var.1.clone(), var.2);
@@ -122,7 +124,7 @@ fn on_proofs_real(
     for (name, bytes) in extra {
         plant(&mut w, name, bytes);
     }
-    crate::myp_del_shell::key(&mut w, F1, Key::F1);
+    crate::myp_del_watch::key(&mut w, F1, Key::F1);
     assert!(matches!(w.list.ui.state(), State::MyProofs { .. }));
     assert_eq!(w.list.run.top_kind(), KIND_MYPROOFS);
     w
@@ -197,26 +199,10 @@ pub fn back(w: &mut Walker, what: &str) {
     assert_eq!(w.list.run.top_kind(), KIND_MYPROOFS, "{what}: the list");
 }
 
-/// What the stub OS's archive holds: the pages archived variables are written to.
-pub fn flash(w: &mut Walker) -> Vec<u8> {
-    if w.list.run.real {
-        return Vec::new();
-    }
-    let page = 0x50;
-    (page..page + 2)
-        .flat_map(|p| w.list.run.m().read_flash(p, 0, 0x4000))
-        .collect()
-}
-
 #[track_caller]
 pub fn ts_flag(w: &mut Walker) -> u8 {
     let at = w.list.run.shell.app.label("ts_flag");
     w.list.run.shell.app.peek(at, 1)[0]
-}
-
-/// The variables of the OS, unless one is archived, which the walk cannot read.
-fn variables_of(w: &mut Walker, archived: bool) -> Option<crate::try_screen::Vars> {
-    (!archived).then(|| variables(w))
 }
 
 /// How many times the app enters Try while `scan` is tapped and the frame it draws settles: the entry of the Try screen's
@@ -316,7 +302,7 @@ fn a_row_that_is_not_sound_in_ram_or_is_archived_shows_its_notice_and_pushes_no_
         for (scan, key) in KEYS {
             let what = format!("{name} by {scan:02X}");
             let mut w = on_proofs(real, std::slice::from_ref(&var));
-            let (before, archive) = (variables_of(&mut w, var.2), flash(&mut w));
+            let before = snapped(&mut w, var.2);
             let tries = enters_try(&mut w, scan, key);
             assert_eq!(tries, 0, "{what}: Try is never entered");
             assert!(
@@ -326,10 +312,7 @@ fn a_row_that_is_not_sound_in_ram_or_is_archived_shows_its_notice_and_pushes_no_
             assert_eq!(w.list.run.depth(), 3, "{what}: the notice over the list");
             assert_eq!(ts_flag(&mut w), 0, "{what}: no session");
             back(&mut w, &what);
-            assert_eq!(flash(&mut w), archive, "{what}: the archive");
-            if let Some(before) = before {
-                same_vars(&what, &variables(&mut w), &before);
-            }
+            same(&what, &snapped(&mut w, var.2), &before);
         }
     }
 }

@@ -78,9 +78,18 @@ pub fn only_gone(what: &str, now: &Snap, before: &Snap, name: &str) {
         before.vars.0.len(),
         "{what}: the variable was held"
     );
+    let named = |v: &[(u8, Vec<u8>, Vec<u8>)]| -> Vec<(u8, Vec<u8>)> {
+        v.iter().map(|v| (v.0, v.1.clone())).collect()
+    };
     assert_eq!(
-        now.vars.0, held,
-        "{what}: every other variable is as it was"
+        named(&now.vars.0),
+        named(&held),
+        "{what}: the variables by type and name"
+    );
+    same_vars(
+        &format!("{what}: every other variable is as it was"),
+        &(now.vars.0.clone(), 0),
+        &(held, 0),
     );
     assert_eq!(now.flash, before.flash, "{what}: the archive");
     assert_eq!(now.session, before.session, "{what}: the session bytes");

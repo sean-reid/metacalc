@@ -1,116 +1,40 @@
-//! Del on the My proofs screen through the real shell and its key wait: the notices, the question and every key in it, a
-//! key held, ts_delete's entry watched across the keys, and the counts after a delete. Each body runs on the stub OS and,
-//! ignored, on the reference OS; the frames are the model's and the variables are compared before and after.
+//! Del on the My proofs screen through the real shell and its key wait: the notices, the question and every key in it, a key
+//! held, the OS's bounce rule on a second F5, which variable a Yes deletes, and the counts after a delete. Each body runs on
+//! the stub OS and, ignored, on the reference OS; the frames are the model's and every variable, the symbol table and the
+//! archive are compared before and after (myp_snap.rs). The keys that must never reach a delete are in myp_del_keys.rs.
 
-use crate::app::TRY_PAGE;
-use crate::myp_open::{Var, flash};
+use crate::keys::PROBES;
+pub use crate::myp_del_watch::{key, on_proofs, quiet};
+use crate::myp_del_watch::{key_watching, probe_watching};
+use crate::myp_open::Var;
 use crate::myp_shots_rig::*;
+use crate::myp_snap::{Snap, only_gone, same, snap};
 use crate::shellrig::*;
 use crate::theorem_rig::*;
-use crate::try_screen::{Vars, same_vars, variables};
+use crate::try_screen::variables;
+use crate::try_use::log_name;
 use crate::ui_support::same_frame;
-use mcui::{Key, State};
+use mcui::Key;
 
-/// The app on the My proofs screen over `vars`, the cursor on the first row.
-pub fn on_proofs(real: bool, vars: &[Var]) -> Walker {
-    let mut w = start_on(real);
-    w.list.run.run(w.gap);
-    w.list.run.shell.forget_model();
-    w.tap(DOWN);
-    w.list.ui.press(Key::Down);
-    quiet(&mut w);
-    for var in vars {
-        put(&mut w, var);
-    }
-    key(&mut w, F1, Key::F1);
-    assert!(matches!(w.list.ui.state(), State::MyProofs { .. }));
-    assert_eq!(w.list.run.top_kind(), KIND_MYPROOFS);
-    w
-}
-
-/// Runs until the frame has not changed for four stretches, then tells the model the scan is done.
-pub fn quiet(w: &mut Walker) {
-    let (mut last, mut same) = (w.list.run.frame(), 0);
-    for _ in 0..400 {
-        w.list.run.run(600_000);
-        let now = w.list.run.frame();
-        same = if now == last { same + 1 } else { 0 };
-        last = now;
-        if same == 4 {
-            break;
-        }
-    }
-    assert_eq!(same, 4, "the screen never settled");
-    if let Some((_, true, _)) = crate::try_pending::scan_state(&mut w.list) {
-        w.list.ui.set_filling(None);
-    }
-}
-
-/// `scan` on the app and `k` on the model, the frame then the model's. Returns how many blits the key drew and how many
-/// times the app entered `watch`, a label of a page, while it ran on.
-fn key_watching(w: &mut Walker, scan: u8, k: Key, watch: Option<(u8, &str)>) -> (u16, usize) {
-    w.list.run.run(w.gap);
-    w.list.run.shell.forget_model();
-    let (blits, mut hits) = (w.list.run.blits(), 0);
-    let at = watch.map(|(page, label)| (page, w.list.run.shell.app.label(label)));
-    w.tap(scan);
-    w.list.ui.press(k);
-    w.list.log.push(k);
-    for _ in 0..4 {
-        let m = w.list.run.m();
-        let start = m.clock();
-        while let Some((page, at)) = at.filter(|_| m.clock().wrapping_sub(start) < 300_000) {
-            hits += usize::from(m.run_to(page, at, 300_000) == mcemu::Reached::Target);
-        }
-        if at.is_none() {
-            w.list.run.run(300_000);
-        }
-    }
-    quiet(w);
-    same_frame(
-        &format!("after {scan:02X}"),
-        &w.list.run.frame(),
-        &w.list.shown(),
-    );
+/// A snapshot with something in it: variables, a symbol table, and the archive when `archived` rows were planted.
+pub fn snapped(w: &mut Walker, archived: bool) -> Snap {
+    let s = snap(w);
+    assert!(!s.vars.0.is_empty(), "the snapshot holds variables");
+    assert!(!s.table.is_empty(), "the snapshot holds the symbol table");
     assert_eq!(
-        w.list.run.depth(),
-        w.list.ui.depth(),
-        "after {scan:02X}: depth"
+        !s.flash.is_empty(),
+        archived,
+        "the snapshot holds the archive"
     );
-    (w.list.run.blits() - blits, hits)
-}
-
-pub fn key(w: &mut Walker, scan: u8, k: Key) -> u16 {
-    key_watching(w, scan, k, None).0
-}
-
-/// What a call must leave alone: the variables in RAM unless one is archived, and the stub's archive.
-struct Snap(Option<Vars>, Vec<u8>);
-
-fn snap(w: &mut Walker, archived: bool) -> Snap {
-    let real = w.list.run.real;
-    Snap(
-        (!archived).then(|| variables(w)),
-        if real { Vec::new() } else { flash(w) },
-    )
-}
-
-#[track_caller]
-fn same(what: &str, w: &mut Walker, before: &Snap, archived: bool) {
-    let now = snap(w, archived);
-    assert_eq!(now.1, before.1, "{what}: the archive");
-    if let (Some(a), Some(b)) = (&now.0, &before.0) {
-        same_vars(what, a, b);
-    }
+    s
 }
 
 fn count(w: &mut Walker) -> usize {
     variables(w).0.len()
 }
 
-fn both(body: fn(bool)) {
-    body(false);
-}
+/// The OS ignores a key pressed again within about 42 ms of its release: 252,000 T-states at 6 MHz.
+const OS_GAP: u32 = 252_000;
 
 fn del_on_an_archived_or_a_foreign_row_gives_its_notice_and_changes_nothing(real: bool) {
     for (var, name) in [
@@ -119,26 +43,29 @@ fn del_on_an_archived_or_a_foreign_row_gives_its_notice_and_changes_nothing(real
     ] {
         let archived = var.2;
         let mut w = on_proofs(real, &[var]);
-        let before = snap(&mut w, archived);
-        assert_eq!(
-            key(&mut w, F5, Key::F5),
-            1,
-            "{name}: the notice is one blit"
-        );
+        let before = snapped(&mut w, archived);
+        let (blits, hits) = key_watching(&mut w, F5, Key::F5);
+        assert_eq!(blits, 1, "{name}: the notice is one blit");
+        assert_eq!(hits, [0, 0], "{name}: no delete is entered");
         assert_eq!(w.list.run.depth(), 3, "{name}: the notice over the list");
+        same(
+            &format!("{name}: the notice"),
+            &snapped(&mut w, archived),
+            &before,
+        );
         assert_eq!(
             key(&mut w, CLEAR, Key::Clear),
             1,
             "{name}: back to the list"
         );
         assert_eq!(w.list.run.top_kind(), KIND_MYPROOFS);
-        same(name, &mut w, &before, archived);
+        same(name, &snapped(&mut w, archived), &before);
     }
 }
 
 fn the_question_is_not_answered_by_a_key_held_and_every_key_but_f1_leaves_it_or_stays(real: bool) {
     let mut w = on_proofs(real, &[sound("tp1", 3), sound("tp2", 3)]);
-    let before = snap(&mut w, false);
+    let before = snapped(&mut w, false);
     let list = w.list.run.frame();
     w.list.run.press(F5);
     w.list.ui.press(Key::F5);
@@ -152,92 +79,102 @@ fn the_question_is_not_answered_by_a_key_held_and_every_key_but_f1_leaves_it_or_
         w.list.ui.depth(),
         "F5 held: the question"
     );
-    same("F5 held", &mut w, &before, false);
+    same("F5 held", &snapped(&mut w, false), &before);
 
-    let stay = [
-        (UP, Key::Up),
-        (DOWN, Key::Down),
-        (LEFT, Key::Left),
-        (RIGHT, Key::Right),
-        (F2, Key::F2),
-        (F3, Key::F3),
-        (F4, Key::F4),
-        (LETTER, Key::Letter('A')),
-    ];
     let question = w.list.run.frame();
-    for (scan, k) in stay {
-        assert_eq!(key(&mut w, scan, k), 0, "{scan:02X}: nothing blitted");
-        assert_eq!(
-            w.list.run.frame(),
-            question,
-            "{scan:02X}: the question stays"
-        );
-        same("stay", &mut w, &before, false);
-    }
-    for (scan, k) in [(F5, Key::F5), (ENTER, Key::Enter), (CLEAR, Key::Clear)] {
-        assert_eq!(key(&mut w, scan, k), 1, "{scan:02X}: No draws the list");
-        assert_eq!(w.list.run.frame(), list, "{scan:02X}: the list");
-        same("no", &mut w, &before, false);
-        key(&mut w, F5, Key::F5);
-        assert_eq!(w.list.run.frame(), question, "asked again");
+    let no = ["f5", "enter", "clear"];
+    for probe in PROBES.iter().filter(|p| p.name != "f1") {
+        let (blits, hits) = probe_watching(&mut w, probe, "in the question");
+        assert_eq!(hits, [0, 0], "{}: no delete is entered", probe.name);
+        same(probe.name, &snapped(&mut w, false), &before);
+        if no.contains(&probe.name) {
+            assert_eq!(blits, 1, "{}: No draws the list", probe.name);
+            assert_eq!(w.list.run.frame(), list, "{}: the list", probe.name);
+            key(&mut w, F5, Key::F5);
+            assert_eq!(w.list.run.frame(), question, "{}: asked again", probe.name);
+        } else {
+            assert_eq!(blits, 0, "{}: nothing blitted", probe.name);
+            assert_eq!(
+                w.list.run.frame(),
+                question,
+                "{}: the question stays",
+                probe.name
+            );
+        }
     }
 }
 
-fn ts_delete_is_entered_only_from_the_questions_f1(real: bool) {
-    let watch = Some((TRY_PAGE, "ts_delete"));
+/// F1 in the question enters ts_delete and the OS's delete once each, and the variable it names goes and no other: copies of
+/// its bytes under the neighbouring numbers stay.
+fn yes_deletes_the_variable_asked_about_and_no_copy_of_its_bytes_beside_it(real: bool) {
+    let target = sound("tp2", 3);
+    let (lower, upper) = (number("tp1"), number("tp3"));
+    assert_eq!((lower + 1, upper), (target.0, target.0 + 1), "neighbours");
     let rows = [
-        one_step(),
-        sound("tp1", 2),
-        sound("tp2", 2).archived(),
-        foreign("tp3"),
+        Var(lower, target.1.clone(), false),
+        target.clone(),
+        Var(upper, target.1.clone(), false),
+        sound("tp9", 2),
     ];
     let mut w = on_proofs(real, &rows);
-    let list_keys = [
-        (DOWN, Key::Down),
-        (UP, Key::Up),
-        (LEFT, Key::Left),
-        (RIGHT, Key::Right),
-        (F2, Key::F2),
-        (F3, Key::F3),
-        (F4, Key::F4),
-        (LETTER, Key::Letter('A')),
-    ];
-    for (scan, k) in list_keys {
+    assert_eq!(
+        key(&mut w, F5, Key::F5),
+        1,
+        "the question about the first sound row, ahead of the copies, which are not sound under another number"
+    );
+    let before = snapped(&mut w, false);
+    let held = count(&mut w);
+    let (_, hits) = key_watching(&mut w, F1, Key::F1);
+    assert_eq!(hits, [1, 1], "F1 enters ts_delete and the OS's delete once");
+    let name = log_name(target.0);
+    let after = snapped(&mut w, false);
+    only_gone("Yes", &after, &before, &name);
+    assert_eq!(count(&mut w), held - 1, "the variable is gone");
+    let find = |s: &Snap, n: usize| {
+        let name = log_name(n);
+        s.vars
+            .0
+            .iter()
+            .find(|v| v.1.iter().rev().eq(name.as_bytes()))
+            .cloned()
+    };
+    assert!(find(&after, target.0).is_none(), "{name} is gone");
+    for n in [lower, upper] {
+        let copy = find(&after, n).unwrap_or_else(|| panic!("{} is gone", log_name(n)));
         assert_eq!(
-            key_watching(&mut w, scan, k, watch).1,
-            0,
-            "{scan:02X} in the list"
+            copy.2[..target.1.len()],
+            target.1[..],
+            "{} holds its bytes",
+            log_name(n)
         );
     }
-    for (scan, k) in [(ENTER, Key::Enter), (F1, Key::F1)] {
+}
+
+/// A byte of the proof changes between the question and F1: the notice is the model's, ts_delete is entered once and the OS's
+/// delete never, and nothing else changes.
+fn yes_after_a_change_gives_the_not_deleted_notice_and_deletes_nothing(real: bool) {
+    for at in [3usize, 14, 15] {
+        let target = sound("tp1", 3);
+        let name = log_name(target.0);
+        let mut w = on_proofs(real, &[target.clone(), sound("tp2", 1)]);
+        key(&mut w, F5, Key::F5);
+        let (data, bytes) = crate::try_use::appvar(&mut w, &name).expect("the proof is there");
+        assert_eq!(bytes, target.1, "the variable holds what was planted");
+        let mut changed = bytes.clone();
+        changed[at] ^= 1;
+        w.list.run.m().load_ram(data + 2, &changed);
+        w.list.ui.plant_proof(target.0 as u16, changed, false);
+        let before = snapped(&mut w, false);
+        let (blits, hits) = key_watching(&mut w, F1, Key::F1);
+        assert_eq!(blits, 1, "byte {at}: the notice is one blit");
         assert_eq!(
-            key_watching(&mut w, scan, k, watch).1,
-            0,
-            "Open by {scan:02X}"
+            hits,
+            [1, 0],
+            "byte {at}: ts_delete refuses before the OS's delete"
         );
-        assert!(key(&mut w, CLEAR, Key::Clear) > 0, "back from Try");
+        assert_eq!(w.list.run.depth(), 3, "byte {at}: the notice over the list");
+        same(&format!("byte {at}"), &snapped(&mut w, false), &before);
     }
-    for name in ["the second row", "the third row", "the fourth row"] {
-        key(&mut w, DOWN, Key::Down);
-        let (_, hits) = key_watching(&mut w, F5, Key::F5, watch);
-        assert_eq!(hits, 0, "Del on {name} asks or gives a notice");
-        for (scan, k) in [(F2, Key::F2), (UP, Key::Up), (LETTER, Key::Letter('A'))] {
-            assert_eq!(
-                key_watching(&mut w, scan, k, watch).1,
-                0,
-                "{name}: {scan:02X}"
-            );
-        }
-        let (_, hits) = key_watching(&mut w, CLEAR, Key::Clear, watch);
-        assert_eq!(hits, 0, "{name}: CLEAR");
-    }
-    assert_eq!(w.list.run.top_kind(), KIND_MYPROOFS);
-    let mut w2 = on_proofs(real, &[sound("tp1", 2)]);
-    key(&mut w2, F5, Key::F5);
-    let held = count(&mut w2);
-    let (_, hits) = key_watching(&mut w2, F1, Key::F1, watch);
-    assert_eq!(hits, 1, "F1 in the question enters ts_delete once");
-    assert_eq!(count(&mut w2), held - 1, "the variable is gone");
 }
 
 fn the_count_on_libraries_after_a_delete_is_the_models(real: bool) {
@@ -255,9 +192,49 @@ fn the_count_on_libraries_after_a_delete_is_the_models(real: bool) {
     assert_ne!(libraries, three, "the count on Libraries changed");
 }
 
+/// F5 twice on the reference OS: `wait` T-states after the first press's release the second one comes. Inside the OS's gap
+/// the scan does not see it and the question stays; after it the scan sees it, it is No, and the list is back. Nothing is
+/// deleted either way. Returns the gap used.
+fn f5_twice(wait: u32) -> u32 {
+    let mut w = on_proofs(true, &[sound("tp1", 3)]);
+    let before = snapped(&mut w, false);
+    let list = w.list.run.frame();
+    w.list.run.run(w.gap);
+    w.list.run.shell.forget_model();
+    w.tap(F5);
+    w.list.ui.press(Key::F5);
+    let released = w.list.run.m().clock();
+    let keys = w.list.run.scr_keys();
+    let inside = wait < OS_GAP;
+    w.list.run.run(wait);
+    let gap = w.list.run.m().clock().wrapping_sub(released);
+    if inside {
+        w.list.run.allow_raw_press();
+        w.list.run.m().press_key(F5);
+        w.list.run.run(100_000);
+        w.list.run.m().release_key(F5);
+    } else {
+        w.tap(F5);
+        w.list.ui.press(Key::F5);
+    }
+    quiet(&mut w);
+    let seen = w.list.run.scr_keys() - keys;
+    if inside {
+        assert_eq!(seen, 0, "the OS took the second F5 for the first's bounce");
+        assert_ne!(w.list.run.frame(), list, "the question stays");
+    } else {
+        assert_eq!(seen, 1, "the scan saw the second F5");
+        assert_eq!(w.list.run.frame(), list, "No: the list is back");
+    }
+    same_frame("F5 twice", &w.list.run.frame(), &w.list.shown());
+    assert_eq!(w.list.run.depth(), w.list.ui.depth(), "the depth");
+    same("F5 twice", &snapped(&mut w, false), &before);
+    gap
+}
+
 #[test]
 fn myp_del_shell_notices() {
-    both(del_on_an_archived_or_a_foreign_row_gives_its_notice_and_changes_nothing);
+    del_on_an_archived_or_a_foreign_row_gives_its_notice_and_changes_nothing(false);
 }
 
 #[test]
@@ -268,7 +245,7 @@ fn on_the_reference_os_myp_del_shell_notices() {
 
 #[test]
 fn myp_del_shell_question_keys() {
-    both(the_question_is_not_answered_by_a_key_held_and_every_key_but_f1_leaves_it_or_stays);
+    the_question_is_not_answered_by_a_key_held_and_every_key_but_f1_leaves_it_or_stays(false);
 }
 
 #[test]
@@ -278,19 +255,30 @@ fn on_the_reference_os_myp_del_shell_question_keys() {
 }
 
 #[test]
-fn myp_del_shell_ts_delete_watch() {
-    both(ts_delete_is_entered_only_from_the_questions_f1);
+fn myp_del_shell_yes_names_the_variable() {
+    yes_deletes_the_variable_asked_about_and_no_copy_of_its_bytes_beside_it(false);
 }
 
 #[test]
 #[ignore = "needs the reference ROM image"]
-fn on_the_reference_os_myp_del_shell_ts_delete_watch() {
-    ts_delete_is_entered_only_from_the_questions_f1(true);
+fn on_the_reference_os_myp_del_shell_yes_names_the_variable() {
+    yes_deletes_the_variable_asked_about_and_no_copy_of_its_bytes_beside_it(true);
+}
+
+#[test]
+fn myp_del_shell_a_change_after_the_question() {
+    yes_after_a_change_gives_the_not_deleted_notice_and_deletes_nothing(false);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn on_the_reference_os_myp_del_shell_a_change_after_the_question() {
+    yes_after_a_change_gives_the_not_deleted_notice_and_deletes_nothing(true);
 }
 
 #[test]
 fn myp_del_shell_counts() {
-    both(the_count_on_libraries_after_a_delete_is_the_models);
+    the_count_on_libraries_after_a_delete_is_the_models(false);
 }
 
 #[test]
@@ -302,24 +290,19 @@ fn on_the_reference_os_myp_del_shell_counts() {
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn on_the_reference_os_f5_twice_inside_the_keys_gap_asks_once() {
-    let mut w = on_proofs(true, &[sound("tp1", 3)]);
-    let before = snap(&mut w, false);
-    w.list.run.run(w.gap);
-    w.list.run.shell.forget_model();
-    w.tap(F5);
-    w.list.ui.press(Key::F5);
-    let keys = w.list.run.scr_keys();
-    w.list.run.allow_raw_press();
-    w.list.run.m().press_key(F5);
-    w.list.run.run(100_000);
-    w.list.run.m().release_key(F5);
-    quiet(&mut w);
-    assert_eq!(
-        w.list.run.scr_keys(),
-        keys,
-        "the OS took the second F5 for the first's bounce"
+    let gap = f5_twice(100);
+    assert!(
+        gap < OS_GAP / 10,
+        "the second press came {gap} T-states after the release"
     );
-    same_frame("F5 twice", &w.list.run.frame(), &w.list.shown());
-    assert_eq!(w.list.run.depth(), w.list.ui.depth(), "the question");
-    same("F5 twice", &mut w, &before, false);
+}
+
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn on_the_reference_os_f5_twice_after_the_keys_gap_is_no() {
+    let gap = f5_twice(OS_GAP + 48_000);
+    assert!(
+        gap >= OS_GAP,
+        "the second press came {gap} T-states after the release"
+    );
 }

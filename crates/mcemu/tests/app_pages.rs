@@ -295,8 +295,14 @@ mod list_real_cost;
 mod list_rig;
 #[path = "app_pages/list_wait.rs"]
 mod list_wait;
+#[path = "app_pages/myp_count.rs"]
+mod myp_count;
+#[path = "app_pages/myp_del_keys.rs"]
+mod myp_del_keys;
 #[path = "app_pages/myp_del_shell.rs"]
 mod myp_del_shell;
+#[path = "app_pages/myp_del_watch.rs"]
+mod myp_del_watch;
 #[path = "app_pages/myp_open.rs"]
 mod myp_open;
 #[path = "app_pages/myp_open_cost.rs"]

@@ -67,6 +67,19 @@ pub fn variables(w: &mut Walker) -> Vars {
         let len = u16::from(b[0]);
         let name = m.read_ram(at - 6 - len, usize::from(len));
         let data = u16::from_le_bytes([b[3], b[2]]);
+        if b[1] != 0 {
+            let pages: Vec<u8> = [b[1], b[1] + 1]
+                .iter()
+                .flat_map(|&p| m.read_flash(p, 0, 0x4000))
+                .collect();
+            let from = usize::from(data - 0x4000) + 10 + name.len();
+            let size = usize::from(u16::from_le_bytes([pages[from], pages[from + 1]]));
+            let mut bytes = vec![b[1]];
+            bytes.extend_from_slice(&pages[from..from + 2 + size]);
+            out.push((b[6], name, bytes));
+            at -= 7 + len;
+            continue;
+        }
         let size = usize::from(word(m, data));
         let mut bytes = m.read_ram(data + 2, size);
         if name.iter().rev().eq(b"MCWORK") {

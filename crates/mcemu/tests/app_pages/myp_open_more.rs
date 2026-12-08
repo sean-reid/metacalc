@@ -1,7 +1,9 @@
 //! Open on the My proofs screen and Try from the theorem screen: the statement past the caps, TV_LARGE's place, a proof
 //! left at its open size, and an archived proof. Stub OS.
 
+use crate::myp_del_shell::snapped;
 use crate::myp_open::*;
+use crate::myp_snap::same;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_open::{header, plant};
@@ -119,7 +121,7 @@ fn try_on_an_archived_proof_says_unarchive_it_first_and_leaves_the_archive_alone
     w.list.run.shell.at_rest();
     archive_var(&mut w, &log_name(n), real);
     w.list.ui.plant_proof(n as u16, var.1.clone(), true);
-    let archive = flash(&mut w);
+    let before = snapped(&mut w, true);
     w.list.ui.press(Key::F4);
     w.list.log.push(Key::F4);
     let want = w.list.shown();
@@ -133,7 +135,10 @@ fn try_on_an_archived_proof_says_unarchive_it_first_and_leaves_the_archive_alone
     }
     same_frame("Unarchive it first", &last, &want);
     w.list.run.run(300_000);
-    assert_eq!(flash(&mut w), archive, "the archive");
+    let mut now = snapped(&mut w, true);
+    assert_ne!(now.session, before.session, "Try writes a session byte");
+    now.session = before.session.clone();
+    same("Unarchive it first", &now, &before);
     assert_eq!(w.list.run.top_kind(), 2, "the notice");
 }
 
@@ -145,7 +150,7 @@ fn try_on_an_axiom_whose_number_has_an_archived_variable_says_it_is_an_axiom(rea
     w.list.run.shell.at_rest();
     archive_var(&mut w, &log_name(n), real);
     w.list.ui.plant_proof(n as u16, bytes, true);
-    let archive = flash(&mut w);
+    let before = snapped(&mut w, true);
     w.list.ui.press(Key::F4);
     w.list.log.push(Key::F4);
     let want = w.list.shown();
@@ -158,7 +163,7 @@ fn try_on_an_axiom_whose_number_has_an_archived_variable_says_it_is_an_axiom(rea
         }
     }
     same_frame("an axiom", &last, &want);
-    assert_eq!(flash(&mut w), archive);
+    same("an axiom", &snapped(&mut w, true), &before);
 }
 
 fn try_on_a_foreign_variable_under_the_theorems_number_says_the_proof_is_damaged(real: bool) {
