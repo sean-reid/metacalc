@@ -8,6 +8,8 @@ mod state;
 pub use state::{HEAD, MAGIC, VarState, state_of};
 
 pub const MAX_KEPT: usize = 16;
+/// The most variables a count shows: the calculator counts in one byte and stops there.
+pub const MAX_COUNTED: usize = 255;
 
 /// One proof in progress: the library it is in and the bytes `mcedit::Trial::save` wrote.
 ///
@@ -210,9 +212,9 @@ impl Proofs {
         self.model
     }
 
-    /// The variables held, in any state.
+    /// The variables held, in any state, at most `MAX_COUNTED`.
     pub fn count(&self) -> usize {
-        self.held.len()
+        self.held.len().min(MAX_COUNTED)
     }
 
     /// Whether a proof of theorem `number` may be begun: a variable of that number exists, or

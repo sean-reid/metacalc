@@ -3,7 +3,7 @@ use super::{Ctx, Nav, Screen, State, proving::Proving, reveal, step};
 use crate::canvas::{CONTENT_ROWS, Canvas};
 use crate::edit::{ARCHIVED, DAMAGED, LIBRARY_CHANGED};
 use crate::key::Key;
-use crate::proofs::{Confirmed, Listed, MAX_KEPT, VarState};
+use crate::proofs::{Confirmed, Listed, MAX_COUNTED, MAX_KEPT, VarState};
 
 /// The labels of the five keys.
 pub(crate) const KEYS: [&str; 5] = ["Open", "", "", "", "Del"];
@@ -16,7 +16,7 @@ pub(crate) const NOT_DELETED: &str = "Not deleted, it has changed";
 /// What the notices say of a variable that is not a saved proof.
 pub(crate) const NOT_A_PROOF: &str = "Not a proof, use the memory menu";
 
-/// Rows the list holds at most; the title still counts every variable.
+/// Rows the list holds at most; the title still counts every variable, up to `MAX_COUNTED`.
 const LISTED: usize = 32;
 
 /// The saved proofs the calculator holds, one row each, and the question before one is deleted.
@@ -76,7 +76,7 @@ impl MyProofs {
     /// that variable is gone, and the first row shown moved as little as it can.
     pub(crate) fn rebuild(&mut self, ctx: &Ctx) {
         let mut rows = ctx.proofs.listing(ctx.libs);
-        self.count = rows.len();
+        self.count = rows.len().min(MAX_COUNTED);
         rows.truncate(LISTED);
         self.rows = rows;
         let last = self.rows.len().saturating_sub(1);
