@@ -11,7 +11,8 @@
 ;            done or 3 calls have spent 384 visits; over it, or after that, the frame is TYF_FINISH. A frame that was a
 ;            replay's TYF_REPLAY goes to TYF_FINISH with the title's patch, which puts the mark up (SCR_REDRAW, carry set); one
 ;            that was TYF_MARK goes on as it is (SCR_STAY, carry set); a key's frame is drawn whole (SCR_REDRAW);
-;            EG_SEARCH or EG_TOO_LARGE: tyi_over, the notice of the model's refusal and the step taken back (SCR_PUSH);
+;            EG_SEARCH or EG_TOO_LARGE: tyi_over, the notice and the step taken back (SCR_PUSH); EG_SEARCH is the model's refusal,
+;            EG_TOO_LARGE the engine's own cap;
 ;            any other status (a failure of the reader): ti_bad (screen_try_replay.inc), the notice "the saved proof is damaged".
 ; ti_bad finds bytes 10 and 11 as follows, from every way into it in the finish: from the first call of ty_finish and from the
 ; second and third of its direct run, a key's frame is TYF_READY and holds 0 and 0, so the log is kept with the steps it has; a
@@ -23,8 +24,8 @@
 ; ti_finish, in try_idle for a frame at TYF_FINISH, calls eg_finish with A = 0 and a budget of 128 once, and answers a
 ; replay slice's way: SCR_STAY with carry set while it is cut, ti_bad for a status that is not EG_SEARCH or EG_TOO_LARGE,
 ; tyi_over for those two, else the landing. The pending frame draws the title with its mark and calls no engine entry, so
-; only eg_finish runs between two slices; only CLEAR acts. Between two calls of the key's direct run only eg_unbound runs,
-; which writes nothing.
+; only eg_finish runs between two slices; only CLEAR acts. Between two calls of a direct run (in the key, or in a replay's last
+; slice) only eg_unbound runs, which writes nothing; between two idle slices no entry runs.
 ; Stack, the stub's return address counted, interrupts off: ti_finish's slice that lands 26 bytes on the stub OS and 40 on the reference
 ; OS; a slice that is cut makes the same calls and no landing, and is no deeper. A refused finish adds tyk_undo's calls to
 ; ty_finish's: Aply's key 32 and 46, Use's key 28 and 42, ti_finish's slice 34 and 42 and a replay's last slice 34 and 42.
@@ -33,7 +34,9 @@
 ;           says a close by a hypothesis ("Use") or an apply ("Apply"), and EG_SEARCH has the text of its own. The push is made
 ;           first, then tyk_undo takes the step back: eg_restore when a copy is valid and the frame lands on the goal the
 ;           step began on, else eg_undo, which leaves the frame at TYF_REPLAY with the session fresh to replay. SCR_PUSH
-;           replaces the answer tyk_undo gives. Destroys every register but IY. Interrupts and ports as the caller had them.
+;           replaces the answer tyk_undo gives. When tyk_undo ends in tyu_nothing (eg_undo's start refused by the reader),
+;           "Nothing to undo" lies over the titled notice and the frame is not at TYF_REPLAY. Destroys every register but IY.
+;           Interrupts and ports as the caller had them.
 ;           Stack as the line above.
 ; tyi_estimate  In: TY_BASE, B = the unknowns left unbound. Out: carry set when the finish is over the line. Destroys every
 ;            register but IY.

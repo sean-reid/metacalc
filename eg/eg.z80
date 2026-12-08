@@ -26,8 +26,8 @@
 ; workspace byte while it does.
 ;
 ; The Try screen (app/src/screen_try_finish.inc) is the finish's caller: eg_finish with A = 1 and a budget of 128 once a step or
-; a replay leaves no goal open, then slices of 128 from its idle calls. Between two calls only eg_unbound runs (the key's direct run
-; of up to 3 calls, which writes nothing) or no entry at all.
+; a replay leaves no goal open, then slices of 128 from its idle calls. Between two calls of a direct run (in the key, or in a
+; replay's last slice) only eg_unbound runs, which writes nothing; between two idle slices no entry runs.
 ; The finish's state. V_FSTATE (23) is 0 with no finish in progress, 1 for one at the head of its search, 2 for one cut
 ; in the middle of a check and 3 for one in its recheck. V_FACT (86) is 1 only while eg_finish runs: eg_dv then counts its
 ; visits against the budget and cuts between two conditions, and eg_declared also looks at the dummy pairs. V_FIN (94) is
