@@ -87,6 +87,22 @@ pub fn use_hyp_to_end(w: &mut Walker, hyp: usize, label: &str, what: &str) {
     finish_key(w, ENTER, Key::Enter, label, what);
 }
 
+/// Writes `frame` as OUTDIR/`name`.png when MC_SHOTS_DIR names OUTDIR, with the encoder of mcemu-shots, 4 pixels to the LCD
+/// pixel.
+fn capture(name: &str, frame: &[u8]) {
+    let Some(dir) = std::env::var_os("MC_SHOTS_DIR") else {
+        return;
+    };
+    let mut bitmap = mcglyph::Bitmap::new(96, 64);
+    for y in 0..64 {
+        for x in 0..96 {
+            bitmap.set(x, y, frame[y * 12 + x / 8] & (0x80 >> (x % 8)) != 0);
+        }
+    }
+    let path = std::path::Path::new(&dir).join(format!("{name}.png"));
+    std::fs::write(path, mcglyph::png::encode(&bitmap, 4)).expect("the capture is written");
+}
+
 fn log_of(w: &mut Walker, n: usize) -> Vec<u8> {
     appvar(w, &log_name(n)).expect("the log").1
 }
@@ -156,7 +172,9 @@ fn start_finish(w: &mut Walker, label: &str) -> Vec<u8> {
     tap(list, ENTER);
     list.run.reach_blit();
     assert_eq!(live_frame_of(list)[PHASE], FINISHING, "the finish is pending");
-    same_frame("the pending frame", &list.run.pass_blit(), &pending_titled(label, true));
+    let frame = list.run.pass_blit();
+    same_frame("the pending frame", &frame, &pending_titled(label, true));
+    capture("finish-pending-mark", &frame);
     want
 }
 
@@ -460,6 +478,7 @@ fn a_finish_that_leaves_unknowns_is_not_valid_yet_and_undo_works(real: bool) {
     let (mut w, frame) = stuck_not_valid(real);
     assert_eq!(w.frame()[FRAME_GOAL], 0xFF, "no goal");
     show("No open goals / Not valid yet", &frame);
+    capture("not-valid-yet", &frame);
     assert_eq!(log_of(&mut w, n)[11], 0xFF, "the header says unfinished");
     same_log(&mut w, n, "not valid yet");
     assert_eq!(
@@ -565,8 +584,10 @@ fn the_tree_of_a_finished_proof_with_a_bound_unknown_is_the_models(real: bool) {
     crate::try_aply::aply(&mut w, n, "rule");
     crate::try_aply::aply(&mut w, n, "ax-id2");
     assert_eq!(log_of(&mut w, n)[11], 0xFE);
+    capture("finished-unknown-candidates", &w.list.run.frame());
     crate::tree_rig::open_tree(&mut w, "the finished proof's Tree view");
     show("Tree of the finished proof", &w.list.run.frame());
+    capture("finished-unknown-tree", &w.list.run.frame());
     let (pending, _) = crate::try_tree_go::undo_in_the_view(&mut w, "Undo by the copy from the Tree");
     assert_eq!(pending, 0, "a restore has no pending frame");
     assert_eq!(live_frame_of(&mut w.list)[FRAME_VIEW], crate::tree_rig::TREE, "the view stays");
