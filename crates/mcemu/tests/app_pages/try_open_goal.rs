@@ -7,7 +7,6 @@ use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_open::kept;
 use crate::try_pending::*;
-use crate::try_screen::*;
 use crate::try_use::{FRAME_GOAL, number};
 use mcui::Key;
 
