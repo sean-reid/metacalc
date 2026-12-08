@@ -57,7 +57,10 @@ fn the_count_stops_at_255_in_the_title_the_libraries_row_and_the_refusal_to_star
             assert_eq!(notice(&ui), "Prove", "{held}");
             assert!(says(&ui.frame(), FULL), "{held}: sixteen proofs");
         } else {
-            assert!(!matches!(ui.state(), State::Notice { .. }), "{held}: begins");
+            assert!(
+                !matches!(ui.state(), State::Notice { .. }),
+                "{held}: begins"
+            );
         }
     }
 }
