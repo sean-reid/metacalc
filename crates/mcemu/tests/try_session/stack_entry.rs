@@ -62,11 +62,7 @@ fn new_proof(real: bool, out: &mut Vec<Entry>) {
         "key, Down at the last",
         off(&mut c, "try_key_far", KEY_DOWN, at),
     );
-    keep(
-        out,
-        "key, F3 notice",
-        off(&mut c, "try_key_far", KEY_F3, at),
-    );
+    keep(out, "key, F3", off(&mut c, "try_key_far", KEY_F3, at));
     keep(
         out,
         "key, CLEAR in Hyps",
@@ -149,7 +145,7 @@ fn saved_proofs(real: bool, out: &mut Vec<Entry>) {
         let refused = name.contains("refused");
         assert_eq!(back.status(), 0, "{name}");
         let at = frame_bytes(&mut c, frame);
-        assert_eq!(at[4] == 4 && at[5] == 16, refused, "{name}: the notice");
+        assert_eq!(at[4] == 4 && at[5] == 14, refused, "{name}: the notice");
         assert_eq!(at[4] == 2, !refused, "{name}: the frame replays");
         keep(out, name, back);
     }

@@ -416,7 +416,6 @@ fn every_refusal_a_replay_can_give_reads_as_a_sentence() {
         Error::Search,
         Error::Distinct(Vec::new()),
         Error::BareUnknown,
-        Error::HasUnknowns,
         Error::Barred,
         Error::Saved(Saved::Length),
         Error::Corrupt,

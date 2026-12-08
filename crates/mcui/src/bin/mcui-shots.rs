@@ -253,8 +253,6 @@ fn main() {
     s.select("mpd");
     s.press(&[Key::F1, Key::F5]);
     s.shot("33-proving-syl-tree");
-    s.press(&[Key::Clear, Key::F3]);
-    s.shot("34-proving-auto-refused");
 
     s.theorem(0, "ax-mp");
     s.press(&[Key::F4]);

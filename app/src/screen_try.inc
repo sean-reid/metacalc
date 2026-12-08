@@ -1,6 +1,6 @@
 ; Kind 10, the proving screen as Proving in crates/mcui/src/screens/proving.rs draws it with the search on, the candidates in the
-; section's order, no finish and no Auto: the goal in up to two rows, "hyps: N" under it, the candidate list (screen_try_list.inc) with
-; its cursor and the keys Aply, Hyp, Auto, Undo and Tree, and the Tree view (screen_try_tree.inc).
+; section's order and no finish: the goal in up to two rows, "hyps: N" under it, the candidate list (screen_try_list.inc) with
+; its cursor and the keys Aply, Hyp, Undo and Tree, and the Tree view (screen_try_tree.inc).
 ; The Try key of the theorem screen pushes it. The routines run on the Try page beside the session's
 ; AppVars (try_session.inc); the entry page has a stub for each (screens.inc). The screen calls the engine (eg/), which is on
 ; the kernel page, through a stub of far_eg.inc for each entry, which goes to the wrapper of eg_wrappers.inc that loads IX
@@ -29,7 +29,7 @@
 ; other status of eg_start), "Not enough memory" for TS_NO_RAM and "the saved proof is damaged" for a log that is
 ; there, which ts_close closes again. A session that was opened is closed again by every refusal after ts_open.
 ; A fresh Try shows no pending frame however long it takes: the frame before the key stays until the goal is drawn,
-; 360 ms at 6 MHz from the key to the end of the blit, ismnd's, the slowest of ring's theorems on the reference OS.
+; 359 ms at 6 MHz from the key to the end of the blit, ismnd's, the slowest of ring's theorems on the reference OS.
 ; A saved proof is scanned once eg_open has accepted the log and the theorem is the frame's, before the first slice: ty_failed
 ; (screen_try_replay.inc) asks the status table, one lookup a step, and reads the kind of a record the table holds as failed: a theorem is the
 ; notice "the saved proof uses a theorem that failed its check", the log as it was, and an axiom refuses nothing. The model refuses on the library's own record
@@ -39,7 +39,7 @@
 ; A frame whose byte 4 is not 0 is entered again after a power down or an uncovering: it builds nothing.
 ; Stack, the stub's return address counted, interrupts off: the enter of a new proof 28 bytes on the stub OS and 42 on the
 ; reference OS, of a saved proof 32 and 46 whether the scan refuses it or not, F2 or CLEAR in the Hyps view 8, CLEAR 24 and
-; 38, a notice key 14; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the reference OS.
+; 38; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the reference OS.
 ; The deepest point is the OS's lookup under ts_find (or the reader's read of the library on the stub OS, where the enter of a
 ; saved proof, Undo by replay and a replay slice reach it through the engine's crossing and the reader's). Of the engine
 ; calls eg_resolve in the Hyps view is the deepest at 28 bytes on both OSes, its crossing's 4 among them; eg_hyp is 20.
@@ -52,8 +52,7 @@
 ; hypothesis cursor in the Hyps view, the candidate cursor in the Candidates view (within the rows found so far) and the row
 ; cursor of the Tree view (within its rows), each redrawing only when the cursor moved. An arrow reaches 28 bytes of stack on
 ; the stub OS and 42 on the reference OS. While
-; the frame replays only CLEAR acts. Enter and F1 in the Candidates view are Aply (screen_try_apply.inc), F3 pushes the
-; notice of that key; F5 opens the Tree view or leaves it (screen_try_tree.inc); Use and Undo are in screen_try_step.inc; every
+; the frame replays only CLEAR acts. Enter and F1 in the Candidates view are Aply (screen_try_apply.inc), F5 opens the Tree view or leaves it (screen_try_tree.inc); Use and Undo are in screen_try_step.inc; every
 ; other key stays.
 ;
 ; Partial draws: in either view an arrow that moves the cursor stores a value in scr_patch (the kinds are in
@@ -114,25 +113,23 @@ TYT_SYNTAX	.equ 2
 TYT_MEMORY	.equ 3
 TYT_DAMAGED	.equ 4
 TYT_NOROW	.equ 5
-TYT_AUTO	.equ 6
-TYT_TREE	.equ 7
-TYT_UNDO	.equ 8
-TYT_NOMATCH	.equ 9
-TYT_DISTINCT	.equ 10
-TYT_BIG		.equ 11
-TYT_REFUSED	.equ 12
-TYT_LIBRARY	.equ 13
-TYT_FULL	.equ 14
-TYT_OTHER	.equ 15
-TYT_FAILED	.equ 16
+TYT_UNDO	.equ 6
+TYT_NOMATCH	.equ 7
+TYT_DISTINCT	.equ 8
+TYT_BIG		.equ 9
+TYT_REFUSED	.equ 10
+TYT_LIBRARY	.equ 11
+TYT_FULL	.equ 12
+TYT_OTHER	.equ 13
+TYT_FAILED	.equ 14
 TYT_APPLY_SHIFT	.equ 8
 TYT_NOMATCH_A	.equ TYT_NOMATCH + TYT_APPLY_SHIFT
 TYT_DISTINCT_A	.equ TYT_DISTINCT + TYT_APPLY_SHIFT
 TYT_BIG_A	.equ TYT_BIG + TYT_APPLY_SHIFT
 TYT_REFUSED_A	.equ TYT_REFUSED + TYT_APPLY_SHIFT
-TYT_UNKNOWN	.equ 21
-TYT_UNCHECKED	.equ 22
-TYT_BARRED	.equ 23
+TYT_UNKNOWN	.equ 19
+TYT_UNCHECKED	.equ 20
+TYT_BARRED	.equ 21
 
 #ifdef LIBRARY
 tyf_ui_clear:
@@ -449,14 +446,14 @@ try_copy:
 
 try_titles:
 	.dw try_prove, try_prove, try_prove, try_prove, try_prove
-	.dw try_t_apply, try_t_auto, try_t_tree, try_t_undo
+	.dw try_t_apply, try_t_undo
 	.dw try_t_use, try_t_use, try_t_use, try_t_use
 	.dw try_prove, try_prove, try_prove, try_prove
 	.dw try_t_apply, try_t_apply, try_t_apply, try_t_apply, try_t_apply, try_t_apply, try_t_apply
 try_lines:
 	.dw try_axiom, tb_blank, tb_blank, try_large1, try_large2, tb_blank, try_syntax1, try_syntax2, tb_blank
 	.dw try_memory, tb_blank, tb_blank, try_damaged1, try_damaged2, tb_blank
-	.dw try_nocand, tb_blank, tb_blank, try_unavailable, tb_blank, tb_blank, try_unavailable, tb_blank, tb_blank
+	.dw try_nocand, tb_blank, tb_blank
 	.dw try_nothing, tb_blank, tb_blank, try_nomatch, tb_blank, tb_blank, try_distinct1, try_distinct2, tb_blank
 	.dw try_big, tb_blank, tb_blank, try_refused, tb_blank, tb_blank
 	.dw try_library1, try_library2, tb_blank, try_full1, try_full2, try_full3, try_other1, try_other2, tb_blank

@@ -17,7 +17,7 @@ const FORGED: usize = 200;
 /// What the bytes after R, which nothing writes, hold before the run.
 const POISON: u8 = 0xA7;
 /// The keys of the screen, with the notices dismissed and the Hyps view left again.
-const KEYS: [u8; 12] = [F3, F1, F5, F1, F2, F2, DOWN, UP, RIGHT, LEFT, F4, CLEAR];
+const KEYS: [u8; 12] = [F4, F1, F5, F1, F2, F2, DOWN, UP, RIGHT, LEFT, F4, CLEAR];
 
 /// The offset of the shapes section, from the trailer's rows.
 fn section_of(bytes: &[u8]) -> usize {

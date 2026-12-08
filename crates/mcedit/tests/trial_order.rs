@@ -1,6 +1,6 @@
 mod support;
 
-use mcedit::{Act, Candidate, Candidates, Error, Step};
+use mcedit::{Candidate, Candidates, Error};
 use support::{catalog, id, snapshot, start};
 
 const SRC: &str = "
@@ -103,69 +103,12 @@ fn a_barred_assertion_is_listed_but_refused_at_apply() {
 }
 
 #[test]
-fn auto_does_not_use_a_barred_assertion_and_still_counts_the_attempt() {
-    let cat = catalog(SRC);
-    let mut t = start(&cat, "au1");
-    // a3, a1, a6 and c1 fit the top symbol and fail; a2 solves it
-    let run = t.auto(0, || false).unwrap();
-    assert_eq!(run.attempts, 5);
-    assert_eq!(
-        run.outcome,
-        mcedit::AutoOutcome::Found(vec![Step {
-            goal: 0,
-            act: Act::Apply(id(&cat, "a2"))
-        }])
-    );
-    t.bar([id(&cat, "a2")]);
-    let before = snapshot(&t);
-    let run = t.auto(0, || false).unwrap();
-    // a2 counts, then b1 and b2 apply and leave a goal with an unknown
-    assert_eq!(run.outcome, mcedit::AutoOutcome::Nothing);
-    assert_eq!(run.attempts, 7);
-    assert_eq!(snapshot(&t), before);
-}
-
-#[test]
-fn the_hook_is_asked_before_each_attempt_and_can_stop_the_search() {
-    let cat = catalog(SRC);
-    let mut t = start(&cat, "n1");
-    let mut asked = 0;
-    let run = t
-        .auto(0, || {
-            asked += 1;
-            false
-        })
-        .unwrap();
-    // a3, a1, a6, c1, a2, au1 fail on the top symbol's children, b1 and b2 leave unknowns
-    assert_eq!(
-        (run.outcome, run.attempts, asked),
-        (mcedit::AutoOutcome::Nothing, 8, 8)
-    );
-    let mut asked = 0;
-    let before = snapshot(&t);
-    let run = t
-        .auto(0, || {
-            asked += 1;
-            asked == 3
-        })
-        .unwrap();
-    assert_eq!(
-        (run.outcome, run.attempts, asked),
-        (mcedit::AutoOutcome::Stopped, 2, 3)
-    );
-    assert_eq!(snapshot(&t), before);
-}
-
-#[test]
-fn candidates_and_auto_leave_the_trial_as_it_was() {
+fn candidates_leave_the_trial_as_it_was() {
     let cat = catalog(SRC);
     let mut t = start(&cat, "au1");
     t.apply(0, id(&cat, "a1")).unwrap_err();
     let before = snapshot(&t);
     assert!(matches!(t.candidates(0, 50), Ok(Candidates::List(_))));
-    assert_eq!(snapshot(&t), before);
-    let run = t.auto(0, || false).unwrap();
-    assert!(matches!(run.outcome, mcedit::AutoOutcome::Found(_)));
     assert_eq!(snapshot(&t), before);
 }
 

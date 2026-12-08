@@ -148,7 +148,7 @@ fn refuses(real: bool, labels: &[&str], marks: &[(&str, u8)], model_refuses: boo
     }
     let n = number_in(rejecting(), "host");
     plant(&mut w, &log_name(n), &bytes);
-    refused_in(w, n, &bytes, FAILED_TEXT);
+    refused_in(w, n, &bytes, FAILED_TEXT, Some(14));
 }
 
 /// Try on a log applying `labels` with `marks` in the table opens and ends on the frame of the model over `model`, whose

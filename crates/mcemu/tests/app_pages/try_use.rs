@@ -410,7 +410,7 @@ fn a_refused_use_shows_the_models_notice_and_changes_nothing(real: bool) {
     let (session_was, log_was) = (session(&mut w), appvar(&mut w, &log_name(n)));
     assert!(w.key(ENTER, Key::Enter), "the notice is drawn");
     assert_eq!(w.list.run.top_kind(), KIND_NOTICE);
-    assert_eq!(w.frame()[..3], [KIND_NOTICE, NOTICE_TRY, 9], "No match");
+    assert_eq!(w.frame()[..3], [KIND_NOTICE, NOTICE_TRY, 7], "No match");
     assert!(w.key(CLEAR, Key::Clear));
     assert_eq!(w.list.run.top_kind(), KIND_TRY);
     assert_eq!(w.frame(), frame, "the frame is as it was");
@@ -648,11 +648,13 @@ fn use_and_undo_cost_what_they_print() {
     }
 }
 
-const USE: Account = Account::new(288_334, 290_204, 9, 7)
+const USE: Account = Account::new(288_334, 290_084, 9, 7)
+    .moved(SHORTER_COPY)
     .table(2_132)
     .moved(order::ENTER + order::DRAW)
     .left(-2_436);
-const UNDO: Account = Account::new(285_293, 315_065, 8, 7)
+const UNDO: Account = Account::new(285_293, 310_199, 8, 7)
+    .moved(SHORTER_COPY + BLANK_THIRD_KEY)
     .table(3_198)
     .moved(ARITY_COPY)
     .moved(order::UNDO + order::LAND_VIEW + order::DRAW)

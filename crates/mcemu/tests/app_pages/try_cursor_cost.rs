@@ -37,7 +37,7 @@ const SCROLL_PAGE: (u32, u32) = (182_808, 40_126);
 /// that find the next rows: 9,648, 9,707 and 9,745 more than main's 140,428, 164,667 and 184,921. The rig's status table
 /// adds 4,945, 3,917, 3,955 and 3,993 to the four, the Z80 418 to each (the row's lookup of 338 and ty_status), and the call's
 /// reads of the run starts the rest of the last three, 5,313, 5,334 and 5,334.
-const ARRIVALS: [u32; 4] = [192_640, 150_076, 174_374, 194_666];
+const ARRIVALS: [u32; 4] = [192_520, 150_076, 174_374, 194_666];
 
 /// A window's account: the T-states to the blit's entry and the blit's, less handlers and their acceptance, and the engine
 /// calls.

@@ -5,7 +5,7 @@ use crate::data::{Lib, PROVABLE};
 use crate::expr::{Expr, Shape};
 use crate::proofs::{Model, SavedProof};
 use crate::status::Mark;
-use mcedit::{Act, AutoOutcome, Candidates, Error, GoalId, Head, Saved, Session, TermId, Trial};
+use mcedit::{Act, Candidates, Error, GoalId, Head, Saved, Session, TermId, Trial};
 use mcpack::mm::StmtId;
 use std::collections::{HashMap, HashSet};
 
@@ -279,9 +279,7 @@ impl Editor {
             Error::Cap(_) | Error::TooLarge => TOO_LARGE,
             Error::Search => TOO_MANY_UNKNOWNS,
             Error::Distinct(_) => DISTINCT,
-            Error::BareUnknown if assertion.is_some() => "Not known yet",
-            Error::BareUnknown => "The goal is not known yet",
-            Error::HasUnknowns => "The goal has unknowns",
+            Error::BareUnknown => "Not known yet",
             Error::NothingToUndo => "Nothing to undo",
             Error::Barred => match assertion.and_then(|a| self.barred.get(&a)) {
                 Some(Mark::Unchecked) => UNCHECKED,
@@ -300,22 +298,6 @@ impl Editor {
     pub fn close(&mut self, goal: GoalId, hyp: StmtId) -> Result<(), &'static str> {
         let done = self.trial.close(goal, hyp);
         done.map_err(|e| self.refusal(&e, None))
-    }
-
-    /// Runs Auto on `goal` to its end: the host has no key during it, so nothing stops it before
-    /// its budget does.
-    pub fn auto(&mut self, goal: GoalId) -> Result<(), &'static str> {
-        let run = self
-            .trial
-            .auto(goal, || false)
-            .map_err(|e| self.refusal(&e, None))?;
-        match run.outcome {
-            AutoOutcome::Found(steps) => {
-                self.trial.group(&steps).map_err(|e| self.refusal(&e, None))
-            }
-            AutoOutcome::Nothing => Err("Auto found nothing"),
-            AutoOutcome::Stopped => Err("Auto stopped"),
-        }
     }
 
     /// Takes back the last group and returns the goal it started on.

@@ -126,7 +126,7 @@ fn after_events(real: bool) {
     let mut tally = BTreeMap::new();
     let mut w = in_hyps(built, real, case.n);
     assert!(step(&mut w, DOWN, Key::Down, &mut tally));
-    notice_and_back(&mut w, F3, Key::F3, "Auto");
+    notice_and_back(&mut w, F4, Key::F4, "Undo");
     assert!(step(&mut w, DOWN, Key::Down, &mut tally));
     assert!(w.var("scr_patch") != 0, "a move after a notice is partial");
     assert!(w.key(F2, Key::F2));

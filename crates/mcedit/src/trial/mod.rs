@@ -16,7 +16,6 @@ use std::ops::Range;
 use std::rc::Rc;
 
 pub use caps::{Cap, Counts, MAX_ASSIGNS, MAX_CONDITIONS, MAX_GOALS, MAX_HEAP, MAX_UNKNOWNS};
-pub use find::{AutoOrder, AutoOutcome, AutoRun};
 pub use finish::Finish;
 pub use log::Saved;
 
@@ -91,7 +90,7 @@ impl<'a> Trial<'a> {
         })
     }
 
-    /// Names the assertions no apply may use and Auto does not use. Candidates still list them.
+    /// Names the assertions no apply may use. Candidates still list them.
     pub fn bar(&mut self, assertions: impl IntoIterator<Item = StmtId>) {
         self.barred = assertions.into_iter().collect();
     }
@@ -193,7 +192,7 @@ impl<'a> Trial<'a> {
         self.step(step, true).map(drop)
     }
 
-    /// Does `steps` as one group, as Auto's found steps are done. If one is refused, none is made.
+    /// Does `steps` as one group. If one is refused, none is made.
     pub fn group(&mut self, steps: &[Step]) -> Result<(), Error> {
         let mark = self.mark();
         for (i, &step) in steps.iter().enumerate() {
@@ -241,7 +240,7 @@ impl<'a> Trial<'a> {
         Ok(())
     }
 
-    /// The one function that does a step, for the user, for Auto and for replay. A refused step
+    /// The one function that does a step, for the user and for replay. A refused step
     /// changes nothing.
     fn step(&mut self, step: Step, first: bool) -> Result<Range<GoalId>, Error> {
         let mark = self.mark();
@@ -258,7 +257,7 @@ impl<'a> Trial<'a> {
     }
 
     /// Decides a step. When it breaks several rules the first of these answers, in this order:
-    /// an assertion the caller barred (`apply` and `group`, and Auto, check it before they get
+    /// an assertion the caller barred (`apply` and `group` check it before they get
     /// here; a replay does not), a goal that does not exist, a goal that is not open, an
     /// assertion that is not usable here (not an assertion of the provable typecode, not before
     /// the theorem, its syntax unread), a number past 3FFFh, a goal that is a bare unknown, the

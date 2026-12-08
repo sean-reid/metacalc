@@ -1,9 +1,7 @@
 mod support;
 
 use mcedit::Catalog;
-use mcedit::{
-    AutoOutcome, Cap, Counts, Error, GoalId, MAX_GOALS, MAX_HEAP, MAX_UNKNOWNS, Saved, Step, Trial,
-};
+use mcedit::{Cap, Counts, Error, GoalId, MAX_GOALS, MAX_HEAP, MAX_UNKNOWNS, Saved, Trial};
 use std::rc::Rc;
 use support::{catalog, forge, id, number, snapshot, start};
 
@@ -258,42 +256,4 @@ fn saved_bytes_whose_replay_passes_a_cap_are_refused_at_that_step() {
         replay(&cat, "t", &[(0x80, m95), (0x80 | 94, one)]),
         Err((1, Error::Cap(Cap::Goals)))
     );
-}
-
-fn auto_db(zero: bool) -> String {
-    format!(
-        "{HEAD}{}{}{}${{ t $p |- ( ph -> ps ) $= ? $. $}}\n",
-        many("m94", 94),
-        many("two", 2),
-        if zero { many("zero", 0) } else { String::new() }
-    )
-}
-
-#[test]
-fn auto_goes_on_past_a_step_that_would_pass_a_cap_and_leaves_the_trial_as_it_was() {
-    let cat = catalog(&auto_db(true));
-    let mut t = start(&cat, "t");
-    t.apply(0, id(&cat, "m94")).unwrap();
-    assert_eq!(t.counts().goals, MAX_GOALS - 1);
-    assert_eq!(t.apply(1, id(&cat, "two")), Err(Error::Cap(Cap::Goals)));
-    let before = snapshot(&t);
-    let run = t.auto(1, || false).unwrap();
-    // m94 and two would pass the goal table and are refused; zero closes the goal
-    let zero = Step {
-        goal: 1,
-        act: mcedit::Act::Apply(id(&cat, "zero")),
-    };
-    assert_eq!(
-        (run.outcome, run.attempts),
-        (AutoOutcome::Found(vec![zero]), 3)
-    );
-    assert_eq!(snapshot(&t), before);
-
-    let cat = catalog(&auto_db(false));
-    let mut t = start(&cat, "t");
-    t.apply(0, id(&cat, "m94")).unwrap();
-    let before = snapshot(&t);
-    let run = t.auto(1, || false).unwrap();
-    assert_eq!((run.outcome, run.attempts), (AutoOutcome::Nothing, 2));
-    assert_eq!(snapshot(&t), before);
 }

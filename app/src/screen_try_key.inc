@@ -13,9 +13,9 @@
 ;               (screen_try_part.inc): the old cursor's row when the first shown stays, else how far it moved. With no row
 ;               the key stays.
 ;   Enter, F1   Candidates view with a goal: Aply (screen_try_apply.inc). The Hyps view: Use (screen_try_step.inc). The Tree view: Go.
-;   F3          with a goal, the notice "Auto".
+;   F3          nothing: the key has no label.
 ;   F5          the Tree view, from either of the others with a goal or none (tyk_tree, screen_try_tree.inc); in the view it goes back to
-;               Candidates, as CLEAR does. In the view F2 and F3 do nothing.
+;               Candidates, as CLEAR does. In the view F2 does nothing.
 ;   F4          Undo (screen_try_step.inc), goal or not, and the Tree view stays.
 
 try_key:
@@ -53,8 +53,6 @@ tyk_live:
 	jr z, tyk_apply
 	cp KEY_F4
 	jp z, tyk_undo
-	cp KEY_F3
-	jr z, tyk_auto
 	cp KEY_F2
 	jr z, tyk_view
 	cp KEY_F5
@@ -68,18 +66,6 @@ tyk_apply:
 	jp z, tyk_use
 	jp m, tyk_aply
 	jp tyk_go
-tyk_auto:
-	ld a, TYT_AUTO
-	inc e
-	jr z, tyk_stay
-	bit 1, b
-	jr nz, tyk_stay
-	jr tyk_notice
-tyk_notice:
-	ld c, a
-	ld b, NOTICE_TRY
-	ld a, KIND_NOTICE
-	jp tyf_push
 tyk_view:
 	inc e
 	jr z, tyk_stay

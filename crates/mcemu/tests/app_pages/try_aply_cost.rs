@@ -100,21 +100,24 @@ fn figures(what: &str, all: &mut [u32]) -> [u32; 3] {
 }
 
 /// The median, the 99th percentile and the worst over ring's sample, which the worst of (tfrlem5, step 18, row 0 of 188) is
-/// under the owner's 500 ms by 92,137 T-states. Main measured 629,594, 1,783,143 and 2,893,430 (row 185 of 188 for the worst):
+/// under the owner's 500 ms by 97,003 T-states. Main measured 629,594, 1,783,143 and 2,893,430 (row 185 of 188 for the worst):
 /// the sample has 130 steps in the list where main's had 119, and the median moves by the steps that joined it. From
 /// 637,360, 1,789,739 and 2,902,533: the rig's status table moves the median by 4,836, the 99th percentile by 4,874 and the
 /// worst by 4,912 (the OS's symbol table holds one more entry), the Z80 each by 418 (the row's lookup of 338 and ty_status).
-const RING: [u32; 3] = [642_614, 1_795_031, 2_907_863];
+/// The third key's label and the shorter copy take 4,866 from each.
+const RING: [u32; 3] = [637_748, 1_790_165, 2_902_997];
 
 /// What each Aply of the fixture's steps measured, less handlers and their acceptance, and the engine calls it made. From
 /// 476,184, 397,264, 465,412, 333,476 and 369,383: the rig's status table adds 5,556, 2,018, 5,518, 952 and 3,762 (one more
-/// entry in the OS's symbol table for each lookup, create and delete in the window), the Z80 adds 418 to each.
+/// entry in the OS's symbol table for each lookup, create and delete in the window), the Z80 adds 418 to each. The three windows
+/// that end on a full draw lose 4,866 (4,746 for the third key's label, 120 for a shorter copy) and the two that end on a
+/// finished proof's draw 120.
 const FIXTURE: [(&str, &str, u32, u32); 5] = [
-    ("tid", "ax-mp", 482_158, 11),
-    ("tid", "ax-id2", 399_700, 11),
-    ("tnv", "g1", 471_348, 11),
-    ("tnv", "ax-id2", 334_846, 8),
-    ("tid", "ax-id", 373_563, 8),
+    ("tid", "ax-mp", 477_292, 11),
+    ("tid", "ax-id2", 394_834, 11),
+    ("tnv", "g1", 466_482, 11),
+    ("tnv", "ax-id2", 334_726, 8),
+    ("tid", "ax-id", 373_443, 8),
 ];
 
 #[test]

@@ -14,8 +14,8 @@ use mcedit::GoalId;
 pub(crate) const GO: &str = "Go";
 
 /// The words on the five keys.
-pub(crate) const KEYS: [&str; 5] = ["Aply", "Hyp", "Auto", "Undo", "Tree"];
-pub(crate) const HYPS_KEYS: [&str; 5] = ["Use", "Hyp", "Auto", "Undo", "Tree"];
+pub(crate) const KEYS: [&str; 5] = ["Aply", "Hyp", "", "Undo", "Tree"];
+pub(crate) const HYPS_KEYS: [&str; 5] = ["Use", "Hyp", "", "Undo", "Tree"];
 
 /// The notice for a proof that would be the 17th kept.
 const FULL: &str = "Sixteen proofs are kept, delete one to start another";
@@ -250,19 +250,6 @@ impl Proving {
         })
     }
 
-    fn auto(&mut self) -> Nav {
-        let Some(goal) = self.snap.goal else {
-            return Nav::Stay;
-        };
-        if !self.model.auto {
-            return Nav::push(Notice::unavailable("Auto"));
-        }
-        self.run("Auto", |editor| {
-            editor.auto(goal)?;
-            Ok((None, Some(goal)))
-        })
-    }
-
     fn undo(&mut self) -> Nav {
         self.run("Undo", |editor| Ok((editor.undo()?, None)))
     }
@@ -348,7 +335,7 @@ impl Proving {
                 self.tree.go(self.tree_list.len(), key, CONTENT_ROWS);
             }
             (View::Tree, Key::Enter | Key::F1) => return self.jump(),
-            (View::Tree, Key::F2 | Key::F3) => {}
+            (View::Tree, Key::F2) => {}
             (View::Hyps, Key::Up | Key::Down | Key::Left | Key::Right) => {
                 let rows = self.list_rows();
                 self.hyp.go(self.hyp_list.len(), key, rows);
@@ -371,7 +358,6 @@ impl Proving {
                     View::Hyps
                 };
             }
-            (_, Key::F3) => return self.auto(),
             (_, Key::F4) => return self.undo(),
             (View::Tree, Key::F5) => self.view = View::Candidates,
             (_, Key::F5) if !self.model.tree => return Nav::push(Notice::unavailable("Tree")),

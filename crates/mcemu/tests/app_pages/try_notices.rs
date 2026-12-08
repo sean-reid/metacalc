@@ -1,7 +1,8 @@
-//! The two Try notices no fixture reaches by keys, drawn through the shell's own enter and draw over a notice frame the
-//! test sets to the text's number, against the model's notice for the same words: the distinct variable rule, whose
-//! second line is longer than the buffer the first build gave it, and the proof too large, whose line is as long as
-//! any. Each body runs on the stub OS and, ignored, on the reference OS.
+//! Every Try notice that notice_enter builds, drawn through the shell's own enter and draw over a notice frame the test sets
+//! to the text's number, against the model's notice for the words the number must give: the refusals of the open, Apply, Use
+//! and Undo, including the distinct variable rule, whose second line is longer than the buffer the first build gave it,
+//! and the proof too large, whose line is as long as any. The numbers are stated here, so a renumbering of the table or of
+//! the shift between the Use and the Apply ranges shows. Each body runs on the stub OS and, ignored, on the reference OS.
 
 use crate::app::*;
 use crate::realos::BASE;
@@ -11,10 +12,35 @@ use crate::try_views::{views_built, walked};
 use crate::ui_support::same_frame;
 use mcui::Key;
 
-const TYT_DISTINCT: u8 = 10;
-const TYT_BIG: u8 = 11;
+const DISTINCT: &str = "It breaks a distinct variable rule";
+const BIG: &str = "Its proof is too large";
 
-fn the_distinct_and_too_large_notices_are_the_models(real: bool) {
+/// The text number, the title and the words of each notice, in the order of screen_try.inc's table. The numbers 11 to 14 are
+/// the notices the screen draws itself, which another path builds: 11 and 13 (the library has changed, another theorem) are
+/// pinned in try_open.rs by the open_refused tests, 12 (Sixteen proofs are kept) by its limit tests, and 14 (a theorem that
+/// failed its check) by try_marks_rig.rs's REFUSED and try_refuse.rs, each against the model's notice.
+const NOTICES: [(u8, &str, &str); 18] = [
+    (0, "Prove", "an axiom has no proof"),
+    (1, "Prove", "its statement is too large"),
+    (2, "Prove", "it proves a syntax statement"),
+    (3, "Prove", "Not enough memory"),
+    (4, "Prove", "the saved proof is damaged"),
+    (5, "Apply", "No candidate"),
+    (6, "Undo", "Nothing to undo"),
+    (7, "Use", "No match"),
+    (8, "Use", DISTINCT),
+    (9, "Use", BIG),
+    (10, "Use", "Refused"),
+    (15, "Apply", "No match"),
+    (16, "Apply", DISTINCT),
+    (17, "Apply", BIG),
+    (18, "Apply", "Refused"),
+    (19, "Apply", "Not known yet"),
+    (20, "Apply", "It has not been checked"),
+    (21, "Apply", "It failed its check"),
+];
+
+fn every_notice_is_the_models(real: bool) {
     let built = views_built();
     let n = walked(built)[1].n;
     let mut w = opened(built, real, n);
@@ -23,10 +49,8 @@ fn the_distinct_and_too_large_notices_are_the_models(real: bool) {
     assert_eq!(w.list.run.top_kind(), KIND_NOTICE);
     w.list.run.shell.at_rest();
     let frame = w.list.run.shell.app.label("SCR_STACK") + 16 * (w.list.run.depth() as u16 - 1);
-    for (text, title, line) in [
-        (TYT_DISTINCT, "Use", "It breaks a distinct variable rule"),
-        (TYT_BIG, "Use", "Its proof is too large"),
-    ] {
+    let mut drawn = Vec::new();
+    for (text, title, line) in NOTICES {
         let want = model::notice(title, line);
         let app = &mut w.list.run.shell.app;
         app.poke(frame + 2, &[text]);
@@ -39,16 +63,25 @@ fn the_distinct_and_too_large_notices_are_the_models(real: bool) {
         let draw = app.label("scr_draw");
         app.call(BASE, draw, In::default());
         same_frame(line, &app.frame(), &want);
+        drawn.push(app.frame());
+    }
+    assert_eq!(drawn.len(), NOTICES.len());
+    for (i, a) in drawn.iter().enumerate() {
+        assert!(
+            drawn[..i].iter().all(|b| b != a),
+            "notice {} is drawn as an earlier one",
+            NOTICES[i].0
+        );
     }
 }
 
 #[test]
 fn notices_text_stub() {
-    the_distinct_and_too_large_notices_are_the_models(false);
+    every_notice_is_the_models(false);
 }
 
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn notices_text_real() {
-    the_distinct_and_too_large_notices_are_the_models(true);
+    every_notice_is_the_models(true);
 }

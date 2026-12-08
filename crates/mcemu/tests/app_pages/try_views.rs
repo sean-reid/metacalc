@@ -21,6 +21,11 @@ pub const SHAPE_NODE: i32 = 109;
 /// What the view check of the shared arrow routines adds to a move of the Hyps cursor inside the page.
 pub const VIEW_CHECK: i32 = 146;
 
+/// What the full draw of the Candidates and Hyps views spends less than main's: the draw copies 5 fewer bytes of constant strings
+/// at 24 T-states a byte, and the third key has no label to draw.
+pub const SHORTER_COPY: i32 = -120;
+pub const BLANK_THIRD_KEY: i32 = -4_746;
+
 /// What the Tree view's changes to the Try screen's key dispatch (screen_try_key.inc), the draw and try_part change in a window of
 /// the Candidates and Hyps views against the figure main (28721098) measured, in T-states. They are counted from the listing with
 /// the emulator's one more for every opcode byte fetched from flash and for every byte written (try_key_cost.rs measures the
@@ -28,7 +33,7 @@ pub const VIEW_CHECK: i32 = 146;
 /// an arrow meets `cp KEY_ENTER` and `jr c` and no longer main's thirteen instructions before them, 12 of 8 and one `jp` of 11;
 /// in the Hyps view `dec a` and `jp nz` are 16 more; a move that scrolls passes try_part's `cp TYP_SCROLL` and `jp c` untaken, 19
 /// more; Enter skips 91 and F1 43 of the chain, CLEAR meets 24 more and in the Hyps view stores byte 10, 22, Undo 24 more,
-/// F3 and F2 42 more (`bit 1, b` 10 and `jr nz` 8 after the chain's 24); a full draw tests the view with `bit 1, (ix + 6)` 22 and
+/// F2 26 more (`bit 1, b` 10 and `jr nz` 8 after the chain's 8); a full draw tests the view with `bit 1, (ix + 6)` 22 and
 /// `jp nz` 11, 33 more; Undo's landing tests the view first, `ld ix, (TY_FRAME)` 22, `ld a, (ix + 6)` 21, `cp n` 8 and `jr nz` taken
 /// 13, 64 more, and Use's and Aply's landing is main's; Undo by replay is 3 more on top of that, `jp nz` for the `jr nz` that
 /// tests eg_restore's EG_NO_SNAP answer, 10 untaken against 7.
@@ -39,7 +44,7 @@ pub mod order {
     pub const ENTER: i32 = -91;
     pub const CLEAR: i32 = 24;
     pub const UNDO: i32 = 24;
-    pub const AUTO_OR_VIEW: i32 = 42;
+    pub const VIEW: i32 = 26;
     pub const DRAW: i32 = 33;
     pub const LAND_VIEW: i32 = 64;
     pub const UNDO_REPLAY: i32 = 3;
@@ -88,6 +93,11 @@ impl Account {
             z80: 0,
             left: 0,
         }
+    }
+
+    /// A window main has no figure for: the head's alone, with no terms.
+    pub const fn pinned(head: u32, calls: u32, interrupts: u32) -> Self {
+        Account::new(head, head, calls, interrupts)
     }
 
     /// What the rig's status table adds to the window: one more entry in the OS's symbol table for each lookup, create and
@@ -347,8 +357,8 @@ fn every_key_of_the_hyps_view(real: bool) {
         }
         let at = usize::from(w.frame()[FRAME_AT]);
         let top = usize::from(w.frame()[FRAME_TOP]);
-        notice_and_back(&mut w, F3, Key::F3, "Auto");
         notice_and_back(&mut w, F4, Key::F4, "Undo");
+        nothing_changes(&mut w, F3, "F3 in the Hyps view");
         crate::tree_rig::open_tree(&mut w, "Tree from the Hyps view");
         assert!(w.key(F5, Key::F5), "F5 back to Candidates");
         same_cursor(&mut w, 0, at, top);
@@ -382,7 +392,7 @@ fn hyps_view_real() {
     every_key_of_the_hyps_view(true);
 }
 
-fn the_candidates_view_pushes_a_notice_for_enter_f1_f3_f4(real: bool) {
+fn the_candidates_view_pushes_a_notice_for_enter_f1_f4(real: bool) {
     let built = views_built();
     let n = walked(built)[1].n;
     let mut w = opened(built, real, n);
@@ -390,26 +400,25 @@ fn the_candidates_view_pushes_a_notice_for_enter_f1_f3_f4(real: bool) {
     for (scan, key, what) in [
         (ENTER, Key::Enter, "Apply by Enter"),
         (F1, Key::F1, "Apply by F1"),
-        (F3, Key::F3, "Auto"),
         (F4, Key::F4, "Undo"),
     ] {
         notice_and_back(&mut w, scan, key, what);
         same_cursor(&mut w, 0, 0, 0);
     }
-    for scan in [UP, DOWN, LEFT, RIGHT, LETTER] {
+    for scan in [F3, UP, DOWN, LEFT, RIGHT, LETTER] {
         nothing_changes(&mut w, scan, &format!("{scan:02X} in Candidates"));
     }
 }
 
 #[test]
 fn notices_stub() {
-    the_candidates_view_pushes_a_notice_for_enter_f1_f3_f4(false);
+    the_candidates_view_pushes_a_notice_for_enter_f1_f4(false);
 }
 
 #[test]
 #[ignore = "needs the reference ROM image"]
 fn notices_real() {
-    the_candidates_view_pushes_a_notice_for_enter_f1_f3_f4(true);
+    the_candidates_view_pushes_a_notice_for_enter_f1_f4(true);
 }
 
 /// A theorem of `built` whose hypothesis the model cannot fit on one row.
@@ -582,15 +591,16 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
     let step = timed_to_the_end_of_the_blit(&mut w, DOWN, Key::Down);
     let page = timed_to_the_end_of_the_blit(&mut w, RIGHT, Key::Right);
     same_cursor(&mut w, 1, 5, 2);
-    let notice = timed_to_the_end_of_the_blit(&mut w, F3, Key::F3);
+    let notice = timed_to_the_end_of_the_blit(&mut w, F4, Key::F4);
     let back = timed_to_the_end_of_the_blit(&mut w, CLEAR, Key::Clear);
     let keys = [
         (
             "the view switch",
             switch,
-            Account::new(361_119, 381_777, 12, 7)
+            Account::new(361_119, 376_895, 12, 7)
                 .table(5_330)
-                .moved(order::AUTO_OR_VIEW + order::DRAW)
+                .moved(order::VIEW + order::DRAW)
+                .moved(SHORTER_COPY + BLANK_THIRD_KEY)
                 .left(12_277),
         ),
         (
@@ -611,15 +621,12 @@ fn the_view_switch_the_cursor_and_the_notice_cost_what_they_print() {
                 .moved(order::HYPS_SCROLL)
                 .left(-787),
         ),
-        (
-            "a notice",
-            notice,
-            Account::new(118_567, 118_609, 0, 3).moved(order::AUTO_OR_VIEW),
-        ),
+        ("a notice", notice, Account::pinned(131_777, 0, 4)),
         (
             "CLEAR on the notice",
             back,
-            Account::new(417_393, 423_442, 12, 8)
+            Account::new(417_393, 418_576, 12, 8)
+                .moved(SHORTER_COPY + BLANK_THIRD_KEY)
                 .table(5_330)
                 .moved(SHAPE_NODE)
                 .moved(order::DRAW)

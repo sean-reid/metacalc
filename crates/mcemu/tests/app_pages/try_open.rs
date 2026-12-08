@@ -16,6 +16,7 @@ use mcui::{Key, SavedProof};
 
 const OP1: u16 = 0x8478;
 const STOP: u16 = 0x7FE0;
+const FULL: &str = "Sixteen proofs are kept, delete one to start another";
 /// The driver and the stack of an OS call: the 69 bytes of saveSScreen the screens leave free. The app's own driver
 /// and stack lie inside the variables' heap, which a call that deletes a variable moves under the stack.
 const CALL_DRIVER: u16 = crate::frame_rig::CALL_RAM.0;
@@ -211,13 +212,13 @@ fn open_saved_real() {
 }
 
 /// A refusal: `bytes` is the log of `theorem`'s AppVar, the notice is the model's own for `text`.
-fn refused(real: bool, theorem: &str, bytes: &[u8], text: &str) {
+fn refused(real: bool, theorem: &str, bytes: &[u8], text: &str, number: Option<u8>) {
     let (w, n) = kept_bytes(real, theorem, bytes, false);
-    refused_in(w, n, bytes, text);
+    refused_in(w, n, bytes, text, number);
 }
 
 /// `refused` on the theorem screen of `n` in `w`, whose AppVar already holds `bytes`.
-pub fn refused_in(mut w: Walker, n: usize, bytes: &[u8], text: &str) {
+pub fn refused_in(mut w: Walker, n: usize, bytes: &[u8], text: &str, number: Option<u8>) {
     println!("refusal: {text}");
     let before = variables(&mut w);
     w.tap(F4);
@@ -232,6 +233,9 @@ pub fn refused_in(mut w: Walker, n: usize, bytes: &[u8], text: &str) {
         }
     }
     same_frame(text, frames.last().unwrap(), &want);
+    if let Some(number) = number {
+        assert_eq!(live_frame(&mut w)[5], number, "{text}: the notice's number");
+    }
     w.list.run.run(300_000);
     same_vars(text, &variables(&mut w), &before);
     assert!(appvar(&mut w, "MCWORK").is_none(), "{text}: no workspace");
@@ -253,27 +257,28 @@ fn the_open_refuses_what_the_model_refuses_and_changes_nothing(real: bool) {
     let damaged = "the saved proof is damaged";
     let mut sum = good.clone();
     sum[14] ^= 1;
-    refused(real, "one", &sum, damaged);
+    refused(real, "one", &sum, damaged, None);
     let mut count = good.clone();
     count[12] = 2;
-    refused(real, "one", &count, damaged);
+    refused(real, "one", &count, damaged, None);
     let mut over = good.clone();
     over[12] = 97;
-    refused(real, "one", &over, damaged);
+    refused(real, "one", &over, damaged, None);
     let mut library = good.clone();
     library[5] ^= 1;
-    refused(real, "one", &library, "the library has changed");
+    refused(real, "one", &library, "the library has changed", Some(11));
     let other = saved(&h, number("two"), 0xFF, &[]);
     refused(
         real,
         "one",
         &other,
         "the saved proof is for another theorem",
+        Some(13),
     );
     let step = saved(&h, number("one"), 0xFF, &[(0x80, 0x4005)]);
-    refused(real, "one", &step, damaged);
+    refused(real, "one", &step, damaged, None);
     let no_match = saved(&h, number("pick"), 0xFF, &[(0x80, 0x4000)]);
-    refused(real, "pick", &no_match, damaged);
+    refused(real, "pick", &no_match, damaged, None);
 }
 
 #[test]
@@ -395,6 +400,12 @@ fn the_seventeenth_proof_is_refused_and_a_kept_one_opens_whatever_the_count(real
                 assert!(w.key(F4, Key::F4), "the notice is drawn");
                 assert_eq!(w.list.run.top_kind(), KIND_TRY, "the screen's own notice");
                 assert_eq!(w.frame()[PHASE], 4);
+                assert_eq!(live_frame(&mut w)[5], 12, "the notice's number");
+                same_frame(
+                    "the 17th proof",
+                    &w.list.run.frame(),
+                    &model::notice("Prove", FULL),
+                );
                 same_vars("the 17th proof", &variables(&mut w), &before);
                 assert!(w.key(CLEAR, Key::Clear));
                 same_vars("back", &variables(&mut w), &before);

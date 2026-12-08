@@ -676,6 +676,8 @@ mod try_views;
 mod try_wake;
 #[path = "app_pages/try_watch.rs"]
 mod try_watch;
+#[path = "app_pages/try_zoom.rs"]
+mod try_zoom;
 #[path = "app_pages/wide_cost.rs"]
 mod wide_cost;
 

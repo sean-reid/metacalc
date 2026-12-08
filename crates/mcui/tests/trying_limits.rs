@@ -6,8 +6,7 @@ mod support;
 use mcui::Key::*;
 use mcui::{Statuses, Ui};
 use support::kit::{
-    CAP, HEAP, UNKNOWNS, aply, at, junk, kept, marked, notice, pack, refused, says, select,
-    try_open,
+    CAP, HEAP, UNKNOWNS, aply, at, kept, marked, notice, pack, refused, says, select, try_open,
 };
 use support::{LOGIC, check_frame, open, press, ui_over};
 
@@ -53,28 +52,6 @@ fn a_step_past_the_goals_cap_says_so_and_undo_still_works() {
 }
 
 #[test]
-fn auto_stops_at_the_501st_attempt_and_finds_what_the_500th_gives() {
-    // ax-1 fits the top symbol, is larger and so comes first: the solving assertion is attempt
-    // 500 behind 498 junk axioms and attempt 501 behind 499.
-    let mut ui = ui_over(junk(499), &[], &[]);
-    try_open(&mut ui, "tj");
-    refused(
-        &mut ui,
-        &[F3],
-        "Auto",
-        "Auto stopped",
-        Some("proving-notice-auto-stopped"),
-    );
-    assert_eq!(at(&ui).steps, 0);
-
-    let mut ui = ui_over(junk(498), &[], &[]);
-    try_open(&mut ui, "tj");
-    press(&mut ui, &[F3]);
-    let now = at(&ui);
-    assert_eq!((now.steps, now.open, now.finished), (1, 0, true));
-}
-
-#[test]
 fn each_refusal_leaves_the_screen_and_the_kept_proof_as_they_were() {
     let mut ui = ui_over(support::proving_bytes(), &[], &[]);
     try_open(&mut ui, "a1i");
@@ -89,13 +66,6 @@ fn each_refusal_leaves_the_screen_and_the_kept_proof_as_they_were() {
         "Apply",
         "Not known yet",
         Some("proving-notice-unknown"),
-    );
-    refused(
-        &mut ui,
-        &[F3],
-        "Auto",
-        "The goal is not known yet",
-        Some("proving-notice-auto-unknown"),
     );
 
     let mut ui = marked();

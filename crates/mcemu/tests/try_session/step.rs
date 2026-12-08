@@ -10,9 +10,9 @@ use crate::support::{pack_all, parse};
 use crate::vars_rig::*;
 use std::sync::OnceLock;
 
-const TEXT_NOMATCH: u8 = 9;
-const TEXT_BIG: u8 = 11;
-const TEXT_UNDO: u8 = 8;
+const TEXT_NOMATCH: u8 = 7;
+const TEXT_BIG: u8 = 9;
+const TEXT_UNDO: u8 = 6;
 
 pub fn source() -> String {
     format!(
@@ -293,7 +293,10 @@ const STUB_ACCOUNTS: [Account; 8] = [
     Account::new(80_505, 80_505, 0),
     Account::new(4_996, 4_996, 0),
     Account::new(665, 665, 0),
-    Account::new(106_915, 107_743, 3).moved(TREE_DRAW).left(51),
+    Account::new(106_915, 107_623, 3)
+        .moved(TREE_DRAW)
+        .moved(SHORTER_COPY)
+        .left(51),
     Account::new(89_834, 101_666, 4)
         .moved(ARITY_COPY)
         .moved(TREE_UNDO + TREE_LAND)
@@ -308,7 +311,10 @@ const REAL_ACCOUNTS: [Account; 8] = [
     Account::new(80_505, 80_505, 0),
     Account::new(4_996, 4_996, 0),
     Account::new(665, 665, 0),
-    Account::new(112_799, 113_627, 3).moved(TREE_DRAW).left(51),
+    Account::new(112_799, 113_507, 3)
+        .moved(TREE_DRAW)
+        .moved(SHORTER_COPY)
+        .left(51),
     Account::new(95_718, 107_550, 4)
         .moved(ARITY_COPY)
         .moved(TREE_UNDO + TREE_LAND)
