@@ -368,7 +368,7 @@ const FIXTURE_USES_EXACT: [(usize, Account); 2] = [
             .left(37_420),
     ),
 ];
-const RING_REPLAYS: [u32; 3] = [984_052, 11_635_000, 13_203_524];
+const RING_REPLAYS: [u32; 3] = [984_052, 11_635_000, 13_239_573];
 const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
     (
         43,
@@ -383,13 +383,16 @@ const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
     ),
     (
         155,
-        Account::new(13_069_091, 13_203_524, 71, 242)
+        // 13,203,524 with 242 interrupts before the finish. The replay runs no finish and lands on an open goal. Of
+        // the 36,049 more, 31,981 are counted: the finish flag's test at the end of a condition, 1,317 times at 23;
+        // eg_declared's call, 18 times at 28; the one more interrupt's handler, 1,186. 4,068 are not placed.
+        Account::new(13_069_091, 13_239_573, 71, 243)
             .table(69_290)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(5 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(48_555),
+            .left(48_555 + 31_981 + 4_068),
     ),
 ];
 const RING_USES: [u32; 3] = [499_477, 1_804_525, 2_433_234];
