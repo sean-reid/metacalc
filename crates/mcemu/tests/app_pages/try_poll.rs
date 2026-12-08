@@ -68,7 +68,14 @@ fn a_key_in_the_refusing_slice_reaches_only_the_notice(real: bool, step: Step) {
     let (_, log) = appvar(&mut w, &log_name(n)).expect("the log");
     assert_eq!(log[11], goal_before, "the header names the goal again");
     same_log(&mut w, n, "under the notice");
-    closed_and_back(&mut w, goal_before, &format!("{step:?} key"), true, false);
+    closed_and_back(
+        &mut w,
+        goal_before,
+        &format!("{step:?} key"),
+        true,
+        false,
+        false,
+    );
     assert_eq!(
         model_bytes(&w).expect("kept"),
         before_bytes,

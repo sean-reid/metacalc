@@ -192,8 +192,17 @@ pub fn the_notice_is(w: &mut Walker, title: &str, number: u8) {
 }
 
 /// What the app and the model hold once the refusal's notice is closed: the settled Try screen on the goal the step began on.
+/// A refusal in the key's own calls took the step back by the copy, so the one frame drawn is the settled one; a refusal after a
+/// replay has no copy, so the step went back by replay and the frames start with the replaying one (`replayed`).
 #[track_caller]
-pub fn closed_and_back(w: &mut Walker, goal: u8, what: &str, modeled: bool, hyps: bool) {
+pub fn closed_and_back(
+    w: &mut Walker,
+    goal: u8,
+    what: &str,
+    modeled: bool,
+    hyps: bool,
+    replayed: bool,
+) {
     let list = &mut w.list;
     if modeled {
         list.ui.press(Key::Clear);
@@ -233,12 +242,20 @@ pub fn closed_and_back(w: &mut Walker, goal: u8, what: &str, modeled: bool, hyps
         );
     }
     assert_eq!(phases.last(), Some(&SETTLED), "{what}: settled");
+    if replayed {
+        assert_eq!(phases[0], REPLAYING, "{what}: the step went back by replay");
+    } else {
+        assert_eq!(phases, [SETTLED], "{what}: the step went back by the copy");
+    }
+    let mut scanned = false;
     for _ in 0..400 {
         if matches!(scan_state(list), Some((_, true, _))) {
+            scanned = true;
             break;
         }
         list.run.run(100_000);
     }
+    assert!(scanned, "{what}: the scan never ended");
     list.run.run(300_000);
     list.ui.set_filling(None);
     let whole = list.shown();
@@ -289,6 +306,7 @@ fn the_key_that_ends_the_proof_is_refused_and_taken_back(real: bool, step: Step)
         &format!("{step:?}"),
         true,
         matches!(step, Step::Use),
+        false,
     );
     assert_eq!(
         model_bytes(&w).expect("kept"),
@@ -413,7 +431,7 @@ fn a_reopened_proof_whose_finish_is_refused(real: bool, step: Step) {
         &format!("reopen-{}-notice", step.title().to_lowercase()),
         &w.list.run.frame(),
     );
-    closed_and_back(&mut w, goal, &format!("{step:?} reopen"), true, false);
+    closed_and_back(&mut w, goal, &format!("{step:?} reopen"), true, false, true);
     same_log(&mut w, n, "the reopen, notice closed");
 }
 
@@ -486,6 +504,7 @@ fn a_finish_past_the_visit_cap_is_refused_and_taken_back(real: bool, step: Step)
         &format!("{step:?} visit cap"),
         false,
         matches!(step, Step::Use),
+        false,
     );
     assert_eq!(
         model_bytes(&w).expect("kept"),
