@@ -82,7 +82,7 @@ pub fn log_of_steps_in(built: &Built, theorem: &str, steps: &[(u8, &str)]) -> Ve
     saved(&header(built), number_in(built, theorem), 0xFF, &words)
 }
 
-fn label_of(n: usize) -> String {
+pub fn label_of(n: usize) -> String {
     label_in(built(), n)
 }
 
@@ -120,7 +120,7 @@ impl Step {
 
 /// The settled Try screen of `step`'s theorem with every step but the last taken, and the key that takes the last: the walker and
 /// the theorem's number.
-fn before_the_last(real: bool, step: Step) -> (Walker, usize) {
+pub fn before_the_last(real: bool, step: Step) -> (Walker, usize) {
     before_the_last_in(built(), real, step)
 }
 
@@ -185,7 +185,7 @@ pub fn to_notice(
 }
 
 /// The notice on top is the text number `number`, of `title`'s refusal.
-fn the_notice_is(w: &mut Walker, title: &str, number: u8) {
+pub fn the_notice_is(w: &mut Walker, title: &str, number: u8) {
     assert_eq!(w.list.run.top_kind(), KIND_NOTICE);
     let frame = live_frame(w);
     assert_eq!(frame[2], number, "{title}: the notice's text number");
@@ -193,7 +193,7 @@ fn the_notice_is(w: &mut Walker, title: &str, number: u8) {
 
 /// What the app and the model hold once the refusal's notice is closed: the settled Try screen on the goal the step began on.
 #[track_caller]
-fn closed_and_back(w: &mut Walker, goal: u8, what: &str, modeled: bool, hyps: bool) {
+pub fn closed_and_back(w: &mut Walker, goal: u8, what: &str, modeled: bool, hyps: bool) {
     let list = &mut w.list;
     if modeled {
         list.ui.press(Key::Clear);

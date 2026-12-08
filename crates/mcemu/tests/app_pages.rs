@@ -636,6 +636,8 @@ mod try_part_cost;
 mod try_part_frames;
 #[path = "app_pages/try_pending.rs"]
 mod try_pending;
+#[path = "app_pages/try_poll.rs"]
+mod try_poll;
 #[path = "app_pages/try_prefixes.rs"]
 mod try_prefixes;
 #[path = "app_pages/try_proofs.rs"]
