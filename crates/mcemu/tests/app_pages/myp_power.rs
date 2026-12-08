@@ -33,7 +33,7 @@ fn name(var: &Var) -> String {
 }
 
 /// The model of the screen over `vars` with the cursor on row `cursor`, in the question when `ask`.
-fn model_over(vars: &[Var], cursor: usize, ask: bool) -> Ui {
+pub fn model_over(vars: &[Var], cursor: usize, ask: bool) -> Ui {
     let status = vec![Status::Checked; lib_of(built()).len()];
     let mut ui = model::ui(built(), &status);
     calculator_model(&mut ui);
@@ -85,7 +85,7 @@ fn happen(w: &mut Walker, real: bool, event: Event, what: &str) {
 }
 
 /// LETTER, a key every state of the screen leaves alone, tapped on the app only; the screen is let settle.
-fn letter(w: &mut Walker) {
+pub fn letter(w: &mut Walker) {
     w.list.run.run(w.gap);
     w.list.run.shell.forget_model();
     w.tap(LETTER);
@@ -172,7 +172,7 @@ fn a_proof_removed_while_the_power_was_off_gives_the_list_back(real: bool) {
 
 /// A change `act` made to the variables while the power is off: on the stub after the power down, on the reference OS before
 /// the OS's timer, which leaves the memory as it is.
-fn happen_around(w: &mut Walker, real: bool, what: &str, act: impl FnOnce(&mut Walker)) {
+pub fn happen_around(w: &mut Walker, real: bool, what: &str, act: impl FnOnce(&mut Walker)) {
     if real {
         act(w);
         happen(w, true, Event::Auto, what);

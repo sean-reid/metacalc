@@ -21,7 +21,7 @@ use crate::ui_support::same_frame;
 use mcui::{Key, SavedProof};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Case {
+pub enum Case {
     Theorem,
     Try,
     Tree,
@@ -73,7 +73,7 @@ fn settle_model(w: &mut Walker) {
 
 /// The screen at rest is the model's at rest.
 #[track_caller]
-fn same_screen(w: &mut Walker, what: &str) {
+pub fn same_screen(w: &mut Walker, what: &str) {
     let got = rest(&mut w.list.run, what);
     settle_model(w);
     same_frame(what, &got, &w.list.shown());
@@ -81,7 +81,7 @@ fn same_screen(w: &mut Walker, what: &str) {
 
 /// A key held for 150 ms, the model given the same key, and the screens compared once at rest.
 #[track_caller]
-fn tap(w: &mut Walker, scan: u8, key: Key, what: &str) {
+pub fn tap(w: &mut Walker, scan: u8, key: Key, what: &str) {
     w.list.run.press_us(scan, 150_000);
     w.list.ui.press(key);
     w.list.log.push(key);
@@ -107,7 +107,7 @@ fn goto(w: &mut Walker, n: usize, what: &str) {
 }
 
 /// The app and the model over `run`, the model on the Libraries screen as the calculator draws it.
-fn over(run: Run, built: &'static Built) -> Walker {
+pub fn over(run: Run, built: &'static Built) -> Walker {
     let mut ui = crate::shellrig::model::ui(built, &[]);
     crate::theorem_rig::calculator_model(&mut ui);
     let list = Lister {
@@ -125,7 +125,7 @@ fn over(run: Run, built: &'static Built) -> Walker {
 
 /// Every page of the app in the machine's flash is the build's page, byte for byte.
 #[track_caller]
-fn assert_unhooked(run: &mut Run, built: &Built, what: &str) {
+pub fn assert_unhooked(run: &mut Run, built: &Built, what: &str) {
     let pages = mcemu::decode_app(&built.file).expect("the build decodes");
     assert!(pages.len() >= 4, "{what}: the app's pages");
     for (k, page) in pages.iter().enumerate() {
@@ -138,7 +138,7 @@ fn assert_unhooked(run: &mut Run, built: &Built, what: &str) {
 }
 
 /// The APPS menu and its second entry, from the home screen.
-fn start_from_apps(run: &mut Run, what: &str) {
+pub fn start_from_apps(run: &mut Run, what: &str) {
     run.step_us(1_000_000);
     let home = lcd(run);
     run.press_us(KEY_APPS, 150_000);
@@ -183,7 +183,7 @@ fn try_up(w: &mut Walker, what: &str) {
 }
 
 /// The first start as far as `case` goes: the theorem's number and the saved proof the model holds.
-fn first_start(w: &mut Walker, case: Case, what: &str) -> (usize, Option<Vec<u8>>) {
+pub fn first_start(w: &mut Walker, case: Case, what: &str) -> (usize, Option<Vec<u8>>) {
     let n = number("tmp");
     tap(w, ENTER, Key::Enter, what);
     goto(w, n, what);

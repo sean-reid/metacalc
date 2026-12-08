@@ -19,6 +19,8 @@ pub struct Snap {
     pub flash: Vec<(Vec<u8>, Vec<u8>)>,
     pub pointers: Vec<u16>,
     pub table: Vec<u8>,
+    /// Each named entry's type, name and flash page: what the table says without the addresses the OS moves.
+    pub entries: Vec<(u8, Vec<u8>, u8)>,
     pub session: Vec<u8>,
 }
 
@@ -30,7 +32,7 @@ pub fn snap(w: &mut Walker) -> Snap {
     };
     let m = w.list.run.m();
     let (named, low) = (word(m, PROG_PTR), word(m, P_TEMP));
-    let (mut at, mut flash) = (SYM_TABLE, Vec::new());
+    let (mut at, mut flash, mut entries) = (SYM_TABLE, Vec::new(), Vec::new());
     while at > low {
         let b = m.read_ram(at - 6, 7);
         if at > named {
@@ -38,6 +40,7 @@ pub fn snap(w: &mut Walker) -> Snap {
             continue;
         }
         let len = u16::from(b[0]);
+        entries.push((b[6], m.read_ram(at - 6 - len, usize::from(len)), b[1]));
         if b[1] != 0 {
             let name = m.read_ram(at - 6 - len, usize::from(len));
             let pages: Vec<u8> = [b[1], b[1] + 1]
@@ -53,6 +56,7 @@ pub fn snap(w: &mut Walker) -> Snap {
         flash,
         pointers: [FPS, OPS, P_TEMP, PROG_PTR].map(|a| word(m, a)).to_vec(),
         table: m.read_ram(low, usize::from(SYM_TABLE + 1 - low)),
+        entries,
         session,
     }
 }
