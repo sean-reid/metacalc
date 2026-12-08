@@ -307,6 +307,8 @@ mod myp_open_more;
 mod myp_open_ram;
 #[path = "app_pages/myp_open_return.rs"]
 mod myp_open_return;
+#[path = "app_pages/myp_open_whole.rs"]
+mod myp_open_whole;
 #[path = "app_pages/myp_power.rs"]
 mod myp_power;
 #[path = "app_pages/myp_refused.rs"]

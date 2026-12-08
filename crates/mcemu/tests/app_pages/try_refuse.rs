@@ -18,10 +18,10 @@ use crate::try_screen::*;
 use crate::try_use::*;
 use mcui::{Key, RestoreError, SavedProof};
 
-const FAILED_TEXT: &str = "the saved proof uses a theorem that failed its check";
+pub const FAILED_TEXT: &str = "the saved proof uses a theorem that failed its check";
 const UNCHECKED: u8 = 0;
 const CHECKED: u8 = 1;
-const FAILED: u8 = 2;
+pub const FAILED: u8 = 2;
 const RESTING: u8 = 3;
 
 fn source(sound: bool) -> Vec<u8> {
@@ -43,7 +43,7 @@ fn source(sound: bool) -> Vec<u8> {
 }
 
 /// The app with the library whose `bad` and `bad2` the kernel rejects.
-fn rejecting() -> &'static Built {
+pub fn rejecting() -> &'static Built {
     static BUILT: std::sync::OnceLock<&'static Built> = std::sync::OnceLock::new();
     BUILT.get_or_init(|| crate::built::around("try-refuse", &source(false)))
 }
@@ -55,7 +55,7 @@ fn sound() -> &'static Built {
     BUILT.get_or_init(|| crate::built::around("try-refuse-sound", &source(true)))
 }
 
-fn number_in(built: &Built, label: &str) -> usize {
+pub fn number_in(built: &Built, label: &str) -> usize {
     let lib = lib_of(built);
     (0..lib.len())
         .find(|&i| lib.label(i) == label)
@@ -63,14 +63,14 @@ fn number_in(built: &Built, label: &str) -> usize {
 }
 
 /// The log of `host` for `built`: its header holds that library's checksum.
-fn log_for(built: &Built, steps: &[(u8, u16)]) -> Vec<u8> {
+pub fn log_for(built: &Built, steps: &[(u8, u16)]) -> Vec<u8> {
     let mut h = lib_of(built).crc().to_le_bytes().to_vec();
     h.splice(0..0, *b"MCTP\x01");
     saved(&h, number_in(built, "host"), 0xFE, steps)
 }
 
 /// The steps that apply `labels` in turn, each to the goal the one before left.
-fn applying(labels: &[&str]) -> Vec<(u8, u16)> {
+pub fn applying(labels: &[&str]) -> Vec<(u8, u16)> {
     labels
         .iter()
         .enumerate()
@@ -85,7 +85,7 @@ fn applying(labels: &[&str]) -> Vec<(u8, u16)> {
 /// own record says the kernel rejected at export, whatever a check has marked. With `model` = `rejecting()` the two
 /// agree. With `sound()` the model reads a library that rejects nothing, which is the model a calculator that no check
 /// has visited is compared with: this is the one place the rig skips the model's rule.
-fn opened_over(real: bool, model: &'static Built, marks: &[(&str, u8)]) -> Walker {
+pub fn opened_over(real: bool, model: &'static Built, marks: &[(&str, u8)]) -> Walker {
     let built = rejecting();
     let mut list = if real {
         Lister::on_rom_of(built, 0)
