@@ -279,8 +279,7 @@ impl Editor {
             Error::Cap(_) | Error::TooLarge => TOO_LARGE,
             Error::Search => TOO_MANY_UNKNOWNS,
             Error::Distinct(_) => DISTINCT,
-            Error::BareUnknown if assertion.is_some() => "Not known yet",
-            Error::BareUnknown => "The goal is not known yet",
+            Error::BareUnknown => "Not known yet",
             Error::NothingToUndo => "Nothing to undo",
             Error::Barred => match assertion.and_then(|a| self.barred.get(&a)) {
                 Some(Mark::Unchecked) => UNCHECKED,
