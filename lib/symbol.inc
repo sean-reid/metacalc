@@ -76,6 +76,7 @@ lsn_done:
 	xor a
 	ret
 
+#ifndef LIB_NO_TYPECODES
 ; The typecode of each variable in index order, one byte each, written to the caller's buffer.
 lib_typecodes:
 	ld (lr_bufp),de
@@ -168,3 +169,4 @@ ltc_entry:
 	ld a,0
 	adc a,0
 	ret
+#endif

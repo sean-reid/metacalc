@@ -133,11 +133,13 @@ fn the_app_carries_the_label_order_routines_and_nothing_in_it_sets_lib_no_find()
                 continue;
             };
             seen += 1;
-            assert!(
-                !text.contains("LIB_NO_FIND"),
-                "{} sets LIB_NO_FIND",
-                entry.path().display()
-            );
+            for define in ["LIB_NO_FIND", "LIB_NO_TYPECODES"] {
+                assert!(
+                    !text.contains(define),
+                    "{} sets {define}",
+                    entry.path().display()
+                );
+            }
         }
     }
     assert!(seen > 50, "the app's sources were read: {seen} files");
@@ -165,7 +167,8 @@ fn a_font_directory_without_font_inc_stops_the_build() {
 
 /// The public routines of the reader and of the proof walk are the ones their headers list, and
 /// each is in far_reader.inc three times: a stub, an alias for fm's calls and its removal. The 26
-/// that fm does not call are there a fourth time, in FAR_CUT. The nine routines fm calls come first
+/// that fm does not call are there a fourth time, in FAR_CUT. lib_typecodes, which only the engine calls, has its stub on the
+/// kernel page, a cut line and a removal, and no entry in far_reader.inc. The nine routines fm calls come first
 /// in the three lists, in one order, and are the only ones with a stub on the draw page, which
 /// `#ifndef FAR_ON_DRAW` ends; they are the lib_ and pw_ names the source of fm/ and ui/ calls.
 #[test]
@@ -182,6 +185,21 @@ fn the_far_entries_of_the_reader_are_the_routines_its_header_lists() {
             .collect();
         listed.sort_unstable();
         assert!(!listed.is_empty(), "{file} lists no routine");
+        if file == "lib/lib.z80" {
+            assert!(listed.contains(&ENGINE_ONLY), "{file} lists {ENGINE_ONLY}");
+            listed.retain(|n| *n != ENGINE_ONLY);
+            let name = ENGINE_ONLY;
+            let kernel = std::fs::read_to_string(root.join("app/src/page_kernel.inc")).unwrap();
+            let stub = format!("eg_{name}:\n\tFAR_JUMP_DATA({name})");
+            assert!(
+                kernel.contains(&stub),
+                "page_kernel.inc lacks the stub of {name}"
+            );
+            assert!(
+                !far.contains(&format!("FAR_DATA_ENTRY({name}")),
+                "far_reader.inc has an entry for {name}"
+            );
+        }
         for name in &listed {
             for line in [
                 format!("FAR_DATA_ENTRY({name}, far_{name})"),
@@ -206,6 +224,9 @@ fn the_far_entries_of_the_reader_are_the_routines_its_header_lists() {
     }
     far_reader_lists_keep_the_nine(&root, &far);
 }
+
+/// The routine of the reader that only the engine calls.
+const ENGINE_ONLY: &str = "lib_typecodes";
 
 /// The routines fm calls, in the order far_reader.inc lists them first.
 const FM_CALLS: [&str; 9] = [
@@ -304,13 +325,25 @@ fn far_reader_lists_keep_the_nine(root: &Path, far: &str) {
     let aliases = names_after(&far_section(far, "FAR_ALIASES"), "#define ");
     assert_eq!(aliases.len(), 35);
     assert_eq!(aliases[..9], FM_CALLS, "the first nine aliases");
-    let removals = names_after(&far_section(far, "FAR_UNALIASES"), "#undef ");
-    assert_eq!(removals.len(), 35);
+    let mut removals = names_after(&far_section(far, "FAR_UNALIASES"), "#undef ");
+    assert_eq!(removals.len(), 36, "the 35 and the engine's name, last");
+    assert_eq!(removals.pop(), Some(ENGINE_ONLY));
     assert_eq!(removals[..9], FM_CALLS, "the first nine removals");
 
     let cut_section = far_section(far, "FAR_CUT");
-    let cut = names_after(&cut_section, "#define ");
-    assert_eq!(cut.len(), 26, "one cut line for each of the 26 other names");
+    let mut cut = names_after(&cut_section, "#define ");
+    assert_eq!(
+        cut.len(),
+        27,
+        "one cut line for each of the 26 other names and the engine's"
+    );
+    cut.retain(|n| *n != ENGINE_ONLY);
+    assert_eq!(cut.len(), 26, "the engine's name has a cut line of its own");
+    assert!(
+        cut_section.iter().any(|l| *l
+            == format!("#define {ENGINE_ONLY} no_far_entry_for_{ENGINE_ONLY}_on_the_draw_page")),
+        "FAR_CUT lacks the line of {ENGINE_ONLY}"
+    );
     for name in &stubs[9..] {
         let line = format!("#define {name} no_far_entry_for_{name}_on_the_draw_page");
         assert!(

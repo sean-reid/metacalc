@@ -466,6 +466,8 @@
 
 ; LIB_NO_FIND, set only by a test image that never calls them, leaves out lib_find_range,
 ; lib_find_walk and lib_find_copy. The app never sets it.
+; LIB_NO_TYPECODES, set only by the image of fm and the proof walk, which never calls it, leaves out lib_typecodes.
+; The app never sets it.
 
 #ifndef LIB_EMBEDDED
 .org $4000

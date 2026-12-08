@@ -4,7 +4,8 @@
 ; is where they end. Around the code that calls the reader it includes it again with FAR_ALIASES
 ; defined, so that `call lib_glyphs` reaches far_lib_glyphs, and with FAR_UNALIASES after it. FAR_CUT
 ; points the alias of every other name at a name defined nowhere, so that a call to one on the draw
-; page stops the assembly. A name here is listed in each section.
+; page stops the assembly. A name here is listed in each section, except lib_typecodes, which only the engine calls
+; through its stub on the kernel page: it has no entry here and a line in FAR_CUT and in FAR_UNALIASES only.
 #ifdef FAR_STUBS
 FAR_DATA_ENTRY(lib_read, far_lib_read)
 FAR_DATA_ENTRY(lib_symbol_counts, far_lib_symbol_counts)
@@ -118,8 +119,10 @@ FAR_DATA_ENTRY(pw_goal_more, far_pw_goal_more)
 #undef pw_find
 #undef pw_goal
 #undef pw_goal_more
+#undef lib_typecodes
 #endif
 #ifdef FAR_CUT
+#define lib_typecodes no_far_entry_for_lib_typecodes_on_the_draw_page
 #undef lib_open
 #define lib_open no_far_entry_for_lib_open_on_the_draw_page
 #undef lib_assertion_count
