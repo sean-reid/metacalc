@@ -148,8 +148,8 @@ pub fn with_the_byte_clear(real: bool, script: &Script) -> Rig {
 
 /// After the byte is clear, a key pressed inside an interrupts-off slice and still down at its end is
 /// a new press: the OS has not scanned it during the slice, and the shell takes it when the slice
-/// ends and acts on it once. On the reference OS the shell acts 1,530 us after the slice (the stub 370), where main's ceiling was 1,000:
-/// lib_open takes 8,114 T-states (1,352 us) more at the start, which moves the slices' phase against the OS's timer by
+/// ends and acts on it once. On the reference OS the shell acts 1,530 us after the slice (the stub 380), where main's ceiling was 1,000:
+/// lib_open takes 8,303 T-states (1,384 us) more at the start, which moves the slices' phase against the OS's timer by
 /// that much. The ceilings are 2 percent over the measurements, which are taken in steps of 10 us.
 const FINE: u32 = 10;
 
@@ -209,7 +209,7 @@ fn a_new_press_in_an_interrupts_off_slice_is_taken_when_it_ends(real: bool) {
         ms(taken),
         taken - slice_ended
     );
-    let ceiling = if real { 1_560 } else { 380 };
+    let ceiling = if real { 1_560 } else { 390 };
     assert!(
         taken - slice_ended <= ceiling,
         "acted on {} us after the slice, ceiling {ceiling}",

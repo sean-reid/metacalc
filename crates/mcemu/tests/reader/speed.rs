@@ -100,11 +100,11 @@ fn measure() -> Times {
 }
 
 /// Ceilings in T-states, about 10 percent above what each takes, except open, whose ceiling is 48
-/// above the 72,020 it takes on this library, 8,114 over main's 63,906: one more table row (4,949) and the candidate
-/// order's header check (3,165). The count does not depend on the clock, since the
+/// above the 72,209 it takes on this library, 8,303 over main's 63,906: one more table row (4,949), the candidate
+/// order's header check (3,165) and the directory check (189). The count does not depend on the clock, since the
 /// wait-state ports are the same at both speeds.
 const CEILINGS: Times = Times {
-    open: 72_068,
+    open: 72_257,
     label: 7_300,
     five: 23_950,
     record: 16_000,
