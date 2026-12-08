@@ -6,7 +6,7 @@ use crate::built::{Built, around};
 use crate::checkrig::WAIT;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
-use crate::try_finish::{FINISHING, to_settled};
+use crate::try_finish::{FINISHING, finish_progress, grew, to_settled};
 use crate::try_pending::*;
 use crate::try_refused::{Step, before_the_last_in, label_in, log_of_steps_in, statements};
 use crate::try_use::{FRAME_GOAL, appvar, log_name, same_log};
@@ -103,9 +103,11 @@ fn clear_leaves_a_proof_whose_reopen_finishes(real: bool, step: Step, moment: Mo
     let label = label_in(built(), n);
     start_finish(&mut w, &label);
     if let Moment::Middle = moment {
+        let started = finish_progress(&mut w);
         for _ in 0..3 {
             idle_call(&mut w);
         }
+        grew(started, finish_progress(&mut w), "after 3 idle slices");
         let state = appvar(&mut w, "MCWORK").expect("the workspace").1[V_FSTATE];
         assert!(
             state == 1 || state == 2,

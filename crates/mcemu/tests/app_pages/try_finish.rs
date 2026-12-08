@@ -20,6 +20,8 @@ use mcui::{Key, SavedProof};
 /// The phase byte of the frame while a finish runs in idle slices.
 pub const FINISHING: u8 = 5;
 const V_FSTATE: usize = 23;
+const V_SPENT: usize = 48;
+const V_FASSIGN: usize = 51;
 const V_STATE: usize = 16;
 const EG_LIVE: u8 = 0xA5;
 const FS_RECHECK: u8 = 3;
@@ -111,6 +113,26 @@ fn log_of(w: &mut Walker, n: usize) -> Vec<u8> {
 
 fn work_byte(w: &mut Walker, at: usize) -> u8 {
     appvar(w, "MCWORK").expect("the workspace").1[at]
+}
+
+/// The finish's visits spent and assigns made so far, V_SPENT and V_FASSIGN of the workspace.
+pub fn finish_progress(w: &mut Walker) -> (u16, u16) {
+    let work = appvar(w, "MCWORK").expect("the workspace").1;
+    let word = |at: usize| u16::from_le_bytes([work[at], work[at + 1]]);
+    (word(V_SPENT), word(V_FASSIGN))
+}
+
+/// The finish made progress between `before` and `after`: it is cut in the middle of its search, not at its start.
+#[track_caller]
+pub fn grew(before: (u16, u16), after: (u16, u16), what: &str) {
+    assert!(
+        after.0 > before.0,
+        "{what}: visits spent {before:?} then {after:?}"
+    );
+    assert!(
+        after.1 > before.1,
+        "{what}: assigns {before:?} then {after:?}"
+    );
 }
 
 /// The ring theorem `name`'s screen with the saved proof up to its last step planted and the cursor on that step's row, one
@@ -308,11 +330,13 @@ fn clear_leaves_a_proof_whose_reopen_finishes(real: bool, moment: Moment) {
     match moment {
         Moment::First => {}
         Moment::Middle => {
+            let started = finish_progress(&mut w);
             for _ in 0..3 {
                 idle_call(&mut w);
             }
             let s = work_byte(&mut w, V_FSTATE);
             assert!(s == 1 || s == 2, "{moment:?}: in the search, V_FSTATE {s}");
+            grew(started, finish_progress(&mut w), "after 3 idle slices");
         }
         Moment::Recheck => {
             let mut calls = 0;
