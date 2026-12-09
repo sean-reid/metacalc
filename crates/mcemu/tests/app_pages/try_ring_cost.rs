@@ -284,6 +284,11 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
 /// 24 and the idle calls' 19 each, to within 10. In sample 147 the finish flag's test after each condition in
 /// eg_dv and eg_declared's call, which every step of a replay pays, is part of it and the rest is not placed.
 /// Use moved by 34 T-states in samples 19 and 126, in `left`, as the fixture's uses did.
+/// This unit's tests added to the draw and to the landing (try_facts's status and verdict, the landing's test of the goal
+/// byte), as the fixture's +319, which went back to main's figure with them taken out: the last frame of Try on a saved
+/// proof moved by 324 in sample 118 and 718 in sample 159, and Undo by restore by 18 in samples 112 and 118, all in `left`.
+/// The window of Try on a new proof, sample 148 (ismnd), sits on the edge of an interrupt period and takes 30 interrupts in
+/// three runs; try_screen's own ismnd window takes 31.
 /// The Hyps key of sample 5 and the Undo of sample 112 cost 37 T-states less than main's figures. A flat profile of
 /// sample 5's window by routine differs from main's in lw_seek alone, 2,133 against 2,170. 37 is what lw_seek takes
 /// when the offset lies below the window's base (220) over when the window holds it (183), so one seek of the window
@@ -304,7 +309,7 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         0,
         148,
-        Account::new(2_009_232, 2_120_769, 9, 31)
+        Account::new(2_009_232, 2_120_769, 9, 30)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(6_045)
             .z80(611)
@@ -340,24 +345,24 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         2,
         118,
-        Account::new(1_165_303, 1_251_514, 12, 22)
+        Account::new(1_165_303, 1_251_838, 12, 22)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(4_264)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(8 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(79_664),
+            .left(79_988),
     ),
     (
         2,
         159,
-        Account::new(4_016_393, 4_254_959, 44, 78)
+        Account::new(4_016_393, 4_255_677, 44, 78)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(40_508)
             .moved(order::LAND_VIEW + order::DRAW)
             .moved(3 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(188_384),
+            .left(189_102),
     ),
     (
         3,
@@ -423,24 +428,24 @@ const EXACT: [(usize, usize, Account); 16] = [
     (
         6,
         112,
-        Account::new(265_736, 421_746, 8, 9)
+        Account::new(265_736, 421_764, 8, 9)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(3_198)
             .moved(order::UNDO + order::LAND_VIEW + order::DRAW)
             .moved(2 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(152_151),
+            .left(152_169),
     ),
     (
         6,
         118,
-        Account::new(569_910, 625_999, 8, 13)
+        Account::new(569_910, 626_017, 8, 13)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .table(3_198)
             .moved(order::UNDO + order::LAND_VIEW + order::DRAW)
             .moved(8 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(51_576),
+            .left(51_594),
     ),
     (
         7,

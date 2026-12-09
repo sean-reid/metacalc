@@ -396,7 +396,7 @@ const RING_REPLAYS_EXACT: [(usize, Account); 2] = [
             .left(48_555 + 31_981 + 4_068),
     ),
 ];
-const RING_USES: [u32; 3] = [499_511, 1_804_525, 2_433_234];
+const RING_USES: [u32; 3] = [499_511, 1_804_525, 2_433_762];
 const RING_USES_EXACT: [(usize, Account); 2] = [
     (
         56,
@@ -410,12 +410,12 @@ const RING_USES_EXACT: [(usize, Account); 2] = [
     ),
     (
         63,
-        Account::new(2_272_175, 2_433_234, 12, 33)
+        Account::new(2_272_175, 2_433_762, 12, 33)
             .table(3_198)
             .moved(SHORTER_COPY + BLANK_THIRD_KEY)
             .moved(order::ENTER + order::DRAW)
             .moved(41 * SHAPE_NODE)
             .moved(ARITY_COPY)
-            .left(152_136),
+            .left(152_664),
     ),
 ];
