@@ -443,6 +443,13 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
             r.phases.contains(&MARKED),
             r.phases
         );
+        if r.total > LINE && !r.phases.contains(&MARKED) {
+            println!(
+                "over 200 ms with no mark: theorem {n}, {} steps, {} T-states",
+                steps.len(),
+                r.total
+            );
+        }
         tries.push(Sample {
             steps: steps.len(),
             total: r.total,
@@ -488,7 +495,10 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
 
 /// The proofs of the sample and the measured median, p99 and worst of Try and of Undo. A replay is marked when its estimate
 /// passes 200 ms, and a replay that ends past the line when the bytes of the goal it lands on, drawn at 82 units each, take
-/// it over. Of the replays over 200 ms, Try's 2 unmarked are of 4 and 5 steps and land on no goal, Undo's 1 is of 3 steps and
+/// it over. A saved proof that ends finished runs its finish again at the reopen, after the replay: that is Try's p99
+/// (theorem 2543, 60 steps; 4,654,283 before the finish) and its worst (theorem 2980, 29 steps; 12,924,684 before), and
+/// the median's 24,194 over 928,850. The replay's estimate does not count the finish that follows, so of the replays over
+/// 200 ms Try's 9 unmarked (2 before the finish) are of 2 to 5 steps and land on no goal, Undo's 1 is of 3 steps and
 /// ends 275 T-states over the line; no replay under 150 ms shows the mark. From 914,761, 4,586,036 and 12,750,168 for Try and
 /// 868,458 for Undo's median: the rig's status table adds 12,164, 58,294 and 145,185 to Try and 10,131 to Undo's median (the
 /// OS's lookups walk one more entry), the Z80 adds 1,925, 9,953 and 29,331 to Try, ty_library's 611 and 349 a step the scan
@@ -497,7 +507,7 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
 /// nothing or as a poll, and a window of two polls reads either end's.
 const PINS: (usize, [u32; 3], [u32; 3]) = (
     180,
-    [928_850, 4_654_283, 12_924_684],
+    [953_044, 10_027_425, 46_849_737],
     [878_551, 4_337_002, 13_075_621],
 );
-const COUNTS: [usize; 8] = [50, 2, 1, 0, 55, 1, 2, 0];
+const COUNTS: [usize; 8] = [57, 9, 1, 0, 55, 1, 2, 0];
