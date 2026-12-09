@@ -39,6 +39,7 @@ impl Libraries {
         ctx.stage_rows().count() + 1
     }
 
+    /// ENTER and F1 on the My proofs row do nothing while no library is installed.
     pub fn press(&mut self, ctx: &Ctx, key: Key) -> Nav {
         let rows = Self::rows(ctx);
         let stage = ctx.stage_rows().nth(self.cursor);
@@ -50,6 +51,7 @@ impl Libraries {
             }
             Key::Enter | Key::F1 => match stage {
                 Some((library, stage)) => Nav::push(List::open(ctx, library, stage)),
+                None if ctx.libs.is_empty() => Nav::Stay,
                 None => Nav::push(MyProofs::open(ctx)),
             },
             Key::F2 => match stage {
