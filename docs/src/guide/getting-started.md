@@ -10,7 +10,7 @@ When you start the app you see the libraries, and prop is selected. Starting it 
 
 ![The Libraries screen: prop, pred and ring each marked with a question mark, My proofs with 0, and the keys Open, Run and Info.](getting-started/libraries.png)
 
-Pred is predicate calculus with equality and ring is ring theory. The question mark means nothing in that library is checked yet. My proofs reads 0, and opening it shows an empty list.
+Pred is predicate calculus with equality and ring is ring theory. The question mark means nothing in that library is checked yet. My proofs shows how many proofs you saved, here 0, and `ENTER` opens the list of them, which is empty for now.
 
 Press `ZOOM`, the key under Info.
 

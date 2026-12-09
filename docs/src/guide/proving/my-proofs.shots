@@ -1,0 +1,32 @@
+# Each script starts on a fresh app where Aply refuses every row, so it checks prop first.
+limit 600000000
+f2
+limit 60000000
+f1
+enter
+f2
+math
+alpha
+1
+x^2
+enter
+f4
+enter
+clear 2
+f2
+ln
+1
+)
+enter
+f4
+down 2
+enter
+f2
+enter
+enter
+clear 4
+down 3
+enter
+shot my-proofs
+f5
+shot my-proofs-delete
