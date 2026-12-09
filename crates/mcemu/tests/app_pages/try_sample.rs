@@ -364,6 +364,20 @@ pub fn ring_logs_where(wanted: impl Fn(usize, &str) -> bool) -> Vec<(usize, Vec<
     out
 }
 
+/// The log in the AppVar starts with the model's saved bytes, and holds no step when the model keeps no proof.
+#[track_caller]
+fn same_saved(w: &mut Walker, n: usize, what: &str) {
+    let (_, bytes) = appvar(w, &log_name(n)).expect("the log");
+    match model_bytes(w) {
+        Some(want) => assert_eq!(
+            &bytes[..want.len()],
+            &want[..],
+            "theorem {n} {what}: the saved bytes"
+        ),
+        None => assert_eq!(bytes[12..14], [0, 0], "theorem {n} {what}: no step kept"),
+    }
+}
+
 struct Sample {
     steps: usize,
     total: u32,
@@ -419,13 +433,15 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
             .restore_proof(SavedProof { library: 0, bytes })
             .expect("the model takes the log");
         let r = timed_replay(&mut w, F4, Key::F4);
+        same_saved(&mut w, *n, "Try");
         let (_, work) = appvar(&mut w, "MCWORK").expect("the workspace");
         let syntax = work[usize::from(w.list.run.shell.app.label("V_NSYN"))];
         println!(
-            "replay try {} {syntax} {} {}",
+            "replay try {} {syntax} {} {} {:?} theorem {n}",
             steps.len(),
             r.total,
-            r.phases.contains(&MARKED)
+            r.phases.contains(&MARKED),
+            r.phases
         );
         tries.push(Sample {
             steps: steps.len(),
@@ -433,12 +449,14 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
             marked: r.phases.contains(&MARKED),
         });
         let r = timed_replay(&mut w, F4, Key::F4);
+        same_saved(&mut w, *n, "Undo");
         let (_, kept) = appvar(&mut w, &log_name(*n)).expect("the log");
         let replayed = usize::from(u16::from_le_bytes([kept[12], kept[13]]));
         println!(
-            "replay undo {replayed} {syntax} {} {}",
+            "replay undo {replayed} {syntax} {} {} {:?}",
             r.total,
-            r.phases.contains(&MARKED)
+            r.phases.contains(&MARKED),
+            r.phases
         );
         undos.push(Sample {
             steps: replayed,
