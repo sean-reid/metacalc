@@ -276,10 +276,10 @@ fn the_windows_of_the_keys_over_ring_s_own_proofs_that_end_at_the_blit_are_the_c
 }
 
 /// Try on a new proof calls ts_count once: 7,226 T-states over the ring table's three entries, where main's walk cost 6,254.
-const TS_COUNT_WALK: i32 = 7_226 - 6_254;
+pub const TS_COUNT_WALK: i32 = 7_226 - 6_254;
 
 /// Try on a saved proof tests for an archived log in ts_open (5 T-states) and calls ts_handed from te_saved (303 with its loads).
-const SAVED_OPEN: i32 = 5 + 303;
+pub const SAVED_OPEN: i32 = 5 + 303;
 
 /// The series, the sample (as `figures` printed it for the median and the worst when main was measured, so the number
 /// is fixed and not the median now), and the account of its exact window. A window that draws a goal holding an
