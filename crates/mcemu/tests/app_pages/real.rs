@@ -94,8 +94,12 @@ fn on_the_reference_os_a_ram_driver_draws_several_statements_of_the_fixture_thro
 
 /// The most T-states the Libraries screen's enter may take on the reference OS for ring in three
 /// stages, with a table and without one. Over 400,000 the screen would need a busy indicator.
-const ENTER_REAL_TABLE: u32 = 233_000;
-const ENTER_REAL_NONE: u32 = 20_500;
+const ENTER_REAL_TABLE: u32 = 233_000 + MY_PROOFS_COUNT;
+const ENTER_REAL_NONE: u32 = 20_500 + MY_PROOFS_COUNT;
+
+/// What the My proofs row adds to the enter: ts_count on this table through its far stub (7,037),
+/// the call to the stub and the store of the count (30).
+const MY_PROOFS_COUNT: u32 = 7_067;
 
 /// The Libraries screen of ring in three stages on the reference OS: the app's own store makes the
 /// table and marks a few assertions, the enter reads it through the OS's own variable calls and the
