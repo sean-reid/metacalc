@@ -159,7 +159,11 @@ fn about_and_each_notice_are_the_frames_of_the_model_on_every_row() {
                     press(&mut shell, &mut ui, built, DOWN, &at);
                 }
                 press(&mut shell, &mut ui, built, open, &at);
-                assert_eq!(shell.depth(), 2, "{at}: opened");
+                let stays = built.library.is_none() && (open == F1 || open == ENTER);
+                assert_eq!(shell.depth(), if stays { 1 } else { 2 }, "{at}: opened");
+                if stays {
+                    continue;
+                }
                 press(&mut shell, &mut ui, built, CLEAR, &at);
                 assert_eq!(shell.depth(), 1, "{at}: closed");
             }
@@ -190,10 +194,17 @@ fn quit_leaves_from_depth_2_and_fills_the_two_regions_as_it_does_from_depth_1() 
     for built in [plain(), three_stages()] {
         for open in [None, Some(F3), Some(F1), Some(F2)] {
             let mut shell = shown(built, Enter::Real);
+            let stays = built.library.is_none() && open == Some(F1);
             if let Some(open) = open {
-                shell.tap(open);
+                if stays {
+                    let mut ui = model::ui(built, &[]);
+                    press(&mut shell, &mut ui, built, open, "ignored");
+                    assert_eq!(ui.depth(), 1, "the model stays");
+                } else {
+                    shell.tap(open);
+                }
             }
-            assert_eq!(shell.depth(), if open.is_some() { 2 } else { 1 });
+            assert_eq!(shell.depth(), if open.is_some() && !stays { 2 } else { 1 });
             shell.tap_modifier(SECOND);
             shell.dirty_dead();
             let (neighbour_low, neighbour_high) = {
@@ -219,12 +230,7 @@ fn quit_leaves_from_depth_2_and_fills_the_two_regions_as_it_does_from_depth_1() 
 fn a_failing_enter_pushes_the_error_notice_with_the_status_in_hex() {
     for built in [plain(), with_library()] {
         for status in [0x5A, 0xC3, 0x0F] {
-            let opens: &[u8] = if built.library.is_some() {
-                &[F1, ENTER]
-            } else {
-                &[F1, ENTER, F2]
-            };
-            for &open in opens {
+            for open in [F2] {
                 let mut shell = shown(built, Enter::FailNotices(status));
                 let mut ui = model::ui(built, &[]);
                 for _ in 0..rows(built) - 1 {
@@ -288,7 +294,7 @@ fn clear_on_the_error_notice_leaves_when_the_screen_under_it_fails_again() {
 fn a_refresh_of_the_error_notice_that_fails_leaves() {
     let mut shell = shown(plain(), Enter::FailNoticeOnce(0x41));
     shell.flag(true);
-    shell.tap(F1);
+    shell.tap(F2);
     shell.shows("the error notice", &model::error(0x41));
     assert_eq!(shell.depth(), 2);
     shell.flag(true);
@@ -301,12 +307,7 @@ fn a_refresh_of_the_error_notice_that_fails_leaves() {
 #[test]
 fn the_app_leaves_when_the_error_notices_own_push_fails() {
     for built in [plain(), with_library()] {
-        let opens: &[u8] = if built.library.is_some() {
-            &[F1]
-        } else {
-            &[F1, F2]
-        };
-        for &open in opens {
+        for open in [F2] {
             let mut shell = shown(built, Enter::FailAll(0x5A));
             for _ in 0..rows(built) - 1 {
                 shell.tap(DOWN);
