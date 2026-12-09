@@ -106,7 +106,7 @@ A proof is saved when you leave Try with at least one step in it. The Libraries 
 
 ![The My proofs list: 2/16 in the title, and the rows a1i with 1 step and syl with done, with the keys Open and Del.](proving/my-proofs.png)
 
-The title counts the proofs out of 16, the most the app keeps. Each row shows the name of the theorem and, on the right, "done" for a finished proof or the number of steps so far.
+The title counts the proofs out of 16, the most Try lets you start. Each row shows the name of the theorem and, on the right, "done" for a finished proof or the number of steps so far.
 
 Press `ENTER` or `Y=`, the key under Open, to continue the proof in Try. Press `CLEAR` there to come back to the list.
 
@@ -116,9 +116,9 @@ Press `GRAPH`, the key under Del, to delete the proof. The app asks first.
 
 `Y=`, the key under Yes, deletes it. A deleted proof is gone for good. `GRAPH`, `ENTER` and `CLEAR` all answer No and leave the proof alone.
 
-A star before the right-hand text marks a proof that is archived in the calculator's memory menu. Open and Del both refuse it with "Unarchive it first". Unarchive it in the memory menu and the star goes.
+A star before the right-hand text marks a proof that is archived in the calculator's memory menu. Open and Del both refuse any starred row with "Unarchive it first". Unarchive it in the memory menu and the star goes.
 
-Three other rows can show up. "changed" means the library was replaced after the proof was saved. You can delete that proof but not open it. "damaged" means the saved proof can no longer be read. You can delete it too, but not open it. "not a proof" is a variable of another program that has a name like a saved proof. The app leaves it alone: Open and Del both refuse it with "Not a proof, use the memory menu".
+Three other rows can show up, named MP and four digits because the app cannot read the theorem from them. They count in the title too, which can then pass 16. "changed" means the library was replaced after the proof was saved. You can delete that proof but not open it. "damaged" means the saved proof can no longer be read. You can delete it too, but not open it. "not a proof" is a variable of another program that has a name like a saved proof. The app leaves it alone: Open and Del both refuse it with "Not a proof, use the memory menu".
 
 ## Where next
 
