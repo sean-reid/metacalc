@@ -114,8 +114,8 @@ fn keys_to(from: usize, to: usize) -> usize {
     rows / 5 + rows % 5
 }
 
-/// The check is read every 60,000 T-states and stops at the first read with 60 assertions in. With prop's library as
-/// built with the candidate order section that is 62 assertions, where main's library gave 61 under the same app.
+/// The check is read every 10 ms and stopped at the first read with 60 assertions in, so where it
+/// stops follows from where the reads fall.
 #[test]
 #[ignore = "needs the reference ROM image and the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib>"]
 fn a_theorem_opened_after_a_check_of_prop_shows_the_marks_the_check_left() {
@@ -144,8 +144,8 @@ fn a_theorem_opened_after_a_check_of_prop_shows_the_marks_the_check_left() {
     let unchecked = (0..779)
         .find(|&i| lib.is_theorem(i) && !settled(i))
         .expect("a theorem the check did not reach");
-    assert_eq!(done, 62, "the check stopped after 62 assertions");
-    assert_eq!(unchecked, 62, "the first assertion the check did not reach");
+    assert!(done >= 60, "the check settled {done} assertions");
+    assert_eq!(unchecked, done, "the check settles the assertions in order");
     let mut w = Walker::new(list, PROP, shipped_staged());
     w.gap = 600_000;
     let mut marks = Vec::new();
