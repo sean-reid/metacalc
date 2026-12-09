@@ -185,38 +185,44 @@ twin!(
 /// and the step's own 11.
 const OWN_STEP: i32 = 349;
 
+/// The open of a saved proof tests for an archived log in ts_open (5 T-states) and calls ts_handed from te_saved (303 with its loads).
+const SAVED_OPEN: i32 = 5 + 303;
+
 /// The enter's figure is main's with the terms the head adds: the stub OS's create fills MCWORK's 864 more bytes, which the
-/// reference OS's does not, eg_start's try flag on both, the write of ts_lib and the scan's lookups. The 3 left over is the
+/// reference OS's does not, eg_start's try flag on both, the write of ts_lib, the scan's lookups and the saved open's archived test and ts_handed. The 3 left over is the
 /// saved path's `jp nz, te_lost`, 10 T-states, where the fresh path has a `jr nz` not taken, 7.
 const STUB_SCANS: [(u16, Account, Account); 3] = [
     (
         1,
         Account::new(4_360, 4_709, 0).moved(OWN_STEP),
-        Account::new(270_231, 292_270, 1)
+        Account::new(270_231, 292_270 + SAVED_OPEN as u32, 1)
             .moved(MCWORK_FILL)
             .moved(TRY_FLAG_START)
             .moved(TRY_LIB)
             .moved(OWN_STEP)
+            .moved(SAVED_OPEN)
             .left(73),
     ),
     (
         33,
         Account::new(139_304, 150_821, 0).moved(33 * OWN_STEP),
-        Account::new(427_191, 460_398, 1)
+        Account::new(427_191, 460_398 + SAVED_OPEN as u32, 1)
             .moved(MCWORK_FILL)
             .moved(TRY_FLAG_START)
             .moved(TRY_LIB)
             .moved(33 * OWN_STEP)
+            .moved(SAVED_OPEN)
             .left(73),
     ),
     (
         96,
         Account::new(404_975, 438_479, 0).moved(96 * OWN_STEP),
-        Account::new(732_632, 787_826, 1)
+        Account::new(732_632, 787_826 + SAVED_OPEN as u32, 1)
             .moved(MCWORK_FILL)
             .moved(TRY_FLAG_START)
             .moved(TRY_LIB)
             .moved(96 * OWN_STEP)
+            .moved(SAVED_OPEN)
             .left(73),
     ),
 ];
@@ -225,28 +231,31 @@ const REAL_SCANS: [(u16, Account, Account); 3] = [
     (
         1,
         Account::new(7_268, 7_617, 0).moved(OWN_STEP),
-        Account::new(162_812, 164_115, 1)
+        Account::new(162_812, 164_115 + SAVED_OPEN as u32, 1)
             .moved(TRY_FLAG_START)
             .moved(TRY_LIB)
             .moved(OWN_STEP)
+            .moved(SAVED_OPEN)
             .left(73),
     ),
     (
         33,
         Account::new(235_268, 246_785, 0).moved(33 * OWN_STEP),
-        Account::new(412_828, 425_299, 1)
+        Account::new(412_828, 425_299 + SAVED_OPEN as u32, 1)
             .moved(TRY_FLAG_START)
             .moved(TRY_LIB)
             .moved(33 * OWN_STEP)
+            .moved(SAVED_OPEN)
             .left(73),
     ),
     (
         96,
         Account::new(684_143, 717_647, 0).moved(96 * OWN_STEP),
-        Account::new(872_950, 907_408, 1)
+        Account::new(872_950, 907_408 + SAVED_OPEN as u32, 1)
             .moved(TRY_FLAG_START)
             .moved(TRY_LIB)
             .moved(96 * OWN_STEP)
+            .moved(SAVED_OPEN)
             .left(73),
     ),
 ];

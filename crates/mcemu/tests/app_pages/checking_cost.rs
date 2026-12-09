@@ -14,7 +14,9 @@ const FRAME_STEPS: (u32, u32) = (147_798, 152_990);
 const FRAME_FINISHED: (u32, u32) = (127_000, 131_220);
 const FRAME_DAMAGED: (u32, u32) = (127_090, 131_430);
 const SAVED_WARM: u32 = 2_281;
-const SAVED_WARM_DAMAGED: u32 = 2_641;
+/// The notice block lost "My proofs", 10 bytes, and a byte of the copy the warm frame skips costs 24 T-states.
+const NOTICE_BLOCK_COPY: u32 = 10 * 24;
+const SAVED_WARM_DAMAGED: u32 = 2_641 - NOTICE_BLOCK_COPY;
 
 /// What one frame costs, printed on every run and held to a floor and a ceiling: the reading frame,
 /// a frame of the steps with a label and a failure, the finished frame and the damaged notice, each
