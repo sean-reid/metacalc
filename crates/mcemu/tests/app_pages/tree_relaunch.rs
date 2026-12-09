@@ -251,17 +251,17 @@ fn leave_and_start_again(how: Leave, case: Case) {
     assert_unhooked(&mut run, built, &format!("{what}, before the second start"));
     start_from_apps(&mut run, &what);
     let mut w = over(run, built);
-    same_screen(&mut w, &format!("{what}, the second start"));
-    assert_unhooked(&mut w.list.run, built, &format!("{what}, second start"));
-    tap(&mut w, ENTER, Key::Enter, &what);
-    goto(&mut w, n, &what);
-    tap(&mut w, ENTER, Key::Enter, &what);
     if let Some(bytes) = kept {
         w.list
             .ui
             .restore_proof(SavedProof { library: 0, bytes })
             .expect("the model takes the saved proof");
     }
+    same_screen(&mut w, &format!("{what}, the second start"));
+    assert_unhooked(&mut w.list.run, built, &format!("{what}, second start"));
+    tap(&mut w, ENTER, Key::Enter, &what);
+    goto(&mut w, n, &what);
+    tap(&mut w, ENTER, Key::Enter, &what);
     try_up(&mut w, &format!("{what}, Try again"));
 }
 
