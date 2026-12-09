@@ -29,7 +29,7 @@
 ; stub's return address counted, interrupts off: F5 26 bytes on the stub OS and 40 on the reference OS, the full draw 30 and 44, a
 ; row's patch 30 and 44, Go 26 and 40, Undo in the view 26 and 40; the idle call 8 on both: the caller's return address, the far call's 4
 ; bytes and the 2 that try_idle pushes for the frame, ty_tree pushing nothing. An interrupt taken adds the handler's
-; frame, 2 bytes on the stub and at most 10 on the reference OS.
+; frame, 4 bytes on the stub and at most 16 on the reference OS.
 
 TYP_TREE	.equ $10
 TYP_TREE_TITLE	.equ $20
