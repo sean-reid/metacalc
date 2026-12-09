@@ -110,9 +110,11 @@ fn a_restored_two_step_group_goes_with_one_undo() {
         (0, 1, false, Some(0))
     );
     assert!(fresh.frame() == start);
-    let left = kept(&fresh);
-    assert_eq!(left.len(), 1, "a restored proof is kept for the table");
-    assert_eq!(left[0].steps(), Some(0));
+    assert_eq!(
+        kept(&fresh).len(),
+        0,
+        "a proof undone to nothing is dropped"
+    );
 }
 
 #[test]

@@ -31,6 +31,16 @@ pub struct Caller {
     pub app: App,
     /// The addresses and the length a watched call records the writes to.
     pub watch: (u16, u16),
+    /// Stops of the next call, in the order the code reaches them: the call runs to each, hands the registers to `with`,
+    /// which may change them, and goes on. A call that never reaches one fails.
+    pub pauses: Vec<Pause>,
+}
+
+/// An instruction a call stops at, on `page`, and what is done with the registers there.
+pub struct Pause {
+    pub page: u8,
+    pub at: u16,
+    pub with: Box<dyn FnOnce(&mut Regs)>,
 }
 
 /// What a call came back with.
@@ -65,6 +75,7 @@ impl Caller {
         Caller {
             app,
             watch: (0x8000, 0x8000),
+            pauses: Vec::new(),
         }
     }
 
@@ -80,6 +91,7 @@ impl Caller {
         Caller {
             app,
             watch: (0x8000, 0x8000),
+            pauses: Vec::new(),
         }
     }
 
@@ -147,6 +159,22 @@ impl Caller {
         }
         let start = m.clock();
         let mut interrupts = 0;
+        for pause in std::mem::take(&mut self.pauses) {
+            let mut reached = m.run_to(pause.page, pause.at, LIMIT);
+            while reached == Reached::Vector38 {
+                interrupts += 1;
+                reached = m.run_to(pause.page, pause.at, LIMIT);
+            }
+            assert_eq!(
+                reached,
+                Reached::Target,
+                "the call to {what} reached {:04X}h",
+                pause.at
+            );
+            let mut regs = m.regs();
+            (pause.with)(&mut regs);
+            m.set_regs(&regs);
+        }
         let mut reached = m.run_to(page, stop, LIMIT);
         while reached == Reached::Vector38 {
             interrupts += 1;

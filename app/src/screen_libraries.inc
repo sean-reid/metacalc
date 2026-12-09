@@ -1,6 +1,6 @@
 ; Kind 1, the Libraries screen as Libraries in crates/mcui/src/screens/libraries.rs draws it: the
 ; title bar "Libraries" and "metacalc", one row for each stage of the table (screen_counts.inc) and
-; then "My proofs" with its count, 0, in the rows 1 to 6 from the first one shown, and the keys
+; then "My proofs" with its count in the rows 1 to 6 from the first one shown, and the keys
 ; Open, Run and Info. The model's rows are the stages of every installed library, and this app has
 ; one. Without LIBRARY there are no stage rows and STAGE_COUNT is 0.
 ;
@@ -16,11 +16,16 @@
 ; counts come from a table with this library's CRC and count; with none, an archived one or one the
 ; count pass refuses, every mark shows as unchecked until a check runs.
 ;
+; The count beside My proofs is ts_count's, the AppVars named MP and four upper case hex digits, archived ones too, 255 at the most,
+; read at every enter: the shell enters the screen again after a power down and every time a screen above it closes, which is
+; when a proof may have been saved or deleted. libs_draw writes it in decimal over LIBS_RAW, the name the enter cut the stages' names from, dead by then.
+; LIBS_PROOFS is the byte the figures of libs_progress leave dead once the enter has cut the rows: LIBS_TOTAL.
+;
 ; libs_enter   A = appStatus when the reader or fm refused the library, so the shell shows the
-;              error notice, else libs_counts's, then the strings are built.
+;              error notice, else libs_counts's, then the strings are built and the proofs counted.
 ; libs_key     UP and DOWN move the cursor, stopping at the ends, and the first row shown moves as
 ;              little as it must to keep the cursor on screen; a key that moves nothing is SCR_STAY.
-;              ENTER and F1 push KIND_LIST for a stage or, on My proofs, NOTICE_PROOFS; F2 pushes
+;              ENTER and F1 push KIND_LIST for a stage or, on My proofs, KIND_MYPROOFS; F2 pushes
 ;              KIND_CHECKING for a stage or, on My proofs, NOTICE_PICK; F3 pushes KIND_STAGE for a
 ;              stage of a library with more than one stage, else About; CLEAR pops, which leaves
 ;              the app. Every other key stays.
@@ -36,6 +41,7 @@ LIBS_ROW	.equ APP_TEXT + 1
 LIBS_CURSOR	.equ APP_TEXT + 2
 LIBS_TOP	.equ APP_TEXT + 3
 LIBS_TOTAL	.equ APP_TEXT + 4
+LIBS_PROOFS	.equ LIBS_TOTAL
 LIBS_CHECKED	.equ APP_TEXT + 6
 LIBS_FAILED	.equ APP_TEXT + 8
 LIBS_RAW	.equ APP_TEXT + 10
@@ -96,9 +102,13 @@ libs_fit:
 	cp STAGE_COUNT
 	jr c, libs_cut
 #endif
+	call far_ts_count
+	ld (LIBS_PROOFS), a
 	xor a
 	ret
 #else
+	call far_ts_count
+	ld (LIBS_PROOFS), a
 	xor a
 	ret
 #endif
@@ -148,12 +158,49 @@ libs_stage_row:
 	jr libs_keys
 #endif
 libs_proofs_row:
+	ld a, (LIBS_PROOFS)
+	ld de, LIBS_RAW
+	ld h, 0
+	ld b, 100
+	call libs_digit
+	ld b, 10
+	call libs_digit
+	add a, UI_FONT_CH_30
+	ld (de), a
+	inc de
+	xor a
+	ld (de), a
 	ld hl, STG_LIBS_PROOFS
-	ld de, STG_LIBS_ZERO
+	ld de, LIBS_RAW
 	call libs_list_row
 libs_keys:
 	ld hl, STG_LIBS_KEYS
 	jp far_ui_soft_keys
+
+; In: A = a number, B = the power of ten to take out of it, DE = where to write, H = 0 until a digit
+; has been written. Writes the digit of that power unless it is a leading 0, and sets H when it
+; writes. Out: A = the remainder, DE after the digit. Destroys BC L.
+libs_digit:
+	ld c, UI_FONT_CH_30 - 1
+libs_sub:
+	inc c
+	sub b
+	jr nc, libs_sub
+	add a, b
+	ld l, a
+	ld a, c
+	cp UI_FONT_CH_30
+	jr nz, libs_put
+	inc h
+	dec h
+	jr z, libs_skip
+libs_put:
+	ld (de), a
+	inc de
+	ld h, 1
+libs_skip:
+	ld a, l
+	ret
 
 ; In: HL = the left text, DE = the right text. Draws the row LIBS_ROW + 1, selected when LIBS_IDX is
 ; the cursor.
@@ -302,13 +349,20 @@ libs_stay:
 libs_open:
 	inc hl
 	ld a, (hl)
-	ld b, NOTICE_PROOFS
-	ld c, 0
 	cp STAGE_COUNT
-	jr nc, libs_notice
+	jr nc, libs_mine
 	ld b, a
 	ld a, KIND_LIST
 	jp screen_push
+libs_mine:
+#ifdef LIBRARY
+	ld b, 0
+	ld a, KIND_MYPROOFS
+	jp screen_push
+#else
+	ld a, SCR_STAY
+	ret
+#endif
 
 libs_run:
 	inc hl

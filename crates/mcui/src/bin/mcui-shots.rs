@@ -136,7 +136,6 @@ fn calculator(libdir: &Path, stages: &[Stage], cut: usize) -> Ui {
     };
     let statuses = Statuses {
         libraries: vec![table],
-        my_proofs: 3,
     };
     Ui::with_stages(vec![library], vec![stages.to_vec()], statuses).expect("library loads")
 }

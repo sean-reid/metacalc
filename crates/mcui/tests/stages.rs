@@ -38,7 +38,6 @@ fn ui_with(bytes: Vec<u8>, table: Vec<Status>, stages: Vec<Stage>) -> Result<Ui,
         vec![stages],
         Statuses {
             libraries: vec![table],
-            my_proofs: 2,
         },
     )
 }
@@ -146,7 +145,7 @@ fn one_row_per_stage_then_my_proofs_each_with_its_own_progress() {
             ("base", marks[0]),
             ("rules", marks[1]),
             ("all", marks[2]),
-            ("My proofs", "2"),
+            ("My proofs", "0"),
         ]);
         assert_eq!(rows(&ui), want, "case {n}");
     }
@@ -161,7 +160,7 @@ fn a_failure_marks_every_stage_whose_range_holds_it_and_none_before_it() {
             ("base", &CHECK.to_string()),
             ("rules", &CROSS.to_string()),
             ("all", &CROSS.to_string()),
-            ("My proofs", "2"),
+            ("My proofs", "0"),
         ])
     );
 }
@@ -174,8 +173,10 @@ fn the_cursor_walks_the_stage_rows_and_my_proofs_stops_at_the_end() {
     ui.press_settled(Down);
     assert_eq!(ui.state(), State::Libraries { cursor: 3, top: 0 });
     ui.press_settled(Enter);
-    assert!(matches!(ui.state(), State::Notice { .. }));
-    press(&mut ui, &[Clear, Up, Up, Up, Up]);
+    assert!(matches!(ui.state(), State::MyProofs { .. }));
+    press(&mut ui, &[Clear]);
+    assert_eq!(ui.state(), State::Libraries { cursor: 3, top: 0 });
+    press(&mut ui, &[Up, Up, Up, Up]);
     assert_eq!(ui.state(), State::Libraries { cursor: 0, top: 0 });
 }
 
@@ -345,7 +346,7 @@ fn running_a_stage_stops_at_its_end_and_the_next_run_carries_on() {
             ("base", &CHECK.to_string()),
             ("rules", "5/8"),
             ("all", "5/11"),
-            ("My proofs", "2")
+            ("My proofs", "0")
         ])
     );
     press(&mut ui, &[Down, Down, F2]);
@@ -472,7 +473,7 @@ fn a_damaged_library_shows_damaged_on_every_stage_and_refuses_to_check() {
         ("base", "damaged"),
         ("rules", "damaged"),
         ("all", "damaged"),
-        ("My proofs", "2"),
+        ("My proofs", "0"),
     ]);
     assert_eq!(rows(&ui), want);
     press(&mut ui, &[Down, F2]);
@@ -496,15 +497,7 @@ fn stages_that_do_not_end_at_the_last_assertion_or_do_not_rise_are_refused() {
     for ends in [&[5, 8][..], &[5, 12], &[8, 5, 11], &[5, 5, 11], &[0, 11]] {
         assert!(matches!(with(ends), Some(LoadError::Stages(_))), "{ends:?}");
     }
-    let err = Ui::with_stages(
-        vec![],
-        vec![vec![]],
-        Statuses {
-            libraries: vec![],
-            my_proofs: 0,
-        },
-    )
-    .err();
+    let err = Ui::with_stages(vec![], vec![vec![]], Statuses { libraries: vec![] }).err();
     assert!(matches!(err, Some(LoadError::Stages(_))));
 }
 
@@ -516,7 +509,7 @@ fn one_stage_ending_at_the_last_assertion_is_the_library_under_the_stage_name() 
         end: ENDS[2],
     };
     let mut ui = ui_with(bytes(), table(3, &[]), vec![stage]).unwrap();
-    assert_eq!(rows(&ui), read(&[("whole", "3/11"), ("My proofs", "2")]));
+    assert_eq!(rows(&ui), read(&[("whole", "3/11"), ("My proofs", "0")]));
     ui.press_settled(Enter);
     assert_eq!(list(&ui), (0, Some("wi".into()), 0, 11));
     ui.press_settled(Clear);
@@ -566,7 +559,7 @@ fn ring_with_the_stages_mcpack_reports_reads_779_1171_and_3326() {
             ("prop", "100/779"),
             ("pred", "100/1171"),
             ("ring", "100/3326"),
-            ("My proofs", "2")
+            ("My proofs", "0")
         ])
     );
     let mut ui = ui;

@@ -12,6 +12,7 @@ use crate::theorem_rig::*;
 use crate::try_exact::{Exact, Mark, exact_replay, start_counting};
 use crate::try_open::*;
 use crate::try_pending::*;
+use crate::try_ring_cost::SAVED_OPEN;
 use crate::try_screen::*;
 use crate::try_use::*;
 use crate::try_views::{
@@ -202,8 +203,9 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
 /// (8,063,358 to 8,064,106, 642 and 106, the zeroing's 86 and 20) and Try by 771 (8,840,962 to 8,841,733: 661, the open's 86 and
 /// the first call's 24).
 const EXACT_ONE: [Account; 4] = [
-    Account::new(485_279, 646_701, 12, 12)
+    Account::new(485_279, 646_701 + SAVED_OPEN as u32, 12, 12)
         .moved(2 * SHORTER_COPY + BLANK_THIRD_KEY)
+        .moved(SAVED_OPEN)
         .table(7_522)
         .z80(963)
         .moved(order::LAND_VIEW + order::DRAW)
@@ -233,8 +235,9 @@ const EXACT_ONE: [Account; 4] = [
         .left(17_251),
 ];
 const EXACT_LONG: [Account; 4] = [
-    Account::new(3_558_682, 8_841_733, 42, 82)
+    Account::new(3_558_682, 8_841_733 + SAVED_OPEN as u32, 42, 82)
         .moved(3 * SHORTER_COPY + BLANK_THIRD_KEY)
+        .moved(SAVED_OPEN)
         .table(66_476)
         .z80(12_131)
         .moved(order::LAND_VIEW + order::DRAW)
@@ -273,8 +276,9 @@ const EXACT_LONG: [Account; 4] = [
 /// 262,413 to 262,499 and the longest's from 525,965 to 526,051 (+86 each, in `left`, 55 to 141): ty_finish zeroes bytes 10 and 11
 /// of a key's frame before its first call.
 const IDLE_ONE: [Account; 3] = [
-    Account::new(256_921, 262_499, 1, 5)
+    Account::new(256_921, 262_499 + SAVED_OPEN as u32, 1, 5)
         .moved(SHORTER_COPY)
+        .moved(SAVED_OPEN)
         .table(4_324)
         .z80(963)
         .moved(TRY_FLAG_START)
@@ -283,8 +287,9 @@ const IDLE_ONE: [Account; 3] = [
     Account::new(0, 0, 0, 0),
 ];
 const IDLE_LONG: [Account; 3] = [
-    Account::new(485_529, 526_051, 1, 10)
+    Account::new(485_529, 526_051 + SAVED_OPEN as u32, 1, 10)
         .moved(SHORTER_COPY)
+        .moved(SAVED_OPEN)
         .table(28_100)
         .z80(12_131)
         .moved(TRY_FLAG_START)

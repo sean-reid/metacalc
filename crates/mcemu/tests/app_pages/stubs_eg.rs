@@ -178,13 +178,16 @@ const TRY_PAGE_INDEX: usize = 4;
 
 /// Every FAR_JUMP_ line of page 4's sources in the order the scan reads them, with the label before it, the macro's page
 /// and the routine it names, written here and not read from the sources.
-const FAR_JUMPS: [(&str, &str, &str); 58] = [
+const FAR_JUMPS: [(&str, &str, &str); 62] = [
     ("ts_far_find", "ENTRY", "ts_os_find"),
     ("ts_far_enough", "ENTRY", "ts_os_enough"),
     ("ts_far_create", "ENTRY", "ts_os_create"),
     ("ts_far_delete", "ENTRY", "ts_os_delete"),
     ("ts_far_insert", "ENTRY", "ts_os_insert"),
     ("ts_far_cut", "ENTRY", "ts_os_cut"),
+    ("ts_far_flash", "ENTRY", "ts_os_flash"),
+    ("tl_far_read", "DATA", "lib_read"),
+    ("myp_hex", "ENTRY", "app_hex_byte"),
     ("tyf_ui_clear", "DRAW", "ui_clear"),
     ("tyf_ui_title", "DRAW", "ui_title"),
     ("tyf_ui_text", "DRAW", "ui_text"),
@@ -212,6 +215,7 @@ const FAR_JUMPS: [(&str, &str, &str); 58] = [
     ("tyf_store_get_own", "ENTRY", "store_get_own"),
     ("tyf_lib_assertion_count", "DATA", "lib_assertion_count"),
     ("tyf_ui_list_row", "DRAW", "ui_list_row"),
+    ("tyf_fm_assertion", "DRAW", "fm_assertion"),
     ("tyf_eg_start", "KERNEL", "tyw_eg_start"),
     ("tyf_eg_open", "KERNEL", "tyw_eg_open"),
     ("tyf_eg_replay", "KERNEL", "tyw_eg_replay"),

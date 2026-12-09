@@ -322,7 +322,6 @@ fn idle_does_nothing_on_a_screen_that_is_not_a_list() {
             vec![stages],
             Statuses {
                 libraries: vec![table],
-                my_proofs: 2,
             },
         )
         .expect("the library loads")

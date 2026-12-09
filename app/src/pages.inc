@@ -7,7 +7,7 @@
 ;   2  data    the reader (lib/) and the walk (pw/)
 ;   3  kernel  the proof kernel (kernel/), the editor's engine (eg/) with its wrappers for the Try screen
 ;              (eg_wrappers.inc) and, in a build with CHECK_JOB, the check job (check.inc)
-;   4  try     the session's variables (try_session.inc) and the Try screen (screen_try.inc) with its stubs
+;   4  try     the session's variables (try_session.inc), the walk of the symbol table (try_walk.inc), the list of saved proofs (try_list.inc), the delete of one (try_delete.inc) and the Try screen (screen_try.inc) with its stubs
 ;              into the engine (far_eg.inc)
 ; A routine on one page calls a routine on another through its far entry, a stub on the caller's
 ; page that loads IX and jumps to farcall.inc's far_pageN for the callee's page N. FAR_JUMP_ENTRY,

@@ -90,8 +90,8 @@ const KERNEL_STUBS: [&str; 5] = [
 ];
 
 /// The routines the entry page reaches through far_page4, written here and not read from far_try.inc: the Try notice
-/// text and the session's ts_close.
-const TRY_STUBS: [&str; 2] = ["try_notice_text", "ts_close"];
+/// text, the session's ts_close and the count of saved proofs.
+const TRY_STUBS: [&str; 3] = ["try_notice_text", "ts_close", "ts_count"];
 
 /// The kernel assembled with the cross-page call before it and no other page, from the same
 /// source and the same origin as the app's page 3 (tests/routines/kernel_placed.z80). Equal bytes

@@ -7,6 +7,7 @@ use crate::list_rig::*;
 use crate::shellrig::*;
 use crate::theorem_rig::*;
 use crate::try_exact::exact_key;
+use crate::try_ring_cost::TS_COUNT_WALK;
 use crate::try_views::{ARITY_COPY, Account, BLANK_THIRD_KEY, SHAPE_NODE, SHORTER_COPY, order};
 use mcemu::{Machine, Stop};
 use mcui::Key;
@@ -67,6 +68,19 @@ pub fn variables(w: &mut Walker) -> Vars {
         let len = u16::from(b[0]);
         let name = m.read_ram(at - 6 - len, usize::from(len));
         let data = u16::from_le_bytes([b[3], b[2]]);
+        if b[1] != 0 {
+            let pages: Vec<u8> = [b[1], b[1] + 1]
+                .iter()
+                .flat_map(|&p| m.read_flash(p, 0, 0x4000))
+                .collect();
+            let from = usize::from(data - 0x4000) + 10 + name.len();
+            let size = usize::from(u16::from_le_bytes([pages[from], pages[from + 1]]));
+            let mut bytes = vec![b[1]];
+            bytes.extend_from_slice(&pages[from..from + 2 + size]);
+            out.push((b[6], name, bytes));
+            at -= 7 + len;
+            continue;
+        }
         let size = usize::from(word(m, data));
         let mut bytes = m.read_ram(data + 2, size);
         if name.iter().rev().eq(b"MCWORK") {
@@ -545,8 +559,9 @@ fn try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing() {
 
 /// The fixture's Try moved from 390,216 to 390,282 (+66, in `left`, 20,704 to 20,770): ty_finish zeroes bytes 10 and 11 of
 /// a key's frame before its first call.
-const FIXTURE_TRY: Account = Account::new(362_253, 390_282, 9, 7)
+const FIXTURE_TRY: Account = Account::new(362_253, 390_282 + TS_COUNT_WALK as u32, 9, 7)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
+    .moved(TS_COUNT_WALK)
     .table(6_045)
     .z80(611)
     .moved(order::DRAW)
@@ -557,8 +572,9 @@ const FIXTURE_CLEAR: Account = Account::new(459_327, 481_819, 0, 9)
     .moved(order::CLEAR)
     .left(11_544);
 /// The median ring theorem's Try moved from 620,753 to 620,819 (+66, `left` 35,655 to 35,721), as the fixture's did.
-const RING_MEDIAN: Account = Account::new(577_568, 620_819, 9, 11)
+const RING_MEDIAN: Account = Account::new(577_568, 620_819 + TS_COUNT_WALK as u32, 9, 11)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
+    .moved(TS_COUNT_WALK)
     .table(5_989)
     .z80(611)
     .moved(order::DRAW)
@@ -566,8 +582,9 @@ const RING_MEDIAN: Account = Account::new(577_568, 620_819, 9, 11)
     .moved(ARITY_COPY)
     .left(35_721);
 /// The worst ring theorem's Try moved from 947,136 to 947,202 (+66, `left` 49,139 to 49,205), as the median's did.
-const RING_WORST: Account = Account::new(889_704, 947_202, 9, 16)
+const RING_WORST: Account = Account::new(889_704, 947_202 + TS_COUNT_WALK as u32, 9, 16)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
+    .moved(TS_COUNT_WALK)
     .table(5_989)
     .z80(611)
     .moved(order::DRAW)
@@ -577,8 +594,9 @@ const RING_WORST: Account = Account::new(889_704, 947_202, 9, 16)
 
 /// The same window less handlers and acceptance: main's figure, the head's and the engine calls (main's whole window
 /// is 2,042,441 T-states, 340 ms).
-const ISMND: Account = Account::new(2_009_288, 2_120_769, 9, 31)
+const ISMND: Account = Account::new(2_009_288, 2_120_769 + TS_COUNT_WALK as u32, 9, 31)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
+    .moved(TS_COUNT_WALK)
     .table(5_989)
     .z80(611)
     .moved(order::DRAW)

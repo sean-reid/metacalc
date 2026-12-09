@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 pub mod kit;
+pub mod mine;
 
 use mcpack::library::{self, pack, pack_kernel};
 use mcpack::mm::{self, Database, Grammar, StmtId};
@@ -126,7 +127,6 @@ pub fn ui_over(bytes: Vec<u8>, unchecked: &[&str], failed: &[&str]) -> Ui {
         }],
         Statuses {
             libraries: vec![table],
-            my_proofs: 2,
         },
     )
     .expect("the library loads")
@@ -285,7 +285,6 @@ pub fn ui_with_table(bytes: Vec<u8>, table: Vec<Status>) -> Ui {
         }],
         Statuses {
             libraries: vec![table],
-            my_proofs: 2,
         },
     )
     .expect("the library loads")
@@ -301,7 +300,6 @@ pub fn rejected_ui() -> Ui {
         }],
         Statuses {
             libraries: vec![table],
-            my_proofs: 2,
         },
     )
     .expect("the library loads")
@@ -326,7 +324,6 @@ pub fn ui_with(unchecked: &[&str], failed: &[&str]) -> Ui {
         }],
         Statuses {
             libraries: vec![table],
-            my_proofs: 2,
         },
     )
     .expect("the library loads")
@@ -399,7 +396,6 @@ pub fn unchecked_ui(bytes: Vec<u8>) -> Ui {
         }],
         Statuses {
             libraries: vec![table],
-            my_proofs: 2,
         },
     )
     .expect("the library loads")

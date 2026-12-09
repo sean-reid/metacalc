@@ -274,7 +274,16 @@ fn the_count_sees_appvars_named_mp_and_four_characters_and_no_look_alike(real: b
     let none = count(&mut c);
     assert_eq!(none.status(), 0, "no proof yet");
     if real {
-        pinned("ts_count at 0 proofs", none.tstates, 5_951);
+        pinned("ts_count at 0 proofs", none.tstates, REAL_COUNT_EMPTY);
+    } else {
+        println!(
+            "ts_count at 0 proofs on the stub: {} T-states",
+            none.tstates
+        );
+        assert_eq!(
+            none.tstates, STUB_COUNT_EMPTY,
+            "ts_count on the stub's empty table"
+        );
     }
     for name in ["MP000", "MQ0001", "MP00012"] {
         make(&mut c, name, 20, 0);
@@ -301,7 +310,7 @@ fn the_count_sees_appvars_named_mp_and_four_characters_and_no_look_alike(real: b
         .count();
     assert_eq!((usize::from(back.status()), all), (16, 16));
     if real {
-        pinned("ts_count at 16 proofs", back.tstates, 12_111);
+        pinned("ts_count at 16 proofs", back.tstates, 24_143);
     }
 }
 

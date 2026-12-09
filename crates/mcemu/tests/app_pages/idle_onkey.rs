@@ -149,11 +149,9 @@ twin!(
     a_key_with_on_down_and_the_byte_clear_goes_to_app_key
 );
 
-/// Down is handled and still down, so the count is 2; ON goes down 5 ms into the next slice, with
-/// interrupts on and well before the held Down repeats. From the first idle point after
-/// it the answers are ON alone, or ON and the key, and the work goes on: one slice begins after each
-/// answer and neither key reaches a screen.
-fn on_with_a_handled_key_down_lets_the_work_go_on(real: bool) {
+/// Down pressed and handled, the shell's count 2, slice 2 begun 5 ms ago and APP_ON clear; returns
+/// the rig, the screen's key count and the number of slices begun.
+fn down_handled_in_slice_two(real: bool) -> (Rig, u16, u8) {
     let all: Vec<Slice> = (0..10)
         .map(|i| {
             let s = Slice::ms(50);
@@ -173,6 +171,18 @@ fn on_with_a_handled_key_down_lets_the_work_go_on(real: bool) {
     rig.step(5_000);
     let begun = rig.state().logged;
     assert_eq!(rig.app_on(), 0, "the handled key cleared APP_ON");
+    (rig, keys, begun)
+}
+
+/// Down is handled and still down, so the count is 2; ON goes down 5 ms into the next slice, with
+/// interrupts on and well before the held Down repeats. From the first idle point after
+/// it the answers are ON alone, or ON and the key, and the work goes on: one slice begins after each
+/// answer and neither key reaches a screen.
+fn on_with_a_handled_key_down_lets_the_work_go_on(real: bool) {
+    let (mut rig, keys, begun) = down_handled_in_slice_two(real);
+    rig.until("the OS's interrupt handler has returned", 100_000, |r| {
+        r.m().regs().iff1 == 1
+    });
     rig.m().press_key(Machine::KEY_ON);
     assert_eq!(rig.scan_code(), 0, "the OS holds no code for Down");
     let mut answers = Vec::new();
@@ -231,3 +241,49 @@ twin!(
     on_the_reference_os_on_with_a_handled_key_still_down_lets_the_work_go_on,
     on_with_a_handled_key_down_lets_the_work_go_on
 );
+
+/// ON goes down inside the reference OS's interrupt handler, with interrupts off, 3,537 T-states
+/// before the handler's port 3 writes. The OS does not run its ON handling, the flag stays clear and
+/// the idle point answers 9. This is the reference OS's behaviour in the emulator, the same on main,
+/// and not known on hardware.
+#[test]
+#[ignore = "needs the reference ROM image"]
+fn on_the_reference_os_on_inside_its_interrupt_handler_is_not_taken() {
+    let (mut rig, _, _) = down_handled_in_slice_two(true);
+    rig.until("the OS's interrupt handler", 100_000, |r| {
+        r.m().regs().iff1 == 0 && r.m().pc() < 0x4000
+    });
+    assert_eq!(
+        (rig.m().pc(), rig.m().regs().iff1),
+        (0x0439, 0),
+        "the press is inside the handler, interrupts off"
+    );
+    rig.m().clear_port_writes();
+    rig.m().press_key(Machine::KEY_ON);
+    let pressed = rig.m().clock();
+    let mut writes = Vec::new();
+    rig.watch(250_000, |r| writes.extend(r.m().take_port_writes()));
+    let answer = rig.answer_at_the_idle_point();
+    writes.extend(rig.m().take_port_writes());
+    let acknowledge = |w: &&mcemu::PortWrite| w.port != 1;
+    let first = writes
+        .iter()
+        .find(acknowledge)
+        .expect("the handler wrote port 3 after the press");
+    assert_eq!(
+        (first.port, first.value, first.clock - pressed),
+        (3, 8, 3_537),
+        "the handler's first port 3 write after the press"
+    );
+    let other: Vec<_> = writes
+        .iter()
+        .filter(acknowledge)
+        .filter(|w| !(w.port == 3 && matches!(w.value, 8 | 9 | 11)))
+        .collect();
+    assert!(
+        other.is_empty(),
+        "no port 4 = 06h or port 3 = 0Ah for the press: {other:?}"
+    );
+    assert!(!rig.on_flag(), "the OS did not set its ON flag");
+    assert_eq!(answer, ON_AND_KEY, "ON and the key on the port");
+}

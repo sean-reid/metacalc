@@ -4,8 +4,8 @@
 ; screen_about.inc, kind 4 in screen_stage.inc, kind 5, checking, in screen_checking.inc, kind 6, the
 ; theorem list, in screen_list.inc, kind 7, the theorem, in screen_theorem.inc, kind 8, the sections of a
 ; stage, in screen_sections.inc, kind 9, the theorem's distinct-variable conditions, in screen_dist.inc, kind 10, a node
-; of a theorem's proof, in screen_proof.inc, and kind 11, the proving screen Try opens, in screen_try.inc on the Try
-; page. Only kind 6 has a land, list_land in screen_list_land.inc, and every other row's land is screen_ret. Kinds 5, 6,
+; of a theorem's proof, in screen_proof.inc, kind 11, the proving screen Try opens, in screen_try.inc on the Try
+; page, and kind 12, My proofs, in screen_myproofs.inc on the Try page, which only a build with a library has. Only kind 6 has a land, list_land in screen_list_land.inc, and every other row's land is screen_ret. Kinds 5, 6,
 ; 10 and 11 have an idle routine, checking_idle, list_idle, proof_idle and try_idle_far; the idle of the others is
 ; screen_idle.
 ;
@@ -33,6 +33,9 @@
 ;                   first one shown, 9 the rows the goal takes, which the Candidates and Hyps views' full draw writes, 10 and 11 the log's length
 ;                   before the open (a Tree frame: 10 the rows still to draw, 11 1 while the key row shows Go), 12 the
 ;                   candidate under the cursor, 13 the first shown, 14 the Tree view's cursor row, 15 its first row shown
+;   KIND_MYPROOFS   byte 1 the cursor, byte 2 the first row shown, bytes 3 and 4 the number of the variable under the cursor,
+;                   byte 5 the mode (bit 7 set when bytes 3 and 4 hold a number, bit 0 set in the delete question), bytes 6 and 7
+;                   the length and 8 and 9 the sum word of the variable the question is about, byte 10 is not used
 ;
 ; The routines run on this page, and so do their constant strings, which the canvas cannot read: a
 ; draw copies its screen's block (strings.inc) to APP_STAGE with app_stage_block and hands the canvas
@@ -49,6 +52,7 @@ KIND_SECTIONS	.equ 8
 KIND_DIST	.equ 9
 KIND_PROOF	.equ 10
 KIND_TRY	.equ 11
+KIND_MYPROOFS	.equ 12
 FRAME_CURSOR	.equ 1
 FRAME_TOP	.equ 2
 
@@ -64,6 +68,11 @@ screen_kinds:
 	.dw dist_enter, dist_draw, dist_key, screen_ret, screen_idle
 	.dw proof_enter, proof_draw, proof_key, screen_ret, proof_idle
 	.dw try_enter_far, try_draw_far, try_key_far, screen_ret, try_idle_far
+#ifdef LIBRARY
+	.dw myp_enter_far, myp_draw_far, myp_key_far, screen_ret, screen_idle
+#else
+	.dw screen_ret, screen_ret, screen_ret, screen_ret, screen_idle
+#endif
 
 try_enter_far:
 	FAR_JUMP_TRY(try_enter)
@@ -73,6 +82,14 @@ try_key_far:
 	FAR_JUMP_TRY(try_key)
 try_idle_far:
 	FAR_JUMP_TRY(try_idle)
+#ifdef LIBRARY
+myp_enter_far:
+	FAR_JUMP_TRY(myp_enter)
+myp_draw_far:
+	FAR_JUMP_TRY(myp_draw)
+myp_key_far:
+	FAR_JUMP_TRY(myp_key)
+#endif
 
 screen_first:
 	.db KIND_LIBRARIES

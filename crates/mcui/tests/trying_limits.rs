@@ -150,20 +150,23 @@ fn seventeen() -> Vec<u8> {
     pack(&format!("{LOGIC}{theorems}"))
 }
 
-/// An interface over `bytes` whose status table already counts `known` proofs.
+/// An interface over `bytes` holding `known` variables that are not saved proofs.
 fn counting(bytes: &[u8], known: usize) -> Ui {
     let table = support::statuses(bytes, &[], &[]);
-    Ui::new(
+    let mut ui = Ui::new(
         vec![mcui::Installed {
             name: "logic".into(),
             bytes: bytes.to_vec(),
         }],
         Statuses {
             libraries: vec![table],
-            my_proofs: known,
         },
     )
-    .unwrap()
+    .unwrap();
+    for n in 0..known as u16 {
+        ui.plant_proof(0xf000 + n, b"junk".to_vec(), false);
+    }
+    ui
 }
 
 /// Begins the proof of `label` with one step.
@@ -236,13 +239,13 @@ fn typed_open_refused(ui: &mut Ui, label: &str) {
 }
 
 #[test]
-fn the_proofs_the_status_table_counts_are_kept_too() {
+fn variables_that_are_not_saved_proofs_take_room_too() {
     let bytes = seventeen();
     let mut ui = counting(&bytes, 2);
     for n in 1..=14 {
         begin(&mut ui, &format!("tp{n}"));
     }
-    assert_eq!(kept(&ui).len(), 14);
+    assert_eq!(ui.variables().len(), 16);
     typed_open_refused(&mut ui, "tp15");
 
     let mut donor = counting(&bytes, 0);
@@ -250,6 +253,24 @@ fn the_proofs_the_status_table_counts_are_kept_too() {
     let saved = kept(&donor).remove(0);
     let mut full = counting(&bytes, 16);
     typed_open_refused(&mut full, "tp1");
+    let owned = |ui: &Ui| -> Vec<(u16, Vec<u8>, bool)> {
+        ui.variables()
+            .into_iter()
+            .map(|(n, b, a)| (n, b.to_vec(), a))
+            .collect()
+    };
+    let before = owned(&full);
+    assert_eq!(before.len(), 16);
+    assert_eq!(
+        full.restore_proof(saved.clone()),
+        Err(mcui::RestoreError::Full)
+    );
+    assert_eq!(
+        owned(&full),
+        before,
+        "the refused restore changed a variable"
+    );
+    full.remove_proof(0xf000);
     assert_eq!(full.restore_proof(saved), Ok(()));
     try_open(&mut full, "tp1");
     let now = at(&full);

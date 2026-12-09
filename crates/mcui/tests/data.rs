@@ -124,7 +124,6 @@ fn without_a_database() -> Ui {
         }],
         Statuses {
             libraries: vec![table],
-            my_proofs: 0,
         },
     )
     .unwrap()

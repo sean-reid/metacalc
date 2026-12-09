@@ -12,10 +12,11 @@ use crate::shell_cost::*;
 /// finished" with its test, 25, and the Try page ty_library, ty_status and the two stubs, 75, and ty_failed's read of a
 /// record's kind, 24 more, less the 72 bytes of the Auto key: 23 of code, 33 of strings and 16 of tables. 6,928 is the measured
 /// use of the Try page before the finish, whose engine part is 1,154 bytes on the kernel page, its reader entry 159 on
-/// the data page and its screen part 393 on the Try page, which with the 6,928 is the ceiling of 7,321.
-const PAGES_THREE: [u32; 5] = [15_528, 14_779, 14_850, 13_337, 7_321];
-const PAGES_SIX: [u32; 5] = [15_605, 14_779, 14_850, 13_337, 7_321];
-const PAGES_RING: [u32; 5] = [15_552, 14_779, 14_850, 13_337, 7_321];
+/// the data page and its screen part 393 on the Try page, which with the 6,928 is 7,321. The My proofs screen, its walk, list and delete and the five
+/// notices they push take 2,061 bytes of the Try page and 86 of the entry page, 33 of them for the count Libraries shows.
+const PAGES_THREE: [u32; 5] = [15_614, 14_779, 14_850, 13_337, 9_388];
+const PAGES_SIX: [u32; 5] = [15_691, 14_779, 14_850, 13_337, 9_388];
+const PAGES_RING: [u32; 5] = [15_638, 14_779, 14_850, 13_337, 9_388];
 
 fn fits(name: &str, built: &Built, ceilings: [u32; 5]) {
     println!("{name}: code pages {:?} of 16384 bytes", built.used);

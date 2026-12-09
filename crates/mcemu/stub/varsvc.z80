@@ -289,6 +289,36 @@ load_de_ind_paged:
 	ld a,$5A
 	jp svc_scrub
 
+; In: A = a flash page, HL = an address in 4000h-7FFFh, DE = a RAM address, BC = bytes. Copies the
+; bytes from the page, and from the next page at 4000h where the read passes 7FFFh, to RAM. Out:
+; carry clear, BC = 0, DE and HL past the last byte copied; HL is 8000h when the copy ends there and
+; steps to 4000h of the next page only to read another byte. A and the other registers are junk.
+flash_to_ram:
+	ld (vs_page),a
+	in a,(6)
+	ld (vs_port6),a
+ftr_next:
+	ld a,b
+	or c
+	jr z,ftr_done
+	bit 7,h
+	jr z,ftr_copy
+	ld hl,$4000
+	ld a,(vs_page)
+	inc a
+	ld (vs_page),a
+ftr_copy:
+	ld a,(vs_page)
+	out (6),a
+	ldi
+	ld a,(vs_port6)
+	out (6),a
+	jr ftr_next
+ftr_done:
+	ld a,$5A
+	or a
+	jp svc_scrub
+
 ; The entries below are run by the host, not by apps. Each ends in a HALT with interrupts off.
 ; OP1 is set the way an app sets it.
 host_init:

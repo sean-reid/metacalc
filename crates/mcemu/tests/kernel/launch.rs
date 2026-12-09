@@ -7,6 +7,8 @@ const SLICE: u32 = 600_000;
 const CLEAR: u8 = 0x0F;
 const LIB_PAGE_ADDR: u16 = 0x9872;
 
+type Keys = &'static [(&'static str, u8)];
+
 /// Whether the screen is what the model's canvas draws for the app's Libraries screen with `library`.
 fn shows_the_libraries_screen(lcd: &Lcd, library: Option<&[u8]>) -> bool {
     let want = libraries_model(library.map(|bytes| Shown::new("library", bytes)).as_ref());
@@ -20,8 +22,9 @@ fn launched(file: &[u8], base: u8) -> Machine {
     m
 }
 
-/// A key the Libraries screen ignores leaves the screen as it was, ENTER and the first soft key open a
-/// notice that CLEAR closes, and CLEAR on the Libraries screen leaves. That each key is read and that
+/// A key the Libraries screen ignores leaves the screen as it was, a key that opens a screen has CLEAR
+/// close it, and CLEAR on the Libraries screen leaves. With no library the row is My proofs, which ENTER
+/// and the first soft key leave alone, and the second and third soft keys open a notice and About. That each key is read and that
 /// an ignored key draws nothing is shown by the app_pages tests.
 fn assert_waits_for_clear_then_exits(m: &mut Machine, library: Option<&[u8]>) {
     assert_eq!(m.run_app(SLICE).stop, Stop::Limit);
@@ -37,18 +40,29 @@ fn assert_waits_for_clear_then_exits(m: &mut Machine, library: Option<&[u8]>) {
         m.release_key(key);
         assert_eq!(m.run_app(SLICE).stop, Stop::Limit, "{name} up");
     };
-    for (name, key) in [("2nd", 0x36), ("up", 0x04)] {
+    let (quiet, opening): (Keys, Keys) = if library.is_some() {
+        (
+            &[("2nd", 0x36), ("up", 0x04)],
+            &[("enter", 0x09), ("y=", 0x35)],
+        )
+    } else {
+        (
+            &[("2nd", 0x36), ("up", 0x04), ("enter", 0x09), ("y=", 0x35)],
+            &[("window", 0x34), ("zoom", 0x33)],
+        )
+    };
+    for &(name, key) in quiet {
         tap(m, name, key);
         assert!(
             shows_the_libraries_screen(&m.lcd(), library),
             "{name}: the screen is unchanged"
         );
     }
-    for (name, key) in [("enter", 0x09), ("y=", 0x35)] {
+    for &(name, key) in opening {
         tap(m, name, key);
         assert!(
             !shows_the_libraries_screen(&m.lcd(), library),
-            "{name}: a notice is open"
+            "{name}: a screen is open"
         );
         tap(m, "clear", CLEAR);
         assert!(

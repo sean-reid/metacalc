@@ -154,7 +154,7 @@ fn a_screen_draws_from_a_copy_of_its_own_block_and_nothing_else() {
     for (open, block, size) in [
         (F3, "about_block", "ABOUT_BLOCK_SIZE"),
         (CLEAR, "libs_block", "LIBS_BLOCK_SIZE"),
-        (F1, "notice_block", "NOTICE_BLOCK_SIZE"),
+        (F2, "notice_block", "NOTICE_BLOCK_SIZE"),
     ] {
         let (stage, area) = region(&mut shell);
         shell.app.poke(stage, &vec![0xEE; area]);
@@ -272,7 +272,11 @@ fn a_block_the_area_already_holds_is_not_copied_again() {
 fn after_a_power_down_the_refresh_copies_the_block_again_even_when_the_tag_looks_valid() {
     for (open, block, model) in [
         (Some(F3), "about_block", model::about(plain())),
-        (Some(F1), "notice_block", model::unavailable("My proofs")),
+        (
+            Some(F2),
+            "notice_block",
+            model::notice("Verify", "Pick a library"),
+        ),
         (None, "libs_block", model::libraries(plain())),
     ] {
         let mut shell = Shell::boot(plain(), Enter::Real);

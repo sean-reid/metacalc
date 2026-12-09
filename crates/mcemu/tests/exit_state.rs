@@ -348,14 +348,8 @@ fn power_down_with(app: &Build, open: &[u8], depth: u8, shown: &mcglyph::Bitmap)
 }
 
 fn about() -> mcglyph::Bitmap {
-    let mut ui = mcui::Ui::new(
-        vec![],
-        mcui::Statuses {
-            libraries: vec![],
-            my_proofs: 0,
-        },
-    )
-    .expect("the model loads");
+    let mut ui =
+        mcui::Ui::new(vec![], mcui::Statuses { libraries: vec![] }).expect("the model loads");
     ui.press(mcui::Key::F3);
     ui.frame()
 }
@@ -371,9 +365,9 @@ fn an_auto_power_down_with_about_open_leaves_it_open_and_the_next_key_draws_it_w
 fn an_auto_power_down_with_a_notice_open_leaves_it_open_and_the_next_key_draws_it_whole() {
     power_down_with(
         shell(),
-        &[SCAN_F1],
+        &[SCAN_F2],
         2,
-        &mcui::unavailable_frame("My proofs"),
+        &mcui::notice_frame("Verify", &["Pick a library"]),
     );
 }
 

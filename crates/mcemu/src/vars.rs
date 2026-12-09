@@ -149,8 +149,10 @@ impl Machine {
         found
     }
 
-    /// Archives the RAM variable `name`: a record of its bytes goes to the stub's archive page
-    /// and it stops taking RAM.
+    /// Archives the RAM variable `name`: a record of its bytes goes to the stub's archive, on to
+    /// the next page when it passes the end of one, and it stops taking RAM. The stub counts the
+    /// next free address straight on past 7FFFh; the record and the entry get that address
+    /// wrapped into its page.
     pub fn archive_var(&mut self, name: &str) {
         self.set_name(APPVAR, name);
         let found = self.call_stub(stub::HOST_FIND, 0, 0, 0);
@@ -158,21 +160,29 @@ impl Machine {
         assert_eq!(found.bc >> 8, 0, "{name} is in RAM");
         let size = usize::from(self.word_at(found.de));
         let bytes = self.read_ram(found.de, size + 2);
-        let next = self.word_at(stub::VS_ARC_NEXT);
+        let next = usize::from(self.word_at(stub::VS_ARC_NEXT)) - FLASH_BASE;
+        let (page, start) = (
+            stub::ARC_PAGE as u8 + (next / crate::FLASH_PAGE_SIZE) as u8,
+            next % crate::FLASH_PAGE_SIZE,
+        );
+        let at = (FLASH_BASE + start) as u16;
         let total = RECORD_HEADER + name.len() + bytes.len();
         let mut record = vec![0xFC];
         record.extend(((total - 3) as u16).to_le_bytes());
         record.extend([APPVAR, 0, 0]);
-        record.extend(next.to_le_bytes());
-        record.extend([stub::ARC_PAGE as u8, name.len() as u8]);
+        record.extend(at.to_le_bytes());
+        record.extend([page, name.len() as u8]);
         record.extend(name.as_bytes());
         record.extend(&bytes);
-        self.load_flash(
-            stub::ARC_PAGE as u8,
-            usize::from(next) - FLASH_BASE,
-            &record,
-        );
+        let first = record.len().min(crate::FLASH_PAGE_SIZE - start);
+        self.load_flash(page, start, &record[..first]);
+        if first < record.len() {
+            self.load_flash(page + 1, 0, &record[first..]);
+        }
         self.call_stub(stub::HOST_ARCHIVE, found.hl, found.de, total as u16);
+        let entry = [(at >> 8) as u8, at as u8];
+        self.load_ram(found.hl - 5, &[page]);
+        self.load_ram(found.hl - 4, &entry);
     }
 
     /// Deletes the AppVar `name`, from RAM or from the archive; false if there is none.

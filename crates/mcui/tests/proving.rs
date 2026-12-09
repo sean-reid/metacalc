@@ -409,21 +409,23 @@ fn a_finished_proof_names_itself_and_only_undo_and_tree_remain() {
     check(&p.ui, "proving-finished-tree");
 }
 
-/// The libraries screen of an interface whose status table counts `count` proofs.
+/// The libraries screen of an interface holding `count` variables.
 fn libraries_with(bytes: &[u8], count: usize) -> mcglyph::Bitmap {
     let table = support::statuses(bytes, &[], &[]);
-    Ui::new(
+    let mut ui = Ui::new(
         vec![mcui::Installed {
             name: "logic".into(),
             bytes: bytes.to_vec(),
         }],
         mcui::Statuses {
             libraries: vec![table],
-            my_proofs: count,
         },
     )
-    .unwrap()
-    .frame()
+    .unwrap();
+    for n in 0..count as u16 {
+        ui.plant_proof(0xf000 + n, Vec::new(), false);
+    }
+    ui.frame()
 }
 
 fn home(ui: &mut Ui) -> mcglyph::Bitmap {
@@ -434,33 +436,33 @@ fn home(ui: &mut Ui) -> mcglyph::Bitmap {
 }
 
 #[test]
-fn my_proofs_follows_the_proofs_in_progress() {
+fn my_proofs_counts_the_variables_held() {
     let bytes = proving_bytes();
     let mut p = Prover::new(bytes.clone(), "a1i");
-    assert!(home(&mut p.ui) == libraries_with(&bytes, 2));
+    assert!(home(&mut p.ui) == libraries_with(&bytes, 0));
     open(&mut p.ui, "a1i");
     p.keys(&[F4]);
     p.aply("ax-mp");
-    assert!(home(&mut p.ui) == libraries_with(&bytes, 3));
+    assert!(home(&mut p.ui) == libraries_with(&bytes, 1));
     open(&mut p.ui, "a1i");
     p.keys(&[F4, F4]);
     assert_eq!(p.ui.saved_proofs().count(), 0);
-    assert!(home(&mut p.ui) == libraries_with(&bytes, 2));
+    assert!(home(&mut p.ui) == libraries_with(&bytes, 0));
 }
 
 #[test]
-fn a_restored_proof_is_already_in_the_count() {
+fn a_restored_proof_is_a_variable_and_undone_to_nothing_it_is_dropped() {
     let bytes = proving_bytes();
     let mut p = Prover::new(bytes.clone(), "a1i");
     p.aply("ax-mp");
     let saved = p.saved();
     let mut fresh = ui_over(bytes.clone(), &[], &[]);
     fresh.restore_proof(saved).unwrap();
-    assert!(home(&mut fresh) == libraries_with(&bytes, 2));
+    assert!(home(&mut fresh) == libraries_with(&bytes, 1));
     open(&mut fresh, "a1i");
     press(&mut fresh, &[F4, F4, F4]);
-    assert!(home(&mut fresh) == libraries_with(&bytes, 2));
-    assert_eq!(fresh.saved_proofs().count(), 1);
+    assert!(home(&mut fresh) == libraries_with(&bytes, 0));
+    assert_eq!(fresh.saved_proofs().count(), 0);
 }
 
 #[test]

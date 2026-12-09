@@ -130,17 +130,29 @@ pub fn says(frame: &Bitmap, text: &str) -> bool {
 /// Presses `keys`, expects the notice `title` saying `text`, dismisses it, and expects the screen
 /// and every kept proof to be what they were before the keys.
 pub fn refused(ui: &mut Ui, keys: &[Key], title: &str, text: &str, name: Option<&str>) {
+    refused_as(ui, keys, title, text, name, text);
+}
+
+/// [`refused`] with `case` in the message of every assertion, for a loop over cases.
+pub fn refused_as(
+    ui: &mut Ui,
+    keys: &[Key],
+    title: &str,
+    text: &str,
+    name: Option<&str>,
+    case: &str,
+) {
     let (screen, before, depth) = (ui.frame(), kept(ui), ui.depth());
     press(ui, keys);
-    assert_eq!(notice(ui), title);
-    assert!(says(&ui.frame(), text), "{text}");
+    assert_eq!(notice(ui), title, "{case}");
+    assert!(says(&ui.frame(), text), "{case}: {text}");
     if let Some(name) = name {
         check_frame(&ui.frame(), name);
     }
     ui.press_settled(Clear);
-    assert_eq!(ui.depth(), depth);
-    assert!(ui.frame() == screen, "{text}: the screen changed");
-    assert_eq!(kept(ui), before, "{text}: a kept proof changed");
+    assert_eq!(ui.depth(), depth, "{case}");
+    assert!(ui.frame() == screen, "{case}: the screen changed");
+    assert_eq!(kept(ui), before, "{case}: a kept proof changed");
 }
 
 /// The theorem and the numbers of the steps a saved proof holds, each with whether it starts a group.

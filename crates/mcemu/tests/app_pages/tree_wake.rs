@@ -85,7 +85,7 @@ fn tap_chord(w: &mut Walker, scan: u8, what: &str) {
 /// The reference OS's own timer, run to its power down in steps of 5 s: the work pending when it fires is what was pending when
 /// the chord was tapped, and the time it took is the OS's.
 #[track_caller]
-fn timer_power_down(w: &mut Walker, what: &str) {
+pub fn timer_power_down(w: &mut Walker, what: &str) {
     let held = pending(w);
     let mut seconds = 0;
     while !asleep(w) {
@@ -103,7 +103,7 @@ fn timer_power_down(w: &mut Walker, what: &str) {
 
 /// ON wakes the OS, which returns to the key wait.
 #[track_caller]
-fn wake_by_on(w: &mut Walker, what: &str) {
+pub fn wake_by_on(w: &mut Walker, what: &str) {
     w.list.run.m().press_key(mcemu::Machine::KEY_ON);
     w.list.run.run(600_000);
     w.list.run.m().release_key(mcemu::Machine::KEY_ON);

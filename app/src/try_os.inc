@@ -10,6 +10,7 @@
 ;   ts_os_delete   _DelVarArc, after ts_os_find found it, with its DE, HL and B
 ;   ts_os_insert   _InsertMem: HL = bytes, DE = the address they open at
 ;   ts_os_cut      _DelMem: HL = the address, DE = bytes
+;   ts_os_flash    _FlashToRam: A = the page, HL = the flash address, DE = the RAM address, BC = bytes
 ts_os_find:
 	bcall(_ChkFindSym)
 	ret
@@ -27,4 +28,7 @@ ts_os_insert:
 	ret
 ts_os_cut:
 	bcall(_DelMem)
+	ret
+ts_os_flash:
+	bcall(_FlashToRam)
 	ret

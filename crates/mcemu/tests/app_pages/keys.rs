@@ -146,6 +146,12 @@ fn every_key_the_app_can_produce_does_on_every_row_what_the_model_does() {
         for row in 0..rows(built) {
             for probe in PROBES.iter().filter(|p| p.name != "clear") {
                 let at = format!("{} stages, row {row}, {}", built.stages.len(), probe.name);
+                if row + 1 == rows(built)
+                    && built.library.is_none()
+                    && ["enter", "f1"].contains(&probe.name)
+                {
+                    continue;
+                }
                 if probe.name == "f2" && row + 1 < rows(built) {
                     let (data, status) = settled_table(built);
                     let mut shell = booted(built, Some(&data));
@@ -164,10 +170,11 @@ fn every_key_the_app_can_produce_does_on_every_row_what_the_model_does() {
 }
 
 #[test]
-fn every_key_the_app_can_produce_does_on_about_and_the_notices_of_my_proofs_what_the_model_does() {
+fn every_key_the_app_can_produce_does_on_about_and_the_run_notice_of_my_proofs_what_the_model_does()
+{
     for built in [plain(), three_stages()] {
         let last = rows(built) - 1;
-        for open in [F3, F1, F2] {
+        for open in [F3, F2] {
             for probe in &PROBES {
                 let (mut shell, mut ui) = on_row(built, last);
                 let at = format!(
@@ -306,7 +313,7 @@ fn the_frames_the_keys_push_hold_the_list_the_notice_or_the_stage() {
             (
                 frame(KIND_ABOUT, 0, 0),
                 frame(KIND_NOTICE, NOTICE_PICK, 0),
-                frame(KIND_NOTICE, NOTICE_PROOFS, 0),
+                frame(KIND_MYPROOFS, 0, 0),
             )
         };
         for (keys, want) in [
@@ -323,22 +330,22 @@ fn the_frames_the_keys_push_hold_the_list_the_notice_or_the_stage() {
     }
 }
 
-/// Whether the model's own Notice, the one My proofs opens on F1, closes on `key`.
+/// Whether the model's own Notice, the one a stage's list opens on F4, closes on `key`.
 pub fn pops_a_notice(key: Option<Key>) -> bool {
-    let mut ui = model::ui(plain(), &[]);
+    let built = three_stages();
+    let mut ui = model::ui(built, &[]);
     ui.press(Key::F1);
-    assert_eq!(ui.depth(), 2, "the model opened a notice");
-    assert_eq!(
-        ui.state(),
-        mcui::State::Notice {
-            title: "My proofs".into()
-        },
-        "it is the notice of My proofs"
+    ui.press(Key::F4);
+    assert_eq!(ui.depth(), 3, "the model opened a notice over the list");
+    assert!(
+        matches!(ui.state(), mcui::State::Notice { .. }),
+        "it is a notice: {:?}",
+        ui.state()
     );
     if let Some(key) = key {
         ui.press(key);
     }
-    ui.depth() == 1
+    ui.depth() == 2
 }
 
 /// The notice a stage's list opens on F4: the model's list has the Proving screen there, which

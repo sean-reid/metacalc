@@ -71,7 +71,6 @@ fn ui() -> Ui {
         }],
         Statuses {
             libraries: vec![table],
-            my_proofs: 0,
         },
     )
     .expect("the library loads")

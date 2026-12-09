@@ -21,7 +21,7 @@ pub use data::{Installed, LoadError, Stage, Statuses};
 pub use edit::{Standing, outline};
 pub use key::Key;
 pub use mcpack::library::Title;
-pub use proofs::{RestoreError, SavedProof};
+pub use proofs::{Listed, RestoreError, SavedProof, Var, VarState};
 pub use screens::{
     Kind, State, View, goal_layout, notice_frame, subgoal_layouts, unavailable_frame,
 };
