@@ -295,6 +295,9 @@ fn long_walk(checking: bool) -> usize {
         if checking {
             all.insert(KIND_CHECKING);
         }
+        if built.stages.len() <= 3 {
+            all.insert(KIND_MYPROOFS);
+        }
         assert_eq!(
             kinds,
             all,
@@ -309,6 +312,7 @@ fn long_walk(checking: bool) -> usize {
         KIND_STAGE,
         KIND_LIST,
         KIND_THEOREM,
+        KIND_MYPROOFS,
     ];
     if checking {
         kinds.push(KIND_CHECKING);
@@ -327,15 +331,20 @@ fn long_walk(checking: bool) -> usize {
 
 /// Frames the walk compared with the LCD's memory by the kind of the screen on top and by whether
 /// the walk is the checking one, a little under what a run printed.
-const LCD_CHECKS_FLOOR: [[usize; 2]; 8] = [
+const LCD_CHECKS_FLOOR: [[usize; 2]; 13] = [
     [0, 0],
-    [250, 268],
-    [165, 168],
-    [13, 13],
+    [240, 255],
+    [140, 143],
+    [9, 9],
     [55, 51],
     [0, 19],
     [2_000, 1_990],
     [215, 212],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [14, 14],
 ];
 
 #[test]
@@ -345,8 +354,8 @@ fn a_long_walk_through_every_kind_of_screen_in_one_session_is_the_models_at_ever
     assert_walk_checks(
         "a long walk through every kind of screen in one session is t",
         (0, 0, opens),
-        (2779, 2779, 1275),
-        2007,
+        (2755, 2755, 1251),
+        1983,
     );
 }
 
@@ -359,7 +368,7 @@ fn a_long_walk_that_opens_the_checking_screen_is_the_models_at_every_step() {
     assert_walk_checks(
         "a long walk that opens the checking screen is the models at ",
         (0, 0, opens),
-        (2790, 2790, 1309),
-        2025,
+        (2764, 2764, 1283),
+        1999,
     );
 }
