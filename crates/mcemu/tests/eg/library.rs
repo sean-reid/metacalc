@@ -1,3 +1,4 @@
+use crate::finish_case::ended;
 use crate::mirror::Mirror;
 use crate::oracle::{Both, status_of};
 use crate::rig::*;
@@ -43,6 +44,10 @@ pub struct Tally {
     pub depths: BTreeMap<String, usize>,
     /// Profiles of the steps named in `PROFILE_AT`.
     pub profiles: Vec<crate::profile::Profile>,
+    /// The finishes run at the end of a proof, those that bound an unknown, and their assigns.
+    pub finishes: usize,
+    pub binders: usize,
+    pub assigns: usize,
 }
 
 thread_local! {
@@ -52,7 +57,7 @@ thread_local! {
 
 /// One theorem's own proof on both sides, goals in the order the screen offers them, the whole
 /// state compared after every step including the one a cap refuses.
-fn walk(both: &mut Both, db: &Database, root: Rc<ProofNode>, tally: &mut Tally) {
+pub fn walk(both: &mut Both, db: &Database, root: Rc<ProofNode>, tally: &mut Tally) {
     let label = both.label.clone();
     let mut todo: HashMap<u32, Rc<ProofNode>> = HashMap::from([(0, root)]);
     let mut after = None;
@@ -169,6 +174,19 @@ fn replay_cost(both: &mut Both, tally: &mut Tally) {
 
 /// The theorems `range` indexes of a shipped library, each driven through `walk`.
 pub fn sweep(name: &str, base: u16, range: Range<usize>, every: usize, quiet: bool) -> Tally {
+    sweep_with(name, base, range, every, quiet, false)
+}
+
+/// The same, and with `finish` the engine's finish run at the end of each proof that reaches its
+/// end, at a budget of 128, against the model's.
+pub fn sweep_with(
+    name: &str,
+    base: u16,
+    range: Range<usize>,
+    every: usize,
+    quiet: bool,
+    finish: bool,
+) -> Tally {
     let (src, bytes) = shipped(name);
     let db = mm::parse(src.into_bytes()).unwrap();
     let grammar = Grammar::new(&db, &[("|-", "wff")]).unwrap();
@@ -202,10 +220,28 @@ pub fn sweep(name: &str, base: u16, range: Range<usize>, every: usize, quiet: bo
         } else {
             replays_equal(&mut both, &mut tally);
         }
-        machine = Some(both.eg);
+        machine = Some(if finish {
+            finishing(both, &mirror, &mut tally)
+        } else {
+            both.eg
+        });
     }
     tally.depths = machine.and_then(|m| m.depths).unwrap_or_default();
     tally
+}
+
+/// The finish of the proof just walked, when it reaches no open goal, compared with the model's.
+fn finishing(both: Both, mirror: &Mirror, tally: &mut Tally) -> Eg {
+    match ended(both) {
+        Err(eg) => *eg,
+        Ok(mut case) => {
+            let done = case.run(mirror, 128);
+            tally.finishes += 1;
+            tally.binders += usize::from(done.assigns > 0);
+            tally.assigns += done.assigns;
+            case.eg
+        }
+    }
 }
 
 /// Every `every`th theorem of each shipped library.
@@ -213,16 +249,23 @@ pub fn sweep(name: &str, base: u16, range: Range<usize>, every: usize, quiet: bo
 #[ignore = "needs the built libraries: MC_LIBRARIES=<dir holding prop.mclib, pred.mclib, ring.mclib and the sources>"]
 fn a_sample_of_every_shipped_library_leaves_the_z80_equal_to_the_model() {
     let mut seen = Vec::new();
+    let mut finished = Vec::new();
     for (name, every, base) in [
         ("prop", 7, WS_BELOW),
         ("pred", 23, WS_ACROSS),
         ("ring", 61, WS_ABOVE),
     ] {
-        let t = sweep(name, base, 0..usize::MAX, every, false);
+        let t = sweep_with(name, base, 0..usize::MAX, every, false, true);
         println!("{name}: {t:?}");
         seen.push((t.theorems, t.applies, t.closes));
+        finished.push((t.finishes, t.binders, t.assigns));
     }
     assert_eq!(seen, [(108, 248, 80), (49, 143, 39), (51, 357, 61)]);
+    assert_eq!(
+        finished,
+        [(108, 0, 0), (49, 2, 6), (50, 5, 334)],
+        "the finishes at the end of the sampled proofs: finished, binding, assigns"
+    );
 }
 
 /// What a sweep of every theorem must have done, from the model's own counts: 2,474, 4,125 and

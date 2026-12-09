@@ -303,6 +303,9 @@ pub struct Replayed {
     pub calls: (u32, u32),
 }
 
+/// The polls, of 2,000 T-states, a replay that goes on into a pending finish is followed for, the finish being bounded by its own cap.
+const FINISH_POLLS: usize = 200_000;
+
 /// The model has pressed `key`; the wait is on the phase byte, polled every 2,000 T-states.
 pub fn timed_replay(w: &mut Walker, scan: u8, key: Key) -> Replayed {
     follow_scan(&mut w.list, "before the key");
@@ -315,7 +318,9 @@ pub fn timed_replay(w: &mut Walker, scan: u8, key: Key) -> Replayed {
     let first = w.list.run.far_calls();
     let (mut phases, mut settled, mut replaying) = (Vec::new(), None, false);
     let mut settled_calls = 0;
-    for _ in 0..8_000 {
+    let (mut polls, mut limit) = (0, 8_000);
+    while polls < limit {
+        polls += 1;
         w.list.run.run(2_000);
         let live = live_frame(w);
         let phase = if live[0] == crate::try_screen::KIND_TRY {
@@ -324,7 +329,10 @@ pub fn timed_replay(w: &mut Walker, scan: u8, key: Key) -> Replayed {
             0
         };
         let now = w.list.run.blits();
-        replaying |= phase == REPLAYING || phase == MARKED;
+        if phase == crate::try_finish::FINISHING {
+            limit = FINISH_POLLS;
+        }
+        replaying |= phase == REPLAYING || phase == MARKED || phase == crate::try_finish::FINISHING;
         if phase == SETTLED && replaying && settled.is_none() {
             settled = Some(w.list.run.m().clock());
             settled_calls = w.list.run.far_calls() - first;
@@ -340,7 +348,11 @@ pub fn timed_replay(w: &mut Walker, scan: u8, key: Key) -> Replayed {
             blits = now;
         }
     }
-    let (settled, end) = (settled.expect("settled"), w.list.run.m().clock());
+    let last = live_frame(w)[PHASE];
+    let settled = settled.unwrap_or_else(|| {
+        panic!("never settled: phase {last} after {polls} polls, phases {phases:?}")
+    });
+    let end = w.list.run.m().clock();
     let calls = (settled_calls, w.list.run.far_calls() - first);
     follow_scan(&mut w.list, "the settled frame");
     Replayed {

@@ -112,7 +112,13 @@ TRY_FITS(try_nocand, try_notknown, NT_LINE_SIZE)
 TRY_FITS(try_notknown, try_unchecked1, NT_LINE_SIZE)
 TRY_FITS(try_unchecked1, try_unchecked2, NT_LINE_SIZE)
 TRY_FITS(try_unchecked2, try_barred, NT_MORE_SIZE)
-TRY_FITS(try_barred, try_block, NT_LINE_SIZE)
+TRY_FITS(try_barred, try_search1, NT_LINE_SIZE)
+TRY_FITS(try_search1, try_search2, NT_LINE_SIZE)
+TRY_FITS(try_search2, try_block, NT_MORE_SIZE)
+try_search1:
+	.db UI_FONT_CH_54, UI_FONT_CH_6F, UI_FONT_CH_6F, UI_FONT_CH_20, UI_FONT_CH_6D, UI_FONT_CH_61, UI_FONT_CH_6E, UI_FONT_CH_79, UI_FONT_CH_20, UI_FONT_CH_75, UI_FONT_CH_6E, UI_FONT_CH_6B, UI_FONT_CH_6E, UI_FONT_CH_6F, UI_FONT_CH_77, UI_FONT_CH_6E, UI_FONT_CH_73, 0
+try_search2:
+	.db UI_FONT_CH_61, UI_FONT_CH_72, UI_FONT_CH_65, UI_FONT_CH_20, UI_FONT_CH_6C, UI_FONT_CH_65, UI_FONT_CH_66, UI_FONT_CH_74, 0
 try_block:
 tb_aply:
 	.db UI_KEY_FONT_CH_41, UI_KEY_FONT_CH_70, UI_KEY_FONT_CH_6C, UI_KEY_FONT_CH_79, 0

@@ -19,13 +19,13 @@
 ; The landing, tyu_land, is the end of Use, Aply and Go and puts the Candidates view up; tyu_land_view, the end of Undo by restore
 ; and of a replay, keeps the Tree view when the frame is in it, with the cursor on the row of the goal landed on (trv_cursor).
 ;
-; Aply (screen_try_apply.inc) ends as Use does: tyu_logged appends the step, finds the next goal and lands, and tyu_why maps an engine
+; Aply (screen_try_apply.inc) ends as Use does: tyu_logged appends the step, finds the next goal and lands, or runs the finish when none is open, and tyu_why maps an engine
 ; status to the notice's number. tyu_room says whether the log has room for another step.
 ;
 ; In: E = the frame's goal byte for Use, TY_FRAME. Out: A = SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_STAY.
 ; Interrupts and ports as the caller had them. Stack, the stub's return address counted, interrupts off: 26 bytes on the
 ; stub OS (32 for Undo by replay) and 40 on the reference OS; an interrupt taken adds the handler's frame, 2 bytes on the
-; stub and at most 10 on the reference OS. Destroys every register but IY.
+; stub and at most 10 on the reference OS. Destroys every register but IY. A Use that ends the proof runs the finish in the key and is as deep; one whose finish is refused is 28 bytes on the stub OS and 42 on the reference OS.
 
 tyu_stay:
 	ld a, SCR_STAY
@@ -74,6 +74,8 @@ tyu_logged:
 	call tyf_eg_following
 	ld a, e
 	ld (TY_GOAL), a
+	inc a
+	jp z, ty_finish
 	jp tyu_land
 
 ; In: TY_LOG. Out: carry set when the log has room for another step.
@@ -114,6 +116,9 @@ tyu_why:
 	ret z
 	ld c, TYT_BIG
 	cp EG_TOO_LARGE
+	ret z
+	ld c, TYT_SEARCH
+	cp EG_SEARCH
 	ret z
 tyu_other:
 	ld c, TYT_REFUSED
@@ -174,9 +179,13 @@ tyu_land_view:
 	ld a, SCR_REDRAW
 	ret
 tyu_land:
-	ld hl, (TY_LOG)
 	ld a, (TY_GOAL)
+	inc a
+	jr z, tl_kept
+	dec a
+	ld hl, (TY_LOG)
 	call tyf_eg_log_screen
+tl_kept:
 	call ty_reset
 	ld ix, (TY_FRAME)
 	ld a, (TY_GOAL)

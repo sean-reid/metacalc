@@ -102,13 +102,14 @@ fn a_saved_proof_costs_what_it_prints_on_the_fixture() {
     for (steps, idle, polled) in [(1, IDLE_ONE, PARTS_ONE), (long, IDLE_LONG, PARTS_LONG)] {
         let (windows, p, calls, phases) = parts(steps);
         println!(
-            "Try on a saved proof of {steps} steps: open {} first call {} last call {} final draw {} total {} ({:.0} ms); engine calls in the final draw and the whole {calls:?}",
+            "Try on a saved proof of {steps} steps: open {} first call {} last call {} final draw {} total {} ({:.0} ms); engine calls in the final draw and the whole {calls:?}, {} idle calls",
             windows[0].cost,
             windows[1].cost,
             windows[2].cost,
             p[0],
             p[1],
-            f64::from(p[1]) / MS
+            f64::from(p[1]) / MS,
+            phases.len()
         );
         for ((what, e), account) in ["open", "first call", "last call"]
             .iter()
@@ -168,6 +169,12 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
     let long = longest();
     for (steps, accounts) in [(1, EXACT_ONE), (long, EXACT_LONG)] {
         let got = exact_saved(steps);
+        for e in got {
+            println!(
+                "EXACT {steps} steps: cost {} calls {} interrupts {}",
+                e.cost, e.calls, e.interrupts
+            );
+        }
         for ((what, e), account) in ["Try", "Try's last frame", "Undo", "Undo's last frame"]
             .iter()
             .zip(got)
@@ -187,68 +194,74 @@ fn the_saved_proof_windows_that_end_at_the_blit_are_the_calls_times_the_crossing
 /// an unknown: main drew the ellipsis row there and the head draws the goal, which is most of Try's `left` (the
 /// longest proof's goal is a term nested 33 deep). Undo lands on the goal before, which holds none; its `left` is not
 /// accounted for. A replay that ends under the line makes the landing's check of the goal's bytes: two engine calls and
-/// about 10,000 T-states in `left`.
+/// about 10,000 T-states in `left`. The one step's Try moved from 646,562 to 646,701 (+139, in `left`, 151,289 to 151,428):
+/// the open's +86 of ty_finish's zeroing and the +53 of a second entry to it in the window; the last frame's window moved from
+/// 385,509 to 385,562 (+53, `left` 151,212 to 151,265).
+/// The longest proof's windows moved by one compare of try_idle's TYF_FINISH test, 19 T-states, on each idle call, 34 of Try's (646)
+/// and 33 of Undo's (627), and 15 more: Try's last frame by 661 (8,263,060 to 8,263,721), Undo's by 642 (7,850,717 to 7,851,359), Undo by 748
+/// (8,063,358 to 8,064,106, 642 and 106, the zeroing's 86 and 20) and Try by 771 (8,840,962 to 8,841,733: 661, the open's 86 and
+/// the first call's 24).
 const EXACT_ONE: [Account; 4] = [
-    Account::new(485_279, 646_562, 12, 12)
+    Account::new(485_279, 646_701, 12, 12)
         .moved(2 * SHORTER_COPY + BLANK_THIRD_KEY)
         .table(7_522)
         .z80(963)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(2 * SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(151_289),
-    Account::new(229_718, 385_509, 11, 7)
+        .left(151_428),
+    Account::new(229_718, 385_562, 11, 7)
         .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .table(3_198)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(2 * SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(151_212),
-    Account::new(408_053, 431_515, 14, 8)
+        .left(151_265),
+    Account::new(408_053, 431_650, 14, 8)
         .moved(2 * SHORTER_COPY + BLANK_THIRD_KEY)
         .table(4_264)
         .moved(order::UNDO + order::UNDO_REPLAY + order::LAND_VIEW + order::DRAW)
         .moved(SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(17_275),
-    Account::new(252_621, 274_289, 11, 4)
+        .left(17_410),
+    Account::new(252_621, 274_342, 11, 4)
         .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .table(3_198)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(17_198),
+        .left(17_251),
 ];
 const EXACT_LONG: [Account; 4] = [
-    Account::new(3_558_682, 8_840_962, 42, 82)
+    Account::new(3_558_682, 8_841_733, 42, 82)
         .moved(3 * SHORTER_COPY + BLANK_THIRD_KEY)
         .table(66_476)
         .z80(12_131)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(34 * SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(5_191_356),
-    Account::new(2_956_388, 8_263_060, 41, 71)
+        .left(5_192_127),
+    Account::new(2_956_388, 8_263_721, 41, 71)
         .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .table(37_310)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(34 * SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(5_257_053),
-    Account::new(3_120_991, 8_063_358, 43, 73)
+        .left(5_257_714),
+    Account::new(3_120_991, 8_064_106, 43, 73)
         .moved(3 * SHORTER_COPY + BLANK_THIRD_KEY)
         .table(38_376)
         .moved(order::UNDO + order::UNDO_REPLAY + order::LAND_VIEW + order::DRAW)
         .moved(33 * SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(4_891_508),
-    Account::new(2_845_316, 7_850_717, 40, 68)
+        .left(4_892_256),
+    Account::new(2_845_316, 7_851_359, 40, 68)
         .moved(SHORTER_COPY + BLANK_THIRD_KEY)
         .table(36_244)
         .moved(order::LAND_VIEW + order::DRAW)
         .moved(33 * SHAPE_NODE)
         .moved(ARITY_COPY)
-        .left(4_957_205),
+        .left(4_957_847),
 ];
 
 /// The open, first call and last call of Try on a saved proof of one step and of the longest: main's figure, the head's,
@@ -256,32 +269,34 @@ const EXACT_LONG: [Account; 4] = [
 /// entry, so they are exact. None draws the goal. The long proof's first call is the one that puts the mark up and runs
 /// no step: main redrew the whole pending frame for it (118,125) and the head patches row 0 alone (TYP_TITLE, 52,351), so
 /// that window is 65,774 shorter and holds one interrupt less. The open's 77 is eg_start's try flag (22) and 55 not
-/// accounted for; the last call's 42 is a step's try flag (37) and 5 not accounted for.
+/// accounted for; the last call's 42 is a step's try flag (37) and 5 not accounted for. The one step's open moved from
+/// 262,413 to 262,499 and the longest's from 525,965 to 526,051 (+86 each, in `left`, 55 to 141): ty_finish zeroes bytes 10 and 11
+/// of a key's frame before its first call.
 const IDLE_ONE: [Account; 3] = [
-    Account::new(256_921, 262_413, 1, 5)
+    Account::new(256_921, 262_499, 1, 5)
         .moved(SHORTER_COPY)
         .table(4_324)
         .z80(963)
         .moved(TRY_FLAG_START)
-        .left(55),
+        .left(141),
     Account::new(0, 0, 0, 0),
     Account::new(0, 0, 0, 0),
 ];
 const IDLE_LONG: [Account; 3] = [
-    Account::new(485_529, 525_965, 1, 10)
+    Account::new(485_529, 526_051, 1, 10)
         .moved(SHORTER_COPY)
         .table(28_100)
         .z80(12_131)
         .moved(TRY_FLAG_START)
-        .left(55),
-    Account::new(118_125, 53_297, 0, 1)
+        .left(141),
+    Account::new(118_125, 53_321, 0, 1)
         .moved(SHORTER_COPY)
         .table(1_066)
-        .left(-65_774),
-    Account::new(105_973, 107_329, 1, 2)
+        .left(-65_750),
+    Account::new(105_973, 107_348, 1, 2)
         .table(1_066)
         .moved(TRY_FLAG_STEP)
-        .left(5),
+        .left(24),
 ];
 /// The final draw and the total of Try on a saved proof of one step and of the longest, measured. Both end at the first
 /// poll after the blit starts and the settled frame is found at a poll too (334 µs, 2,004 T-states each), so they are polled;
@@ -349,6 +364,20 @@ pub fn ring_logs_where(wanted: impl Fn(usize, &str) -> bool) -> Vec<(usize, Vec<
     out
 }
 
+/// The log in the AppVar starts with the model's saved bytes, and holds no step when the model keeps no proof.
+#[track_caller]
+fn same_saved(w: &mut Walker, n: usize, what: &str) {
+    let (_, bytes) = appvar(w, &log_name(n)).expect("the log");
+    match model_bytes(w) {
+        Some(want) => assert_eq!(
+            &bytes[..want.len()],
+            &want[..],
+            "theorem {n} {what}: the saved bytes"
+        ),
+        None => assert_eq!(bytes[12..14], [0, 0], "theorem {n} {what}: no step kept"),
+    }
+}
+
 struct Sample {
     steps: usize,
     total: u32,
@@ -404,26 +433,37 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
             .restore_proof(SavedProof { library: 0, bytes })
             .expect("the model takes the log");
         let r = timed_replay(&mut w, F4, Key::F4);
+        same_saved(&mut w, *n, "Try");
         let (_, work) = appvar(&mut w, "MCWORK").expect("the workspace");
         let syntax = work[usize::from(w.list.run.shell.app.label("V_NSYN"))];
         println!(
-            "replay try {} {syntax} {} {}",
+            "replay try {} {syntax} {} {} {:?} theorem {n}",
             steps.len(),
             r.total,
-            r.phases.contains(&MARKED)
+            r.phases.contains(&MARKED),
+            r.phases
         );
+        if r.total > LINE && !r.phases.contains(&MARKED) {
+            println!(
+                "over 200 ms with no mark: theorem {n}, {} steps, {} T-states",
+                steps.len(),
+                r.total
+            );
+        }
         tries.push(Sample {
             steps: steps.len(),
             total: r.total,
             marked: r.phases.contains(&MARKED),
         });
         let r = timed_replay(&mut w, F4, Key::F4);
+        same_saved(&mut w, *n, "Undo");
         let (_, kept) = appvar(&mut w, &log_name(*n)).expect("the log");
         let replayed = usize::from(u16::from_le_bytes([kept[12], kept[13]]));
         println!(
-            "replay undo {replayed} {syntax} {} {}",
+            "replay undo {replayed} {syntax} {} {} {:?}",
             r.total,
-            r.phases.contains(&MARKED)
+            r.phases.contains(&MARKED),
+            r.phases
         );
         undos.push(Sample {
             steps: replayed,
@@ -455,7 +495,10 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
 
 /// The proofs of the sample and the measured median, p99 and worst of Try and of Undo. A replay is marked when its estimate
 /// passes 200 ms, and a replay that ends past the line when the bytes of the goal it lands on, drawn at 82 units each, take
-/// it over. Of the replays over 200 ms, Try's 2 unmarked are of 4 and 5 steps and land on no goal, Undo's 1 is of 3 steps and
+/// it over. A saved proof that ends finished runs its finish again at the reopen, after the replay: that is Try's p99
+/// (theorem 2543, 60 steps; 4,654,283 before the finish) and its worst (theorem 2980, 29 steps; 12,924,684 before), and
+/// the median's 24,194 over 928,850. The replay's estimate does not count the finish that follows, so of the replays over
+/// 200 ms Try's 9 unmarked (2 before the finish) are of 2 to 5 steps and land on no goal, Undo's 1 is of 3 steps and
 /// ends 275 T-states over the line; no replay under 150 ms shows the mark. From 914,761, 4,586,036 and 12,750,168 for Try and
 /// 868,458 for Undo's median: the rig's status table adds 12,164, 58,294 and 145,185 to Try and 10,131 to Undo's median (the
 /// OS's lookups walk one more entry), the Z80 adds 1,925, 9,953 and 29,331 to Try, ty_library's 611 and 349 a step the scan
@@ -464,7 +507,7 @@ fn try_and_undo_on_a_saved_proof_over_a_sample_of_ring() {
 /// nothing or as a poll, and a window of two polls reads either end's.
 const PINS: (usize, [u32; 3], [u32; 3]) = (
     180,
-    [928_850, 4_654_283, 12_924_684],
+    [953_044, 10_027_425, 46_849_737],
     [878_551, 4_337_002, 13_075_621],
 );
-const COUNTS: [usize; 8] = [50, 2, 1, 0, 55, 1, 2, 0];
+const COUNTS: [usize; 8] = [57, 9, 1, 0, 55, 1, 2, 0];

@@ -173,6 +173,17 @@
 ;                          the state block or the bounce buffer, or ending at $FFFF, with nothing
 ;                          written. The table fits the section, which
 ;                          lib_open checks. Every library byte comes through the window.
+;   lib_typecodes      in:  DE = buffer, BC = its size in bytes, which must be at least the variable count; the
+;                          buffer may lie anywhere, bank C included, clear of the state block and of the bounce
+;                          buffer, and short of $FFFF, as lib_arities has it
+;                     out: A = status; B = the number of variables when the status is 0. Writes one byte for each
+;                          variable in index order, the id of its typecode's symbol, read through the window. A
+;                          library with no variables answers 0 with B = 0 and writes nothing. Status 2 for a size
+;                          under the count or a buffer lib_arities would refuse, with nothing written; 3 for a read
+;                          that fails, the bytes before it written. B is destroyed on a failure. Writes only scratch of
+;                          the state block (lr_bufp, lr_cn, lr_k, lr_ent, the record window lr_wbase, lr_wp,
+;                          lr_wlen, lr_cnt and lr_win, and lr_read's lr_dest, lr_off, lr_old5, lr_iff, lr_page1,
+;                          lr_n1, lr_n2 and lr_src), the bounce buffer and the caller's buffer.
 ;   lib_tree          in:  HL = assertion number; B = statement, the essential hypotheses in record
 ;                          order from 0, then the conclusion, which is also FFh; DE = buffer of
 ;                          255 bytes
@@ -455,6 +466,8 @@
 
 ; LIB_NO_FIND, set only by a test image that never calls them, leaves out lib_find_range,
 ; lib_find_walk and lib_find_copy. The app never sets it.
+; LIB_NO_TYPECODES, set only by the image of fm and the proof walk, which never calls it, leaves out lib_typecodes.
+; The app never sets it.
 
 #ifndef LIB_EMBEDDED
 .org $4000

@@ -152,6 +152,18 @@ fn the_writer_makes_the_stated_bytes_for_the_same_proof() {
 }
 
 #[test]
+fn the_goal_byte_of_a_saved_proof_comes_through_whole() {
+    for mark in [0xfe, 0xff, 0x05] {
+        let mut data = SHORT_DATA;
+        data[11] = mark;
+        let file = write_appvar("MP06AF", &data).unwrap();
+        let at = file.windows(4).position(|w| w == b"MCTP").unwrap();
+        assert_eq!(file[at + 11], mark);
+        assert_eq!(parse(&file).unwrap().data[11], mark);
+    }
+}
+
+#[test]
 fn what_the_writer_makes_parses_back() {
     for name in ["MP0000", "MPFFFF", "MP12AB"] {
         let data = [7u8, 0, 255];

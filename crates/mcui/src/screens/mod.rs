@@ -74,6 +74,8 @@ impl Ctx<'_> {
 pub enum Nav {
     Stay,
     Push(Box<Screen>),
+    /// Pushes the first screen and the second over it.
+    Over(Box<Screen>, Box<Screen>),
     Pop,
     /// Pops the screen and moves the list under it to the assertion.
     Jump(usize),

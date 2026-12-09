@@ -153,6 +153,9 @@ eg_start:
 	ld (ix+V_STATE),0
 	ld (ix+V_SNAP),0
 	ld (ix+V_TRY),0
+	ld (ix+V_FSTATE),0
+	ld (ix+V_FACT),0
+	ld (ix+V_FIN),0
 	ld (ix+V_THEOREM),l
 	ld (ix+V_THEOREM+1),h
 	EG_CALL(eg_lib_assertion_count)
@@ -315,10 +318,8 @@ est_hyps_done:
 est_pair:
 	ld a,(hl)
 	inc hl
-	sub (ix+V_NCONST)
+	call eg_var_index
 	jp c,est_library
-	cp EG_MAX_VARS
-	jp nc,est_library
 	ld (de),a
 	inc de
 	djnz est_pair
@@ -329,6 +330,14 @@ est_live:
 	ld (ix+V_STATE),EG_LIVE
 	xor a
 	ret
+; in: A = a symbol id. out: A = the variable's index, or carry when the symbol is not a variable.
+eg_var_index:
+	sub (ix+V_NCONST)
+	ret c
+	cp EG_MAX_VARS
+	ccf
+	ret
+
 est_library:
 	ld a,EG_LIBRARY
 	or a

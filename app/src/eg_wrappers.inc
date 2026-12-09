@@ -61,3 +61,6 @@ tyw_eg_row:
 tyw_eg_row_of:
 	ld ix, (TY_BASE)
 	jp eg_row_of
+tyw_eg_finish:
+	ld ix, (TY_BASE)
+	jp eg_finish

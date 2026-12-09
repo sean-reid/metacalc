@@ -463,7 +463,7 @@ fn at_96_steps(real: bool) {
     let (_, got) = appvar(&mut w, &log_name(n)).unwrap();
     assert_eq!(
         got,
-        crate::try_use::saved(&was, n, 0xFF, &steps),
+        crate::try_use::saved(&was, n, 0xFE, &steps),
         "the log of 96 steps"
     );
     let _ = drawn;

@@ -40,6 +40,8 @@ tyf_eg_row:
 	FAR_JUMP_KERNEL(tyw_eg_row)
 tyf_eg_row_of:
 	FAR_JUMP_KERNEL(tyw_eg_row_of)
+tyf_eg_finish:
+	FAR_JUMP_KERNEL(tyw_eg_finish)
 tyf_lib_record:
 	FAR_JUMP_DATA(lib_record)
 tyf_lib_scan:

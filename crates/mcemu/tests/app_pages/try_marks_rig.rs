@@ -257,7 +257,7 @@ pub fn applied_log_of(labels: &[&str]) -> Vec<u8> {
     let mut header = crc_of().to_vec();
     header.splice(0..0, *b"MCTP\x01");
     let steps: Vec<(u8, u16)> = labels.iter().map(|l| (0x80, number(l) as u16)).collect();
-    saved(&header, number("tsym"), 0xFF, &steps)
+    saved(&header, number("tsym"), 0xFE, &steps)
 }
 
 /// The saved proof of `tsym` whose one step applies `label`, which leaves no goal.

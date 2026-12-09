@@ -127,13 +127,13 @@ fn a_finish_that_would_try_too_many_assignments_is_refused_and_changes_nothing()
     assert_eq!((now.steps, now.open), (1, 1));
     press(&mut ui, &[Up; 40]);
     select(&mut ui, "axsv");
-    refused(
-        &mut ui,
-        &[F1],
-        "Apply",
-        "Too many unknowns are left",
-        Some("proving-notice-search"),
-    );
+    let depth = ui.depth();
+    ui.press_settled(F1);
+    assert_eq!(notice(&ui), "Apply");
+    assert!(says(&ui.frame(), "Too many unknowns are left"));
+    check_frame(&ui.frame(), "proving-notice-search");
+    ui.press_settled(Clear);
+    assert_eq!(ui.depth(), depth);
     let now = at(&ui);
     assert_eq!((now.steps, now.open, now.finished), (1, 1, false));
 }

@@ -11,9 +11,23 @@ const HEADER: usize = 16;
 const STEP: usize = 3;
 const MAKES: usize = HEADER + STEP * 96;
 const NO_GOAL: u8 = 0xff;
+const FINISHED: u8 = 0xfe;
+const SCREEN: usize = 11;
+const COUNT: usize = 12;
 const FIRST: u8 = 0x80;
 const CLOSE: u16 = 0x4000;
 const NUMBER: u16 = 0x3fff;
+
+/// Saved bytes with their last group cut off, as `Trial::saved_cut` gives them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Cut {
+    /// The bytes of the log without the last group, FFh for the goal on screen, the sum written.
+    pub bytes: Vec<u8>,
+    /// The goal the last group began on.
+    pub goal: GoalId,
+    /// Whether the last step, the one the cut group ends in, is a close.
+    pub close: bool,
+}
 
 /// Why saved bytes do not open.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,10 +54,17 @@ fn sum(bytes: &[u8]) -> u16 {
         .fold(0u16, |acc, &b| acc.wrapping_add(u16::from(b)))
 }
 
+/// Writes the sum of every other byte into the header.
+fn seal(out: &mut [u8]) {
+    let check = sum(&out[..14]).wrapping_add(sum(&out[HEADER..]));
+    out[14..16].copy_from_slice(&check.to_le_bytes());
+}
+
 impl Trial<'_> {
     /// The saved form. Header, 16 bytes: "MCTP", the version (1), the library's checksum (4),
-    /// the theorem's number in the library (2), the goal on screen (1, FFh for none), the step
-    /// count (2) and a 16-bit sum of every other byte, the integers little-endian. Then 3 bytes
+    /// the theorem's number in the library (2), the goal on screen (1; none is FEh when the proof
+    /// is finished and FFh otherwise), the step count (2) and a 16-bit sum of every other byte,
+    /// the integers little-endian. Then 3 bytes
     /// a step: the goal's id with 80h set on the first step of a group, and a word whose top two
     /// bits are 00 for an apply, then the assertion's number, and 01 for a close, then the
     /// hypothesis's index among the theorem's essential hypotheses.
@@ -57,7 +78,8 @@ impl Trial<'_> {
         out.push(VERSION);
         out.extend(cat.library().to_le_bytes());
         out.extend((number as u16).to_le_bytes());
-        out.push(on_screen.map_or(NO_GOAL, |g| g as u8));
+        let none = if self.finished() { FINISHED } else { NO_GOAL };
+        out.push(on_screen.map_or(none, |g| g as u8));
         out.extend((self.log.len() as u16).to_le_bytes());
         out.extend([0, 0]);
         for l in &self.log {
@@ -71,9 +93,37 @@ impl Trial<'_> {
             };
             out.extend(word.to_le_bytes());
         }
-        let check = sum(&out[..14]).wrapping_add(sum(&out[HEADER..]));
-        out[14..16].copy_from_slice(&check.to_le_bytes());
+        seal(&mut out);
         out
+    }
+
+    /// Whether the header marks the proof finished (FEh for the goal on screen), when the bytes
+    /// are long enough to hold a header. A hint for a list: it says nothing of whether the steps
+    /// replay, and a proof saved with FFh may be finished as well.
+    pub fn saved_finished(bytes: &[u8]) -> Option<bool> {
+        let screen = bytes.get(SCREEN).filter(|_| bytes.len() >= HEADER)?;
+        Some(*screen == FINISHED)
+    }
+
+    /// The saved bytes without their last group, and the goal that group began on. None for bytes
+    /// that are not the counted length of a header and at least one group.
+    pub fn saved_cut(bytes: &[u8]) -> Option<Cut> {
+        let count = Trial::saved_count(bytes)?;
+        if bytes.len() != Trial::saved_size(count) {
+            return None;
+        }
+        let steps = bytes[HEADER..].as_chunks::<STEP>().0;
+        let at = steps.iter().rposition(|s| s[0] & FIRST != 0)?;
+        let close = u16::from_le_bytes([steps[count - 1][1], steps[count - 1][2]]) >> 14 == 1;
+        let mut out = bytes[..Trial::saved_size(at)].to_vec();
+        out[COUNT..COUNT + 2].copy_from_slice(&(at as u16).to_le_bytes());
+        out[SCREEN] = NO_GOAL;
+        seal(&mut out);
+        Some(Cut {
+            bytes: out,
+            goal: GoalId::from(steps[at][0] & !FIRST),
+            close,
+        })
     }
 
     /// The library checksum saved bytes were written against, when they are long enough to hold
@@ -115,8 +165,9 @@ impl Trial<'_> {
         }
     }
 
-    /// Opens saved bytes by replaying their steps. Also gives the goal that was on screen,
-    /// which may no longer be open.
+    /// Opens saved bytes by replaying their steps. Also gives the goal that was on screen, which
+    /// may no longer be open, and none when the header says no goal was or marks the proof
+    /// finished.
     pub fn open<'a>(
         catalog: Rc<Catalog<'a>>,
         bytes: &[u8],
@@ -187,8 +238,9 @@ impl Trial<'_> {
         trial
             .replay(&steps)
             .map_err(|(i, e)| saved(Saved::Replay(i, Box::new(e))))?;
-        let screen = bytes[11];
-        Ok((trial, (screen != NO_GOAL).then_some(GoalId::from(screen))))
+        let screen = bytes[SCREEN];
+        let shown = !matches!(screen, NO_GOAL | FINISHED);
+        Ok((trial, shown.then_some(GoalId::from(screen))))
     }
 }
 

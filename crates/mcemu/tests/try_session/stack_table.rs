@@ -279,7 +279,10 @@ pub const TABLE: &[Row] = &[
         "key, Use",
         1,
         [
-            (26, "os[entry>try,try>entry]"),
+            (
+                26,
+                "os[entry>try,try>entry]+reader:lr_overlap[entry>try,try>kernel,kernel>reader]",
+            ),
             (40, "os[entry>try,try>entry]"),
         ],
     ),
@@ -329,6 +332,70 @@ pub const TABLE: &[Row] = &[
         [
             (32, "os[entry>try,try>entry]"),
             (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, Aply ending a proof, nothing to bind",
+        1,
+        [
+            (32, "os[entry>try,try>entry]"),
+            (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, Aply ending a proof, an unknown to bind",
+        1,
+        [
+            (32, "os[entry>try,try>entry]"),
+            (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "idle, a replay's last slice into the finish",
+        1,
+        [
+            (34, "reader:lr_overlap[entry>try,try>kernel,kernel>reader]"),
+            (40, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "idle, a slice of a pending finish",
+        1,
+        [
+            (26, "os[entry>try,try>entry]"),
+            (40, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, Aply, the finish refused",
+        1,
+        [
+            (32, "os[entry>try,try>entry]"),
+            (46, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "key, Use, the finish refused",
+        1,
+        [
+            (28, "os[entry>try,try>entry]"),
+            (42, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "idle, a slice of a pending finish, refused",
+        1,
+        [
+            (34, "reader:lr_overlap[entry>try,try>kernel,kernel>reader]"),
+            (42, "os[entry>try,try>entry]"),
+        ],
+    ),
+    (
+        "idle, a replay's last slice, the finish refused",
+        1,
+        [
+            (34, "reader:lr_overlap[entry>try,try>kernel,kernel>reader]"),
+            (42, "os[entry>try,try>entry]"),
         ],
     ),
     (
@@ -530,6 +597,7 @@ const PART: &str = include_str!("../../../../app/src/screen_try_part.inc");
 const STEP: &str = include_str!("../../../../app/src/screen_try_step.inc");
 const REPLAY: &str = include_str!("../../../../app/src/screen_try_replay.inc");
 const APPLY: &str = include_str!("../../../../app/src/screen_try_apply.inc");
+const FINISH: &str = include_str!("../../../../app/src/screen_try_finish.inc");
 const TREE: &str = include_str!("../../../../app/src/screen_try_tree.inc");
 const MOVE: &str = include_str!("../../../../app/src/screen_try_tree_move.inc");
 
@@ -693,6 +761,58 @@ fn the_headers_state_the_stack_the_table_measures() {
     let want = format!(
         "a slice that applies a step, a last one landing included, {} bytes on the stub OS and {} on the reference OS; one that closes by a hypothesis and lands {} and {}.",
         applies.0, applies.1, lands.0, lands.1
+    );
+    assert!(
+        flat(REPLAY).contains(&want),
+        "screen_try_replay.inc lacks: {want}"
+    );
+    assert_eq!(
+        b("idle, a replay's last slice into the finish"),
+        applies,
+        "the last slice of a replay that finishes"
+    );
+    for ends in [
+        "key, Aply ending a proof, nothing to bind",
+        "key, Aply ending a proof, an unknown to bind",
+    ] {
+        assert_eq!(b(ends), aply, "{ends}");
+    }
+    let slice = b("idle, a slice of a pending finish");
+    let want = format!(
+        "ti_finish's slice that lands {} bytes on the stub OS and {} on the reference OS",
+        slice.0, slice.1
+    );
+    assert!(
+        flat(FINISH).contains(&want),
+        "screen_try_finish.inc lacks: {want}"
+    );
+    let (aply_no, use_no, idle_no, reopen_no) = (
+        b("key, Aply, the finish refused"),
+        b("key, Use, the finish refused"),
+        b("idle, a slice of a pending finish, refused"),
+        b("idle, a replay's last slice, the finish refused"),
+    );
+    assert_eq!(aply_no, aply, "a refused Aply is as deep as Aply");
+    assert_eq!(idle_no, reopen_no, "a refused slice and a refused reopen");
+    let want = format!(
+        "Aply's key {} and {}, Use's key {} and {}, ti_finish's slice {} and {} and a replay's last slice {} and {}.",
+        aply_no.0, aply_no.1, use_no.0, use_no.1, idle_no.0, idle_no.1, reopen_no.0, reopen_no.1
+    );
+    assert!(
+        flat(FINISH).contains(&want),
+        "screen_try_finish.inc lacks: {want}"
+    );
+    let want = format!(
+        "one whose finish is refused is {} bytes on the stub OS and {} on the reference OS",
+        use_no.0, use_no.1
+    );
+    assert!(
+        flat(STEP).contains(&want),
+        "screen_try_step.inc lacks: {want}"
+    );
+    let want = format!(
+        "one whose finish is refused {} and {} (screen_try_finish.inc)",
+        reopen_no.0, reopen_no.1
     );
     assert!(
         flat(REPLAY).contains(&want),

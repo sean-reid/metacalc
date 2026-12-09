@@ -170,7 +170,7 @@ impl Theorem {
         if self.too_large {
             return match key {
                 Key::F2 => Nav::push(Dist::open(self.library, self.index)),
-                Key::F4 => Nav::push(Proving::open(ctx, self.library, self.index)),
+                Key::F4 => Proving::open(ctx, self.library, self.index),
                 Key::Clear => Nav::Pop,
                 _ => Nav::Stay,
             };
@@ -223,7 +223,7 @@ impl Theorem {
             }
             Key::F2 => return Nav::push(Dist::open(self.library, self.index)),
             Key::F3 => return self.proof(),
-            Key::F4 => return Nav::push(Proving::open(ctx, self.library, self.index)),
+            Key::F4 => return Proving::open(ctx, self.library, self.index),
             Key::Clear => return Nav::Pop,
             _ => {}
         }

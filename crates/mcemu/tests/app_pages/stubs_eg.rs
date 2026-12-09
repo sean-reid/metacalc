@@ -8,7 +8,7 @@ use crate::stubs_job::{defined, source};
 use crate::stubs_scan::SCANNED;
 
 /// The engine's entries the Try screen calls, by the name after `eg_`, written here and not read from the app.
-pub const ENTRIES: [&str; 20] = [
+pub const ENTRIES: [&str; 21] = [
     "start",
     "open",
     "replay",
@@ -29,6 +29,7 @@ pub const ENTRIES: [&str; 20] = [
     "try",
     "row",
     "row_of",
+    "finish",
 ];
 
 /// The word the wrappers load IX from: TRY_VARS (89CBh) and 2.
@@ -63,13 +64,13 @@ fn named(built: &Built, prefix: &str) -> Vec<String> {
 
 /// Every stub and wrapper the app has is on the list, and every name of the list has a stub, a wrapper and an entry.
 #[test]
-fn the_apps_engine_stubs_and_wrappers_are_the_twenty_of_the_list() {
+fn the_apps_engine_stubs_and_wrappers_are_those_of_the_lists() {
     let built = with_library();
     let mut want: Vec<String> = ENTRIES.iter().map(|e| e.to_string()).collect();
     want.sort_unstable();
     assert_eq!(named(built, "tyf_eg_"), want, "the stubs of page 4");
     assert_eq!(named(built, "tyw_eg_"), want, "the wrappers of page 3");
-    for name in ENTRIES {
+    for name in ENTRIES.iter() {
         for label in [
             format!("tyf_eg_{name}"),
             format!("tyw_eg_{name}"),
@@ -92,7 +93,7 @@ fn each_engine_stub_loads_its_wrapper_which_loads_ix_and_jumps_to_its_entry() {
     let pages = mcemu::decode_app(&built.file).unwrap();
     let page = |n: u8| &pages[usize::from(BASE - n)];
     let [b0, b1] = TY_BASE.to_le_bytes();
-    for name in ENTRIES {
+    for name in ENTRIES.iter() {
         let at = |label: String| usize::from(built.label(&label) - 0x4000);
         let from = at(format!("tyf_eg_{name}"));
         let wrapper = built.label(&format!("tyw_eg_{name}"));
@@ -177,7 +178,7 @@ const TRY_PAGE_INDEX: usize = 4;
 
 /// Every FAR_JUMP_ line of page 4's sources in the order the scan reads them, with the label before it, the macro's page
 /// and the routine it names, written here and not read from the sources.
-const FAR_JUMPS: [(&str, &str, &str); 57] = [
+const FAR_JUMPS: [(&str, &str, &str); 58] = [
     ("ts_far_find", "ENTRY", "ts_os_find"),
     ("ts_far_enough", "ENTRY", "ts_os_enough"),
     ("ts_far_create", "ENTRY", "ts_os_create"),
@@ -231,6 +232,7 @@ const FAR_JUMPS: [(&str, &str, &str); 57] = [
     ("tyf_eg_try", "KERNEL", "tyw_eg_try"),
     ("tyf_eg_row", "KERNEL", "tyw_eg_row"),
     ("tyf_eg_row_of", "KERNEL", "tyw_eg_row_of"),
+    ("tyf_eg_finish", "KERNEL", "tyw_eg_finish"),
     ("tyf_lib_record", "DATA", "lib_record"),
     ("tyf_lib_scan", "DATA", "lib_scan"),
     ("tyf_lib_pack", "DATA", "lib_pack"),

@@ -5,7 +5,7 @@ use mcemu::Stop;
 pub const EG: Image = Image {
     code: include_bytes!(concat!(env!("OUT_DIR"), "/eg_test.bin")),
     labels: include_str!(concat!(env!("OUT_DIR"), "/eg_test.lab")),
-    org: 0x3E00,
+    org: 0x3000,
 };
 
 /// Workspaces: wholly in bank B (the test image puts the reader's state at A900h, the driver's
@@ -15,7 +15,7 @@ pub const EG: Image = Image {
 pub const EG_FIXED_IMAGE: Image = Image {
     code: include_bytes!(concat!(env!("OUT_DIR"), "/eg_fixed_test.bin")),
     labels: include_str!(concat!(env!("OUT_DIR"), "/eg_fixed_test.lab")),
-    org: 0x3E00,
+    org: 0x3000,
 };
 
 pub const WS_BELOW: u16 = 0x8100;
@@ -60,6 +60,7 @@ pub const CAP_CONDS: u8 = 99;
 pub const NO_SESSION: u8 = 100;
 pub const NO_TERM: u8 = 101;
 pub const NO_SNAP: u8 = 102;
+pub const SEARCH: u8 = 103;
 
 /// Where the tests put lib_scan's block, in bank B clear of the reader's state at A900h.
 pub const SCAN_BLOCK: u16 = 0xA200;
@@ -118,6 +119,8 @@ pub struct Eg {
     /// Every call is watched for writes outside the engine's memory unless this is cleared.
     pub watch: bool,
     watching: bool,
+    /// Where eg_resolve writes.
+    pub term_at: u16,
 }
 
 /// Where a probed stack starts, in bank B clear of the workspaces, the reader's state and the
@@ -158,6 +161,7 @@ impl Eg {
             profiled: Vec::new(),
             watch: true,
             watching: false,
+            term_at: TERM_AT,
         }
     }
 
@@ -336,12 +340,12 @@ impl Eg {
     /// the bytes written.
     pub fn resolve(&mut self, offset: usize, limit: u16) -> (u8, Vec<u8>) {
         let mut regs = self.regs(0xA5, offset as u16);
-        regs.de = TERM_AT;
+        regs.de = self.term_at;
         regs.bc = limit;
         let out = self.call("EG_RESOLVE", regs);
         let status = out.status();
         let bytes = if status == OK {
-            self.rig.peek(TERM_AT, usize::from(out.bc))
+            self.rig.peek(self.term_at, usize::from(out.bc))
         } else {
             Vec::new()
         };

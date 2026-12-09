@@ -145,12 +145,7 @@ impl<'a, 'm> Both<'a, 'm> {
             };
             assert_eq!(self.eg.log_append(self.log_at, goal as u8 | 0x80, word), OK);
             let screen = (!self.steps.is_multiple_of(3)).then_some(goal);
-            assert_eq!(
-                self.eg
-                    .log_screen(self.log_at, screen.map_or(0xFF, |g| g as u8)),
-                OK
-            );
-            self.screen = screen;
+            self.show(screen);
             let session = self.trial.session();
             let open = (0..session.goal_count() as u32)
                 .filter(|&g| session.goal(g).unwrap().state == GoalState::Open)
@@ -216,6 +211,14 @@ impl<'a, 'm> Both<'a, 'm> {
             let goal = self.trial.session().goal_count() as u32 - 1;
             self.taken(goal, Act::Apply(id), &format!("{ctx} {label} {n}"));
         }
+    }
+
+    /// The caller's side of the log's screen byte: the goal on screen, FEh when none is and the
+    /// proof is finished, else FFh.
+    pub fn show(&mut self, screen: Option<u32>) {
+        let byte = screen.map_or(if self.trial.finished() { 0xFE } else { 0xFF }, |g| g as u8);
+        assert_eq!(self.eg.log_screen(self.log_at, byte), OK);
+        self.screen = screen;
     }
 
     /// Every field the brief names, compared after a step.

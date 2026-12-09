@@ -62,9 +62,14 @@ fn tally(counts: [usize; 16], refused: &[(&str, &str, &str)], unlisted: &[(&str,
     }
 }
 
-/// The run's `soon_*` counts: asked, with room, moved before the landing's scan began, ended before the row.
-fn paths(mut p: Played, [asked, room, moved, ended]: [usize; 4]) -> Played {
+/// The run's `soon_*` counts: asked, with room, moved before the landing's scan began, ended before the row; then the last
+/// steps that ended in a direct run, those that went pending, and the reopens of a closed proof that went pending.
+fn paths(
+    mut p: Played,
+    [asked, room, moved, ended, direct, pending, reopened]: [usize; 7],
+) -> Played {
     (p.soon_asked, p.soon_room, p.soon_moved, p.soon_ended) = (asked, room, moved, ended);
+    (p.direct, p.pending, p.reopen_pending) = (direct, pending, reopened);
     p
 }
 
@@ -125,6 +130,28 @@ fn play(
     let start = Instant::now();
     let mut got = run(&sweep, real, &plans, &rules);
     print_ranks(name, &std::mem::take(&mut got.ranks));
+    println!(
+        "{name} {range:?} every {sample}: {got:?}, {:?}",
+        start.elapsed()
+    );
+    let ends = plans
+        .iter()
+        .filter(|p| matches!(p.ending, Ending::Finished | Ending::NotValid))
+        .count();
+    assert_eq!(
+        got.finished, ends,
+        "{name}: every proof that ends ends finished"
+    );
+    assert_eq!(got.not_valid, 0, "{name}: none ends not valid");
+    assert!(
+        got.direct > 0,
+        "{name}: some last step ended in a direct run"
+    );
+    assert_eq!(
+        got.direct + got.pending,
+        got.finished,
+        "{name}: every last step ended direct or went pending"
+    );
     assert!(got.soon > 0, "{name}: some Aply was taken mid-scan");
     assert!(
         got.by_aply > got.soon,
@@ -140,10 +167,6 @@ fn play(
         !real && every > 1,
         "{name}: cursors set through the frame"
     );
-    println!(
-        "{name} {range:?} every {sample}: {got:?}, {:?}",
-        start.elapsed()
-    );
     got
 }
 
@@ -153,12 +176,12 @@ fn prop_stub() {
     let want = paths(
         tally(
             [
-                756, 1795, 641, 38, 225, 0, 2474, 2249, 168, 0, 1, 0, 754, 2, 0, 78,
+                756, 1795, 641, 38, 225, 0, 2474, 2249, 168, 0, 1, 0, 756, 0, 0, 78,
             ],
             &[],
             &[],
         ),
-        [448, 419, 0, 194],
+        [448, 419, 0, 194, 756, 0, 0],
     );
     assert_eq!(play("prop", false, 0..100_000, 1, 1), want);
 }
@@ -169,12 +192,12 @@ fn pred_stub() {
     let want = paths(
         tally(
             [
-                1125, 3246, 795, 82, 443, 757, 4123, 3680, 467, 0, 1, 0, 1083, 42, 0, 78,
+                1125, 3246, 795, 82, 443, 757, 4123, 3680, 467, 0, 1, 0, 1125, 0, 0, 78,
             ],
             &[],
             &[],
         ),
-        [811, 764, 3, 318],
+        [811, 764, 3, 318, 1122, 3, 0],
     );
     assert_eq!(play("pred", false, 0..100_000, 5, 1), want);
 }
@@ -193,12 +216,12 @@ fn ring_stub_0() {
         paths(
             tally(
                 [
-                    803, 1925, 663, 38, 251, 581, 2626, 2375, 182, 0, 1, 0, 801, 2, 0, 78,
+                    803, 1925, 663, 38, 251, 581, 2626, 2375, 182, 0, 1, 0, 803, 0, 0, 78,
                 ],
                 &[],
                 &[],
             ),
-            [481, 450, 0, 199],
+            [481, 450, 0, 199, 803, 0, 0],
         ),
     );
 }
@@ -211,12 +234,12 @@ fn ring_stub_1() {
         paths(
             tally(
                 [
-                    786, 2949, 494, 123, 409, 723, 3566, 3157, 653, 0, 0, 0, 697, 89, 0, 54,
+                    786, 2949, 494, 123, 409, 723, 3566, 3157, 653, 0, 0, 0, 786, 0, 0, 54,
                 ],
                 &[],
                 &[],
             ),
-            [737, 719, 15, 295],
+            [737, 719, 15, 295, 781, 5, 0],
         ),
     );
 }
@@ -233,12 +256,12 @@ fn ring_stub_2() {
         paths(
             tally(
                 [
-                    756, 4575, 264, 301, 567, 1284, 5142, 4575, 1212, 0, 2, 0, 538, 216, 0, 76,
+                    756, 4575, 264, 301, 567, 1284, 5142, 4575, 1212, 0, 2, 0, 754, 0, 0, 76,
                 ],
                 &refused,
                 &[],
             ),
-            [1143, 1130, 39, 524],
+            [1143, 1130, 39, 524, 724, 30, 0],
         ),
     );
 }
@@ -256,12 +279,12 @@ fn ring_stub_3() {
         paths(
             tally(
                 [
-                    371, 3223, 250, 386, 348, 1073, 3862, 3514, 1230, 0, 0, 0, 284, 84, 0, 120,
+                    371, 3223, 250, 386, 348, 1073, 3862, 3514, 1230, 0, 0, 0, 368, 0, 0, 120,
                 ],
                 &refused,
                 &unlisted,
             ),
-            [805, 793, 63, 382],
+            [805, 793, 63, 382, 344, 24, 0],
         ),
     );
 }
@@ -285,12 +308,12 @@ fn ring_stub_4() {
         paths(
             tally(
                 [
-                    333, 3543, 429, 437, 343, 1398, 4418, 4075, 1768, 0, 0, 0, 238, 86, 0, 148,
+                    333, 3543, 429, 437, 343, 1398, 4418, 4075, 1768, 0, 0, 0, 324, 0, 0, 148,
                 ],
                 &refused,
                 &unlisted,
             ),
-            [885, 861, 56, 462],
+            [885, 861, 56, 462, 297, 27, 0],
         ),
     );
 }
@@ -308,12 +331,12 @@ fn prop_real() {
     let want = paths(
         tally(
             [
-                756, 1795, 641, 38, 225, 0, 2474, 2249, 168, 0, 1, 0, 754, 2, 0, 78,
+                756, 1795, 641, 38, 225, 0, 2474, 2249, 168, 0, 1, 0, 756, 0, 0, 78,
             ],
             &[],
             &[],
         ),
-        [448, 419, 0, 194],
+        [448, 419, 0, 194, 756, 0, 0],
     );
     real("prop", 0..100_000, 1, want);
 }
@@ -324,12 +347,12 @@ fn pred_real_0() {
     let want = paths(
         tally(
             [
-                588, 1330, 523, 26, 167, 0, 1879, 1712, 101, 0, 1, 0, 587, 1, 0, 78,
+                588, 1330, 523, 26, 167, 0, 1879, 1712, 101, 0, 1, 0, 588, 0, 0, 78,
             ],
             &[],
             &[],
         ),
-        [332, 307, 0, 140],
+        [332, 307, 0, 140, 588, 0, 0],
     );
     real("pred", 0..600, 1, want);
 }
@@ -340,12 +363,12 @@ fn pred_real_1() {
     let want = paths(
         tally(
             [
-                537, 1916, 272, 56, 252, 0, 2244, 1992, 366, 0, 0, 0, 496, 41, 0, 54,
+                537, 1916, 272, 56, 252, 0, 2244, 1992, 366, 0, 0, 0, 537, 0, 0, 54,
             ],
             &[],
             &[],
         ),
-        [479, 465, 7, 206],
+        [479, 465, 7, 206, 534, 3, 0],
     );
     real("pred", 600..1300, 1, want);
 }
@@ -356,12 +379,12 @@ fn ring_real_0() {
     let want = paths(
         tally(
             [
-                398, 1193, 279, 33, 150, 0, 1505, 1355, 209, 0, 0, 0, 376, 22, 0, 78,
+                398, 1193, 279, 33, 150, 0, 1505, 1355, 209, 0, 0, 0, 398, 0, 0, 78,
             ],
             &[],
             &[],
         ),
-        [298, 283, 2, 131],
+        [298, 283, 2, 131, 397, 1, 0],
     );
     real("ring", 0..1664, 4, want);
 }
@@ -372,12 +395,12 @@ fn ring_real_1() {
     let want = paths(
         tally(
             [
-                190, 1210, 62, 82, 141, 0, 1354, 1213, 318, 0, 0, 0, 129, 61, 0, 76,
+                190, 1210, 62, 82, 141, 0, 1354, 1213, 318, 0, 0, 0, 190, 0, 0, 76,
             ],
             &[],
             &[],
         ),
-        [302, 293, 9, 143],
+        [302, 293, 9, 143, 178, 12, 0],
     );
     real("ring", 1664..2500, 4, want);
 }
@@ -389,12 +412,12 @@ fn ring_real_2() {
     let want = paths(
         tally(
             [
-                175, 1514, 140, 168, 169, 0, 1824, 1655, 627, 0, 0, 0, 129, 44, 0, 120,
+                175, 1514, 140, 168, 169, 0, 1824, 1655, 627, 0, 0, 0, 173, 0, 0, 120,
             ],
             &refused,
             &[],
         ),
-        [378, 377, 22, 186],
+        [378, 377, 22, 186, 160, 13, 0],
     );
     real("ring", 2500..3326, 4, want);
 }

@@ -159,14 +159,14 @@ fn saved_proofs_open_by_replay_and_end_on_the_models_frame(real: bool) {
     println!("the longest chain the model takes: {k} steps");
     assert!(k > 20, "a long proof: {k}");
     let cases: Vec<Case> = vec![
-        ("one", 0xFF, vec![(0x80, 0x4000)]),
-        ("pick", 0xFF, vec![(0x80, 0x4001)]),
+        ("one", 0xFE, vec![(0x80, 0x4000)]),
+        ("pick", 0xFE, vec![(0x80, 0x4001)]),
         ("two", 2, vec![(0x80, ax_mp)]),
         ("two", 1, vec![(0x80, ax_mp)]),
         ("two", 1, vec![(0x80, ax_mp), (0x82, 0x4001)]),
         (
             "two",
-            0xFF,
+            0xFE,
             vec![(0x80, ax_mp), (0x82, 0x4001), (0x81, 0x4000)],
         ),
         ("nv", k as u8, chain(k)),
@@ -383,7 +383,7 @@ fn undo_replay_real() {
 
 fn the_seventeenth_proof_is_refused_and_a_kept_one_opens_whatever_the_count(real: bool) {
     let h = header();
-    let log = |k: usize| saved(&h, number(&format!("k{k}")), 0xFF, &[(0x80, 0x4000)]);
+    let log = |k: usize| saved(&h, number(&format!("k{k}")), 0xFE, &[(0x80, 0x4000)]);
     for (kept_proofs, opens) in [(16usize, 16usize), (15, 16), (16, 3)] {
         let mut w = opened(built(), real, number(&format!("k{opens}")));
         for k in 0..kept_proofs {

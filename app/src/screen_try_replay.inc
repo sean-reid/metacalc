@@ -27,7 +27,8 @@
 ; the frame is TYF_MARK and only CLEAR acts. A landing under the line draws at once. The settled frame that follows has no
 ; mark, since the scan's mark is its own (screen_try_scan.inc) and goes up in the scan's first slice that leaves it running.
 ;
-; The replay ends when eg_replay answers 0. The goal is then the frame's byte 5, the log header's goal for an open and
+; The replay ends when eg_replay answers 0, and with no goal open the finish follows (ty_finish, screen_try_finish.inc),
+; which a replay's frame enters at TYF_FINISH with the mark up as for a long replay. Otherwise the goal is then the frame's byte 5, the log header's goal for an open and
 ; the goal the undone group began on for an Undo, if that goal is open, else eg_following; eg_log_screen writes it to the
 ; log and the frame is the settled view of it, as tyu_land_view leaves it: the Tree view with the cursor on the goal's row (trv_cursor)
 ; when the replay began in the Tree view, else the Candidates view. A log whose step does not replay (the
@@ -38,14 +39,17 @@
 ; scr_patch 2, a redraw of row 0 by ppt_busy (screen_proof_part.inc); this screen's is the patch TYP_TITLE, and the draw of
 ; a pending frame with scr_patch not 0 clears row 0 and draws the title again, leaving the keys.
 ;
-; try_idle  In: HL = the frame. Out: SCR_STAY with carry clear when nothing is pending; SCR_STAY with carry set while
-;           steps are left; SCR_REDRAW with carry set once, for the mark, in the first slice or the last; SCR_REDRAW with
-;           carry clear when the replay ended or failed. For a settled frame it is ty_scan's slice (screen_try_scan.inc), and in
+; try_idle  In: HL = the frame. A frame at TYF_FINISH calls eg_finish with A = 0 and a budget of 128 once a call (ti_finish).
+;           Out: SCR_STAY with carry clear when nothing is pending; SCR_STAY with carry set while steps are left; SCR_REDRAW
+;           with carry set once, for the mark, in the first slice or the last; SCR_REDRAW with carry clear when the replay ended or
+;           failed; SCR_PUSH with the notice in scr_new, in the slice whose finish the engine refuses (tyi_over,
+;           screen_try_finish.inc). For a settled frame it is ty_scan's slice (screen_try_scan.inc), and in
 ;           the Tree view the next row's patch while one lacks its formula (ty_tree, screen_try_tree.inc).
 ;           Destroys every register but IY.
 ;           Interrupts and ports as the caller had them; no OS call but the lookups. Stack, the stub's return address counted,
 ;           interrupts off: a slice that applies a step, a last one landing included, 34 bytes on the stub OS and 40 on the
-;           reference OS; one that closes by a hypothesis and lands 26 and 40.
+;           reference OS; one that closes by a hypothesis and lands 26 and 40. The last slice of a replay that goes into the finish
+;           (ty_finish) is as deep as one that applies a step; one whose finish is refused 34 and 42 (screen_try_finish.inc).
 ; ty_phase  In: A = the log's step count, IX = the workspace. Out: A = TYF_REPLAY or TYF_MARK. Destroys BC DE HL.
 ; ty_late   In: A = the log's step count, IX = the workspace, C = the bytes of the goal the replay lands on. Out: A as ty_phase,
 ;           for the estimate and the draw of that goal at 82 units a byte. Destroys BC DE HL.
@@ -227,11 +231,13 @@ try_idle:
 	cp TYF_REPLAY
 	jr nc, ti_replay
 	cp TYF_READY
-	jr nz, ti_none
+	jp nz, ti_none
 	bit 1, (ix + TYF_VIEW)
 	jp z, ty_scan
 	jp ty_tree
 ti_replay:
+	cp TYF_FINISH
+	jp z, ti_finish
 	cp TYF_NOTICE
 	jr nc, ti_none
 	call ts_find
@@ -252,6 +258,7 @@ ti_replay:
 ti_mark:
 	ld ix, (TY_FRAME)
 	ld (ix + TYF_OPEN), TYF_MARK
+ti_patch:
 	ld a, TYP_TITLE
 	ld (scr_patch), a
 	ld a, SCR_REDRAW
@@ -269,6 +276,8 @@ ti_step:
 	ld a, (ix + TYF_GOAL)
 	call ty_land
 	ld (TY_GOAL), a
+	inc a
+	jp z, ty_finish
 	ld ix, (TY_FRAME)
 	ld a, (ix + TYF_OPEN)
 	cp TYF_REPLAY

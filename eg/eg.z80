@@ -4,8 +4,8 @@
 ; theorem, apply an assertion to a goal, close a goal with a hypothesis, the step log with open,
 ; replay in slices, undo by replay or by a saved copy of the session, a goal's entry, the counts, a
 ; term as bytes, the goal that follows another, a row of the goal tree and the row of a goal, the
-; unknowns still unbound, a hypothesis's term and eg_try, the dry mode of eg_apply that the candidate list asks of each assertion lib_scan finds. Not built: the
-; finish that binds the unknowns left.
+; unknowns still unbound, a hypothesis's term and eg_try, the dry mode of eg_apply that the candidate list asks of each assertion
+; lib_scan finds, and the finish that gives the unknowns a proof closes with a variable, in slices of a budget of visits.
 ;
 ; Memory. The workspace, EG_SIZE bytes (7,670), is placed by the caller anywhere in the memory the
 ; caller sees and passed in IX at every entry. Everything stored in it is an offset from its base,
@@ -25,6 +25,23 @@
 ; the caller has, the reader maps the page only inside lib_read, and the engine touches no
 ; workspace byte while it does.
 ;
+; The Try screen (app/src/screen_try_finish.inc) is the finish's caller: eg_finish with A = 1 and a budget of 128 once a step or
+; a replay leaves no goal open, then slices of 128 from its idle calls. Between two calls of a direct run (in the key, or in a
+; replay's last slice) only eg_unbound runs, which writes nothing; between two idle slices no entry runs.
+; The finish's state. V_FSTATE (23) is 0 with no finish in progress, 1 for one at the head of its search, 2 for one cut
+; in the middle of a check and 3 for one in its recheck. V_FACT (86) is 1 only while eg_finish runs: eg_dv then counts its
+; visits against the budget and cuts between two conditions, and eg_declared also looks at the dummy pairs. V_FIN (94) is
+; the recheck's verdict, 0 not checked and 1 clean, and eg_start zeroes all three. The counters and the place in the search are
+; scratch that eg_pass and eg_apply own otherwise: V_FUNK (45, the unknown in hand), V_FNEXT (46, its next variable, bit 7
+; for the pass over the variables the theorem does not have), V_FDUM (47, the dummy pairs), V_SPENT (48, the visits of the
+; call), V_FASSIGN (51), V_FNV (53, the variables), V_FBACK (55), V_BUDGET (57, the budget of the call) and V_LAST (90, the visits
+; counted so far in the check). The finish also owns EG_LENS from 0 to 126 (the leaf 80h + i of variable i, which a binding
+; of the finish points at), the first 24 bytes of EG_TRAIL (EG_DONE as it was at the start), its bytes 113 to 239 (the
+; typecode of each variable) and 240 to 255 (the set of the theorem's own variables), and the first 104 bytes of EG_RANK
+; (the dummy pairs, 52 of 2). eg_start, eg_apply, eg_close, eg_try, eg_following, eg_row, eg_row_of, eg_open, eg_replay and
+; eg_undo write those and eg_restore the variables: between two calls of it that go on, no entry that writes them may be called; eg_unbound
+; and the entries that only read may.
+;
 ; Terms. A term is the library's preorder tree: 00h to 7Eh a syntax index whose arity (EG_ARITY)
 ; says how many subterms follow, 80h to FEh the theorem's variable of that index less 80h, and an
 ; unknown is the leaf FFh and its id. A goal entry is the term's offset (2), the state in bits 0
@@ -39,7 +56,8 @@
 ; app's cross-page stub destroys IX. IY is kept because nothing here writes it; in the app that
 ; rests on the stub keeping it. lib_arities is handed the 128 bytes at EG_ARITY inside the
 ; workspace: the workspace must lie so that those bytes clear the reader's state block and its
-; bounce buffer and do not end at $FFFF, or eg_start answers the reader's status 2, and the whole
+; bounce buffer and do not end at $FFFF, or eg_start answers the reader's status 2, and so must the 127 bytes at
+; EG_TRAIL + 113 that lib_typecodes fills for eg_finish, which answers the status 2 otherwise. The whole
 ; workspace must not wrap past $FFFF: base + EG_SIZE is at most $10000. Built with
 ; EG_FIXED_BASE set to an address, every entry takes the workspace base from that constant and
 ; IX must equal it (the image eg_fixed_test); EG_BASE is still written.
@@ -52,7 +70,7 @@
 ; and its three pushes (6). The reader's documented worst, 16 bytes below its return address, would
 ; give 6 + 2 + 16 = 24 from eg_replay; no run reaches it, so the reader's calls from the engine
 ; stay within 10 below their return address. Over every ring proof: eg_replay 18, eg_open 16,
-; eg_apply 12, eg_try 14 (eg_apply's and the call to it), eg_close 12, eg_start 12, eg_log_start 6, eg_log_append 2, eg_log_screen 2. On the
+; eg_apply 12, eg_try 14 (eg_apply's and the call to it), eg_close 12, eg_start 12, eg_finish 12 (over the finishes of solin, sbth and grpinva at budgets of 128 and 1, and over its refusals: 12 for EG_SEARCH, 12 for EG_TOO_LARGE in a check, 10 for EG_TOO_LARGE in the setup, 6 for a status of the reader in the second list of pairs, 10 for one in the typecodes, 0 for EG_NO_SESSION), eg_log_start 6, eg_log_append 2, eg_log_screen 2. On the
 ; fixture proofs only (a1i, t1, bk): eg_undo 16 (its 4 and eg_start's 12), eg_restore 4 (the cut
 ; of the log), eg_save 2, eg_following 6, eg_resolve 8, eg_row 2, eg_row_of 2, eg_goal 2, eg_counts 0, eg_unbound 2, eg_hyp 2, and eg_close 10,
 ; where the ring's 12 is the figure to rely on. Each interrupt taken adds 2 and its handler's own.
@@ -167,10 +185,9 @@
 ;   on a session just opened or just undone: after steps made directly, or after a restore, it
 ;   would apply steps the session already holds, and answer EG_BAD_LOG or a wrong session.
 ;
-;   What the units after this one call. The screens: eg_goal (A = a goal; HL = its 7 byte entry,
+;   What the units after this one call. The screens (the Try screen calls eg_finish as the header above says): eg_goal (A = a goal; HL = its 7 byte entry,
 ;   whose first word is the term's offset), eg_counts, eg_following and eg_resolve. The scan: the
-;   same and eg_apply with a hook. The finish: eg_resolve for each goal and eg_counts for the
-;   unknowns. All take IX = the workspace and answer EG_NO_SESSION when there is none.
+;   same and eg_apply with a hook. The finish is eg_finish, below. All take IX = the workspace and answer EG_NO_SESSION when there is none.
 ;   eg_goal       in:  A = a goal. out: 0 and HL = the entry's address, or EG_NO_GOAL; the address is
 ;                      good until the workspace moves.
 ;   eg_counts     out: B = goals, C = unknowns, D = goals open, E = conditions, HL = heap bytes used.
@@ -232,6 +249,41 @@
 ;   and 20 as the caller had them, and write only below the stack pointer: 2 bytes, the push of IX
 ;   which loads HL.
 ;
+;   eg_finish     in:  A = 1 to start a finish and 0 to go on with the one an earlier call left cut, BC = the budget in visits
+;                      (0 is 1); a 0 with no finish in progress starts one, and a 1 while one is cut first takes
+;                      that one back (EG_DONE from the copy taken at its start, every unknown a leaf binds unbound, those of an
+;                      earlier finished finish included) and then starts, so its result is the one of a first call. The caller calls
+;                      it only with no goal open and nothing refuses it otherwise: with a goal open a later eg_apply writes the trees' lengths and heap offsets
+;                      in EG_LENS under the leaves, and the bindings of the finish then point at those bytes.
+;                      It gives each unbound unknown, lowest id first, a variable of its typecode, which is the
+;                      typecode of the variable it renames. An unknown tries the theorem's own variables of that typecode in rising index,
+;                      then the library's other variables of it in rising index, and takes the first that breaks no distinct variable
+;                      rule, the pairs declared being those of EG_PAIRS and the theorem's second list of pairs, the ones that involve a
+;                      dummy variable, which the setup reads into EG_RANK. When an unknown has no variable left the finish unbinds the
+;                      highest unknown below it that the finish bound and goes on with that one's next variable (a back-up); when the
+;                      lowest unknown has none, every unknown stays unbound and the finish ends, not finished. Every variable tried
+;                      counts one assign, fitting or not, and assign 401 is refused. A binding the finish makes points at a one byte leaf
+;                      in EG_LENS: the heap count does not change and nothing is logged. An assign that fits keeps the conditions its
+;                      check found ground and held (eg_done_commit); one that does not leaves no mark; EG_DONE as it was at the start is
+;                      put back at every back-up. When no unknown is left unbound, also when there was none, the recheck follows: EG_DONE
+;                      emptied and every condition checked, the verdict being V_FIN.
+;                      A call goes on through assigns until its checks have made BC visits, each assign counting one more, then answers
+;                      EG_MORE; a check is cut only between two conditions, so a call passes BC by at most the visits of one condition, and
+;                      V_VISITS, whose cap of 2,048 counts a whole assign over its slices, is zeroed at each assign and at each condition
+;                      of the recheck. A budget of 1 makes progress at every call. A back-up spends no budget and one condition can make up to 2,048 visits in one call, so on input
+;                      no shipped proof comes near a call can run about a second. The setup reads the typecodes, the theorem's own
+;                      variables (eg_walk over goal 0's term and each hypothesis) and the second list of pairs.
+;                 out: A = 0 with B = the unknowns left unbound and C = V_FIN, 0 for a finish that left unknowns or whose recheck found a
+;                      distinct variable rule broken; EG_MORE, the finish cut and BC and the rest destroyed; EG_NO_SESSION; EG_SEARCH
+;                      (103) when assign 401 would be tried; EG_TOO_LARGE when a check passes a cap or the second list holds more than 52
+;                      pairs; the reader's status. A refusal, one in the recheck of a finish that bound nothing included, leaves every unknown unbound that was unbound at the start and EG_DONE as it was.
+;                      IX and IY are kept and interrupts and ports 5, 7 and 20 are as the caller had them. V_FASSIGN and V_FBACK
+;                      hold the assigns and back-ups of the finish until another entry writes that scratch.
+;                      The model's finish (crates/mcedit's Trial::bind_unknowns) is not metered and has no limit of 52 pairs; the
+;                      engine takes the same assigns, back-ups and bindings, which the eg target compares on solin, sbth and grpinva.
+;                      At a budget of 128 the finish of solin takes 43.7 million T-states, sbth's 38.7 and grpinva's 11.2; the dearest call
+;                      of the three is 607,312, grpinva's.
+;
 ; Undo is: try eg_restore; on EG_NO_SNAP call eg_undo and then eg_replay in slices.
 ;
 ; Refusals, in the order a step is checked: EG_NO_SESSION, EG_BARRED, EG_NO_GOAL, EG_NOT_OPEN,
@@ -272,7 +324,7 @@
 
 #include "eg/ram.inc"
 
-; The six reader entries the engine calls. An image that reaches the reader through stubs defines
+; The seven reader entries the engine calls. An image that reaches the reader through stubs defines
 ; EG_READER_STUBS and the stubs under these names, before this file.
 #ifndef EG_READER_STUBS
 eg_lib_arities          .equ lib_arities
@@ -281,6 +333,7 @@ eg_lib_read             .equ lib_read
 eg_lib_record           .equ lib_record
 eg_lib_symbol_counts    .equ lib_symbol_counts
 eg_lib_syntax_count     .equ lib_syntax_count
+eg_lib_typecodes        .equ lib_typecodes
 #endif
 
 EG_BARRED           .equ 80
@@ -306,6 +359,7 @@ EG_CAP_CONDS        .equ 99
 EG_NO_SESSION       .equ 100
 EG_NO_TERM          .equ 101
 EG_NO_SNAP          .equ 102
+EG_SEARCH           .equ 103
 
 EG_ROW_OPEN         .equ 0
 EG_ROW_PARTIAL      .equ 1
@@ -342,3 +396,5 @@ EG_LOG_REPLAY       .equ 9
 #include "eg/undo.inc"
 #include "eg/order.inc"
 #include "eg/row.inc"
+#include "eg/finish.inc"
+#include "eg/finish_set.inc"

@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 pub use caps::{Cap, Counts, MAX_ASSIGNS, MAX_CONDITIONS, MAX_GOALS, MAX_HEAP, MAX_UNKNOWNS};
 pub use finish::Finish;
-pub use log::Saved;
+pub use log::{Cut, Saved};
 
 /// What a step does to a goal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

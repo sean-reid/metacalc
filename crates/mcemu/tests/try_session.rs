@@ -11,6 +11,8 @@ mod app;
 mod built;
 #[path = "try_session/engine.rs"]
 mod engine;
+#[path = "try_session/estimate.rs"]
+mod estimate;
 #[allow(dead_code)]
 #[path = "fm/fixture.rs"]
 mod fixture;
@@ -36,6 +38,8 @@ mod screen;
 mod stack_chain;
 #[path = "try_session/stack_entry.rs"]
 mod stack_entry;
+#[path = "try_session/stack_finish.rs"]
+mod stack_finish;
 #[path = "try_session/stack_marks.rs"]
 mod stack_marks;
 #[path = "try_session/stack_ring.rs"]

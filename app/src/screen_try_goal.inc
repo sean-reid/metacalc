@@ -44,7 +44,17 @@ try_term:
 	ret
 tf_none:
 	call tyf_eg_unbound
+	or a
+	jr z, tf_bound
+	ld b, 1
+tf_bound:
 	ld a, b
+	or a
+	jr nz, tf_set
+	ld ix, (TY_BASE)
+	ld a, (ix + V_FIN)
+	dec a
+tf_set:
 	ld (TY_UNBOUND), a
 	ret
 

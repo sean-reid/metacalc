@@ -201,7 +201,7 @@ fn fm_scratch_writers_real() {
 }
 
 /// The routines that write EG_FIXED over the scenario, by page and nearest label, sorted.
-const BLOCK_WRITERS: [&str; 27] = [
+const BLOCK_WRITERS: [&str; 28] = [
     "draw:dw_flush",
     "draw:dw_go",
     "draw:np_copy",
@@ -216,6 +216,7 @@ const BLOCK_WRITERS: [&str; 27] = [
     "entry:theorem_statement",
     "kernel:eg_apply",
     "kernel:eg_close",
+    "kernel:eg_finish",
     "kernel:eg_following",
     "kernel:eg_goal",
     "kernel:eg_open",

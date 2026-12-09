@@ -88,7 +88,8 @@ pub struct Editor {
 }
 
 const TOO_LARGE: &str = "Its proof is too large";
-const TOO_MANY_UNKNOWNS: &str = "Too many unknowns are left";
+pub(crate) const TOO_MANY_UNKNOWNS: &str = "Too many unknowns are left";
+const DAMAGED: &str = "the saved proof is damaged";
 const DISTINCT: &str = "It breaks a distinct variable rule";
 const UNCHECKED: &str = "It has not been checked";
 const FAILED: &str = "It failed its check";
@@ -125,12 +126,16 @@ impl Editor {
     /// A trial on theorem `theorem` of `lib`: a new one, or the one `saved` holds. Also gives the
     /// goal that was on screen when it was saved. `model` says whether the finish runs, whether
     /// `snap` searches candidates and in what order they are listed.
+    ///
+    /// When the finish of the saved proof's last step needs more assigns than the cap, the proof
+    /// opens without its last group, on the goal that group began on, and the third value is the
+    /// title of the notice to show: "Apply", or "Use" when the last step was a close.
     pub fn start(
         lib: &Lib,
         theorem: usize,
         saved: Option<&SavedProof>,
         model: Model,
-    ) -> Result<(Editor, Option<GoalId>), &'static str> {
+    ) -> Result<(Editor, Option<GoalId>, Option<&'static str>), &'static str> {
         if !lib.is_theorem(theorem) {
             return Err("an axiom has no proof");
         }
@@ -149,13 +154,27 @@ impl Editor {
             return Err("it proves a syntax statement");
         }
         let id = lib.stmt_of(theorem).ok_or("the library does not export")?;
+        let mut cut = None;
         let (mut trial, screen) = match saved {
             Some(saved) => {
-                Trial::open_with(catalog, &saved.bytes, model.finish).map_err(|e| match e {
-                    Error::Saved(Saved::Library) => "the library has changed",
-                    Error::Cap(_) | Error::TooLarge => "its statement is too large",
-                    _ => "the saved proof is damaged",
-                })?
+                let opened = Trial::open_with(catalog.clone(), &saved.bytes, model.finish);
+                match opened {
+                    Err(Error::Saved(Saved::Replay(at, why)))
+                        if *why == Error::Search
+                            && Trial::saved_count(&saved.bytes) == Some(at + 1) =>
+                    {
+                        let dropped = Trial::saved_cut(&saved.bytes).ok_or(DAMAGED)?;
+                        cut = Some(if dropped.close { "Use" } else { "Apply" });
+                        let (trial, _) = Trial::open_with(catalog, &dropped.bytes, model.finish)
+                            .map_err(|_| DAMAGED)?;
+                        (trial, Some(dropped.goal))
+                    }
+                    other => other.map_err(|e| match e {
+                        Error::Saved(Saved::Library) => "the library has changed",
+                        Error::Cap(_) | Error::TooLarge => "its statement is too large",
+                        _ => DAMAGED,
+                    })?,
+                }
             }
             None => {
                 let mut trial = Trial::start(catalog, id).map_err(|e| match e {
@@ -182,7 +201,7 @@ impl Editor {
             barred,
             search: model.search,
         };
-        Ok((editor, screen))
+        Ok((editor, screen, cut))
     }
 
     /// Steps in force.

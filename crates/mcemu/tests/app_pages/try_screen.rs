@@ -543,44 +543,48 @@ fn try_and_clear_end_at_the_blit_are_the_calls_times_the_crossing() {
     }
 }
 
-const FIXTURE_TRY: Account = Account::new(362_253, 390_216, 9, 7)
+/// The fixture's Try moved from 390,216 to 390,282 (+66, in `left`, 20,704 to 20,770): ty_finish zeroes bytes 10 and 11 of
+/// a key's frame before its first call.
+const FIXTURE_TRY: Account = Account::new(362_253, 390_282, 9, 7)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
     .table(6_045)
     .z80(611)
     .moved(order::DRAW)
     .moved(ARITY_COPY)
-    .left(20_704);
+    .left(20_770);
 const FIXTURE_CLEAR: Account = Account::new(459_327, 481_819, 0, 9)
     .table(10_924)
     .moved(order::CLEAR)
     .left(11_544);
-const RING_MEDIAN: Account = Account::new(577_568, 620_753, 9, 11)
+/// The median ring theorem's Try moved from 620,753 to 620,819 (+66, `left` 35,655 to 35,721), as the fixture's did.
+const RING_MEDIAN: Account = Account::new(577_568, 620_819, 9, 11)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
     .table(5_989)
     .z80(611)
     .moved(order::DRAW)
     .moved(3 * SHAPE_NODE)
     .moved(ARITY_COPY)
-    .left(35_655);
-const RING_WORST: Account = Account::new(889_704, 947_136, 9, 16)
+    .left(35_721);
+/// The worst ring theorem's Try moved from 947,136 to 947,202 (+66, `left` 49,139 to 49,205), as the median's did.
+const RING_WORST: Account = Account::new(889_704, 947_202, 9, 16)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
     .table(5_989)
     .z80(611)
     .moved(order::DRAW)
     .moved(10 * SHAPE_NODE)
     .moved(ARITY_COPY)
-    .left(49_139);
+    .left(49_205);
 
 /// The same window less handlers and acceptance: main's figure, the head's and the engine calls (main's whole window
 /// is 2,042,441 T-states, 340 ms).
-const ISMND: Account = Account::new(2_009_288, 2_119_773, 9, 30)
+const ISMND: Account = Account::new(2_009_288, 2_120_769, 9, 31)
     .moved(SHORTER_COPY + BLANK_THIRD_KEY)
     .table(5_989)
     .z80(611)
     .moved(order::DRAW)
     .moved(36 * SHAPE_NODE)
     .moved(ARITY_COPY)
-    .left(99_358);
+    .left(100_354);
 const SCREEN: &str = include_str!("../../../../app/src/screen_try.inc");
 
 /// A fresh Try on ismnd, assertion 3243 of ring and its slowest theorem to open, from the key to the end of the blit on

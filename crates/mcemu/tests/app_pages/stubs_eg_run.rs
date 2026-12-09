@@ -1,4 +1,4 @@
-//! The Try page's 20 stubs into the engine called from page 4 with IX seeded wrong, against the engine's own entry
+//! The Try page's 21 stubs into the engine called from page 4 with IX seeded wrong, against the engine's own entry
 //! called directly with IX = the workspace, from one machine state restored for each: the registers the header of
 //! eg/eg.z80 names as outputs, the workspace, the engine's fixed block, the log and the term buffer.
 
@@ -223,6 +223,12 @@ fn cases() -> Vec<Case> {
             args: |_| input(1, SEED_BC, SEED_DE, SEED_HL),
             outs: "BCDEHL",
         },
+        Case {
+            name: "finish",
+            prep: no_prep,
+            args: |_| input(1, 128, SEED_DE, SEED_HL),
+            outs: "BC",
+        },
     ]
 }
 
@@ -360,7 +366,7 @@ fn each_engine_stub_called_from_page_4_with_ix_wrong_answers_and_writes_what_the
 
 /// eg_apply calls the hook DE holds, so a landing on it is made with DE = 0, as the Try page calls it.
 #[test]
-fn no_two_of_the_twenty_entries_answer_and_write_alike() {
+fn no_two_of_the_twenty_one_entries_answer_and_write_alike() {
     let (mut c, b, base) = caller();
     let all = ready(&mut c, b, &base);
     let list = cases();
@@ -385,7 +391,7 @@ fn no_two_of_the_twenty_entries_answer_and_write_alike() {
             landed += 1;
         }
     }
-    assert_eq!(landed, 20 * 19);
+    assert_eq!(landed, 21 * 20);
 }
 
 #[test]

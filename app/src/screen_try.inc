@@ -1,6 +1,7 @@
 ; Kind 10, the proving screen as Proving in crates/mcui/src/screens/proving.rs draws it with the search on, the candidates in the
-; section's order and no finish: the goal in up to two rows, "hyps: N" under it, the candidate list (screen_try_list.inc) with
-; its cursor and the keys Aply, Hyp, Undo and Tree, and the Tree view (screen_try_tree.inc).
+; section's order and the finish on: the goal in up to two rows, "hyps: N" under it, the candidate list (screen_try_list.inc) with
+; its cursor and the keys Aply, Hyp, Undo and Tree, and the Tree view (screen_try_tree.inc). A step or a replay that leaves no goal open runs the finish
+; (screen_try_finish.inc). The notice tables and try_notice_text are in screen_try_notice.inc.
 ; The Try key of the theorem screen pushes it. The routines run on the Try page beside the session's
 ; AppVars (try_session.inc); the entry page has a stub for each (screens.inc). The screen calls the engine (eg/), which is on
 ; the kernel page, through a stub of far_eg.inc for each entry, which goes to the wrapper of eg_wrappers.inc that loads IX
@@ -12,11 +13,12 @@
 ;
 ; Frame: byte 1 the stage, bytes 2 and 3 the assertion, as the theorem screen pushes it with theorem_push_kind;
 ; byte 4 is 0 before the enter, 1 once the session is open and settled, 2 while a saved proof or an Undo replays, 3 while
-; it replays with the busy mark up and 4 for a notice this screen draws itself, byte 5 then its text; byte 5 the goal on screen, FFh for none; byte 6 the view, 0
+; it replays with the busy mark up, 4 for a notice this screen draws itself, byte 5 then its text, and 5 while the finish
+; goes on in idle slices behind the busy mark; byte 5 the goal on screen, FFh for none (a saved proof's FEh, the finished mark, opens as FFh); byte 6 the view, 0
 ; Candidates, 1 Hyps or 2 Tree; byte 7 the hypothesis under the cursor and byte 8 the first one shown; byte 9 the rows the
 ; goal takes, which the full draw of the Candidates and Hyps views writes and the cursor's page reads; bytes 10 and 11 the log's
-; length before the open grew it, which the replay's failure cuts it back to (written by te_saved, 0 in a fresh frame), and in a
-; settled Tree frame byte 10 the rows of the window still to draw and byte 11 1 while the key row shows Go, else 0;
+; length before the open grew it, which the replay's failure cuts it back to (written by te_saved, 0 in a fresh frame and in a
+; key's frame that goes into the finish), and in a settled Tree frame byte 10 the rows of the window still to draw and byte 11 1 while the key row shows Go, else 0;
 ; byte 12 the candidate under the cursor and byte 13 the first candidate shown, 0 at every landing; byte 14 the row under the
 ; Tree view's cursor and byte 15 the first row it shows. Position only: the derived state is the engine's,
 ; kept in MCWORK, and every draw and key finds MCWORK and the log again with ts_find and uses the addresses at once.
@@ -29,7 +31,7 @@
 ; other status of eg_start), "Not enough memory" for TS_NO_RAM and "the saved proof is damaged" for a log that is
 ; there, which ts_close closes again. A session that was opened is closed again by every refusal after ts_open.
 ; A fresh Try shows no pending frame however long it takes: the frame before the key stays until the goal is drawn,
-; 359 ms at 6 MHz from the key to the end of the blit, ismnd's, the slowest of ring's theorems on the reference OS.
+; 360 ms at 6 MHz from the key to the end of the blit, ismnd's, the slowest of ring's theorems on the reference OS.
 ; A saved proof is scanned once eg_open has accepted the log and the theorem is the frame's, before the first slice: ty_failed
 ; (screen_try_replay.inc) asks the status table, one lookup a step, and reads the kind of a record the table holds as failed: a theorem is the
 ; notice "the saved proof uses a theorem that failed its check", the log as it was, and an axiom refuses nothing. The model refuses on the library's own record
@@ -103,6 +105,7 @@ TYF_READY	.equ 1
 TYF_REPLAY	.equ 2
 TYF_MARK	.equ 3
 TYF_NOTICE	.equ 4
+TYF_FINISH	.equ 5
 TY_KEPT		.equ 16
 
 #include "try_vars.inc"
@@ -130,6 +133,8 @@ TYT_REFUSED_A	.equ TYT_REFUSED + TYT_APPLY_SHIFT
 TYT_UNKNOWN	.equ 19
 TYT_UNCHECKED	.equ 20
 TYT_BARRED	.equ 21
+TYT_SEARCH	.equ 22
+TYT_SEARCH_A	.equ 23
 
 #ifdef LIBRARY
 tyf_ui_clear:
@@ -305,9 +310,13 @@ te_opened:
 	ld bc, 11
 	add hl, bc
 	ld e, (hl)
+	ld a, e
+	cp $FE
+	jr nz, te_goal
+	ld e, $FF
+te_goal:
 	ld ix, (TY_FRAME)
 	ld (ix + TYF_GOAL), e
-	ld ix, (TY_FRAME)
 	ld (ix + TYF_OPEN), TYF_REPLAY
 	xor a
 	ret
@@ -392,80 +401,13 @@ te_tnotice:
 	xor a
 	ret
 
-; In: A = a text's number. Builds the notice's title, line and second line from the strings below.
-; Out: A = 0. Destroys AF BC DE HL.
-try_notice_text:
-	push af
-	add a, a
-	ld e, a
-	ld d, 0
-	ld hl, try_titles
-	add hl, de
-	ld e, (hl)
-	inc hl
-	ld d, (hl)
-	ex de, hl
-	ld de, NT_TITLE
-	call try_copy
-	pop af
-	ld e, a
-	add a, a
-	add a, e
-	add a, a
-	ld e, a
-	ld d, 0
-	ld hl, try_lines
-	add hl, de
-	ld e, (hl)
-	inc hl
-	ld d, (hl)
-	inc hl
-	push hl
-	ex de, hl
-	ld de, NT_LINE
-	call try_copy
-	pop hl
-	ld e, (hl)
-	inc hl
-	ld d, (hl)
-	ex de, hl
-	ld de, NT_MORE
-	call try_copy
-	xor a
-	ret
-
-; In: HL = a string, DE = where. Copies it and its 0.
-try_copy:
-	ld a, (hl)
-	ld (de), a
-	inc hl
-	inc de
-	or a
-	jr nz, try_copy
-	ret
-
-try_titles:
-	.dw try_prove, try_prove, try_prove, try_prove, try_prove
-	.dw try_t_apply, try_t_undo
-	.dw try_t_use, try_t_use, try_t_use, try_t_use
-	.dw try_prove, try_prove, try_prove, try_prove
-	.dw try_t_apply, try_t_apply, try_t_apply, try_t_apply, try_t_apply, try_t_apply, try_t_apply
-try_lines:
-	.dw try_axiom, tb_blank, tb_blank, try_large1, try_large2, tb_blank, try_syntax1, try_syntax2, tb_blank
-	.dw try_memory, tb_blank, tb_blank, try_damaged1, try_damaged2, tb_blank
-	.dw try_nocand, tb_blank, tb_blank
-	.dw try_nothing, tb_blank, tb_blank, try_nomatch, tb_blank, tb_blank, try_distinct1, try_distinct2, tb_blank
-	.dw try_big, tb_blank, tb_blank, try_refused, tb_blank, tb_blank
-	.dw try_library1, try_library2, tb_blank, try_full1, try_full2, try_full3, try_other1, try_other2, tb_blank
-	.dw try_failed1, try_failed2, try_failed3
-	.dw try_nomatch, tb_blank, tb_blank, try_distinct1, try_distinct2, tb_blank, try_big, tb_blank, tb_blank, try_refused, tb_blank, tb_blank
-	.dw try_notknown, tb_blank, tb_blank, try_unchecked1, try_unchecked2, tb_blank, try_barred, tb_blank, tb_blank
-
+#include "screen_try_notice.inc"
 #include "screen_try_key.inc"
 #include "screen_try_step.inc"
 #include "screen_try_apply.inc"
 #include "screen_try_marks.inc"
 #include "screen_try_replay.inc"
+#include "screen_try_finish.inc"
 #include "screen_try_draw.inc"
 #include "screen_try_hyps.inc"
 #include "screen_try_scan.inc"

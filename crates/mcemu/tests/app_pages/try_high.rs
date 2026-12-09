@@ -65,7 +65,7 @@ fn heap(w: &mut Walker) -> (usize, usize) {
 /// Replaces the filler so that MCWORK's base is `base` once Try opens it: the log `log` bytes long, if one is kept, grows to
 /// its full length below the filler first, so the base is at least what the log and the filler's headers leave. Returns the
 /// base the workspace will have.
-fn place(w: &mut Walker, base: usize, log: Option<usize>) -> usize {
+pub fn place(w: &mut Walker, base: usize, log: Option<usize>) -> usize {
     if appvar(w, FILLER).is_some() {
         delete(w, FILLER);
     }
@@ -78,7 +78,7 @@ fn place(w: &mut Walker, base: usize, log: Option<usize>) -> usize {
 
 /// MCWORK's base is `base` and its tables lie where `table` and `block` say, from the label file and ts_find's answer.
 #[track_caller]
-fn assert_placed(w: &mut Walker, base: usize, table: Where, block: Where) {
+pub fn assert_placed(w: &mut Walker, base: usize, table: Where, block: Where) {
     let (data, work) = appvar(w, "MCWORK").expect("the workspace");
     assert_eq!(usize::from(data) + 2, base, "the workspace's base");
     let app = &mut w.list.run.shell.app;
@@ -240,11 +240,11 @@ fn journey(real: bool, base: usize, table: Where, block: Where, again: Where) {
 }
 
 /// MCWORK's base for a table at `at`, and for the block at `at`.
-fn base_of_table(w: &mut Walker, at: usize) -> usize {
+pub fn base_of_table(w: &mut Walker, at: usize) -> usize {
     at - usize::from(w.list.run.shell.app.label("EG_ARITY"))
 }
 
-fn base_of_block(w: &mut Walker, at: usize) -> usize {
+pub fn base_of_block(w: &mut Walker, at: usize) -> usize {
     at - usize::from(w.list.run.shell.app.label("EG_SIZE"))
 }
 

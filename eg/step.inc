@@ -139,7 +139,7 @@ sp_shift:
 ; hold a pair the theorem does not declare. A step that bound no unknown older than itself looks
 ; only at the conditions it made. See the header for the visits. A condition found ground and
 ; held is noted in EG_NEWDONE and V_FOUND; eg_done_commit keeps it once the step is accepted.
-; out: Z, or NZ and A = EG_DISTINCT or EG_TOO_LARGE.
+; out: Z, or NZ and A = EG_DISTINCT, EG_TOO_LARGE or, while eg_finish runs (V_FACT) and the budget is spent between two conditions, EG_MORE.
 eg_dv:
 	xor a
 	ld (ix+V_FOUND),a
@@ -160,7 +160,7 @@ dv_cond:
 	EG_PTR(EG_DONE)
 	call eg_setpos
 	and (hl)
-	jp nz,eg_dv_skip
+	jp nz,dv_passed
 	ld a,(ix+V_STEP)
 	ld e,a
 	ld d,0
@@ -239,6 +239,16 @@ dv_a_set:
 	ret nz
 	call eg_note_done
 eg_dv_skip:
+	inc (ix+V_STEP)
+	ld a,(ix+V_FACT)
+	or a
+	jp z,dv_next
+	call eg_dv_tick
+	jp z,dv_next
+	ld a,EG_MORE
+	or a
+	ret
+dv_passed:
 	inc (ix+V_STEP)
 	jp dv_next
 
@@ -353,14 +363,22 @@ nb_z:
 	inc c
 	jr nb_z
 
-; in: B = the lower variable, C = the higher. out: Z when the theorem declares the pair.
-; Destroys A, DE, HL.
+; in: B = the lower variable, C = the higher. out: Z when the theorem declares the pair, or when
+; eg_finish runs and the pair is in the list at EG_RANK. Destroys A, DE, HL.
 eg_declared:
 	EG_PTR(EG_PAIRS)
-	ld a,(ix+V_NPAIR)
+	ld e,(ix+V_NPAIR)
+	call dc_scan
+	ret z
+	ld a,(ix+V_FACT)
 	or a
 	jr z,dc_none
-	ld e,a
+	EG_PTR(EG_RANK)
+	ld e,(ix+V_FDUM)
+dc_scan:
+	ld a,e
+	or a
+	jr z,dc_none
 dc_loop:
 	ld a,(hl)
 	inc hl

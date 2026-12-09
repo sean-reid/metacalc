@@ -21,6 +21,7 @@ lib_read .equ 8000h
 lib_record .equ 8000h
 lib_symbol_counts .equ 8000h
 lib_syntax_count .equ 8000h
+lib_typecodes .equ 8000h
 eg_lib_arities:
 	FAR_JUMP_DATA(lib_arities)
 eg_lib_assertion_count:
@@ -33,6 +34,8 @@ eg_lib_symbol_counts:
 	FAR_JUMP_DATA(lib_symbol_counts)
 eg_lib_syntax_count:
 	FAR_JUMP_DATA(lib_syntax_count)
+eg_lib_typecodes:
+	FAR_JUMP_DATA(lib_typecodes)
 #define EG_READER_STUBS
 eg_begin:
 #include "eg/eg.z80"

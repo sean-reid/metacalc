@@ -66,7 +66,7 @@ fn number_in(built: &Built, label: &str) -> usize {
 fn log_for(built: &Built, steps: &[(u8, u16)]) -> Vec<u8> {
     let mut h = lib_of(built).crc().to_le_bytes().to_vec();
     h.splice(0..0, *b"MCTP\x01");
-    saved(&h, number_in(built, "host"), 0xFF, steps)
+    saved(&h, number_in(built, "host"), 0xFE, steps)
 }
 
 /// The steps that apply `labels` in turn, each to the goal the one before left.

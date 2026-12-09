@@ -25,7 +25,7 @@ pub use term::{
     Store, TermId,
 };
 pub use trial::{
-    Act, Cap, Counts, Finish, Logged, MAX_ASSIGNS, MAX_CONDITIONS, MAX_GOALS, MAX_HEAP,
+    Act, Cap, Counts, Cut, Finish, Logged, MAX_ASSIGNS, MAX_CONDITIONS, MAX_GOALS, MAX_HEAP,
     MAX_UNKNOWNS, Saved, Step, Trial, TrialMark,
 };
 pub use vars::Vars;

@@ -19,6 +19,7 @@ const THEOREM_AT: usize = 9;
 const GOAL_AT: usize = 11;
 const STEPS_AT: usize = 12;
 const NO_GOAL: u8 = 0xff;
+const FINISHED: u8 = 0xfe;
 
 impl SavedProof {
     fn word(&self, at: usize) -> Option<usize> {
@@ -36,11 +37,12 @@ impl SavedProof {
         self.word(STEPS_AT)
     }
 
-    /// The goal the proving screen was on, none once nothing was open.
+    /// The goal the proving screen was on, none once nothing was open: FFh, or FEh for a proof
+    /// saved as finished.
     pub fn goal(&self) -> Option<u32> {
         self.bytes
             .get(GOAL_AT)
-            .filter(|&&g| g != NO_GOAL)
+            .filter(|&&g| g != NO_GOAL && g != FINISHED)
             .map(|&g| u32::from(g))
     }
 }
