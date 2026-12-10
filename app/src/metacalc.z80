@@ -43,7 +43,10 @@
 ; FE66h and grows down, so the stack may reach FE67h: 380 bytes, with nothing between. The deepest walk, the
 ; check, reaches FFA7h, 60 bytes below the entry SP, with the keypad scan's handler, 10 bytes, on it, which
 ; leaves 320 bytes. stack_margin::the_deepest_walks_leave_the_room_the_header_states keeps the lowest write
-; and the room left.
+; and the room left. The deepest masked call, 52 bytes where the check ends its CRC run, with the worst
+; handler measured in a screen's call, 16, is 68 and leaves 312. ON pressed as the key wait returns can put a
+; 24 byte handler at app_key's entry, 26 bytes below the entry SP, and the auto power down's 32 lands only in
+; the key wait, 42 below.
 ; Sentinel and work. Idle work runs before the sentinel check of the next key; the OS writes over
 ; saveSScreen only when auto power down fires inside _GetKey, so no idle call sees it overwritten.
 ; ON while work is pending: with no scan code and onInterrupt set or ON down, the shell clears

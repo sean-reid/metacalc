@@ -116,7 +116,7 @@
 ; an open that has not shown its pending frame, and for a partial draw what screen_proof_part.inc says; the idle call 2
 ; when nothing is pending, 4 for the call that draws the pending frame or the mark, at most 8 in PH_FM, PH_OPEN, PH_DROP,
 ; PH_NODES and PH_FIT, 16 in PH_WALK0, 12 in PH_WALK, PH_FIND and PH_BUILD, 14 when a notice replaces the screen,
-; from the return address down, and the notice's own draw 22 (screen_notice.inc). An interrupt adds the handler's bytes, 4 on the stub OS and at most 16 on the reference OS.
+; from the return address down, and the notice's own draw 22 (screen_notice.inc). An interrupt adds the handler's bytes, 4 on the stub OS and up to 16, the most measured, on the reference OS.
 ;
 ;
 ; APP_TEXT is every screen's, and the enter of each screen starts it afresh. The proof screen's variables, each with

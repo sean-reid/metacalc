@@ -133,11 +133,11 @@
 ; (status 0Eh, mask 0Fh), 10 lowest at 047D through the keypad scan (status 0Ah, mask 0Bh), and 16 lowest at 2B62 when a first
 ; timer interrupt finds bit 0 of the byte at iy+16h and bit 7 of the byte at iy+0Fh set: bit 0 at pc 0170, bit 7 and the OS's
 ; page call at pc 0172 and 0176. _GetKey's loop sets bit 0 before each halt and the second timer's second pass clears it, at pc
-; 021C, about 52,000 T-states after a key returns, so a draw runs with it clear; the 16 lands in app code only right after the
-; key wait is woken by something other than the first timer, ON pressed in the 1,800 T-state gap before the cycle's first timer
-; interrupt. The tests hold the bit set by masking interrupts for the draw and reach the 16 by taking the second timer out of
-; the mask for one instruction. In the key wait the handler writes 16 at each tick and 32 for the auto power down, which no
-; draw of this screen runs in. The worst handler that lands in app code is 16, the figure to add to a masked depth. Each figure
+; 021C, about 52,000 T-states after a key returns, so a draw runs with it clear, and ON pressed at 372 points of a timer cycle in
+; the key wait put the 16 in app code at none. The tests hold the bit set by masking interrupts for the draw and reach the 16
+; by taking the second timer out of the mask for one instruction. In the key wait the handler writes 16 at each tick and 32 for
+; the auto power down, and ON pressed as the wait returns can put 24 at app_key's entry; no draw of this screen runs in either.
+; The worst handler measured in a screen's call is 16, the figure to add to a masked depth. Each figure
 ; below is the masked depth and the handler's bytes, asserted exactly:
 ; the enter 26 on the stub and 32 on the reference OS, 38 with the worst handler, and the full draw 30 and 36, 42 with it, run
 ; with F2 held, which leaves the mask at 0Bh: only the scan's 10 is measured there, in dist_forced.rs, and the 4 and the 16 are
