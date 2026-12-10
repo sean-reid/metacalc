@@ -39,6 +39,11 @@
 ; APP_HELD is 0, as a press the OS has not scanned. While APP_HELD is not 0 it is taken through its
 ; scan code at a later idle point: the OS sets no scan code for a second key while the first is
 ; held, so the press is taken at the end of the slice running when the first key goes up.
+; Stack. On the reference OS 2.43 the OS enters the app with SP at FFE3h, and the symbol table starts at
+; FE66h and grows down, so the stack may reach FE67h: 380 bytes, with nothing between. The deepest walk, the
+; check, reaches FFA7h, 60 bytes below the entry SP, with the keypad scan's handler, 10 bytes, on it, which
+; leaves 320 bytes. stack_margin::the_deepest_walks_leave_the_room_the_header_states keeps the lowest write
+; and the room left.
 ; Sentinel and work. Idle work runs before the sentinel check of the next key; the OS writes over
 ; saveSScreen only when auto power down fires inside _GetKey, so no idle call sees it overwritten.
 ; ON while work is pending: with no scan code and onInterrupt set or ON down, the shell clears
