@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 
 const READ: usize = 16;
 const STATUS: u8 = 0x67;
-const TABLE: usize = 23;
+pub const TABLE: usize = 23;
 
 /// The build of a fixture library.
 type Open = fn() -> &'static Built;
@@ -85,7 +85,7 @@ fn lens_of(sc: &Scroll) -> Vec<usize> {
 
 /// What the partial draw walks, from the model: the pairs placed before the entering row's first, the row's
 /// pairs, and whether the first pair of the row after it is walked.
-fn walk(lens: &[usize], row: usize) -> (usize, usize, bool) {
+pub fn walk(lens: &[usize], row: usize) -> (usize, usize, bool) {
     assert!(row >= TABLE, "row {row} is past the table");
     (
         lens[TABLE..row].iter().sum(),
@@ -96,7 +96,7 @@ fn walk(lens: &[usize], row: usize) -> (usize, usize, bool) {
 
 /// The pairs a full draw at first row `top` walks: from the first pair of the row it seeks, which is `top`
 /// or row 23 when past it, to the first pair of the row after the six it draws, when there is one.
-fn full_walk(lens: &[usize], top: usize) -> usize {
+pub fn full_walk(lens: &[usize], top: usize) -> usize {
     let shown = lens.len().min(top + mcui::canvas::CONTENT_ROWS);
     let pairs: usize = lens[top.min(TABLE)..shown].iter().sum();
     pairs + usize::from(lens.len() > shown)
