@@ -196,6 +196,9 @@ pub fn forced(
                 walker.list.run.run_to_addr("dist_draw", at, WAIT);
                 if sc.power && timer2_off {
                     set_wake_bits(&mut walker);
+                } else if timer2_off {
+                    let flags = walker.list.run.m().read_ram(0x89FF, 1)[0];
+                    assert_ne!(flags & 0x80, 0, "{}: bit 7 of the byte at iy+0Fh", sc.what);
                 }
                 let got = take_from(
                     &mut walker.list.run,
@@ -503,8 +506,9 @@ fn on_the_stub_an_interrupt_after_a_deepest_instruction_of_the_partial_draw_adds
 /// The shell holds an arrow key at a scroll. When bit 0 of the flag byte at iy+16h (8A06) is set the OS's
 /// second timer is in the mask (0Fh) and pending with the first (status 0Eh): its handler is served first,
 /// writes 4 bytes lowest at 0237 and does not reach the keypad scan. With that timer left out of the mask
-/// only the first timer's handler runs, and at pc 0170 the same bit sends it on through the OS's page call
-/// at 2B5E, which writes 16 bytes lowest at 2B62. With the bit clear the mask is 0Bh, the handler takes
+/// only the first timer's handler runs, and at pc 0170 the same bit, with bit 7 of the byte at iy+0Fh (89FF)
+/// tested at 0172, sends it on through the OS's page call at 2B5E, which writes 16 bytes lowest at 2B62. Bit 7
+/// is set in these runs, which the test asserts; the power scenarios set both bits by hand. With the bit clear the mask is 0Bh, the handler takes
 /// the scan and writes 10 at 047D, as the enter's and the full draw's do with F2 held. The scenarios
 /// that refuse the partial draw force the interrupt in the full draw it falls back on.
 #[test]

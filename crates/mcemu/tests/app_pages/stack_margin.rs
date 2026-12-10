@@ -6,7 +6,6 @@
 use crate::built::plain;
 use crate::checking_frames::proofs;
 use crate::checking_real::launched;
-use crate::checkrig::WAIT;
 use crate::dist_lib::{self, ALL};
 use crate::dist_rig::*;
 use crate::list_rig::Lister;
@@ -24,12 +23,14 @@ use mcui::Key;
 
 /// The stack pointer the OS enters the app with.
 const ENTRY_SP: u16 = 0xFFE3;
+/// The stack pointer in the OS's key wait, 10 bytes below the entry's.
+const KEY_WAIT_SP: u16 = 0xFFD9;
 /// The first byte of the symbol table, which grows down from here.
 const SYM_TABLE: u16 = 0xFE66;
 /// The first byte above the symbol table, the lowest the stack may write.
 const FLOOR: u16 = SYM_TABLE + 1;
 /// The room the walks must leave: 16 bytes under what the deepest walk leaves.
-const ROOM_FLOOR: u16 = 304;
+const ROOM_FLOOR: u16 = 300;
 
 /// Where the stack was painted from and the symbol table's first byte, which no walk may change.
 struct Painted {
@@ -43,11 +44,12 @@ fn mark(at: u16) -> u8 {
 }
 
 /// Fills the free stack, FE67h up to the stack pointer, and returns the pointer. The machine runs on in
-/// steps of 500 microseconds until the stack pointer is on the OS stack, where the screen waits for a key.
+/// steps of 500 microseconds until the stack pointer is the key wait's, where the screen waits for a key in
+/// the OS's halt with only the shell's and _GetKey's frames above it.
 fn paint(m: &mut Machine) -> Painted {
     let mut sp = m.regs().sp;
     for _ in 0..400 {
-        if (0xFFC0..=ENTRY_SP).contains(&sp) {
+        if sp == KEY_WAIT_SP {
             break;
         }
         assert_eq!(
@@ -57,10 +59,7 @@ fn paint(m: &mut Machine) -> Painted {
         );
         sp = m.regs().sp;
     }
-    assert!(
-        (0xFFC0..=ENTRY_SP).contains(&sp),
-        "the screen waits on the OS stack: SP {sp:04X}"
-    );
+    assert_eq!(sp, KEY_WAIT_SP, "the screen waits for a key");
     let page = m.ram_page(0);
     for at in FLOOR..sp {
         page[usize::from(at - 0xC000)] = mark(at);
@@ -136,6 +135,12 @@ fn tree() -> u16 {
         KIND_TRY,
         "the Tree view is the Try screen"
     );
+    let live = crate::try_pending::live_frame_of(&mut w.list);
+    assert_eq!(
+        live[crate::tree_rig::VIEW],
+        crate::tree_rig::TREE,
+        "the Tree view is shown"
+    );
     lowest(w.list.run.m(), from)
 }
 
@@ -167,16 +172,17 @@ fn my_proofs_open_refused() -> u16 {
     lowest(w.list.run.m(), from)
 }
 
-/// The check: a run from the Libraries screen, which opens the status table and writes it.
+/// The check of the whole stage from the Libraries screen, which creates the status table and writes every value.
 fn check() -> u16 {
     let mut run = launched(proofs(), 0, &[]);
     let from = paint(run.m());
-    run.m().press_key(F2);
-    for _ in 0..3 {
-        run.run_to_on(crate::app::KERNEL_PAGE, "kernel_verify", WAIT);
-    }
-    run.m().release_key(F2);
-    run.step_us(2_000_000);
+    let count = crate::table::header_of(&crate::fixture::proofs()).1;
+    let done = crate::checking_real::run_stage(&mut run, usize::from(count));
+    assert!(
+        done.values[..usize::from(count)].iter().all(|&v| v != 0),
+        "every assertion of the stage has a value"
+    );
+    assert_eq!(run.top_kind(), KIND_CHECKING, "the checking screen");
     lowest(run.m(), from)
 }
 
@@ -201,9 +207,20 @@ fn dist() -> u16 {
     for step in 1..=last {
         assert!(press(&mut walker, DOWN, Key::Down), "Down to {step}");
     }
+    assert_eq!(walker.list.run.top_kind(), KIND_DIST, "the Dist screen");
+    assert_eq!(
+        frame_of(&mut walker)[4..6],
+        (last as u16).to_le_bytes(),
+        "the last first row is shown"
+    );
     for step in (0..last).rev() {
         assert!(press(&mut walker, UP, Key::Up), "Up to {step}");
     }
+    assert_eq!(
+        frame_of(&mut walker)[4..6],
+        [0, 0],
+        "the first row is shown"
+    );
     lowest(walker.list.run.m(), from)
 }
 
@@ -226,7 +243,7 @@ fn find() -> u16 {
 fn the_deepest_walks_leave_the_room_the_header_states() {
     assert_eq!(entry_sp(), ENTRY_SP, "SP when the OS enters the app");
     let walks: [Walk; 7] = [
-        ("the check", 60, check),
+        ("the check", 64, check),
         ("Try finish", 52, try_finish),
         ("the Tree view", 52, tree),
         ("My proofs Del and Yes", 48, my_proofs_delete),
