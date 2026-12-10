@@ -48,7 +48,8 @@
 ; reference OS; CK_PAUSED from the steps 34 stub, from the CRC run 28 stub and 40 reference; a table
 ; lost or a reader failure 34 stub; the damaged notice 16 stub. The deepest, 38 and 52, is the call
 ; that ends the CRC run. An interrupt adds the handler's bytes, 4 on the stub OS and 10 on the
-; reference OS: 42 and 62 at the deepest instruction.
+; reference OS: 42 and 62 at the deepest instruction. With the 16 forced in Dist's draw (screen_dist.inc) the sum
+; is 68.
 ; Cost of scr_draw and ui_blit for a frame, cold, in T-states. Stub OS: 130,948 reading, 150,348 steps with
 ; a label, 128,714 finished with a failure, 128,861 damaged notice. Reference OS: 132,118, 156,705, 129,964.
 ; checking_draw   clears the canvas, stages checking_block, builds the strings in APP_TEXT and draws. done

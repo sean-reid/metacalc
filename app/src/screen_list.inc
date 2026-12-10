@@ -127,9 +127,10 @@
 ; the fixture of list_depth.rs and 24 on the proofs library of list_kind_depth.rs, from the first
 ; assertion and from ten rows down alike; list_enter 22; list_idle 8 for the fit and for a tick, which holds
 ; app_tick's return address and the interrupt handler's pushes, and 2 settled; list_draw 26. Reference
-; OS, prop with a table: the same but F3 from All 24, a tick 14, list_enter 36, list_draw 34. An interrupt
-; that lands in a call can only add to these: the figures with the app's interrupts on are never below
-; the masked ones.
+; OS, prop with a table: the same but F3 from All 24, a tick 14 (20 with the worst handler), list_enter 36, list_draw 34. An interrupt
+; that lands in a call adds the handler's bytes to these, the stub OS's handler's 4; on the reference OS 4 or 10 in a screen's call and 16 when forced as
+; in screen_dist.inc, and in the key wait 16 at each tick and 32 for the auto power down, measured once and kept by no test; the figures with the app's interrupts on are
+; never below the masked ones.
 ; Cost, in T-states at 6 MHz on the reference OS, over ring (list_kind_real.rs, list_real_cost.rs). Under a
 ; kind a move is list_key then scr_draw and ui_blit: under Axioms a row from 298 to 567 takes 268,585 and a
 ; page from assertion 5 takes 297,458, or 290,882 with the first row on the cursor, the five matches

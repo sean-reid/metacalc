@@ -25,8 +25,8 @@
 ; hypothesis, and tcd_row's in the Candidates view, which asks only the reader and the status table.
 ; In: A = scr_patch. Destroys every register but IY. Interrupts and ports as the caller had them. Stack, the stub's return
 ; address counted, interrupts off: 16 bytes for the first case on both OSes, and the Hyps view's full draw, 32 on the stub OS
-; and 46 on the reference OS, for the others; an interrupt taken adds the handler's frame, 2 bytes on the stub and at most 10 on the
-; reference OS. Cost on the reference OS at 6 MHz, key to the end of the blit: a move inside the page is about 46,500 T-states
+; and 46 on the reference OS, for the others; an interrupt taken adds the handler's frame, the stub OS handler's 4 bytes,
+; up to 16 on the reference OS as forced in screen_dist.inc; neither is measured in this screen. Cost on the reference OS at 6 MHz, key to the end of the blit: a move inside the page is about 46,500 T-states
 ; (7.8 ms), of which the blit of two rows alone is 22,676; a move that scrolls is 120,620 to 237,766; on ring's theorem
 ; with 12 hypotheses an Up that scrolls is 323,554 and a page Left 320,634, the row coming into view being its heaviest hypothesis.
 ; In the Candidates view, on a one row goal with 200 candidates, a move inside the page is 45,386 to 45,488 (22,722 to the blit,

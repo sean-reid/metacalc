@@ -39,6 +39,19 @@
 ; APP_HELD is 0, as a press the OS has not scanned. While APP_HELD is not 0 it is taken through its
 ; scan code at a later idle point: the OS sets no scan code for a second key while the first is
 ; held, so the press is taken at the end of the slice running when the first key goes up.
+; Stack. On the reference OS 2.43 the OS enters the app with SP at FFE3h, and the symbol table starts at
+; FE66h and grows down, so the stack may reach FE67h: 380 bytes, with nothing between.
+; stack_margin::the_deepest_walks_leave_the_room_the_header_states walks the check of a whole stage, Try's
+; finish, the Tree view, My proofs' delete and its refusal of an archived proof, Dist and Find, and keeps each
+; walk's lowest write and the room left. Those are samples: the handler that lands in them is whichever the
+; run meets. The deepest, the check, writes as low as FFA3h, 64 bytes below the entry SP, which leaves 316.
+; The bound is the sum of the headers' figures: the shell calls scr_idle 2 bytes below the entry SP, the
+; deepest masked figure in the screens' headers is 52, where the check ends its CRC run, and the worst handler
+; forced in a screen's call is 16 (screen_dist.inc): 70 bytes, which leaves 310. The Why, theorem and proof
+; screens, the list's other keys and the store's OS calls are covered by their headers' figures, not by a
+; walk. Outside the screens' calls the OS's handlers write more on a shallower stack, measured once on the
+; reference OS and kept by no test: 16 at each tick and 32 for the auto power down in the key wait, 10 bytes
+; below the entry SP, and 24 for ON pressed as the wait returns, at app_key's first instruction after its ei.
 ; Sentinel and work. Idle work runs before the sentinel check of the next key; the OS writes over
 ; saveSScreen only when auto power down fires inside _GetKey, so no idle call sees it overwritten.
 ; ON while work is pending: with no scan code and onInterrupt set or ON down, the shell clears

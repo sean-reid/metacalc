@@ -21,7 +21,9 @@
 ; 12 for ui_title and ui_soft_keys, 10 for the text-right and centred routines and for
 ; ui_shift_rows, 8 for ui_bar, 6 for ui_clear_rows, 2 for ui_blit,
 ; 18 for ui_truncate, 12 for ui_tail and 30 for ui_wrap (FIT_STACK_* in fit.inc); an interrupt
-; adds the handler's pushes.
+; adds the handler's pushes, the stub OS's handler's 4; on the reference OS 4 or 10 in a screen's call and 16
+; when forced as in screen_dist.inc, and in the key wait 16 at each tick and 32 for the auto power down,
+; measured once and kept by no test.
 ;
 ; Fonts: every routine that draws or measures text reads the table given to ui_set_font. A
 ; table is what mcglyph z80 writes: a slot of 8 bytes per glyph, the width then seven row
