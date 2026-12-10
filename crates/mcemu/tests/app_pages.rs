@@ -496,6 +496,8 @@ mod shell_rest;
 mod shellrig;
 #[path = "app_pages/speed.rs"]
 mod speed;
+#[path = "app_pages/stack_margin.rs"]
+mod stack_margin;
 #[path = "app_pages/stage.rs"]
 mod stage;
 #[path = "app_pages/store_pages.rs"]
