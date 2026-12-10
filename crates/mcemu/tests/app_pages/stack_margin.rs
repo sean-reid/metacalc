@@ -28,10 +28,8 @@ const ENTRY_SP: u16 = 0xFFE3;
 const SYM_TABLE: u16 = 0xFE66;
 /// The first byte above the symbol table, the lowest the stack may write.
 const FLOOR: u16 = SYM_TABLE + 1;
-/// The room the walks must leave: 16 bytes under the 320 they leave.
+/// The room the walks must leave: 16 bytes under what the deepest walk leaves.
 const ROOM_FLOOR: u16 = 304;
-/// The depth the walks must reach: 4 bytes under the 60 the check reaches; the next walk reaches 52.
-const DEPTH_FLOOR: u16 = 56;
 
 /// Where the stack was painted from and the symbol table's first byte, which no walk may change.
 struct Painted {
@@ -86,8 +84,8 @@ fn lowest(m: &mut Machine, from: Painted) -> u16 {
         .unwrap_or(from.top)
 }
 
-/// A walk's name and the lowest address it writes.
-type Walk = (&'static str, fn() -> u16);
+/// A walk's name, the bytes it writes below the entry SP and the lowest address it writes.
+type Walk = (&'static str, u16, fn() -> u16);
 
 /// SP when the OS enters the app: the app is started from the APPS menu and run to app_start.
 fn entry_sp() -> u16 {
@@ -228,24 +226,26 @@ fn find() -> u16 {
 fn the_deepest_walks_leave_the_room_the_header_states() {
     assert_eq!(entry_sp(), ENTRY_SP, "SP when the OS enters the app");
     let walks: [Walk; 7] = [
-        ("the check", check),
-        ("Try finish", try_finish),
-        ("the Tree view", tree),
-        ("My proofs Del and Yes", my_proofs_delete),
+        ("the check", 60, check),
+        ("Try finish", 52, try_finish),
+        ("the Tree view", 52, tree),
+        ("My proofs Del and Yes", 48, my_proofs_delete),
         (
             "My proofs Open on an archived proof",
+            26,
             my_proofs_open_refused,
         ),
-        ("Dist", dist),
-        ("Find", find),
+        ("Dist", 32, dist),
+        ("Find", 34, find),
     ];
     let mut low = ENTRY_SP;
-    for (name, walk) in walks {
+    for (name, depth, walk) in walks {
         let at = walk();
         println!(
             "{name}: lowest stack write {at:04X}, {} bytes below the entry SP",
             ENTRY_SP - at
         );
+        assert_eq!(ENTRY_SP - at, depth, "{name}: bytes below the entry SP");
         low = low.min(at);
     }
     let room = low - FLOOR;
@@ -254,9 +254,4 @@ fn the_deepest_walks_leave_the_room_the_header_states() {
         ENTRY_SP - low
     );
     assert!(room >= ROOM_FLOOR, "room left {room}, floor {ROOM_FLOOR}");
-    assert!(
-        ENTRY_SP - low >= DEPTH_FLOOR,
-        "depth {}, floor {DEPTH_FLOOR}: the walks no longer reach the deepest path",
-        ENTRY_SP - low
-    );
 }
