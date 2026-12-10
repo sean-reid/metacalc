@@ -20,8 +20,8 @@
 ;
 ; In: E = the frame's goal byte, TY_FRAME. Out: A = SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_STAY. Interrupts
 ; and ports as the caller had them. Stack, the stub's return address counted, interrupts off: 32 bytes on the stub OS and 46 on the
-; reference OS at the deepest instruction; an interrupt taken adds the handler's frame, 4 bytes on the stub and up to 16, the worst forced, on the
-; reference OS. Destroys every register but IY. A step that ends the proof runs the finish (ty_finish) in the key and is as deep, with
+; reference OS at the deepest instruction; an interrupt taken adds the handler's frame, the stub OS handler's 4 bytes,
+; up to 16 on the reference OS as forced in screen_dist.inc; neither is measured in this screen. Destroys every register but IY. A step that ends the proof runs the finish (ty_finish) in the key and is as deep, with
 ; nothing to bind, with an unknown to bind and with the finish refused.
 ;
 ; Cost on the reference OS at 6 MHz, key to the end of the blit of the new goal's frame, which the scan's first slice does not

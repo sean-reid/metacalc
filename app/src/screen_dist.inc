@@ -132,15 +132,15 @@
 ; On the reference OS, in app code with interrupts on, it writes 4 lowest at 0237 when the OS's second timer is served first
 ; (status 0Eh, mask 0Fh), 10 lowest at 047D through the keypad scan (status 0Ah, mask 0Bh), and 16 lowest at 2B62 when a first
 ; timer interrupt finds bit 0 of the byte at iy+16h and bit 7 of the byte at iy+0Fh set: bit 0 at pc 0170, bit 7 and the OS's
-; page call at pc 0172 and 0176. _GetKey's loop sets bit 0 before each halt and the second timer's second pass clears it, at pc
-; 021C within a timer cycle of a key's return, so a draw runs with it clear and the 16 is not reached in a screen's call in
-; normal use. The tests reach it by holding the bit set, masking interrupts for the draw and taking the second timer out of the
-; mask for one instruction, and after a power down by setting both bits by hand. In the key wait the handler writes 16 at each
-; tick and 32 for the auto power down, and ON pressed as the wait returns can put 24 at app_key's first instruction after its
-; ei; no draw of this screen runs in either. The worst handler forced in a screen's call is 16, the figure to add to a masked
+; page call at pc 0172 and 0176. Measured once on the reference OS and kept by no test: _GetKey's loop sets bit 0 before each
+; halt and the second timer's second pass clears it, at pc 021C, within a timer cycle of a key's return, so a draw runs with it
+; clear and the 16 was not seen in a screen's call in normal use. The tests reach it by holding the bit set, masking interrupts for the draw and taking the second timer out of the
+; mask for one instruction, with bit 7 set as the runs find it, and after a power down by setting both bits by hand. In the key
+; wait the handler writes 16 at each tick and 32 for the auto power down, and ON pressed as the wait returns can put 24 at
+; app_key's first instruction after its ei, each measured once and kept by no test; no draw of this screen runs in either. The worst handler forced in a screen's call is 16, the figure to add to a masked
 ; depth. Each figure
 ; below is the masked depth and the handler's bytes, asserted exactly:
-; the enter 26 on the stub and 32 on the reference OS, 38 with the worst handler, and the full draw 30 and 36, 42 with it, run
+; the enter 26 on the stub and 32 on the reference OS, and the full draw 30 and 36, the sums with the 16 being 38 and 42, run
 ; with F2 held, which leaves the mask at 0Bh: only the scan's 10 is measured there, in dist_forced.rs, and the 4 and the 16 are
 ; not reached;
 ; the partial draw 26 on the stub and 26, 32 or 38 on the reference OS by the handler's 4, 10 or 16, and over a long pair 28 on

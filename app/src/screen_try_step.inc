@@ -24,8 +24,8 @@
 ;
 ; In: E = the frame's goal byte for Use, TY_FRAME. Out: A = SCR_REDRAW, SCR_PUSH with the notice in scr_new, or SCR_STAY.
 ; Interrupts and ports as the caller had them. Stack, the stub's return address counted, interrupts off: 26 bytes on the
-; stub OS (32 for Undo by replay) and 40 on the reference OS; an interrupt taken adds the handler's frame, 4 bytes on the
-; stub and up to 16, the worst forced, on the reference OS. Destroys every register but IY. A Use that ends the proof runs the finish in the key and is as deep; one whose finish is refused is 28 bytes on the stub OS and 42 on the reference OS.
+; stub OS (32 for Undo by replay) and 40 on the reference OS; an interrupt taken adds the handler's frame, the stub OS handler's 4 bytes,
+; up to 16 on the reference OS as forced in screen_dist.inc; neither is measured in this screen. Destroys every register but IY. A Use that ends the proof runs the finish in the key and is as deep; one whose finish is refused is 28 bytes on the stub OS and 42 on the reference OS.
 
 tyu_stay:
 	ld a, SCR_STAY

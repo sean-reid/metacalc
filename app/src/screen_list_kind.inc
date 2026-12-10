@@ -26,8 +26,8 @@
 ; A dash is a place the 40 keys do not reach. ENTER and F1 write what DOWN does, the greatest of the walk,
 ; since they ask lf_next whether the kind shows the cursor before they open its theorem. Under each kind
 ; the idle call settled takes 2, CLEAR and F2 4, a letter 20 (Unchecked with a table: 26 on the stub, 40 on the
-; reference OS), F4 6, F5 2 where no title starts in the stage (with titles 18 under Theorems and Axioms on both OSs and, under Unchecked, 22 on the stub and 36 on the reference OS, sections_push's), a tick 8 on the stub and 14 on the reference OS (20 with the worst handler). An interrupt that lands in a call adds the handler's bytes to these, 4 on the stub OS; on the reference OS 4 or 10 in a screen's call and 16 the worst forced
-; there, 16 at each tick in the key wait and 32 for the auto power down; the figures with the app's
+; reference OS), F4 6, F5 2 where no title starts in the stage (with titles 18 under Theorems and Axioms on both OSs and, under Unchecked, 22 on the stub and 36 on the reference OS, sections_push's), a tick 8 on the stub and 14 on the reference OS (20 with the worst handler). An interrupt that lands in a call adds the handler's bytes to these, the stub OS's handler's 4; on the reference OS 4 or 10 in a screen's call and 16 when forced as
+; in screen_dist.inc, and in the key wait 16 at each tick and 32 for the auto power down, measured once and kept by no test; the figures with the app's
 ; interrupts on are never below the masked ones.
 
 LISTK_ALL	.equ 0
