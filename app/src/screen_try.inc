@@ -43,7 +43,7 @@
 ; A frame whose byte 4 is not 0 is entered again after a power down or an uncovering: it builds nothing.
 ; Stack, the stub's return address counted, interrupts off: the enter of a new proof 28 bytes on the stub OS and 42 on the
 ; reference OS, of a saved proof 32 and 46 whether the scan refuses it or not, F2 or CLEAR in the Hyps view 8, CLEAR 24 and
-; 38; an interrupt taken adds the handler's frame, 4 bytes on the stub and up to 16, the most measured, on the reference OS.
+; 38; an interrupt taken adds the handler's frame, 4 bytes on the stub and up to 16, the worst forced, on the reference OS.
 ; The deepest point is the OS's lookup under ts_find (or the reader's read of the library on the stub OS, where the enter of a
 ; saved proof, Undo by replay and a replay slice reach it through the engine's crossing and the reader's). Of the engine
 ; calls eg_resolve in the Hyps view is the deepest at 28 bytes on both OSes, its crossing's 4 among them; eg_hyp is 20.

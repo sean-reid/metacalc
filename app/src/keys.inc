@@ -171,7 +171,7 @@ akw_keyless:
 ;             in: interrupts on or off. out: interrupts on. destroys nothing, the flags included;
 ;             the shadow registers are the OS's to change
 ;             stack: 2 bytes, its return address; an interrupt taken in the halt pushes its own on top: on the
-;             reference OS 4 or 10, and 16 the most measured; in the OS's key wait it is 16 at each tick and 32 for the
+;             reference OS 4 or 10, and 16 the worst forced; in the OS's key wait it is 16 at each tick and 32 for the
 ;             auto power down, and ON pressed as the wait returns can put 24 at app_key's entry
 ;             an interrupt already pending when it is called with interrupts off ends the tick at
 ;             once; the halt ends on any interrupt the OS has unmasked, and the figures below are

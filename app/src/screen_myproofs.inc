@@ -35,7 +35,7 @@
 ; The shell calls enter, draw and key with interrupts as the key wait leaves them (on after the first frame), and each routine
 ; leaves them as it found them: nothing here changes them, and the reader and the OS's flash copy give back the state they find
 ; (tests/try_session/myp_ei.rs). The stack figures are with interrupts off; an interrupt taken adds the handler's frame, 4 bytes
-; on the stub OS and up to 16, the most measured, on the reference OS (screen_try.inc).
+; on the stub OS and up to 16, the worst forced, on the reference OS (screen_try.inc).
 ; Stack, the stub's return address counted, interrupts off: the enter 18 bytes with no proof, 24 with one and 26 with more on
 ; the stub OS, and 40 on the reference OS when a proof is archived (ts_list's 34 for the OS's flash copy and the enter's 6); the draw 22 bytes with no row and
 ; 30 with rows and 28 for the question; a key 8 but Del and Open (screen_myproofs_open.inc), Del using 26 bytes on the stub OS and 40 on the reference OS, 14 when

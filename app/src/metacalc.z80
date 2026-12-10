@@ -41,12 +41,13 @@
 ; held, so the press is taken at the end of the slice running when the first key goes up.
 ; Stack. On the reference OS 2.43 the OS enters the app with SP at FFE3h, and the symbol table starts at
 ; FE66h and grows down, so the stack may reach FE67h: 380 bytes, with nothing between. The deepest walk, the
-; check, reaches FFA7h, 60 bytes below the entry SP, with the keypad scan's handler, 10 bytes, on it, which
-; leaves 320 bytes. stack_margin::the_deepest_walks_leave_the_room_the_header_states keeps the lowest write
-; and the room left. The deepest masked call, 52 bytes where the check ends its CRC run, with the worst
-; handler measured in a screen's call, 16, is 68 and leaves 312. ON pressed as the key wait returns can put a
-; 24 byte handler at app_key's entry, 26 bytes below the entry SP, and the auto power down's 32 lands only in
-; the key wait, 42 below.
+; check, writes as low as FFA7h, 60 bytes below the entry SP, the keypad scan's handler on it, which leaves
+; 320 bytes; stack_margin::the_deepest_walks_leave_the_room_the_header_states keeps each walk's lowest write
+; and the room left. The bound is the deepest masked figure in the screens' headers, 52 where the check ends
+; its CRC run, and the worst handler forced in a screen's call, 16: 68 bytes, which leaves 312. Outside the
+; screens' calls the OS's handlers write more on a shallower stack: 16 at each tick and 32 for the auto power
+; down in the key wait, 10 bytes below the entry SP, and 24 for ON pressed as the wait returns, at app_key's
+; first instruction after its ei; none of these is kept by a test.
 ; Sentinel and work. Idle work runs before the sentinel check of the next key; the OS writes over
 ; saveSScreen only when auto power down fires inside _GetKey, so no idle call sees it overwritten.
 ; ON while work is pending: with no scan code and onInterrupt set or ON down, the shell clears

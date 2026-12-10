@@ -66,8 +66,8 @@ fn ready(on_theorem: &dyn Fn(&str) -> Walker, sc: &Scenario, phase: u32, speed: 
     walker
 }
 
-/// Bit 0 of the byte at iy+16h and bit 7 of the one at iy+0Fh set, as they are when the key wait has just been
-/// woken by something other than the first timer: its next interrupt takes the OS's page call.
+/// Sets bit 0 of the byte at iy+16h and bit 7 of the one at iy+0Fh by hand, so the next first timer interrupt
+/// takes the OS's page call; no run was seen to reach the two together in a draw.
 fn set_wake_bits(walker: &mut Walker) {
     let m = walker.list.run.m();
     for (at, bit) in [(0x8A06u16, 0x01u8), (0x89FF, 0x80)] {

@@ -36,7 +36,7 @@
 ; reader's state, EG_FIXED, the engine's scratch). It makes no OS call but ts_find's. Interrupts, the memory ports
 ; and SP are as the caller had them at the return. The stack is 30 bytes below the return address on the stub OS and 38
 ; on the reference OS, interrupts off, at the deepest instruction, which is inside the OS's lookup under ts_find; an
-; interrupt taken adds the handler's frame, 4 bytes on the stub and up to 16, the most measured, on the reference OS.
+; interrupt taken adds the handler's frame, 4 bytes on the stub and up to 16, the worst forced, on the reference OS.
 
 TS_BUDGET	.equ 32 * 8
 CBD_NEVER	.equ 2

@@ -29,7 +29,7 @@
 ; IY. Stack, counted from the draw's entry as its tests count it, interrupts off, with the far stub's return address and
 ; the crossing's 4 bytes in it: at most 32 bytes, in the reader's read under tt_expand,
 ; on both OSes, since the reader is the same code; an interrupt taken adds the handler's frame, 4 bytes on the stub OS and
-; up to 16, the most measured, on the reference OS. The tokens and the work stack share the 238 bytes of APP_BUF, so a
+; up to 16, the worst forced, on the reference OS. The tokens and the work stack share the 238 bytes of APP_BUF, so a
 ; goal of 239 tokens is refused (238 are drawn with nothing pending, fewer with a deep work stack) where the model's
 ; caps hold 255: the calculator draws the ellipsis row and the model the goal. No goal of the replays of prop, pred or
 ; ring has more than 148 tokens or 153 bytes of term.

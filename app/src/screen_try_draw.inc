@@ -29,7 +29,7 @@
 ; the stub's return address counted, interrupts off: 30 bytes on the stub OS and 42 on the reference OS in the Candidates
 ; view with no row in its list, 34 and 48 with a row, and 32 and 46 in the Hyps view; the stub OS's 30 is the canvas's text
 ; and the rest are the OS's lookup, under try_cands' ts_find, tcd_row's ty_status and try_hyp_row's ts_find; an interrupt taken adds
-; the handler's frame, 4 bytes on the stub and up to 16, the most measured, on the reference OS.
+; the handler's frame, 4 bytes on the stub and up to 16, the worst forced, on the reference OS.
 
 TY_WIDTH	.equ 92
 TY_RIGHT	.equ TY_R

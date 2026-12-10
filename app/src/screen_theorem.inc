@@ -114,7 +114,7 @@
 ; folded node; on a node hidden inside a fold Left 10, Right 14, Up 14, Down 10, Enter and F1 10; Enter and
 ; F1 14 on a node that is not folded and on a folded one, which recount the statement, and 10 on a leaf; in
 ; the scroll case of a statement of one node Down and Up 12 with a row to scroll to, and with none 10 while
-; byte 8 is 1 and 12 while it is 0. An interrupt that lands in a call adds the handler's bytes, 4 on the stub OS; on the reference OS 4 or 10 in a screen's call and 16 the most measured
+; byte 8 is 1 and 12 while it is 0. An interrupt that lands in a call adds the handler's bytes, 4 on the stub OS; on the reference OS 4 or 10 in a screen's call and 16 the worst forced
 ; there, 16 at each tick in the key wait and 32 for the auto power down.
 ; Cost, in T-states at 6 MHz on the reference OS: the key that opens an assertion, the enter and the first frame
 ; take a median of 327,762 and at most 765,695 over prop's 779 assertions, and 297,075 and at most 1,785,762

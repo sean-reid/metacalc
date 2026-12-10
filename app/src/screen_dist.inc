@@ -133,11 +133,12 @@
 ; (status 0Eh, mask 0Fh), 10 lowest at 047D through the keypad scan (status 0Ah, mask 0Bh), and 16 lowest at 2B62 when a first
 ; timer interrupt finds bit 0 of the byte at iy+16h and bit 7 of the byte at iy+0Fh set: bit 0 at pc 0170, bit 7 and the OS's
 ; page call at pc 0172 and 0176. _GetKey's loop sets bit 0 before each halt and the second timer's second pass clears it, at pc
-; 021C, about 52,000 T-states after a key returns, so a draw runs with it clear, and ON pressed at 372 points of a timer cycle in
-; the key wait put the 16 in app code at none. The tests hold the bit set by masking interrupts for the draw and reach the 16
-; by taking the second timer out of the mask for one instruction. In the key wait the handler writes 16 at each tick and 32 for
-; the auto power down, and ON pressed as the wait returns can put 24 at app_key's entry; no draw of this screen runs in either.
-; The worst handler measured in a screen's call is 16, the figure to add to a masked depth. Each figure
+; 021C within a timer cycle of a key's return, so a draw runs with it clear and the 16 is not reached in a screen's call in
+; normal use. The tests reach it by holding the bit set, masking interrupts for the draw and taking the second timer out of the
+; mask for one instruction, and after a power down by setting both bits by hand. In the key wait the handler writes 16 at each
+; tick and 32 for the auto power down, and ON pressed as the wait returns can put 24 at app_key's first instruction after its
+; ei; no draw of this screen runs in either. The worst handler forced in a screen's call is 16, the figure to add to a masked
+; depth. Each figure
 ; below is the masked depth and the handler's bytes, asserted exactly:
 ; the enter 26 on the stub and 32 on the reference OS, 38 with the worst handler, and the full draw 30 and 36, 42 with it, run
 ; with F2 held, which leaves the mask at 0Bh: only the scan's 10 is measured there, in dist_forced.rs, and the 4 and the 16 are
@@ -148,7 +149,8 @@
 ; held and the second timer out of the mask for one instruction;
 ; the full draw a refusal in the partial draw falls back on, and the full draw of an arrow pressed straight after a power
 ; down's refresh, whose scr_patch the shell clears, with the arrow held, 30 on the stub and 30, 36 or 42 on the reference OS, in
-; dist_forced_scroll.rs; both have the eleven deepest instructions of ui_text_width.
+; dist_forced_scroll.rs; both have the eleven deepest instructions of ui_text_width. After a power down only SEVEN's first rows
+; are forced, not a draw past the row table.
 ; On the reference OS at both speeds and on the stub at speed 0 the shell's timer is not pending at the full draw's deepest
 ; instructions, so its 30 and 36 there are bounds the shell does not produce, while on the stub at speed 1 it is produced and
 ; the enter's need no wait at either speed. A run that takes no interrupt there falls between the masked figure and the
