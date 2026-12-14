@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/sean-reid/metacalc/compare/v0.2.0...v0.3.0) (2026-12-14)
+
+
+### Features
+
+* **release:** ship mcexport with the ring library and database ([#330](https://github.com/sean-reid/metacalc/issues/330)) ([3405f7d](https://github.com/sean-reid/metacalc/commit/3405f7d5ecd288fbd2742ffd07e665b3b168ebf5))
+
 ## [0.2.0](https://github.com/sean-reid/metacalc/compare/v0.1.0...v0.2.0) (2026-12-10)
 
 
