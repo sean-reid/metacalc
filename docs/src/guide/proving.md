@@ -1,5 +1,7 @@
 # Proving a theorem
 
+Proving here means proving a theorem the library already holds, again, step by step. The app has no way to enter a statement of your own.
+
 Check prop first, as in Getting started, because Aply refuses a theorem that is not checked. This page proves syl, the theorem you read there. Open prop and find syl as before: press `WINDOW`, the key under Find, then `LN`, `1` and `)`. Press `ENTER`.
 
 ![The theorem screen for syl, marked with a check mark and thm: hypotheses 1 and 2, the conclusion ⊢ (φ → χ), and the keys Fold, Dist, Why and Try.](proving/theorem.png)
@@ -12,7 +14,17 @@ Press `TRACE`, the key under Try. The calculator looks for theorems that fit, an
 
 ![The Try screen: 1 open in the title, the goal ⊢ (φ → χ), hyps: 2, and the rows a1i +1 selected, mp1i +2, mpd +2 and ax-mp +2.](proving/try.png)
 
-When the title reads "1 open", the list is whole. The count is the number of goals still to prove. The top line is the goal. The line "hyps: 2" counts the hypotheses of syl, which you may use. Each row is a theorem whose conclusion fits the goal, and the "+2" is the number of goals it would leave open. Theorems with a larger conclusion come first, and those that fit any goal come last.
+When the title reads "1 open", the list is whole. The count is the number of goals still to prove. The top line is the goal. The line "hyps: 2" counts the hypotheses of syl, which you may use. Each row is a theorem whose conclusion fits the goal, and the "+2" is the number of goals it would leave open. The rows are in the library's own order. Theorems whose conclusion starts like the goal come first. Among those, the conclusion with the most operators comes first, and equal ones go in library order. Theorems whose conclusion is a bare variable fit any goal and come last.
+
+A question mark before the "+2" on a row means that theorem is not checked yet. A cross means it failed its check. Press `ENTER` on one of those rows and Aply refuses. A screen titled Apply says "It has not been checked" or "It failed its check". Press `Y=`, the key under Back, to close it.
+
+![The Try screen for syl with prop not checked: the rows a1i, mp1i and mpd with a question mark before the plus sign, and ax-mp with none.](proving/try-unchecked.png)
+
+![The Apply screen: It has not been checked, and the key Back.](proving/try-refused.png)
+
+`ZOOM`, the middle key, has no label on Try and does nothing.
+
+When the goal is a bare unknown, such as ⊢ ?0, the rows read "not known yet". No theorem can be listed for a statement that is not chosen yet, and Aply refuses it too. Press `WINDOW`, the key under Hyp, and use a hypothesis, as in Hyp and Use.
 
 ## Aply
 
@@ -57,6 +69,8 @@ The first row is a1i, with "+0". A1i needs ⊢ (ψ → χ), which is hypothesis 
 Press `CLEAR` to go back to the theorem. Press `TRACE`, the key under Try, to see the proof again. The proof is kept when you leave Try.
 
 ![The finished screen again: 0 open, Proof finished and the conclusion ⊢ (φ → χ).](proving/kept.png)
+
+Press `2nd` `MODE`, which is QUIT, to leave the app from any screen. Press `2nd` `ON`, which is OFF, to turn the calculator off. Both keep the proof as it stands: with at least one step it is in My proofs, and with none it leaves nothing. After OFF the calculator wakes on the home screen, not in the app. When the calculator powers itself off after a while, the proof stays open. Press `ON` and the screen comes back as it was.
 
 ## A second proof
 
@@ -118,8 +132,8 @@ Press `GRAPH`, the key under Del, to delete the proof. The app asks first.
 
 A star before the right-hand text marks a proof that is archived in the calculator's memory menu. Open and Del both refuse any starred row with "Unarchive it first". Unarchive it in the memory menu and the star goes.
 
-Three other rows can show up, named MP and four digits because the app cannot read the theorem from them. They count in the title too, which can then pass 16. "changed" means the library was replaced after the proof was saved. You can delete that proof but not open it. "damaged" means the saved proof can no longer be read. You can delete it too, but not open it. "not a proof" is a variable of another program that has a name like a saved proof. The app leaves it alone: Open and Del both refuse it with "Not a proof, use the memory menu".
+Three other rows can show up, named MP and four hex digits because the app cannot read the theorem from them. They count in the title too, which can then pass 16. "changed" means the library was replaced after the proof was saved. You can delete that proof but not open it. "damaged" means the saved proof can no longer be read. You can delete it too, but not open it. "not a proof" is a variable of another program that has a name like a saved proof. The app leaves it alone: Open and Del both refuse it with "Not a proof, use the memory menu".
 
 ## Where next
 
-[Examples](examples.md) shows eight proofs as goal trees.
+[Proofs on a computer](proofs-on-a-computer.md) fetches your saved proofs and turns one into a Metamath statement. [Examples](examples.md) shows eight proofs as goal trees.

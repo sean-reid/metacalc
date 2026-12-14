@@ -7,6 +7,7 @@
 - [Installing](guide/install.md)
 - [Getting started](guide/getting-started.md)
 - [Proving a theorem](guide/proving.md)
+- [Proofs on a computer](guide/proofs-on-a-computer.md)
 - [Examples](guide/examples.md)
 
 # Libraries

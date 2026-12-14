@@ -1,0 +1,11 @@
+limit 60000000
+enter
+f2
+ln
+1
+)
+enter
+f4
+shot try-unchecked
+enter
+shot try-refused

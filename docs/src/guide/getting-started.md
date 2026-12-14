@@ -80,11 +80,13 @@ Then it checks one assertion after another.
 
 ![The check screen partway: Checking, 384/779 in the title, a bar about half full, the label jca, 0 failed, ON pauses and the key Stop.](getting-started/check-partway.png)
 
-The label is the assertion being checked. Press `ON`, or `Y=`, the key under Stop, to pause. At 779/779 the screen reads All checked. That means the calculator went through every proof in prop step by step and found no mistake. Axioms, definitions and syntax rules have no proof. The app takes them as given and counts them as checked.
+The label is the assertion being checked. Press `ON`, or `Y=`, the key under Stop, to pause. That takes you back to Libraries with the library still selected. Press `WINDOW`, the key under Run, again to go on. The check picks up at the first assertion not checked and does not read the library again, unless you paused while it was still reading. At 779/779 the screen reads All checked. That means the calculator went through every proof in prop step by step and found no mistake. Axioms, definitions and syntax rules have no proof. The app takes them as given and counts them as checked.
 
 ![The check screen when finished: All checked, 779/779, a full bar, 0 failed and the key Done.](getting-started/check-done.png)
 
 Press `Y=`, the key under Done.
+
+A number above 0 before "failed" means the calculator found a proof it could not follow. The last screen then reads "Check finished" in place of "All checked", and the library gets a cross on the Libraries screen. The failed assertions are the rows with a cross in that library's list. Run does not try a failed assertion again. To check everything again, press `2nd` `+` for the memory menu, choose Mem Mgmt/Del, then AppVars, select MCSTAT and press `Del`. Then run the check again. If the same assertions fail again, [open an issue](https://github.com/sean-reid/metacalc/issues) with their labels.
 
 ## The marks
 
