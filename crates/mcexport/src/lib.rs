@@ -47,8 +47,9 @@ On any failure nothing is written to standard output or to -o.";
 ///
 /// The file is the variable file `mcsend --fetch` or TI Connect CE saves from the calculator,
 /// holding the one AppVar MPnnnn of a proof saved on the calculator. The library and the database
-/// are the library's .mclib and the .mm that `mcpack export` writes from it. The proof is
-/// replayed, finished, and checked by the reference verifier in the database before the statement
+/// are the library's .mclib and the .mm that `mcpack export` writes from it. Without --library the
+/// one .mclib beside this program is used, and without --database the .mm with the library's name
+/// beside the library. The proof is replayed, finished, and checked by the reference verifier in the database before the statement
 /// is written to standard output or -o. The statement uses the labels of the database given, the
 /// one `mcpack export` writes, so it goes into that file and not into set.mm.
 #[derive(Parser)]
@@ -56,12 +57,12 @@ On any failure nothing is written to standard output or to -o.";
 struct Cli {
     /// The .8xv file holding the proof's AppVar
     file: PathBuf,
-    /// The library the proof was made with, as NAME.mclib
+    /// The library the proof was made with, as NAME.mclib [default: the one beside this program]
     #[arg(long, value_name = "FILE")]
-    library: PathBuf,
-    /// The library's database, as `mcpack export` writes it
+    library: Option<PathBuf>,
+    /// The library's database, as `mcpack export` writes it [default: NAME.mm beside the library]
     #[arg(long, value_name = "FILE")]
-    database: PathBuf,
+    database: Option<PathBuf>,
     /// Where to write the statement, in place of standard output
     #[arg(short, long, value_name = "FILE")]
     output: Option<PathBuf>,
@@ -87,6 +88,59 @@ fn proof(message: impl Into<String>) -> Refusal {
     }
 }
 
+fn usage(message: impl Into<String>) -> Refusal {
+    Refusal {
+        code: USAGE,
+        message: message.into(),
+    }
+}
+
+/// The library and database to read.
+struct Inputs {
+    library: PathBuf,
+    database: PathBuf,
+}
+
+/// The one .mclib in the directory of this program, links followed.
+fn bundled_library() -> Result<PathBuf, Refusal> {
+    let exe = std::env::current_exe()
+        .and_then(std::fs::canonicalize)
+        .map_err(|e| {
+            usage(format!(
+                "cannot find this program's directory ({e}); pass --library"
+            ))
+        })?;
+    let dir = exe.parent().unwrap_or(Path::new("."));
+    let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map_err(|e| usage(format!("{}: {e}; pass --library", dir.display())))?
+        .filter_map(|entry| entry.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "mclib") && p.is_file())
+        .collect();
+    match found.len() {
+        1 => Ok(found.remove(0)),
+        0 => Err(usage(format!(
+            "no .mclib file in {}; pass --library",
+            dir.display()
+        ))),
+        n => Err(usage(format!(
+            "{n} .mclib files in {}; pass --library",
+            dir.display()
+        ))),
+    }
+}
+
+fn inputs(cli: &Cli) -> Result<Inputs, Refusal> {
+    let library = match &cli.library {
+        Some(path) => path.clone(),
+        None => bundled_library()?,
+    };
+    let database = match &cli.database {
+        Some(path) => path.clone(),
+        None => library.with_extension("mm"),
+    };
+    Ok(Inputs { library, database })
+}
+
 fn read(path: &Path) -> Result<Vec<u8>, Refusal> {
     std::fs::read(path).map_err(|e| file(format!("{}: {e}", path.display())))
 }
@@ -100,30 +154,30 @@ struct Exported {
 
 /// Replays the proof in the file against the library and exports it with the model. Nothing is
 /// written and the reference verifier has not looked at it.
-fn model(cli: &Cli) -> Result<Exported, Refusal> {
-    let bytes = read(&cli.library)?;
+fn model(cli: &Cli, inputs: &Inputs) -> Result<Exported, Refusal> {
+    let bytes = read(&inputs.library)?;
     let source = library::export(&bytes).map_err(|e| {
         file(format!(
             "{}: it is not a library the kernel accepts, build it again with mcpack ({e})",
-            cli.library.display()
+            inputs.library.display()
         ))
     })?;
     let crc = library::crc32(&bytes[8..]);
-    let text = read(&cli.database)?;
+    let text = read(&inputs.database)?;
     if text != source.as_bytes() {
         return Err(file(format!(
             "{}: it is not the export of {}; write it with `mcpack export {} -o {}`",
-            cli.database.display(),
-            cli.library.display(),
-            cli.library.display(),
-            cli.database.display()
+            inputs.database.display(),
+            inputs.library.display(),
+            inputs.library.display(),
+            inputs.database.display()
         )));
     }
-    let db = mm::parse(text).map_err(|e| file(format!("{}: {e}", cli.database.display())))?;
+    let db = mm::parse(text).map_err(|e| file(format!("{}: {e}", inputs.database.display())))?;
     let grammar = Grammar::new(&db, &[("|-", "wff")]).map_err(|e| {
         file(format!(
             "{}: it has no grammar the editor can use ({e})",
-            cli.library.display()
+            inputs.library.display()
         ))
     })?;
     let catalog = Catalog::new(&db, &grammar, crc);
@@ -215,14 +269,14 @@ fn same_file(a: &Path, b: &Path) -> bool {
 }
 
 /// Refuses an output that is a file the command reads, before any file is opened.
-fn distinct_output(cli: &Cli) -> Result<(), Refusal> {
+fn distinct_output(cli: &Cli, inputs: &Inputs) -> Result<(), Refusal> {
     let Some(output) = cli.output.as_deref() else {
         return Ok(());
     };
     let inputs = [
         (&cli.file, "the .8xv file"),
-        (&cli.library, "the library"),
-        (&cli.database, "the database"),
+        (&inputs.library, "the library"),
+        (&inputs.database, "the database"),
     ];
     for (path, role) in inputs {
         if same_file(output, path) {
@@ -296,8 +350,9 @@ where
             };
         }
     };
-    let written = distinct_output(&cli)
-        .and_then(|()| model(&cli))
+    let written = inputs(&cli)
+        .and_then(|found| distinct_output(&cli, &found).map(|()| found))
+        .and_then(|found| model(&cli, &found))
         .and_then(|m| deliver(&m.source, &m.db, &m.done, cli.output.as_deref(), out));
     match written {
         Ok(()) => OK,
