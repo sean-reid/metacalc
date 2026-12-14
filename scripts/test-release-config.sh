@@ -35,14 +35,16 @@ done
 workflow=$root/.github/workflows/release-please.yml
 install=$root/scripts/install.sh
 package=$root/scripts/package-mcsend.sh
+export_package=$root/scripts/package-mcexport.sh
 failed=0
 bad() { echo "test-release-config: $*" >&2; failed=1; }
 
-built=$(sed -n 's/^ *- { runner: [^,]*, os: \([a-z]*\), arch: \([a-z0-9_]*\) }$/\1-\2/p' "$workflow" | sort | tr '\n' ' ')
+built=$(sed -n 's/^ *- { runner: [^,]*, os: \([a-z]*\), arch: \([a-z0-9_]*\) }$/\1-\2/p' "$workflow" | sort -u | tr '\n' ' ')
 asked=$(sed -n 's/^builds="\(.*\)"$/\1/p' "$install" | tr ' ' '\n' | sort | tr '\n' ' ')
 [ -n "$built" ] && [ "$built" = "$asked" ] || bad "the workflow builds '$built' but install.sh asks for '$asked'"
 grep -qF "mcsend-\$tag-\$os-\$arch" "$install" || bad "install.sh does not name the package mcsend-\$tag-\$os-\$arch"
 grep -qF "name=mcsend-\$tag-\$os-\$arch" "$package" || bad "package-mcsend.sh does not name the package mcsend-\$tag-\$os-\$arch"
+grep -qF "name=mcexport-\$tag-\$os-\$arch" "$export_package" || bad "package-mcexport.sh does not name the package mcexport-\$tag-\$os-\$arch"
 for file in "$install" "$workflow"; do
 	grep -qF metacalc.8xk "$file" || bad "metacalc.8xk is not named in $file"
 done
@@ -51,6 +53,11 @@ for file in "$install" "$root/scripts/publish-release.sh"; do
 done
 grep -qF 'cargo build --release --locked -p mcsend' "$workflow" || bad "the release workflow does not build mcsend with --release --locked"
 grep -qF 'scripts/package-mcsend.sh' "$workflow" || bad "the release workflow does not call package-mcsend.sh"
+grep -qF 'cargo build --release --locked -p mcexport -p mcpack' "$workflow" || bad "the release workflow does not build mcexport and mcpack with --release --locked"
+grep -qF 'scripts/package-mcexport.sh "$TAG" "$MATRIX_OS" "$MATRIX_ARCH" "$RUNNER_TEMP/dist" "$RUNNER_TEMP/library/ring.mclib"' "$workflow" || bad "the release workflow does not pack mcexport around the library the app was built with"
+grep -qF 'LIBRARY="$RUNNER_TEMP/libraries/ring.mclib"' "$workflow" || bad "the app is not built from \$RUNNER_TEMP/libraries/ring.mclib"
+grep -qF 'path: ${{ runner.temp }}/libraries/ring.mclib' "$workflow" || bad "the release workflow does not hand that same ring.mclib to the mcexport job"
+grep -qF 'pattern: dist-*' "$workflow" || bad "the publish job must download only the dist-* artifacts, so ring.mclib is not published bare"
 grep -E 'uses: [^.]' "$workflow" | grep -qvE 'uses: [^@ ]+@[0-9a-f]{40} # [^ ]+$' && bad "an action in the release workflow is not pinned by commit with a version comment"
 jobs=$(sed -n '/^jobs:/,$s/^  \([a-z-]*\):$/\1/p' "$workflow" | grep -vx release-please | tr '\n' ' ')
 count() { grep -cF -e "$1" "$workflow" || true; }
