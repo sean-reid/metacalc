@@ -11,11 +11,13 @@ set -eu
 repo=sean-reid/metacalc
 builds="macos-arm64 macos-x86_64 linux-x86_64"
 tmp=
+part=
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'metacalc install: %s\n' "$*" >&2; exit 1; }
 
 cleanup() {
+	[ -z "$part" ] || rm -f "$part"
 	[ -z "$tmp" ] || rm -rf "$tmp"
 }
 
@@ -86,15 +88,45 @@ has_entry() {
 # put SOURCE DEST: copies to a temporary name beside DEST and renames it, so DEST is never half written.
 put() {
 	part=$(dirname "$2")/.$(basename "$2").$$
-	if cp "$1" "$part" && mv -f "$part" "$2"; then return 0; fi
+	if cp "$1" "$part" && mv -f "$part" "$2"; then
+		part=
+		return 0
+	fi
 	rm -f "$part"
+	part=
 	return 1
+}
+
+# on_path DIR: DIR is an entry of PATH, however the entry is spelled.
+on_path() {
+	oldifs=$IFS
+	IFS=:
+	for entry in $PATH; do
+		[ -n "$entry" ] || continue
+		if [ "$(cd "$entry" 2>/dev/null && pwd -P)" = "$1" ]; then
+			IFS=$oldifs
+			return 0
+		fi
+	done
+	IFS=$oldifs
+	return 1
+}
+
+# tools_complete: every file keep_tools copies is in the unpacked archives.
+tools_complete() {
+	for name in mcexport ring.mclib ring.mm LICENSE NOTICE THIRD-PARTY; do
+		[ -f "$tmp/mcexport-$tag-$os-$arch/$name" ] || return 1
+	done
+	for name in mcsend LICENSE NOTICE THIRD-PARTY COPYING AUTHORS; do
+		[ -f "$tmp/mcsend-$tag-$os-$arch/$name" ] || return 1
+	done
 }
 
 keep_tools() {
 	from_send=$tmp/mcsend-$tag-$os-$arch
 	from_export=$tmp/mcexport-$tag-$os-$arch
 	mkdir -p "$tools/mcsend-licence" || return 1
+	tools=$(cd "$tools" && pwd -P) || return 1
 	put "$from_send/mcsend" "$tools/mcsend" || return 1
 	for name in mcexport ring.mclib ring.mm LICENSE NOTICE THIRD-PARTY; do
 		put "$from_export/$name" "$tools/$name" || return 1
@@ -149,6 +181,7 @@ main() {
 	fi
 	say "checksums match"
 	tar -xzf "$tmp/$package" -C "$tmp" || die "could not unpack $package"
+	[ -z "$tools" ] || tools_complete || die "$kit or $package is missing a file the tools need; nothing was sent"
 
 	say "sending metacalc.8xk to the calculator"
 	status=0
@@ -158,10 +191,7 @@ main() {
 
 	keep_tools || die "the app was sent, but the tools could not be written to $tools"
 	say "mcsend and mcexport are in $tools"
-	case ":$PATH:" in
-	*":$tools:"*) ;;
-	*) say "to run them by name, add this to your shell profile: export PATH=\"$tools:\$PATH\"" ;;
-	esac
+	on_path "$tools" || say "to run them by name, add this to your shell profile: export PATH=\"$tools:\$PATH\""
 }
 
 main "$@"

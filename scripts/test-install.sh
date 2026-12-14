@@ -137,9 +137,19 @@ stub v1.0.8 0
 sums v1.0.8
 printf 'x' >>"$tmp/releases/v1.0.8/mcexport-v1.0.8-$os-$arch.tar.gz"
 
+# v1.0.9: the mcexport archive lacks ring.mm, and its sum is right.
+release v1.0.9
+stub v1.0.9 0
+rm -rf "$tmp/short"
+mkdir "$tmp/short"
+tar -xzf "$tmp/releases/v1.0.9/mcexport-v1.0.9-$os-$arch.tar.gz" -C "$tmp/short"
+rm "$tmp/short/mcexport-v1.0.9-$os-$arch/ring.mm"
+tar -czf "$tmp/releases/v1.0.9/mcexport-v1.0.9-$os-$arch.tar.gz" -C "$tmp/short" "mcexport-v1.0.9-$os-$arch"
+sums v1.0.9
+
 base=file://$tmp/releases
-work=$tmp/work
-mkdir "$work"
+mkdir "$tmp/work"
+work=$(cd "$tmp/work" && pwd -P)
 cd "$work" || exit 1
 
 # calculator_attached: a USB device of vendor 0451 is present, found without opening anything.
@@ -288,6 +298,7 @@ for sh_name in $shells; do
 	kit=$tmp/kit
 	rm -rf "$kit" "${work:?}"/* "$tmp/sent"
 	mkdir -p "$kit/mcsend-licence"
+	kit=$(cd "$kit" && pwd -P)
 	echo mine >"$kit/notes.txt"
 	echo mine >"$kit/mcsend-licence/notes.txt"
 	want=$(printf '%s\n' ./LICENSE ./NOTICE ./THIRD-PARTY ./mcexport ./mcsend ./mcsend-licence/AUTHORS ./mcsend-licence/COPYING ./mcsend-licence/LICENSE ./mcsend-licence/NOTICE ./mcsend-licence/THIRD-PARTY ./mcsend-licence/notes.txt ./notes.txt ./ring.mclib ./ring.mm | sort)
@@ -349,6 +360,14 @@ for sh_name in $shells; do
 		fail "$name PATH line: exit $code: $(cat "$tmp/out")"
 	fi
 
+	rm -rf "$work/rel2" "$tmp/sent"
+	install "$shell" v1.0.5 METACALC_TOOLS=./rel2/kit PATH="rel2/kit:$PATH"
+	if [ "$code" -eq 0 ] && grep -qxF "mcsend and mcexport are in $work/rel2/kit" "$tmp/out" && ! grep -q 'add this' "$tmp/out"; then
+		pass "$name a directory on PATH by a relative entry gets no PATH line"
+	else
+		fail "$name relative PATH entry: exit $code: $(cat "$tmp/out")"
+	fi
+
 	rm -rf "$tmp/kit2" "$tmp/sent"
 	install "$shell" v1.0.6 METACALC_TOOLS="$tmp/kit2"
 	if [ "$code" = 7 ] && [ ! -e "$tmp/kit2" ] && [ -f "$tmp/sent" ]; then
@@ -381,6 +400,39 @@ for sh_name in $shells; do
 		pass "$name a relative directory is resolved against the current directory"
 	else
 		fail "$name relative directory: exit $code: $(cat "$tmp/out")"
+	fi
+
+	rm -rf "$tmp/kit2" "$tmp/sent"
+	install "$shell" v1.0.9 METACALC_TOOLS="$tmp/kit2"
+	if [ "$code" -ne 0 ] && [ ! -e "$tmp/sent" ] && [ ! -e "$tmp/kit2" ] && grep -q 'nothing was sent' "$tmp/out"; then
+		pass "$name an archive missing a file stops before sending"
+	else
+		fail "$name incomplete archive: exit $code: $(cat "$tmp/out")"
+	fi
+	clean "$name incomplete archive"
+
+	rm -rf "${work:?}"/* "$tmp/sent"
+	install "$shell" v1.0.5 METACALC_TOOLS=
+	if [ "$code" -eq 0 ] && [ -f "$tmp/sent" ] && [ -z "$(ls -A "$work")" ] && ! grep -q 'mcsend and mcexport are in' "$tmp/out"; then
+		pass "$name an empty METACALC_TOOLS keeps nothing"
+	else
+		fail "$name empty METACALC_TOOLS: exit $code: $(cat "$tmp/out")"
+	fi
+
+	rm -rf "$tmp/with space" "$tmp/sent"
+	install "$shell" v1.0.5 METACALC_TOOLS="$tmp/with space/kit"
+	if [ "$code" -eq 0 ] && [ -x "$tmp/with space/kit/mcexport" ] && [ -f "$tmp/with space/kit/mcsend-licence/COPYING" ]; then
+		pass "$name a directory with a space in its name"
+	else
+		fail "$name directory with a space: exit $code: $(cat "$tmp/out")"
+	fi
+
+	rm -rf "$tmp/deep" "$tmp/sent"
+	install "$shell" v1.0.5 METACALC_TOOLS="$tmp/deep/a/b/c"
+	if [ "$code" -eq 0 ] && [ -x "$tmp/deep/a/b/c/mcexport" ]; then
+		pass "$name a nested directory that does not exist yet is made"
+	else
+		fail "$name nested directory: exit $code: $(cat "$tmp/out")"
 	fi
 
 	if [ "$(id -u)" != 0 ]; then

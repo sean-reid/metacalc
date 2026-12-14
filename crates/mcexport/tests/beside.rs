@@ -107,3 +107,14 @@ fn a_library_without_its_database_is_a_file_error_naming_the_path_tried() {
         )
     );
 }
+
+#[test]
+fn a_given_database_is_used_with_the_library_beside_the_program() {
+    let rig = Rig::new(SRC);
+    let dir = install(&rig, "kit", &["test.mclib"]);
+    let ran = exe(
+        &dir.join("mcexport"),
+        &[&proof(&rig), Path::new("--database"), &rig.database],
+    );
+    assert_eq!((ran.code, ran.out.as_str(), ran.err.as_str()), (0, A1I, ""));
+}
