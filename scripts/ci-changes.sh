@@ -3,7 +3,7 @@
 # Reads one repo-relative path per line and prints "job=true" or "job=false" for each CI job, true
 # when a changed path can affect what the job checks. A path no rule names runs every job. The
 # libraries flag covers the jobs that use the built libraries, the site flag the site build alone, and
-# the installer flag the install script, the sender package and the release workflow.
+# the installer flag the install script, the release packages and the release workflow.
 set -eu
 
 rust=false emu=false audit=false docs=false app=false libraries=false site=false installer=false
@@ -29,7 +29,8 @@ while IFS= read -r path; do
 	kernel/* | lib/* | pw/* | ui/* | fm/* | scr/* | app/* | probe/*) emu=true app=true libraries=true ;;
 	libraries/*) rust=true libraries=true ;;
 	release-please-config.json | .release-please-manifest.json) site=true ;;
-	scripts/install.sh | scripts/package-mcsend.sh | scripts/check-mcsend-links.sh | .github/workflows/release-please.yml) installer=true site=true ;;
+	scripts/install.sh) installer=true site=true ;;
+	scripts/package-mcsend.sh | scripts/package-mcexport.sh | scripts/package-common.sh | scripts/check-mcsend-links.sh | scripts/test-package-mcexport.sh | .github/workflows/release-please.yml) installer=true libraries=true ;;
 	scripts/test-install.sh) installer=true ;;
 	scripts/make-notice.sh | scripts/publish-release.sh | scripts/test-publish-release.sh) site=true ;;
 	*) all ;;

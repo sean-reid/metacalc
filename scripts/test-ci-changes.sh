@@ -58,13 +58,16 @@ expect file-format "rust emu audit app libraries site installer" crates/mc8xv/sr
 expect file-format-test "rust emu audit app libraries site installer" crates/mc8xv/tests/tifile.rs
 expect file-format-manifest "rust emu audit app libraries site installer" crates/mc8xv/Cargo.toml
 expect install-script "site installer" scripts/install.sh
-expect package-script "site installer" scripts/package-mcsend.sh
-expect links-script "site installer" scripts/check-mcsend-links.sh
+expect package-script "libraries site installer" scripts/package-mcsend.sh
+expect export-package-script "libraries site installer" scripts/package-mcexport.sh
+expect package-common "libraries site installer" scripts/package-common.sh
+expect export-package-test "libraries site installer" scripts/test-package-mcexport.sh
+expect links-script "libraries site installer" scripts/check-mcsend-links.sh
 expect install-test "installer" scripts/test-install.sh
 expect notice-script "site" scripts/make-notice.sh
 expect publish-script "site" scripts/publish-release.sh
 expect publish-test "site" scripts/test-publish-release.sh
-expect release-workflow "site installer" .github/workflows/release-please.yml
+expect release-workflow "libraries site installer" .github/workflows/release-please.yml
 expect new-crate "rust audit" crates/mcnew/src/main.rs
 expect kernel "$z80" kernel/init.inc
 expect reader "$z80" lib/lib.z80
