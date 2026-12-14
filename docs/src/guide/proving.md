@@ -24,7 +24,7 @@ A question mark before the "+2" on a row means that theorem is not checked yet. 
 
 `ZOOM`, the middle key, has no label on Try and does nothing.
 
-When the goal is a bare unknown, such as ⊢ ?0, the rows read "not known yet". No theorem can be listed for a statement that is not chosen yet, and Aply refuses it too. Press `WINDOW`, the key under Hyp, and use a hypothesis, as in the next two sections.
+When the goal is a bare unknown, such as ⊢ ?0, the rows read "not known yet". No theorem can be listed for a statement that is not chosen yet, and Aply refuses it too. Press `WINDOW`, the key under Hyp, and use a hypothesis, as in Hyp and Use.
 
 ## Aply
 
@@ -132,7 +132,7 @@ Press `GRAPH`, the key under Del, to delete the proof. The app asks first.
 
 A star before the right-hand text marks a proof that is archived in the calculator's memory menu. Open and Del both refuse any starred row with "Unarchive it first". Unarchive it in the memory menu and the star goes.
 
-Three other rows can show up, named MP and four digits because the app cannot read the theorem from them. They count in the title too, which can then pass 16. "changed" means the library was replaced after the proof was saved. You can delete that proof but not open it. "damaged" means the saved proof can no longer be read. You can delete it too, but not open it. "not a proof" is a variable of another program that has a name like a saved proof. The app leaves it alone: Open and Del both refuse it with "Not a proof, use the memory menu".
+Three other rows can show up, named MP and four hex digits because the app cannot read the theorem from them. They count in the title too, which can then pass 16. "changed" means the library was replaced after the proof was saved. You can delete that proof but not open it. "damaged" means the saved proof can no longer be read. You can delete it too, but not open it. "not a proof" is a variable of another program that has a name like a saved proof. The app leaves it alone: Open and Del both refuse it with "Not a proof, use the memory menu".
 
 ## Where next
 

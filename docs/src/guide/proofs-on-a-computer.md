@@ -2,18 +2,26 @@
 
 A proof you save lives on the calculator as a variable named MP and four hex digits. This page copies those variables to your computer with `mcsend` and turns one into a Metamath statement with `mcexport`.
 
-The installer removes `mcsend` when it finishes, so get it by hand. Follow [Installing by hand](install.md#installing-by-hand) for `mcsend`, and again for `mcexport`, whose archive is named `mcexport-<tag>-<os>-<arch>.tar.gz`. It holds `mcexport`, `ring.mclib` and `ring.mm`. Take it from the same release as the app on your calculator. Check it against `SHA256SUMS`, and on macOS remove the quarantine mark, as there.
+The installer removes `mcsend` when it finishes, so get it by hand. Follow [Installing by hand](install.md#installing-by-hand) for `mcsend`, and again for `mcexport`, whose archive is named `mcexport-<tag>-<os>-<arch>.tar.gz`. It holds `mcexport`, `ring.mclib` and `ring.mm`. Take it from the same release as the app on your calculator. Unpack both archives in one folder and run the commands below from there. Neither program is on your PATH.
+
+To check both archives against the sums, change `macos-arm64` as in Installing by hand:
+
+```sh
+grep -e ' mcsend-.*-macos-arm64.tar.gz$' -e ' mcexport-.*-macos-arm64.tar.gz$' SHA256SUMS | shasum -a 256 -c
+```
+
+On macOS, remove the quarantine mark from both folders as there.
 
 ## Before you start
 
 Quit TI Connect CE. While it is open it holds the USB device, and `mcsend` says the calculator is busy. Plug the calculator's own USB port into your computer and turn it on.
 
-If `mcsend` says "the calculator stopped answering for 120 s", check the cable. Press `2nd` `MODE`, which is QUIT, to leave the app, then run the command again. `--timeout SECONDS` changes the 120.
+If `mcsend` says "the calculator stopped answering for 120 s", check the cable. Press `2nd` `MODE`, which is QUIT, to reach the home screen, then run the command again. `--timeout SECONDS` changes the 120.
 
 ## Listing proofs
 
 ```sh
-mcsend --proofs
+./mcsend-*/mcsend --proofs
 ```
 
 It prints one line for each saved proof and changes nothing on the calculator.
@@ -28,7 +36,7 @@ The first column is the variable's name. The digits are the theorem's number in 
 ## Fetching one
 
 ```sh
-mcsend --fetch MP0008
+./mcsend-*/mcsend --fetch MP0008
 ```
 
 It writes `MP0008.8xv` in the current directory and prints a line such as "fetched MP0008, 412 bytes, to ./MP0008.8xv". The name may be in either case. An archived proof is fetched the same way as one in RAM, even though the app will not open it.
@@ -36,13 +44,13 @@ It writes `MP0008.8xv` in the current directory and prints a line such as "fetch
 `--dir DIR` puts the file in DIR instead, which must exist. If the file is already there, `mcsend` refuses and says to pass `--overwrite`, which replaces it.
 
 ```sh
-mcsend --fetch MP0008 --dir proofs --overwrite
+./mcsend-*/mcsend --fetch MP0008 --dir proofs --overwrite
 ```
 
 ## Fetching all
 
 ```sh
-mcsend --fetch-all --dir proofs
+./mcsend-*/mcsend --fetch-all --dir proofs
 ```
 
 It writes one file for each saved proof, in the order `--proofs` lists them. It takes `--dir` and `--overwrite` as `--fetch` does. Without `--overwrite` it checks every file name first and fetches nothing if one exists.
@@ -50,7 +58,7 @@ It writes one file for each saved proof, in the order `--proofs` lists them. It 
 ## Turning a proof into a statement
 
 ```sh
-mcexport MP0008.8xv --library ring.mclib --database ring.mm
+./mcexport-*/mcexport MP0008.8xv --library mcexport-*/ring.mclib --database mcexport-*/ring.mm
 ```
 
 It replays your steps against the library and checks the result in the database. Then it prints the theorem as a Metamath `$p` statement with your proof. `-o FILE` writes it to FILE in place of the screen. On any failure it writes nothing and says why.

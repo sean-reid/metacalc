@@ -1,4 +1,3 @@
-# Each script starts on a fresh app, so prop is not checked and Aply refuses every row.
 limit 60000000
 enter
 f2
