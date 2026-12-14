@@ -57,6 +57,16 @@ grep -qF 'cargo build --release --locked -p mcexport -p mcpack' "$workflow" || b
 grep -qF 'scripts/package-mcexport.sh "$TAG" "$MATRIX_OS" "$MATRIX_ARCH" "$RUNNER_TEMP/dist" "$RUNNER_TEMP/library/ring.mclib"' "$workflow" || bad "the release workflow does not pack mcexport around the library the app was built with"
 grep -qF 'LIBRARY="$RUNNER_TEMP/libraries/ring.mclib"' "$workflow" || bad "the app is not built from \$RUNNER_TEMP/libraries/ring.mclib"
 grep -qF 'path: ${{ runner.temp }}/libraries/ring.mclib' "$workflow" || bad "the release workflow does not hand that same ring.mclib to the mcexport job"
+for prefix in dist-mcsend- dist-mcexport- dist-metacalc-app; do
+	grep -qE "^ +name: $prefix" "$workflow" || bad "no upload is named $prefix"
+done
+grep -E '^ +name: ' "$workflow" | grep -F 'ring-library' | grep -q 'dist-' && bad "the ring-library artifact name must not start with dist-"
+grep -qE '^ +name: ring-library$' "$workflow" || bad "the library artifact is not named ring-library"
+mcexport_job=$(sed -n '/^  mcexport:$/,/^  app:$/p' "$workflow")
+printf '%s\n' "$mcexport_job" | grep -qF "scripts/package-mcexport.sh ] || echo \"present=true\"" || bad "the mcexport job does not check that the tag has scripts/package-mcexport.sh"
+steps=$(printf '%s\n' "$mcexport_job" | sed -n '/^    steps:$/,$p' | grep -cE '^      - ')
+guarded=$(printf '%s\n' "$mcexport_job" | grep -cF "if: steps.packable.outputs.present == 'true'")
+[ "$guarded" -eq $((steps - 2)) ] || bad "every mcexport step after the checkout and the check must run only when the tag has the packaging script ($guarded of $((steps - 2)))"
 grep -qF 'pattern: dist-*' "$workflow" || bad "the publish job must download only the dist-* artifacts, so ring.mclib is not published bare"
 grep -E 'uses: [^.]' "$workflow" | grep -qvE 'uses: [^@ ]+@[0-9a-f]{40} # [^ ]+$' && bad "an action in the release workflow is not pinned by commit with a version comment"
 jobs=$(sed -n '/^jobs:/,$s/^  \([a-z-]*\):$/\1/p' "$workflow" | grep -vx release-please | tr '\n' ' ')

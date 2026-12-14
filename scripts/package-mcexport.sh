@@ -27,7 +27,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 sh "$root/scripts/check-mcsend-links.sh" "$bin" >&2 || exit 1
 mkdir "$stage/$name"
-package_third_party package-mcexport mcexport "$stage/$name/THIRD-PARTY"
+package_third_party package-mcexport mcexport "$stage/$name/THIRD-PARTY" "$stage"
 cp "$bin" "$stage/$name/mcexport"
 cp "$library" "$stage/$name/ring.mclib"
 "$mcpack" export "$stage/$name/ring.mclib" -o "$stage/$name/ring.mm"

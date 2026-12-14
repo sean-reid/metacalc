@@ -32,7 +32,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 sh "$root/scripts/check-mcsend-links.sh" "$bin" >&2 || exit 1
 mkdir "$stage/$name"
-package_third_party package-mcsend mcsend "$stage/$name/THIRD-PARTY"
+package_third_party package-mcsend mcsend "$stage/$name/THIRD-PARTY" "$stage"
 cp "$bin" "$stage/$name/mcsend"
 cp "$root/LICENSE" "$sys/libusb/COPYING" "$sys/libusb/AUTHORS" "$stage/$name/"
 cat >"$stage/$name/NOTICE" <<NOTICE

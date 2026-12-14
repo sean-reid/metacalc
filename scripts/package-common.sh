@@ -2,7 +2,7 @@
 # Sourced by package-mcsend.sh and package-mcexport.sh, which set $root.
 # package_check tool tag os arch: exits 2 unless os is macos or linux, arch is arm64 or x86_64 and tag
 # can name a file.
-# package_third_party tool crate outfile: writes the licence expression and licence files of every
+# package_third_party tool crate outfile stage: writes the licence expression and licence files of every
 # crate the release build of crate depends on, except this repo's own crates, which the LICENSE covers.
 
 package_check() {
@@ -14,7 +14,7 @@ package_check() {
 package_third_party() {
 	: "${root:?}"
 	host=$(rustc -vV | sed -n 's/^host: //p')
-	meta=$(mktemp)
+	meta=$4/metadata.json
 	cargo metadata --format-version 1 --locked --manifest-path "$root/Cargo.toml" --filter-platform "$host" >"$meta"
 	status=0
 	python3 -I - "$meta" "$root" "$2" >"$3" <<'PY' || status=$?
@@ -58,6 +58,5 @@ for pkg in sorted((packages[i] for i in seen), key=lambda p: (p["name"], p["vers
     out.append("")
 print("\n".join(out))
 PY
-	rm -f "$meta"
 	return $status
 }

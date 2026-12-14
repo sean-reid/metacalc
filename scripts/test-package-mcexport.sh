@@ -31,7 +31,7 @@ got=$(tar -tzf "$archive" | sort)
 if [ "$got" = "$want" ]; then pass "the archive holds exactly mcexport, ring.mclib, ring.mm, LICENSE, NOTICE and THIRD-PARTY"; else fail "the archive holds: $got"; fi
 if [ "$(ls "$tmp/dist")" = "$name.tar.gz" ]; then pass "the archive is named $name.tar.gz"; else fail "dist holds $(ls "$tmp/dist")"; fi
 
-tar -xzf "$archive" -C "$tmp"
+tar -xzf "$archive" -C "$tmp" || { echo "test-package-mcexport: $archive does not unpack" >&2; exit 1; }
 pkg=$tmp/$name
 if cmp -s "$pkg/ring.mclib" "$libdir/ring.mclib"; then pass "ring.mclib is the library that was given"; else fail "ring.mclib differs from the library that was given"; fi
 if [ -f "$libdir/ring.mm" ]; then
