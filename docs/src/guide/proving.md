@@ -16,7 +16,13 @@ Press `TRACE`, the key under Try. The calculator looks for theorems that fit, an
 
 When the title reads "1 open", the list is whole. The count is the number of goals still to prove. The top line is the goal. The line "hyps: 2" counts the hypotheses of syl, which you may use. Each row is a theorem whose conclusion fits the goal, and the "+2" is the number of goals it would leave open. The rows are in the library's own order. Theorems whose conclusion starts like the goal come first. Among those, the conclusion with the most operators comes first, and equal ones go in library order. Theorems whose conclusion is a bare variable fit any goal and come last.
 
-A question mark before the "+2" on a row means that theorem is not checked yet. A cross means it failed its check. Press `ENTER` on one of those rows and Aply refuses. A screen titled Apply says "It has not been checked" or "It failed its check". Press `Y=`, the key under Back, to close it. `ZOOM`, the middle key, has no label on Try and does nothing.
+A question mark before the "+2" on a row means that theorem is not checked yet. A cross means it failed its check. Press `ENTER` on one of those rows and Aply refuses. A screen titled Apply says "It has not been checked" or "It failed its check". Press `Y=`, the key under Back, to close it.
+
+![The Try screen for syl with prop not checked: the rows a1i, mp1i and mpd with a question mark before the plus sign, and ax-mp with none.](proving/try-unchecked.png)
+
+![The Apply screen: It has not been checked, and the key Back.](proving/try-refused.png)
+
+`ZOOM`, the middle key, has no label on Try and does nothing.
 
 When the goal is a bare unknown, such as ⊢ ?0, the rows read "not known yet". No theorem can be listed for a statement that is not chosen yet, and Aply refuses it too. Press `WINDOW`, the key under Hyp, and use a hypothesis, as in the next two sections.
 
