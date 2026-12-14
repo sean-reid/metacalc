@@ -97,10 +97,8 @@ fn the_archived_flag_and_the_short_header_open_the_same_proof() {
 fn every_usage_error_exits_2_and_writes_nothing() {
     let out = std::env::temp_dir().join(format!("mcexport-usage-{}", std::process::id()));
     let to = text(&out);
-    let cases: [&[&str]; 5] = [
+    let cases: [&[&str]; 3] = [
         &[],
-        &["a.8xv"],
-        &["a.8xv", "--library", "a.mclib"],
         &["--library", "a.mclib", "--database", "a.mm"],
         &[
             "a.8xv",
@@ -119,7 +117,6 @@ fn every_usage_error_exits_2_and_writes_nothing() {
         assert_eq!(ran.out, "", "{args:?}");
         assert!(ran.err.starts_with("error: "), "{args:?}: {}", ran.err);
     }
-    assert!(run(&["a.8xv"]).err.contains("--library <FILE>"));
     assert!(!out.exists());
 }
 

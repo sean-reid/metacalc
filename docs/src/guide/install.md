@@ -6,7 +6,7 @@ Plug the calculator into your computer, then run this in a terminal:
 curl -fsSL https://raw.githubusercontent.com/sean-reid/metacalc/main/scripts/install.sh | sh
 ```
 
-The script finds the latest release and downloads the app (`metacalc.8xk`), a small sender for your computer called `mcsend`, and a `SHA256SUMS` file. It checks both downloads against the sums, then runs `mcsend`, which sends the app over USB and prints its progress. It writes only to a temporary directory and removes it when it finishes. It never uses `sudo`. It runs on macOS (Apple silicon and Intel) and on Linux (x86_64). There is no `mcsend` for Windows. `mcsend` needs nothing installed beyond the system itself: it carries its own USB library.
+The script finds the latest release and downloads the app (`metacalc.8xk`), a small sender for your computer called `mcsend`, and a `SHA256SUMS` file. It checks both downloads against the sums, then runs `mcsend`, which sends the app over USB and prints its progress. Unless you set `METACALC_TOOLS` (see [Keeping the tools](#keeping-the-tools)), it writes only to a temporary directory and removes it when it finishes. It never uses `sudo`. It runs on macOS (Apple silicon and Intel) and on Linux (x86_64). There is no `mcsend` for Windows. `mcsend` needs nothing installed beyond the system itself: it carries its own USB library.
 
 ## What you need
 
@@ -44,6 +44,24 @@ Set `METACALC_VERSION` to a release tag to install that release instead of the l
 ```sh
 curl -fsSL https://raw.githubusercontent.com/sean-reid/metacalc/main/scripts/install.sh | METACALC_VERSION=v0.1.0 sh
 ```
+
+## Keeping the tools
+
+The installer deletes `mcsend` when it finishes. To keep it, and to get `mcexport` for the proofs you save, set `METACALC_TOOLS` to a folder:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sean-reid/metacalc/main/scripts/install.sh | METACALC_TOOLS=~/metacalc sh
+```
+
+The script downloads `mcexport` as well and checks it against the sums before it sends anything. Once the app is on the calculator, it copies `mcsend`, `mcexport`, `ring.mclib`, `ring.mm` and the licence files into the folder, and makes the folder if it is missing. The library it keeps is the one in the app you just sent. It replaces files of those names and leaves everything else in the folder alone. Give the tools a folder of their own, because `mcexport` refuses to guess when its folder holds more than one `.mclib`. The licence files of `mcsend` go in `mcsend-licence`. If the send fails, it keeps nothing.
+
+It ends by saying where the tools are. If that folder is not on your PATH, it prints the line to add to your shell profile:
+
+```sh
+export PATH="$HOME/metacalc:$PATH"
+```
+
+Releases from before `mcexport` shipped have no tools to keep. The script stops before sending and says so.
 
 ## Installing by hand
 

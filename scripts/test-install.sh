@@ -1,10 +1,12 @@
 #!/bin/sh
 # Usage: test-install.sh
-# Builds the real mcsend, packs it with package-mcsend.sh for this machine, writes a real
-# SHA256SUMS beside the fixture app in a directory laid out as a release download, and runs
-# install.sh against it through a file:// URL, under sh and under dash when it is installed. Only
-# the interrupt case shims curl and only the platform cases shim uname. With a calculator on USB
-# the run that reaches mcsend is skipped, so nothing is ever sent to one.
+# Builds the real mcsend and mcexport, packs them with package-mcsend.sh and package-mcexport.sh for
+# this machine, writes a real SHA256SUMS beside the fixture app in a directory laid out as a release
+# download, and runs install.sh against it through a file:// URL, under sh and under dash when it is
+# installed. Only the interrupt case shims curl and only the platform cases shim uname. The METACALC_TOOLS
+# cases swap the packed mcsend for a script that exits 0 or 7, since a send needs a calculator; the
+# mcexport they install is the real one. With a calculator on USB the run that reaches the real
+# mcsend is skipped, so nothing is ever sent to one.
 set -u
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -30,6 +32,7 @@ digest() {
 release() {
 	mkdir -p "$tmp/releases/$1"
 	cp "$tmp/dist/mcsend-v1.0.0-$os-$arch.tar.gz" "$tmp/releases/$1/mcsend-$1-$os-$arch.tar.gz"
+	sh "$root/scripts/package-mcexport.sh" "$1" "$os" "$arch" "$tmp/releases/$1" "$tmp/lib/ring.mclib" >/dev/null || { echo "test-install: packaging mcexport failed" >&2; exit 1; }
 	cp "$app" "$tmp/releases/$1/metacalc.8xk"
 }
 
@@ -42,13 +45,25 @@ sums() {
 	)
 }
 
-cargo build --release --locked --manifest-path "$root/Cargo.toml" -p mcsend >&2 || { echo "test-install: cargo build failed" >&2; exit 1; }
+cargo build --release --locked --manifest-path "$root/Cargo.toml" -p mcsend -p mcexport -p mcpack >&2 || { echo "test-install: cargo build failed" >&2; exit 1; }
 sh "$root/scripts/package-mcsend.sh" v1.0.0 "$os" "$arch" "$tmp/dist" >/dev/null || { echo "test-install: packaging failed" >&2; exit 1; }
+mkdir "$tmp/lib"
+cat >"$tmp/lib/small.mm" <<'DB'
+$c ( ) -> wff |- $.
+$v ph ps $.
+wph $f wff ph $.
+wps $f wff ps $.
+wi $a wff ( ph -> ps ) $.
+ax-1 $a |- ( ph -> ( ps -> ph ) ) $.
+DB
+cargo run -q --release --locked --manifest-path "$root/Cargo.toml" -p mcpack -- pack -o "$tmp/lib/ring.mclib" "$tmp/lib/small.mm" ax-1 >&2 || { echo "test-install: could not pack a library" >&2; exit 1; }
+sh "$root/scripts/package-mcexport.sh" v1.0.0 "$os" "$arch" "$tmp/dist" "$tmp/lib/ring.mclib" >/dev/null || { echo "test-install: packaging mcexport failed" >&2; exit 1; }
 listing=$(tar -tzf "$tmp/dist/mcsend-v1.0.0-$os-$arch.tar.gz")
 for entry in mcsend LICENSE COPYING AUTHORS NOTICE THIRD-PARTY; do
 	if echo "$listing" | grep -qx "mcsend-v1.0.0-$os-$arch/$entry"; then pass "package holds $entry"; else fail "package is missing $entry"; fi
 done
 tar -xzf "$tmp/dist/mcsend-v1.0.0-$os-$arch.tar.gz" -C "$tmp"
+tar -xzf "$tmp/dist/mcexport-v1.0.0-$os-$arch.tar.gz" -C "$tmp"
 pkg=$tmp/mcsend-v1.0.0-$os-$arch
 if cmp -s "$pkg/LICENSE" "$root/LICENSE"; then pass "package LICENSE is the repo's"; else fail "package LICENSE differs from the repo's"; fi
 if grep -q 'GNU LESSER GENERAL PUBLIC LICENSE' "$pkg/COPYING"; then pass "COPYING is the LGPL"; else fail "COPYING is not the LGPL"; fi
@@ -91,7 +106,51 @@ printf 'x' >>"$tmp/releases/v1.0.3/metacalc.8xk"
 release v1.0.4
 printf '%s  metacalc.8xk.bak\n%s  mcsend-v1.0.4-%s-%s.tar.gz.sig\n' "$(digest "$app")" "$(digest "$app")" "$os" "$arch" >"$tmp/releases/v1.0.4/SHA256SUMS"
 
+# stub TAG STATUS: the release's mcsend archive holds a script that records the send and exits STATUS.
+stub() {
+	dir=$tmp/stub/mcsend-$1-$os-$arch
+	rm -rf "$tmp/stub"
+	mkdir -p "$dir"
+	cp "$pkg"/* "$dir/"
+	printf '#!/bin/sh\necho sent >>"%s"\nexit %s\n' "$tmp/sent" "$2" >"$dir/mcsend"
+	chmod +x "$dir/mcsend"
+	tar -czf "$tmp/releases/$1/mcsend-$1-$os-$arch.tar.gz" -C "$tmp/stub" "mcsend-$1-$os-$arch"
+}
+
+# v1.0.5: the send succeeds; v1.0.6: the send fails with status 7.
+release v1.0.5
+stub v1.0.5 0
+sums v1.0.5
+release v1.0.6
+stub v1.0.6 7
+sums v1.0.6
+
+# v1.0.7: a release from before mcexport shipped.
+release v1.0.7
+stub v1.0.7 0
+rm "$tmp/releases/v1.0.7/mcexport-v1.0.7-$os-$arch.tar.gz"
+sums v1.0.7
+
+# v1.0.8: the mcexport archive changed after the sums were written.
+release v1.0.8
+stub v1.0.8 0
+sums v1.0.8
+printf 'x' >>"$tmp/releases/v1.0.8/mcexport-v1.0.8-$os-$arch.tar.gz"
+
+# v1.0.9: the mcexport archive lacks ring.mm, and its sum is right.
+release v1.0.9
+stub v1.0.9 0
+rm -rf "$tmp/short"
+mkdir "$tmp/short"
+tar -xzf "$tmp/releases/v1.0.9/mcexport-v1.0.9-$os-$arch.tar.gz" -C "$tmp/short"
+rm "$tmp/short/mcexport-v1.0.9-$os-$arch/ring.mm"
+tar -czf "$tmp/releases/v1.0.9/mcexport-v1.0.9-$os-$arch.tar.gz" -C "$tmp/short" "mcexport-v1.0.9-$os-$arch"
+sums v1.0.9
+
 base=file://$tmp/releases
+mkdir "$tmp/work"
+work=$(cd "$tmp/work" && pwd -P)
+cd "$work" || exit 1
 
 # calculator_attached: a USB device of vendor 0451 is present, found without opening anything.
 calculator_attached() {
@@ -112,7 +171,7 @@ if [ "$os" = linux ] && [ -z "$(ls -A /dev/bus/usb 2>/dev/null)" ]; then expecte
 install() {
 	shell=$1 version=$2
 	shift 2
-	env TMPDIR="$scratch" METACALC_BASE_URL="$base" METACALC_VERSION="$version" "$@" "$shell" "$root/scripts/install.sh" >"$tmp/out" 2>&1 </dev/null
+	env -u METACALC_TOOLS TMPDIR="$scratch" METACALC_BASE_URL="$base" METACALC_VERSION="$version" "$@" "$shell" "$root/scripts/install.sh" >"$tmp/out" 2>&1 </dev/null
 	code=$?
 }
 
@@ -235,6 +294,160 @@ for sh_name in $shells; do
 	install "$shell" v1.0.0 PATH="$tmp/bin-nosum"
 	if [ "$code" -ne 0 ] && grep -q 'sha256sum or shasum is required' "$tmp/out"; then pass "$name missing checksum tool is a plain message"; else fail "$name missing checksum tool: exit $code: $(cat "$tmp/out")"; fi
 	clean "$name missing tools"
+
+	kit=$tmp/kit
+	rm -rf "$kit" "${work:?}"/* "$tmp/sent"
+	mkdir -p "$kit/mcsend-licence"
+	kit=$(cd "$kit" && pwd -P)
+	echo mine >"$kit/notes.txt"
+	echo mine >"$kit/mcsend-licence/notes.txt"
+	want=$(printf '%s\n' ./LICENSE ./NOTICE ./THIRD-PARTY ./mcexport ./mcsend ./mcsend-licence/AUTHORS ./mcsend-licence/COPYING ./mcsend-licence/LICENSE ./mcsend-licence/NOTICE ./mcsend-licence/THIRD-PARTY ./mcsend-licence/notes.txt ./notes.txt ./ring.mclib ./ring.mm | sort)
+
+	install "$shell" v1.0.5
+	if [ "$code" -eq 0 ] && [ -f "$tmp/sent" ] && [ -z "$(ls -A "$work")" ] && [ "$(cat "$kit/notes.txt")" = mine ]; then
+		pass "$name without METACALC_TOOLS nothing is kept"
+	else
+		fail "$name without METACALC_TOOLS: exit $code: $(cat "$tmp/out")"
+	fi
+	clean "$name without METACALC_TOOLS"
+
+	rm -f "$tmp/sent"
+	install "$shell" v1.0.5 METACALC_TOOLS="$kit"
+	got=$(cd "$kit" && find . -type f | sort)
+	if [ "$code" -eq 0 ] && [ -f "$tmp/sent" ] && [ "$got" = "$want" ]; then
+		pass "$name METACALC_TOOLS keeps the tools and leaves the other files"
+	else
+		fail "$name METACALC_TOOLS: exit $code, files: $got; $(cat "$tmp/out")"
+	fi
+	if grep -qxF "mcsend and mcexport are in $kit" "$tmp/out" && grep -qxF "to run them by name, add this to your shell profile: export PATH=\"$kit:\$PATH\"" "$tmp/out"; then
+		pass "$name METACALC_TOOLS says where the tools are and how to reach them"
+	else
+		fail "$name METACALC_TOOLS output: $(cat "$tmp/out")"
+	fi
+	if [ "$(cat "$kit/notes.txt")" = mine ] && [ "$(cat "$kit/mcsend-licence/notes.txt")" = mine ]; then pass "$name unrelated files in the directory survive"; else fail "$name an unrelated file changed"; fi
+	if "$kit/mcexport" --help >/dev/null 2>&1; then pass "$name the installed mcexport runs"; else fail "$name the installed mcexport does not run"; fi
+	mkdir -p "$tmp/linked"
+	ln -sf "$kit/mcexport" "$tmp/linked/mcexport"
+	"$tmp/linked/mcexport" --help >/dev/null 2>&1
+	help=$?
+	"$tmp/linked/mcexport" "$tmp/none.8xv" >"$tmp/out" 2>&1
+	missing=$?
+	if [ "$help" -eq 0 ] && [ "$missing" -eq 3 ] && grep -q 'none.8xv: No such file' "$tmp/out"; then
+		pass "$name a link to the installed mcexport runs and finds the library beside the real one"
+	else
+		fail "$name linked mcexport: help $help: $(cat "$tmp/out")"
+	fi
+	clean "$name METACALC_TOOLS"
+
+	echo junk >"$kit/mcexport"
+	echo junk >"$kit/ring.mm"
+	echo junk >"$kit/mcsend-licence/NOTICE"
+	install "$shell" v1.0.5 METACALC_TOOLS="$kit/"
+	got=$(cd "$kit" && find . -type f | sort)
+	if [ "$code" -eq 0 ] && [ "$got" = "$want" ] && cmp -s "$kit/ring.mm" "$tmp/mcexport-v1.0.0-$os-$arch/ring.mm" &&
+		cmp -s "$kit/mcexport" "$tmp/mcexport-v1.0.0-$os-$arch/mcexport" && cmp -s "$kit/mcsend-licence/NOTICE" "$pkg/NOTICE"; then
+		pass "$name a rerun replaces the files"
+	else
+		fail "$name rerun: exit $code, files: $got; $(cat "$tmp/out")"
+	fi
+	clean "$name rerun"
+
+	rm -f "$tmp/sent"
+	install "$shell" v1.0.5 METACALC_TOOLS="$kit" PATH="$kit:$PATH"
+	if [ "$code" -eq 0 ] && grep -qxF "mcsend and mcexport are in $kit" "$tmp/out" && ! grep -q 'add this' "$tmp/out"; then
+		pass "$name no PATH line when the directory is on PATH"
+	else
+		fail "$name PATH line: exit $code: $(cat "$tmp/out")"
+	fi
+
+	rm -rf "$work/rel2" "$tmp/sent"
+	install "$shell" v1.0.5 METACALC_TOOLS=./rel2/kit PATH="rel2/kit:$PATH"
+	if [ "$code" -eq 0 ] && grep -qxF "mcsend and mcexport are in $work/rel2/kit" "$tmp/out" && ! grep -q 'add this' "$tmp/out"; then
+		pass "$name a directory on PATH by a relative entry gets no PATH line"
+	else
+		fail "$name relative PATH entry: exit $code: $(cat "$tmp/out")"
+	fi
+
+	rm -rf "$tmp/kit2" "$tmp/sent"
+	install "$shell" v1.0.6 METACALC_TOOLS="$tmp/kit2"
+	if [ "$code" = 7 ] && [ ! -e "$tmp/kit2" ] && [ -f "$tmp/sent" ]; then
+		pass "$name a failed send keeps nothing and exits with mcsend's status"
+	else
+		fail "$name failed send: exit $code: $(cat "$tmp/out")"
+	fi
+	clean "$name failed send"
+
+	rm -f "$tmp/sent"
+	install "$shell" v1.0.7 METACALC_TOOLS="$tmp/kit2"
+	if [ "$code" -ne 0 ] && [ ! -e "$tmp/sent" ] && [ ! -e "$tmp/kit2" ] && grep -q 'release v1.0.7 does not include mcexport' "$tmp/out" && grep -q 'later releases' "$tmp/out"; then
+		pass "$name a release without mcexport stops before sending"
+	else
+		fail "$name release without mcexport: exit $code: $(cat "$tmp/out")"
+	fi
+	clean "$name release without mcexport"
+
+	install "$shell" v1.0.8 METACALC_TOOLS="$tmp/kit2"
+	if [ "$code" -ne 0 ] && [ ! -e "$tmp/sent" ] && [ ! -e "$tmp/kit2" ] && grep -q "mcexport-v1.0.8-$os-$arch.tar.gz does not match its checksum" "$tmp/out"; then
+		pass "$name a corrupted mcexport archive stops before sending"
+	else
+		fail "$name corrupted mcexport archive: exit $code: $(cat "$tmp/out")"
+	fi
+	clean "$name corrupted mcexport archive"
+
+	rm -rf "${work:?}"/* "$tmp/sent"
+	install "$shell" v1.0.5 METACALC_TOOLS=rel/kit
+	if [ "$code" -eq 0 ] && [ -x "$work/rel/kit/mcexport" ] && grep -qxF "mcsend and mcexport are in $work/rel/kit" "$tmp/out"; then
+		pass "$name a relative directory is resolved against the current directory"
+	else
+		fail "$name relative directory: exit $code: $(cat "$tmp/out")"
+	fi
+
+	rm -rf "$tmp/kit2" "$tmp/sent"
+	install "$shell" v1.0.9 METACALC_TOOLS="$tmp/kit2"
+	if [ "$code" -ne 0 ] && [ ! -e "$tmp/sent" ] && [ ! -e "$tmp/kit2" ] && grep -q 'nothing was sent' "$tmp/out"; then
+		pass "$name an archive missing a file stops before sending"
+	else
+		fail "$name incomplete archive: exit $code: $(cat "$tmp/out")"
+	fi
+	clean "$name incomplete archive"
+
+	rm -rf "${work:?}"/* "$tmp/sent"
+	install "$shell" v1.0.5 METACALC_TOOLS=
+	if [ "$code" -eq 0 ] && [ -f "$tmp/sent" ] && [ -z "$(ls -A "$work")" ] && ! grep -q 'mcsend and mcexport are in' "$tmp/out"; then
+		pass "$name an empty METACALC_TOOLS keeps nothing"
+	else
+		fail "$name empty METACALC_TOOLS: exit $code: $(cat "$tmp/out")"
+	fi
+
+	rm -rf "$tmp/with space" "$tmp/sent"
+	install "$shell" v1.0.5 METACALC_TOOLS="$tmp/with space/kit"
+	if [ "$code" -eq 0 ] && [ -x "$tmp/with space/kit/mcexport" ] && [ -f "$tmp/with space/kit/mcsend-licence/COPYING" ]; then
+		pass "$name a directory with a space in its name"
+	else
+		fail "$name directory with a space: exit $code: $(cat "$tmp/out")"
+	fi
+
+	rm -rf "$tmp/deep" "$tmp/sent"
+	install "$shell" v1.0.5 METACALC_TOOLS="$tmp/deep/a/b/c"
+	if [ "$code" -eq 0 ] && [ -x "$tmp/deep/a/b/c/mcexport" ]; then
+		pass "$name a nested directory that does not exist yet is made"
+	else
+		fail "$name nested directory: exit $code: $(cat "$tmp/out")"
+	fi
+
+	if [ "$(id -u)" != 0 ]; then
+		rm -rf "$tmp/locked" "$tmp/sent"
+		mkdir "$tmp/locked"
+		chmod 555 "$tmp/locked"
+		install "$shell" v1.0.5 METACALC_TOOLS="$tmp/locked/kit"
+		chmod 755 "$tmp/locked"
+		if [ "$code" -ne 0 ] && [ -f "$tmp/sent" ] && grep -q "the app was sent, but the tools could not be written to $tmp/locked/kit" "$tmp/out"; then
+			pass "$name an unwritable directory fails after the send, with a message"
+		else
+			fail "$name unwritable directory: exit $code: $(cat "$tmp/out")"
+		fi
+		clean "$name unwritable directory"
+	fi
 
 	mkdir -p "$tmp/bin-latest"
 	cat >"$tmp/bin-latest/curl" <<SHIM
